@@ -203,13 +203,19 @@ internal fun ShowGrid(
                         val favourite = FavouriteShows.id(show.showKey) in favourites
                         Poster(
                             modifier =
-                                Modifier.tvFocusItem(focus, show.showKey, first = index == 0).prefetchOnPress(show.showName, tv = true).then(
-                                    if (onFocusShow == null) {
-                                        Modifier
-                                    } else {
-                                        Modifier.onFocusChanged { if (it.hasFocus) onFocusShow(show) }
-                                    },
-                                ),
+                                Modifier
+                                    .tvFocusItem(
+                                        focus,
+                                        show.showKey,
+                                        first = index == 0,
+                                    ).prefetchOnPress(show.showName, tv = true)
+                                    .then(
+                                        if (onFocusShow == null) {
+                                            Modifier
+                                        } else {
+                                            Modifier.onFocusChanged { if (it.hasFocus) onFocusShow(show) }
+                                        },
+                                    ),
                             title = Titles.display(show.showName),
                             image = art.image,
                             rating = art.rating,
