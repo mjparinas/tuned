@@ -28,10 +28,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
-/**
- * Movies and Shows on a TV use the big screen the same way Live TV does: groups down the left, details of the focused
- * title beside the grid (2026-11-22).
- */
+/** Movies and Shows on a TV keep their group badges across the top, with focused-title details beside the grid. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-land-television-xhdpi")
@@ -51,7 +48,7 @@ class TvBrowseLayoutTest {
     }
 
     @Test
-    fun moviesGroupsRunDownTheLeftWithTheDetailsBesideTheGrid() {
+    fun movieAndShowGroupsRunAcrossTheTopWithDetailsBesideTheGrid() {
         compose.setContent {
             HomeScreen(
                 settings = AppSettings(startTab = StartTab.MOVIES),
@@ -74,19 +71,9 @@ class TvBrowseLayoutTest {
         compose.waitUntil(WAIT_MS) {
             compose.onAllNodes(hasText(app.getString(R.string.tv_browse_pick))).fetchSemanticsNodes().isNotEmpty()
         }
-        val all =
-            compose
-                .onAllNodes(hasText(app.getString(R.string.filter_all)))
-                .onFirst()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        val favourites =
-            compose
-                .onAllNodes(hasText(app.getString(R.string.filter_favourites)))
-                .onFirst()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        assertEquals(true, favourites.top > all.top && favourites.left == all.left)
+        assertGroupBadgesAcrossTop()
+        compose.onNodeWithText(app.getString(R.string.tab_shows)).performClick()
+        assertGroupBadgesAcrossTop()
     }
 
     /** The details pane for a show: title and episode count from the device, empty until the remote lands on one. */
@@ -110,5 +97,24 @@ class TvBrowseLayoutTest {
 
     private companion object {
         const val WAIT_MS = 15_000L
+    }
+
+    private fun assertGroupBadgesAcrossTop() {
+        val all =
+            compose
+                .onAllNodes(hasText(app.getString(R.string.filter_all)))
+                .onFirst()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val favourites =
+            compose
+                .onAllNodes(hasText(app.getString(R.string.filter_favourites)))
+                .onFirst()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val drama = compose.onNodeWithText("Drama").fetchSemanticsNode().boundsInRoot
+        assertEquals(all.top, favourites.top)
+        assertEquals(all.top, drama.top)
+        assertEquals(true, favourites.left > all.left && drama.left > favourites.left)
     }
 }
