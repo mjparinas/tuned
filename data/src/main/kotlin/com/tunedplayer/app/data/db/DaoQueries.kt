@@ -23,6 +23,14 @@ internal const val TAGGED_HIDDEN =
     "AND NOT ('247' IN (:hidden) AND (tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
         "AND NOT ('placeholder' IN (:hidden) AND (tags & ${ItemTags.PLACEHOLDER}) != 0)"
 
+/** [KIDS_ONLY_I] for queries that don't name the table. */
+internal const val KIDS_ONLY_TAGS = "AND NOT ('kids' IN (:hidden) AND (tags & ${ItemTags.KIDS}) = 0)"
+
+/** [TAGGED_HIDDEN_I] for queries that don't name the table. */
+internal const val TAGGED_HIDDEN =
+    "AND NOT ('247' IN (:hidden) AND (tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
+        "AND NOT ('placeholder' IN (:hidden) AND (tags & ${ItemTags.PLACEHOLDER}) != 0)"
+
 /**
  * Live Events: sports and pay-per-view channels by name or category, a quick first cut that
  * [com.tunedplayer.app.core.EventChannels] then decides on.
