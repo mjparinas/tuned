@@ -8,6 +8,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,7 +16,6 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.diagnostics.SpeedTrace
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.delay
-import java.util.Locale
 
 /**
  * Settings › Updates and advanced › Record a speed trace ([SpeedTrace]; Melvin, 2026-11-28). One tap restarts Tuned and
@@ -25,6 +25,7 @@ import java.util.Locale
 @Composable
 internal fun SpeedTraceRow() {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val scope = rememberCoroutineScope()
     val state by SpeedTrace.status.collectAsStateWithLifecycle()
     var restarting by remember { mutableStateOf(false) }
@@ -50,7 +51,10 @@ internal fun SpeedTraceRow() {
                 if (home == null) {
                     stringResource(R.string.settings_speed_trace_done)
                 } else {
-                    stringResource(R.string.settings_speed_trace_done_home, String.format(Locale.getDefault(), "%.2f", home / 1_000.0))
+                    stringResource(
+                        R.string.settings_speed_trace_done_home,
+                        String.format(locale, "%.2f", home / 1_000.0),
+                    )
                 }
             }
 

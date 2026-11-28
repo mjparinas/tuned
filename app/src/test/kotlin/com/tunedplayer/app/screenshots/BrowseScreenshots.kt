@@ -174,7 +174,7 @@ class BrowseScreenshots : Screenshots() {
         wait = "Snowline",
         settings = DARK.copy(startTab = StartTab.SHOWS),
         then = {
-            compose.onNode(hasText(text(R.string.filter_favourites))).performClick()
+            compose.onNode(hasText(text(R.string.filter_favourites)).and(isSelectable())).performClick()
             compose.waitUntil(15_000L) { compose.onAllNodes(hasText("Snowline")).fetchSemanticsNodes().isEmpty() }
             compose.waitUntil(15_000L) { compose.onAllNodes(hasText("Harbour Town")).fetchSemanticsNodes().isNotEmpty() }
         },
