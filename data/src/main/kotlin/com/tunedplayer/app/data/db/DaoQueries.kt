@@ -15,6 +15,7 @@ internal const val KIDS_ONLY_I = "AND NOT ('kids' IN (:hidden) AND (i.tags & ${I
 internal const val TAGGED_HIDDEN_I =
     "AND NOT ('247' IN (:hidden) AND (i.tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
         "AND NOT ('placeholder' IN (:hidden) AND (i.tags & ${ItemTags.PLACEHOLDER}) != 0)"
+
 /** [KIDS_ONLY_I] for queries that don't name the table. */
 internal const val KIDS_ONLY_TAGS = "AND NOT ('kids' IN (:hidden) AND (tags & ${ItemTags.KIDS}) = 0)"
 
