@@ -227,7 +227,6 @@ internal fun ShowGrid(
                                         pluralEpisodes(show.episodes),
                                         pluralStringResource(R.plurals.new_episodes, show.newEpisodes, show.newEpisodes),
                                     )
-
                                 } else {
                                     pluralEpisodes(show.episodes)
                                 },
