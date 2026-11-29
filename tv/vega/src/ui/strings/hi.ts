@@ -95,6 +95,9 @@ export const hi: Strings = {
     favouriteRemoved: (name: string) => `${name} पसंदीदा से हटाया गया।`,
     gettingDetails: "जानकारी ला रहे हैं…",
     detailsFailed: "TMDB तक नहीं पहुँच सके। प्लेलिस्ट की अपनी जानकारी दिखा रहे हैं।",
+    trailer: "ट्रेलर",
+    trailerBack: "वापस ट्रेलर बंद करता है",
+    trailerFailed: "ट्रेलर नहीं चल सका। स्टिक का इंटरनेट जाँचें और फिर कोशिश करें।",
     cast: "कलाकार",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

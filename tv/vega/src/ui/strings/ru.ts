@@ -98,6 +98,9 @@ export const ru: Strings = {
     favouriteRemoved: (name: string) => `${name} убран из Избранного.`,
     gettingDetails: "Загрузка сведений…",
     detailsFailed: "Не удалось подключиться к TMDB. Показаны сведения из плейлиста.",
+    trailer: "Трейлер",
+    trailerBack: "Назад закрывает трейлер",
+    trailerFailed: "Не удалось воспроизвести трейлер. Проверьте интернет на приставке и попробуйте снова.",
     cast: "В ролях",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

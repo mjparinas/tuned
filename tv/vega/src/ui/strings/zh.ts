@@ -96,6 +96,9 @@ export const zh: Strings = {
     favouriteRemoved: (name: string) => `${name} 已取消收藏。`,
     gettingDetails: "正在获取详情…",
     detailsFailed: "无法连接 TMDB，显示播放列表自带的详情。",
+    trailer: "预告片",
+    trailerBack: "返回可关闭预告片",
+    trailerFailed: "无法播放预告片。请检查设备的网络连接后重试。",
     cast: "演员",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

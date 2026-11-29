@@ -110,7 +110,7 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
             <Meta title={title} details={details} category={category} />
             <Plot text={title.plot ?? details?.overview} />
             <DetailsStatus state={state} title={title} />
-            <View style={{ flexDirection: "row", gap: dp(12), marginTop: dp(8) }}>
+            <View style={{ flexDirection: "row", gap: dp(12), marginTop: dp(8), flexWrap: "wrap" }}>
                 {at > 0 ? (
                     <>
                         <Button label={t.resume(clockTime(at))} filled start onPress={() => void model.playVod(item, at)} />
@@ -119,6 +119,7 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
                 ) : (
                     <Button label={t.play} filled start onPress={() => void model.playVod(item, 0)} />
                 )}
+                {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
                 <FavouriteButton model={model} state={state} title={title} />
                 {model.canUseLists() ? (
                     <Button label={`+  ${t.addToList}`} onPress={() => model.openAddToList(title.id, title.name)} />
@@ -317,8 +318,9 @@ function ShowPage({
                 ) : null}
             </View>
             <Plot text={title.plot ?? details?.overview} lines={2} />
-            <View style={{ flexDirection: "row", gap: dp(12), alignItems: "center" }}>
+            <View style={{ flexDirection: "row", gap: dp(12), alignItems: "center", flexWrap: "wrap" }}>
                 <FavouriteButton model={model} state={state} title={title} />
+                {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
                 <DetailsStatus state={state} title={title} />
             </View>
             <View style={{ flex: 1, marginTop: dp(4) }}>{list}</View>

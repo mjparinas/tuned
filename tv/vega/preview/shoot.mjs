@@ -33,6 +33,7 @@ const SCENES = [
     "live-favourites",
     "search",
     "movie-details",
+    "movie-trailer",
     "movies-sorted",
     "movies-continue",
     "settings-playlists",

@@ -18,6 +18,7 @@ export default defineConfig({
             { find: "@amazon-devices/react-native-w3cmedia", replacement: here("stubs/w3cmedia.tsx") },
             { find: "@amazon-devices/react-native-async-storage__async-storage", replacement: here("stubs/asyncStorage.ts") },
             { find: "@amazon-devices/expo-crypto", replacement: here("stubs/expoCrypto.ts") },
+            { find: "@amazon-devices/webview", replacement: here("stubs/webview.tsx") },
         ],
     },
     build: { outDir: here("out"), emptyOutDir: true },
