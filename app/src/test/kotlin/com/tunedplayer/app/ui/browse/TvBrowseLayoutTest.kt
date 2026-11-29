@@ -1,5 +1,6 @@
 package com.tunedplayer.app.ui.browse
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -27,7 +28,8 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 /**
- * Movies and Shows on a TV put groups down the left and give the poster grid the rest of the width (2026-11-29).
+ * Movies and Shows on a TV keep their group badges across the top and give the poster grid the full width
+ * (2026-11-29).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,7 +50,7 @@ class TvBrowseLayoutTest {
     }
 
     @Test
-    fun moviesGroupsRunDownTheLeftWithTheGridUsingTheRest() {
+    fun movieAndShowGroupsRunAcrossTheTopWithTheGridUsingTheFullWidth() {
         compose.setContent {
             HomeScreen(
                 settings = AppSettings(startTab = StartTab.MOVIES),
@@ -65,10 +67,24 @@ class TvBrowseLayoutTest {
                 onOpenPlaylists = {},
             )
         }
-        // rememberSaveable can keep a prior test's Live tab; land on Movies so the two-column layout is up.
+        // rememberSaveable can keep a prior test's Live tab; land on Movies so the layout is up.
         compose.onNodeWithText(app.getString(R.string.tab_movies)).performClick()
         compose.waitUntil(WAIT_MS) {
             compose.onAllNodes(hasText(app.getString(R.string.filter_all))).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertGroupBadgesAcrossTop()
+        compose.onNodeWithText(app.getString(R.string.tab_shows)).performClick()
+        assertGroupBadgesAcrossTop()
+    }
+
+    private companion object {
+        const val WAIT_MS = 15_000L
+    }
+
+    private fun assertGroupBadgesAcrossTop() {
+        val dramaChip = hasText("Drama") and hasClickAction()
+        compose.waitUntil(WAIT_MS) {
+            compose.onAllNodes(dramaChip).fetchSemanticsNodes().isNotEmpty()
         }
         val all =
             compose
@@ -82,10 +98,9 @@ class TvBrowseLayoutTest {
                 .onFirst()
                 .fetchSemanticsNode()
                 .boundsInRoot
-        assertEquals(true, favourites.top > all.top && favourites.left == all.left)
-    }
-
-    private companion object {
-        const val WAIT_MS = 15_000L
+        val drama = compose.onNode(dramaChip).fetchSemanticsNode().boundsInRoot
+        assertEquals(all.top, favourites.top)
+        assertEquals(all.top, drama.top)
+        assertEquals(true, favourites.left > all.left && drama.left > favourites.left)
     }
 }

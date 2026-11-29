@@ -1,10 +1,14 @@
 package com.tunedplayer.app.screenshots
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -16,6 +20,7 @@ import com.tunedplayer.app.data.AppReset
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CaptionStyle
 import com.tunedplayer.app.data.LighterMode
+import com.tunedplayer.app.premium.AccountOnlyOffer
 import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
@@ -28,7 +33,9 @@ import com.tunedplayer.app.ui.onboarding.QrModules
 import com.tunedplayer.app.ui.settings.AccountSignIn
 import com.tunedplayer.app.ui.settings.AccountSignInDialog
 import com.tunedplayer.app.ui.settings.LogReport
+import com.tunedplayer.app.ui.settings.ReportDialog
 import com.tunedplayer.app.ui.settings.ReportRow
+import com.tunedplayer.app.ui.settings.SettingRow
 import com.tunedplayer.app.ui.settings.SettingsPage
 import com.tunedplayer.app.ui.settings.SignOutDialog
 import com.tunedplayer.app.ui.settings.SignOutDownloadsDialog
@@ -109,6 +116,33 @@ class SettingsScreenshots : Screenshots() {
         then = { compose.onNodeWithText(text(R.string.report_title)).performScrollTo() },
     )
 
+    /** The Report a problem dialog, nearly the phone's width, with Send to Tuned and Cancel (no Share instead). */
+    @Test
+    fun reportDialog() = shot(
+        "settings-report-dialog",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.report_dialog_text),
+        overlay = { ReportDialog(busy = false, failed = false, onDismiss = {}, onSend = { _, _ -> }, startWhat = REPORT_WHAT) },
+    )
+
+    /** While it sends: a spinner and a line saying the log and the device's details are going. */
+    @Test
+    fun reportDialogSending() = shot(
+        "settings-report-dialog-sending",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.logs_report_sending),
+        overlay = { ReportDialog(busy = true, failed = false, onDismiss = {}, onSend = { _, _ -> }, startWhat = REPORT_WHAT) },
+    )
+
+    /** After a failed send: what was typed stays, with Try again. */
+    @Test
+    fun reportDialogFailed() = shot(
+        "settings-report-dialog-failed",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.logs_report_failed),
+        overlay = { ReportDialog(busy = false, failed = true, onDismiss = {}, onSend = { _, _ -> }, startWhat = REPORT_WHAT) },
+    )
+
     /** On a TV, Troubleshooting has only Logs: there's no keyboard to say what happened. */
     @Test
     @Config(qualifiers = TV)
@@ -136,6 +170,15 @@ class SettingsScreenshots : Screenshots() {
             ReportRow(LogReport.FAILED) {}
         }
     }
+
+    /** Record a speed trace, under Troubleshooting after Logs (Melvin, 2026-11-28). */
+    @Test
+    fun speedTrace() = shot(
+        "settings-speed-trace",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.settings_user_agent),
+        then = { compose.onNodeWithText(text(R.string.settings_speed_trace)).performScrollTo() },
+    )
 
     /** The usage stats switch, under Privacy in Settings › About. */
     @Test
@@ -272,6 +315,34 @@ class SettingsScreenshots : Screenshots() {
         },
     )
 
+    /** Tuned Premium on Fire TV (docs/decisions/tv.md#fire-tv): no prices, only the Tuned account's sign-in. */
+    @Test
+    @Config(qualifiers = TV)
+    fun premiumFireTv() = shot(
+        "premium-fire-tv",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.premium_account_only),
+        overlay = {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.premium_lead), style = MaterialTheme.typography.titleMedium)
+                    AccountOnlyOffer(
+                        checking = false,
+                        note = R.string.premium_account_none,
+                        account = {
+                            SettingRow(
+                                stringResource(R.string.tuned_account_sign_in),
+                                stringResource(R.string.tuned_account_sign_in_summary),
+                                onClick = {},
+                            )
+                        },
+                        onCheck = {},
+                    )
+                }
+            }
+        },
+    )
+
     /** The user agent picklist, opened from Settings › About. */
     @Test
     fun userAgents() = shot(
@@ -299,6 +370,7 @@ private val SAMPLE_CHANGES =
 
 private const val SIGN_IN_PAGE = "https://www.tunedplayer.com/account?tv=K7QF29MD"
 private val SIGN_IN_CODE = AccountSignIn.State.Code("K7QF-29MD", SIGN_IN_PAGE, QrModules.of(SIGN_IN_PAGE))
+private const val REPORT_WHAT = "The guide stopped loading after I switched playlists."
 
 /** Every page of Settings, so a new page or row shows up without anyone adding a line. */
 @RunWith(ParameterizedRobolectricTestRunner::class)

@@ -226,6 +226,12 @@
     <string name="settings_header_troubleshooting">故障排除</string>
     <string name="settings_logs_summary">崩溃报告和最近的日志，可查看、复制或分享。不含登录信息。</string>
     <string name="logs_title">日志</string>
+    <string name="settings_speed_trace">录制速度追踪</string>
+    <string name="settings_speed_trace_summary">重新启动 Tuned，并记录启动及之后 20 秒的耗时，以找出此设备上的慢点。耗时写入日志。</string>
+    <string name="settings_speed_trace_restarting">正在重新启动 Tuned 以录制…</string>
+    <string name="settings_speed_trace_recording">录制中，还剩 %1$d 秒。照常使用 Tuned 即可。</string>
+    <string name="settings_speed_trace_done">完成。耗时在日志中。</string>
+    <string name="settings_speed_trace_done_home">完成：Tuned 启动后 %1$s 秒主页出现在屏幕上。耗时在日志中。</string>
     <string name="logs_copy">复制日志</string>
     <string name="logs_copied">已复制日志</string>
     <string name="logs_share">分享日志</string>
@@ -237,18 +243,13 @@
         <item quantity="other">%d 份崩溃和卡死报告</item>
     </plurals>
     <string name="report_title">报告问题</string>
-    <string name="report_summary">将版本、此设备、最近一次崩溃或卡死以及最近的日志（不含登录信息）发送给 Tuned 或你分享到的地方。</string>
-    <string name="report_copied">这里没有可用的分享方式，所以报告已复制。请粘贴到邮件或消息中。</string>
-    <string name="report_failed">无法分享或复制报告。下方的日志包含相同的信息。</string>
-    <string name="report_subject">Tuned %1$s 问题报告</string>
-    <string name="report_dialog_text">请描述发生了什么。版本、此设备、最近一次崩溃或卡死以及最近的日志会一并发送，登录信息已移除。</string>
+    <string name="report_summary">将问题描述、最近的日志、最近一次崩溃或卡死以及此设备的信息（如型号和 Android 版本）发送给 Tuned，不含登录信息。</string>
+    <string name="report_dialog_text">请描述发生了什么。最近的日志、最近一次崩溃或卡死以及此设备的信息（如型号和 Android 版本）会一并发送，登录信息已去除。</string>
     <string name="report_what">发生了什么？</string>
     <string name="report_contact">用于回复的邮箱（可选）</string>
     <string name="report_send">发送给 Tuned</string>
     <string name="report_sending">正在发送…</string>
-    <string name="report_share_instead">改为分享</string>
     <string name="report_sent">已发送给 Tuned。感谢你的反馈。</string>
-    <string name="report_send_failed">发送失败。请检查网络连接后重试，或改为分享。</string>
     <string name="logs_report_summary">将此日志和此设备的详细信息（如型号和 Android 版本）发送给 Tuned。无需输入，不包含登录信息。</string>
     <string name="logs_report_sending">正在发送此日志和设备详细信息…</string>
     <string name="logs_report_failed">无法发送。请检查网络连接，然后重试。</string>
@@ -346,6 +347,10 @@
     <string name="premium_store_unreachable">无法连接 Google Play。请稍后重试。</string>
     <string name="premium_loading">正在向 Google Play 获取价格…</string>
     <string name="premium_fine_print">年度方案会自动续订，直到你在 Google Play 中取消。一次购买最多可在你 Google 账号下的 3 台设备上使用，例如一部手机、一台电视和另一台设备。</string>
+    <string name="premium_account_only">此电视上的 Premium 随你的 Tuned 账户提供。已经有 Premium？在下方登录即可在这里启用。</string>
+    <string name="premium_account_check">再次检查</string>
+    <string name="premium_account_none">你的 Tuned 账户还没有 Premium。</string>
+    <string name="premium_account_unreachable">无法连接你的 Tuned 账户。请稍后再试。</string>
     <string name="premium_summary_on">已开启</string>
     <string name="premium_summary_off">免费方案。看看 Premium 增加了什么</string>
     <string name="premium_locked">Premium</string>

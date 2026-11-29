@@ -230,6 +230,12 @@
     <string name="settings_header_troubleshooting">Fehlerbehebung</string>
     <string name="settings_logs_summary">Absturzberichte und das aktuelle Protokoll zum Lesen, Kopieren oder Teilen. Ohne Anmeldedaten.</string>
     <string name="logs_title">Protokolle</string>
+    <string name="settings_speed_trace">Geschwindigkeits-Trace aufzeichnen</string>
+    <string name="settings_speed_trace_summary">Startet Tuned neu und misst den Start und die nächsten 20 Sekunden, um langsame Stellen auf diesem Gerät zu finden. Die Zeiten stehen in den Protokollen.</string>
+    <string name="settings_speed_trace_restarting">Tuned wird zum Aufzeichnen neu gestartet…</string>
+    <string name="settings_speed_trace_recording">Aufzeichnung, noch %1$d s. Nutze Tuned wie gewohnt.</string>
+    <string name="settings_speed_trace_done">Fertig. Die Zeiten stehen in den Protokollen.</string>
+    <string name="settings_speed_trace_done_home">Fertig: Die Startseite war %1$s s nach dem Start von Tuned zu sehen. Die Zeiten stehen in den Protokollen.</string>
     <string name="logs_copy">Protokoll kopieren</string>
     <string name="logs_copied">Protokoll kopiert</string>
     <string name="logs_share">Protokoll teilen</string>
@@ -242,18 +248,13 @@
         <item quantity="other">%d Absturz- und Hängerberichte</item>
     </plurals>
     <string name="report_title">Problem melden</string>
-    <string name="report_summary">Sendet die Version, dieses Gerät, den letzten Absturz oder Hänger und das aktuelle Protokoll ohne Anmeldedaten an Tuned oder dorthin, wo du es teilst.</string>
-    <string name="report_copied">Hier kann nichts teilen, deshalb wurde der Bericht kopiert. Füge ihn in eine E-Mail oder Nachricht ein.</string>
-    <string name="report_failed">Der Bericht konnte weder geteilt noch kopiert werden. Protokolle weiter unten enthält dieselben Details.</string>
-    <string name="report_subject">Tuned %1$s Problembericht</string>
-    <string name="report_dialog_text">Beschreibe, was passiert ist. Version, dieses Gerät, der letzte Absturz oder Hänger und das aktuelle Protokoll werden mitgeschickt, ohne Anmeldedaten.</string>
+    <string name="report_summary">Sendet, was passiert ist, das aktuelle Protokoll, den letzten Absturz oder Hänger und die Details dieses Geräts, etwa Modell und Android-Version, an Tuned. Anmeldedaten bleiben außen vor.</string>
+    <string name="report_dialog_text">Beschreibe, was passiert ist. Das aktuelle Protokoll, der letzte Absturz oder Hänger und die Details dieses Geräts, etwa Modell und Android-Version, werden mitgeschickt, ohne Anmeldedaten.</string>
     <string name="report_what">Was ist passiert?</string>
     <string name="report_contact">E-Mail für eine Antwort (optional)</string>
     <string name="report_send">An Tuned senden</string>
     <string name="report_sending">Wird gesendet…</string>
-    <string name="report_share_instead">Stattdessen teilen</string>
     <string name="report_sent">An Tuned gesendet. Danke für deine Meldung.</string>
-    <string name="report_send_failed">Senden fehlgeschlagen. Prüfe die Verbindung und versuche es erneut, oder teile es stattdessen.</string>
     <string name="logs_report_summary">Sendet dieses Protokoll und Details zu diesem Gerät, etwa Modell und Android-Version, an Tuned. Nichts zu tippen, und Anmeldedaten bleiben außen vor.</string>
     <string name="logs_report_sending">Protokoll und Gerätedetails werden gesendet…</string>
     <string name="logs_report_failed">Senden fehlgeschlagen. Prüfe die Verbindung und versuche es dann erneut.</string>
@@ -362,6 +363,10 @@
     <string name="premium_store_unreachable">Google Play ist nicht erreichbar. Versuche es gleich noch einmal.</string>
     <string name="premium_loading">Preise werden bei Google Play abgefragt…</string>
     <string name="premium_fine_print">Das Jahresabo verlängert sich, bis du es in Google Play kündigst. Ein Kauf gilt für bis zu 3 Geräte in deinem Google-Konto, etwa ein Handy, einen Fernseher und ein weiteres.</string>
+    <string name="premium_account_only">Premium auf diesem Fernseher kommt mit deinem Tuned-Konto. Du hast schon Premium? Melde dich unten an, dann ist es hier aktiv.</string>
+    <string name="premium_account_check">Erneut prüfen</string>
+    <string name="premium_account_none">Dein Tuned-Konto hat noch kein Premium.</string>
+    <string name="premium_account_unreachable">Dein Tuned-Konto ist nicht erreichbar. Versuche es gleich noch einmal.</string>
     <string name="premium_summary_on">Aktiv</string>
     <string name="premium_summary_off">Kostenloser Tarif. Sieh dir an, was Premium bietet</string>
     <string name="premium_locked">Premium</string>

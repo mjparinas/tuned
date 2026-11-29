@@ -69,6 +69,16 @@ export function markdown(md) {
             i++;
             continue;
         }
+        // A fenced code block (```), kept exactly as written and escaped. It scrolls sideways on a phone, so, like a
+        // table, it can take focus and has a name, letting a keyboard scroll it too (WCAG 2.1.1).
+        if (/^```/.test(line)) {
+            const code = [];
+            i++;
+            while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
+            i++;
+            out.push(`<pre tabindex="0" role="region" aria-label="Code"><code>${esc(code.join("\n"))}</code></pre>`);
+            continue;
+        }
         if (/^\s*</.test(line)) {
             while (i < lines.length && !isBlank(lines[i])) out.push(lines[i++]);
             continue;
@@ -145,16 +155,8 @@ export function longDate(iso) {
     return `${MONTHS[m - 1]} ${d}, ${y}`;
 }
 
-/** What each kind of post is called in the blog's sections, in the order they appear. */
+/** What each kind of post is called in the blog's sections, in the order they appear on the help-desk index. */
 export const KINDS = [
-    {
-        kind: "release",
-        title: "What's new",
-        blurb: "What changed in each release of Tuned, and when.",
-        pageTitle: "What's new in Tuned: release notes",
-        description:
-            "Every release of Tuned, the IPTV player for Android phones, tablets and Android TV: what's new, what's faster and what was fixed, with dates.",
-    },
     {
         kind: "guide",
         title: "Guides",
@@ -162,6 +164,14 @@ export const KINDS = [
         pageTitle: "IPTV player guides for Tuned: Xtream Codes, M3U, EPG and more",
         description:
             "Step-by-step guides for Tuned: add an Xtream Codes, M3U or MAC portal playlist, set up the TV guide (EPG), fix buffering, and set up Android TV.",
+    },
+    {
+        kind: "release",
+        title: "What's new",
+        blurb: "What changed in each release of Tuned, and when.",
+        pageTitle: "What's new in Tuned: release notes",
+        description:
+            "Every release of Tuned, the IPTV player for Android phones, tablets and Android TV: what's new, what's faster and what was fixed, with dates.",
     },
     {
         kind: "compare",
@@ -173,14 +183,69 @@ export const KINDS = [
     },
     {
         kind: "roundup",
-        title: "Roundups",
-        blurb: "Lists of apps and devices worth knowing.",
-        pageTitle: "IPTV player roundups: the best apps for Android TV",
-        description:
-            "Roundups of the best IPTV players for Android TV and the best TiviMate alternatives, each compared feature by feature.",
+        title: "Best picks",
+        blurb: "The best IPTV players and alternatives, compared.",
+        pageTitle: "Best IPTV player picks for Android TV",
+        description: "The best IPTV players for Android TV and the best TiviMate alternatives, each compared feature by feature.",
     },
 ];
 const kindTitle = (kind) => KINDS.find((k) => k.kind === kind)?.title ?? kind.charAt(0).toUpperCase() + kind.slice(1);
+
+/**
+ * How many posts the blog index shows per kind, and which paths to prefer (popular / start-here) before date order.
+ * Folder pages still list every post.
+ */
+export const INDEX_PREVIEW = {
+    guide: {
+        limit: 3,
+        prefer: [
+            "guides/set-up-iptv-on-tv.md",
+            "guides/add-xtream-codes-playlist.md",
+            "guides/add-m3u-playlist.md",
+            "guides/add-mac-portal.md",
+            "guides/buffering.md",
+            "guides/sign-in-on-tv-with-phone.md",
+        ],
+    },
+    release: { limit: 3, prefer: [] },
+    compare: {
+        limit: 3,
+        prefer: ["vs/tivimate.md", "vs/iptv-smarters-pro.md", "vs/ott-navigator.md", "vs/kodi.md", "vs/iptv-pro.md", "vs/uhf.md"],
+    },
+    roundup: { limit: 4, prefer: [] },
+};
+
+/** Posts for one kind on the blog index: preferred paths first, then by date, capped. */
+export function indexPreview(list, kind) {
+    const conf = INDEX_PREVIEW[kind] ?? { limit: 3, prefer: [] };
+    const prefer = conf.prefer ?? [];
+    const rank = (p) => {
+        const i = prefer.indexOf(p.path);
+        return i === -1 ? prefer.length : i;
+    };
+    const sorted = [...list].sort((a, b) => rank(a) - rank(b) || byDate(a, b));
+    // Empty release blurbs stay off the front page when something with a real change exists.
+    if (kind === "release") {
+        const withChange = sorted.filter((p) => cardBlurb(p));
+        const pool = withChange.length ? withChange : sorted;
+        return pool.slice(0, conf.limit);
+    }
+    return sorted.slice(0, conf.limit);
+}
+
+const HOLLOW_RELEASE = /^Tuned [\d.]+, the IPTV player for Android and Android TV, is out\.?\s*$/i;
+const RELEASE_OPENER = /^Tuned [\d.]+, the IPTV player for Android and Android TV, is out\.\s*/i;
+const MAINTENANCE_RELEASE = /^A small release with no changes that affect watching\.?$/i;
+
+/** Card copy: strip the release SEO opener; empty when a release has nothing useful to say. */
+export function cardBlurb(p) {
+    if (p.kind !== "release") return p.description;
+    const stripped = String(p.description ?? "")
+        .replace(RELEASE_OPENER, "")
+        .trim();
+    if (!stripped || HOLLOW_RELEASE.test(p.description) || MAINTENANCE_RELEASE.test(stripped)) return "";
+    return stripped;
+}
 
 /** A post from its source path (relative to site/posts, like "whats-new/tuned-1-13.md") and text. */
 export function readPost(path, text) {
@@ -255,6 +320,10 @@ export function releaseDescription(version, lead, lines) {
         if (next.length > 158) break;
         d = next;
     }
+    // A release with no user-facing lines must still say so, never a hollow "is out." alone.
+    if (!lines.length && /is out\.$/.test(d)) {
+        d = `Tuned ${version}, the IPTV player for Android and Android TV, is out. A small release with no changes that affect watching.`;
+    }
     return d;
 }
 const firstSentence = (lead) => lead.split(/(?<=\.)\s/)[0];
@@ -306,24 +375,43 @@ export function ctaCard(site, place, version) {
 <div>
 <h2 id="cta-${place}">Get Tuned for Android</h2>
 <p>A fast, quiet IPTV player for phones, tablets and Android TV. Free, with no ads.${version ? ` The latest version is ${esc(version)}.` : ""}</p>
-<div class="actions">${downloadButton(site, place)}<a class="button ghost" href="/#features" data-cta="features-${place}">See every feature</a></div>
-<p class="fine">For Android phones, tablets and TVs. Google Play and Samsung TV are coming soon.</p>
+<div class="actions">${downloadButton(site, place)}</div>
+<p class="fine">Free APK · updates itself. On a TV, use the Downloader app — <a href="/blog/guides/android-tv/">Android TV guide</a>. Google Play and Samsung TV are coming soon.</p>
 </div>
 </section>`;
 }
 
+/** Whether a main-nav href is the page the person is on. */
+export const navIsCurrent = (href, path = "") => {
+    if (!path) return false;
+    if (href === "/blog/" || href === "/blog") return path === "/blog/" || path.startsWith("/blog/");
+    if (href === "/account") return path === "/account" || path.startsWith("/account/");
+    return false;
+};
+
 /** The header every page of the website shares: the landing page, the blog, and the account and sign-in pages. */
-export const siteHeader = (site) => `<header class="top">
+export const siteHeader = (site, path = "") => {
+    const link = (href, label) => `<a href="${href}"${navIsCurrent(href, path) ? ' aria-current="page"' : ""}>${label}</a>`;
+    return `<header class="top">
 <nav class="wrap nav" aria-label="Main">
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="36" height="36" /><span>${site.name}</span></a>
 <div class="links">
-<a href="/#features">Features</a>
-<a href="/blog/">Blog</a>
-<a href="/account">Account</a>
+${link("/#features", "Features")}
+${link("/blog/", "Blog")}
+${link("/account", "Account")}
 </div>
+<details class="nav-menu">
+<summary>Menu</summary>
+<div class="nav-menu-panel">
+${link("/#features", "Features")}
+${link("/blog/", "Blog")}
+${link("/account", "Account")}
+</div>
+</details>
 <a class="button small" href="${site.apk}" data-cta="apk-header">Download</a>
 </nav>
 </header>`;
+};
 
 /** The footer every page shares. */
 export const siteFooter = (site) => `<footer class="foot">
@@ -350,7 +438,21 @@ export function chromeScript(site) {
     const parts = ${JSON.stringify(parts)};
     const me = document.currentScript;
     const html = me && parts[me.dataset.part];
-    if (html) me.insertAdjacentHTML("afterend", html);
+    if (!html) return;
+    me.insertAdjacentHTML("afterend", html);
+    if (me.dataset.part !== "header") return;
+    const root = me.nextElementSibling;
+    if (!root) return;
+    const path = location.pathname;
+    for (const a of root.querySelectorAll(".links a[href], .nav-menu-panel a[href]")) {
+        const href = a.getAttribute("href");
+        if ((href === "/blog/" || href === "/blog") && (path === "/blog/" || path.startsWith("/blog/"))) {
+            a.setAttribute("aria-current", "page");
+        }
+        if (href === "/account" && (path === "/account" || path.startsWith("/account/"))) {
+            a.setAttribute("aria-current", "page");
+        }
+    }
 })();
 `;
 }
@@ -437,7 +539,7 @@ ${ld}
 </head>
 <body class="web">
 <a class="skip" href="#main">Skip to the content</a>
-${siteHeader(site)}
+${siteHeader(site, path)}
 <main id="main">
 ${body}
 </main>
@@ -448,11 +550,63 @@ ${siteFooter(site)}
 `;
 }
 
+/**
+ * Every post's top picture when its Markdown has none (Melvin, 2026-11-27: "ensure that every post has a hero image",
+ * "blog previews should ALWAYS have an image showing"): release posts (release.yml writes them) share What's new's
+ * picture, and any other post the blog's. Both are drawn like the others, from `devices/site/blog-images.mjs`.
+ */
+export const DEFAULT_COVERS = {
+    release: {
+        src: "/blog/img/posts/whats-new.jpg",
+        alt: "What's new in Tuned: Live TV on a phone and the TV guide on a TV, beside New, Faster and Fixed",
+        width: 1200,
+        height: 760,
+    },
+    other: {
+        src: "/blog/img/posts/blog.jpg",
+        alt: "Tuned, the IPTV player for your own playlists, showing Live TV on a TV and the guide on a phone",
+        width: 1200,
+        height: 760,
+    },
+};
+
+/**
+ * A post's own top picture (`<figure class="cover">` first in its Markdown; docs/decisions/website.md › The blog), as
+ * `{ src, width, height, alt }`, or null when the Markdown has none.
+ */
+export function coverOf(post) {
+    const m = /<figure class="cover"><img src="([^"]+)" alt="([^"]*)" width="(\d+)" height="(\d+)"/.exec(post.html ?? "");
+    if (!m) return null;
+    const alt = m[2]
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, "<")
+        .replace(/&gt;/g, ">")
+        .replace(/&amp;/g, "&");
+    return { src: m[1], alt, width: Number(m[3]), height: Number(m[4]) };
+}
+
+/**
+ * The picture a post's page opens with, its card shows and shared links show (`og:image`): its own cover, or the
+ * default for its kind, so it is never missing.
+ */
+export const heroOf = (post) => coverOf(post) ?? (post.kind === "release" ? DEFAULT_COVERS.release : DEFAULT_COVERS.other);
+
+const coverFigure = (c) =>
+    `<figure class="cover"><img src="${c.src}" alt="${esc(c.alt)}" width="${c.width}" height="${c.height}"></figure>`;
+
 /** A card linking to a post. */
 // `level` is the card's heading level: 3 under a section's h2, 2 straight under a folder page's h1, so headings never
-// skip a level (WCAG 1.3.1, 2026-11-20 audit).
-export const postCard = (p, level = 3) =>
-    `<li class="post-card"><a href="${p.url}"><span class="kind">${esc(kindTitle(p.kind))}</span><h${level}>${esc(p.title)}</h${level}><p>${esc(p.description)}</p><time datetime="${p.date}">${longDate(p.date)}</time></a></li>`;
+// skip a level (WCAG 1.3.1, 2026-11-20 audit). `showKind` is off inside a kind section (the h2 already names it).
+export const postCard = (p, level = 3, { showKind = true } = {}) => {
+    const blurb = cardBlurb(p);
+    const kind = showKind ? `<span class="kind">${esc(kindTitle(p.kind))}</span>` : "";
+    const body = blurb ? `<p>${esc(blurb)}</p>` : p.kind === "release" ? "" : `<p>${esc(p.description)}</p>`;
+    // The picture repeats what the heading says, so it is hidden from screen readers (alt="").
+    const hero = heroOf(p);
+    const thumb = `<img class="thumb" src="${hero.src}" alt="" width="${hero.width}" height="${hero.height}" loading="lazy">`;
+    return `<li class="post-card"><a href="${p.url}">${thumb}${kind}<h${level}>${esc(p.title)}</h${level}>${body}<time datetime="${p.date}">${longDate(p.date)}</time></a></li>`;
+};
 
 /** A post's own page. */
 export function postPage(site, post, { latestVersion, related = [] }) {
@@ -469,13 +623,14 @@ export function postPage(site, post, { latestVersion, related = [] }) {
 <h1>${esc(post.title)}</h1>
 <p class="meta"><time datetime="${post.date}">${longDate(post.date)}</time>${post.updated && post.updated !== post.date ? ` · Updated <time datetime="${post.updated}">${longDate(post.updated)}</time>` : ""}</p>
 <div class="prose">
-${post.html}
+${coverOf(post) ? "" : `${coverFigure(heroOf(post))}\n`}${post.html}
 </div>
 ${ctaCard(site, "post", latestVersion)}
 ${related.length ? `<section aria-labelledby="more"><h2 id="more" class="section-title">More from the blog</h2><ul class="post-grid">${related.map((p) => postCard(p)).join("\n")}</ul></section>` : ""}
 </article>`;
-    const firstImage = /<img src="([^"]+)"/.exec(post.html)?.[1];
+    const hero = heroOf(post);
     return layout(site, {
+        image: hero,
         title: postTitle(post),
         description: post.description,
         path: post.url,
@@ -494,7 +649,7 @@ ${related.length ? `<section aria-labelledby="more"><h2 id="more" class="section
                 inLanguage: "en-CA",
                 url: `${site.url}${post.url}`,
                 mainEntityOfPage: { "@type": "WebPage", "@id": `${site.url}${post.url}` },
-                image: `${site.url}${firstImage ?? OG_IMAGE.src}`,
+                image: `${site.url}${hero.src}`,
                 articleSection: section?.title,
                 isPartOf: { "@type": "Blog", name: `${site.name} blog`, url: `${site.url}/blog/` },
                 author: { "@type": "Organization", name: site.name, url: site.url },
@@ -509,10 +664,23 @@ ${related.length ? `<section aria-labelledby="more"><h2 id="more" class="section
     });
 }
 
-/** The blog's front page (every post, by section) or one folder's page. */
+/** Jump links under the blog index lede: set up, changelog, compare, and the feed. */
+const blogIntents = () => `<nav class="blog-intents" aria-label="Browse the blog">
+<a href="#k-guide">Set up</a>
+<a href="#k-release">What's new</a>
+<a href="#k-compare">Compare</a>
+<a href="/blog/feed.xml">RSS</a>
+</nav>`;
+
+/** The blog's front page (help desk: guides first, curated previews) or one folder's page. */
 export function indexPage(site, { posts, folder, latestVersion }) {
     const sorted = [...posts].sort(byDate);
-    let title, description, pageTitle, metaDescription, sections;
+    let title,
+        description,
+        pageTitle,
+        metaDescription,
+        sections,
+        intents = "";
     if (folder) {
         const kind = sorted[0]?.kind;
         const meta = KINDS.find((k) => k.kind === kind);
@@ -520,12 +688,13 @@ export function indexPage(site, { posts, folder, latestVersion }) {
         description = meta?.blurb ?? `${title} from the ${site.name} blog.`;
         pageTitle = meta?.pageTitle ?? `${title} · Blog`;
         metaDescription = meta?.description ?? description;
-        sections = `<ul class="post-grid">${sorted.map((p) => postCard(p, 2)).join("\n")}</ul>`;
+        sections = `<ul class="post-grid">${sorted.map((p) => postCard(p, 2, { showKind: false })).join("\n")}</ul>`;
     } else {
         title = "Blog";
-        description = `News, guides and what's new in each release of ${site.name}, the IPTV player for Android.`;
+        description = `Set up ${site.name}, compare IPTV players, and see what changed in each release.`;
         pageTitle = `${site.name} blog: IPTV player guides, comparisons and release notes`;
         metaDescription = `Guides to setting up IPTV on Android and Android TV, honest comparisons with 20 other IPTV players, and what's new in each release of ${site.name}.`;
+        intents = blogIntents();
         const kinds = [...KINDS.map((k) => k.kind), ...new Set(sorted.map((p) => p.kind))].filter((k, i, a) => a.indexOf(k) === i);
         sections = kinds
             .map((kind) => {
@@ -533,13 +702,13 @@ export function indexPage(site, { posts, folder, latestVersion }) {
                 if (!list.length) return "";
                 const meta = KINDS.find((k) => k.kind === kind);
                 const folderOf = list[0].folder;
+                const preview = indexPreview(list, kind);
                 const all =
                     folderOf && list.every((p) => p.folder === folderOf)
                         ? `<a class="more" href="/blog/${folderOf}/">All ${esc(kindTitle(kind).toLowerCase())} ›</a>`
                         : "";
-                return `<section aria-labelledby="k-${kind}"><div class="section-head"><h2 id="k-${kind}" class="section-title">${esc(kindTitle(kind))}</h2>${all}</div>${meta ? `<p class="lede">${esc(meta.blurb)}</p>` : ""}<ul class="post-grid">${list
-                    .slice(0, 6)
-                    .map((p) => postCard(p))
+                return `<section aria-labelledby="k-${kind}"><div class="section-head"><h2 id="k-${kind}" class="section-title">${esc(kindTitle(kind))}</h2>${all}</div>${meta ? `<p class="lede">${esc(meta.blurb)}</p>` : ""}<ul class="post-grid">${preview
+                    .map((p) => postCard(p, 3, { showKind: false }))
                     .join("\n")}</ul></section>`;
             })
             .join("\n");
@@ -550,6 +719,7 @@ export function indexPage(site, { posts, folder, latestVersion }) {
 ${crumbs}
 <h1>${esc(title)}</h1>
 <p class="lede">${esc(description)}</p>
+${intents}
 ${sections}
 ${ctaCard(site, "blog", latestVersion)}
 </div>`;
@@ -579,17 +749,32 @@ ${ctaCard(site, "blog", latestVersion)}
     });
 }
 
+/** How many features each group shows before "Show more" (docs/decisions/website.md). */
+const FEATURE_PREVIEW = 4;
+
+const featureItem = (f) =>
+    `<li><span class="tick">${icon("check", 18)}</span><span><b>${esc(f.title)}</b>${f.premium ? ' <span class="pill">Premium</span>' : ""}<br /><span class="muted">${esc(f.body)}</span></span></li>`;
+
 /** The landing page: the template with the features, the badges and the newest posts filled in. */
 export function homePage(site, { template, groups, posts, latestVersion }) {
     const features = groups
-        .map(
-            (g) => `<section class="feature-group" aria-labelledby="fg-${g.id}">
+        .map((g) => {
+            const preview = g.items.slice(0, FEATURE_PREVIEW);
+            const rest = g.items.slice(FEATURE_PREVIEW);
+            const more =
+                rest.length === 0
+                    ? ""
+                    : `<details class="feature-more"><summary>Show ${rest.length} more</summary><ul>
+${rest.map(featureItem).join("\n")}
+</ul></details>`;
+            return `<section class="feature-group" aria-labelledby="fg-${g.id}">
 <h3 id="fg-${g.id}"><span class="fg-icon">${icon(g.icon)}</span>${esc(g.title)}</h3>
 <ul>
-${g.items.map((f) => `<li><span class="tick">${icon("check", 18)}</span><span><b>${esc(f.title)}</b>${f.premium ? ' <span class="pill">Premium</span>' : ""}<br /><span class="muted">${esc(f.body)}</span></span></li>`).join("\n")}
+${preview.map(featureItem).join("\n")}
 </ul>
-</section>`,
-        )
+${more}
+</section>`;
+        })
         .join("\n");
     const count = groups.reduce((n, g) => n + g.items.length, 0);
     const latest = homePosts(site, posts)

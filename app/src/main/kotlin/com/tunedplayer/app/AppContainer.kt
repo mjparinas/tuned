@@ -38,10 +38,10 @@ import com.tunedplayer.app.data.SyncCopyRepository
 import com.tunedplayer.app.data.SyncRepository
 import com.tunedplayer.app.data.TitleRatings
 import com.tunedplayer.app.data.TraktAccount
-import com.tunedplayer.app.data.TraktHistoryImport
 import com.tunedplayer.app.data.TuneRepository
 import com.tunedplayer.app.data.TunedAccount
 import com.tunedplayer.app.data.TvRelay
+import com.tunedplayer.app.data.WatchedHistoryImport
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.UsageStats
@@ -57,6 +57,7 @@ import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScanWorker
 import com.tunedplayer.app.work.ScheduledRecordings
 import com.tunedplayer.app.work.SyncScheduler
+import com.tunedplayer.app.work.TitlePrefetch
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -64,6 +65,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -136,6 +138,13 @@ class AppContainer(
             ),
         )
     }
+
+    /** A film's or show's page fetched as the remote rests on its poster, or a finger comes down on it ([TitlePrefetch]). */
+    val titlePrefetch by lazy {
+        TitlePrefetch(appScope, { metadata }, { browseWarm }) {
+            connectivity.onlineNow() && settings.settings.first().warmNextScreens
+        }
+    }
     val scheduler = SyncScheduler(context) { quietStart.openNow() }
     val guideFixes by lazy { GuideFixRepository(db, sync, scheduler, credentials) }
     val updates by lazy { GitHubUpdates(context, http, scope = appScope) }
@@ -174,7 +183,8 @@ class AppContainer(
     val metadata by lazy { MetadataRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), appScope, ::tmdbReachable) }
     val titleRatings by lazy { TitleRatings(db, metadata) }
     val savedArtwork by lazy { SavedArtwork(context, db, metadata) }
-    val traktImport by lazy { TraktHistoryImport(trakt, db) }
+    val traktImport by lazy { WatchedHistoryImport(trakt, db, "TraktImport") }
+    val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
     val profiles by lazy { ProfileRepository(db, settings, browseFilters) }
 
