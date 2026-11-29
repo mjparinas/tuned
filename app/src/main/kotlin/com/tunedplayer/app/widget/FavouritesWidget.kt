@@ -3,6 +3,7 @@ package com.tunedplayer.app.widget
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -253,9 +254,10 @@ private fun ChannelGrid(
     val context = LocalContext.current
     val columns = (size.width / GRID_TILE_WIDTH).toInt().coerceIn(2, MAX_COLUMNS)
     val rows = ((size.height - GRID_HEADER) / GRID_TILE_HEIGHT).toInt().coerceAtLeast(1)
-    WidgetCard {
+    val shown = tiles.take(columns * rows)
+    WidgetCard(height = favouritesGridHeight(size.height, shown.size, columns)) {
         WidgetHeader(context.getString(R.string.widget_favourites))
-        tiles.take(columns * rows).chunked(columns).forEach { row ->
+        shown.chunked(columns).forEach { row ->
             // Every row is the same height, whatever the widget's size: a taller widget shows more channels, not
             // taller tiles (Melvin, 2026-11-20: "I like the size of the channels when the widget is smaller").
             Row(GlanceModifier.fillMaxWidth().height(GRID_TILE_HEIGHT)) {
@@ -329,6 +331,12 @@ private val STRIP_TILE = 72.dp
 private val GRID_HEADER = 56.dp
 private val GRID_TILE_WIDTH = 96.dp
 private val GRID_TILE_HEIGHT = 116.dp
+
+internal fun favouritesGridHeight(
+    height: Dp,
+    tileCount: Int,
+    columns: Int,
+): Dp = minOf(height, GRID_HEADER + GRID_TILE_HEIGHT * ((tileCount + columns - 1) / columns))
 
 /** The logo plate's height in the grid, as on a 4 by 2 widget, the size Melvin liked. */
 private val GRID_PLATE = 64.dp
