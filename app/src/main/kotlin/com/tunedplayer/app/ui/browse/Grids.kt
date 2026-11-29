@@ -95,7 +95,7 @@ internal fun MovieGrid(
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(movies, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
-        // Keep loading placeholders out of the grid so they do not affect its scroll state.
+        // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
         if (movies.firstLoad) {
             PosterSkeletons()
         } else {
@@ -177,7 +177,7 @@ internal fun ShowGrid(
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(shows, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
-        // Keep loading placeholders out of the grid so they do not affect its scroll state.
+        // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
         if (shows.firstLoad) {
             PosterSkeletons()
         } else {
