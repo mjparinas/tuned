@@ -1,6 +1,7 @@
 package com.tunedplayer.app.ui.browse
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -100,6 +101,10 @@ class TvBrowseLayoutTest {
     }
 
     private fun assertGroupBadgesAcrossTop() {
+        val dramaChip = hasText("Drama") and hasClickAction()
+        compose.waitUntil(WAIT_MS) {
+            compose.onAllNodes(dramaChip).fetchSemanticsNodes().isNotEmpty()
+        }
         val all =
             compose
                 .onAllNodes(hasText(app.getString(R.string.filter_all)))
@@ -112,7 +117,7 @@ class TvBrowseLayoutTest {
                 .onFirst()
                 .fetchSemanticsNode()
                 .boundsInRoot
-        val drama = compose.onNodeWithText("Drama").fetchSemanticsNode().boundsInRoot
+        val drama = compose.onNode(dramaChip).fetchSemanticsNode().boundsInRoot
         assertEquals(all.top, favourites.top)
         assertEquals(all.top, drama.top)
         assertEquals(true, favourites.left > all.left && drama.left > favourites.left)
