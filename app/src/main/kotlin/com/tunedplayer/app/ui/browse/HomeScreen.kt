@@ -167,6 +167,7 @@ fun HomeScreen(
     // things we can do to make it appear quick").
     val tabPlaces = rememberSaveableStateHolder()
     val empty by vm.empty.collectAsStateWithLifecycle()
+    val firstRun = empty == true
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val lastError by vm.lastError.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
@@ -288,7 +289,11 @@ fun HomeScreen(
                     // On a TV, Search is on the rail (mic-first); the per-tab box would only duplicate typing.
                     if (tv) {
                         if (tab.kind == ContentKind.LIVE) {
-                            TvLiveTopBar(grid = settings.liveGrid, onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) })
+                            TvLiveTopBar(
+                                visible = !firstRun,
+                                grid = settings.liveGrid,
+                                onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
+                            )
                         }
                         return@Scaffold
                     }
@@ -348,7 +353,7 @@ fun HomeScreen(
                     return@Scaffold
                 }
                 Column(Modifier.padding(padding).fillMaxSize()) {
-                    if (empty == true) {
+                    if (firstRun) {
                         // No download queued or running and no error saved: it ended without saying why, so say so with
                         // Retry rather than spin on forever (Melvin, 2026-11-20).
                         val ended = !refreshing && requestedPending == false
@@ -762,10 +767,13 @@ private val PROFILE_BADGE = 48.dp
 
 /** On a TV, Live TV keeps only the guide-grid toggle in the top bar; Search is on the rail. */
 @Composable
-private fun TvLiveTopBar(
+internal fun TvLiveTopBar(
+    visible: Boolean,
     grid: Boolean,
     onToggleGrid: () -> Unit,
 ) {
+    // There is no list or guide to switch while the first download is getting the channels ready.
+    if (!visible) return
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier

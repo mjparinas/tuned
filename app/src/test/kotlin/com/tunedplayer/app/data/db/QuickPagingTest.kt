@@ -14,6 +14,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -287,12 +288,17 @@ class QuickPagingTest {
         before.record(live(), 300, before.stamp(live()))
         withTimeout(10_000) { while (!file.exists()) delay(10) }
 
-        val after = ListCounts(db, scope, file)
-        val first = QuickPagingSource(db, after, live()).page()
+        val afterScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher())
+        try {
+            val after = ListCounts(db, afterScope, file)
+            val first = QuickPagingSource(db, after, live()).page()
 
-        assertNull(after.exact(live()), "a guess until it is counted again")
-        assertEquals(300 - PAGE.toInt(), first.itemsAfter, "the whole length from the first page")
-        file.delete()
+            assertNull(after.exact(live()), "a guess until it is counted again")
+            assertEquals(300 - PAGE.toInt(), first.itemsAfter, "the whole length from the first page")
+        } finally {
+            afterScope.cancel()
+            file.delete()
+        }
     }
 
     @Test

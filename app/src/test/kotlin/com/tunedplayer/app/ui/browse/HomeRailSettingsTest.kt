@@ -1,5 +1,7 @@
 package com.tunedplayer.app.ui.browse
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -97,7 +99,7 @@ class HomeRailSettingsTest {
         compose.onNodeWithContentDescription(app.getString(R.string.grid_show)).assertExists()
     }
 
-    /** A TV has no menu at all: search, Settings and the guide toggle are each one press away. */
+    /** A TV has no menu at all: search and Settings are each one press away. */
     @Test
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
     fun aTvHasNoMenu() {
@@ -107,6 +109,29 @@ class HomeRailSettingsTest {
         compose.onNode(hasText(app.getString(R.string.rail_search)) and isSelectable()).assertExists()
         compose.onNode(hasText(app.getString(R.string.settings)) and isSelectable()).performClick()
         assertEquals(1, opened)
+    }
+
+    /** The first-run message and an empty guide toggle must never be on the TV screen together. */
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun aTvHidesTheGuideToggleWhileChannelsAreGettingReady() {
+        compose.setContent {
+            Column {
+                Text(app.getString(R.string.first_run_loading))
+                TvLiveTopBar(visible = false, grid = false, onToggleGrid = {})
+            }
+        }
+
+        compose.onNodeWithText(app.getString(R.string.first_run_loading)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.grid_show)).assertDoesNotExist()
+    }
+
+    /** Once channels exist, the guide toggle returns to the TV's upper-right corner. */
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun aTvShowsTheGuideToggleOnceChannelsAreReady() {
+        compose.setContent { TvLiveTopBar(visible = true, grid = false, onToggleGrid = {}) }
+
         compose.onNodeWithText(app.getString(R.string.grid_show)).assertExists()
     }
 }
