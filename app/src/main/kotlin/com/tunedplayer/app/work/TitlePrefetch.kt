@@ -6,6 +6,7 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 /**
  * Gets a film's or show's page ready before it is opened (Melvin, 2026-11-28: "prefetch on focus", "should happen for
@@ -29,11 +30,34 @@ class TitlePrefetch(
         name: String,
         tv: Boolean,
     ) {
+        start(name, tv, wait = false)
+    }
+
+    /**
+     * The remote landed on a poster: wait [REST_MS] so flipping along a row asks nothing, then fetch. Moving on to
+     * another title cancels the wait.
+     */
+    fun focused(
+        name: String,
+        tv: Boolean,
+    ) {
+        start(name, tv, wait = true)
+    }
+
+    private fun start(
+        name: String,
+        tv: Boolean,
+        wait: Boolean,
+    ) {
         val key = key(name, tv)
         if (key == current && job?.isActive == true) return
         job?.cancel()
         current = key
-        job = scope.launchSafely(TAG) { details(name, tv) }
+        job =
+            scope.launchSafely(TAG) {
+                if (wait) delay(REST_MS)
+                details(name, tv)
+            }
     }
 
     /**

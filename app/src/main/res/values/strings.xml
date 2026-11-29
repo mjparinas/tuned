@@ -53,6 +53,8 @@
     <string name="player_next">Next: %1$s</string>
     <string name="player_not_allowed">This is locked on this profile. Open Tuned to unlock it.</string>
     <string name="player_error">Can\'t play this stream (%1$s)</string>
+    <string name="player_loading">Loading…</string>
+    <string name="player_resuming">Resuming from %1$s…</string>
 
     <string name="sync_channel">Refreshing channels</string>
     <string name="sync_running">Refreshing channels and guide</string>
