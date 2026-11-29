@@ -3,6 +3,7 @@ package com.tunedplayer.app.widget
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,6 +151,7 @@ internal fun ContinueContent(data: ContinueData) {
                 context.getString(R.string.widget_continue_signed_out_body),
                 context.getString(R.string.widget_open_tuned),
                 compact,
+                height = continueHeight(size.height),
             )
         }
 
@@ -159,11 +161,12 @@ internal fun ContinueContent(data: ContinueData) {
                 context.getString(R.string.widget_continue_empty),
                 context.getString(R.string.widget_open_tuned),
                 compact,
+                height = continueHeight(size.height),
             )
         }
 
         compact || size.width < POSTERS_FROM_WIDTH -> {
-            OneTitle(data.cards.first(), wide = size.width >= POSTERS_FROM_WIDTH)
+            OneTitle(data.cards.first(), wide = size.width >= POSTERS_FROM_WIDTH, height = continueHeight(size.height))
         }
 
         else -> {
@@ -177,6 +180,7 @@ internal fun ContinueContent(data: ContinueData) {
 private fun OneTitle(
     card: ContinueCard,
     wide: Boolean,
+    height: Dp,
 ) {
     val context = LocalContext.current
     WidgetCard(
@@ -184,6 +188,7 @@ private fun OneTitle(
             .clickable(actionStartActivity(PlayerActivity.intent(context, card.id)))
             .semantics { contentDescription = describe(context, card) },
         padding = 10.dp,
+        height = height,
     ) {
         if (wide) {
             Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -220,7 +225,7 @@ private fun Posters(
     val context = LocalContext.current
     val count = (size.width / POSTER_WIDTH).toInt().coerceIn(2, MAX_POSTERS)
     val shown = cards.take(count)
-    WidgetCard {
+    WidgetCard(height = continueHeight(size.height)) {
         WidgetHeader(context.getString(R.string.widget_continue))
         Row(GlanceModifier.fillMaxWidth().defaultWeight()) {
             shown.forEach { card ->
@@ -302,6 +307,9 @@ private fun describe(
 
 /** Shorter than this shows one title. */
 private val POSTERS_FROM_HEIGHT = 170.dp
+private val CONTINUE_MAX_HEIGHT = 180.dp
+
+internal fun continueHeight(height: Dp): Dp = minOf(height, CONTINUE_MAX_HEIGHT)
 
 /** Narrower than this shows the poster above the title; wider shows posters side by side (when tall enough). */
 private val POSTERS_FROM_WIDTH = 230.dp
