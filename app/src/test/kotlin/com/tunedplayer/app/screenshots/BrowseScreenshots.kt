@@ -2,6 +2,7 @@ package com.tunedplayer.app.screenshots
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import com.tunedplayer.app.ui.SearchRoute
 import com.tunedplayer.app.ui.ShowRoute
 import com.tunedplayer.app.ui.browse.FirstDownload
 import com.tunedplayer.app.ui.browse.FirstRun
+import com.tunedplayer.app.ui.browse.HomeRail
 import com.tunedplayer.app.ui.browse.RefreshBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -403,13 +405,18 @@ private fun FirstDownloadSample() {
 /** The first run screen itself, as Home shows it, with the same sample progress. */
 @Composable
 private fun FirstRunSample() {
-    FirstRun(
-        refreshing = true,
-        progress = SyncProgress(SyncProgress.Step.ReadPlaylist, 21_600_000, 48_000_000, rows = 12_345, steps = SAMPLE_STEPS),
-        error = "",
-        onRetry = {},
-        onChangeLogin = {},
-    )
+    Row(Modifier.fillMaxSize()) {
+        HomeRail(selected = 0, onSelect = {}, onOpenDownloads = {}, onOpenSettings = {})
+        Box(Modifier.weight(1f)) {
+            FirstRun(
+                refreshing = true,
+                progress = SyncProgress(SyncProgress.Step.ReadPlaylist, 21_600_000, 48_000_000, rows = 12_345, steps = SAMPLE_STEPS),
+                error = "",
+                onRetry = {},
+                onChangeLogin = {},
+            )
+        }
+    }
 }
 
 /** Ids for the event channels [BrowseScreenshots.eventsFromChannelNames] adds, clear of the sample playlist's. */
