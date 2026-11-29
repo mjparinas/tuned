@@ -1024,6 +1024,14 @@ const SECTIONS = {
             const split = (r.log ?? "").startsWith("==== Device ====\n") ? r.log.indexOf("\n==== Log ====\n") : -1;
             const details = split > 0 ? r.log.slice("==== Device ====\n".length, split) : "";
             const log = split > 0 ? r.log.slice(split + "\n==== Log ====\n".length) : r.log;
+            const copyLogs = () => {
+                const text = details ? `==== Device ====\n${details}\n==== Log ====\n${log ?? ""}` : (log ?? r.log ?? "");
+                if (!text) return toast("Nothing to copy.");
+                navigator.clipboard
+                    ?.writeText(text)
+                    .then(() => toast("Copied."))
+                    .catch(() => toast("Couldn't copy."));
+            };
             return h(
                 "div",
                 { class: "card" },
@@ -1060,6 +1068,7 @@ const SECTIONS = {
                     r.install_id
                         ? h("button", { class: "btn small", onclick: () => go("Installs", { open: r.install_id }) }, "Open install")
                         : null,
+                    details || log ? h("button", { class: "btn small", onclick: copyLogs }, "Copy logs") : null,
                     isAdmin() ? note : null,
                     isAdmin() && r.status !== "done" ? h("button", { class: "btn small primary", onclick: act("done") }, "Done") : null,
                     isAdmin() && r.status !== "dismissed"

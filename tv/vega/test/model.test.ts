@@ -265,7 +265,15 @@ describe("search, favourites and TMDB details on Vega", () => {
             : u.pathname === "/3/search/movie"
               ? { results: [{ id: 9 }] }
               : u.pathname === "/3/movie/9"
-                ? { id: 9, title: "Paper Boats", overview: "Two friends.", runtime: 112, genres: [{ name: "Drama" }], vote_average: 7.8 }
+                ? {
+                      id: 9,
+                      title: "Paper Boats",
+                      overview: "Two friends.",
+                      runtime: 112,
+                      genres: [{ name: "Drama" }],
+                      vote_average: 7.8,
+                      videos: { results: [{ site: "YouTube", type: "Trailer", key: "dQw4w9WgXcQ", official: true }] },
+                  }
                 : u.pathname === "/3/search/tv"
                   ? { results: [{ id: 44 }] }
                   : u.pathname === "/3/tv/44"
@@ -329,7 +337,18 @@ describe("search, favourites and TMDB details on Vega", () => {
         const movie = model.visibleTitles("movies")[0];
         await model.openTitle(movie);
         await until(() => !model.state.detailsLoad.busy && movie.id in model.state.details);
-        expect(model.state.details[movie.id]).toMatchObject({ overview: "Two friends.", runtime: 112, genres: ["Drama"] });
+        expect(model.state.details[movie.id]).toMatchObject({
+            overview: "Two friends.",
+            runtime: 112,
+            genres: ["Drama"],
+            trailer: "dQw4w9WgXcQ",
+        });
+        model.openTrailer(model.state.details[movie.id]!.trailer!);
+        expect(model.state.route).toBe("trailer");
+        expect(model.state.trailer).toBe("dQw4w9WgXcQ");
+        model.closeTrailer();
+        expect(model.state.route).toBe("title");
+        expect(model.state.trailer).toBeNull();
 
         const show = model.visibleTitles("shows")[0];
         await model.openTitle(show);

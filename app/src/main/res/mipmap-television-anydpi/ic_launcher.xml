@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fire TV sideloads ignore android:banner and letterbox a square phone icon. Point the TV
+     launcher icon at the 16:9 banner so the home tile fills (docs/decisions/tv.md#fire-tv). -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@mipmap/tv_banner" />

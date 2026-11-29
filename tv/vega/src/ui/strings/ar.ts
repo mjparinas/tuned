@@ -96,6 +96,9 @@ export const ar: Strings = {
     favouriteRemoved: (name: string) => `أُزيل ${name} من المفضلة.`,
     gettingDetails: "جارٍ جلب التفاصيل…",
     detailsFailed: "تعذّر الوصول إلى TMDB. تُعرض تفاصيل قائمة التشغيل نفسها.",
+    trailer: "الإعلان",
+    trailerBack: "رجوع يغلق الإعلان",
+    trailerFailed: "تعذّر تشغيل الإعلان. تحقق من اتصال الجهاز بالإنترنت وحاول مرة أخرى.",
     cast: "طاقم التمثيل",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

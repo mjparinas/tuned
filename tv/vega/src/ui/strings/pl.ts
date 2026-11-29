@@ -98,6 +98,9 @@ export const pl: Strings = {
     favouriteRemoved: (name: string) => `${name} usunięto z Ulubionych.`,
     gettingDetails: "Pobieranie szczegółów…",
     detailsFailed: "Nie można połączyć się z TMDB. Pokazujemy szczegóły z playlisty.",
+    trailer: "Zwiastun",
+    trailerBack: "Wstecz zamyka zwiastun",
+    trailerFailed: "Nie udało się odtworzyć zwiastuna. Sprawdź internet na sticku i spróbuj ponownie.",
     cast: "Obsada",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.yield
 
 /**
  * The ratings Top rated sorts on (Melvin, 2026-11-21: "sorting by rating ... doesn't really seem to be doing anything";
@@ -53,6 +54,8 @@ class TitleRatings(
         // Feedback at once: applying cached ratings and listing unasked titles can take minutes on a huge library
         // (Melvin, 2026-11-29: Top rated on a TV showed nothing while that ran).
         running.value = Progress(tv, done = 0, total = 0, startedAt)
+        // Let collectors (and the screen) see the preparing state before a fast count overwrites it.
+        yield()
         try {
             TitleRatingsSql.applyAll(db)
             if (!metadata.hasKey()) return@withLock

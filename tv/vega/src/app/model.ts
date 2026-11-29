@@ -95,6 +95,7 @@ export type Route =
     | "shows"
     | "search"
     | "title"
+    | "trailer"
     | "player"
     | "settings"
     | "account"
@@ -207,6 +208,8 @@ export interface State {
     /** TMDB's details per title id; null when TMDB has no match. */
     details: Record<string, Details | null>;
     detailsLoad: { id: string | null; busy: boolean; failed: boolean };
+    /** YouTube video id while the trailer WebView is open; null otherwise. */
+    trailer: string | null;
     /** TMDB's episode names per "tmdbId:season". */
     seasons: Record<string, EpisodeInfo[]>;
     query: string;
@@ -310,6 +313,7 @@ export class AppModel {
         notice: null,
         details: {},
         detailsLoad: { id: null, busy: false, failed: false },
+        trailer: null,
         seasons: {},
         query: "",
         playlists: [],
@@ -973,6 +977,23 @@ export class AppModel {
     closeTitle(): void {
         const kind = this.state.title?.kind === "show" ? "shows" : "movies";
         this.go(this.titleFrom === "search" ? "search" : kind);
+    }
+
+    /**
+     * YouTube trailer in Amazon's WebView (docs/decisions/vega.md). Stops any IPTV stream first so two never
+     * overlap, then opens the embed. Back returns to the title page.
+     */
+    openTrailer(videoId: string): void {
+        const id = videoId.trim();
+        if (!id) return;
+        this.scrobbleEnd();
+        this.endTune();
+        launchSafely("trailer.stop", () => this.stream.stop());
+        this.set({ trailer: id, vod: null, route: "trailer" });
+    }
+
+    closeTrailer(): void {
+        this.set({ trailer: null, route: this.state.title ? "title" : "movies" });
     }
 
     episodesOf(title: Title): Episode[] | null {
@@ -1954,6 +1975,7 @@ export class AppModel {
             favourites: new Set(),
             details: {},
             detailsLoad: { id: null, busy: false, failed: false },
+            trailer: null,
             seasons: {},
             query: "",
             adding: false,

@@ -95,6 +95,9 @@ export const tr: Strings = {
     favouriteRemoved: (name: string) => `${name} Favorilerden çıkarıldı.`,
     gettingDetails: "Ayrıntılar alınıyor…",
     detailsFailed: "TMDB'ye ulaşılamadı. Oynatma listesinin kendi ayrıntıları gösteriliyor.",
+    trailer: "Fragman",
+    trailerBack: "Geri fragmanı kapatır",
+    trailerFailed: "Fragman oynatılamadı. Stick'in internetini kontrol edip yeniden deneyin.",
     cast: "Oyuncular",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

@@ -20,6 +20,7 @@ import { SearchScreen } from "./ui/SearchScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { SignInScreen } from "./ui/SignInScreen";
 import { TitleScreen } from "./ui/TitleScreen";
+import { TrailerScreen } from "./ui/TrailerScreen";
 import type { VegaPlayer } from "./platform/VegaPlayer";
 
 export function useModelState(model: AppModel): State {
@@ -49,7 +50,7 @@ class Recover extends React.Component<{ children: React.ReactNode; onError: () =
 export function ReminderBanner({ model, state }: { model: AppModel; state: State }) {
     const dp = useDp();
     const due = state.due;
-    if (!due || state.route === "player") return null;
+    if (!due || state.route === "player" || state.route === "trailer") return null;
     return (
         <View
             accessibilityLiveRegion="assertive"
@@ -128,6 +129,9 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                 case "title":
                     model.closeTitle();
                     return true;
+                case "trailer":
+                    model.closeTrailer();
+                    return true;
                 default:
                     back.exitApp();
                     return true;
@@ -167,6 +171,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <SearchScreen model={model} state={state} />;
         case "title":
             return <TitleScreen model={model} state={state} />;
+        case "trailer":
+            return <TrailerScreen model={model} state={state} />;
         case "player":
             return <PlayerScreen ref={playerRef} model={model} state={state} player={player} />;
         case "settings":

@@ -95,6 +95,9 @@ export const en = {
     favouriteRemoved: (name: string) => `${name} is out of Favourites.`,
     gettingDetails: "Getting details…",
     detailsFailed: "Couldn't reach TMDB. Showing the playlist's own details.",
+    trailer: "Trailer",
+    trailerBack: "Back closes the trailer",
+    trailerFailed: "Couldn't play the trailer. Check the stick's internet and try again.",
     cast: "Cast",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
