@@ -53,7 +53,11 @@ class SyncWorker(
         val container = applicationContext.container
         // A refresh the person asked for opens this at once ([QuietStart.openNow]); a scheduled one waits for the first screen.
         container.quietStart.await()
-        if (container.credentials.load() == null) return Result.success()
+        val first = inputData.getBoolean(KEY_FIRST, false)
+        if (container.credentials.load() == null) {
+            // Restore may have scheduled this a beat before the login was committed; try again once.
+            return if (first && container.cloudSync.signedIn.value) Result.retry() else Result.success()
+        }
         // A 400 MB playlist on a slow server can take many minutes. Running as a foreground service keeps the
         // download going when the screen turns off or another app comes forward (Android otherwise cuts the
         // connection: "Software caused connection abort"). Android 12+ refuses this when started from the background;
@@ -65,10 +69,22 @@ class SyncWorker(
             } catch (_: IllegalStateException) {
                 false
             }
+        val guideOnly = inputData.getString(KEY_MODE) == MODE_GUIDE
         return try {
-            // Watched only while nothing is cached: once channels are in, a slow guide or details step is no hang.
+            // First download after restore or sign-in: prefer the account's playlist backup (live channels + a day of
+            // guide) so Home isn't empty while the provider URL loads; films, shows and the full guide still come from
+            // the URL next. If there is no copy yet, the URL path below is the only source (2026-11-29).
+            if (first && !guideOnly) {
+                attempt(TAG, "Couldn't fill from the account's playlist backup") {
+                    if (!container.db.items().any() && container.accountChannels.fill()) {
+                        Widgets.refresh(applicationContext)
+                    }
+                }
+            }
+            // Watched only while nothing is cached: once channels are in (from the account copy or the URL), a slow
+            // guide or details step is no hang.
             watchdog.watch(armed = { !container.db.items().any() }) {
-                if (inputData.getString(KEY_MODE) == MODE_GUIDE) {
+                if (guideOnly) {
                     container.sync.refreshGuide(::report)
                 } else {
                     container.sync.refreshAll(::report)
@@ -77,6 +93,9 @@ class SyncWorker(
             // New guide data: alerts for followed teams' next games, and the widgets' "on now" lines move on too.
             attempt(TAG, "Couldn't set event alerts") { container.events.scheduleAlerts() }
             Widgets.refresh(applicationContext)
+            // Keep the account's playlist backup current after every successful refresh, so a new device can fill from
+            // it and the website's Channels page has something to show (clients that never shared yet upload here).
+            attempt(TAG, "Couldn't save the channel list to the account") { container.sharedChannels.run() }
             // A copy left running for days still hears about a new release.
             UpdateNotice.checkInBackground(applicationContext)
             Result.success()
@@ -104,6 +123,8 @@ class SyncWorker(
         if (cached || !container.accountChannels.fill()) return null
         container.settings.update { it.copy(lastSyncError = "") }
         Widgets.refresh(applicationContext)
+        // A device that filled from the account still keeps that copy current for others.
+        attempt(TAG, "Couldn't save the channel list to the account") { container.sharedChannels.run() }
         return Result.retry()
     }
 

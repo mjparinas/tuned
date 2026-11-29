@@ -5,6 +5,7 @@ import com.tunedplayer.app.core.Classifier
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.PlaylistEntry
 import com.tunedplayer.app.core.Programme
+import com.tunedplayer.app.core.ProgrammeGenre
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
@@ -12,17 +13,20 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Fills Live TV from the copy of this playlist kept in the Tuned account ([SharedChannels]) when the first download
- * from the provider fails or stalls (Melvin, 2026-11-20: "if we can't get the playlist from the provider but the user
- * has it on their account, just get it from there and we can refresh the real one later"). The copy holds the live
- * channels and about 12 hours of guide; films and shows come with the next refresh from the provider, which runs
- * later as usual. Links in the copy have the login hidden, and this device fills in its own.
+ * Fills Live TV from the copy of this playlist kept in the Tuned account ([SharedChannels]): preferred on a first
+ * download after restore (before the playlist URL), and as a fallback when the provider fails or stalls (Melvin,
+ * 2026-11-20: "if we can't get the playlist from the provider but the user has it on their account, just get it from
+ * there and we can refresh the real one later"; 2026-11-29: try the account copy first). The copy holds the live
+ * channels and about a day of guide; films and shows come with the provider URL refresh. Links in the copy have the
+ * login hidden, and this device fills in its own.
  */
 class AccountChannels(
     private val account: TunedAccount,
@@ -33,15 +37,15 @@ class AccountChannels(
     suspend fun fill(): Boolean {
         if (!account.signedIn.value) return false
         val c = login() ?: return false
-        // A portal's links need a session the copy can't carry, so portals aren't kept there (SharedChannels).
-        if (c.kind == Credentials.Kind.Stalker || c.kind.isMediaServer) return false
+        // Portals and media servers need a live session; a local file was never shared (SharedChannels).
+        if (c.kind == Credentials.Kind.Stalker || c.kind == Credentials.Kind.File || c.kind.isMediaServer) return false
         val id = ChannelShare.playlistId(c.server, c.username, c.playlistUrl)
         val text = attempt(TAG, "Couldn't fetch the account's channel list") { account.channelList(id) }.getOrNull() ?: return false
         val copy = attempt(TAG, "Couldn't read the account's channel list") { read(text, c.username, c.password) }.getOrNull()
         if (copy == null || copy.channels.isEmpty()) return false
         val saved =
             attempt(TAG, "Couldn't save the account's channel list") { sync.fillFromCopy(copy.channels, copy.guide) }.getOrDefault(0)
-        if (saved > 0) AppLog.i(TAG) { "The provider didn't answer; filled $saved channels from the Tuned account" }
+        if (saved > 0) AppLog.i(TAG) { "Filled $saved channels from the Tuned account's playlist backup" }
         return saved > 0
     }
 
@@ -69,6 +73,9 @@ class AccountChannels(
                     val name = row.text(0) ?: return@mapIndexedNotNull null
                     val link = row.text(5)?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
                     val group = row.text(1).orEmpty()
+                    // Prefer the copy's country and adult flag (what the other device shared); fall back for older rows.
+                    val region = row.text(6)?.takeIf { it.isNotBlank() } ?: Regions.detect(group, null, name)
+                    val adult = row.flag(7) ?: Classifier.isAdult(group, name)
                     PlaylistEntry(
                         name = name,
                         url = ChannelShare.showLogin(link, username, password),
@@ -76,8 +83,8 @@ class AccountChannels(
                         group = group,
                         tvgId = row.text(3)?.takeIf { it.isNotBlank() },
                         logo = row.text(2)?.takeIf { it.isNotBlank() },
-                        region = Regions.detect(group, null, name),
-                        adult = Classifier.isAdult(group, name),
+                        region = region,
+                        adult = adult,
                         episode = null,
                         order = order,
                     )
@@ -89,7 +96,7 @@ class AccountChannels(
             return Copy(channels, guide)
         }
 
-        /** One `[start, stop, title]` row, in epoch seconds; null when it isn't one. */
+        /** One `[start, stop, title, genre]` row, in epoch seconds; null when it isn't one. Genre is [ProgrammeGenre.code]. */
         private fun programme(
             channelId: String,
             row: JsonArray?,
@@ -97,7 +104,31 @@ class AccountChannels(
             val start = (row?.getOrNull(0) as? JsonPrimitive)?.longOrNull
             val stop = (row?.getOrNull(1) as? JsonPrimitive)?.longOrNull
             val title = row?.text(2)
-            return if (start == null || stop == null || title == null) null else Programme(channelId, start * MS, stop * MS, title, null)
+            if (start == null || stop == null || title == null) return null
+            val genre = (row.getOrNull(3) as? JsonPrimitive)?.intOrNull ?: 0
+            val categories = categoryFor(genre)
+            return Programme(channelId, start * MS, stop * MS, title, null, categories)
+        }
+
+        /** A guide category word [ProgrammeGenre.of] recognizes for [code], so fillFromCopy can store the genre. */
+        private fun categoryFor(code: Int): List<String> = when (ProgrammeGenre.fromCode(code)) {
+            ProgrammeGenre.SPORTS -> listOf("Sports")
+            ProgrammeGenre.MOVIES -> listOf("Movie")
+            ProgrammeGenre.NEWS -> listOf("News")
+            ProgrammeGenre.KIDS -> listOf("Kids")
+            ProgrammeGenre.DOCUMENTARY -> listOf("Documentary")
+            null -> emptyList()
+        }
+
+        /** 1/0 or true/false at [index]; null when the row is older and has no flag there. */
+        private fun JsonArray.flag(index: Int): Boolean? {
+            val value = getOrNull(index) as? JsonPrimitive ?: return null
+            value.booleanOrNull?.let { return it }
+            return when (value.intOrNull) {
+                1 -> true
+                0 -> false
+                else -> null
+            }
         }
 
         private fun JsonArray.text(index: Int): String? = (getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

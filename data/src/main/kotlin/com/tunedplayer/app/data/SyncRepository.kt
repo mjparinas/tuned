@@ -11,6 +11,7 @@ import com.tunedplayer.app.core.MediaServer
 import com.tunedplayer.app.core.PlaylistEntry
 import com.tunedplayer.app.core.PlaylistLink
 import com.tunedplayer.app.core.Programme
+import com.tunedplayer.app.core.ProgrammeGenre
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.StableId
 import com.tunedplayer.app.core.Stalker
@@ -200,7 +201,20 @@ class SyncRepository(
                 try {
                     writer.begin()
                     for (batch in guide.chunked(BATCH)) {
-                        writer.add(batch.map { ProgrammeEntity(0, it.channelId, it.start, it.stop, it.title, null) })
+                        writer.add(
+                            batch.map {
+                                ProgrammeEntity(
+                                    0,
+                                    it.channelId,
+                                    it.start,
+                                    it.stop,
+                                    it.title,
+                                    null,
+                                    // Keep sports/movies/etc. from the account copy so Live TV's "On now" filter works.
+                                    genre = ProgrammeGenre.of(it.categories, it.title)?.code ?: 0,
+                                )
+                            },
+                        )
                     }
                     writer.commit()
                 } finally {
