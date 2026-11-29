@@ -87,7 +87,11 @@ class WidgetScreenshots : Screenshots() {
         val look = WidgetLook(theme = ThemeMode.DARK)
         val cards =
             runBlocking(Dispatchers.IO) {
-                ContinueWidget.cards(app, app.container.settings.settings.first())
+                ContinueWidget.cards(
+                    app,
+                    app.container.settings.settings
+                        .first(),
+                )
             }
         val continuing = ContinueData(look, signedIn = true, cards = cards)
         draw(
