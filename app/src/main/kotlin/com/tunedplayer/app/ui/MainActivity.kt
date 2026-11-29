@@ -183,12 +183,12 @@ class MainActivity : ComponentActivity() {
         NavHost(
             navController = nav,
             startDestination = start,
-            enterTransition = ScreenFade.enterTransition,
-            exitTransition = ScreenFade.exitTransition,
-            popEnterTransition = ScreenFade.enterTransition,
-            popExitTransition = ScreenFade.exitTransition,
-            predictivePopEnterTransition = ScreenFade.predictiveEnterTransition,
-            predictivePopExitTransition = ScreenFade.predictiveExitTransition,
+            enterTransition = ScreenTransitions.enterTransition,
+            exitTransition = ScreenTransitions.exitTransition,
+            popEnterTransition = ScreenTransitions.enterTransition,
+            popExitTransition = ScreenTransitions.exitTransition,
+            predictivePopEnterTransition = ScreenTransitions.predictiveEnterTransition,
+            predictivePopExitTransition = ScreenTransitions.predictiveExitTransition,
         ) {
             // Each feature adds its own screens, in its own file, so two features never edit the same lines here.
             playlistScreens(app)
