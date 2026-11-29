@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -26,4 +27,18 @@ internal fun Modifier.prefetchOnPress(
             prefetch.pressed(name, tv)
         }
     }
+}
+
+/**
+ * On a TV, a film's or show's page starts loading once the remote rests on its poster
+ * ([com.tunedplayer.app.work.TitlePrefetch.REST_MS]), so OK opens a page that is already whole. Flipping along a row
+ * cancels the wait.
+ */
+@Composable
+internal fun Modifier.prefetchOnFocus(
+    name: String,
+    tv: Boolean,
+): Modifier {
+    val prefetch = LocalContext.current.container.titlePrefetch
+    return onFocusChanged { if (it.hasFocus) prefetch.focused(name, tv) }
 }
