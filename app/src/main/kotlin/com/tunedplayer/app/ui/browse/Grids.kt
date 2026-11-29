@@ -87,7 +87,6 @@ internal fun MovieGrid(
     val picker = rememberListPicker()
     val library: LibraryViewModel = viewModel()
     val watched by library.watched.collectAsStateWithLifecycle()
-    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(movies, gridState = state) { it.logo }
@@ -104,7 +103,6 @@ internal fun MovieGrid(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
-                ratingProgress(ratings?.takeIf { !it.tv })
                 continueWatching(vm, ContentKind.MOVIE, onPlay)
                 favouritesRow(
                     shows = false,
@@ -164,7 +162,6 @@ internal fun ShowGrid(
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
-    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(shows, gridState = state) { it.logo }
@@ -181,7 +178,6 @@ internal fun ShowGrid(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
-                ratingProgress(ratings?.takeIf { it.tv })
                 continueWatching(vm, ContentKind.SERIES, onPlay)
                 favouritesRow(shows = true, visible = { fullList(vm, ContentKind.SERIES) }, onOpenMovie = {}, onOpenShow = onOpenShow)
                 items(count = shows.itemCount, key = shows.itemKey { it.showKey }) { index ->

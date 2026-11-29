@@ -381,12 +381,13 @@ class BrowseViewModel(
         }
     }
 
-    /** Ratings being looked up for Top rated ([TitleRatings]), for the line above the grid; null when none are. */
+    /** Ratings being looked up for Top rated ([TitleRatings]), for the sticky bar above the lists; null when none are. */
     val ratingProgress: StateFlow<TitleRatings.Progress?> get() = container.titleRatings.progress
 
     init {
         // Top rated sorts on the rating each poster shows, TMDB's: while it's chosen, the titles TMDB hasn't been asked
         // about yet are looked up in the background, after the first screen is up, and the list re-sorts as they land.
+        // Films then shows (one mutex): the sticky bar still shows whichever fill is under way on either Top rated tab.
         viewModelScope.launchSafely("BrowseViewModel") {
             container.quietStart.await()
             combine(sort(ContentKind.MOVIE), sort(ContentKind.SERIES)) { films, shows ->
