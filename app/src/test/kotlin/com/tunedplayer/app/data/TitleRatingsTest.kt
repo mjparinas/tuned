@@ -9,7 +9,9 @@ import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -63,6 +65,23 @@ class TitleRatingsTest {
     fun close() {
         db.close()
         server.close()
+    }
+
+    @Test
+    fun fillReportsProgressBeforeTheFirstAsk() = runTest {
+        db.items().insertAll(listOf(film(1, "Dune"), film(2, "Heat")))
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    MockResponse.Builder().body(hit(request.url.encodedPath)).build()
+            }
+        val seen = mutableListOf<TitleRatings.Progress?>()
+        backgroundScope.launch { ratings.progress.collect { seen += it } }
+        yield()
+        ratings.fill(tv = false)
+        assertTrue(seen.any { it != null && it.total == 0 }, "preparing progress before counting finishes: $seen")
+        assertTrue(seen.any { it != null && it.total == 2 }, "lookup progress once titles are counted: $seen")
+        assertEquals(null, ratings.progress.value)
     }
 
     @Test

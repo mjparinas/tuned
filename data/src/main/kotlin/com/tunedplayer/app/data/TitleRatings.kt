@@ -30,7 +30,9 @@ class TitleRatings(
 ) {
     /**
      * How far a lookup has got: [done] of [total] titles, for Shows when [tv]. [startedAt] is when this fill began, so
-     * the screen can estimate how much longer it will take.
+     * the screen can estimate how much longer it will take. [total] is 0 while the device is still counting titles
+     * (applying cached ratings and listing what TMDB hasn't been asked about), so the screen can show feedback at once
+     * on a big library before the first ask.
      */
     data class Progress(
         val tv: Boolean,
@@ -48,13 +50,17 @@ class TitleRatings(
 
     /** Puts what the device knows in place, then asks TMDB about the titles it hasn't yet. Shows when [tv]. */
     suspend fun fill(tv: Boolean) = lock.withLock {
+        val startedAt = System.currentTimeMillis()
+        // Feedback at once: applying cached ratings and listing unasked titles can take minutes on a huge library
+        // (Melvin, 2026-11-29: Top rated on a TV showed nothing while that ran).
+        running.value = Progress(tv, done = 0, total = 0, startedAt)
         try {
             TitleRatingsSql.applyAll(db)
             if (!metadata.hasKey()) return@withLock
             val names = unasked(tv)
             if (names.isEmpty()) return@withLock
             AppLog.i(TAG) { "Looking up ${names.size} ratings for Top rated" }
-            lookUp(names, tv)
+            lookUp(names, tv, startedAt)
         } finally {
             running.value = null
         }
@@ -63,11 +69,11 @@ class TitleRatings(
     private suspend fun lookUp(
         names: List<String>,
         tv: Boolean,
+        startedAt: Long,
     ) {
         var done = 0
         var failedInARow = 0
         var rateLimitedInARow = 0
-        val startedAt = System.currentTimeMillis()
         var applied = startedAt
         running.value = Progress(tv, 0, names.size, startedAt)
         var index = 0

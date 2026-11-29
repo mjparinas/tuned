@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -100,15 +98,18 @@ internal fun sortName(order: TitleSort.Order): Int = when (order) {
 }
 
 /**
- * Above a grid sorted Top rated while its ratings are being looked up ([TitleRatings]): how many of how many, how much
- * longer at the current rate, and a bar, so the list re-sorting under it is no mystery. Gone once they're in.
+ * Above Movies/Shows while Top rated is looking up TMDB ratings ([TitleRatings]): how many of how many, how much longer
+ * at the current rate, and a bar. Sits outside the grid (same place as a refresh bar) so a TV remote focusing the first
+ * poster can't scroll it away (Melvin, 2026-11-29). [Progress.total] of 0 means still preparing, with an indeterminate bar.
  */
-internal fun LazyGridScope.ratingProgress(progress: TitleRatings.Progress?) {
-    if (progress == null || progress.total <= 0) return
-    item(key = "rating-progress", span = { GridItemSpan(maxLineSpan) }, contentType = "rating-progress") {
-        val numbers = NumberFormat.getIntegerInstance()
-        val context = LocalContext.current
-        val line =
+@Composable
+internal fun RatingProgressBar(progress: TitleRatings.Progress) {
+    val context = LocalContext.current
+    val line =
+        if (progress.total <= 0) {
+            stringResource(R.string.sort_rating_preparing)
+        } else {
+            val numbers = NumberFormat.getIntegerInstance()
             ProgressEta.withEta(
                 context,
                 stringResource(R.string.sort_rating_progress, numbers.format(progress.done), numbers.format(progress.total)),
@@ -116,12 +117,16 @@ internal fun LazyGridScope.ratingProgress(progress: TitleRatings.Progress?) {
                 progress.total.toLong(),
                 progress.startedAt,
             )
-        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                line,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            line,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (progress.total <= 0) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
             LinearProgressIndicator(
                 progress = { progress.done.toFloat() / progress.total },
                 modifier = Modifier.fillMaxWidth(),
