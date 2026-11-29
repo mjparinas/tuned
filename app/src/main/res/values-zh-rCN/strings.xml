@@ -45,6 +45,8 @@
     <string name="player_next">接下来：%1$s</string>
     <string name="player_not_allowed">此内容在当前个人资料中已锁定。请打开 Tuned 解锁。</string>
     <string name="player_error">无法播放此直播流 (%1$s)</string>
+    <string name="player_loading">正在加载…</string>
+    <string name="player_resuming">从 %1$s 继续…</string>
     <string name="sync_channel">正在刷新频道</string>
     <string name="sync_running">正在刷新频道和节目单</string>
     <string name="sync_size_of">%1$s / %2$s</string>
@@ -398,6 +400,7 @@
     <string name="sort_added">最近添加</string>
     <string name="sort_year">最新</string>
     <string name="sort_rating">评分最高</string>
+    <string name="sort_rating_preparing">正在准备评分…</string>
     <string name="sort_rating_progress">正在获取评分：%1$s / %2$s</string>
     <string name="sort_title">A 到 Z</string>
     <string name="live_filters">筛选</string>

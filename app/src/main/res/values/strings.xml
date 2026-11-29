@@ -53,6 +53,8 @@
     <string name="player_next">Next: %1$s</string>
     <string name="player_not_allowed">This is locked on this profile. Open Tuned to unlock it.</string>
     <string name="player_error">Can\'t play this stream (%1$s)</string>
+    <string name="player_loading">Loading…</string>
+    <string name="player_resuming">Resuming from %1$s…</string>
 
     <string name="sync_channel">Refreshing channels</string>
     <string name="sync_running">Refreshing channels and guide</string>
@@ -438,6 +440,7 @@
     <string name="sort_added">Recently added</string>
     <string name="sort_year">Newest</string>
     <string name="sort_rating">Top rated</string>
+    <string name="sort_rating_preparing">Getting ratings ready…</string>
     <string name="sort_rating_progress">Getting ratings: %1$s of %2$s</string>
     <string name="sort_title">A to Z</string>
     <string name="live_filters">Filters</string>

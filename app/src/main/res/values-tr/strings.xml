@@ -45,6 +45,8 @@
     <string name="player_next">Sonra: %1$s</string>
     <string name="player_not_allowed">Bu, bu profilde kilitli. Kilidi açmak için Tuned\'ı aç.</string>
     <string name="player_error">Bu yayın oynatılamıyor (%1$s)</string>
+    <string name="player_loading">Yükleniyor…</string>
+    <string name="player_resuming">%1$s konumundan sürdürülüyor…</string>
     <string name="sync_channel">Kanallar yenileniyor</string>
     <string name="sync_running">Kanallar ve rehber yenileniyor</string>
     <string name="sync_size_of">%1$s / %2$s</string>
@@ -417,6 +419,7 @@
     <string name="sort_added">Son eklenenler</string>
     <string name="sort_year">En yeni</string>
     <string name="sort_rating">En yüksek puanlı</string>
+    <string name="sort_rating_preparing">Puanlar hazırlanıyor…</string>
     <string name="sort_rating_progress">Puanlar alınıyor: %2$s içinden %1$s</string>
     <string name="sort_title">A\'dan Z\'ye</string>
     <string name="live_filters">Filtreler</string>

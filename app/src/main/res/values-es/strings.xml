@@ -45,6 +45,8 @@
     <string name="player_next">Después: %1$s</string>
     <string name="player_not_allowed">Esto está bloqueado en este perfil. Abre Tuned para desbloquearlo.</string>
     <string name="player_error">No se puede reproducir esta emisión (%1$s)</string>
+    <string name="player_loading">Cargando…</string>
+    <string name="player_resuming">Reanudando desde %1$s…</string>
     <string name="sync_channel">Actualizando canales</string>
     <string name="sync_running">Actualizando canales y guía</string>
     <string name="sync_size_of">%1$s de %2$s</string>
@@ -436,6 +438,7 @@
     <string name="sort_added">Añadidos recientemente</string>
     <string name="sort_year">Más recientes</string>
     <string name="sort_rating">Mejor valorados</string>
+    <string name="sort_rating_preparing">Preparando valoraciones…</string>
     <string name="sort_rating_progress">Obteniendo valoraciones: %1$s de %2$s</string>
     <string name="sort_title">A–Z</string>
     <string name="live_filters">Filtros</string>

@@ -100,6 +100,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.ScreenLayout
+import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.StartTab
@@ -198,13 +199,9 @@ fun HomeScreen(
             }
         }
     }
-    // The channel or title under the remote's focus on a TV, for the details beside the list or grid.
+    // The channel under the remote's focus on a TV, for the details beside the Live TV list.
     var focusedChannel by remember { mutableStateOf<ChannelWithNow?>(null) }
-    var focusedPoster by remember { mutableStateOf<PosterFocus?>(null) }
-    LaunchedEffect(tab.kind) {
-        focusedChannel = null
-        focusedPoster = null
-    }
+    LaunchedEffect(tab.kind) { focusedChannel = null }
     // On a TV, closing the pane puts the remote's focus back on the item that opened it (ui/common/TvFocus).
     var focusReturn by remember { mutableIntStateOf(0) }
     val closeDetail: () -> Unit = {
@@ -373,12 +370,18 @@ fun HomeScreen(
                         requestedProgress != null -> RefreshBar(checkNotNull(requestedProgress))
                         requestedPending == true -> RefreshStarting()
                     }
+                    // Top rated's TMDB fill: sticky above the grid so a TV remote focusing the first poster can't scroll
+                    // it away (Melvin, 2026-11-29). Shown whenever this tab is Top rated and a fill is under way, even if
+                    // the other tab's titles are being looked up first.
+                    val tabSort by vm.sort(tab.kind).collectAsStateWithLifecycle()
+                    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
+                    if (tabSort == TitleSort.Order.RATING) {
+                        ratings?.let { RatingProgressBar(it) }
+                    }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                    // Keep the category badges across the top on every tab; TVs retain the focus details pane beside
-                    // the grid without giving up a column of poster space.
-                    val tvPosterColumns = tv && (tab.kind == ContentKind.MOVIE || tab.kind == ContentKind.SERIES)
+                    // Keep the category badges across the top on every tab. Movies and Shows give the poster grid the
+                    // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
-                    val tvColumns = tvPosterColumns || tvLiveInfo
                     val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
                     CategoryChips(vm, tab.kind, onGroupHidden, events)
                     val lists: @Composable () -> Unit = {
@@ -392,7 +395,7 @@ fun HomeScreen(
                                         openGuide,
                                         onOpenSearch,
                                         focusReturn,
-                                        onFocusChannel = if (tvColumns) ({ focusedChannel = it }) else null,
+                                        onFocusChannel = if (tvLiveInfo) ({ focusedChannel = it }) else null,
                                     )
                                 }
 
@@ -404,7 +407,6 @@ fun HomeScreen(
                                         settings.alwaysShowScrollbar,
                                         onOpenSearch,
                                         focusReturn,
-                                        onFocusMovie = if (tvColumns) ({ focusedPoster = PosterFocus.Movie(it) }) else null,
                                     )
                                 }
 
@@ -416,7 +418,6 @@ fun HomeScreen(
                                         settings.alwaysShowScrollbar,
                                         onOpenSearch,
                                         focusReturn,
-                                        onFocusShow = if (tvColumns) ({ focusedPoster = PosterFocus.Show(it) }) else null,
                                     )
                                 }
                             }
@@ -436,22 +437,21 @@ fun HomeScreen(
                             Box(Modifier.fillMaxSize()) { lists() }
                         }
                     }
-                    if (tvColumns) {
+                    if (tvLiveInfo) {
                         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                            // Details take what the list leaves, up to a limit, and are left out before poster names get
-                            // cut short on a TV too narrow for both.
-                            val reserved = TV_LIST_MIN_WIDTH
-                            val info = (maxWidth - reserved).coerceAtMost(TV_INFO_MAX_WIDTH)
+                            // Details take what the list leaves, up to a limit, and are left out before names get cut
+                            // short on a TV too narrow for both.
+                            val info = (maxWidth - TV_LIST_MIN_WIDTH).coerceAtMost(TV_INFO_MAX_WIDTH)
                             Row(Modifier.fillMaxSize()) {
                                 Box(Modifier.weight(1f)) { body() }
                                 if (info >= TV_INFO_MIN_WIDTH) {
-                                    val paneMod =
-                                        Modifier.width(info).fillMaxHeight().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)
-                                    if (tab.kind == ContentKind.LIVE) {
-                                        ChannelInfoPane(focusedChannel, paneMod)
-                                    } else {
-                                        PosterInfoPane(focusedPoster, paneMod)
-                                    }
+                                    ChannelInfoPane(
+                                        focusedChannel,
+                                        Modifier
+                                            .width(info)
+                                            .fillMaxHeight()
+                                            .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+                                    )
                                 }
                             }
                         }
@@ -756,7 +756,7 @@ internal fun DownloadsIcon(downloads: DownloadsViewModel = viewModel()) {
     }
 }
 
-/** A TV list stays readable beside its focused-title pane; the pane is left out before poster names get cut short. */
+/** A TV Live list stays readable beside its channel details pane; the pane is left out before names get cut short. */
 internal val TV_LIST_MIN_WIDTH = 340.dp
 internal val TV_INFO_MIN_WIDTH = 180.dp
 internal val TV_INFO_MAX_WIDTH = 260.dp

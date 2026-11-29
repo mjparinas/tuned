@@ -37,7 +37,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -80,17 +79,14 @@ internal fun MovieGrid(
     onOpenMovie: (Long) -> Unit,
     alwaysShowScrollbar: Boolean,
     onSearchEverything: (String) -> Unit,
-    /** Changes when focus should come back to the grid on a TV, such as the pane beside it closing. */
+    /** Changes when focus should come back to the grid on a TV, such as a detail pane closing. */
     focusReturn: Int = 0,
-    /** On a TV, the film the remote moves onto, for the details beside the grid. */
-    onFocusMovie: ((ItemEntity) -> Unit)? = null,
 ) {
     val movies = vm.movies.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
     val library: LibraryViewModel = viewModel()
     val watched by library.watched.collectAsStateWithLifecycle()
-    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(movies, gridState = state) { it.logo }
@@ -107,7 +103,6 @@ internal fun MovieGrid(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
-                ratingProgress(ratings?.takeIf { !it.tv })
                 continueWatching(vm, ContentKind.MOVIE, onPlay)
                 favouritesRow(
                     shows = false,
@@ -126,13 +121,10 @@ internal fun MovieGrid(
                         val done = movie.id in watched
                         Poster(
                             modifier =
-                                Modifier.tvFocusItem(focus, movie.id, first = index == 0).prefetchOnPress(movie.name, tv = false).then(
-                                    if (onFocusMovie == null) {
-                                        Modifier
-                                    } else {
-                                        Modifier.onFocusChanged { if (it.hasFocus) onFocusMovie(movie) }
-                                    },
-                                ),
+                                Modifier
+                                    .tvFocusItem(focus, movie.id, first = index == 0)
+                                    .prefetchOnPress(movie.name, tv = false)
+                                    .prefetchOnFocus(movie.name, tv = false),
                             title = Titles.display(movie.name),
                             image = movie.logo,
                             favourite = favourite,
@@ -165,14 +157,11 @@ internal fun ShowGrid(
     onPlay: (Long) -> Unit,
     alwaysShowScrollbar: Boolean,
     onSearchEverything: (String) -> Unit,
-    /** Changes when focus should come back to the grid on a TV, such as the pane beside it closing. */
+    /** Changes when focus should come back to the grid on a TV, such as a detail pane closing. */
     focusReturn: Int = 0,
-    /** On a TV, the show the remote moves onto, for the details beside the grid. */
-    onFocusShow: ((ShowSummary) -> Unit)? = null,
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
-    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(shows, gridState = state) { it.logo }
@@ -189,7 +178,6 @@ internal fun ShowGrid(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
-                ratingProgress(ratings?.takeIf { it.tv })
                 continueWatching(vm, ContentKind.SERIES, onPlay)
                 favouritesRow(shows = true, visible = { fullList(vm, ContentKind.SERIES) }, onOpenMovie = {}, onOpenShow = onOpenShow)
                 items(count = shows.itemCount, key = shows.itemKey { it.showKey }) { index ->
@@ -204,18 +192,9 @@ internal fun ShowGrid(
                         Poster(
                             modifier =
                                 Modifier
-                                    .tvFocusItem(
-                                        focus,
-                                        show.showKey,
-                                        first = index == 0,
-                                    ).prefetchOnPress(show.showName, tv = true)
-                                    .then(
-                                        if (onFocusShow == null) {
-                                            Modifier
-                                        } else {
-                                            Modifier.onFocusChanged { if (it.hasFocus) onFocusShow(show) }
-                                        },
-                                    ),
+                                    .tvFocusItem(focus, show.showKey, first = index == 0)
+                                    .prefetchOnPress(show.showName, tv = true)
+                                    .prefetchOnFocus(show.showName, tv = true),
                             title = Titles.display(show.showName),
                             image = art.image,
                             rating = art.rating,
