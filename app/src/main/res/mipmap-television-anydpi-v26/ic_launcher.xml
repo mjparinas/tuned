@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Fire TV / Android TV (API 26+): beat the phone adaptive icon. Sideloaded Fire TV ignores
-     android:banner and letterboxes a square launcher icon; a 16:9 mipmap fills the home tile. -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@mipmap/tv_banner" />
