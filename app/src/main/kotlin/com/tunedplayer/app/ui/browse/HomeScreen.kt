@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -370,13 +369,13 @@ fun HomeScreen(
                         requestedPending == true -> RefreshStarting()
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                    // Live TV keeps groups horizontal (Melvin, 2026-11-22) with details beside the list; Movies and Shows
-                    // put groups down the left with a focus details pane (Melvin, 2026-11-19: "use the big screen").
+                    // Keep the category badges across the top on every tab; TVs retain the focus details pane beside
+                    // the grid without giving up a column of poster space.
                     val tvPosterColumns = tv && (tab.kind == ContentKind.MOVIE || tab.kind == ContentKind.SERIES)
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
                     val tvColumns = tvPosterColumns || tvLiveInfo
                     val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
-                    if (!tvPosterColumns) CategoryChips(vm, tab.kind, onGroupHidden, events)
+                    CategoryChips(vm, tab.kind, onGroupHidden, events)
                     val lists: @Composable () -> Unit = {
                         tabPlaces.SaveableStateProvider(tab.kind.name) {
                             when (tab.kind) {
@@ -433,22 +432,12 @@ fun HomeScreen(
                         }
                     }
                     if (tvColumns) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            // The details take what the middle column leaves, up to a limit, and are left out on a TV too
-                            // narrow for them (a pane open beside the list, say). Movies/Shows also reserve the groups column.
-                            val reserved = if (tvPosterColumns) TV_GROUPS_WIDTH + TV_LIST_MIN_WIDTH else TV_LIST_MIN_WIDTH
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            // Details take what the list leaves, up to a limit, and are left out before poster names get
+                            // cut short on a TV too narrow for both.
+                            val reserved = TV_LIST_MIN_WIDTH
                             val info = (maxWidth - reserved).coerceAtMost(TV_INFO_MAX_WIDTH)
                             Row(Modifier.fillMaxSize()) {
-                                if (tvPosterColumns) {
-                                    CategoryChips(
-                                        vm,
-                                        tab.kind,
-                                        onGroupHidden,
-                                        events,
-                                        vertical = true,
-                                        modifier = Modifier.width(TV_GROUPS_WIDTH).fillMaxHeight(),
-                                    )
-                                }
                                 Box(Modifier.weight(1f)) { body() }
                                 if (info >= TV_INFO_MIN_WIDTH) {
                                     val paneMod =
@@ -563,8 +552,6 @@ private fun CategoryChips(
     /** Live events, first in Live TV's row (it used to be an icon beside search). Null elsewhere. */
     onOpenEvents: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** On a TV's Movies and Shows: groups down a column. Live TV keeps the horizontal row. */
-    vertical: Boolean = false,
 ) {
     val groups by vm.groups(kind).collectAsStateWithLifecycle()
     val lists by vm.lists(kind).collectAsStateWithLifecycle()
@@ -674,22 +661,12 @@ private fun CategoryChips(
             }
         }
     }
-    // A TV's Movies/Shows column: one group under the next, so the arrows go straight down and right into the grid.
-    if (vertical) {
-        LazyColumn(
-            modifier,
-            contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            content = content,
-        )
-    } else {
-        LazyRow(
-            modifier,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
+    LazyRow(
+        modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 @Composable
@@ -774,11 +751,7 @@ internal fun DownloadsIcon(downloads: DownloadsViewModel = viewModel()) {
     }
 }
 
-/**
- * On a TV, Movies and Shows reserve a groups column; Live TV, Movies and Shows all reserve a readable middle column
- * and a focus details pane that is left out before names get cut short.
- */
-internal val TV_GROUPS_WIDTH = 160.dp
+/** A TV list stays readable beside its focused-title pane; the pane is left out before poster names get cut short. */
 internal val TV_LIST_MIN_WIDTH = 340.dp
 internal val TV_INFO_MIN_WIDTH = 180.dp
 internal val TV_INFO_MAX_WIDTH = 260.dp
