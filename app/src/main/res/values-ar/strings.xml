@@ -45,6 +45,8 @@
     <string name="player_next">التالي: %1$s</string>
     <string name="player_not_allowed">هذا مقفل في هذا الملف الشخصي. افتح Tuned لفتحه.</string>
     <string name="player_error">يتعذّر تشغيل هذا البث (%1$s)</string>
+    <string name="player_loading">جارٍ التحميل…</string>
+    <string name="player_resuming">الاستئناف من %1$s…</string>
     <string name="sync_channel">تحديث القنوات</string>
     <string name="sync_running">جارٍ تحديث القنوات والدليل</string>
     <string name="sync_size_of">%1$s من %2$s</string>
