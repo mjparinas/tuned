@@ -83,6 +83,28 @@ class WidgetScreenshots : Screenshots() {
     }
 
     @Test
+    fun continueSizes() {
+        val look = WidgetLook(theme = ThemeMode.DARK)
+        val cards =
+            runBlocking(Dispatchers.IO) {
+                ContinueWidget.cards(
+                    app,
+                    app.container.settings.settings
+                        .first(),
+                )
+            }
+        val continuing = ContinueData(look, signedIn = true, cards = cards)
+        draw(
+            "widgets-continue-sizes",
+            listOf(
+                Placed(FULL, TWO_CELLS) { ContinueContent(continuing) },
+                Placed(FULL, FOUR_CELLS) { ContinueContent(continuing) },
+            ),
+            look,
+        )
+    }
+
+    @Test
     fun empty() {
         val look = WidgetLook(theme = ThemeMode.DARK)
         draw(

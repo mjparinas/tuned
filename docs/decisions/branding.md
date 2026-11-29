@@ -33,6 +33,10 @@
 
 "The red is cut off on the right, either remove a colour, or push them closer together." All seven accent colours stay; the swatches in Settings › Appearance share the row's width (up to 40 dp each, 8 dp apart) instead of scrolling sideways, so the last one is never cut off on a narrow phone.
 
+## Moving between screens is instant (Melvin, 2026-11-29)
+
+The cross-fade chosen on 2026-11-28 is removed. Melvin: "can you remove all those fades, transitions should be instant". Opening any screen, Back, and Android's predictive back gesture now switch immediately, without fading or shrinking. `ScreenTransitions` (`ui/ScreenTransitions.kt`) sets all six `NavHost` transitions to `EnterTransition.None` or `ExitTransition.None`, overriding Navigation Compose's defaults.
+
 ## The website (Melvin, 2026-11-19)
 
 "Can you style the website similar to the app, add the logo, colours, etc." The public pages of the server's website (`/account`, `/tv`, the order-number page at `/` and `/app/signed-in`) share one stylesheet, `devices/public/site.css`, built from the app's own theme (`ui/theme/Theme.kt`): its Material 3 light and dark colours, picked by the device's setting as the app's System theme does; cards rounded 20, text fields 14 and buttons fully round, as `TunedShapes` sets; semibold titles; and a soft violet glow behind the top of the page. Every page opens with the channel stack on ink and the name, linking to the account page, and the card that sells Premium or seats has the mark's violet to teal edge. The favicon, Apple touch icon and SVG icon are the same mark (`favicon.ico`, `apple-touch-icon.png`, `icon.svg`, from `docs/branding/`), and the browser's bar takes the page's background colour. Fonts are the device's own (Roboto on Android, like the app), so nothing loads from another site and the content security policy stays `'self'`. The admin keeps its own look ([admin](admin.md)).

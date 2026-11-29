@@ -246,6 +246,12 @@
     <string name="settings_header_troubleshooting">حل المشكلات</string>
     <string name="settings_logs_summary">تقارير الأعطال والسجل الأخير، للقراءة أو النسخ أو المشاركة. بيانات الدخول مستبعدة.</string>
     <string name="logs_title">السجلات</string>
+    <string name="settings_speed_trace">تسجيل تتبّع السرعة</string>
+    <string name="settings_speed_trace_summary">يعيد تشغيل Tuned ويقيس بدء تشغيله والثواني العشرين التالية، لإيجاد مواضع البطء على هذا الجهاز. تُحفظ القياسات في السجلات.</string>
+    <string name="settings_speed_trace_restarting">جارٍ إعادة تشغيل Tuned للتسجيل…</string>
+    <string name="settings_speed_trace_recording">جارٍ التسجيل، بقي %1$d ث. استخدم Tuned كالمعتاد.</string>
+    <string name="settings_speed_trace_done">تم. القياسات في السجلات.</string>
+    <string name="settings_speed_trace_done_home">تم: ظهرت الشاشة الرئيسية بعد %1$s ث من بدء Tuned. القياسات في السجلات.</string>
     <string name="logs_copy">نسخ السجل</string>
     <string name="logs_copied">نُسخ السجل</string>
     <string name="logs_share">مشاركة السجل</string>
@@ -262,18 +268,13 @@
         <item quantity="other">%d تقرير عطل أو تجمّد</item>
     </plurals>
     <string name="report_title">الإبلاغ عن مشكلة</string>
-    <string name="report_summary">يرسل الإصدار وهذا الجهاز وآخر عطل أو تجمّد والسجل الأخير، بلا بيانات دخول، إلى Tuned أو إلى أي مكان تشاركه فيه.</string>
-    <string name="report_copied">لا يوجد هنا ما يمكنه المشاركة، فنُسخ التقرير. الصقه في بريد إلكتروني أو رسالة.</string>
-    <string name="report_failed">تعذّرت مشاركة التقرير أو نسخه. قسم السجلات أدناه يحوي التفاصيل نفسها.</string>
-    <string name="report_subject">تقرير مشكلة في Tuned %1$s</string>
-    <string name="report_dialog_text">صِف ما حدث. يُرسَل معه الإصدار وهذا الجهاز وآخر عطل أو تجمّد والسجل الأخير، مع حذف بيانات الدخول.</string>
+    <string name="report_summary">يرسل إلى Tuned ما حدث والسجل الأخير وآخر تعطل أو تجمد وتفاصيل هذا الجهاز، مثل طرازه وإصدار Android. لا تُرسل بيانات تسجيل الدخول.</string>
+    <string name="report_dialog_text">صِف ما حدث. يُرسل معه السجل الأخير وآخر تعطل أو تجمد وتفاصيل هذا الجهاز، مثل طرازه وإصدار Android، بدون بيانات تسجيل الدخول.</string>
     <string name="report_what">ماذا حدث؟</string>
     <string name="report_contact">بريد إلكتروني للرد (اختياري)</string>
     <string name="report_send">إرسال إلى Tuned</string>
     <string name="report_sending">جارٍ الإرسال…</string>
-    <string name="report_share_instead">المشاركة بدلًا من ذلك</string>
     <string name="report_sent">أُرسل إلى Tuned. شكرًا لإخبارنا.</string>
-    <string name="report_send_failed">تعذّر الإرسال. تحقّق من الاتصال وحاول مرة أخرى، أو شاركه بدلًا من ذلك.</string>
     <string name="logs_report_summary">يرسل هذا السجل وتفاصيل هذا الجهاز، مثل طرازه وإصدار Android، إلى Tuned. لا حاجة إلى الكتابة، ولا تُرسَل بيانات تسجيل الدخول.</string>
     <string name="logs_report_sending">جارٍ إرسال هذا السجل وتفاصيل هذا الجهاز…</string>
     <string name="logs_report_failed">تعذّر الإرسال. تحقّق من الاتصال، ثم حاول مرة أخرى.</string>
@@ -426,6 +427,10 @@
     <string name="premium_store_unreachable">تعذّر الوصول إلى Google Play. حاول مرة أخرى بعد قليل.</string>
     <string name="premium_loading">جارٍ طلب الأسعار من Google Play…</string>
     <string name="premium_fine_print">تتجدد الخطة السنوية حتى تلغيها في Google Play. شراء واحد يغطي حتى 3 أجهزة على حساب Google الخاص بك، مثل هاتف وتلفزيون وجهاز آخر.</string>
+    <string name="premium_account_only">يأتي Premium على هذا التلفاز مع حسابك في Tuned. لديك Premium بالفعل؟ سجّل الدخول أدناه وسيعمل هنا.</string>
+    <string name="premium_account_check">تحقّق مرة أخرى</string>
+    <string name="premium_account_none">لا يتضمن حسابك في Tuned اشتراك Premium بعد.</string>
+    <string name="premium_account_unreachable">تعذّر الوصول إلى حسابك في Tuned. حاول مرة أخرى بعد قليل.</string>
     <string name="premium_summary_on">مفعّل</string>
     <string name="premium_summary_off">الخطة المجانية. اطّلع على ما يضيفه Premium</string>
     <string name="premium_locked">Premium</string>

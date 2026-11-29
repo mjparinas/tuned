@@ -179,7 +179,7 @@ class PlaylistWriter(
             apply(onApply)
         }
         ShowGroups.rebuild(db)
-        // Rewritten films start without what Top rated sorts on: put the posters' ratings back.
+        // Rewritten films start without what Top rated sorts on: put TMDB's ratings back.
         TitleRatingsSql.applyFilms(db)
         Upkeep.optimize(db)
         return seen.size
@@ -300,6 +300,7 @@ class PlaylistWriter(
         val rating = item.rating
         if (rating == null) bindNull(19) else bindDouble(19, rating)
         bindString(20, item.sortTitle)
+        bindLong(21, item.tags.toLong())
     }
 
     private fun SupportSQLiteStatement.bindText(
@@ -351,6 +352,7 @@ class PlaylistWriter(
                 "year",
                 "rating",
                 "sortTitle",
+                "tags",
             )
         val COLUMNS = COLUMN_LIST.joinToString()
         const val SCHEMA =
@@ -358,7 +360,7 @@ class PlaylistWriter(
                 "groupName TEXT NOT NULL, region TEXT, adult INTEGER NOT NULL, logo TEXT, url TEXT NOT NULL, tvgId TEXT, " +
                 "showKey TEXT, showName TEXT, season INTEGER, episode INTEGER, sortOrder INTEGER NOT NULL, " +
                 "number INTEGER NOT NULL DEFAULT 0, added INTEGER NOT NULL DEFAULT 0, year INTEGER, rating REAL, " +
-                "sortTitle TEXT NOT NULL DEFAULT ''"
+                "sortTitle TEXT NOT NULL DEFAULT '', tags INTEGER NOT NULL DEFAULT 0"
 
         /** A stream that came back exactly as it was. */
         val SAME = COLUMN_LIST.drop(1).joinToString(" AND ") { "i.$it IS n.$it" }
@@ -390,7 +392,7 @@ object ShowGroups {
         db.withTransaction {
             sql.execSQL("DELETE FROM show_groups")
             sql.execSQL("INSERT INTO show_groups ($COLUMNS) SELECT * FROM temp.show_groups_next")
-            // The rating each card shows (TMDB's) goes over the provider's, so Top rated sorts on it.
+            // Top rated is TMDB only; replace the provider ratings ShowGroups just wrote.
             sql.execSQL(TitleRatingsSql.SHOWS)
         }
         sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")

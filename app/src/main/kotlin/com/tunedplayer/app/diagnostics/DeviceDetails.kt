@@ -115,7 +115,7 @@ object DeviceDetails {
     private fun app(context: Context) = section("Tuned") {
         add("Version") { "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})" }
         add("Build") { BuildConfig.GIT_COMMIT.ifEmpty { "local" } }
-        add("From") { if (BuildConfig.GITHUB_UPDATES) "GitHub" else "store" }
+        add("From") { BuildConfig.STORE }
         add("Debug") { BuildConfig.DEBUG }
         add("Installed by") { installer(context) ?: "unknown (side-loaded)" }
         add("First installed") { date(packageInfo(context).firstInstallTime) }
@@ -249,7 +249,9 @@ object DeviceDetails {
         val c = context.container
         val install = attempt(TAG, "Couldn't read the install id") { c.usage.idIfOn() }.getOrNull()
         return section("Account") {
-            add("Tuned account") { if (c.tunedAccount.signedIn.value) c.tunedAccount.email.value ?: "signed in" else "signed out" }
+            // Signed in or not, never the email: the report is non-identifying (Melvin, 2026-11-21); the person can give an
+            // email for a reply in Report a problem.
+            add("Tuned account") { if (c.tunedAccount.signedIn.value) "signed in" else "signed out" }
             add("Install id") { install ?: "usage stats off" }
         }
     }

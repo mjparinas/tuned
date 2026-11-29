@@ -234,6 +234,12 @@
     <string name="settings_header_troubleshooting">Solución de problemas</string>
     <string name="settings_logs_summary">Informes de fallos y el registro reciente, para leer, copiar o compartir. Sin datos de acceso.</string>
     <string name="logs_title">Registros</string>
+    <string name="settings_speed_trace">Grabar un registro de velocidad</string>
+    <string name="settings_speed_trace_summary">Reinicia Tuned y mide su inicio y los 20 segundos siguientes, para encontrar lentitudes en este dispositivo. Los tiempos van a Registros.</string>
+    <string name="settings_speed_trace_restarting">Reiniciando Tuned para grabar…</string>
+    <string name="settings_speed_trace_recording">Grabando, quedan %1$d s. Usa Tuned como siempre.</string>
+    <string name="settings_speed_trace_done">Listo. Los tiempos están en Registros.</string>
+    <string name="settings_speed_trace_done_home">Listo: el inicio apareció %1$s s después de abrir Tuned. Los tiempos están en Registros.</string>
     <string name="logs_copy">Copiar registro</string>
     <string name="logs_copied">Registro copiado</string>
     <string name="logs_share">Compartir registro</string>
@@ -247,18 +253,13 @@
         <item quantity="other">%d informes de fallos y bloqueos</item>
     </plurals>
     <string name="report_title">Informar de un problema</string>
-    <string name="report_summary">Envía la versión, este dispositivo, el último fallo o bloqueo y el registro reciente, sin datos de acceso, a Tuned o a donde lo compartas.</string>
-    <string name="report_copied">No hay nada aquí para compartirlo, así que se copió el informe. Pégalo en un correo o mensaje.</string>
-    <string name="report_failed">No se pudo compartir ni copiar el informe. Registros, más abajo, tiene los mismos detalles.</string>
-    <string name="report_subject">Informe de problema de Tuned %1$s</string>
-    <string name="report_dialog_text">Cuenta qué pasó. Se envían también la versión, este dispositivo, el último fallo o bloqueo y el registro reciente, sin datos de acceso.</string>
+    <string name="report_summary">Envía lo que pasó, el registro reciente, el último cierre o bloqueo y los detalles de este dispositivo, como su modelo y versión de Android, a Tuned. Los datos de acceso quedan fuera.</string>
+    <string name="report_dialog_text">Cuenta qué pasó. El registro reciente, el último cierre o bloqueo y los detalles de este dispositivo, como su modelo y versión de Android, se envían con ello, sin los datos de acceso.</string>
     <string name="report_what">¿Qué pasó?</string>
     <string name="report_contact">Correo para responderte (opcional)</string>
     <string name="report_send">Enviar a Tuned</string>
     <string name="report_sending">Enviando…</string>
-    <string name="report_share_instead">Compartir en su lugar</string>
     <string name="report_sent">Enviado a Tuned. Gracias por avisarnos.</string>
-    <string name="report_send_failed">No se pudo enviar. Revisa la conexión y vuelve a intentarlo, o compártelo en su lugar.</string>
     <string name="logs_report_summary">Envía este registro y los datos de este dispositivo, como su modelo y versión de Android, a Tuned. No hay que escribir nada y los inicios de sesión se omiten.</string>
     <string name="logs_report_sending">Enviando este registro y los datos de este dispositivo…</string>
     <string name="logs_report_failed">No se pudo enviar. Comprueba la conexión y vuelve a intentarlo.</string>
@@ -378,6 +379,10 @@
     <string name="premium_store_unreachable">No se pudo conectar con Google Play. Vuelve a intentarlo en un momento.</string>
     <string name="premium_loading">Consultando precios en Google Play…</string>
     <string name="premium_fine_print">El plan anual se renueva hasta que lo canceles en Google Play. Una compra cubre hasta 3 dispositivos de tu cuenta de Google, como un móvil, una TV y uno más.</string>
+    <string name="premium_account_only">Premium en esta TV viene con tu cuenta de Tuned. ¿Ya tienes Premium? Inicia sesión abajo y se activará aquí.</string>
+    <string name="premium_account_check">Comprobar de nuevo</string>
+    <string name="premium_account_none">Tu cuenta de Tuned todavía no tiene Premium.</string>
+    <string name="premium_account_unreachable">No se pudo conectar con tu cuenta de Tuned. Inténtalo de nuevo en un momento.</string>
     <string name="premium_summary_on">Activado</string>
     <string name="premium_summary_off">Plan gratuito. Mira lo que añade Premium</string>
     <string name="premium_locked">Premium</string>

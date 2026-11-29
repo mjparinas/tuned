@@ -37,7 +37,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -56,10 +55,10 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.Titles
+import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ShowSummary
-import com.tunedplayer.app.data.db.WatchLaterEntity
 import com.tunedplayer.app.ui.common.FastScrollbar
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
 import com.tunedplayer.app.ui.common.firstLoad
@@ -71,7 +70,7 @@ import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedGrid
 import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.library.LibraryViewModel
-import com.tunedplayer.app.ui.library.watchLaterRow
+import com.tunedplayer.app.ui.library.favouritesRow
 
 @Composable
 internal fun MovieGrid(
@@ -80,70 +79,69 @@ internal fun MovieGrid(
     onOpenMovie: (Long) -> Unit,
     alwaysShowScrollbar: Boolean,
     onSearchEverything: (String) -> Unit,
-    /** Changes when focus should come back to the grid on a TV, such as the pane beside it closing. */
+    /** Changes when focus should come back to the grid on a TV, such as a detail pane closing. */
     focusReturn: Int = 0,
-    /** On a TV, the film the remote moves onto, for the details beside the grid. */
-    onFocusMovie: ((ItemEntity) -> Unit)? = null,
 ) {
     val movies = vm.movies.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
     val library: LibraryViewModel = viewModel()
     val watched by library.watched.collectAsStateWithLifecycle()
-    val later by library.laterKeys.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(movies, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
-            state = state,
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
-        ) {
-            continueWatching(vm, ContentKind.MOVIE, onPlay)
-            watchLaterRow(shows = false, visible = { fullList(vm, ContentKind.MOVIE) }, onOpenMovie = onOpenMovie, onOpenShow = { _, _ -> })
-            if (movies.firstLoad) items(SKELETON_ROWS) { PosterPlaceholder() }
-            items(count = movies.itemCount, key = movies.itemKey { it.id }) { index ->
-                val movie: ItemEntity? = movies[index]
-                if (movie == null) {
-                    PosterPlaceholder()
-                } else {
-                    val favourite = movie.id in favourites
-                    val rating by produceState<Double?>(null, movie.name) { value = vm.rating(movie.name, tv = false) }
-                    // A tap opens the film's page; Play now is in the long-press menu for a straight start.
-                    val done = movie.id in watched
-                    val saved = WatchLaterEntity.movieKey(movie.id) in later
-                    Poster(
-                        modifier =
-                            Modifier.tvFocusItem(focus, movie.id, first = index == 0).then(
-                                if (onFocusMovie == null) {
-                                    Modifier
-                                } else {
-                                    Modifier.onFocusChanged { if (it.hasFocus) onFocusMovie(movie) }
-                                },
-                            ),
-                        title = Titles.display(movie.name),
-                        image = movie.logo,
-                        favourite = favourite,
-                        rating = rating,
-                        watched = done,
-                        onClick = { onOpenMovie(movie.id) },
-                        onToggleFavourite = { vm.toggleFavourite(movie.id, favourite) },
-                        onPlayNow = { onPlay(movie.id) },
-                        extraMenu =
-                            listOf(
-                                stringResource(if (saved) R.string.watch_later_remove else R.string.watch_later_add) to {
-                                    library.toggleLater(LibraryViewModel.movie(movie.id, movie.name, movie.logo))
-                                },
-                                stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched) to {
-                                    library.setWatched(listOf(movie.id), !done)
-                                },
-                                stringResource(R.string.list_add) to { picker.open(movie.id) },
-                            ),
-                    )
+        // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
+        if (movies.firstLoad) {
+            PosterSkeletons()
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
+                state = state,
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
+            ) {
+                continueWatching(vm, ContentKind.MOVIE, onPlay)
+                favouritesRow(
+                    shows = false,
+                    visible = { fullList(vm, ContentKind.MOVIE) },
+                    onOpenMovie = onOpenMovie,
+                    onOpenShow = { _, _ -> },
+                )
+                items(count = movies.itemCount, key = movies.itemKey { it.id }) { index ->
+                    val movie: ItemEntity? = movies[index]
+                    if (movie == null) {
+                        PosterPlaceholder()
+                    } else {
+                        val favourite = movie.id in favourites
+                        val rating by produceState<Double?>(null, movie.name) { value = vm.rating(movie.name, tv = false) }
+                        // A tap opens the film's page; Play now is in the long-press menu for a straight start.
+                        val done = movie.id in watched
+                        Poster(
+                            modifier =
+                                Modifier
+                                    .tvFocusItem(focus, movie.id, first = index == 0)
+                                    .prefetchOnPress(movie.name, tv = false)
+                                    .prefetchOnFocus(movie.name, tv = false),
+                            title = Titles.display(movie.name),
+                            image = movie.logo,
+                            favourite = favourite,
+                            rating = rating,
+                            watched = done,
+                            onClick = { onOpenMovie(movie.id) },
+                            onToggleFavourite = { vm.toggleFavourite(movie.id, favourite) },
+                            onPlayNow = { onPlay(movie.id) },
+                            extraMenu =
+                                listOf(
+                                    stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched) to {
+                                        library.setWatched(listOf(movie.id), !done)
+                                    },
+                                    stringResource(R.string.list_add) to { picker.open(movie.id) },
+                                ),
+                        )
+                    }
                 }
             }
         }
@@ -159,73 +157,63 @@ internal fun ShowGrid(
     onPlay: (Long) -> Unit,
     alwaysShowScrollbar: Boolean,
     onSearchEverything: (String) -> Unit,
-    /** Changes when focus should come back to the grid on a TV, such as the pane beside it closing. */
+    /** Changes when focus should come back to the grid on a TV, such as a detail pane closing. */
     focusReturn: Int = 0,
-    /** On a TV, the show the remote moves onto, for the details beside the grid. */
-    onFocusShow: ((ShowSummary) -> Unit)? = null,
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
-    val library: LibraryViewModel = viewModel()
-    val later by library.laterKeys.collectAsStateWithLifecycle()
+    val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(shows, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
-            state = state,
-            contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
-        ) {
-            continueWatching(vm, ContentKind.SERIES, onPlay)
-            watchLaterRow(shows = true, visible = { fullList(vm, ContentKind.SERIES) }, onOpenMovie = {}, onOpenShow = onOpenShow)
-            if (shows.firstLoad) items(SKELETON_ROWS) { PosterPlaceholder() }
-            items(count = shows.itemCount, key = shows.itemKey { it.showKey }) { index ->
-                val show: ShowSummary? = shows[index]
-                if (show == null) {
-                    PosterPlaceholder()
-                } else {
-                    // The show's own cover, TMDB's poster first, rather than an episode's still.
-                    val art = rememberShowArt(show.showName, show.logo)
-                    Poster(
-                        modifier =
-                            Modifier.tvFocusItem(focus, show.showKey, first = index == 0).then(
-                                if (onFocusShow == null) {
-                                    Modifier
+        // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
+        if (shows.firstLoad) {
+            PosterSkeletons()
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
+                state = state,
+                contentPadding = PaddingValues(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
+            ) {
+                continueWatching(vm, ContentKind.SERIES, onPlay)
+                favouritesRow(shows = true, visible = { fullList(vm, ContentKind.SERIES) }, onOpenMovie = {}, onOpenShow = onOpenShow)
+                items(count = shows.itemCount, key = shows.itemKey { it.showKey }) { index ->
+                    val show: ShowSummary? = shows[index]
+                    if (show == null) {
+                        PosterPlaceholder()
+                    } else {
+                        // The show's own cover, TMDB's poster first, rather than an episode's still.
+                        val art = rememberShowArt(show.showName, show.logo)
+                        // The show itself as a favourite, not one of its episodes (Melvin, 2026-11-27).
+                        val favourite = FavouriteShows.id(show.showKey) in favourites
+                        Poster(
+                            modifier =
+                                Modifier
+                                    .tvFocusItem(focus, show.showKey, first = index == 0)
+                                    .prefetchOnPress(show.showName, tv = true)
+                                    .prefetchOnFocus(show.showName, tv = true),
+                            title = Titles.display(show.showName),
+                            image = art.image,
+                            rating = art.rating,
+                            show = true,
+                            subtitle =
+                                if (show.newEpisodes > 0) {
+                                    stringResource(
+                                        R.string.episodes_with_new,
+                                        pluralEpisodes(show.episodes),
+                                        pluralStringResource(R.plurals.new_episodes, show.newEpisodes, show.newEpisodes),
+                                    )
                                 } else {
-                                    Modifier.onFocusChanged { if (it.hasFocus) onFocusShow(show) }
+                                    pluralEpisodes(show.episodes)
                                 },
-                            ),
-                        title = Titles.display(show.showName),
-                        image = art.image,
-                        rating = art.rating,
-                        show = true,
-                        subtitle =
-                            if (show.newEpisodes > 0) {
-                                stringResource(
-                                    R.string.episodes_with_new,
-                                    pluralEpisodes(show.episodes),
-                                    pluralStringResource(R.plurals.new_episodes, show.newEpisodes, show.newEpisodes),
-                                )
-                            } else {
-                                pluralEpisodes(show.episodes)
-                            },
-                        onClick = { onOpenShow(show.showKey, show.showName) },
-                        extraMenu =
-                            listOf(
-                                stringResource(
-                                    if (WatchLaterEntity.showKey(show.showKey) in
-                                        later
-                                    ) {
-                                        R.string.watch_later_remove
-                                    } else {
-                                        R.string.watch_later_add
-                                    },
-                                ) to { library.toggleLater(LibraryViewModel.show(show.showKey, show.showName, art.image ?: show.logo)) },
-                            ),
-                    )
+                            favourite = favourite,
+                            onClick = { onOpenShow(show.showKey, show.showName) },
+                            onToggleFavourite = { vm.toggleShowFavourite(show.showKey, favourite) },
+                        )
+                    }
                 }
             }
         }
@@ -235,7 +223,7 @@ internal fun ShowGrid(
 }
 
 /**
- * The poster grids' scroll bar. The rows across the top (Continue Watching, Watch later) come before the posters,
+ * The poster grids' scroll bar. The rows across the top (Continue Watching, Favourites) come before the posters,
  * so a grid index is moved back by them before it's looked up among the [count] posters.
  */
 @Composable
@@ -373,3 +361,19 @@ internal fun RatingBadge(
 
 /** The usual star gold, which reads on the dark badge whatever the app's accent. */
 private val RATING_GOLD = Color(0xFFF5C518)
+
+/**
+ * A grid's grey posters while its first page loads, apart from the grid itself: measured against a dozen stand-ins,
+ * the grid's saved scroll position would be cut back to the top, so coming back to the tab would lose the place.
+ */
+@Composable
+private fun PosterSkeletons() {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
+        contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize(),
+    ) { items(SKELETON_ROWS) { PosterPlaceholder() } }
+}

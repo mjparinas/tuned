@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -80,6 +79,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,7 +163,12 @@ fun HomeScreen(
         }
     var selected by rememberSaveable { mutableIntStateOf(start) }
     val tab = tabs[selected]
+    // Each tab keeps its place: its scroll position and, on a TV, the item the remote was on, so switching to Movies
+    // and back to Live TV lands where it was left (Melvin, 2026-11-28: "Even if things take long to load there are
+    // things we can do to make it appear quick").
+    val tabPlaces = rememberSaveableStateHolder()
     val empty by vm.empty.collectAsStateWithLifecycle()
+    val firstRun = empty == true
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val lastError by vm.lastError.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
@@ -194,13 +199,9 @@ fun HomeScreen(
             }
         }
     }
-    // The channel or title under the remote's focus on a TV, for the details beside the list or grid.
+    // The channel under the remote's focus on a TV, for the details beside the Live TV list.
     var focusedChannel by remember { mutableStateOf<ChannelWithNow?>(null) }
-    var focusedPoster by remember { mutableStateOf<PosterFocus?>(null) }
-    LaunchedEffect(tab.kind) {
-        focusedChannel = null
-        focusedPoster = null
-    }
+    LaunchedEffect(tab.kind) { focusedChannel = null }
     // On a TV, closing the pane puts the remote's focus back on the item that opened it (ui/common/TvFocus).
     var focusReturn by remember { mutableIntStateOf(0) }
     val closeDetail: () -> Unit = {
@@ -285,7 +286,11 @@ fun HomeScreen(
                     // On a TV, Search is on the rail (mic-first); the per-tab box would only duplicate typing.
                     if (tv) {
                         if (tab.kind == ContentKind.LIVE) {
-                            TvLiveTopBar(grid = settings.liveGrid, onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) })
+                            TvLiveTopBar(
+                                visible = !firstRun,
+                                grid = settings.liveGrid,
+                                onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
+                            )
                         }
                         return@Scaffold
                     }
@@ -345,7 +350,7 @@ fun HomeScreen(
                     return@Scaffold
                 }
                 Column(Modifier.padding(padding).fillMaxSize()) {
-                    if (empty == true) {
+                    if (firstRun) {
                         // No download queued or running and no error saved: it ended without saying why, so say so with
                         // Retry rather than spin on forever (Melvin, 2026-11-20).
                         val ended = !refreshing && requestedPending == false
@@ -374,49 +379,47 @@ fun HomeScreen(
                         ratings?.let { RatingProgressBar(it) }
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                    // Live TV keeps groups horizontal (Melvin, 2026-11-22) with details beside the list; Movies and Shows
-                    // put groups down the left with a focus details pane (Melvin, 2026-11-19: "use the big screen").
-                    val tvPosterColumns = tv && (tab.kind == ContentKind.MOVIE || tab.kind == ContentKind.SERIES)
+                    // Keep the category badges across the top on every tab. Movies and Shows give the poster grid the
+                    // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
-                    val tvColumns = tvPosterColumns || tvLiveInfo
                     val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
-                    if (!tvPosterColumns) CategoryChips(vm, tab.kind, onGroupHidden, events)
+                    CategoryChips(vm, tab.kind, onGroupHidden, events)
                     val lists: @Composable () -> Unit = {
-                        when (tab.kind) {
-                            ContentKind.LIVE -> {
-                                LiveTab(
-                                    vm,
-                                    settings,
-                                    onPlay,
-                                    openGuide,
-                                    onOpenSearch,
-                                    focusReturn,
-                                    onFocusChannel = if (tvColumns) ({ focusedChannel = it }) else null,
-                                )
-                            }
+                        tabPlaces.SaveableStateProvider(tab.kind.name) {
+                            when (tab.kind) {
+                                ContentKind.LIVE -> {
+                                    LiveTab(
+                                        vm,
+                                        settings,
+                                        onPlay,
+                                        openGuide,
+                                        onOpenSearch,
+                                        focusReturn,
+                                        onFocusChannel = if (tvLiveInfo) ({ focusedChannel = it }) else null,
+                                    )
+                                }
 
-                            ContentKind.MOVIE -> {
-                                MovieGrid(
-                                    vm,
-                                    onPlay,
-                                    openMovie,
-                                    settings.alwaysShowScrollbar,
-                                    onOpenSearch,
-                                    focusReturn,
-                                    onFocusMovie = if (tvColumns) ({ focusedPoster = PosterFocus.Movie(it) }) else null,
-                                )
-                            }
+                                ContentKind.MOVIE -> {
+                                    MovieGrid(
+                                        vm,
+                                        onPlay,
+                                        openMovie,
+                                        settings.alwaysShowScrollbar,
+                                        onOpenSearch,
+                                        focusReturn,
+                                    )
+                                }
 
-                            ContentKind.SERIES -> {
-                                ShowGrid(
-                                    vm,
-                                    openShow,
-                                    onPlay,
-                                    settings.alwaysShowScrollbar,
-                                    onOpenSearch,
-                                    focusReturn,
-                                    onFocusShow = if (tvColumns) ({ focusedPoster = PosterFocus.Show(it) }) else null,
-                                )
+                                ContentKind.SERIES -> {
+                                    ShowGrid(
+                                        vm,
+                                        openShow,
+                                        onPlay,
+                                        settings.alwaysShowScrollbar,
+                                        onOpenSearch,
+                                        focusReturn,
+                                    )
+                                }
                             }
                         }
                     }
@@ -434,32 +437,21 @@ fun HomeScreen(
                             Box(Modifier.fillMaxSize()) { lists() }
                         }
                     }
-                    if (tvColumns) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            // The details take what the middle column leaves, up to a limit, and are left out on a TV too
-                            // narrow for them (a pane open beside the list, say). Movies/Shows also reserve the groups column.
-                            val reserved = if (tvPosterColumns) TV_GROUPS_WIDTH + TV_LIST_MIN_WIDTH else TV_LIST_MIN_WIDTH
-                            val info = (maxWidth - reserved).coerceAtMost(TV_INFO_MAX_WIDTH)
+                    if (tvLiveInfo) {
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                            // Details take what the list leaves, up to a limit, and are left out before names get cut
+                            // short on a TV too narrow for both.
+                            val info = (maxWidth - TV_LIST_MIN_WIDTH).coerceAtMost(TV_INFO_MAX_WIDTH)
                             Row(Modifier.fillMaxSize()) {
-                                if (tvPosterColumns) {
-                                    CategoryChips(
-                                        vm,
-                                        tab.kind,
-                                        onGroupHidden,
-                                        events,
-                                        vertical = true,
-                                        modifier = Modifier.width(TV_GROUPS_WIDTH).fillMaxHeight(),
-                                    )
-                                }
                                 Box(Modifier.weight(1f)) { body() }
                                 if (info >= TV_INFO_MIN_WIDTH) {
-                                    val paneMod =
-                                        Modifier.width(info).fillMaxHeight().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)
-                                    if (tab.kind == ContentKind.LIVE) {
-                                        ChannelInfoPane(focusedChannel, paneMod)
-                                    } else {
-                                        PosterInfoPane(focusedPoster, paneMod)
-                                    }
+                                    ChannelInfoPane(
+                                        focusedChannel,
+                                        Modifier
+                                            .width(info)
+                                            .fillMaxHeight()
+                                            .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+                                    )
                                 }
                             }
                         }
@@ -565,8 +557,6 @@ private fun CategoryChips(
     /** Live events, first in Live TV's row (it used to be an icon beside search). Null elsewhere. */
     onOpenEvents: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** On a TV's Movies and Shows: groups down a column. Live TV keeps the horizontal row. */
-    vertical: Boolean = false,
 ) {
     val groups by vm.groups(kind).collectAsStateWithLifecycle()
     val lists by vm.lists(kind).collectAsStateWithLifecycle()
@@ -676,22 +666,12 @@ private fun CategoryChips(
             }
         }
     }
-    // A TV's Movies/Shows column: one group under the next, so the arrows go straight down and right into the grid.
-    if (vertical) {
-        LazyColumn(
-            modifier,
-            contentPadding = PaddingValues(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            content = content,
-        )
-    } else {
-        LazyRow(
-            modifier,
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
+    LazyRow(
+        modifier,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 @Composable
@@ -776,11 +756,7 @@ internal fun DownloadsIcon(downloads: DownloadsViewModel = viewModel()) {
     }
 }
 
-/**
- * On a TV, Movies and Shows reserve a groups column; Live TV, Movies and Shows all reserve a readable middle column
- * and a focus details pane that is left out before names get cut short.
- */
-internal val TV_GROUPS_WIDTH = 160.dp
+/** A TV Live list stays readable beside its channel details pane; the pane is left out before names get cut short. */
 internal val TV_LIST_MIN_WIDTH = 340.dp
 internal val TV_INFO_MIN_WIDTH = 180.dp
 internal val TV_INFO_MAX_WIDTH = 260.dp
@@ -791,10 +767,13 @@ private val PROFILE_BADGE = 48.dp
 
 /** On a TV, Live TV keeps only the guide-grid toggle in the top bar; Search is on the rail. */
 @Composable
-private fun TvLiveTopBar(
+internal fun TvLiveTopBar(
+    visible: Boolean,
     grid: Boolean,
     onToggleGrid: () -> Unit,
 ) {
+    // There is no list or guide to switch while the first download is getting the channels ready.
+    if (!visible) return
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
             Modifier
