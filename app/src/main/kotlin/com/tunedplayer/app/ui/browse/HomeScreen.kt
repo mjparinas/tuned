@@ -193,13 +193,9 @@ fun HomeScreen(
             }
         }
     }
-    // The channel or title under the remote's focus on a TV, for the details beside the list or grid.
+    // The channel under the remote's focus on a TV, for the details beside the Live TV list.
     var focusedChannel by remember { mutableStateOf<ChannelWithNow?>(null) }
-    var focusedPoster by remember { mutableStateOf<PosterFocus?>(null) }
-    LaunchedEffect(tab.kind) {
-        focusedChannel = null
-        focusedPoster = null
-    }
+    LaunchedEffect(tab.kind) { focusedChannel = null }
     // On a TV, closing the pane puts the remote's focus back on the item that opened it (ui/common/TvFocus).
     var focusReturn by remember { mutableIntStateOf(0) }
     val closeDetail: () -> Unit = {
@@ -366,10 +362,10 @@ fun HomeScreen(
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     // Live TV keeps groups horizontal (Melvin, 2026-11-22) with details beside the list; Movies and Shows
-                    // put groups down the left with a focus details pane (Melvin, 2026-11-19: "use the big screen").
+                    // put groups down the left and give the poster grid the rest of the width (Melvin, 2026-11-29: no
+                    // right-side preview pane — "just make the shows view use all the available space").
                     val tvPosterColumns = tv && (tab.kind == ContentKind.MOVIE || tab.kind == ContentKind.SERIES)
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
-                    val tvColumns = tvPosterColumns || tvLiveInfo
                     val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
                     if (!tvPosterColumns) CategoryChips(vm, tab.kind, onGroupHidden, events)
                     val lists: @Composable () -> Unit = {
@@ -382,7 +378,7 @@ fun HomeScreen(
                                     openGuide,
                                     onOpenSearch,
                                     focusReturn,
-                                    onFocusChannel = if (tvColumns) ({ focusedChannel = it }) else null,
+                                    onFocusChannel = if (tvLiveInfo) ({ focusedChannel = it }) else null,
                                 )
                             }
 
@@ -394,7 +390,6 @@ fun HomeScreen(
                                     settings.alwaysShowScrollbar,
                                     onOpenSearch,
                                     focusReturn,
-                                    onFocusMovie = if (tvColumns) ({ focusedPoster = PosterFocus.Movie(it) }) else null,
                                 )
                             }
 
@@ -406,7 +401,6 @@ fun HomeScreen(
                                     settings.alwaysShowScrollbar,
                                     onOpenSearch,
                                     focusReturn,
-                                    onFocusShow = if (tvColumns) ({ focusedPoster = PosterFocus.Show(it) }) else null,
                                 )
                             }
                         }
@@ -425,37 +419,44 @@ fun HomeScreen(
                             Box(Modifier.fillMaxSize()) { lists() }
                         }
                     }
-                    if (tvColumns) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            // The details take what the middle column leaves, up to a limit, and are left out on a TV too
-                            // narrow for them (a pane open beside the list, say). Movies/Shows also reserve the groups column.
-                            val reserved = if (tvPosterColumns) TV_GROUPS_WIDTH + TV_LIST_MIN_WIDTH else TV_LIST_MIN_WIDTH
-                            val info = (maxWidth - reserved).coerceAtMost(TV_INFO_MAX_WIDTH)
+                    when {
+                        tvPosterColumns -> {
                             Row(Modifier.fillMaxSize()) {
-                                if (tvPosterColumns) {
-                                    CategoryChips(
-                                        vm,
-                                        tab.kind,
-                                        onGroupHidden,
-                                        events,
-                                        vertical = true,
-                                        modifier = Modifier.width(TV_GROUPS_WIDTH).fillMaxHeight(),
-                                    )
-                                }
+                                CategoryChips(
+                                    vm,
+                                    tab.kind,
+                                    onGroupHidden,
+                                    events,
+                                    vertical = true,
+                                    modifier = Modifier.width(TV_GROUPS_WIDTH).fillMaxHeight(),
+                                )
                                 Box(Modifier.weight(1f)) { body() }
-                                if (info >= TV_INFO_MIN_WIDTH) {
-                                    val paneMod =
-                                        Modifier.width(info).fillMaxHeight().padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)
-                                    if (tab.kind == ContentKind.LIVE) {
-                                        ChannelInfoPane(focusedChannel, paneMod)
-                                    } else {
-                                        PosterInfoPane(focusedPoster, paneMod)
+                            }
+                        }
+
+                        tvLiveInfo -> {
+                            BoxWithConstraints(Modifier.fillMaxSize()) {
+                                // The details take what the list leaves, up to a limit, and are left out on a TV too
+                                // narrow for them (a pane open beside the list, say).
+                                val info = (maxWidth - TV_LIST_MIN_WIDTH).coerceAtMost(TV_INFO_MAX_WIDTH)
+                                Row(Modifier.fillMaxSize()) {
+                                    Box(Modifier.weight(1f)) { body() }
+                                    if (info >= TV_INFO_MIN_WIDTH) {
+                                        ChannelInfoPane(
+                                            focusedChannel,
+                                            Modifier
+                                                .width(info)
+                                                .fillMaxHeight()
+                                                .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
+                                        )
                                     }
                                 }
                             }
                         }
-                    } else {
-                        body()
+
+                        else -> {
+                            body()
+                        }
                     }
                 }
             }
@@ -768,8 +769,8 @@ internal fun DownloadsIcon(downloads: DownloadsViewModel = viewModel()) {
 }
 
 /**
- * On a TV, Movies and Shows reserve a groups column; Live TV, Movies and Shows all reserve a readable middle column
- * and a focus details pane that is left out before names get cut short.
+ * On a TV, Movies and Shows reserve a groups column; Live TV reserves a readable list column and a focus details pane
+ * that is left out before names get cut short.
  */
 internal val TV_GROUPS_WIDTH = 160.dp
 internal val TV_LIST_MIN_WIDTH = 340.dp

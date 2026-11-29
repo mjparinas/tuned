@@ -1,6 +1,5 @@
 package com.tunedplayer.app.ui.browse
 
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
@@ -15,7 +14,6 @@ import com.tunedplayer.app.TunedApp
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.StartTab
-import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.screenshots.SampleData
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -29,8 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 /**
- * Movies and Shows on a TV use the big screen the same way Live TV does: groups down the left, details of the focused
- * title beside the grid (2026-11-22).
+ * Movies and Shows on a TV put groups down the left and give the poster grid the rest of the width (2026-11-29).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -51,7 +48,7 @@ class TvBrowseLayoutTest {
     }
 
     @Test
-    fun moviesGroupsRunDownTheLeftWithTheDetailsBesideTheGrid() {
+    fun moviesGroupsRunDownTheLeftWithTheGridUsingTheRest() {
         compose.setContent {
             HomeScreen(
                 settings = AppSettings(startTab = StartTab.MOVIES),
@@ -68,11 +65,10 @@ class TvBrowseLayoutTest {
                 onOpenPlaylists = {},
             )
         }
-        // rememberSaveable can keep a prior test's Live tab; land on Movies so the three-column layout is up.
+        // rememberSaveable can keep a prior test's Live tab; land on Movies so the two-column layout is up.
         compose.onNodeWithText(app.getString(R.string.tab_movies)).performClick()
-        // The empty details pane is unique to Movies/Shows on a TV; it appears once past First run.
         compose.waitUntil(WAIT_MS) {
-            compose.onAllNodes(hasText(app.getString(R.string.tv_browse_pick))).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(app.getString(R.string.filter_all))).fetchSemanticsNodes().isNotEmpty()
         }
         val all =
             compose
@@ -87,25 +83,6 @@ class TvBrowseLayoutTest {
                 .fetchSemanticsNode()
                 .boundsInRoot
         assertEquals(true, favourites.top > all.top && favourites.left == all.left)
-    }
-
-    /** The details pane for a show: title and episode count from the device, empty until the remote lands on one. */
-    @Test
-    fun thePosterDetailsShowAShow() {
-        val show =
-            ShowSummary(
-                showKey = "snowline",
-                showName = "Snowline",
-                logo = null,
-                groupName = "Thriller",
-                episodes = 3,
-                newEpisodes = 0,
-            )
-        compose.setContent { PosterInfoPane(PosterFocus.Show(show)) }
-        compose.waitUntil(WAIT_MS) {
-            compose.onAllNodes(hasText("Snowline", substring = true)).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onAllNodes(hasText(app.getString(R.string.tv_browse_pick))).assertCountEquals(0)
     }
 
     private companion object {
