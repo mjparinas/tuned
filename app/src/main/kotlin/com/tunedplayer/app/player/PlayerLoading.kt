@@ -1,26 +1,115 @@
 package com.tunedplayer.app.player
 
+import android.content.Context
+import android.view.View
 import androidx.media3.common.C
+import com.tunedplayer.app.R
+import com.tunedplayer.app.diagnostics.launchSafely
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
  * Opening and resume copy for the player's status note: words plus a spinner until the first frame, so a mid-file seek
- * or a hung-up download never leaves a black screen with nothing happening.
+ * or a hung-up download never leaves a black screen with nothing happening. Lives outside [PlayerActivity] so that
+ * activity stays under detekt's LargeClass limit.
  */
-internal object PlayerLoading {
-    /** `1:05:03` or `45:12`, for "Resuming from …". */
-    fun formatTime(positionMs: Long): String {
-        val total = TimeUnit.MILLISECONDS.toSeconds(positionMs.coerceAtLeast(0))
-        val hours = total / 3600
-        val minutes = (total % 3600) / 60
-        val seconds = total % 60
-        return if (hours > 0) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+internal class PlayerLoading(
+    private val context: Context,
+    private val note: StatusNote,
+    private val scope: CoroutineScope,
+    /** Auto-tune or backup search is naming its own step: leave that note alone. */
+    private val holdOpen: () -> Boolean,
+) {
+    private var flashJob: Job? = null
+
+    fun opening() = show(context.getString(R.string.player_loading), busy = true)
+
+    /** Continue watching: name the seek; otherwise the same Loading note. */
+    fun forResume(resumeAt: Long) {
+        if (isResume(resumeAt)) {
+            show(context.getString(R.string.player_resuming, formatTime(resumeAt)), busy = true)
         } else {
-            String.format(Locale.US, "%d:%02d", minutes, seconds)
+            opening()
         }
     }
 
-    fun isResume(positionMs: Long): Boolean = positionMs != C.TIME_UNSET && positionMs > 0
+    fun show(
+        text: String,
+        busy: Boolean = false,
+    ) = note.show(text, busy)
+
+    /** Short note (gestures); [busy] for work that still needs a spinner while it waits. */
+    fun flash(
+        text: String?,
+        busy: Boolean = false,
+    ) {
+        if (text != null) show(text, busy)
+        flashJob?.cancel()
+        flashJob =
+            scope.launchSafely("Player") {
+                delay(FLASH_MS)
+                if (!holdOpen()) note.visibility = View.GONE
+            }
+    }
+
+    /** One-arg flash for hooks that only pass words ([Backups], [SubtitleSearch]). */
+    fun flash(text: String) = flash(text, busy = false)
+
+    /** Drops the opening / reconnecting note once a picture is up, unless a search is still naming its step. */
+    fun clear() {
+        if (holdOpen()) return
+        flashJob?.cancel()
+        note.visibility = View.GONE
+    }
+
+    /**
+     * After the queue is set: show Loading/Resuming, then hand off to a cast, wait on a full account, or prepare once
+     * any download has hung up. Lives here so [PlayerActivity.start] stays under CyclomaticComplexMethod.
+     */
+    suspend fun openStream(
+        resumeAt: Long,
+        castLoad: (suspend () -> Unit)?,
+        fullMessage: String?,
+        onFull: () -> Unit,
+        play: suspend () -> Unit,
+    ) {
+        forResume(resumeAt)
+        when {
+            castLoad != null -> {
+                clear()
+                castLoad()
+            }
+
+            fullMessage != null -> {
+                show(fullMessage)
+                onFull()
+            }
+
+            else -> {
+                play()
+            }
+        }
+    }
+
+    companion object {
+        private const val FLASH_MS = 900L
+
+        /** `1:05:03` or `45:12`, for "Resuming from …". */
+        fun formatTime(positionMs: Long): String {
+            val total = TimeUnit.MILLISECONDS.toSeconds(positionMs.coerceAtLeast(0))
+            val hours = total / 3600
+            val minutes = (total % 3600) / 60
+            val seconds = total % 60
+            return if (hours > 0) {
+                String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+            } else {
+                String.format(Locale.US, "%d:%02d", minutes, seconds)
+            }
+        }
+
+        fun isResume(positionMs: Long): Boolean = positionMs != C.TIME_UNSET && positionMs > 0
+    }
 }
