@@ -45,6 +45,8 @@
     <string name="player_next">A seguir: %1$s</string>
     <string name="player_not_allowed">Isto está bloqueado neste perfil. Abra o Tuned para desbloquear.</string>
     <string name="player_error">Não foi possível reproduzir esta transmissão (%1$s)</string>
+    <string name="player_loading">Carregando…</string>
+    <string name="player_resuming">Retomando de %1$s…</string>
     <string name="sync_channel">Atualizando canais</string>
     <string name="sync_running">Atualizando canais e guia</string>
     <string name="sync_size_of">%1$s de %2$s</string>

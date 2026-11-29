@@ -159,7 +159,9 @@ class PlayerActivity : FragmentActivity() {
                     setQueue = { queue = it },
                     mediaItem = { it.toMediaItem(null, streamHeaders) },
                     showing = ::updateOverlay,
-                    status = { text -> if (text == null) statusView.visibility = View.GONE else showStatus(text) },
+                    status = { text ->
+                        if (text == null) statusView.visibility = View.GONE else statusView.show(text, busy = true)
+                    },
                     flash = ::flash,
                     casting = { cast?.casting == true },
                 ),
@@ -265,6 +267,8 @@ class PlayerActivity : FragmentActivity() {
         // Back keeps regular content playing in a small window over the app; before the tools' own Back, so they come first.
         MiniPlayer.Screen(this, { settings }, { cast?.casting == true }, { player }) { playerView }
         buildViews()
+        // From the first frame of this screen until the picture is up: never a black wait with nothing said.
+        statusView.show(getString(R.string.player_loading), busy = true)
         hideSystemBars(window)
         // Nothing to show if the channel can't be read: log it and close rather than sit on a black screen.
         lifecycleScope.launchSafely("Player", onError = { finish() }) {
@@ -451,7 +455,10 @@ class PlayerActivity : FragmentActivity() {
         playerView.setOnTouchListener(g)
     }
 
-    private fun showStatus(text: String) = statusView.show(text, busy = false)
+    private fun showStatus(
+        text: String,
+        busy: Boolean = false,
+    ) = statusView.show(text, busy)
 
     /** A cast began or ended, or the TV changed: the controls show the TV, and what can't work there is greyed out. */
     private fun castChanged() {
@@ -466,15 +473,25 @@ class PlayerActivity : FragmentActivity() {
 
     private var flashJob: Job? = null
 
-    /** Shows [text] (or keeps what's there) for a moment, then hides it. */
-    private fun flash(text: String?) {
-        if (text != null) showStatus(text)
+    /** Shows [text] (or keeps what's there) for a moment, then hides it. [busy] for work still under way (reconnect). */
+    private fun flash(
+        text: String?,
+        busy: Boolean = false,
+    ) {
+        if (text != null) showStatus(text, busy)
         flashJob?.cancel()
         flashJob =
             lifecycleScope.launchSafely("Player") {
                 delay(FLASH_MS)
                 if (autoTune?.searching != true && !backups.searching) statusView.visibility = View.GONE
             }
+    }
+
+    /** Drops the opening / reconnecting note once a picture is up, unless a search is still naming its step. */
+    private fun clearLoadingNote() {
+        if (autoTune?.searching == true || backups.searching) return
+        flashJob?.cancel()
+        statusView.visibility = View.GONE
     }
 
     /** Auto-tune: queue the channels for an event, best first, and let [AutoTune] find one that plays. */
@@ -498,9 +515,12 @@ class PlayerActivity : FragmentActivity() {
                 timeoutMs = settings.tuneTimeoutMs.toLong(),
                 minHeight = settings.tuneMinHeight,
                 onStatus = { position ->
-                    statusView.visibility = if (position == null) View.GONE else View.VISIBLE
-                    if (position != null) statusView.text = getString(R.string.tune_trying, position, queue.size)
-                    if (position == null) tuneNext.flash()
+                    if (position == null) {
+                        statusView.visibility = View.GONE
+                        tuneNext.flash()
+                    } else {
+                        statusView.show(getString(R.string.tune_trying, position, queue.size), busy = true)
+                    }
                 },
                 onGiveUp = { Toast.makeText(this, getString(R.string.tune_none, query), Toast.LENGTH_LONG).show() },
                 onDead = backups::channelFailed,
@@ -552,6 +572,12 @@ class PlayerActivity : FragmentActivity() {
         val mediaItems = subtitleSearch.withSaved(exo, queue, item.id, queue.map { it.toMediaItem(local[it.id], streamHeaders) })
         val index = queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
         val resumeAt = if (!live && settings.resumePlayback) progress.resumePosition(item.id) else C.TIME_UNSET
+        // Name the wait: Continue watching seeks mid-file, which can take a few seconds on IPTV VOD.
+        if (PlayerLoading.isResume(resumeAt)) {
+            statusView.show(getString(R.string.player_resuming, PlayerLoading.formatTime(resumeAt)), busy = true)
+        } else {
+            statusView.show(getString(R.string.player_loading), busy = true)
+        }
         exo.setMediaItems(mediaItems, index, resumeAt)
         exo.pauseAtEndOfMediaItems = kind == ContentKind.SERIES && !settings.autoPlayNext
         val castNow = cast?.takeIf { it.casting }
@@ -561,6 +587,7 @@ class PlayerActivity : FragmentActivity() {
         val full = if (castNow == null && !playsFromDevice(queue[index], local)) container.account.fullElsewhere() else null
         if (castNow != null) {
             // Already casting: this goes to the TV, and the phone opens no stream of its own.
+            clearLoadingNote()
             castNow.load(queue[index], live, resumeAt)
         } else if (full != null) {
             showStatus(getString(R.string.account_full_wait, full.activeConnections ?: 0, full.maxConnections ?: 0))
@@ -603,7 +630,7 @@ class PlayerActivity : FragmentActivity() {
             .Builder(this, renderers)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(http, PlayerSetup.extractors()).setSubtitleParserFactory(subtitleTiming.parsers),
-            ).setLoadControl(PlayerSetup.loadControl(settings))
+            ).setLoadControl(PlayerSetup.loadControl(settings, live = live))
             .setTrackSelector(PlayerSetup.trackSelector(this, settings))
             .setSeekBackIncrementMs(settings.seekBackMs)
             .setSeekForwardIncrementMs(settings.seekForwardMs)
@@ -643,6 +670,7 @@ class PlayerActivity : FragmentActivity() {
         }
 
         override fun onRenderedFirstFrame() {
+            clearLoadingNote()
             player
                 ?.currentMediaItem
                 ?.mediaId
@@ -656,7 +684,11 @@ class PlayerActivity : FragmentActivity() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             // Playing again after a drop: the next drop gets the full set of retries.
-            if (playbackState == Player.STATE_READY) liveRetries = 0
+            if (playbackState == Player.STATE_READY) {
+                liveRetries = 0
+                // Reconnect prepared again: the note can go once Media3 is ready, even before the next frame.
+                if (pictured) clearLoadingNote()
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -685,7 +717,8 @@ class PlayerActivity : FragmentActivity() {
             val tries = backups.retries(fresh = live && !pictured, usual = MAX_RETRIES)
             if (settings.autoReconnect && (live || network) && liveRetries < tries) {
                 liveRetries++
-                flash(getString(R.string.player_reconnecting_try, liveRetries, tries))
+                // Lasts until READY / first frame — the old flash hid after 0.9 s while the wait kept going.
+                showStatus(getString(R.string.player_reconnecting_try, liveRetries, tries), busy = true)
                 lifecycleScope.launchSafely("Player") {
                     delay(1_500L * liveRetries)
                     p.prepare()
