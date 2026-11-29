@@ -46,6 +46,8 @@ import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.MainActivity
+import com.tunedplayer.app.work.TvHome
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -60,7 +62,8 @@ import java.net.NetworkInterface
  * Chromecast from the player. When a cast starts, the phone stops its own stream (so only one connection to the
  * provider is ever open) and the TV plays the channel; changing channel while casting changes it on the TV, and ending
  * the cast picks the stream back up on the phone. DLNA TVs show in the same picker ([DlnaControl]); phones without
- * Google Play services list only those.
+ * Google Play services list only those. On an Android TV the Chromecast sender is skipped ([castContext]): those devices
+ * are receivers, and Play Services often has no `cast.framework.dynamite` module.
  *
  * Every step goes to the log (Settings › Updates and advanced › Logs, logins masked): the session, the address and type sent, the
  * TV's answer and any error it reports. A load the TV turns down is tried again after a pause ([CastMedia.retryDelayMs]),
@@ -86,9 +89,11 @@ class CastControl(
     /** A Stalker portal's channel turned into its stream (`data/StalkerLinks`), which the TV can open itself. */
     private val resolve: suspend (String) -> String = { it },
 ) {
-    @Suppress("DEPRECATION") // the Task-based replacement needs an executor and a callback for the same result
     private val context: CastContext? =
-        attempt("Cast", "Cast isn't available on this device") { CastContext.getSharedInstance(activity) }.getOrNull()
+        CastSender.open(TvHome.isTv(activity)) {
+            @Suppress("DEPRECATION") // the Task-based replacement needs an executor and a callback for the same result
+            CastContext.getSharedInstance(activity)
+        }
     private var session: CastSession? = null
     private var lastPositionMs = 0L
     private var retry: Job? = null
@@ -703,6 +708,33 @@ class CastControl(
             MediaStatus.PLAYER_STATE_PLAYING -> "playing"
             MediaStatus.PLAYER_STATE_PAUSED -> "paused"
             else -> "in an unknown state"
+        }
+    }
+}
+
+/**
+ * Opens the Chromecast sender, or null when this device can't send. Skipped on a TV (Melvin, 2026-11-29: Shield logged a
+ * dynamite stack every player open); on a phone a missing module is one quiet info line, not a warning stack.
+ */
+internal object CastSender {
+    const val TAG = "Cast"
+
+    @Suppress("TooGenericExceptionCaught") // any failure means no sender; CancellationException is rethrown
+    fun <T> open(
+        isTv: Boolean,
+        open: () -> T,
+    ): T? {
+        if (isTv) {
+            AppLog.i(TAG) { "Chromecast sender skipped on a TV; DLNA still listed" }
+            return null
+        }
+        return try {
+            open()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            AppLog.i(TAG) { "Chromecast sender isn't on this device; DLNA still listed" }
+            null
         }
     }
 }

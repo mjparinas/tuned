@@ -100,6 +100,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.ScreenLayout
+import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.StartTab
@@ -368,6 +369,14 @@ fun HomeScreen(
                     when {
                         requestedProgress != null -> RefreshBar(checkNotNull(requestedProgress))
                         requestedPending == true -> RefreshStarting()
+                    }
+                    // Top rated's TMDB fill: sticky above the grid so a TV remote focusing the first poster can't scroll
+                    // it away (Melvin, 2026-11-29). Shown whenever this tab is Top rated and a fill is under way, even if
+                    // the other tab's titles are being looked up first.
+                    val tabSort by vm.sort(tab.kind).collectAsStateWithLifecycle()
+                    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
+                    if (tabSort == TitleSort.Order.RATING) {
+                        ratings?.let { RatingProgressBar(it) }
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     // Keep the category badges across the top on every tab. Movies and Shows give the poster grid the
