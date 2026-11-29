@@ -80,7 +80,7 @@
 ## Left out, and why
 
 - **Downloads, recording, live rewind, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long downloads, no local server for Tuned's segmenter, and the Appstore updates the app.
-- **HLS-only playlists** (`.m3u8` channels) play through URL mode where the stick's player manages them; Amazon only promises adaptive streams through a JavaScript MSE player, so Amazon's patched hls.js (a tarball from Amazon, not npm) comes in a later pull request if a provider needs it.
+- **Amazon's patched hls.js** (Melvin, 2026-11-29: leave it out until we get requests for it): Xtream live channels are `.ts` links and stay on URL mode (the stick's GStreamer pipeline). Amazon only promises adaptive `.m3u8` through a JavaScript MSE player, and their patched hls.js is a tarball (not npm) that would be a second open/close path beside URL mode. Until someone asks for an HLS-only provider, leave it out; then add it gated to `.m3u8` only so existing `.ts` / `.mp4` playback stays on URL mode.
 - **No sleep timer, no second video** ([scope](scope.md)).
 
 ## Building, testing and shipping
