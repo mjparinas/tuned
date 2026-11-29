@@ -98,6 +98,9 @@ export const de: Strings = {
     favouriteRemoved: (name: string) => `${name} ist nicht mehr in den Favoriten.`,
     gettingDetails: "Details werden geladen…",
     detailsFailed: "TMDB ist nicht erreichbar. Es werden die Angaben der Playlist gezeigt.",
+    trailer: "Trailer",
+    trailerBack: "Zurück schließt den Trailer",
+    trailerFailed: "Der Trailer konnte nicht abgespielt werden. Prüfe die Internetverbindung des Sticks und versuche es erneut.",
     cast: "Besetzung",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

@@ -1,8 +1,8 @@
 // Details from The Movie Database for the TV apps, as core/Tmdb.kt and MetadataRepository do it on Android: a summary,
-// genres, running time, rating, backdrop and cast for a movie or show, and each episode's real name (Melvin,
-// 2026-11-17: real names over "S1 E1"). The key is the app's own (TMDB_API_KEY, built in at build time, never typed
-// in and never sent through Tuned's server). Answers are kept in the app's store for 30 days, so a page opened twice
-// asks the network once (AGENTS.md: saved before streamed). `@tuned/shared/tmdb`, with no tv/core.
+// genres, running time, rating, backdrop, cast and YouTube trailer id for a movie or show, and each episode's real
+// name (Melvin, 2026-11-17: real names over "S1 E1"). The key is the app's own (TMDB_API_KEY, built in at build time,
+// never typed in and never sent through Tuned's server). Answers are kept in the app's store for 30 days, so a page
+// opened twice asks the network once (AGENTS.md: saved before streamed). `@tuned/shared/tmdb`, with no tv/core.
 import type { Fetch, KeyValueStore } from "./platform.ts";
 
 const API = "https://api.themoviedb.org/3";
@@ -34,6 +34,29 @@ export interface Details {
     backdrop: string | null;
     cast: Person[];
     seasons: number | null;
+    /** YouTube video id of the trailer to offer, or null when TMDB has none (core/Tmdb.trailer). */
+    trailer: string | null;
+}
+
+/** One video TMDB lists on a title (site + type + official), for picking a YouTube trailer. */
+export interface Video {
+    site: string;
+    type: string;
+    key: string;
+    official?: boolean;
+}
+
+/**
+ * The YouTube trailer to offer: an official trailer first, then any trailer, then a teaser
+ * (same order as core/Tmdb.trailer on Android).
+ */
+export function trailer(videos: readonly Video[]): string | null {
+    const youtube = videos.filter((v) => v.site.toLowerCase() === "youtube" && v.key.trim());
+    const pick =
+        youtube.find((v) => v.type === "Trailer" && v.official) ??
+        youtube.find((v) => v.type === "Trailer") ??
+        youtube.find((v) => v.type === "Teaser");
+    return pick?.key.trim() || null;
 }
 
 export interface EpisodeInfo {
@@ -155,9 +178,18 @@ export class Tmdb {
             }
             const hit = results[0];
             if (!hit?.id) return null;
-            const d = await this.get(this.url(`/${tv ? "tv" : "movie"}/${hit.id}`, { append_to_response: "credits" }));
+            const d = await this.get(this.url(`/${tv ? "tv" : "movie"}/${hit.id}`, { append_to_response: "credits,videos" }));
             const runtime = tv ? Number((d.episode_run_time ?? [])[0]) : Number(d.runtime);
             const rating = Number(d.vote_average);
+            const videos = ((d.videos?.results ?? []) as Json[]).map(
+                (v) =>
+                    ({
+                        site: String(v.site ?? ""),
+                        type: String(v.type ?? ""),
+                        key: String(v.key ?? ""),
+                        official: !!v.official,
+                    }) satisfies Video,
+            );
             return {
                 tmdbId: Number(d.id),
                 title: String(d.title ?? d.name ?? query.title),
@@ -175,6 +207,7 @@ export class Tmdb {
                     photo: image(PROFILES, c.profile_path),
                 })),
                 seasons: tv && Number.isFinite(Number(d.number_of_seasons)) ? Number(d.number_of_seasons) : null,
+                trailer: trailer(videos),
             } satisfies Details;
         });
     }

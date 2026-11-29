@@ -5,7 +5,7 @@ import { Favourites, favouritesKey } from "./favourites.ts";
 import { MemoryStore } from "./platform.ts";
 import { matcher, search, searchText } from "./search.ts";
 import { fakeFetch } from "./test-fetch.ts";
-import { runtimeText, Tmdb, tmdbQuery } from "./tmdb.ts";
+import { runtimeText, Tmdb, tmdbQuery, trailer } from "./tmdb.ts";
 
 test("search takes off accents and punctuation, and every typed word must start a word", () => {
     assert.equal(searchText("Télé-Québec HD"), "tele quebec hd");
@@ -48,6 +48,17 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
     assert.equal(runtimeText(112), "1h 52m");
     assert.equal(runtimeText(48), "48m");
     assert.equal(runtimeText(null), null);
+    assert.equal(
+        trailer([
+            { site: "YouTube", type: "Teaser", key: "teaser" },
+            { site: "YouTube", type: "Trailer", key: "fan" },
+            { site: "YouTube", type: "Trailer", key: "official", official: true },
+            { site: "Vimeo", type: "Trailer", key: "vimeo" },
+        ]),
+        "official",
+    );
+    assert.equal(trailer([{ site: "YouTube", type: "Teaser", key: "teaser" }]), "teaser");
+    assert.equal(trailer([]), null);
 
     const fetch = fakeFetch((url) => {
         if (url.pathname === "/3/search/movie")
@@ -65,6 +76,12 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
                     poster_path: "/p.jpg",
                     backdrop_path: "/b.jpg",
                     credits: { cast: [{ id: 1, name: "Ada Lake", character: "June", profile_path: "/a.jpg" }] },
+                    videos: {
+                        results: [
+                            { site: "YouTube", type: "Teaser", key: "teaser" },
+                            { site: "YouTube", type: "Trailer", key: "dQw4w9WgXcQ", official: true },
+                        ],
+                    },
                 },
             };
         if (url.pathname === "/3/search/tv") return { body: { results: [{ id: 4 }] } };
@@ -96,6 +113,7 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
         backdrop: "https://image.tmdb.org/t/p/w1280/b.jpg",
         cast: [{ id: 1, name: "Ada Lake", character: "June", photo: "https://image.tmdb.org/t/p/w185/a.jpg" }],
         seasons: null,
+        trailer: "dQw4w9WgXcQ",
     });
     assert.match(fetch.calls[0].url, /api_key=k3y/);
     const asked = fetch.calls.length;

@@ -20,6 +20,7 @@ import { SearchScreen } from "../src/ui/SearchScreen";
 import { SettingsScreen } from "../src/ui/SettingsScreen";
 import { SignInScreen } from "../src/ui/SignInScreen";
 import { TitleScreen } from "../src/ui/TitleScreen";
+import { TrailerScreen } from "../src/ui/TrailerScreen";
 import { VegaPlayer } from "../src/platform/VegaPlayer";
 import { chooseLanguage, rightToLeft, t as tr0 } from "../src/ui/strings";
 
@@ -624,10 +625,38 @@ function Scene({ name }: { name: string }) {
                             photo: null,
                         })),
                         seasons: null,
+                        trailer: "dQw4w9WgXcQ",
                     },
                 },
             });
             return <TitleScreen model={m} state={m.state} />;
+        }
+        case "movie-trailer": {
+            const title = library.movies[2];
+            const m = model({
+                route: "trailer",
+                lineup,
+                library,
+                title,
+                trailer: "dQw4w9WgXcQ",
+                details: {
+                    [title.id]: {
+                        tmdbId: 1,
+                        title: title.name,
+                        overview: "Two friends race paper boats.",
+                        year: 2025,
+                        rating: 7.8,
+                        runtime: 112,
+                        genres: ["Drama"],
+                        poster: null,
+                        backdrop: null,
+                        cast: [],
+                        seasons: null,
+                        trailer: "dQw4w9WgXcQ",
+                    },
+                },
+            });
+            return <TrailerScreen model={m} state={m.state} />;
         }
         case "movie": {
             const title = {

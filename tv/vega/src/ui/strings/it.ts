@@ -98,6 +98,9 @@ export const it: Strings = {
     favouriteRemoved: (name: string) => `${name} non è più nei Preferiti.`,
     gettingDetails: "Recupero dei dettagli…",
     detailsFailed: "Impossibile raggiungere TMDB. Vengono mostrati i dettagli della playlist.",
+    trailer: "Trailer",
+    trailerBack: "Indietro chiude il trailer",
+    trailerFailed: "Impossibile riprodurre il trailer. Controlla la connessione della TV e riprova.",
     cast: "Cast",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);

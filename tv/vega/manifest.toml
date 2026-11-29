@@ -43,6 +43,17 @@ id = "com.amazon.inputmethod.service"
 # Screen reader support.
 [[wants.service]]
 id = "com.amazon.kepler.ucc.publisher"
+# YouTube trailer embed in Amazon's WebView (docs/decisions/vega.md).
+[[wants.service]]
+id = "com.amazon.webview.renderer_service"
+[[wants.service]]
+id = "com.amazon.media.server"
+[[wants.service]]
+id = "com.amazon.gipc.uuid.*"
+
+[offers]
+[[offers.service]]
+id = "com.amazon.gipc.uuid.*"
 
 # Most providers serve plain http:// (docs/decisions/security.md).
 [network-traffic-policy.cleartext]
