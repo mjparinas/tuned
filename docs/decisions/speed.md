@@ -109,3 +109,15 @@ Melvin said yes to four speed ideas: "faster channel zapping" (tear down the old
 - **Prefetch on focus** (`work/TitlePrefetch.kt`): on a TV, once the remote rests on a film or show poster for 350 ms, its TMDB details (summary, genres, running time, cast) are fetched and its backdrop, poster and first six cast photos put in the image cache, so OK opens a page that is already whole; the pane beside the grid fills in from the same answer. On a phone or tablet the same starts the moment a finger comes down on a poster (`ui/browse/PrefetchOnPress.kt`). TMDB and pictures only, never the provider, one title at a time (moving on cancels), not while anything plays, and only with Settings › Appearance › Get the next screens ready on and a network.
 - **Refresh.** Turning playlist streams into rows (id, search name, sort title) runs on up to three other cores while the file is read, in playlist order; on 300,000 streams reading went from 2.5 s to 1.7 s on a laptop's JVM (the conversion was a third of the time). The guide's programmes are now saved on their own thread while the XMLTV is read, as the playlist's have been since 2026-11-20; reading used to stop for every save. Refreshes still wait for watching where they did before, and never take the player's connection.
 - **Speed trace** ([diagnostics](diagnostics.md#record-a-speed-trace-melvin-2026-11-28)): one tap times a real cold start on the device it runs on.
+
+## Database size (Melvin, 2026-11-30)
+
+A big M3U can hold over a million episode rows in `items` (Melvin's dump: ~1.2M episodes, ~1.1 GB database). Browse SQL was already tuned; this cut **what is stored**.
+
+- **Lazy M3U episodes** (default on): Settings › Guide and refresh › Load episodes when you open a show. Import writes one `m3u-show:<showKey>` stand-in per show into `items` and the episodes into unindexed `deferred_episodes` (Room 27). Opening a show moves them in (`SyncRepository.loadShow`), with a spinner. Load all episodes now expands every deferred show. Existing caches collapse once after Quiet start (`EpisodeCollapseJob`). Xtream API / portal / media-server stand-ins were already lazy.
+- **Skip hidden countries at import** (default on): Settings › What's hidden › Don't store hidden countries. The next refresh leaves those regions out of the database; turning a country back on refreshes to load it (moved from [scope](scope.md) offered).
+- **Guide descriptions** are no longer stored (null on import; cleared on upgrade). Account share already omitted them.
+- **Compact Xtream URLs** (`xtream://live|movie|series/id.ext`) store templated links without repeating host and login; play expands them with the current login (`XtreamCompactUrl`).
+- **Partial sort indexes** (Room 28) for live and movies so episode keys do not fill those indexes.
+- **Reclaim in Settings** › Updates and advanced › Troubleshooting: clear artwork cache, clear TMDB details, on-demand `VACUUM` (scheduled VACUUM stays ruled out).
+- **`items.searchName` kept** for Room FTS content-entity triggers. Normalizing episode show fields onto `show_groups` is deferred while lazy M3U is the main size win.

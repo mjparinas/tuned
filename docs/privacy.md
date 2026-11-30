@@ -52,7 +52,9 @@ The app also reads a short list of switches from Tuned's service when it opens, 
 
 ## Problem reports
 
-Settings › Updates and advanced › Report a problem can send Tuned what you write, an email address if you give one for a reply, the latest crash or freeze report, the recent log (with logins removed) and the device's details. The device's details are things like its model, Android version, memory, storage and network type, never a login or your Tuned account's email. It is sent only when you press Send to Tuned, and Tuned keeps it to work on the problem. Once a report is closed, it is deleted after 25 months.
+Settings › Updates and advanced › Report a problem can send Tuned what you write, an email address if you give one for a reply, the latest crash or freeze report, the recent log (with logins removed) and the device's details. The device's details are things like its model, Android version, memory, storage and network type, never a login or your Tuned account's email. It is sent when you press Send to Tuned, and Tuned keeps it to work on the problem. Once a report is closed, it is deleted after 25 months.
+
+When **Send crash and error reports automatically** is on (the default, in Settings › Updates and advanced › Privacy), Tuned also sends the same kind of scrubbed crash or freeze report, or a short error digest when the app leaves the screen if there were errors and no crash went up that sitting, without you tapping Send to Tuned. At most a few of these go up each day. Switch the setting off at any time; signing out clears the bookkeeping for them on the device. Manual Send to Tuned still works either way.
 
 ## Sharing and selling
 

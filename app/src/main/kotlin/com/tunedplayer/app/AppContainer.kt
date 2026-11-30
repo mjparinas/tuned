@@ -45,6 +45,7 @@ import com.tunedplayer.app.data.TunedAccount
 import com.tunedplayer.app.data.TvRelay
 import com.tunedplayer.app.data.WatchedHistoryImport
 import com.tunedplayer.app.data.db.TunedDatabase
+import com.tunedplayer.app.diagnostics.AutoReport
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.UsageStats
 import com.tunedplayer.app.diagnostics.loggingHandler
@@ -101,17 +102,25 @@ class AppContainer(
         SyncRepository(db, http, credentials::load, settings, context.noBackupFilesDir.resolve("sync"), stalker, media)
     }
 
-    /** A stored portal or media-server link turned into the HTTP(S) stream to open. */
+    /** A stored portal, media-server or compact Xtream link turned into the HTTP(S) stream to open. */
     fun resolveStream(url: String): String = when {
         Stalker.isLink(url) -> stalker.resolveNow(url)
         MediaServer.isLink(url) -> media.resolveNow(url)
+        url.startsWith(com.tunedplayer.app.core.XtreamCompactUrl.PREFIX) -> expandXtream(url)
         else -> url
     }
 
     suspend fun resolveStreamAsync(url: String): String = when {
         Stalker.isLink(url) -> stalker.resolve(url)
         MediaServer.isLink(url) -> media.resolve(url)
+        url.startsWith(com.tunedplayer.app.core.XtreamCompactUrl.PREFIX) -> expandXtream(url)
         else -> url
+    }
+
+    private fun expandXtream(url: String): String {
+        val login = credentials.load()?.takeIf { it.kind == com.tunedplayer.app.data.Credentials.Kind.Xtream } ?: return url
+        return com.tunedplayer.app.core.XtreamCompactUrl
+            .expand(url, login.server, login.username, login.password)
     }
 
     val sortDetails by lazy { SortDetails(db, http, credentials::load, settings) }
@@ -263,5 +272,18 @@ class AppContainer(
 
     /** Anonymous usage stats for the admin (docs/decisions/admin.md), sent to the same site as [tvRelay]. */
     val usage by lazy { UsageStats(context, { http }, settings, appScope, { tvSignInUrl }) { ServerFlags.now.value.usageBatchMinutes } }
+
+    /** Automatic crash, freeze and error digests to the admin's Reports (docs/decisions/diagnostics.md). */
+    val autoReport by lazy {
+        AutoReport(
+            context = context,
+            http = { http },
+            settings = settings,
+            scope = appScope,
+            base = { tvSignInUrl },
+            installId = { usage.idIfOn() },
+            quietStart = quietStart,
+        )
+    }
     val phoneSignIn by lazy { PhoneSignIn(credentials, syncCopy, session) { premium.unlocked.value } }
 }

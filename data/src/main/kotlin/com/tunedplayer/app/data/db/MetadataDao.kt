@@ -27,4 +27,10 @@ interface MetadataDao {
 
     @Query("SELECT * FROM tmdb_seasons WHERE cacheKey = :cacheKey")
     suspend fun season(cacheKey: String): TmdbSeasonEntity?
+
+    @Query("DELETE FROM metadata")
+    suspend fun deleteAll()
+
+    @Query("DELETE FROM tmdb_seasons")
+    suspend fun deleteSeasons()
 }

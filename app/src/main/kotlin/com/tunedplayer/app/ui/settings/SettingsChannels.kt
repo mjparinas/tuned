@@ -78,6 +78,11 @@ internal fun ChannelsPage(
         onClick = { onOpen(RegionSettingsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
+    SwitchRow(
+        stringResource(R.string.settings_skip_hidden_at_import),
+        settings.skipHiddenAtImport,
+        stringResource(R.string.settings_skip_hidden_at_import_summary),
+    ) { on -> vm.setSkipHiddenAtImport(on) }
     SettingRow(
         stringResource(R.string.settings_hidden_groups),
         if (settings.hiddenGroups.isEmpty()) {

@@ -85,6 +85,7 @@ class AppReset(
                     step("Tuned account") { c.cloudSync.disconnect() },
                     // A fresh install gets a new id, so the stats never tie the time before signing out to the time after.
                     step("the usage stats") { c.usage.forget() },
+                    step("the auto-report state") { c.autoReport.forget() },
                     step("the saved flags") { ServerFlags.forget(context) },
                     // Anything mid-write finishes before the database is emptied under it.
                     step("background work") { stopAllWork() },
@@ -133,6 +134,7 @@ class AppReset(
         context.noBackupFilesDir.resolve(SYNC).deleteRecursively()
         context.noBackupFilesDir.resolve(PlaylistCache.DIR).deleteRecursively()
         SpeedTrace.clear(context)
+        EpisodeCollapseJob.clear(context)
         context.cacheDir
             .listFiles()
             .orEmpty()

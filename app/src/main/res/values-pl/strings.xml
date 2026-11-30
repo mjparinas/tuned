@@ -274,6 +274,8 @@
     <string name="settings_usage_stats">Wysyłaj anonimowe statystyki użycia</string>
     <string name="settings_usage_stats_summary">Które ekrany i funkcje są używane i czy odtwarzanie działa, aby Tuned wiedział, co naprawić. Nigdy to, co oglądasz, wyszukujesz lub wpisujesz.</string>
     <string name="settings_usage_stats_id">%1$s ID instalacji: %2$s</string>
+    <string name="settings_auto_report">Automatycznie wysyłaj raporty o awariach i błędach</string>
+    <string name="settings_auto_report_summary">Awarię, zawieszenia i krótki przegląd błędów, gdy Tuned opuszcza ekran, z oczyszczonym dziennikiem i szczegółami urządzenia. Nigdy logowania. Nadal możesz użyć Wyślij do Tuned ręcznie.</string>
     <string name="clock_hint">Data i godzina na tym urządzeniu wyglądają na nieprawidłowe. Wtedy bezpieczne połączenia nie działają i wygląda na to, że serwer nie odpowiada. Sprawdź je w ustawieniach Androida (Data i godzina) i spróbuj ponownie.</string>
     <string name="settings_user_agent">User agent</string>
     <string name="settings_user_agent_default">Tuned (domyślny)</string>
