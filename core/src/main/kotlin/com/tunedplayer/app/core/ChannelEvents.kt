@@ -92,10 +92,12 @@ object ChannelEvents {
     }
 
     // A time: "10PM", "10:30 pm", "7p", "19:30", "19h30". Not a score or a number inside a word.
+    // Character classes must not start with "[:": Android's ICU treats that as a POSIX class and throws
+    // PatternSyntaxException ("Incorrect Unicode property") — so "[.:]" / "[h:]", never "[:.]" / "[:h]".
     private val time =
         Regex(
-            """(?<![\d:./])(?:(\d{1,2})(?:[:.](\d{2}))?\s?(a\.m\.|p\.m\.|am|pm|a|p)(?![\p{L}\d])""" +
-                """|([01]?\d|2[0-3])[:h]([0-5]\d)(?![\d:]))""",
+            """(?<![\d:./])(?:(\d{1,2})(?:[.:](\d{2}))?\s?(a\.m\.|p\.m\.|am|pm|a|p)(?![\p{L}\d])""" +
+                """|([01]?\d|2[0-3])[h:]([0-5]\d)(?![\d:]))""",
             RegexOption.IGNORE_CASE,
         )
 
@@ -129,8 +131,8 @@ object ChannelEvents {
     private val quality =
         Regex("""[(\[](?:hd|fhd|uhd|sd|4k|hevc|h265|backup|vip)[)\]]|\b(?:fhd|uhd|hevc|h265)\b""", RegexOption.IGNORE_CASE)
 
-    // Where a slot label or country ends and the event begins.
-    private val separator = Regex("""\s*(?:[:|»▎┃•]|\s[-–—]+\s|^[-–—]+\s|\s[-–—]+$)\s*""")
+    // Where a slot label or country ends and the event begins. "|" before ":" so the class doesn't start with "[:".
+    private val separator = Regex("""\s*(?:[|»▎┃•:]|\s[-–—]+\s|^[-–—]+\s|\s[-–—]+$)\s*""")
 
     // "PPV 7", "NHL 05", "ESPN+ 12", "Event #3": a slot, not an event. "UFC 312" is an event.
     private val slot =
