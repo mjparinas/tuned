@@ -264,6 +264,8 @@
     <string name="settings_usage_stats">Anonim kullanım istatistikleri gönder</string>
     <string name="settings_usage_stats_summary">Hangi ekranların ve özelliklerin kullanıldığı ve oynatmanın çalışıp çalışmadığı; böylece Tuned neyi düzelteceğini bilir. Ne izlediğin, aradığın veya yazdığın asla gönderilmez.</string>
     <string name="settings_usage_stats_id">%1$s Kurulum kimliği: %2$s</string>
+    <string name="settings_auto_report">Çökme ve hata raporlarını otomatik gönder</string>
+    <string name="settings_auto_report_summary">Tuned ekrandan ayrıldığında çökmeler, donmalar ve kısa bir hata özeti; temizlenmiş günlük ve cihaz ayrıntılarıyla. Asla bir giriş bilgisi. Hâlâ elle Tuned\'e gönder kullanabilirsin.</string>
     <string name="clock_hint">Bu cihazın tarih ve saati yanlış görünüyor. Yanlış olduğunda güvenli bağlantılar başarısız olur ve sunucu çökmüş gibi görünür. Android ayarlarından (Tarih ve saat) kontrol edip tekrar dene.</string>
     <string name="settings_user_agent">Kullanıcı aracısı</string>
     <string name="settings_user_agent_default">Tuned (varsayılan)</string>

@@ -259,6 +259,8 @@
     <string name="settings_usage_stats">发送匿名使用统计</string>
     <string name="settings_usage_stats_summary">哪些页面和功能被使用、播放是否成功，以便 Tuned 知道需要修复什么。绝不包括你观看、搜索或输入的内容。</string>
     <string name="settings_usage_stats_id">%1$s 安装 ID：%2$s</string>
+    <string name="settings_auto_report">自动发送崩溃和错误报告</string>
+    <string name="settings_auto_report_summary">崩溃、卡死，以及 Tuned 离开屏幕时的简短错误摘要，附带已脱敏的日志和设备详情。绝不包含登录信息。你仍可手动使用发送给 Tuned。</string>
     <string name="clock_hint">此设备的日期和时间似乎不正确。这会导致安全连接失败，看起来就像服务器宕机。请在 Android 设置（日期和时间）中检查后重试。</string>
     <string name="settings_user_agent">用户代理</string>
     <string name="settings_user_agent_default">Tuned（默认）</string>

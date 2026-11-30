@@ -6,7 +6,11 @@ import { SITE, tunedMail } from "../emails.mjs";
 export const AUTOMATIONS = [
     { key: "purchase", label: "A new purchase", detail: "Premium or seats bought on Play or the website." },
     { key: "refund", label: "A refund", detail: "Its seats go back automatically; this just says so." },
-    { key: "report", label: "A problem report", detail: "Someone sent one from Settings › Report a problem." },
+    {
+        key: "report",
+        label: "A problem report",
+        detail: "Someone sent one from Settings › Report a problem, or the app sent an automatic crash, freeze or error digest.",
+    },
     { key: "signin_failures", label: "Failed admin sign-ins", detail: "Five or more wrong second-step codes in a day." },
     { key: "digest", label: "Morning digest", detail: "Yesterday's installs, accounts, purchases, reports and visitors, at 8 AM Eastern." },
 ];
@@ -51,7 +55,7 @@ export function alertsToSend({ happened, failures, digest, switches, last, now }
     if (on("report") && happened.reports > 0 && due("report"))
         alert("report", `Tuned: ${plural(happened.reports, "new problem report", "new problem reports")}`, {
             title: plural(happened.reports, "new problem report", "new problem reports"),
-            intro: "Sent from Settings › Report a problem, with the device's log (logins already taken out).",
+            intro: "Sent from Settings › Report a problem, Logs, or automatically after a crash, freeze or error digest, with the device's log (logins already taken out).",
             cta: { label: "Read the reports", url: tab("Reports") },
         });
     if (on("signin_failures") && failures >= 5 && due("signin_failures"))

@@ -203,6 +203,11 @@ data class AppSettings(
     val checkUpdates: Boolean = true,
     /** Settings › Updates and advanced › Privacy › Send anonymous usage stats. */
     val usageStats: UsageChoice = UsageChoice.AUTO,
+    /**
+     * Settings › Updates and advanced › Privacy › Send crash and error reports automatically (Melvin, 2026-11-29).
+     * On by default so testing surfaces failures in the admin's Reports without tapping Send to Tuned.
+     */
+    val autoReport: Boolean = true,
     val captions: CaptionStyle = CaptionStyle(),
     val lastPlaylistSync: Long = 0,
     val lastGuideSync: Long = 0,

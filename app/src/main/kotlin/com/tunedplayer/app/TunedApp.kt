@@ -67,6 +67,8 @@ class TunedApp :
         SpeedTrace.mark("App built")
         // Background work waits until the first screen is up (docs/decisions/speed.md › Quiet start).
         container.quietStart.begin()
+        // Crash and error digests wait on QuietStart too (docs/decisions/diagnostics.md › Automatic reports).
+        container.autoReport.start()
         // A sign-out the app was closed in the middle of finishes now, before the first screen is chosen.
         container.reset.resumeIfPending()
         container.appScope.launchSafely("Freeze") {
@@ -146,6 +148,7 @@ class TunedApp :
 
                     Lifecycle.Event.ON_STOP -> {
                         container.appScope.launchSafely("Usage") { container.usage.flush() }
+                        container.autoReport.onBackground()
                     }
 
                     else -> {}

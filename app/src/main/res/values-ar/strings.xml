@@ -284,6 +284,8 @@
     <string name="settings_usage_stats">إرسال إحصاءات استخدام مجهولة</string>
     <string name="settings_usage_stats_summary">أيّ الشاشات والميزات تُستخدم وهل يعمل التشغيل، ليعرف Tuned ما يجب إصلاحه. لا يُرسَل أبدًا ما تشاهده أو تبحث عنه أو تكتبه.</string>
     <string name="settings_usage_stats_id">%1$s معرّف التثبيت: %2$s</string>
+    <string name="settings_auto_report">إرسال تقارير الأعطال والأخطاء تلقائيًا</string>
+    <string name="settings_auto_report_summary">أعطال وتجمّد وملخص قصير للأخطاء عندما يغادر Tuned الشاشة، مع السجل المنظّف وتفاصيل الجهاز. لا يُرسَل أبدًا تسجيل دخول. ما زال بإمكانك استخدام إرسال إلى Tuned يدويًا.</string>
     <string name="clock_hint">يبدو أن تاريخ هذا الجهاز ووقته غير صحيحين. عندها تفشل الاتصالات الآمنة ويبدو الخادم متوقفًا. تحقّق منهما في إعدادات Android (التاريخ والوقت)، ثم حاول مرة أخرى.</string>
     <string name="settings_user_agent">وكيل المستخدم</string>
     <string name="settings_user_agent_default">Tuned (افتراضي)</string>
