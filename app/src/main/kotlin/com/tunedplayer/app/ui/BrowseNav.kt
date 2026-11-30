@@ -64,6 +64,7 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
                 }
             },
             onBack = { app.nav.popBackStack() },
+            onOpenLogs = { app.nav.navigate(DeveloperLogRoute) },
         )
     }
     composable<HomeRoute> {

@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -96,6 +97,7 @@ import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.theme.swatch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -209,47 +211,95 @@ private data class PinAsk(
 
 /**
  * "Who's watching?" (docs/decisions/profiles.md): pick a profile, or manage them. At start ([atStart]) it's the first
- * screen, while there's more than one profile; from Home or Settings it opens with a back arrow.
+ * screen, while there's more than one profile; from Home or Settings it opens with a back arrow. A tap always shows a
+ * spinner while the database answers (including after an update's migration), and Logs is always reachable so a hang
+ * is never silent (Melvin, 2026-11-30).
  */
 @Composable
 fun ProfilesScreen(
     atStart: Boolean,
     onPicked: () -> Unit,
     onBack: () -> Unit,
+    onOpenLogs: () -> Unit,
     vm: ProfilesViewModel = viewModel(),
 ) {
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val current by vm.current.collectAsStateWithLifecycle()
     val askAtStart by vm.askAtStart.collectAsStateWithLifecycle()
-    val list = profiles ?: return
     val kidsNow = current?.kids == true
     val context = LocalContext.current
     // Adding and renaming profiles needs typing; on a TV that stays on the phone or website.
     val tv = isTelevision()
-    var managing by remember { mutableStateOf(!atStart && list.size == 1 && !tv) }
     var ask by remember { mutableStateOf<PinAsk?>(null) }
     var editing by remember { mutableStateOf<ProfileEntity?>(null) }
+    var opening by remember { mutableStateOf(false) }
+    var openFailed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // After two seconds of waiting on the database, name the update migration so a long open isn't a mystery.
+    var openingSlow by remember { mutableStateOf(false) }
+    LaunchedEffect(opening) {
+        openingSlow = false
+        if (opening) {
+            delay(2_000)
+            openingSlow = true
+        }
+    }
 
     val warm = remember { context.container.browseWarm }
-    val pick: (ProfileEntity) -> Unit = { p ->
-        scope.launchSafely("Profiles") {
-            if (managing) {
+    val failOpen: (Throwable) -> Unit = {
+        opening = false
+        openFailed = true
+    }
+    val switchTo: (ProfileEntity) -> Unit = { p ->
+        opening = true
+        scope.launchSafely("Profiles", onError = failOpen) {
+            warm.warmPick(p.id)
+            vm.switchTo(p.id)
+            onPicked()
+        }
+    }
+
+    val topBar: @Composable (managing: Boolean) -> Unit = { managing ->
+        if (atStart) {
+            BrandBar(onOpenLogs = onOpenLogs)
+        } else {
+            ProfilesTopBar(managing, onBack, onOpenLogs = onOpenLogs)
+        }
+    }
+
+    // No saved copy yet and Room hasn't answered (often the first open after an update): never a blank screen.
+    val list = profiles
+    if (list == null) {
+        WelcomeScaffold(topBar = { topBar(false) }) { padding ->
+            ProfilesPreparing(Modifier.padding(padding).fillMaxSize())
+        }
+        return
+    }
+    var managing by remember { mutableStateOf(!atStart && list.size == 1 && !tv) }
+    val pick: (ProfileEntity) -> Unit = pick@{ p ->
+        if (opening) return@pick
+        if (managing) {
+            scope.launchSafely("Profiles", onError = failOpen) {
                 val needsPin = p.pinHash != null && p.id != current?.id
                 if (needsPin) ask = PinAsk(p, ProfileLock.PROFILE, AfterPin.Edit) else editing = p
-            } else {
-                when (val lock = vm.lockFor(p)) {
-                    ProfileLock.NONE -> {
-                        warm.warmPick(p.id)
-                        vm.switchTo(p.id)
-                        onPicked()
-                    }
+            }
+            return@pick
+        }
+        // Answer the tap at once: lockFor and switchTo wait on Room, which may still be migrating.
+        opening = true
+        scope.launchSafely("Profiles", onError = failOpen) {
+            when (val lock = vm.lockFor(p)) {
+                ProfileLock.NONE -> {
+                    warm.warmPick(p.id)
+                    vm.switchTo(p.id)
+                    onPicked()
+                }
 
-                    else -> {
-                        // PIN dialog is about to open: warm Live TV while they type.
-                        warm.warmFocus(p.id)
-                        ask = PinAsk(p, lock, AfterPin.Switch)
-                    }
+                else -> {
+                    opening = false
+                    // PIN dialog is about to open: warm Live TV while they type.
+                    warm.warmFocus(p.id)
+                    ask = PinAsk(p, lock, AfterPin.Switch)
                 }
             }
         }
@@ -260,15 +310,7 @@ fun ProfilesScreen(
     }
 
     val manageToggle: () -> Unit = { managing = !managing }
-    WelcomeScaffold(
-        topBar = {
-            if (atStart) {
-                BrandBar()
-            } else {
-                ProfilesTopBar(managing, onBack)
-            }
-        },
-    ) { padding ->
+    WelcomeScaffold(topBar = { topBar(managing) }) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
             Column(
                 Modifier
@@ -336,6 +378,13 @@ fun ProfilesScreen(
         }
     }
 
+    if (opening) {
+        ProfilesOpeningDialog(slow = openingSlow)
+    }
+    if (openFailed) {
+        ProfilesOpenFailedDialog(onDismiss = { openFailed = false }, onOpenLogs = onOpenLogs)
+    }
+
     ask?.let { a ->
         PinDialog(
             start = PinMode.Unlock,
@@ -355,11 +404,7 @@ fun ProfilesScreen(
                     }
 
                     AfterPin.Switch -> {
-                        scope.launchSafely("Profiles") {
-                            warm.warmPick(a.profile.id)
-                            vm.switchTo(a.profile.id)
-                            onPicked()
-                        }
+                        switchTo(a.profile)
                     }
                 }
             },
@@ -373,6 +418,80 @@ fun ProfilesScreen(
             onClose = { editing = null },
         )
     }
+}
+
+/** Blank "Who's watching?" while Room (often migrating after an update) hasn't listed the profiles yet. */
+@Composable
+internal fun ProfilesPreparing(modifier: Modifier = Modifier) {
+    Column(
+        modifier.padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(24.dp))
+        Text(
+            stringResource(R.string.profiles_preparing),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.profiles_preparing_summary),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(max = 420.dp),
+        )
+    }
+}
+
+/** Spinner while a profile pick waits on the database (same "tap said something" bar as Settings rows). */
+@Composable
+internal fun ProfilesOpeningDialog(slow: Boolean) {
+    TunedDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.profiles_title)) },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(stringResource(R.string.profiles_opening))
+                    if (slow) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.profiles_opening_slow),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+internal fun ProfilesOpenFailedDialog(
+    onDismiss: () -> Unit,
+    onOpenLogs: () -> Unit,
+) {
+    TunedDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profiles_title)) },
+        text = { Text(stringResource(R.string.profiles_opening_failed)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onOpenLogs()
+            }) { Text(stringResource(R.string.logs_title)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+    )
 }
 
 /**
@@ -456,18 +575,24 @@ internal fun WelcomeScaffold(
 internal fun ProfilesTopBar(
     managing: Boolean,
     onBack: () -> Unit,
+    onOpenLogs: () -> Unit,
 ) {
-    BackTopBar(stringResource(if (managing) R.string.profiles_manage else R.string.profiles_title), onBack, transparent = true)
+    BackTopBar(
+        stringResource(if (managing) R.string.profiles_manage else R.string.profiles_title),
+        onBack,
+        transparent = true,
+        actions = { LogsAction(onOpenLogs) },
+    )
 }
 
 /** The app's mark and name in the upper left of "Who's watching?" at start, so the first screen says whose it is. */
 @Composable
-private fun BrandBar() {
+private fun BrandBar(onOpenLogs: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            .padding(start = 20.dp, end = 8.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(painterResource(R.drawable.ic_brand_mark), contentDescription = null, modifier = Modifier.size(32.dp))
@@ -478,7 +603,15 @@ private fun BrandBar() {
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
         )
+        Spacer(Modifier.weight(1f))
+        // Escape hatch while a migration or pick waits on Room — Settings is otherwise unreachable from here.
+        LogsAction(onOpenLogs)
     }
+}
+
+@Composable
+private fun LogsAction(onOpenLogs: () -> Unit) {
+    TextButton(onClick = onOpenLogs) { Text(stringResource(R.string.logs_title)) }
 }
 
 /**

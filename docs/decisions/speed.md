@@ -18,6 +18,7 @@ On his TV, "Who's watching?" stayed blank while the database was busy: it drew n
 
 - **The picker draws from a saved copy.** The profiles are kept with the settings (`profiles_seen`, this device only; `data/ProfilesSeen.kt`) each time they change, and the splash already waits for the settings, so "Who's watching?" draws with its first frame. The database's list replaces it as soon as it answers.
 - **Background work waits for the first screen** (`work/QuietStart.kt`). The backup and the channel list it shares, playlist and guide refreshes, downloads, channel scans, the TV home screen's row, the app icon's shortcuts, the update check and the region bookkeeping start 3 seconds after Home first draws, or 20 seconds after the app started for someone sitting on "Who's watching?" or the welcome screen, or 2 seconds after a start that brings up no screen (Android started the app only for background work). A refresh or scan the person asks for starts at once. Nothing is skipped: the work runs as it always did, a few seconds later.
+- **Upgrade migrations still wait on the first open**, and that wait is said out loud (Melvin, 2026-11-30; [profiles](profiles.md)): Quiet start only delays background workers, not Room's schema upgrades. When there is no saved copy yet, "Who's watching?" shows "Updating Tuned…" instead of a blank glow; a pick shows "Opening…" (and names the update wait after two seconds). Logs is reachable from that screen, and the open itself is bracketed in Logs.
 
 ## Nothing on the screen thread (Melvin, 2026-11-20: freeze reports from 2.3.0 on his phone)
 
@@ -118,6 +119,6 @@ A big M3U can hold over a million episode rows in `items` (Melvin's dump: ~1.2M 
 - **Skip hidden countries at import** (default on): Settings › What's hidden › Don't store hidden countries. The next refresh leaves those regions out of the database; turning a country back on refreshes to load it (moved from [scope](scope.md) offered).
 - **Guide descriptions** are no longer stored (null on import; cleared on upgrade). Account share already omitted them.
 - **Compact Xtream URLs** (`xtream://live|movie|series/id.ext`) store templated links without repeating host and login; play expands them with the current login (`XtreamCompactUrl`).
-- **Partial sort indexes** (Room 28) for live and movies so episode keys do not fill those indexes.
+- **Partial sort indexes** were tried in Room 28 for live and movies so episode keys would not fill those indexes, but Room has no `@Index` form for `WHERE` clauses and rejects them after migrate; Room 29 drops any that 2.28.0 already wrote.
 - **Reclaim in Settings** › Updates and advanced › Troubleshooting: clear artwork cache, clear TMDB details, on-demand `VACUUM` (scheduled VACUUM stays ruled out).
 - **`items.searchName` kept** for Room FTS content-entity triggers. Normalizing episode show fields onto `show_groups` is deferred while lazy M3U is the main size win.
