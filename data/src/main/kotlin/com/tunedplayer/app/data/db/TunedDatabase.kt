@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.tunedplayer.app.diagnostics.AppLog
 
 @Database(
     entities = [
@@ -84,6 +85,13 @@ abstract class TunedDatabase : RoomDatabase() {
     abstract fun quick(): QuickDao
 
     companion object {
+        private const val TAG = "Database"
+
+        /**
+         * Builds the database. The first open after an update runs Room's migrations and can take a minute on a large
+         * playlist; Logs records the start of that open and when it is ready so a stuck "Who's watching?" tap is
+         * diagnosable (docs/decisions/profiles.md, Melvin 2026-11-30).
+         */
         fun create(context: Context): TunedDatabase = Room
             .databaseBuilder(context, TunedDatabase::class.java, "tuned.db")
             // WAL: the lists keep reading the old playlist while a refresh writes the new one.
@@ -115,11 +123,20 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_23_24,
                 MIGRATION_24_25,
                 MIGRATION_25_26,
-            ).addCallback(FirstProfile)
+            ).addCallback(OpenLog)
+            .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
             // rather than crash on every launch. Upgrades always migrate, above.
             .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
             .build()
+            .also { AppLog.i(TAG) { "Opening the database (may migrate after an update)" } }
+
+        /** Logs when the first open (and any upgrade migration) finishes. */
+        private object OpenLog : Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                AppLog.i(TAG) { "Database ready" }
+            }
+        }
 
         /** A new install starts with one profile, in use. */
         private object FirstProfile : Callback() {

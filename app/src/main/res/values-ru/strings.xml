@@ -139,6 +139,11 @@
     <string name="profiles_done">Готово</string>
     <string name="profiles_ask_at_start">Спрашивать при запуске, кто смотрит</string>
     <string name="profiles_ask_at_start_summary">Показывает профили при каждом открытии Tuned</string>
+    <string name="profiles_preparing">Обновление Tuned…</string>
+    <string name="profiles_preparing_summary">После обновления это может занять минуту. Профили появятся, когда всё будет готово.</string>
+    <string name="profiles_opening">Открытие…</string>
+    <string name="profiles_opening_slow">После обновления это может занять минуту, пока Tuned обновляет вашу библиотеку.</string>
+    <string name="profiles_opening_failed">Не удалось открыть этот профиль. Откройте Журнал, чтобы увидеть, что пошло не так.</string>
     <string name="profile_default_name">Я</string>
     <string name="profile_add">Добавить профиль</string>
     <string name="profile_new_title">Новый профиль</string>

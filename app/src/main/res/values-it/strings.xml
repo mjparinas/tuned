@@ -135,6 +135,11 @@
     <string name="profiles_done">Fine</string>
     <string name="profiles_ask_at_start">Chiedi chi guarda all\'avvio</string>
     <string name="profiles_ask_at_start_summary">Mostra i profili ogni volta che si apre Tuned</string>
+    <string name="profiles_preparing">Aggiornamento di Tuned…</string>
+    <string name="profiles_preparing_summary">Dopo un aggiornamento può richiedere un minuto. I tuoi profili compariranno quando è pronto.</string>
+    <string name="profiles_opening">Apertura…</string>
+    <string name="profiles_opening_slow">Dopo un aggiornamento può richiedere un minuto mentre Tuned aggiorna la tua libreria.</string>
+    <string name="profiles_opening_failed">Impossibile aprire quel profilo. Apri i registri per vedere cosa è andato storto.</string>
     <string name="profile_default_name">Io</string>
     <string name="profile_add">Aggiungi profilo</string>
     <string name="profile_new_title">Nuovo profilo</string>

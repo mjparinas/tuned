@@ -131,6 +131,11 @@
     <string name="profiles_done">हो गया</string>
     <string name="profiles_ask_at_start">शुरुआत में पूछें कि कौन देख रहा है</string>
     <string name="profiles_ask_at_start_summary">हर बार Tuned खुलने पर प्रोफ़ाइल दिखाता है</string>
+    <string name="profiles_preparing">Tuned अपडेट हो रहा है…</string>
+    <string name="profiles_preparing_summary">अपडेट के बाद इसमें एक मिनट लग सकता है। तैयार होने पर आपकी प्रोफ़ाइल दिखेंगी।</string>
+    <string name="profiles_opening">खोल रहा है…</string>
+    <string name="profiles_opening_slow">अपडेट के बाद Tuned आपकी लाइब्रेरी अपडेट करते समय इसमें एक मिनट लग सकता है।</string>
+    <string name="profiles_opening_failed">वह प्रोफ़ाइल नहीं खुल सकी। क्या गलत हुआ यह देखने के लिए लॉग खोलें।</string>
     <string name="profile_default_name">मैं</string>
     <string name="profile_add">प्रोफ़ाइल जोड़ें</string>
     <string name="profile_new_title">नई प्रोफ़ाइल</string>
