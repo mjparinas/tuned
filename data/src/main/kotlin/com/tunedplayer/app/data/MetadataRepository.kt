@@ -1,6 +1,7 @@
 package com.tunedplayer.app.data
 
 import com.tunedplayer.app.core.MetadataCache
+import com.tunedplayer.app.core.SharedMetadata
 import com.tunedplayer.app.core.Tmdb
 import com.tunedplayer.app.data.db.MetadataDao
 import com.tunedplayer.app.data.db.MetadataEntity
@@ -71,6 +72,8 @@ class MetadataRepository(
     private val dao: MetadataDao,
     private val scope: CoroutineScope,
     private val online: () -> Boolean,
+    /** Shared Tuned cache; null when the app has no account client wired. */
+    private val shared: SharedMetadataStore? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -78,6 +81,9 @@ class MetadataRepository(
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     fun hasKey(): Boolean = apiKey.isNotBlank()
+
+    /** Whether the shared Tuned cache may be asked (signed in and flag on). */
+    fun sharedEnabled(): Boolean = shared?.enabled() == true
 
     /** The TMDB id the device already knows for [name], without asking the network (subtitle search matches by it). */
     suspend fun knownId(
@@ -112,6 +118,30 @@ class MetadataRepository(
         } catch (_: TooManyRequests) {
             RatingAsk.RATE_LIMITED
         }
+    }
+
+    /**
+     * Fills the device from Tuned's shared cache for [names] that have no Room row yet. Returns how many keys were
+     * answered (found or miss). Used by [TitleRatings] before the TMDB loop.
+     */
+    suspend fun fillFromShared(
+        names: List<String>,
+        tv: Boolean,
+    ): Int {
+        val store = shared ?: return 0
+        if (!store.enabled() || names.isEmpty()) return 0
+        var answered = 0
+        for (chunk in names.chunked(SharedMetadata.MAX_BATCH)) {
+            val keys = chunk.map { cacheKey(it, tv) }
+            val known = dao.knownKeys(keys).toHashSet()
+            val missing = keys.filterNot { it in known }
+            if (missing.isEmpty()) continue
+            val rows = store.lookup(missing)
+            if (rows.isEmpty()) continue
+            dao.upsertAll(rows.map { it.toEntity() })
+            answered += rows.size
+        }
+        return answered
     }
 
     /** Rating, summary and artwork: one search, cached. Enough for a poster's rating badge. */
@@ -154,10 +184,24 @@ class MetadataRepository(
                 }
 
                 MetadataCache.Use.FETCH -> {
-                    fetch(key, name, tv, full, row)
+                    if (!full && tryShared(key)) {
+                        dao.get(key)?.takeIf { it.found }?.toMetadata()
+                    } else {
+                        fetch(key, name, tv, full, row)
+                    }
                 }
             }
         }
+    }
+
+    /** One shared-cache lookup for [key]; true when a row (found or miss) is now in Room. */
+    private suspend fun tryShared(key: String): Boolean {
+        val store = shared ?: return false
+        if (!store.enabled()) return false
+        val rows = store.lookup(listOf(key))
+        val hit = rows.firstOrNull() ?: return false
+        dao.upsert(hit.toEntity())
+        return true
     }
 
     /** Behind a stale answer already shown: fetched once, however many screens asked meanwhile. */
@@ -203,8 +247,51 @@ class MetadataRepository(
                 null
             } ?: return old?.takeIf { it.found }?.toMetadata() // offline: what the device had
         dao.upsert(row)
+        // Share the summary with other devices; details (cast/trailer) stay on this device only.
+        if (!full) shareSummary(row)
         return row.takeIf { it.found }?.toMetadata()
     }
+
+    private fun shareSummary(row: MetadataEntity) {
+        val store = shared ?: return
+        if (!store.enabled()) return
+        scope.launchSafely(TAG) {
+            store.contribute(
+                listOf(
+                    SharedMetadata.Row(
+                        key = row.cacheKey,
+                        found = row.found,
+                        fetchedAt = row.fetchedAt,
+                        tmdbId = row.tmdbId,
+                        title = row.title,
+                        year = row.year,
+                        overview = row.overview,
+                        rating = row.rating,
+                        poster = row.poster,
+                        backdrop = row.backdrop,
+                    ),
+                ),
+            )
+        }
+    }
+
+    private fun SharedMetadata.Row.toEntity(): MetadataEntity = MetadataEntity(
+        cacheKey = key,
+        found = found,
+        full = false,
+        tmdbId = if (found) tmdbId else 0,
+        title = title.ifBlank { key.substringAfter('|') },
+        year = year,
+        overview = overview,
+        rating = rating,
+        poster = poster,
+        backdrop = backdrop,
+        genres = "",
+        runtime = null,
+        cast = "",
+        trailer = null,
+        fetchedAt = fetchedAt,
+    )
 
     private fun download(
         cacheKey: String,

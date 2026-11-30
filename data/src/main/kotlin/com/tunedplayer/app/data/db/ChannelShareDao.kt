@@ -10,6 +10,19 @@ interface ChannelShareDao {
     @Query("SELECT id, name, groupName, logo, tvgId, number, url, region, adult FROM items WHERE kind = 0 ORDER BY sortOrder")
     suspend fun liveChannels(): List<SharedChannelRow>
 
+    /** Films for the account VOD catalog ([com.tunedplayer.app.data.SharedCatalog]). */
+    @Query(
+        "SELECT id, name, groupName, logo, url, region, adult, year, added, rating FROM items WHERE kind = 1 ORDER BY sortOrder",
+    )
+    suspend fun movies(): List<SharedMovieRow>
+
+    /** Show cards for the account VOD catalog. */
+    @Query(
+        "SELECT MIN(rowId) AS id, showName AS name, groupName, logo AS cover, region, adult, year, added, rating, SUM(episodes) AS episodeHint " +
+            "FROM show_groups GROUP BY showKey ORDER BY MIN(sortOrder)",
+    )
+    suspend fun shows(): List<SharedShowRow>
+
     /** [channelIds]' programmes on at any point from [from] to [to]. */
     @Query("SELECT channelId, start, stop, title, genre FROM programmes WHERE channelId IN (:channelIds) AND stop > :from AND start < :to")
     suspend fun guideWindow(

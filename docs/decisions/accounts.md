@@ -8,7 +8,7 @@ Melvin, 2026-11-19: a website "with registration, validates number of devices, a
 
 The phone and TV keep SQLite (Room): Turso was measured against the app's own database and was about 6 times slower to open Live TV, took 22 minutes instead of 11 seconds to import a large playlist, and couldn't search parts of words. The server is the existing Vercel project `tuned`:
 
-- **Postgres on Neon** (`devices/schema.sql`, `lib/db.mjs`, `lib/account-store.mjs`): accounts, their Google sign-ins, devices, purchases (`entitlements`, from Play or Stripe), backups. Neon's HTTP driver (`@neondatabase/serverless`) is the project's one dependency, loaded only when a request needs the database, so the tests need nothing installed. The schema is run by hand once in Neon's SQL editor and is safe to run again.
+- **Postgres on Neon** (`devices/schema.sql`, `lib/db.mjs`, `lib/account-store.mjs`): accounts, their Google sign-ins, devices, purchases (`entitlements`, from Play or Stripe), backups, live `channel_lists`, VOD `vod_lists`, and the shared `tmdb_cache`. Neon's HTTP driver (`@neondatabase/serverless`) is the project's one dependency, loaded only when a request needs the database, so the tests need nothing installed. The schema is run by hand once in Neon's SQL editor and is safe to run again.
 - **Upstash Redis** (already there): website sessions, the one-time codes that sign a device in, sign-in state, rate limits, and the TV relay.
 - **Backups are in Postgres too**, gzipped, rather than in Vercel Blob as first planned: a backup is well under 1 MB, and keeping it beside the account makes "only save if nobody else saved since" one transaction, with no file address that could leak. If backups grow, they can move to Blob without changing the app.
 

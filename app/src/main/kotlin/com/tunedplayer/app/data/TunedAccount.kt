@@ -7,6 +7,7 @@ import com.tunedplayer.app.core.AccountSeats
 import com.tunedplayer.app.core.CloudSync
 import com.tunedplayer.app.core.DeviceSeats
 import com.tunedplayer.app.core.SeatDevice
+import com.tunedplayer.app.core.SharedMetadata
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.premium.DeviceSeatsClient
@@ -179,6 +180,100 @@ class TunedAccount(
     }
 
     /**
+     * Shared TMDB summary rows for [keys] from Tuned's cache. Empty when none are known or the cache is off.
+     * Throws [IOException] when the server can't be asked.
+     */
+    suspend fun lookupMetadata(keys: List<String>): List<SharedMetadata.Row> {
+        if (keys.isEmpty()) return emptyList()
+        val body = json.encodeToString(MetaKeys.serializer(), MetaKeys(keys))
+        val request = signedIn(post("api/metadata/lookup", body))
+        val (status, text) = call(request)
+        if (status == HTTP_NOT_FOUND) return emptyList()
+        if (status != HTTP_OK) throw IOException("Metadata lookup answered $status")
+        val reply = json.decodeFromString(MetaLookupReply.serializer(), text)
+        return reply.rows.map {
+            SharedMetadata.Row(
+                key = it.key,
+                found = it.found,
+                fetchedAt = it.fetchedAt,
+                tmdbId = it.tmdbId,
+                title = it.title,
+                year = it.year,
+                overview = it.overview,
+                rating = it.rating,
+                poster = it.poster,
+                backdrop = it.backdrop,
+            )
+        }
+    }
+
+    /** Shares summary TMDB rows this device already fetched. Throws [IOException] when it wasn't saved. */
+    suspend fun contributeMetadata(rows: List<SharedMetadata.Row>) {
+        if (rows.isEmpty()) return
+        val body =
+            json.encodeToString(
+                MetaContribute.serializer(),
+                MetaContribute(
+                    rows.map {
+                        MetaRow(
+                            key = it.key,
+                            found = it.found,
+                            fetchedAt = it.fetchedAt,
+                            tmdbId = it.tmdbId,
+                            title = it.title,
+                            year = it.year,
+                            overview = it.overview,
+                            rating = it.rating,
+                            poster = it.poster,
+                            backdrop = it.backdrop,
+                        )
+                    },
+                ),
+            )
+        val request = signedIn(post("api/metadata/contribute", body))
+        val (status) = call(request)
+        if (status == HTTP_NOT_FOUND) return
+        if (status != HTTP_OK) throw IOException("Metadata contribute answered $status")
+    }
+
+    /**
+     * Saves a playlist's movies and show cards ([com.tunedplayer.app.core.CatalogShare], gzipped JSON) in the account.
+     * Throws [IOException] when it wasn't saved.
+     */
+    suspend fun shareCatalog(gzipped: ByteArray) {
+        val request = signedIn(Request.Builder().url(url("api/account/catalog")).put(gzipped.toRequestBody(GZIP)))
+        val (status) = call(request)
+        if (status != HTTP_OK) throw IOException("The catalog answered $status")
+    }
+
+    /**
+     * A playlist's VOD catalog part kept in the account (gzipped JSON bytes decoded to text by OkHttp when the server
+     * sends Content-Encoding), or null when there is none.
+     */
+    suspend fun catalogList(
+        playlistId: String,
+        part: String = "all",
+    ): String? {
+        val request = signedIn(Request.Builder().url(url("api/account/catalog?playlist=$playlistId&part=$part")).get())
+        val (status, text) = call(request)
+        if (status == HTTP_NOT_FOUND) return null
+        if (status != HTTP_OK) throw IOException("The catalog answered $status")
+        return text
+    }
+
+    /**
+     * Every catalog part for [playlistId] when the upload was sharded (`part=*`). Each entry's [CatalogPart.data] is
+     * still base64-gzipped as stored. Null when there is none.
+     */
+    suspend fun catalogParts(playlistId: String): List<CatalogPart>? {
+        val request = signedIn(Request.Builder().url(url("api/account/catalog?playlist=$playlistId&part=*")).get())
+        val (status, text) = call(request)
+        if (status == HTTP_NOT_FOUND) return null
+        if (status != HTTP_OK) throw IOException("The catalog answered $status")
+        return json.decodeFromString(CatalogPartsReply.serializer(), text).parts
+    }
+
+    /**
      * Asks the account for this device's Premium seat ([use] true) or gives it back ([use] false), reporting the
      * store's [purchases] so the account knows what was bought in Play. Null when signed out or the server can't be
      * reached, which never locks anyone out.
@@ -347,6 +442,52 @@ class TunedAccount(
         val fingerprint: String? = null,
         val changedAt: Long = 0,
         val copy: JsonElement,
+    )
+
+    @Serializable
+    private data class MetaKeys(
+        val keys: List<String>,
+    )
+
+    @Serializable
+    private data class MetaLookupReply(
+        val status: String = "",
+        val rows: List<MetaRow> = emptyList(),
+    )
+
+    @Serializable
+    private data class MetaContribute(
+        val rows: List<MetaRow>,
+    )
+
+    @Serializable
+    private data class MetaRow(
+        val key: String,
+        val found: Boolean = false,
+        val fetchedAt: Long = 0,
+        val tmdbId: Long = 0,
+        val title: String = "",
+        val year: String? = null,
+        val overview: String? = null,
+        val rating: Double? = null,
+        val poster: String? = null,
+        val backdrop: String? = null,
+    )
+
+    @Serializable
+    data class CatalogPart(
+        val part: String = "all",
+        val data: String = "",
+        val movies: Int = 0,
+        val shows: Int = 0,
+        val savedAt: Long? = null,
+        val device: String? = null,
+    )
+
+    @Serializable
+    private data class CatalogPartsReply(
+        val status: String = "",
+        val parts: List<CatalogPart> = emptyList(),
     )
 
     private companion object {

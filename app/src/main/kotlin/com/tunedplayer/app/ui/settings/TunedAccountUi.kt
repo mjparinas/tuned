@@ -194,7 +194,10 @@ class TunedAccountViewModel(
             backupResultFlow.value = if (saved) BackupResult.DONE else BackupResult.FAILED
             val container = app.container
             // The website's channel list, as the background run does, whether or not the backup went through; nobody waits on it.
-            container.appScope.launchSafely(TAG) { container.sharedChannels.run() }
+            container.appScope.launchSafely(TAG) {
+                container.sharedChannels.run()
+                container.sharedCatalog.run()
+            }
             if (!saved) CloudSyncWorker.schedule(app)
             delay(RESULT_SHOWN_MS)
             backupResultFlow.value = null

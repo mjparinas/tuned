@@ -18,31 +18,67 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 /**
- * Fills Live TV from the copy of this playlist kept in the Tuned account ([SharedChannels]) when the first download
- * from the provider fails or stalls (Melvin, 2026-11-20: "if we can't get the playlist from the provider but the user
- * has it on their account, just get it from there and we can refresh the real one later"). The copy holds the live
- * channels and about 12 hours of guide; films and shows come with the next refresh from the provider, which runs
- * later as usual. Links in the copy have the login hidden, and this device fills in its own.
+ * Fills Live TV (and Movies/Shows from [AccountCatalog]) from the copy of this playlist kept in the Tuned account
+ * ([SharedChannels] / [SharedCatalog]) when the first download from the provider fails or stalls (Melvin, 2026-11-20).
+ * Links in the copy have the login hidden, and this device fills in its own.
  */
 class AccountChannels(
     private val account: TunedAccount,
     private val sync: SyncRepository,
     private val login: () -> Credentials?,
 ) {
-    /** True when the channels came from the account's copy. Never throws, except to let a cancellation through. */
+    /** True when the channels (and optional VOD) came from the account's copy. Never throws, except to let a cancellation through. */
     suspend fun fill(): Boolean {
         if (!account.signedIn.value) return false
         val c = login() ?: return false
         // A portal's links need a session the copy can't carry, so portals aren't kept there (SharedChannels).
         if (c.kind == Credentials.Kind.Stalker || c.kind.isMediaServer) return false
         val id = ChannelShare.playlistId(c.server, c.username, c.playlistUrl)
-        val text = attempt(TAG, "Couldn't fetch the account's channel list") { account.channelList(id) }.getOrNull() ?: return false
-        val copy = attempt(TAG, "Couldn't read the account's channel list") { read(text, c.username, c.password) }.getOrNull()
-        if (copy == null || copy.channels.isEmpty()) return false
+        val text = attempt(TAG, "Couldn't fetch the account's channel list") { account.channelList(id) }.getOrNull()
+        val live = text?.let { attempt(TAG, "Couldn't read the account's channel list") { read(it, c.username, c.password) }.getOrNull() }
+        val catalog = attempt(TAG, "Couldn't read the account's catalog") { loadCatalog(id, c.username, c.password) }.getOrNull()
+        val channels = live?.channels.orEmpty()
+        val guide = live?.guide.orEmpty()
+        val movies = catalog?.movies.orEmpty()
+        val shows = catalog?.shows.orEmpty()
+        if (channels.isEmpty() && movies.isEmpty() && shows.isEmpty()) return false
         val saved =
-            attempt(TAG, "Couldn't save the account's channel list") { sync.fillFromCopy(copy.channels, copy.guide) }.getOrDefault(0)
-        if (saved > 0) AppLog.i(TAG) { "The provider didn't answer; filled $saved channels from the Tuned account" }
+            attempt(TAG, "Couldn't save the account's channel list") {
+                sync.fillFromCopy(channels, guide, movies, shows)
+            }.getOrDefault(0)
+        if (saved > 0) {
+            AppLog.i(TAG) {
+                "The provider didn't answer; filled $saved streams from the Tuned account" +
+                    " (${channels.size} live, ${movies.size} movies, ${shows.size} shows)"
+            }
+        }
         return saved > 0
+    }
+
+    private suspend fun loadCatalog(
+        playlistId: String,
+        username: String,
+        password: String,
+    ): AccountCatalog.Copy? {
+        val single =
+            attempt(TAG, "Couldn't fetch the account's catalog") { account.catalogList(playlistId, "all") }.getOrNull()
+        if (single != null) return AccountCatalog.read(single, username, password)
+        val parts =
+            attempt(TAG, "Couldn't fetch the account's catalog parts") { account.catalogParts(playlistId) }.getOrNull()
+                ?: return null
+        val movies = ArrayList<PlaylistEntry>()
+        val shows = ArrayList<PlaylistEntry>()
+        for (part in parts) {
+            val text =
+                attempt(TAG, "Couldn't unpack a catalog part") {
+                    val bytes = java.util.Base64.getDecoder().decode(part.data)
+                    java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).bufferedReader().readText()
+                }.getOrNull() ?: continue
+            val piece = AccountCatalog.read(text, username, password)
+            movies += piece.movies
+            shows += piece.shows
+        }
+        return if (movies.isEmpty() && shows.isEmpty()) null else AccountCatalog.Copy(movies, shows)
     }
 
     /** The account's copy, read back into channels and programmes. */

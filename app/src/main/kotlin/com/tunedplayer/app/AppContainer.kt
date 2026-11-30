@@ -4,6 +4,7 @@ import android.content.Context
 import com.tunedplayer.app.core.MediaServer
 import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.data.AccountChannels
+import com.tunedplayer.app.data.AccountMetadataCache
 import com.tunedplayer.app.data.AccountRepository
 import com.tunedplayer.app.data.AppReset
 import com.tunedplayer.app.data.BrowseFilterStore
@@ -29,6 +30,7 @@ import com.tunedplayer.app.data.Recordings
 import com.tunedplayer.app.data.SavedArtwork
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.SettingsRepository
+import com.tunedplayer.app.data.SharedCatalog
 import com.tunedplayer.app.data.SharedChannels
 import com.tunedplayer.app.data.SimklAccount
 import com.tunedplayer.app.data.SortDetails
@@ -158,7 +160,10 @@ class AppContainer(
 
     /** The live channels and guide the website's Channels and guide page reads (docs/decisions/web.md). */
     val sharedChannels by lazy { SharedChannels(context, db, credentials::load, tunedAccount) }
+    /** Movies and show cards shared for provider-fail fallback (docs/decisions/playlist.md). */
+    val sharedCatalog by lazy { SharedCatalog(context, db, credentials::load, tunedAccount) }
     val accountChannels by lazy { AccountChannels(tunedAccount, sync, credentials::load) }
+    private val accountMetadata by lazy { AccountMetadataCache(tunedAccount) { connectivity.onlineNow() } }
     val reminders by lazy { Reminders(context) }
     val events by lazy { EventsRepository(db, settings, reminders) }
     val offline by lazy { Offline(context, db, settings) { watching() || recordingOpen.value } }
@@ -171,7 +176,9 @@ class AppContainer(
     /** TMDB is asked only while online and while the admin's `tmdb` switch is on; the device's cache answers either way. */
     private fun tmdbReachable() = connectivity.onlineNow() && ServerFlags.now.value.tmdb
 
-    val metadata by lazy { MetadataRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), appScope, ::tmdbReachable) }
+    val metadata by lazy {
+        MetadataRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), appScope, ::tmdbReachable, accountMetadata)
+    }
     val titleRatings by lazy { TitleRatings(db, metadata) }
     val savedArtwork by lazy { SavedArtwork(context, db, metadata) }
     val traktImport by lazy { TraktHistoryImport(trakt, db) }

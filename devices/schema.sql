@@ -77,3 +77,27 @@ CREATE TABLE IF NOT EXISTS channel_lists (
     saved_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (account_id, playlist_id)
 );
+
+-- Shared TMDB summary answers contributed by devices (docs/decisions/player.md): keyed like Room's metadata table
+-- (`movie|<name>` / `tv|<name>`). Tuned never calls TMDB; devices fill and read this for faster Top rated / posters.
+CREATE TABLE IF NOT EXISTS tmdb_cache (
+    cache_key text PRIMARY KEY,
+    found boolean NOT NULL,
+    payload jsonb NOT NULL,
+    fetched_at timestamptz NOT NULL
+);
+
+-- Each playlist's movies and show cards (not every episode), for a device whose provider download failed
+-- (docs/decisions/playlist.md). Gzipped JSON in base64; part is `all`, `movies` or `shows` when sharded.
+CREATE TABLE IF NOT EXISTS vod_lists (
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    playlist_id text NOT NULL,
+    part text NOT NULL DEFAULT 'all',
+    data text NOT NULL,
+    size integer NOT NULL,
+    movies integer NOT NULL,
+    shows integer NOT NULL,
+    device_name text NOT NULL,
+    saved_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (account_id, playlist_id, part)
+);
