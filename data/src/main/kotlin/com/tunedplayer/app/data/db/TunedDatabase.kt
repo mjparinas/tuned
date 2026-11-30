@@ -36,7 +36,7 @@ import com.tunedplayer.app.diagnostics.AppLog
         ShowDetailsEntity::class,
         DeferredEpisodeEntity::class,
     ],
-    version = 28,
+    version = 29,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -128,6 +128,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_25_26,
                 MIGRATION_26_27,
                 MIGRATION_27_28,
+                MIGRATION_28_29,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -516,37 +517,40 @@ abstract class TunedDatabase : RoomDatabase() {
             }
 
         /**
-         * Drop stored guide descriptions and add partial sort indexes for live/movies so episode rows don't bloat
-         * those indexes (docs/decisions/speed.md › Database size).
+         * Drop stored guide descriptions (docs/decisions/speed.md › Database size). Partial sort indexes were tried
+         * here in 2.28.0 but Room rejects indexes that [ItemEntity] does not declare, so they never ship; already
+         * upgraded databases drop them in [MIGRATION_28_29].
          */
         val MIGRATION_27_28 =
             object : Migration(27, 28) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("UPDATE programmes SET description = NULL WHERE description IS NOT NULL")
-                    db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS `index_items_live_sortOrder` " +
-                            "ON `items` (`sortOrder`) WHERE kind = 0",
-                    )
-                    db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS `index_items_movies_added` " +
-                            "ON `items` (`added` DESC, `sortOrder`) WHERE kind = 1",
-                    )
-                    db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS `index_items_movies_year` " +
-                            "ON `items` (`year` DESC, `sortOrder`) WHERE kind = 1",
-                    )
-                    db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS `index_items_movies_topRating` " +
-                            "ON `items` (`topRating` DESC, `sortOrder`) WHERE kind = 1",
-                    )
-                    db.execSQL(
-                        "CREATE INDEX IF NOT EXISTS `index_items_movies_sortTitle` " +
-                            "ON `items` (`sortTitle`, `sortOrder`) WHERE kind = 1",
-                    )
+                }
+            }
+
+        /**
+         * Removes the partial live/movies indexes that 2.28.0's [MIGRATION_27_28] created before Room's schema check
+         * failed. SQLite had already committed those indexes, so every open then threw
+         * "Migration didn't properly handle: items" until this drops them.
+         */
+        val MIGRATION_28_29 =
+            object : Migration(28, 29) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    for (name in PARTIAL_SORT_INDEXES) db.execSQL("DROP INDEX IF EXISTS `$name`")
                 }
             }
 
         const val CATEGORY_INDEX = "index_items_kind_groupName_region_adult_tags_sortOrder"
+
+        /** Names of the partial indexes 2.28.0 briefly created; kept for the repair migration and its test. */
+        val PARTIAL_SORT_INDEXES =
+            listOf(
+                "index_items_live_sortOrder",
+                "index_items_movies_added",
+                "index_items_movies_year",
+                "index_items_movies_topRating",
+                "index_items_movies_sortTitle",
+            )
         private const val FTS_INSERT = "INSERT INTO `items_fts`(`docid`, `searchName`) VALUES (NEW.`rowid`, NEW.`searchName`); END"
 
         private val ftsTriggers =
