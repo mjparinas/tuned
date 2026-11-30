@@ -119,6 +119,22 @@ class PlayerScreenshots {
         captionsOn = false,
     )
 
+    /** Films and episodes with more than one sound track: the audio button sits beside CC (Melvin, 2026-11-29). */
+    @Test
+    fun audioPicker() = shot(
+        "player-audio",
+        TvState(
+            positionMs = 14 * MINUTE + 5_000,
+            durationMs = 41 * MINUTE + 30_000,
+            playWhenReady = true,
+            playbackState = Player.STATE_READY,
+            seekable = true,
+        ),
+        note = null,
+        busy = false,
+        showAudio = true,
+    )
+
     @Test
     fun castingStarting() = shot("player-casting-starting", TvState(), note = "Starting on SHIELD…", busy = true, casting = true)
 
@@ -129,6 +145,7 @@ class PlayerScreenshots {
         busy: Boolean,
         glance: StreamInfo.Pills? = null,
         captionsOn: Boolean = true,
+        showAudio: Boolean = false,
         casting: Boolean = false,
         volume: Float? = 0.6f,
     ) {
@@ -169,7 +186,10 @@ class PlayerScreenshots {
                 player = ViewPlayer(exo, { tv }, {}, { false })
             }
         tintScrubber(playerView, playerAccent(activity, Accent.VIOLET, dynamicColour = false))
-        placeBesideCaptions(playerView, captionButtons(activity, timingUsable = !casting && captionsOn))
+        placeBesideCaptions(
+            playerView,
+            captionButtons(activity, timingUsable = !casting && captionsOn, showAudio = showAudio && !casting),
+        )
         val density = activity.resources.displayMetrics.density
         val titles =
             LinearLayout(activity).apply {
@@ -237,14 +257,19 @@ class PlayerScreenshots {
         screen.note(note, busy)
     }
 
-    /** Subtitle search and timing; timing is greyed out while casting (the TV draws the captions) or while subtitles are off. */
+    /**
+     * Subtitle search, timing and audio beside CC; timing is greyed out while casting or while subtitles are off, and
+     * audio only shows when the film or episode has more than one sound track.
+     */
     private fun captionButtons(
         activity: ComponentActivity,
         timingUsable: Boolean,
-    ) = listOf(
-        toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search),
-        toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply { usable(timingUsable) },
-    )
+        showAudio: Boolean = false,
+    ) = buildList {
+        add(toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search))
+        add(toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply { usable(timingUsable) })
+        if (showAudio) add(toolButton(activity, R.drawable.ic_player_audio, R.string.player_audio))
+    }
 
     private fun toolButton(
         activity: ComponentActivity,

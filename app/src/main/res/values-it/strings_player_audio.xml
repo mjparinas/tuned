@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_audio">Audio</string>
+    <string name="player_audio_track">Traccia %1$d</string>
+    <string name="player_audio_only_one">Questo video ha una sola traccia audio</string>
+    <string name="player_audio_not_casting">Le tracce audio non sono disponibili durante la trasmissione su un altro dispositivo</string>
+</resources>

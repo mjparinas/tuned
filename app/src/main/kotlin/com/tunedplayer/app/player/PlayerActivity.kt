@@ -56,9 +56,10 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Full-screen playback. Nothing on screen but the video until a tap shows the standard Media3 controls: play and
- * pause, seek, previous and next (the next channel in the category, or the next episode), captions, and the
- * settings menu for audio language and speed (films and episodes only; see [ViewPlayer]). Built on Views, not
- * Compose, because PlayerView is Media3's own tested surface and starts fastest.
+ * pause, seek, previous and next (the next channel in the category, or the next episode), captions, the audio
+ * picker beside CC for films and episodes with more than one sound track, and the settings menu for speed (films and
+ * episodes only; see [ViewPlayer]). Built on Views, not Compose, because PlayerView is Media3's own tested surface
+ * and starts fastest.
  */
 @OptIn(UnstableApi::class)
 class PlayerActivity : FragmentActivity() {
@@ -403,7 +404,7 @@ class PlayerActivity : FragmentActivity() {
                 copies = qualityCopies,
             )
         overlay.addView(tools.toolbar)
-        val captionButtons = listOf(subtitleSearch.button, tools.subtitleTimingButton)
+        val captionButtons = listOf(subtitleSearch.button, tools.subtitleTimingButton, tools.audioButton)
         if (!placeBesideCaptions(playerView, captionButtons)) captionButtons.reversed().forEach(tools::addButton)
         cast =
             CastControl(

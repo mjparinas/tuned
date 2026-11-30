@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_audio">Audio</string>
+    <!-- A track with no language tag and no name from the stream: "Track 1", "Track 2". -->
+    <string name="player_audio_track">Track %1$d</string>
+    <string name="player_audio_only_one">This video has one audio track</string>
+    <string name="player_audio_not_casting">Audio tracks aren\'t available while casting</string>
+</resources>

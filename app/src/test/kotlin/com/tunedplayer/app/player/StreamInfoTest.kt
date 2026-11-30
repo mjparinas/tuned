@@ -29,6 +29,20 @@ class StreamInfoTest {
     }
 
     @Test
+    fun audioTrackPrefersTheStreamNameThenLanguageThenUntitled() {
+        assertEquals(
+            "Director commentary · AAC · Stereo",
+            StreamInfo.audioTrack("Director commentary", "English", "audio/mp4a-latm", "Stereo", "Track 1"),
+        )
+        assertEquals(
+            "English · AC-3 · 5.1 surround",
+            StreamInfo.audioTrack(null, "English", "audio/ac3", "5.1 surround", "Track 2"),
+        )
+        assertEquals("Track 1", StreamInfo.audioTrack(null, null, null, null, "Track 1"))
+        assertEquals("Track 1 · AAC", StreamInfo.audioTrack("  ", "", "audio/mp4a-latm", null, "Track 1"))
+    }
+
+    @Test
     fun pillsRoundTheFrameRateAndLeaveOutWhatIsUnknown() {
         val p = StreamInfo.pills(1920, 1080, 23.976f, "audio/mp4a-latm", 2)
         assertEquals("1080p", p.resolution)
