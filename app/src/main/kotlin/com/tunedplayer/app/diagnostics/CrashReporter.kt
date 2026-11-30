@@ -45,6 +45,13 @@ object CrashReporter {
 
     @Volatile private var lastRecoveredMs = 0L
 
+    /** Fires after a crash or freeze file is written, so [AutoReport] can upload without polling. */
+    @Volatile private var onSaved: ((kind: String) -> Unit)? = null
+
+    fun onReportSaved(listener: ((kind: String) -> Unit)?) {
+        onSaved = listener
+    }
+
     fun install(app: Application) {
         val dir = File(app.filesDir, DIR)
         val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -157,6 +164,9 @@ object CrashReporter {
         if (time != null && time > sinceMs) kind to time else null
     }
 
+    /** Crash and freeze file names, newest first. Lists a folder: off the main thread. */
+    fun reportNames(context: Context): List<String> = files(File(context.filesDir, DIR)).map { it.name }
+
     fun clear(context: Context) {
         files(File(context.filesDir, DIR)).forEach { it.delete() }
     }
@@ -203,6 +213,7 @@ object CrashReporter {
             dir.mkdirs()
             File(dir, "$kind-$timeMs.txt").writeText(text())
             files(dir).drop(KEEP).forEach { it.delete() }
+            onSaved?.invoke(kind)
         } catch (_: Throwable) {
             // Out of space or memory: the system's own crash log still has it.
         }

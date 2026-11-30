@@ -279,6 +279,8 @@
     <string name="settings_usage_stats">Отправлять анонимную статистику</string>
     <string name="settings_usage_stats_summary">Какие экраны и функции используются и работает ли воспроизведение, чтобы Tuned знал, что исправлять. Никогда то, что вы смотрите, ищете или вводите.</string>
     <string name="settings_usage_stats_id">%1$s ID установки: %2$s</string>
+    <string name="settings_auto_report">Автоматически отправлять отчёты о сбоях и ошибках</string>
+    <string name="settings_auto_report_summary">Сбои, зависания и краткий обзор ошибок, когда Tuned уходит с экрана, с очищенным журналом и сведениями об устройстве. Никогда логин. Вы по-прежнему можете отправить Отчёт в Tuned вручную.</string>
     <string name="clock_hint">Похоже, дата и время на этом устройстве неверны. В этом случае защищённые соединения не работают и кажется, что сервер недоступен. Проверьте их в настройках Android (Дата и время) и попробуйте снова.</string>
     <string name="settings_user_agent">User agent</string>
     <string name="settings_user_agent_default">Tuned (по умолчанию)</string>

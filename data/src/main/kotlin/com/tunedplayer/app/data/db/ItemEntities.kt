@@ -96,6 +96,34 @@ data class SharedChannelRow(
     val adult: Boolean,
 )
 
+/** A film as the account VOD catalog gets it ([com.tunedplayer.app.data.SharedCatalog]). */
+data class SharedMovieRow(
+    val id: Long,
+    val name: String,
+    val groupName: String,
+    val logo: String?,
+    val url: String,
+    val region: String?,
+    val adult: Boolean,
+    val year: Int?,
+    val added: Long,
+    val rating: Double?,
+)
+
+/** A show card as the account VOD catalog gets it. */
+data class SharedShowRow(
+    val id: Long,
+    val name: String,
+    val groupName: String,
+    val cover: String?,
+    val region: String?,
+    val adult: Boolean,
+    val year: Int?,
+    val added: Long,
+    val rating: Double?,
+    val episodeHint: Int,
+)
+
 /** A live channel's guide id and link, to match it with its catch-up days. */
 data class LiveLink(
     val tvgId: String,

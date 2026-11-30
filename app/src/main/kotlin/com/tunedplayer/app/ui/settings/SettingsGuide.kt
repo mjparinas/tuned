@@ -56,6 +56,12 @@ internal fun GuidePage(
         settings.keepPlaylistCopies,
         stringResource(R.string.settings_playlist_copies_summary),
     ) { on -> vm.keepPlaylistCopies(on) }
+    SwitchRow(
+        stringResource(R.string.settings_load_episodes_on_open),
+        settings.loadEpisodesOnOpen,
+        stringResource(R.string.settings_load_episodes_on_open_summary),
+    ) { on -> vm.setLoadEpisodesOnOpen(on) }
+    LoadAllEpisodesRow(vm)
     SectionHeader(stringResource(R.string.settings_header_guide))
     ChoiceRow(
         stringResource(R.string.settings_guide_days),
@@ -80,6 +86,24 @@ internal fun GuidePage(
         },
     ) { m -> vm.update { it.copy(reminderLeadMinutes = m) } }
     NotificationsRow()
+}
+
+@Composable
+private fun LoadAllEpisodesRow(vm: SettingsViewModel) {
+    val deferred by vm.deferredEpisodeCount.collectAsStateWithLifecycle()
+    if (deferred <= 0) return
+    val busy by vm.loadAllEpisodesBusy.collectAsStateWithLifecycle()
+    val done by vm.loadAllEpisodesDone.collectAsStateWithLifecycle()
+    SettingRow(
+        stringResource(R.string.settings_load_all_episodes),
+        when {
+            busy -> stringResource(R.string.settings_load_all_episodes_busy)
+            done -> stringResource(R.string.settings_load_all_episodes_done)
+            else -> stringResource(R.string.settings_load_all_episodes_summary)
+        },
+        onClick = vm::loadAllEpisodes,
+        trailing = if (busy) ({ RowSpinner() }) else null,
+    )
 }
 
 /**

@@ -138,6 +138,8 @@ object UsageRules {
  */
 data class RemoteFlags(
     val tmdb: Boolean = true,
+    /** Shared TMDB summary cache between signed-in devices (Tuned's server). */
+    val tmdbCache: Boolean = true,
     val subtitleSearch: Boolean = true,
     val trakt: Boolean = true,
     val simkl: Boolean = true,
@@ -178,6 +180,7 @@ data class RemoteFlags(
                 ?.toInt() ?: default
             return RemoteFlags(
                 tmdb = bool("tmdb", d.tmdb),
+                tmdbCache = bool("tmdb_cache", d.tmdbCache),
                 subtitleSearch = bool("subtitle_search", d.subtitleSearch),
                 trakt = bool("trakt", d.trakt),
                 simkl = bool("simkl", d.simkl),

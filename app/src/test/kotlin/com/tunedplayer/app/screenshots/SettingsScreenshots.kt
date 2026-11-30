@@ -189,6 +189,15 @@ class SettingsScreenshots : Screenshots() {
         then = { compose.onNodeWithText(text(R.string.settings_usage_stats)).performScrollTo() },
     )
 
+    /** Automatic crash and error reports, under Privacy in Settings › About. */
+    @Test
+    fun autoReport() = shot(
+        "settings-auto-report",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.settings_user_agent),
+        then = { compose.onNodeWithText(text(R.string.settings_auto_report)).performScrollTo() },
+    )
+
     @Test
     fun captions() = shot(
         "settings-captions",

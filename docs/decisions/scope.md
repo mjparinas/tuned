@@ -23,4 +23,4 @@ Everything else that was listed has merged and is recorded in its topic: the app
 
 ## Offered, not decided
 
-- Skipping whole countries or languages at import to keep the database smaller (offered 2026-11-17 with the search speed work; the speed audit didn't need it).
+- (none)

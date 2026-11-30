@@ -285,6 +285,8 @@
     <string name="settings_usage_stats">Send anonymous usage stats</string>
     <string name="settings_usage_stats_summary">Which screens and features get used and whether plays work, so Tuned knows what to fix. Never what you watch, search or type.</string>
     <string name="settings_usage_stats_id">%1$s Install id: %2$s</string>
+    <string name="settings_auto_report">Send crash and error reports automatically</string>
+    <string name="settings_auto_report_summary">Crashes, freezes and a short error digest when Tuned leaves the screen, with the scrubbed log and device details. Never a login. You can still use Send to Tuned by hand.</string>
     <string name="clock_hint">This device\'s date and time look wrong. When they are, secure connections fail and it looks like the server is down. Check them in Android\'s settings (Date and time), then try again.</string>
     <string name="settings_user_agent">User agent</string>
     <string name="settings_user_agent_default">Tuned (default)</string>

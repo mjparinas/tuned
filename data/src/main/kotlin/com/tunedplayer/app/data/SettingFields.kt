@@ -143,6 +143,9 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         // Set by the website's "Refresh on my devices" and synced, so every device downloads its playlist again.
         long("refresh_requested_at", { refreshRequestedAt }) { copy(refreshRequestedAt = it) },
         bool("keep_playlist_copies", { keepPlaylistCopies }) { copy(keepPlaylistCopies = it) },
+        // Lazy M3U episodes and import skip: device-only so a weak TV can keep them on without syncing a phone's choice.
+        bool("load_episodes_on_open", { loadEpisodesOnOpen }) { copy(loadEpisodesOnOpen = it) }.notBackedUp(),
+        bool("skip_hidden_at_import", { skipHiddenAtImport }) { copy(skipHiddenAtImport = it) }.notBackedUp(),
         long("last_playlist_sync", { lastPlaylistSync }) { copy(lastPlaylistSync = it) }.notBackedUp(),
         long("last_guide_sync", { lastGuideSync }) { copy(lastGuideSync = it) }.notBackedUp(),
         string("last_sync_error", { lastSyncError }) { copy(lastSyncError = it) }.notBackedUp(),
@@ -195,6 +198,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("check_updates", { checkUpdates }) { copy(checkUpdates = it) },
         // Whether this device sends usage stats is asked of each device (its region decides the default), so it stays on it.
         choice("usage_stats", { usageStats }) { copy(usageStats = it) }.notBackedUp(),
+        // Automatic crash and error digests stay on the device (docs/decisions/diagnostics.md); not in the account backup.
+        bool("auto_report", { autoReport }) { copy(autoReport = it) }.notBackedUp(),
         // Profiles: mirrored from the database, which sync doesn't carry
         bool("ask_profile_at_start", { askProfileAtStart }) { copy(askProfileAtStart = it) },
         long("profile_id", { profileId }) { copy(profileId = it) }.notBackedUp(),

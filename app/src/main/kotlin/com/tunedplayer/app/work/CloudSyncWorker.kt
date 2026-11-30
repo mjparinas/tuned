@@ -43,6 +43,7 @@ class CloudSyncWorker(
         // page and for a new or reset device whose provider download fails. It doesn't wait on the backup: a backup that
         // kept failing once held the list back too, and the website showed no channels (2026-11-21).
         attempt(TAG, "Couldn't save the channel list to the account") { applicationContext.container.sharedChannels.run() }
+        attempt(TAG, "Couldn't save the VOD catalog to the account") { applicationContext.container.sharedCatalog.run() }
         if (saved) Result.success() else Result.retry()
     }
 

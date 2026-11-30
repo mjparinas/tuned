@@ -12,6 +12,7 @@ import com.tunedplayer.app.core.PlaylistEntry
 import com.tunedplayer.app.core.PlaylistLink
 import com.tunedplayer.app.core.Programme
 import com.tunedplayer.app.core.ProgrammeGenre
+import com.tunedplayer.app.core.RegionLanguages
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.StableId
 import com.tunedplayer.app.core.Stalker
@@ -22,6 +23,9 @@ import com.tunedplayer.app.core.XtreamUrls
 import com.tunedplayer.app.data.SyncProgress.Step
 import com.tunedplayer.app.data.db.CatchUpEntity
 import com.tunedplayer.app.data.db.CatchUpItemEntity
+import com.tunedplayer.app.data.db.DeferredEpisodeEntity
+import com.tunedplayer.app.data.db.DeferredEpisodesWriter
+import com.tunedplayer.app.data.db.EpisodeCollapse
 import com.tunedplayer.app.data.db.GuideWriter
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.PlaylistWriter
@@ -111,6 +115,7 @@ class SyncRepository(
             override fun toEntry(item: ItemEntity) = item.toEntry()
         }
     private val mediaSync by lazy { MediaServerSync(db, media, currentLogin, settings, reads, mediaHost) }
+    private val showEpisodes by lazy { ShowEpisodes(db, http, currentLogin, settings, stalker, mediaSync) }
 
     /** Set by a refresh that read an Xtream server's M3U, which lacks what the sorts need ([XtreamDetails]). */
     private var filmDetailsDue = false
@@ -184,18 +189,25 @@ class SyncRepository(
     }
 
     /**
-     * Fills an empty cache from the copy kept in the Tuned account ([AccountChannels]) when the provider couldn't be
-     * read. The playlist's memo is forgotten, so the next refresh saves the provider's own file over it. Returns how
-     * many channels it saved; 0 when the cache already had channels (the provider got there first).
+     * Fills an empty cache from the copy kept in the Tuned account when the provider couldn't be read. Live channels,
+     * optional movies and show stubs, and a short guide. The playlist's memo is forgotten, so the next refresh saves
+     * the provider's own file over it. Returns how many streams it saved; 0 when the cache already had channels.
      */
     suspend fun fillFromCopy(
         channels: List<PlaylistEntry>,
         guide: List<Programme>,
+        movies: List<PlaylistEntry> = emptyList(),
+        shows: List<PlaylistEntry> = emptyList(),
     ): Int = offMain {
         lock.withLock {
             if (db.items().any()) return@withLock 0
             memo.forget()
-            val count = importPlaylist(progress = {}) { add -> channels.forEach { add(it) } }
+            val count =
+                importPlaylist(progress = {}) { add ->
+                    channels.forEach { add(it) }
+                    movies.forEach { add(it) }
+                    shows.forEach { add(it) }
+                }
             if (guide.isNotEmpty()) {
                 val writer = GuideWriter(db)
                 try {
@@ -656,32 +668,69 @@ class SyncRepository(
         save: SyncProgress.Step = SyncProgress.Step.SavePlaylist,
         fill: suspend (add: suspend (PlaylistEntry) -> Unit) -> Unit,
     ): Int {
+        val prefs = settings.settings.first()
+        val lazyEpisodes = prefs.loadEpisodesOnOpen && scope != "kind = 0"
+        val skipHidden = prefs.skipHiddenAtImport
+        val hiddenRegions =
+            if (skipHidden) {
+                RegionLanguages.effectiveHidden(prefs.hiddenRegions, prefs.seenRegions)
+            } else {
+                emptySet()
+            }
+        // Shows already opened (real episode URLs in items) stay expanded across a lazy refresh.
+        val keepExpanded =
+            if (lazyEpisodes) {
+                db
+                    .shows()
+                    .fetchedEpisodes()
+                    .mapNotNull { it.showKey }
+                    .toSet()
+            } else {
+                emptySet()
+            }
         val writer = PlaylistWriter(db, scope)
+        val deferredWriter = DeferredEpisodesWriter(db)
         writer.begin()
+        if (lazyEpisodes) deferredWriter.begin()
         try {
             // Reading and saving run side by side: the file is read on this coroutine while the batches already read
             // are written on another, so a slow TV box keeps both its reading and its storage busy.
             coroutineScope {
                 val batches = Channel<List<ItemEntity>>(BATCHES_AHEAD)
+                val deferredBatches = Channel<List<DeferredEpisodeEntity>>(BATCHES_AHEAD)
                 val saver = launch(Dispatchers.IO) { for (batch in batches) writer.add(batch) }
+                val deferredSaver =
+                    launch(Dispatchers.IO) {
+                        for (batch in deferredBatches) deferredWriter.add(batch)
+                    }
                 try {
-                    readBatches(writer, fill) { batch ->
-                        batches.send(batch)
+                    readBatches(writer, fill, lazyEpisodes, keepExpanded, hiddenRegions) { items, deferred ->
+                        batches.send(items)
+                        if (lazyEpisodes) deferredBatches.send(deferred)
                         progress(reads.at(read, writer.count))
                     }
                 } finally {
                     batches.close()
+                    deferredBatches.close()
                 }
                 saver.join()
+                deferredSaver.join()
             }
             progress(reads.at(read, writer.count))
             progress(SyncProgress(save))
             // An empty answer changes nothing, so it never wipes a good cache.
             val saved = writer.commit { applied, total -> progress(SyncProgress(save, applied, total)) }
             if (saved == 0) throw IOException("The playlist was empty")
+            if (lazyEpisodes) {
+                deferredWriter.commit()
+            } else if (scope != "kind = 0") {
+                // Lazy off (or turned off): every episode is in items; drop any deferred left from before.
+                deferredWriter.clearLive()
+            }
             return writer.count
         } finally {
             writer.discard() // a no-op after a commit; after a failure, the cache stays as it was
+            deferredWriter.discard()
         }
     }
 
@@ -691,25 +740,42 @@ class SyncRepository(
      * still being read (Melvin, 2026-11-28: "parse and save in parallel chunks"); the rows still go out in playlist
      * order, so numbering and repeats work as before. On 300,000 streams it took reading from 2.5 s to 1.7 s on a
      * laptop's JVM, and more on a TV box, where turning them into rows was a third of the time.
+     *
+     * When [lazyEpisodes] is on, series rows become one stand-in plus deferred episodes ([EpisodeCollapse.partition]),
+     * except shows in [keepExpanded]. When [hiddenRegions] is non-empty, those countries are left out of the cache.
      */
     private suspend fun readBatches(
         writer: PlaylistWriter,
         fill: suspend (add: suspend (PlaylistEntry) -> Unit) -> Unit,
-        send: suspend (List<ItemEntity>) -> Unit,
+        lazyEpisodes: Boolean,
+        keepExpanded: Set<String>,
+        hiddenRegions: Set<String>,
+        send: suspend (List<ItemEntity>, List<DeferredEpisodeEntity>) -> Unit,
     ) = coroutineScope {
         // A few chunks at a time, so a slow save holds the reading back rather than filling memory.
         val converted = Channel<Deferred<List<ItemEntity>>>(rowWorkers)
+        val seenStandIns = mutableSetOf<String>()
         val inOrder =
             launch {
                 var live = 0
                 for (rows in converted) {
-                    val batch = ArrayList<ItemEntity>(BATCH)
-                    for (parsed in rows.await()) {
-                        if (!writer.accept(parsed.id)) continue
-                        // Live channels are numbered 1 up in playlist order, for typing a number on the remote.
-                        batch += if (parsed.kind == ContentKind.LIVE.code) parsed.copy(number = ++live) else parsed
+                    val parsed = ArrayList<ItemEntity>(BATCH)
+                    for (row in rows.await()) {
+                        if (hiddenRegions.isNotEmpty()) {
+                            val region = row.region ?: "none"
+                            if (region in hiddenRegions) continue
+                        }
+                        parsed += row
                     }
-                    send(batch)
+                    // Collapse series before accept so stand-in ids (not every episode id) are what the writer tracks.
+                    val (partitioned, deferred) = EpisodeCollapse.partition(parsed, keepExpanded, seenStandIns, lazyEpisodes)
+                    val items = ArrayList<ItemEntity>(partitioned.size)
+                    for (item in partitioned) {
+                        if (!writer.accept(item.id)) continue
+                        // Live channels are numbered 1 up in playlist order, for typing a number on the remote.
+                        items += if (item.kind == ContentKind.LIVE.code) item.copy(number = ++live) else item
+                    }
+                    send(items, deferred)
                 }
             }
         try {
@@ -759,61 +825,12 @@ class SyncRepository(
         db.shows().replaceDetails(details)
     }
 
-    /**
-     * Fetches the episodes of a show read from the Xtream API the first time it is opened, and swaps them in for its
-     * stand-in row. A show from the M3U has its episodes already, and this does nothing.
-     */
-    suspend fun loadShow(showKey: String) {
-        val rows = db.items().episodesNow(showKey)
-        rows.firstOrNull { Stalker.standIn(it.url) != null }?.let { return loadPortalShow(showKey, it) }
-        rows.firstOrNull { MediaServer.standIn(it.url) != null }?.let { return mediaSync.loadShow(showKey, it) }
-        val standIn = rows.firstOrNull { XtreamApi.standInId(it.url) != null } ?: return
-        val login = currentLogin() ?: return
-        val api = XtreamImport(http, login, userAgent())
-        val episodes =
-            api
-                .episodes(
-                    XtreamApi.standInId(standIn.url) ?: return,
-                    standIn.showName ?: standIn.name,
-                    standIn.groupName,
-                    standIn.logo,
-                    standIn.sortOrder,
-                ).map { it.toRow() }
-        if (episodes.isEmpty()) return
-        // The stand-in carried the show's cover; its episodes carry their own screenshots instead.
-        standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
-        db.shows().replaceStandIn(standIn.id, episodes)
-        ShowGroups.rebuild(db)
-    }
+    /** Expands a stand-in the first time a show is opened ([ShowEpisodes]). */
+    suspend fun loadShow(showKey: String) = showEpisodes.loadShow(showKey)
 
-    /** A portal show's seasons, fetched when it's first opened and swapped in for its stand-in row. */
-    private suspend fun loadPortalShow(
-        showKey: String,
-        standIn: ItemEntity,
-    ) {
-        val show = Stalker.standIn(standIn.url) ?: return
-        val login = currentLogin()?.takeIf { it.kind == Credentials.Kind.Stalker } ?: return
-        val seasons = withContext(Dispatchers.IO) { stalker.portal(login).seasons(show.type, show.id) }
-        val name = standIn.showName ?: standIn.name
-        var order = standIn.sortOrder
-        val episodes =
-            if (seasons.isNotEmpty()) {
-                seasons.flatMapIndexed { index, season ->
-                    val number = Stalker.seasonNumber(season.name, index)
-                    season.episodes.map { ep ->
-                        Stalker.episode(show.type, show.id, name, standIn.groupName, standIn.logo, season.cmd, number, ep, order++)
-                    }
-                }
-            } else {
-                // An old-style portal lists a show's episodes on the show itself, all in one season.
-                val cmd = show.cmd ?: return
-                show.episodes.map { ep -> Stalker.episode(show.type, show.id, name, standIn.groupName, standIn.logo, cmd, 1, ep, order++) }
-            }
-        if (episodes.isEmpty()) return
-        standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
-        db.shows().replaceStandIn(standIn.id, episodes.map { it.toRow() })
-        ShowGroups.rebuild(db)
-    }
+    /** Expands every deferred M3U show into `items` (Settings › Load all episodes). */
+    suspend fun loadAllDeferredEpisodes(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int =
+        showEpisodes.loadAllDeferred(onProgress)
 
     private suspend fun userAgent(): String? = settings.settings
         .first()
@@ -871,28 +888,4 @@ private inline fun <T> runCatchingIo(block: () -> T): kotlin.Result<T> = try {
 }
 
 /** A playlist entry as the row the cache keeps. */
-private fun PlaylistEntry.toRow(): ItemEntity {
-    val ep = episode
-    return ItemEntity(
-        id = StableId.of(this),
-        kind = kind.code,
-        name = name,
-        searchName = Search.normalize(name),
-        groupName = group,
-        region = region,
-        adult = adult,
-        logo = logo,
-        url = url,
-        tvgId = tvgId,
-        showKey = ep?.let { Episodes.showKey(it.showName) },
-        showName = ep?.showName,
-        season = ep?.season,
-        episode = ep?.episode,
-        sortOrder = order,
-        added = added,
-        // What Movies and Shows sort on; live channels don't need it, and a big playlist is mostly live.
-        year = if (kind == ContentKind.LIVE) null else year ?: TitleSort.yearInName(ep?.showName ?: name),
-        rating = rating,
-        sortTitle = if (kind == ContentKind.LIVE) "" else TitleSort.title(ep?.showName ?: name),
-    )
-}
+private fun PlaylistEntry.toRow(): ItemEntity = toItemRow()

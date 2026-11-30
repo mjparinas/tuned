@@ -274,6 +274,8 @@
     <string name="settings_usage_stats">Enviar estadísticas de uso anónimas</string>
     <string name="settings_usage_stats_summary">Qué pantallas y funciones se usan y si las reproducciones funcionan, para que Tuned sepa qué arreglar. Nunca lo que ves, buscas o escribes.</string>
     <string name="settings_usage_stats_id">%1$s ID de instalación: %2$s</string>
+    <string name="settings_auto_report">Enviar informes de fallos y errores automáticamente</string>
+    <string name="settings_auto_report_summary">Fallos, congelaciones y un breve resumen de errores cuando Tuned deja la pantalla, con el registro depurado y los detalles del dispositivo. Nunca un inicio de sesión. También puedes usar Enviar a Tuned a mano.</string>
     <string name="clock_hint">La fecha y la hora de este dispositivo parecen incorrectas. Cuando lo están, las conexiones seguras fallan y parece que el servidor no funciona. Revísalas en los ajustes de Android (Fecha y hora) y vuelve a intentarlo.</string>
     <string name="settings_user_agent">Agente de usuario</string>
     <string name="settings_user_agent_default">Tuned (predeterminado)</string>
