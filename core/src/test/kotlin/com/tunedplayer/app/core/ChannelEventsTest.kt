@@ -33,7 +33,10 @@ class ChannelEventsTest {
     fun androidIcuRejectsCharacterClassesStartingWithColon() {
         // Regression for 2.25.1: "[:h]" / "[:.]" threw PatternSyntaxException on Android ICU (POSIX trap).
         assertEquals(ChannelEvents.Named("UFC 312", at(2026, 11, 25, 22, 0, toronto)), parse("PPV 7: UFC 312 10PM ET"))
-        assertEquals(ChannelEvents.Named("Arsenal v Chelsea", at(2026, 11, 25, 20, 0, ZoneId.of("Europe/London"))), parse("UK: Arsenal v Chelsea 20h00 UK"))
+        assertEquals(
+            ChannelEvents.Named("Arsenal v Chelsea", at(2026, 11, 25, 20, 0, ZoneId.of("Europe/London"))),
+            parse("UK: Arsenal v Chelsea 20h00 UK"),
+        )
         assertNull(parse("PPV 7"))
     }
 
