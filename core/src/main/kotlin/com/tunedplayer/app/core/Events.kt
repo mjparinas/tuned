@@ -55,8 +55,10 @@ object Events {
             RegexOption.IGNORE_CASE,
         )
 
-    /** Markers that say nothing about what the event is. */
-    // "|" before ":" so the class doesn't start with "[:", which Android's ICU reads as a POSIX class.
+    /**
+     * Markers that say nothing about what the event is. "|" before ":" so the class doesn't start with "[:", which
+     * Android's ICU reads as a POSIX class.
+     */
     private val markers = Regex("""(?i)^\s*(live|en vivo|direct)\s*[|\-:]\s*|\s*[(\[](live|l|r|hd|fhd|4k|new)[)\]]\s*""")
 
     /** Whether a channel is sport or pay-per-view: the same list that keeps such channels from being hidden. */
