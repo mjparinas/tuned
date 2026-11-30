@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_audio">Ses</string>
+    <string name="player_audio_track">Parça %1$d</string>
+    <string name="player_audio_only_one">Bu videonun tek bir ses parçası var</string>
+    <string name="player_audio_not_casting">Yayınlarken ses parçaları kullanılamaz</string>
+</resources>
