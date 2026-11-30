@@ -108,15 +108,32 @@ interface ShowDao {
     ): Flow<List<GroupCount>>
 
     /**
-     * Episodes already fetched for shows read from the Xtream API (`core/XtreamApi`) or a portal (`core/Stalker`):
-     * every episode with a real link.
+     * Episodes already fetched for shows read from the Xtream API (`core/XtreamApi`) or a portal (`core/Stalker`), or
+     * expanded from deferred M3U rows (`core/M3uShow`): every episode with a real link.
      * A refresh keeps them in place of the show's stand-in row, so an opened show doesn't fold back to one row.
      */
     @Query(
         "SELECT * FROM items WHERE kind = 2 AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%' " +
-            "AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'",
+            "AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%' " +
+            "AND url NOT LIKE 'm3u-show:%'",
     )
     suspend fun fetchedEpisodes(): List<ItemEntity>
+
+    /**
+     * Show keys that still have two or more real episode rows in `items` (candidates for [EpisodeCollapse]).
+     * Stand-ins and single-row shows are left alone.
+     */
+    @Query(
+        """
+        SELECT showKey FROM items
+        WHERE kind = 2 AND showKey IS NOT NULL
+            AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
+            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
+            AND url NOT LIKE 'm3u-show:%'
+        GROUP BY showKey HAVING COUNT(*) >= 2
+        """,
+    )
+    suspend fun expandableShowKeys(): List<String>
 
     /** Swaps a show's stand-in row for its episodes, in one go so the show page never sees neither. */
     @Transaction
@@ -133,6 +150,9 @@ interface ShowDao {
 
     @Query("DELETE FROM items WHERE id = :id")
     suspend fun deleteItem(id: Long)
+
+    @Query("DELETE FROM items WHERE id IN (:ids)")
+    suspend fun deleteItems(ids: List<Long>)
 }
 
 private const val DETAILS_BATCH = 500

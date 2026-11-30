@@ -47,6 +47,7 @@ import com.tunedplayer.app.ui.common.remoteTextInput
 import com.tunedplayer.app.ui.common.searchBoxTrailing
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 
 class RegionViewModel(
@@ -63,7 +64,13 @@ class RegionViewModel(
     fun setHidden(hidden: Set<String>) {
         val known = regions.value.map { it.region }
         viewModelScope.launchSafely("RegionSettings") {
+            val skip =
+                container.settings.settings
+                    .first()
+                    .skipHiddenAtImport
             container.settings.update { it.copy(hiddenRegions = hidden, seenRegions = it.seenRegions + known) }
+            // Import skip stores only shown countries: a change needs a refresh to drop or restore rows.
+            if (skip) container.scheduler.refreshNow()
         }
     }
 }

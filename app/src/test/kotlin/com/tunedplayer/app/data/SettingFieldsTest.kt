@@ -162,6 +162,8 @@ private val KNOWN_KEYS =
         "unmetered_only",
         "refresh_requested_at",
         "keep_playlist_copies",
+        "load_episodes_on_open",
+        "skip_hidden_at_import",
         "buffer",
         "audio_language",
         "resume_playback",

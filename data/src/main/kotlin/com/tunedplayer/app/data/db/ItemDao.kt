@@ -237,6 +237,17 @@ interface ItemDao {
     @Query("SELECT * FROM items WHERE kind = 2 AND showKey = :showKey ORDER BY season, episode, sortOrder")
     suspend fun episodesNow(showKey: String): List<ItemEntity>
 
+    /** Real episode rows for a show (not an M3U/API stand-in), for [EpisodeCollapse]. */
+    @Query(
+        """
+        SELECT * FROM items WHERE kind = 2 AND showKey = :showKey
+            AND url NOT LIKE 'm3u-show:%' AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
+            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
+        ORDER BY sortOrder, season, episode
+        """,
+    )
+    suspend fun realEpisodesForShow(showKey: String): List<ItemEntity>
+
     @Query(
         """
         SELECT * FROM items

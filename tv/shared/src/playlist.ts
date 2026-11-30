@@ -256,6 +256,9 @@ async function loadXtream(
 /** The show id of a stand-in row (an Xtream show before its episodes are read), or null. */
 export const standInId = (url: string): string | null => (url.startsWith("xtream-series:") ? url.slice("xtream-series:".length) : null);
 
+/** An M3U show collapsed until opened on Android (`m3u-show:<showKey>`); TV apps still expand at import for now. */
+export const m3uStandInKey = (url: string): string | null => (url.startsWith("m3u-show:") ? url.slice("m3u-show:".length) : null);
+
 /** A show's episodes from `get_series_info`, in season and episode order. */
 export async function loadEpisodes(fetch: Fetch, login: PlaylistLogin, show: Item): Promise<Item[]> {
     const seriesId = standInId(show.url);

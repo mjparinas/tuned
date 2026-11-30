@@ -136,6 +136,16 @@ data class AppSettings(
     val refreshRequestedAt: Long = 0,
     /** Keep the last few playlists' channels and guide when switching, so switching back is instant (Settings › Guide and refresh). */
     val keepPlaylistCopies: Boolean = true,
+    /**
+     * Keep M3U show episodes out of the main table until a show is opened (Settings › Guide and refresh). Smaller and
+     * faster on big playlists; turn off or use Load all episodes to put every episode back in the database.
+     */
+    val loadEpisodesOnOpen: Boolean = true,
+    /**
+     * Leave hidden countries and languages out of the database on the next playlist refresh (Settings › What's hidden).
+     * Turn a country back on and refresh to load it.
+     */
+    val skipHiddenAtImport: Boolean = true,
     val buffer: BufferMode = BufferMode.BALANCED,
     val audioLanguage: String = "",
     val resumePlayback: Boolean = true,

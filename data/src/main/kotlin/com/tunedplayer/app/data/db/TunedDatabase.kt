@@ -33,12 +33,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ShowCoverEntity::class,
         CatchUpItemEntity::class,
         ShowDetailsEntity::class,
+        DeferredEpisodeEntity::class,
     ],
-    version = 26,
+    version = 28,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
     abstract fun items(): ItemDao
+
+    abstract fun deferred(): DeferredEpisodeDao
 
     abstract fun events(): EventDao
 
@@ -115,6 +118,8 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_23_24,
                 MIGRATION_24_25,
                 MIGRATION_25_26,
+                MIGRATION_26_27,
+                MIGRATION_27_28,
             ).addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
             // rather than crash on every launch. Upgrades always migrate, above.
@@ -470,6 +475,56 @@ abstract class TunedDatabase : RoomDatabase() {
                     db.execSQL(
                         "CREATE INDEX IF NOT EXISTS `$CATEGORY_INDEX` " +
                             "ON `items` (`kind`, `groupName`, `region`, `adult`, `tags`, `sortOrder`)",
+                    )
+                }
+            }
+
+        /** Lazy M3U episodes: unindexed side table for episodes until a show is opened. */
+        val MIGRATION_26_27 =
+            object : Migration(26, 27) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `deferred_episodes` (" +
+                            "`id` INTEGER NOT NULL, `kind` INTEGER NOT NULL, `name` TEXT NOT NULL, `searchName` TEXT NOT NULL, " +
+                            "`groupName` TEXT NOT NULL, `region` TEXT, `adult` INTEGER NOT NULL, `logo` TEXT, `url` TEXT NOT NULL, " +
+                            "`tvgId` TEXT, `showKey` TEXT NOT NULL, `showName` TEXT, `season` INTEGER, `episode` INTEGER, " +
+                            "`sortOrder` INTEGER NOT NULL, `number` INTEGER NOT NULL, `added` INTEGER NOT NULL, `year` INTEGER, " +
+                            "`rating` REAL, `sortTitle` TEXT NOT NULL, `topRating` REAL, `tags` INTEGER NOT NULL, " +
+                            "PRIMARY KEY(`id`))",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_deferred_episodes_showKey` ON `deferred_episodes` (`showKey`)",
+                    )
+                }
+            }
+
+        /**
+         * Drop stored guide descriptions and add partial sort indexes for live/movies so episode rows don't bloat
+         * those indexes (docs/decisions/speed.md › Database size).
+         */
+        val MIGRATION_27_28 =
+            object : Migration(27, 28) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("UPDATE programmes SET description = NULL WHERE description IS NOT NULL")
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_items_live_sortOrder` " +
+                            "ON `items` (`sortOrder`) WHERE kind = 0",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_items_movies_added` " +
+                            "ON `items` (`added` DESC, `sortOrder`) WHERE kind = 1",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_items_movies_year` " +
+                            "ON `items` (`year` DESC, `sortOrder`) WHERE kind = 1",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_items_movies_topRating` " +
+                            "ON `items` (`topRating` DESC, `sortOrder`) WHERE kind = 1",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_items_movies_sortTitle` " +
+                            "ON `items` (`sortTitle`, `sortOrder`) WHERE kind = 1",
                     )
                 }
             }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lazy M3U episodes and import skip (docs/decisions/speed.md › Database size). -->
+    <string name="settings_load_episodes_on_open">Load episodes when you open a show</string>
+    <string name="settings_load_episodes_on_open_summary">Keeps Tuned smaller and faster. Episodes appear the first time you open a show</string>
+    <string name="settings_load_all_episodes">Load all episodes now</string>
+    <string name="settings_load_all_episodes_summary">Put every deferred episode back in the database</string>
+    <string name="settings_load_all_episodes_busy">Loading episodes…</string>
+    <string name="settings_load_all_episodes_done">All episodes loaded</string>
+    <string name="settings_skip_hidden_at_import">Don\'t store hidden countries</string>
+    <string name="settings_skip_hidden_at_import_summary">Hidden countries and languages are left out of the database on the next refresh, so Tuned stays smaller and faster. Turn a country back on and refresh to load it</string>
+    <string name="show_loading_episodes">Loading episodes…</string>
+    <string name="settings_clear_artwork">Clear artwork cache</string>
+    <string name="settings_clear_artwork_summary">Frees space used by channel logos and posters; they download again when needed</string>
+    <string name="settings_clear_artwork_done">Artwork cache cleared</string>
+    <string name="settings_clear_tmdb">Clear title details</string>
+    <string name="settings_clear_tmdb_summary">Removes saved TMDB summaries, cast and season info from the device</string>
+    <string name="settings_clear_tmdb_done">Title details cleared</string>
+    <string name="settings_reclaim_db">Reclaim database space</string>
+    <string name="settings_reclaim_db_summary">Compacts the database after a large cleanup. May take a minute on a big playlist</string>
+    <string name="settings_reclaim_db_busy">Reclaiming space…</string>
+    <string name="settings_reclaim_db_done">Database compacted</string>
+</resources>
