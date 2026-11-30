@@ -264,6 +264,8 @@
     <string name="settings_usage_stats">गुमनाम उपयोग आंकड़े भेजें</string>
     <string name="settings_usage_stats_summary">कौन-सी स्क्रीन और सुविधाएं इस्तेमाल होती हैं और प्लेबैक काम करता है या नहीं, ताकि Tuned जाने कि क्या ठीक करना है। आप क्या देखते, खोजते या टाइप करते हैं, यह कभी नहीं।</string>
     <string name="settings_usage_stats_id">%1$s इंस्टॉल आईडी: %2$s</string>
+    <string name="settings_auto_report">क्रैश और त्रुटि रिपोर्ट अपने आप भेजें</string>
+    <string name="settings_auto_report_summary">जब Tuned स्क्रीन छोड़ता है तब क्रैश, फ़्रीज़ और एक संक्षिप्त त्रुटि सारांश, साफ़ लॉग और डिवाइस विवरण के साथ। कभी भी लॉगिन नहीं। आप अब भी हाथ से Tuned को भेजें इस्तेमाल कर सकते हैं।</string>
     <string name="clock_hint">इस डिवाइस की तारीख और समय गलत लगते हैं। ऐसा होने पर सुरक्षित कनेक्शन विफल होते हैं और लगता है कि सर्वर बंद है। इन्हें Android की सेटिंग (तारीख और समय) में जांचें, फिर कोशिश करें।</string>
     <string name="settings_user_agent">यूज़र एजेंट</string>
     <string name="settings_user_agent_default">Tuned (डिफ़ॉल्ट)</string>

@@ -43,6 +43,7 @@ import com.tunedplayer.app.data.TunedAccount
 import com.tunedplayer.app.data.TvRelay
 import com.tunedplayer.app.data.WatchedHistoryImport
 import com.tunedplayer.app.data.db.TunedDatabase
+import com.tunedplayer.app.diagnostics.AutoReport
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.UsageStats
 import com.tunedplayer.app.diagnostics.loggingHandler
@@ -255,5 +256,18 @@ class AppContainer(
 
     /** Anonymous usage stats for the admin (docs/decisions/admin.md), sent to the same site as [tvRelay]. */
     val usage by lazy { UsageStats(context, { http }, settings, appScope, { tvSignInUrl }) { ServerFlags.now.value.usageBatchMinutes } }
+
+    /** Automatic crash, freeze and error digests to the admin's Reports (docs/decisions/diagnostics.md). */
+    val autoReport by lazy {
+        AutoReport(
+            context = context,
+            http = { http },
+            settings = settings,
+            scope = appScope,
+            base = { tvSignInUrl },
+            installId = { usage.idIfOn() },
+            quietStart = quietStart,
+        )
+    }
     val phoneSignIn by lazy { PhoneSignIn(credentials, syncCopy, session) { premium.unlocked.value } }
 }

@@ -19,12 +19,13 @@ spotless {
     val ktlintVersion = libs.versions.ktlint.get()
     kotlin {
         target("**/*.kt")
-        targetExclude("**/build/**")
+        // Vega/Tizen install Kotlin under node_modules; never format vendor trees.
+        targetExclude("**/build/**", "**/node_modules/**")
         ktlint(ktlintVersion)
     }
     kotlinGradle {
         target("**/*.gradle.kts")
-        targetExclude("**/build/**")
+        targetExclude("**/build/**", "**/node_modules/**")
         ktlint(ktlintVersion)
     }
 }
