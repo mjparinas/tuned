@@ -62,7 +62,17 @@ class TitleRatings(
             val names = unasked(tv)
             if (names.isEmpty()) return@withLock
             AppLog.i(TAG) { "Looking up ${names.size} ratings for Top rated" }
-            lookUp(names, tv, startedAt)
+            // Pull what other devices already shared before asking TMDB title by title.
+            if (metadata.sharedEnabled()) {
+                val fromShared = attempt(TAG, "Shared ratings lookup failed") { metadata.fillFromShared(names, tv) }.getOrDefault(0)
+                if (fromShared > 0) {
+                    TitleRatingsSql.applyAll(db)
+                    AppLog.i(TAG) { "Filled $fromShared ratings from the Tuned cache" }
+                }
+            }
+            val still = unasked(tv)
+            if (still.isEmpty()) return@withLock
+            lookUp(still, tv, startedAt)
         } finally {
             running.value = null
         }
