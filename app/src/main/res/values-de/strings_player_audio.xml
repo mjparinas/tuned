@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_audio">Audio</string>
+    <string name="player_audio_track">Spur %1$d</string>
+    <string name="player_audio_only_one">Dieses Video hat eine Audiospur</string>
+    <string name="player_audio_not_casting">Audiospuren sind beim Streamen auf ein anderes Gerät nicht verfügbar</string>
+</resources>
