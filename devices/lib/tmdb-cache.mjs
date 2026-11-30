@@ -50,11 +50,7 @@ export function readRow(row) {
     if (!isText(row.title) || row.title.length === 0 || row.title.length > MAX_TEXT) return null;
     const year = row.year == null || row.year === "" ? null : isText(row.year) && /^\d{4}$/.test(row.year) ? row.year : null;
     const overview =
-        row.overview == null || row.overview === ""
-            ? null
-            : isText(row.overview) && row.overview.length <= MAX_TEXT
-              ? row.overview
-              : null;
+        row.overview == null || row.overview === "" ? null : isText(row.overview) && row.overview.length <= MAX_TEXT ? row.overview : null;
     const rating = row.rating == null ? null : isNum(row.rating) && row.rating > 0 && row.rating <= 10 ? row.rating : null;
     const poster = urlOrNull(row.poster);
     const backdrop = urlOrNull(row.backdrop);

@@ -24,10 +24,7 @@ function ensure() {
 export async function lookupRows(keys) {
     if (!keys.length) return [];
     await ensure();
-    const rows = await query(
-        `SELECT cache_key, found, payload, fetched_at FROM tmdb_cache WHERE cache_key = ANY($1::text[])`,
-        [keys],
-    );
+    const rows = await query(`SELECT cache_key, found, payload, fetched_at FROM tmdb_cache WHERE cache_key = ANY($1::text[])`, [keys]);
     return rows.map((r) => {
         const payload = typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
         const base = { key: r.cache_key, found: r.found, fetchedAt: time(r.fetched_at) };

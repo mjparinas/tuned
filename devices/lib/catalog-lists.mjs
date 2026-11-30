@@ -31,9 +31,7 @@ export function readUpload(gzipped) {
     const moviesOk = copy.movies.every(
         (m) => Array.isArray(m) && m.length >= 4 && isText(m[0]) && isText(m[1]) && isText(m[2]) && isText(m[3]),
     );
-    const showsOk = copy.shows.every(
-        (s) => Array.isArray(s) && s.length >= 3 && isText(s[0]) && isText(s[1]) && isText(s[2]),
-    );
+    const showsOk = copy.shows.every((s) => Array.isArray(s) && s.length >= 3 && isText(s[0]) && isText(s[1]) && isText(s[2]));
     if (!moviesOk || !showsOk) return { error: "bad request" };
     if (part === "movies" && copy.shows.length) return { error: "bad request" };
     if (part === "shows" && copy.movies.length) return { error: "bad request" };

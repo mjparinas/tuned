@@ -52,8 +52,9 @@ test("contribute turns bad rows away", () => {
         null,
     );
     assert.equal(
-        readContribute({ rows: Array.from({ length: MAX_CONTRIBUTE_ROWS + 1 }, (_, i) => ({ key: `movie|${i}`, found: false, fetchedAt: 1 })) })
-            .error,
+        readContribute({
+            rows: Array.from({ length: MAX_CONTRIBUTE_ROWS + 1 }, (_, i) => ({ key: `movie|${i}`, found: false, fetchedAt: 1 })),
+        }).error,
         "too many",
     );
 });

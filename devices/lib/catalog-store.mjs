@@ -58,9 +58,7 @@ export async function catalogList(accountId, playlistId, part) {
         [accountId, playlistId, part],
     );
     const r = rows[0];
-    return r
-        ? { data: r.data, movies: r.movies, shows: r.shows, device: r.device_name, savedAt: time(r.saved_at) }
-        : null;
+    return r ? { data: r.data, movies: r.movies, shows: r.shows, device: r.device_name, savedAt: time(r.saved_at) } : null;
 }
 
 /** Every part for a playlist (for a device that needs movies + shows after a shard). */
