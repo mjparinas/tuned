@@ -1,8 +1,8 @@
 package com.tunedplayer.app.core
 
+import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
-import java.io.ByteArrayOutputStream
 
 /**
  * A copy of a playlist's movies and show cards (not every episode) kept in the Tuned account, so a new or reset
@@ -60,10 +60,20 @@ object CatalogShare {
         buildString {
             append(FORMAT).append('\n').append(playlistId)
             for (m in movies) {
-                append('\n').append(m.id).append('\t').append(m.name).append('\t').append(m.url)
+                append('\n')
+                    .append(m.id)
+                    .append('\t')
+                    .append(m.name)
+                    .append('\t')
+                    .append(m.url)
             }
             for (s in shows) {
-                append('\n').append(s.id).append('\t').append(s.name).append('\t').append(s.cover.orEmpty())
+                append('\n')
+                    .append(s.id)
+                    .append('\t')
+                    .append(s.name)
+                    .append('\t')
+                    .append(s.cover.orEmpty())
             }
         },
     )

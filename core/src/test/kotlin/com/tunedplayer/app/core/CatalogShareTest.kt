@@ -1,10 +1,10 @@
 package com.tunedplayer.app.core
 
+import java.io.ByteArrayInputStream
+import java.util.zip.GZIPInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import java.util.zip.GZIPInputStream
-import java.io.ByteArrayInputStream
 
 class CatalogShareTest {
     @Test

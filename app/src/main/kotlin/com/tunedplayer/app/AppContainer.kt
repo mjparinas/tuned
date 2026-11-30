@@ -169,6 +169,7 @@ class AppContainer(
 
     /** The live channels and guide the website's Channels and guide page reads (docs/decisions/web.md). */
     val sharedChannels by lazy { SharedChannels(context, db, credentials::load, tunedAccount) }
+
     /** Movies and show cards shared for provider-fail fallback (docs/decisions/playlist.md). */
     val sharedCatalog by lazy { SharedCatalog(context, db, credentials::load, tunedAccount) }
     val accountChannels by lazy { AccountChannels(tunedAccount, sync, credentials::load) }

@@ -5,7 +5,6 @@ import com.tunedplayer.app.core.ChannelShare
 import com.tunedplayer.app.core.Classifier
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.PlaylistEntry
-import com.tunedplayer.app.core.EpisodeInfo as ShowEpisode
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import kotlinx.serialization.json.Json
@@ -18,6 +17,7 @@ import kotlinx.serialization.json.longOrNull
 import java.io.ByteArrayInputStream
 import java.util.Base64
 import java.util.zip.GZIPInputStream
+import com.tunedplayer.app.core.EpisodeInfo as ShowEpisode
 
 /**
  * Fills Movies and Shows from the account VOD catalog when the provider couldn't be read
@@ -138,18 +138,15 @@ class AccountCatalog(
             GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader().readText()
         }.getOrNull()
 
-        private fun JsonArray.text(index: Int): String? =
-            (getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+        private fun JsonArray.text(index: Int): String? = (getOrNull(index) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 
-        private fun JsonArray.flag(index: Int): Boolean =
-            (getOrNull(index) as? JsonPrimitive)?.longOrNull == 1L ||
-                (getOrNull(index) as? JsonPrimitive)?.contentOrNull == "1"
+        private fun JsonArray.flag(index: Int): Boolean = (getOrNull(index) as? JsonPrimitive)?.longOrNull == 1L ||
+            (getOrNull(index) as? JsonPrimitive)?.contentOrNull == "1"
 
         private fun JsonArray.long(index: Int): Long? = (getOrNull(index) as? JsonPrimitive)?.longOrNull
 
         private fun JsonArray.int(index: Int): Int? = long(index)?.toInt()
 
-        private fun JsonArray.double(index: Int): Double? =
-            (getOrNull(index) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+        private fun JsonArray.double(index: Int): Double? = (getOrNull(index) as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
     }
 }

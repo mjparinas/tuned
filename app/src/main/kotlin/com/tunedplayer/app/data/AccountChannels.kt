@@ -78,8 +78,14 @@ class AccountChannels(
         for (part in parts) {
             val text =
                 attempt(TAG, "Couldn't unpack a catalog part") {
-                    val bytes = java.util.Base64.getDecoder().decode(part.data)
-                    java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).bufferedReader().readText()
+                    val bytes =
+                        java.util.Base64
+                            .getDecoder()
+                            .decode(part.data)
+                    java.util.zip
+                        .GZIPInputStream(java.io.ByteArrayInputStream(bytes))
+                        .bufferedReader()
+                        .readText()
                 }.getOrNull() ?: continue
             val piece = AccountCatalog.read(text, username, password)
             movies += piece.movies

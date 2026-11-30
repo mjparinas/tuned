@@ -11,8 +11,7 @@ class AccountMetadataCache(
     private val account: TunedAccount,
     private val online: () -> Boolean,
 ) : SharedMetadataStore {
-    override fun enabled(): Boolean =
-        account.signedIn.value && online() && ServerFlags.now.value.tmdb && ServerFlags.now.value.tmdbCache
+    override fun enabled(): Boolean = account.signedIn.value && online() && ServerFlags.now.value.tmdb && ServerFlags.now.value.tmdbCache
 
     override suspend fun lookup(keys: List<String>): List<SharedMetadata.Row> {
         if (!enabled() || keys.isEmpty()) return emptyList()

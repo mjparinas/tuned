@@ -18,8 +18,8 @@ interface ChannelShareDao {
 
     /** Show cards for the account VOD catalog. */
     @Query(
-        "SELECT MIN(rowId) AS id, showName AS name, groupName, logo AS cover, region, adult, year, added, rating, SUM(episodes) AS episodeHint " +
-            "FROM show_groups GROUP BY showKey ORDER BY MIN(sortOrder)",
+        "SELECT MIN(rowId) AS id, showName AS name, groupName, logo AS cover, region, adult, year, added, " +
+            "rating, SUM(episodes) AS episodeHint FROM show_groups GROUP BY showKey ORDER BY MIN(sortOrder)",
     )
     suspend fun shows(): List<SharedShowRow>
 
