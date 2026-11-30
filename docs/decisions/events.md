@@ -18,6 +18,7 @@ Melvin, 2026-11-17, from the app audit: a list of today's games, fights and pay-
   - An event from a name lasts 3 hours, since the name only says when it starts. It joins the guide's event of the same title starting within 30 minutes (or any one, when the name gives no time), so the row counts both channels.
   - A name with no time is listed under Later today with "No time" where the time would be, and Tune instead of a bell, since it may be on now. It never sets an alert.
   - A name the rules can't read (a date that doesn't exist, "2/30") is skipped, and anything else that goes wrong reading names is logged and leaves the guide's events as they were.
+  - Character classes in the name parser must not start with `[:` (write `[.:]` / `[h:]`, not `[:.]` / `[:h]`): Android's ICU reads `[:` as a POSIX class and throws `PatternSyntaxException: Incorrect Unicode property`, which on 2.25.1 took down Live Events on open (Melvin, 2026-11-29).
 - Hidden countries and groups are left out. "No event" placeholders and channels a scan found dead stay in, because an empty slot can carry the next event once the guide lists one.
 
 ## Times
