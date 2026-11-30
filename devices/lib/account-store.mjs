@@ -209,6 +209,9 @@ export async function deleteBackups(accountId) {
     // The channel lists the app shares come from the same playlists, so they go with the backup.
     await ensureChannelLists();
     await query(`DELETE FROM channel_lists WHERE account_id = $1`, [accountId]);
+    // VOD catalogs too (movies and show cards).
+    const { deleteCatalogs } = await import("./catalog-store.mjs");
+    await deleteCatalogs(accountId);
 }
 
 // The channel lists' table, made the first time it's needed, so the website works before schema.sql is run again.

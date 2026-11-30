@@ -184,18 +184,25 @@ class SyncRepository(
     }
 
     /**
-     * Fills an empty cache from the copy kept in the Tuned account ([AccountChannels]) when the provider couldn't be
-     * read. The playlist's memo is forgotten, so the next refresh saves the provider's own file over it. Returns how
-     * many channels it saved; 0 when the cache already had channels (the provider got there first).
+     * Fills an empty cache from the copy kept in the Tuned account when the provider couldn't be read. Live channels,
+     * optional movies and show stubs, and a short guide. The playlist's memo is forgotten, so the next refresh saves
+     * the provider's own file over it. Returns how many streams it saved; 0 when the cache already had channels.
      */
     suspend fun fillFromCopy(
         channels: List<PlaylistEntry>,
         guide: List<Programme>,
+        movies: List<PlaylistEntry> = emptyList(),
+        shows: List<PlaylistEntry> = emptyList(),
     ): Int = offMain {
         lock.withLock {
             if (db.items().any()) return@withLock 0
             memo.forget()
-            val count = importPlaylist(progress = {}) { add -> channels.forEach { add(it) } }
+            val count =
+                importPlaylist(progress = {}) { add ->
+                    channels.forEach { add(it) }
+                    movies.forEach { add(it) }
+                    shows.forEach { add(it) }
+                }
             if (guide.isNotEmpty()) {
                 val writer = GuideWriter(db)
                 try {

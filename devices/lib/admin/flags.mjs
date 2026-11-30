@@ -5,6 +5,13 @@ import { createHash } from "node:crypto";
 
 export const FLAGS = [
     { key: "tmdb", label: "Posters, ratings and episode names from TMDB", group: "Services", type: "bool", default: true },
+    {
+        key: "tmdb_cache",
+        label: "Shared TMDB metadata cache between devices",
+        group: "Services",
+        type: "bool",
+        default: true,
+    },
     { key: "subtitle_search", label: "Subtitle search (OpenSubtitles)", group: "Services", type: "bool", default: true },
     { key: "trakt", label: "Trakt sign-in and scrobbling", group: "Services", type: "bool", default: true },
     { key: "simkl", label: "Simkl sign-in and scrobbling", group: "Services", type: "bool", default: true },
