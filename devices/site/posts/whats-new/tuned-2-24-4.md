@@ -7,4 +7,3 @@ version: 2.24.4
 ---
 
 Tuned 2.24.4 is out.
-
