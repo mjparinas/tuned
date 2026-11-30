@@ -49,14 +49,16 @@ class TvBackdropBleedTest {
     private fun assertTitleBarClear(mode: ThemeMode) {
         compose.setContent {
             TunedTheme(mode = mode) {
-                TvSafeArea { WelcomeScaffold(topBar = { ProfilesTopBar(managing = false, onBack = {}) }) { _ -> } }
+                TvSafeArea {
+                    WelcomeScaffold(topBar = { ProfilesTopBar(managing = false, onBack = {}, onOpenLogs = {}) }) { _ -> }
+                }
             }
         }
         compose.waitForIdle()
         val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        // The bar is 64 dp tall from the top margin; its right end holds no text. Just below it is the glow.
+        // The bar is 64 dp tall from the top margin; the middle holds no title text and no Logs action. Just below is the glow.
         val top = TV_VERTICAL_MARGIN.value.toInt()
-        val x = bitmap.width - 60
+        val x = bitmap.width / 2
         assertClose(bitmap, x, top + 32, x, top + 64 + 4, "$mode title bar")
     }
 
