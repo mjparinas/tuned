@@ -633,10 +633,20 @@ export async function databaseHealth() {
     return { ms: Date.now() - started, bytes: Number(row.bytes) };
 }
 
-/** Raw rows kept 25 months, as the privacy policy says; run by the daily job. */
+/**
+ * Raw events, page views, and closed problem reports kept 25 months, as the privacy policy says.
+ * Open reports stay until an admin marks them done or dismissed. Run by the daily job.
+ */
+export function pruneSql() {
+    return [
+        `DELETE FROM app_events WHERE at < now() - interval '25 months'`,
+        `DELETE FROM page_views WHERE at < now() - interval '25 months'`,
+        `DELETE FROM problem_reports WHERE status IN ('done', 'dismissed') AND at < now() - interval '25 months'`,
+    ];
+}
+
 export async function prune() {
-    await query(`DELETE FROM app_events WHERE at < now() - interval '25 months'`);
-    await query(`DELETE FROM page_views WHERE at < now() - interval '25 months'`);
+    for (const sql of pruneSql()) await query(sql);
 }
 
 /** What happened after `fromMs`, for the hourly alerts. */
