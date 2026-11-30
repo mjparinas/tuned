@@ -2,6 +2,7 @@ package com.tunedplayer.app.screenshots
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -20,10 +21,12 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.PinnedGroups
+import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.CurrentProfileEntity
+import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.ui.DownloadsRoute
 import com.tunedplayer.app.ui.EventsRoute
@@ -35,6 +38,7 @@ import com.tunedplayer.app.ui.SearchRoute
 import com.tunedplayer.app.ui.ShowRoute
 import com.tunedplayer.app.ui.browse.FirstDownload
 import com.tunedplayer.app.ui.browse.FirstRun
+import com.tunedplayer.app.ui.browse.HomeRail
 import com.tunedplayer.app.ui.browse.RefreshBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -42,6 +46,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Home and its tabs, search, details, the guide, Live Events, Downloads and profiles. */
 @RunWith(RobolectricTestRunner::class)
@@ -160,9 +168,25 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun shows() = shot("browse-shows", HomeRoute, wait = "Snowline", settings = DARK.copy(startTab = StartTab.SHOWS))
 
+    /** Shows › Favourites with a show favourited whole, from its page's heart or its poster's long press (2026-11-27). */
+    @Test
+    fun showsFavourites() = shot(
+        "browse-shows-favourites",
+        HomeRoute,
+        wait = "Snowline",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = {
+            compose.onNode(hasText(text(R.string.filter_favourites)).and(isSelectable())).performClick()
+            compose.waitUntil(15_000L) { compose.onAllNodes(hasText("Snowline")).fetchSemanticsNodes().isEmpty() }
+            compose.waitUntil(15_000L) { compose.onAllNodes(hasText("Harbour Town")).fetchSemanticsNodes().isNotEmpty() }
+        },
+    )
+
+    // On TV, the first show poster can sit below Continue Watching and Favourites. Wait for a loaded group badge,
+    // which is visible across the top and is not duplicated in those rows.
     @Test
     @Config(qualifiers = TV)
-    fun showsOnTv() = shot("browse-shows-tv", HomeRoute, wait = "Snowline", settings = DARK.copy(startTab = StartTab.SHOWS))
+    fun showsOnTv() = shot("browse-shows-tv", HomeRoute, wait = "Drama", settings = DARK.copy(startTab = StartTab.SHOWS))
 
     /** Movies' sort, open: the order in use ticked (Melvin, 2026-11-20: "sort by newest first or sort by the rating"). */
     @Test
@@ -249,6 +273,46 @@ class BrowseScreenshots : Screenshots() {
     fun searchOnTv() = shot("browse-search-tv", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
 
     @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
+
+    /** Pay-per-view slots with no guide: the events come from their names, one with a time and one without. */
+    @Test
+    fun eventsFromChannelNames() {
+        runBlocking(Dispatchers.IO) {
+            // Two hours from now, on the hour, written the way providers write it ("PPV 1: UFC 312 9PM ET").
+            val at = ZonedDateTime.now(ZoneId.of("America/Toronto")).plusHours(2)
+            val time = at.format(DateTimeFormatter.ofPattern("h a", Locale.US)).replace(" ", "")
+            val names =
+                listOf(
+                    "US| PPV 1: UFC 312 $time ET",
+                    "US| PPV 2: UFC 312 $time ET",
+                    "US| NHL 05: Leafs vs Canucks",
+                    "US| PPV 3",
+                    "US| NFL 01 -- No Event Streaming --",
+                )
+            app.container.db.items().insertAll(
+                names.mapIndexed { i, name ->
+                    ItemEntity(
+                        id = EVENT_IDS + i,
+                        kind = ContentKind.LIVE.code,
+                        name = name,
+                        searchName = Search.normalize(name),
+                        groupName = "US | PPV",
+                        region = "US",
+                        adult = false,
+                        logo = null,
+                        url = "http://example.invalid/ppv$i",
+                        tvgId = null,
+                        showKey = null,
+                        showName = null,
+                        season = null,
+                        episode = null,
+                        sortOrder = 100 + i,
+                    )
+                },
+            )
+        }
+        shot("browse-events-from-names", EventsRoute, wait = "UFC 312")
+    }
 
     @Test fun downloads() = shot("browse-downloads", DownloadsRoute, wait = text(R.string.downloads))
 
@@ -341,11 +405,19 @@ private fun FirstDownloadSample() {
 /** The first run screen itself, as Home shows it, with the same sample progress. */
 @Composable
 private fun FirstRunSample() {
-    FirstRun(
-        refreshing = true,
-        progress = SyncProgress(SyncProgress.Step.ReadPlaylist, 21_600_000, 48_000_000, rows = 12_345, steps = SAMPLE_STEPS),
-        error = "",
-        onRetry = {},
-        onChangeLogin = {},
-    )
+    Row(Modifier.fillMaxSize()) {
+        HomeRail(selected = 0, onSelect = {}, onOpenDownloads = {}, onOpenSettings = {})
+        Box(Modifier.weight(1f)) {
+            FirstRun(
+                refreshing = true,
+                progress = SyncProgress(SyncProgress.Step.ReadPlaylist, 21_600_000, 48_000_000, rows = 12_345, steps = SAMPLE_STEPS),
+                error = "",
+                onRetry = {},
+                onChangeLogin = {},
+            )
+        }
+    }
 }
+
+/** Ids for the event channels [BrowseScreenshots.eventsFromChannelNames] adds, clear of the sample playlist's. */
+private const val EVENT_IDS = 9_000L

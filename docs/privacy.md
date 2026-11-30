@@ -26,13 +26,15 @@ Tuned connects to these services only to do what you ask:
 
 ## Signing in on a TV with your phone
 
-When you sign in on a TV with your phone, the TV makes a one-time key and shows it in a QR code. Your phone (the Tuned app, or the page at www.tunedplayer.com/tv) locks what it sends with that key: your playlist login, and from the app also your settings, favourites, lists and watch later. Tuned's sign-in service only passes the locked copy to the TV. It can't unlock it, and it deletes it as soon as the TV takes it, or after 10 minutes. It keeps no record of what was sent; to limit misuse it counts requests per network address, keeping the address only scrambled and only for an hour.
+When you sign in on a TV with your phone, the TV makes a one-time key and shows it in a QR code. Your phone (the Tuned app, or the page at www.tunedplayer.com/tv) locks what it sends with that key: your playlist login, and from the app also your settings, favourites and lists. Tuned's sign-in service only passes the locked copy to the TV. It can't unlock it, and it deletes it as soon as the TV takes it, or after 10 minutes. It keeps no record of what was sent; to limit misuse it counts requests per network address, keeping the address only scrambled and only for an hour.
 
 ## Your Tuned account
 
 An account is optional: watching never needs one. If you sign in with Google or Apple on the Tuned website or in the app, Tuned's service stores your email address and name from that provider, the devices you sign in (the name Android gives them, such as "Pixel 8", the kind of device, a scrambled device ID and when each was last used), and what you bought. Payments on the website are handled by Stripe, and Tuned never sees your card.
 
-If you turn on backup, the service keeps your saved playlists (including their logins), settings, profiles, favourites, lists and watch later, so a new device can restore them. The backup isn't encrypted by Tuned. It is reachable only by devices signed in to your account, and the last 5 versions are kept. While you're signed in, the app also keeps a copy of the live channel list (with each channel's country) and the next day of guide of the playlist it is using in your account, without the playlist's password, so the website's Channels and guide page and its Watch page can show them and a new device can start from them; it goes with the backup when you delete it. When the website shows a channel logo that your provider keeps on an insecure (http) address, Tuned's service fetches that picture for your browser; it fetches pictures only and keeps none of them. Streams never pass through Tuned's service: Watch plays them straight from your provider in your browser, and only one browser on your account plays at a time.
+If you turn on backup, the service keeps your saved playlists (including their logins), settings, profiles, favourites and lists, so a new device can restore them. The backup isn't encrypted by Tuned. It is reachable only by devices signed in to your account, and the last 5 versions are kept. While you're signed in, the app also keeps a copy of the live channel list (with each channel's country) and the next day of guide of the playlist it is using in your account, without the playlist's password, so the website's Channels and guide page and its Watch page can show them and a new device can start from them; it goes with the backup when you delete it. When the website shows a channel logo that your provider keeps on an insecure (http) address, Tuned's service fetches that picture for your browser; it fetches pictures only and keeps none of them. Streams never pass through Tuned's service: Watch plays them straight from your provider in your browser, and only one browser on your account plays at a time.
+
+For its first few weeks, a new account gets one short email a day about something Tuned does, sent through Resend. Tuned keeps only which of those emails went out and whether you want them. Every email has a one-click unsubscribe link, and the account page has a switch for them.
 
 You can remove a device, delete your backup, or delete your whole account on the account page at any time. Deleting the account deletes all of this and cancels a yearly plan bought on the website.
 
@@ -50,7 +52,7 @@ The app also reads a short list of switches from Tuned's service when it opens, 
 
 ## Problem reports
 
-Settings › Updates and advanced › Report a problem can send Tuned what you write, an email address if you give one for a reply, the latest crash or freeze report, the recent log (with logins removed) and the device's details. It is sent only when you press Send to Tuned, and Tuned keeps it to work on the problem. Share instead sends it nowhere but where you choose.
+Settings › Updates and advanced › Report a problem can send Tuned what you write, an email address if you give one for a reply, the latest crash or freeze report, the recent log (with logins removed) and the device's details. The device's details are things like its model, Android version, memory, storage and network type, never a login or your Tuned account's email. It is sent only when you press Send to Tuned, and Tuned keeps it to work on the problem.
 
 ## Sharing and selling
 

@@ -7,7 +7,10 @@ plugins {
 
 android {
     namespace = "com.tunedplayer.app.baselineprofile"
-    compileSdk = 37
+    // Compose 1.13 needs Android 37.1's APIs to compile against (minSdk and targetSdk are unchanged).
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         minSdk = 28
@@ -19,12 +22,13 @@ android {
 
     targetProjectPath = ":app"
 
-    // The app's two stores (docs/decisions/premium.md). Only the github build is driven; the profile is merged into
-    // main, so the play build ships it too.
+    // The app's three builds (docs/decisions/premium.md). Only the github build is driven; the profile is merged into
+    // main, so the play and amazon builds ship it too.
     flavorDimensions += "store"
     productFlavors {
         create("github") { dimension = "store" }
         create("play") { dimension = "store" }
+        create("amazon") { dimension = "store" }
     }
 
     compileOptions {
@@ -43,7 +47,7 @@ android {
 }
 
 androidComponents {
-    beforeVariants { if (it.productFlavors.contains("store" to "play")) it.enable = false }
+    beforeVariants { if (!it.productFlavors.contains("store" to "github")) it.enable = false }
 }
 
 kotlin {

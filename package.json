@@ -6,11 +6,12 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "prepare": "git rev-parse --is-inside-work-tree >/dev/null 2>&1 && git config core.hooksPath scripts/git-hooks || true",
     "test": "node --test scripts/*.test.mjs devices/lib/*.test.mjs devices/lib/admin/*.test.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
-    "playwright": "1.63.0",
+    "playwright": "1.65.1",
     "prettier": "3.10.1"
   }
 }

@@ -4,12 +4,13 @@ name: Release
 # GITHUB_TOKEN doesn't fire `push`) and on demand (Actions › Release › Run workflow, from any branch):
 #   - builds a signed APK and publishes it as a GitHub release tagged v<version> (for example v1.2.0). Installed
 #     copies find it and offer to update (docs/decisions/updates.md);
-#   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to the Play internal track.
+#   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to the Play internal track;
+#   - builds a signed Fire TV APK for the Amazon Appstore, kept as the tuned-amazon-apk artifact.
 # Version name: the last release's version, bumped by the commits since (scripts/next-version.mjs); version code: made
 # from the version (1.2.3 -> 1002003), so every release is newer than the last for Android and the in-app updater. Skips itself with a notice until the
 # signing secrets exist.
 #
-# The APK and the bundle build side by side on two runners (2026-11-21, Melvin: "Is it possible to speed up ci without
+# The APKs and the bundle build side by side, one runner each (2026-11-21, Melvin: "Is it possible to speed up ci without
 # affecting safety"). On one runner the two variants' Kotlin, release lint and R8 shared 4 cores and took about 13
 # minutes. They are the same signed builds with the same checks (release lint included) as before. The version is
 # worked out once, before either starts, and nothing is published (GitHub release, blog post, Play) until both have
@@ -33,6 +34,7 @@ concurrency:
 
 permissions:
   contents: write
+  pull-requests: write # blog post opens a PR when the ruleset blocks a direct push to main
 
 jobs:
   version:
@@ -79,6 +81,11 @@ jobs:
             variant: playRelease
             task: :app:bundlePlayRelease
             output: app/build/outputs/bundle/playRelease/app-play-release.aab
+          # Fire TV (docs/decisions/tv.md#fire-tv): uploaded to the Amazon Appstore by hand from the artifact.
+          - name: Amazon APK
+            variant: amazonRelease
+            task: :app:assembleAmazonRelease
+            output: app/build/outputs/apk/amazon/release/app-amazon-release.apk
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-android
@@ -122,7 +129,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: build-*
           path: app/build/outputs
@@ -145,17 +152,22 @@ jobs:
             --latest
           echo "::notice::Released $TAG: https://github.com/${{ github.repository }}/releases/tag/$TAG"
       - name: Blog post for the release
-        # The website's "What's new" post for this release (docs/decisions/website.md), from the notes just published,
-        # committed straight to main so the site has it the same day, then merged back into staging. Pushed with
-        # GITHUB_TOKEN, so it starts no workflow (no second release); Vercel deploys it. Only for releases from main.
+        # The website's "What's new" post for this release (docs/decisions/website.md), from the notes just published.
+        # main and staging require "CI passed" (ruleset), so GITHUB_TOKEN can't push straight to them. Prefer an admin
+        # PROMOTE_TOKEN for a direct push (no second Release); otherwise open a PR, auto-merge when CI is green, then
+        # bring main back into staging the same way. Only for releases from main.
         if: ${{ !inputs.bundle_only && github.ref == 'refs/heads/main' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Admin PAT bypasses the ruleset; GITHUB_TOKEN falls back to a PR.
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
+          HAS_PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN != '' }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
+          set -euo pipefail
           gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
           git fetch origin main
-          git checkout -B release-post origin/main
+          BRANCH="docs/whats-new-${TAG#v}"
+          git checkout -B "$BRANCH" origin/main
           node devices/release-post.mjs "$TAG" "$(TZ=America/Vancouver date +%F)" "$RUNNER_TEMP/notes.md"
           node devices/build-site.mjs
           git add devices/site devices/public
@@ -163,9 +175,46 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "docs: what's new in Tuned ${TAG#v}"
-          git push origin HEAD:main
-          gh api "repos/${{ github.repository }}/merges" -f base=staging -f head=main -f commit_message="Bring main back into staging" \
-            || echo "::warning::Could not merge main back into staging; merge it by hand so the post isn't lost at the next promotion."
+          land_on_main() {
+            if [ "$HAS_PROMOTE_TOKEN" = true ] && git push origin "HEAD:main"; then
+              echo "Pushed the post to main with PROMOTE_TOKEN."
+              return 0
+            fi
+            git push -u origin "HEAD:$BRANCH"
+            PR=$(gh pr list --base main --head "$BRANCH" --json number -q '.[0].number // empty')
+            if [ -z "$PR" ]; then
+              PR=$(gh pr create --base main --head "$BRANCH" \
+                --title "docs: what's new in Tuned ${TAG#v}" \
+                --body "Release $TAG's What's new post (written by Release). Auto-merges when CI passed is green.")
+              PR=$(echo "$PR" | grep -oE '[0-9]+$')
+            fi
+            gh pr merge "$PR" --auto --squash || gh pr merge "$PR" --squash || true
+            for _ in $(seq 1 60); do
+              state=$(gh pr view "$PR" --json state -q .state)
+              [ "$state" = MERGED ] && { echo "Merged PR #$PR into main."; return 0; }
+              sleep 15
+            done
+            echo "::error::Timed out waiting for PR #$PR (the What's new post) to merge into main."
+            return 1
+          }
+          land_on_main
+          if ! gh api "repos/${{ github.repository }}/merges" -f base=staging -f head=main \
+            -f commit_message="Bring main back into staging"; then
+            git fetch origin staging main
+            git checkout -B "sync/main-into-staging-$TAG" origin/staging
+            git merge --no-edit origin/main
+            git push -u origin "HEAD:sync/main-into-staging-$TAG"
+            SPR=$(gh pr create --base staging --head "sync/main-into-staging-$TAG" \
+              --title "chore: bring main back into staging after $TAG" \
+              --body "Keeps the What's new post on staging after Release." || true)
+            SPR_NUM=$(echo "$SPR" | grep -oE '[0-9]+$' || true)
+            if [ -n "$SPR_NUM" ]; then
+              gh pr merge "$SPR_NUM" --auto --squash || gh pr merge "$SPR_NUM" --squash || \
+                echo "::warning::Opened PR #$SPR_NUM to bring main into staging; merge it when CI is green."
+            else
+              echo "::warning::Could not merge main back into staging; merge it by hand so the post isn't lost at the next promotion."
+            fi
+          fi
           echo "::notice::Blog post: https://www.tunedplayer.com/blog/whats-new/tuned-$(echo "${TAG#v}" | tr . -)/"
       - uses: actions/upload-artifact@v7
         # The R8 mappings of both builds, also kept when no GitHub release is made (bundle_only).
@@ -174,11 +223,18 @@ jobs:
           path: |
             app/build/outputs/mapping/githubRelease/mapping.txt
             app/build/outputs/mapping/playRelease/mapping.txt
+            app/build/outputs/mapping/amazonRelease/mapping.txt
           retention-days: 90
       - uses: actions/upload-artifact@v7
         with:
           name: tuned-release-aab
           path: app/build/outputs/bundle/playRelease/app-play-release.aab
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        # The Fire TV build for the Amazon Appstore's Developer Console, which has no upload API worth a secret yet.
+        with:
+          name: tuned-amazon-apk
+          path: app/build/outputs/apk/amazon/release/app-amazon-release.apk
           retention-days: 30
       - name: Upload to Play (internal)
         if: env.HAS_PLAY == 'true'

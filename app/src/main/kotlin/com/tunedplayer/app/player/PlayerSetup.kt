@@ -11,6 +11,8 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.BufferMode
+import kotlin.math.min
 
 /**
  * The parts of the player that come straight from Settings: buffering, track choices and sound. Kept out of
@@ -23,11 +25,19 @@ internal object PlayerSetup {
         DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
     )
 
-    fun loadControl(settings: AppSettings): LoadControl {
+    /**
+     * [live] keeps the person's buffer start as chosen. Films and episodes (especially Continue watching) already wait
+     * on a mid-file seek, so they start once Fast start's amount is buffered and then fill up to the usual min/max.
+     */
+    fun loadControl(
+        settings: AppSettings,
+        live: Boolean = true,
+    ): LoadControl {
         val buffer = settings.buffer
+        val startMs = if (live) buffer.startMs else min(buffer.startMs, BufferMode.FAST_START.startMs)
         return DefaultLoadControl
             .Builder()
-            .setBufferDurationsMs(buffer.minMs, buffer.maxMs, buffer.startMs, buffer.startMs * 2)
+            .setBufferDurationsMs(buffer.minMs, buffer.maxMs, startMs, startMs * 2)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
     }

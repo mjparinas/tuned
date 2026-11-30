@@ -14,11 +14,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.yield
 
 /**
- * The ratings Top rated sorts on (Melvin, 2026-11-21: "sorting by rating ... doesn't really seem to be doing anything").
- * The star on a poster is TMDB's, looked up as the poster scrolls into view, while the sort read only the provider's
- * rating, which most providers leave empty. So while Movies or Shows is sorted by rating, the titles TMDB hasn't been
+ * The ratings Top rated sorts on (Melvin, 2026-11-21: "sorting by rating ... doesn't really seem to be doing anything";
+ * 2026-11-23: TMDB only, never the provider's). While Movies or Shows is sorted by rating, the titles TMDB hasn't been
  * asked about yet are looked up in the background, a few at a time, and the list re-sorts as their ratings land
  * ([TitleRatingsSql]). Each answer is kept on the device ([MetadataRepository]), so this happens once per title; it
  * asks TMDB only, never the provider, so it never takes the stream connection. [progress] says how far it has got.
@@ -30,7 +30,9 @@ class TitleRatings(
 ) {
     /**
      * How far a lookup has got: [done] of [total] titles, for Shows when [tv]. [startedAt] is when this fill began, so
-     * the screen can estimate how much longer it will take.
+     * the screen can estimate how much longer it will take. [total] is 0 while the device is still counting titles
+     * (applying cached ratings and listing what TMDB hasn't been asked about), so the screen can show feedback at once
+     * on a big library before the first ask.
      */
     data class Progress(
         val tv: Boolean,
@@ -48,13 +50,19 @@ class TitleRatings(
 
     /** Puts what the device knows in place, then asks TMDB about the titles it hasn't yet. Shows when [tv]. */
     suspend fun fill(tv: Boolean) = lock.withLock {
+        val startedAt = System.currentTimeMillis()
+        // Feedback at once: applying cached ratings and listing unasked titles can take minutes on a huge library
+        // (Melvin, 2026-11-29: Top rated on a TV showed nothing while that ran).
+        running.value = Progress(tv, done = 0, total = 0, startedAt)
+        // Let collectors (and the screen) see the preparing state before a fast count overwrites it.
+        yield()
         try {
             TitleRatingsSql.applyAll(db)
             if (!metadata.hasKey()) return@withLock
             val names = unasked(tv)
             if (names.isEmpty()) return@withLock
             AppLog.i(TAG) { "Looking up ${names.size} ratings for Top rated" }
-            lookUp(names, tv)
+            lookUp(names, tv, startedAt)
         } finally {
             running.value = null
         }
@@ -63,11 +71,11 @@ class TitleRatings(
     private suspend fun lookUp(
         names: List<String>,
         tv: Boolean,
+        startedAt: Long,
     ) {
         var done = 0
         var failedInARow = 0
         var rateLimitedInARow = 0
-        val startedAt = System.currentTimeMillis()
         var applied = startedAt
         running.value = Progress(tv, 0, names.size, startedAt)
         var index = 0

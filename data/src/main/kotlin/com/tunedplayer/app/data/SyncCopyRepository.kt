@@ -7,6 +7,7 @@ import com.tunedplayer.app.data.db.ListEntity
 import com.tunedplayer.app.data.db.ListItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.db.WatchLaterEntity
+import com.tunedplayer.app.diagnostics.attempt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -51,6 +52,11 @@ class SyncCopyRepository(
         val switchTo: Credentials? = null,
         /** The playlist in use got a new password or guide link elsewhere, or a refresh was asked for: download it again. */
         val refresh: Boolean = false,
+        /**
+         * After apply, this device has a network playlist it can open (even when [signedIn] is false because the same
+         * login was already in use — a reinstall restore still needs the first download).
+         */
+        val hasNetworkPlaylist: Boolean = false,
     )
 
     @Serializable
@@ -279,6 +285,8 @@ class SyncCopyRepository(
         } else {
             applyLegacyLibrary(contents)
         }
+        // A device that hasn't updated still sends Watch later; it is part of Favourites now.
+        attempt("SyncCopy", "Watch later into Favourites failed") { WatchLaterFold.fold(db) }
         ChannelEditor(db).replaceAll(contents.channelEdits.map { ChannelEditEntity(it.itemId, it.name, it.logo, "", null) })
         val guideChanged = contents.guideFixes?.let { applyGuideFixes(it) } ?: false
         contents.intros?.let { intros.replaceAll(it) }
@@ -295,48 +303,29 @@ class SyncCopyRepository(
     /**
      * The copy's playlists in place of the saved ones, so a playlist removed or changed on the website or another
      * device goes or changes here too. Playlists from a file stay, since they never leave the device. The one in use is
-     * kept up to date: a new password is saved, and one removed elsewhere switches to the next.
+     * kept up to date: a new password is saved, and one removed elsewhere switches to the next. An empty list in the
+     * copy keeps this device's network playlists ([PlaylistSync]).
      */
     private fun applyPlaylists(incoming: List<Credentials>): Applied {
-        val files = credentials.saved().filter { it.kind == Credentials.Kind.File }
-        credentials.replaceSaved(incoming + files)
+        val saved = credentials.saved()
         val inUse = credentials.load()
-        val first = incoming.firstOrNull()
-        return when {
-            inUse == null && first != null -> {
-                credentials.save(first)
-                Applied(signedIn = true, guideChanged = false)
-            }
-
-            inUse == null || inUse.kind == Credentials.Kind.File -> {
-                Applied(signedIn = false, guideChanged = false)
-            }
-
-            else -> {
-                val match = incoming.firstOrNull { it.samePlaylist(inUse) }
-                when {
-                    match == null -> {
-                        // Removed elsewhere: the next one takes over. With nothing else saved, this device keeps it.
-                        val next = (incoming + files).firstOrNull()
-                        if (next == null) credentials.remember(inUse)
-                        Applied(signedIn = false, guideChanged = false, switchTo = next)
-                    }
-
-                    match != inUse -> {
-                        credentials.save(match)
-                        val reload =
-                            match.password != inUse.password ||
-                                match.guideUrl != inUse.guideUrl ||
-                                match.extraGuides != inUse.extraGuides
-                        Applied(signedIn = false, guideChanged = false, refresh = reload)
-                    }
-
-                    else -> {
-                        Applied(signedIn = false, guideChanged = false)
-                    }
-                }
-            }
-        }
+        val plan = PlaylistSync.plan(incoming, inUse, saved)
+        val files = saved.filter { it.kind == Credentials.Kind.File }
+        credentials.replaceSaved(plan.network + files)
+        plan.saveInUse?.let(credentials::save)
+        if (plan.rememberInUse && inUse != null) credentials.remember(inUse)
+        val active = credentials.load()
+        val hasNetwork =
+            plan.hasNetworkPlaylist ||
+                (active != null && active.kind != Credentials.Kind.File) ||
+                credentials.saved().any { it.kind != Credentials.Kind.File }
+        return Applied(
+            signedIn = plan.signedIn,
+            guideChanged = false,
+            switchTo = plan.switchTo,
+            refresh = plan.refresh,
+            hasNetworkPlaylist = hasNetwork,
+        )
     }
 
     /** "Refresh on my devices" on the website sets a newer time in the copy's settings than this device last saw. */

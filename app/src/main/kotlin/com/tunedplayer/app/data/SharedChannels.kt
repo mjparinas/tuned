@@ -19,10 +19,12 @@ import java.util.zip.GZIPOutputStream
  * app keeps it there, whatever the `web_player` flag, so a new or reset device can fill Live TV from it when the
  * provider download fails. Only while signed in to an account; only the list goes to Tuned, never a stream.
  *
- * Runs with the backup ([com.tunedplayer.app.work.CloudSyncWorker]): sent when the channel list changed, and every
- * [ChannelShare.REFRESH_MS] anyway so the website's guide stays ahead. The guide is read a few hundred channels at a
- * time and written straight into the gzipped copy, so a big playlist is never held whole. MAC portals aren't shared:
- * their links only work with a session a web page or VLC can't open.
+ * Runs with the backup ([com.tunedplayer.app.work.CloudSyncWorker]) and after every successful playlist refresh
+ * ([com.tunedplayer.app.work.SyncWorker]): sent when the channel list changed, and every [ChannelShare.REFRESH_MS]
+ * anyway so the website's guide stays ahead. A client that had channels but never shared yet uploads on the next
+ * refresh. The guide is read a few hundred channels at a time and written straight into the gzipped copy, so a big
+ * playlist is never held whole. MAC portals aren't shared: their links only work with a session a web page or VLC
+ * can't open.
  */
 class SharedChannels(
     context: Context,
@@ -38,7 +40,8 @@ class SharedChannels(
     suspend fun run(now: Long = System.currentTimeMillis()) = lock.withLock {
         if (!account.signedIn.value) return@withLock
         val c = login() ?: return@withLock
-        if (c.kind == Credentials.Kind.Stalker || c.kind.isMediaServer) return@withLock
+        // Portals and media servers need a live session; a local file's links aren't usable on another device.
+        if (c.kind == Credentials.Kind.Stalker || c.kind == Credentials.Kind.File || c.kind.isMediaServer) return@withLock
         withContext(Dispatchers.IO) {
             val id = ChannelShare.playlistId(c.server, c.username, c.playlistUrl)
             val channels =
@@ -63,18 +66,22 @@ class SharedChannels(
             ) {
                 return@withContext
             }
+            // Already too big last time for this fingerprint: don't spam the log and the server every refresh.
+            if (prefs.getString(KEY_TOO_BIG, null) == fingerprint) return@withContext
             // A day of guide; too big (a huge playlist), half a day, then the channels alone, which still open in VLC.
             var gzipped = write(id, channels, now, ChannelShare.GUIDE_AFTER_MS)
             if (gzipped.size > ChannelShare.MAX_GZIPPED_BYTES) gzipped = write(id, channels, now, ChannelShare.GUIDE_SHORT_MS)
             if (gzipped.size > ChannelShare.MAX_GZIPPED_BYTES) gzipped = write(id, channels, now, null)
             if (gzipped.size > ChannelShare.MAX_GZIPPED_BYTES) {
                 AppLog.w(TAG, "The channel list is too big to share with the website (${channels.size} channels)")
+                prefs.edit { putString(KEY_TOO_BIG, fingerprint) }
                 return@withContext
             }
             account.shareChannels(gzipped)
             prefs.edit {
                 putString(KEY_FINGERPRINT, fingerprint)
                 putLong(KEY_AT, now)
+                remove(KEY_TOO_BIG)
             }
             AppLog.i(TAG) { "Shared ${channels.size} channels with the website (${gzipped.size / BYTES_PER_KB} KB)" }
         }
@@ -119,6 +126,7 @@ class SharedChannels(
         const val TAG = "SharedChannels"
         const val KEY_FINGERPRINT = "shared_channels_fingerprint"
         const val KEY_AT = "shared_channels_at"
+        const val KEY_TOO_BIG = "shared_channels_too_big"
 
         // Under SQLite's 999 bound parameters, with room for the two times.
         const val GUIDE_CHUNK = 500

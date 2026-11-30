@@ -45,6 +45,8 @@
     <string name="player_next">Dopo: %1$s</string>
     <string name="player_not_allowed">È bloccato in questo profilo. Apri Tuned per sbloccarlo.</string>
     <string name="player_error">Impossibile riprodurre questo stream (%1$s)</string>
+    <string name="player_loading">Caricamento…</string>
+    <string name="player_resuming">Ripresa da %1$s…</string>
     <string name="sync_channel">Aggiornamento dei canali</string>
     <string name="sync_running">Aggiornamento di canali e guida</string>
     <string name="sync_size_of">%1$s di %2$s</string>
@@ -234,6 +236,12 @@
     <string name="settings_header_troubleshooting">Risoluzione dei problemi</string>
     <string name="settings_logs_summary">Rapporti sugli arresti anomali e il log recente, da leggere, copiare o condividere. Senza dati di accesso.</string>
     <string name="logs_title">Log</string>
+    <string name="settings_speed_trace">Registra una traccia di velocità</string>
+    <string name="settings_speed_trace_summary">Riavvia Tuned e misura l’avvio e i 20 secondi successivi, per trovare i punti lenti su questo dispositivo. I tempi finiscono nei Log.</string>
+    <string name="settings_speed_trace_restarting">Riavvio di Tuned per registrare…</string>
+    <string name="settings_speed_trace_recording">Registrazione, mancano %1$d s. Usa Tuned come al solito.</string>
+    <string name="settings_speed_trace_done">Fatto. I tempi sono nei Log.</string>
+    <string name="settings_speed_trace_done_home">Fatto: la Home era sullo schermo %1$s s dopo l’avvio di Tuned. I tempi sono nei Log.</string>
     <string name="logs_copy">Copia log</string>
     <string name="logs_copied">Log copiato</string>
     <string name="logs_share">Condividi log</string>
@@ -247,18 +255,13 @@
         <item quantity="other">%d rapporti di arresti e blocchi</item>
     </plurals>
     <string name="report_title">Segnala un problema</string>
-    <string name="report_summary">Invia la versione, questo dispositivo, l\'ultimo arresto o blocco e il log recente, senza dati di accesso, a Tuned o dove lo condividi.</string>
-    <string name="report_copied">Qui non c\'è niente per condividerlo, quindi il rapporto è stato copiato. Incollalo in un\'email o in un messaggio.</string>
-    <string name="report_failed">Impossibile condividere o copiare il rapporto. Log, qui sotto, ha gli stessi dettagli.</string>
-    <string name="report_subject">Rapporto di problema di Tuned %1$s</string>
-    <string name="report_dialog_text">Racconta cosa è successo. Versione, questo dispositivo, l\'ultimo arresto o blocco e il log recente vengono inclusi, senza dati di accesso.</string>
+    <string name="report_summary">Invia a Tuned cosa è successo, il registro recente, l\'ultimo arresto o blocco e i dettagli di questo dispositivo, come modello e versione di Android. Le credenziali sono escluse.</string>
+    <string name="report_dialog_text">Descrivi cosa è successo. Il registro recente, l\'ultimo arresto o blocco e i dettagli di questo dispositivo, come modello e versione di Android, vengono inviati insieme, senza le credenziali.</string>
     <string name="report_what">Cosa è successo?</string>
     <string name="report_contact">Email per una risposta (facoltativa)</string>
     <string name="report_send">Invia a Tuned</string>
     <string name="report_sending">Invio…</string>
-    <string name="report_share_instead">Condividi invece</string>
     <string name="report_sent">Inviato a Tuned. Grazie per la segnalazione.</string>
-    <string name="report_send_failed">Impossibile inviarlo. Controlla la connessione e riprova, oppure condividilo.</string>
     <string name="logs_report_summary">Invia questo registro e i dettagli di questo dispositivo, come modello e versione di Android, a Tuned. Niente da digitare e i dati di accesso sono esclusi.</string>
     <string name="logs_report_sending">Invio del registro e dei dettagli del dispositivo…</string>
     <string name="logs_report_failed">Invio non riuscito. Controlla la connessione, poi riprova.</string>
@@ -378,6 +381,10 @@
     <string name="premium_store_unreachable">Impossibile raggiungere Google Play. Riprova tra poco.</string>
     <string name="premium_loading">Richiesta dei prezzi a Google Play…</string>
     <string name="premium_fine_print">Il piano annuale si rinnova finché non lo annulli su Google Play. Un acquisto copre fino a 3 dispositivi del tuo account Google, come un telefono, una TV e un altro.</string>
+    <string name="premium_account_only">Premium su questa TV arriva con il tuo account Tuned. Hai già Premium? Accedi qui sotto e si attiva qui.</string>
+    <string name="premium_account_check">Controlla di nuovo</string>
+    <string name="premium_account_none">Il tuo account Tuned non ha ancora Premium.</string>
+    <string name="premium_account_unreachable">Impossibile raggiungere il tuo account Tuned. Riprova tra un momento.</string>
     <string name="premium_summary_on">Attivo</string>
     <string name="premium_summary_off">Piano gratuito. Scopri cosa aggiunge Premium</string>
     <string name="premium_locked">Premium</string>
@@ -431,6 +438,7 @@
     <string name="sort_added">Aggiunti di recente</string>
     <string name="sort_year">Più recenti</string>
     <string name="sort_rating">Più votati</string>
+    <string name="sort_rating_preparing">Preparazione valutazioni…</string>
     <string name="sort_rating_progress">Recupero valutazioni: %1$s di %2$s</string>
     <string name="sort_title">Dalla A alla Z</string>
     <string name="live_filters">Filtri</string>
