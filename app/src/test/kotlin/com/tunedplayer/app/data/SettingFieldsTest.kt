@@ -203,6 +203,7 @@ private val KNOWN_KEYS =
         "start_on_last_channel",
         "check_updates",
         "usage_stats",
+        "auto_report",
         "cc_enabled",
         "cc_language",
         "cc_scale",

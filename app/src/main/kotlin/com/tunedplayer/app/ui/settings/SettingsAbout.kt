@@ -65,6 +65,11 @@ internal fun AboutPage(
     UserAgentRow(settings.userAgent) { ua -> vm.update { it.copy(userAgent = ua) } }
     SectionHeader(stringResource(R.string.settings_header_privacy))
     UsageStatsRow(settings) { choice -> vm.update { it.copy(usageStats = choice) } }
+    SwitchRow(
+        stringResource(R.string.settings_auto_report),
+        settings.autoReport,
+        stringResource(R.string.settings_auto_report_summary),
+    ) { on -> vm.update { it.copy(autoReport = on) } }
     SectionHeader(stringResource(R.string.settings_header_troubleshooting))
     // A TV has no keyboard to say what happened (Melvin, 2026-11-21: "on android tv, remove report a problem because
     // people can't type"); there, Logs' Report button sends everything with one press.

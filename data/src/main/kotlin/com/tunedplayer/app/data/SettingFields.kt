@@ -198,6 +198,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("check_updates", { checkUpdates }) { copy(checkUpdates = it) },
         // Whether this device sends usage stats is asked of each device (its region decides the default), so it stays on it.
         choice("usage_stats", { usageStats }) { copy(usageStats = it) }.notBackedUp(),
+        // Automatic crash and error digests stay on the device (docs/decisions/diagnostics.md); not in the account backup.
+        bool("auto_report", { autoReport }) { copy(autoReport = it) }.notBackedUp(),
         // Profiles: mirrored from the database, which sync doesn't carry
         bool("ask_profile_at_start", { askProfileAtStart }) { copy(askProfileAtStart = it) },
         long("profile_id", { profileId }) { copy(profileId = it) }.notBackedUp(),
