@@ -194,30 +194,7 @@ class PlayerScreenshots {
             captionButtons(activity, timingUsable = !casting && captionsOn, showAudio = showAudio && !casting),
         )
         val density = activity.resources.displayMetrics.density
-        val titles =
-            LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(titleText(activity).apply { text = "The Lighthouse Keeper" })
-                addView(subtitleText(activity).apply { text = "Harbour Town · S2 E4" })
-                if (glance != null) {
-                    val pills = InfoPills(activity, { null }, { false }).apply { show(glance) }
-                    addView(pills.view, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = (6 * density).toInt() })
-                }
-            }
-        val overlay =
-            LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setBackgroundResource(R.drawable.player_top_scrim)
-                val pad = (24 * density).toInt()
-                setPadding(pad / 2, pad / 2, pad, pad * 2)
-                gravity = Gravity.CENTER_VERTICAL
-                addView(backButton(activity) {})
-                addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
-                // The top row's own buttons (PlayerTools), with no three-dot menu: fit greyed out while the TV plays.
-                addView(toolButton(activity, R.drawable.ic_player_fit, R.string.player_fit).apply { usable(!casting) })
-                addView(toolButton(activity, R.drawable.ic_player_lock, R.string.player_lock))
-                addView(playerClock(activity))
-            }
+        val overlay = topBar(activity, density, glance, casting)
         // Notes over the video are for the phone's own player; while casting they go on the casting screen.
         val status = StatusNote(activity).apply { if (!casting) note?.let { show(it, busy) } }
         val root =
@@ -243,6 +220,38 @@ class PlayerScreenshots {
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("$name.png")
         exo.release()
+    }
+
+    /** Title, episode line, optional pills, and the top-row fit/lock/clock buttons. */
+    private fun topBar(
+        activity: ComponentActivity,
+        density: Float,
+        glance: StreamInfo.Pills?,
+        casting: Boolean,
+    ): LinearLayout {
+        val titles =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(titleText(activity).apply { text = "The Lighthouse Keeper" })
+                addView(subtitleText(activity).apply { text = "Harbour Town · S2 E4" })
+                if (glance != null) {
+                    val pills = InfoPills(activity, { null }, { false }).apply { show(glance) }
+                    addView(pills.view, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = (6 * density).toInt() })
+                }
+            }
+        return LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundResource(R.drawable.player_top_scrim)
+            val pad = (24 * density).toInt()
+            setPadding(pad / 2, pad / 2, pad, pad * 2)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(backButton(activity) {})
+            addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
+            // The top row's own buttons (PlayerTools), with no three-dot menu: fit greyed out while the TV plays.
+            addView(toolButton(activity, R.drawable.ic_player_fit, R.string.player_fit).apply { usable(!casting) })
+            addView(toolButton(activity, R.drawable.ic_player_lock, R.string.player_lock))
+            addView(playerClock(activity))
+        }
     }
 
     /**
