@@ -11,6 +11,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import com.tunedplayer.app.core.MediaServer
 import com.tunedplayer.app.core.Stalker
+import com.tunedplayer.app.core.XtreamCompactUrl
 import okhttp3.OkHttpClient
 
 /**
@@ -56,6 +57,10 @@ object PlayerSources {
                     }
 
                     MediaServer.isLink(url) -> {
+                        spec.withUri(portal(url).toUri())
+                    }
+
+                    url.startsWith(XtreamCompactUrl.PREFIX) -> {
                         spec.withUri(portal(url).toUri())
                     }
 

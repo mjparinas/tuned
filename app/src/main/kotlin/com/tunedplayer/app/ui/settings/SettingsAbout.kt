@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
@@ -75,6 +76,47 @@ internal fun AboutPage(
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SpeedTraceRow()
+    ReclaimStorageRows(vm)
+}
+
+@Composable
+private fun ReclaimStorageRows(vm: SettingsViewModel) {
+    val artworkBusy by vm.clearArtworkBusy.collectAsStateWithLifecycle()
+    val artworkDone by vm.clearArtworkDone.collectAsStateWithLifecycle()
+    SettingRow(
+        stringResource(R.string.settings_clear_artwork),
+        when {
+            artworkBusy -> stringResource(R.string.settings_reclaim_db_busy)
+            artworkDone -> stringResource(R.string.settings_clear_artwork_done)
+            else -> stringResource(R.string.settings_clear_artwork_summary)
+        },
+        onClick = vm::clearArtworkCache,
+        trailing = if (artworkBusy) ({ RowSpinner() }) else null,
+    )
+    val tmdbBusy by vm.clearTmdbBusy.collectAsStateWithLifecycle()
+    val tmdbDone by vm.clearTmdbDone.collectAsStateWithLifecycle()
+    SettingRow(
+        stringResource(R.string.settings_clear_tmdb),
+        when {
+            tmdbBusy -> stringResource(R.string.settings_reclaim_db_busy)
+            tmdbDone -> stringResource(R.string.settings_clear_tmdb_done)
+            else -> stringResource(R.string.settings_clear_tmdb_summary)
+        },
+        onClick = vm::clearTmdbDetails,
+        trailing = if (tmdbBusy) ({ RowSpinner() }) else null,
+    )
+    val vacuumBusy by vm.vacuumBusy.collectAsStateWithLifecycle()
+    val vacuumDone by vm.vacuumDone.collectAsStateWithLifecycle()
+    SettingRow(
+        stringResource(R.string.settings_reclaim_db),
+        when {
+            vacuumBusy -> stringResource(R.string.settings_reclaim_db_busy)
+            vacuumDone -> stringResource(R.string.settings_reclaim_db_done)
+            else -> stringResource(R.string.settings_reclaim_db_summary)
+        },
+        onClick = vm::reclaimDatabase,
+        trailing = if (vacuumBusy) ({ RowSpinner() }) else null,
+    )
 }
 
 /**

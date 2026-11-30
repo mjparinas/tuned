@@ -86,6 +86,12 @@ class TunedApp :
             container.quietStart.await()
             settleNewRegions(container.db, container.settings)
         }
+        // One-time collapse of a fat M3U cache into stand-ins + deferred episodes (docs/decisions/speed.md).
+        container.appScope.launchSafely("EpisodeCollapse") {
+            container.quietStart.await()
+            com.tunedplayer.app.data.EpisodeCollapseJob
+                .runIfNeeded(this@TunedApp, container.db, container.settings)
+        }
         // Re-plan background refreshes whenever their settings change (not on every launch).
         container.appScope.launch {
             container.settings.settings

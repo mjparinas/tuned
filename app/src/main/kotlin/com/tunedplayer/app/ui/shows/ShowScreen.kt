@@ -90,6 +90,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -103,17 +104,39 @@ class ShowViewModel(
     private val key = MutableStateFlow<String?>(null)
 
     private val freshIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val loadingEpisodesFlow = MutableStateFlow(false)
 
     /** Episodes that arrived since the show was last opened, worked out once as it opens; then they all count as seen. */
     val fresh: StateFlow<Set<Long>> = freshIds
 
+    /** True while a stand-in's episodes are being fetched or moved in from deferred storage. */
+    val loadingEpisodes: StateFlow<Boolean> = loadingEpisodesFlow.asStateFlow()
+
     fun load(showKey: String) {
         if (key.value == showKey) return
         key.value = showKey
-        // A show read from the Xtream API fetches its episodes the first time it opens (core/XtreamApi).
-        viewModelScope.launchSafely("Show") { getApplication<Application>().container.sync.loadShow(showKey) }
+        loadingEpisodesFlow.value = true
+        // A stand-in (Xtream API, portal, media server, or collapsed M3U) expands the first time the show opens.
+        viewModelScope.launchSafely("Show", onError = { loadingEpisodesFlow.value = false }) {
+            try {
+                getApplication<Application>().container.sync.loadShow(showKey)
+            } finally {
+                loadingEpisodesFlow.value = false
+            }
+        }
         viewModelScope.launchSafely("Show") {
-            val list = db.items().episodes(showKey).first { it.isNotEmpty() }
+            val list =
+                db.items().episodes(showKey).first { rows ->
+                    rows.isNotEmpty() &&
+                        rows.none {
+                            it.url.startsWith("m3u-show:") ||
+                                it.url.startsWith("xtream-series:") ||
+                                it.url.startsWith("stalker-show:") ||
+                                it.url.startsWith("plex-show:") ||
+                                it.url.startsWith("jellyfin-show:") ||
+                                it.url.startsWith("emby-show:")
+                        }
+                }
             val seen = db.seenEpisodes().seen(showKey).toSet()
             // A show opened for the first time has nothing new: everything is simply there.
             freshIds.value = if (seen.isEmpty()) emptySet() else list.map { it.id }.filterNot { it in seen }.toSet()
@@ -174,6 +197,7 @@ fun ShowScreen(
     val episodes by vm.episodes.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val fresh by vm.fresh.collectAsStateWithLifecycle()
+    val loadingEpisodes by vm.loadingEpisodes.collectAsStateWithLifecycle()
     val episodeInfo by vm.episodeInfo.collectAsStateWithLifecycle()
     val seasons = episodes.map { it.season ?: 1 }.distinct().sorted()
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -209,24 +233,39 @@ fun ShowScreen(
         )
     } else {
         Scaffold(topBar = { BackTopBar(Titles.display(title), onBack) }) { padding ->
-            PhoneShowDetails(
-                seasons = seasons,
-                selected = selected,
-                onSelectSeason = { selected = it },
-                episodes = episodes,
-                season = season,
-                seasonEpisodes = seasonEpisodes,
-                progress = progress,
-                fresh = fresh,
-                metadata = metadata,
-                hasKey = hasKey,
-                showKey = showKey,
-                onPlay = onPlay,
-                onOpenPerson = onOpenPerson,
-                onToggleWatched = { ids, done -> library.setWatched(ids, done) },
-                start = start,
-                modifier = Modifier.padding(padding),
-            )
+            if (loadingEpisodes && seasons.size <= 1 && episodes.size <= 1) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(padding)
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                    Spacer(Modifier.height(16.dp))
+                    Text(stringResource(R.string.show_loading_episodes))
+                }
+            } else {
+                PhoneShowDetails(
+                    seasons = seasons,
+                    selected = selected,
+                    onSelectSeason = { selected = it },
+                    episodes = episodes,
+                    season = season,
+                    seasonEpisodes = seasonEpisodes,
+                    progress = progress,
+                    fresh = fresh,
+                    metadata = metadata,
+                    hasKey = hasKey,
+                    showKey = showKey,
+                    onPlay = onPlay,
+                    onOpenPerson = onOpenPerson,
+                    onToggleWatched = { ids, done -> library.setWatched(ids, done) },
+                    start = start,
+                    modifier = Modifier.padding(padding),
+                )
+            }
         }
     }
 }

@@ -135,10 +135,118 @@ class SettingsViewModel(
         if (!on) viewModelScope.launchSafely("Settings") { withContext(Dispatchers.IO) { container.playlistCopies.clear() } }
     }
 
+    /** Lazy episodes off → refresh so the next import writes every episode into items. */
+    fun setLoadEpisodesOnOpen(on: Boolean) {
+        update { it.copy(loadEpisodesOnOpen = on) }
+        if (!on) refreshNow()
+    }
+
+    /**
+     * Skip hidden countries at import. Turning it on (or changing countries while it is on) needs a refresh to drop
+     * or restore rows; turning it off refreshes so hidden countries come back.
+     */
+    fun setSkipHiddenAtImport(on: Boolean) {
+        update { it.copy(skipHiddenAtImport = on) }
+        refreshNow()
+    }
+
+    val deferredEpisodeCount =
+        container.db
+            .deferred()
+            .countFlow()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), 0)
+
+    private val loadAllBusy = MutableStateFlow(false)
+    private val loadAllDone = MutableStateFlow(false)
+    val loadAllEpisodesBusy: StateFlow<Boolean> = loadAllBusy.asStateFlow()
+    val loadAllEpisodesDone: StateFlow<Boolean> = loadAllDone.asStateFlow()
+
+    fun loadAllEpisodes() {
+        if (loadAllBusy.value) return
+        viewModelScope.launchSafely("Settings", onError = { loadAllBusy.value = false }) {
+            loadAllBusy.value = true
+            loadAllDone.value = false
+            try {
+                withContext(Dispatchers.IO) { container.sync.loadAllDeferredEpisodes() }
+                loadAllDone.value = true
+            } finally {
+                loadAllBusy.value = false
+            }
+        }
+    }
+
     fun clearHistory() {
         viewModelScope.launchSafely("Settings") {
             container.db.library().clearHistory()
             historyClearedFlow.value = true
+        }
+    }
+
+    private val clearArtworkBusyFlow = MutableStateFlow(false)
+    private val clearArtworkDoneFlow = MutableStateFlow(false)
+    val clearArtworkBusy: StateFlow<Boolean> = clearArtworkBusyFlow.asStateFlow()
+    val clearArtworkDone: StateFlow<Boolean> = clearArtworkDoneFlow.asStateFlow()
+
+    fun clearArtworkCache() {
+        if (clearArtworkBusyFlow.value) return
+        viewModelScope.launchSafely("Settings", onError = { clearArtworkBusyFlow.value = false }) {
+            clearArtworkBusyFlow.value = true
+            clearArtworkDoneFlow.value = false
+            try {
+                withContext(Dispatchers.IO) {
+                    val images = coil3.SingletonImageLoader.get(getApplication())
+                    images.memoryCache?.clear()
+                    images.diskCache?.clear()
+                }
+                clearArtworkDoneFlow.value = true
+            } finally {
+                clearArtworkBusyFlow.value = false
+            }
+        }
+    }
+
+    private val clearTmdbBusyFlow = MutableStateFlow(false)
+    private val clearTmdbDoneFlow = MutableStateFlow(false)
+    val clearTmdbBusy: StateFlow<Boolean> = clearTmdbBusyFlow.asStateFlow()
+    val clearTmdbDone: StateFlow<Boolean> = clearTmdbDoneFlow.asStateFlow()
+
+    fun clearTmdbDetails() {
+        if (clearTmdbBusyFlow.value) return
+        viewModelScope.launchSafely("Settings", onError = { clearTmdbBusyFlow.value = false }) {
+            clearTmdbBusyFlow.value = true
+            clearTmdbDoneFlow.value = false
+            try {
+                withContext(Dispatchers.IO) {
+                    container.db.metadata().deleteAll()
+                    container.db.metadata().deleteSeasons()
+                }
+                clearTmdbDoneFlow.value = true
+            } finally {
+                clearTmdbBusyFlow.value = false
+            }
+        }
+    }
+
+    private val vacuumBusyFlow = MutableStateFlow(false)
+    private val vacuumDoneFlow = MutableStateFlow(false)
+    val vacuumBusy: StateFlow<Boolean> = vacuumBusyFlow.asStateFlow()
+    val vacuumDone: StateFlow<Boolean> = vacuumDoneFlow.asStateFlow()
+
+    fun reclaimDatabase() {
+        if (vacuumBusyFlow.value) return
+        viewModelScope.launchSafely("Settings", onError = { vacuumBusyFlow.value = false }) {
+            vacuumBusyFlow.value = true
+            vacuumDoneFlow.value = false
+            try {
+                withContext(Dispatchers.IO) {
+                    container.quietStart.await()
+                    container.db.openHelper.writableDatabase
+                        .execSQL("VACUUM")
+                }
+                vacuumDoneFlow.value = true
+            } finally {
+                vacuumBusyFlow.value = false
+            }
         }
     }
 

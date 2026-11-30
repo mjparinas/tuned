@@ -185,7 +185,9 @@ class GuideImport(
                 start = p.start + by,
                 stop = p.stop + by,
                 title = p.title,
-                description = p.description,
+                // Descriptions are not stored: they bloat the guide on big playlists and the UI works without them
+                // (docs/decisions/speed.md › Database size). Account share already omits them.
+                description = null,
                 genre = ProgrammeGenre.of(p.categories, p.title)?.code ?: 0,
             )
         count++
