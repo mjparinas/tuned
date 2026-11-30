@@ -110,6 +110,7 @@ Each shared module is plain TypeScript, imported by subpath (`@tuned/shared/<nam
 
 - One pull request per feature or fix, into `staging`. Merge it yourself once "CI passed" is green, and fix failing checks and merge conflicts without asking ("auto merge ci when done, auto fix conflicts and ci"). Ask Melvin only for what needs him: secrets, keys, money, or a choice that changes the product.
 - **Before opening a pull request that touches Kotlin or Gradle** (Melvin, 2026-11-29: agents must fix spotless and detekt before creating PRs): run `./gradlew spotlessApply detekt` (or at least `spotlessCheck detekt`), commit any Spotless fixes, and clear every detekt finding. Do not open or push the PR until both are green locally. Skip this only when the change is docs/Markdown/website-only with no Kotlin or Gradle edits.
+- **Before creating or pushing any pull request** (Melvin, 2026-11-29: "can you run prettier write before we push any prs please"): run `npm run format` (Prettier write), commit any formatting fixes, and only then push or open the PR. Do this even when the change looks Kotlin-only — website and Markdown files in the same branch still need it, and CI's Formatting job fails otherwise.
 - Production (staging to `main`, which publishes a GitHub release) only with his go-ahead, each time.
 - Raw speed, resilience and reliability come first in every trade-off. Measure speed work before and after, and report it in plain numbers.
 
