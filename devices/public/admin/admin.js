@@ -1376,7 +1376,7 @@ const SECTIONS = {
                         [
                             "Clean-up",
                             "Daily, 04:05 UTC",
-                            "Deletes app events and page views older than 25 months, as the privacy policy says.",
+                            "Deletes app events, page views and closed problem reports older than 25 months, as the privacy policy says.",
                         ],
                     ],
                 ),

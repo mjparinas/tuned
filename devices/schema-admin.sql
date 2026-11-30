@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS page_views (
 );
 CREATE INDEX IF NOT EXISTS page_views_at ON page_views (at DESC);
 
--- Problem reports sent from Settings › Report a problem.
+-- Problem reports sent from Settings › Report a problem. Closed ones (done or dismissed) kept 25 months.
 CREATE TABLE IF NOT EXISTS problem_reports (
     id bigserial PRIMARY KEY,
     at timestamptz NOT NULL DEFAULT now(),
