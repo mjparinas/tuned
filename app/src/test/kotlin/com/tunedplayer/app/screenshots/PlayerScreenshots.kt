@@ -15,8 +15,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.tunedplayer.app.R
+import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.data.Accent
+import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.player.CastingScreen
+import com.tunedplayer.app.player.ChannelZap
 import com.tunedplayer.app.player.InfoPills
 import com.tunedplayer.app.player.StatusNote
 import com.tunedplayer.app.player.StreamInfo
@@ -119,6 +122,22 @@ class PlayerScreenshots {
         captionsOn = false,
     )
 
+    /** Films and episodes with more than one sound track: the audio button sits beside CC (Melvin, 2026-11-29). */
+    @Test
+    fun audioPicker() = shot(
+        "player-audio",
+        TvState(
+            positionMs = 14 * MINUTE + 5_000,
+            durationMs = 41 * MINUTE + 30_000,
+            playWhenReady = true,
+            playbackState = Player.STATE_READY,
+            seekable = true,
+        ),
+        note = null,
+        busy = false,
+        showAudio = true,
+    )
+
     @Test
     fun castingStarting() = shot("player-casting-starting", TvState(), note = "Starting on SHIELD…", busy = true, casting = true)
 
@@ -129,6 +148,7 @@ class PlayerScreenshots {
         busy: Boolean,
         glance: StreamInfo.Pills? = null,
         captionsOn: Boolean = true,
+        showAudio: Boolean = false,
         casting: Boolean = false,
         volume: Float? = 0.6f,
     ) {
@@ -169,32 +189,12 @@ class PlayerScreenshots {
                 player = ViewPlayer(exo, { tv }, {}, { false })
             }
         tintScrubber(playerView, playerAccent(activity, Accent.VIOLET, dynamicColour = false))
-        placeBesideCaptions(playerView, captionButtons(activity, timingUsable = !casting && captionsOn))
+        placeBesideCaptions(
+            playerView,
+            captionButtons(activity, timingUsable = !casting && captionsOn, showAudio = showAudio && !casting),
+        )
         val density = activity.resources.displayMetrics.density
-        val titles =
-            LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(titleText(activity).apply { text = "The Lighthouse Keeper" })
-                addView(subtitleText(activity).apply { text = "Harbour Town · S2 E4" })
-                if (glance != null) {
-                    val pills = InfoPills(activity, { null }, { false }).apply { show(glance) }
-                    addView(pills.view, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = (6 * density).toInt() })
-                }
-            }
-        val overlay =
-            LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setBackgroundResource(R.drawable.player_top_scrim)
-                val pad = (24 * density).toInt()
-                setPadding(pad / 2, pad / 2, pad, pad * 2)
-                gravity = Gravity.CENTER_VERTICAL
-                addView(backButton(activity) {})
-                addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
-                // The top row's own buttons (PlayerTools), with no three-dot menu: fit greyed out while the TV plays.
-                addView(toolButton(activity, R.drawable.ic_player_fit, R.string.player_fit).apply { usable(!casting) })
-                addView(toolButton(activity, R.drawable.ic_player_lock, R.string.player_lock))
-                addView(playerClock(activity))
-            }
+        val overlay = topBar(activity, density, glance, casting)
         // Notes over the video are for the phone's own player; while casting they go on the casting screen.
         val status = StatusNote(activity).apply { if (!casting) note?.let { show(it, busy) } }
         val root =
@@ -222,6 +222,73 @@ class PlayerScreenshots {
         exo.release()
     }
 
+    /** Title, episode line, optional pills, and the top-row fit/lock/clock buttons. */
+    private fun topBar(
+        activity: ComponentActivity,
+        density: Float,
+        glance: StreamInfo.Pills?,
+        casting: Boolean,
+    ): LinearLayout {
+        val titles =
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(titleText(activity).apply { text = "The Lighthouse Keeper" })
+                addView(subtitleText(activity).apply { text = "Harbour Town · S2 E4" })
+                if (glance != null) {
+                    val pills = InfoPills(activity, { null }, { false }).apply { show(glance) }
+                    addView(pills.view, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = (6 * density).toInt() })
+                }
+            }
+        return LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundResource(R.drawable.player_top_scrim)
+            val pad = (24 * density).toInt()
+            setPadding(pad / 2, pad / 2, pad, pad * 2)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(backButton(activity) {})
+            addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
+            // The top row's own buttons (PlayerTools), with no three-dot menu: fit greyed out while the TV plays.
+            addView(toolButton(activity, R.drawable.ic_player_fit, R.string.player_fit).apply { usable(!casting) })
+            addView(toolButton(activity, R.drawable.ic_player_lock, R.string.player_lock))
+            addView(playerClock(activity))
+        }
+    }
+
+    /**
+     * The channel card the moment a live channel is flipped to (Melvin, 2026-11-28: faster zapping): number and name at
+     * once, over the last picture, before the new stream has started. The logo sits at its left when the channel has one.
+     */
+    @Test
+    fun channelCard() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val channel =
+            ItemEntity(
+                id = 7,
+                kind = ContentKind.LIVE.code,
+                name = "CA| Harbour News HD",
+                searchName = "harbour news hd",
+                groupName = "CA| NEWS",
+                region = "CA",
+                adult = false,
+                logo = null,
+                url = "http://tv.invalid/7.ts",
+                tvgId = null,
+                showKey = null,
+                showName = null,
+                season = null,
+                episode = null,
+                sortOrder = 7,
+                number = 7,
+            )
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
+        val zap = ChannelZap(activity, { listOf(channel) }) { false }
+        zap.attach(root)
+        activity.setContentView(root)
+        zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        shadowOf(Looper.getMainLooper()).idle()
+        root.captureRoboImage("player-channel-card.png")
+    }
+
     /** The casting screen over [playerView], as `PlayerActivity` shows it while a TV plays. */
     private fun castOnto(
         root: FrameLayout,
@@ -237,14 +304,19 @@ class PlayerScreenshots {
         screen.note(note, busy)
     }
 
-    /** Subtitle search and timing; timing is greyed out while casting (the TV draws the captions) or while subtitles are off. */
+    /**
+     * Subtitle search, timing and audio beside CC; timing is greyed out while casting or while subtitles are off, and
+     * audio only shows when the film or episode has more than one sound track.
+     */
     private fun captionButtons(
         activity: ComponentActivity,
         timingUsable: Boolean,
-    ) = listOf(
-        toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search),
-        toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply { usable(timingUsable) },
-    )
+        showAudio: Boolean = false,
+    ) = buildList {
+        add(toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search))
+        add(toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply { usable(timingUsable) })
+        if (showAudio) add(toolButton(activity, R.drawable.ic_player_audio, R.string.player_audio))
+    }
 
     private fun toolButton(
         activity: ComponentActivity,

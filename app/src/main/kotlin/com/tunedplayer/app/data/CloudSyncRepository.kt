@@ -148,8 +148,46 @@ class CloudSyncRepository(
             prefs.edit { putLong(KEY_LAST_SYNC, now) }
             statusFlow.value = Status(now, Problem.NONE)
             if (applied.guideChanged) onGuideChanged()
-            if (applied.signedIn) {
-                onSignedIn()
+            // Same hooks as join(), plus a reinstall where the same login was already the one in use: still start the
+            // first download. Only "no openable network playlist" is NO_PLAYLIST (2026-11-29).
+            val opened =
+                when {
+                    applied.signedIn -> {
+                        onSignedIn()
+                        true
+                    }
+
+                    applied.switchTo != null -> {
+                        // A failed switch must not count as restored (settings alone with no openable playlist).
+                        if (switchSafely(requireNotNull(applied.switchTo))) {
+                            true
+                        } else if (applied.hasNetworkPlaylist) {
+                            onSignedIn()
+                            true
+                        } else if (applied.refresh) {
+                            onRefresh()
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
+                    applied.refresh -> {
+                        onRefresh()
+                        true
+                    }
+
+                    applied.hasNetworkPlaylist -> {
+                        // Matching login already on the device (reinstall): still need the first download / account fill.
+                        onSignedIn()
+                        true
+                    }
+
+                    else -> {
+                        false
+                    }
+                }
+            if (opened) {
                 onUsage("backup_restored")
                 Restore.RESTORED
             } else {
@@ -192,6 +230,17 @@ class CloudSyncRepository(
                     join(plain, local, synced, requireNotNull(remote), requireNotNull(remoteFingerprint), localChangedAt)
                     return
                 }
+                // Never overwrite a backup that has playlists with a copy that has none (a fresh restore device, or one
+                // that only holds a file playlist). Join instead so the account's playlists come back here.
+                if (remote != null && !PlaylistSync.hasPlaylists(plain) && PlaylistSync.hasPlaylists(remote.copy)) {
+                    join(plain, local, synced, remote, requireNotNull(remoteFingerprint), localChangedAt)
+                    return
+                }
+                // Don't create the account's first backup with no playlists — wait until this device has one to open.
+                if (remote == null && !PlaylistSync.hasPlaylists(plain)) {
+                    AppLog.i(TAG) { "No playlist on this device yet; waiting to start the backup" }
+                    return
+                }
                 // A Conflict (another device saved since find) is an IOException: the next run decides again.
                 account.upload(plain, local, System.currentTimeMillis(), remote?.version ?: 0)
                 markSynced(local, (remote?.version ?: 0) + 1)
@@ -221,7 +270,7 @@ class CloudSyncRepository(
         val remoteJson =
             attempt(TAG, "Couldn't read the backup") { json.parseToJsonElement(remote.copy.decodeToString()).jsonObject }.getOrNull()
         if (remoteJson == null) {
-            replaceDamaged(plain, local, remote.version)
+            replaceDamaged(plain, local, remote.version, remote.copy)
             return
         }
         val localChanged = local != synced
@@ -249,7 +298,7 @@ class CloudSyncRepository(
                 syncCopy.applySyncCopy(merged.toString().toByteArray(), takenFrom = plain)
             } catch (e: SyncCopyRepository.NotACopy) {
                 AppLog.w(TAG, "Couldn't read the backup; sending this device's", e)
-                replaceDamaged(plain, local, remote.version)
+                replaceDamaged(plain, local, remote.version, remote.copy)
                 return
             }
         if (CopyMerge.same(merged, remoteJson)) {
@@ -265,9 +314,27 @@ class CloudSyncRepository(
             onUsage("backup_saved")
         }
         if (applied.guideChanged) onGuideChanged()
-        if (applied.signedIn) onSignedIn()
-        applied.switchTo?.let { onSwitch(it) }
-        if (applied.refresh && applied.switchTo == null && !applied.signedIn) onRefresh()
+        if (applied.signedIn) {
+            onSignedIn()
+        } else {
+            val switched = applied.switchTo?.let { switchSafely(it) } == true
+            // Switch already queues a refresh; only ask for one when nothing switched (or the switch failed).
+            if (applied.refresh && !switched) onRefresh()
+        }
+    }
+
+    /** True when the playlist in use changed. False on failure (logged); never aborts the sync/restore. */
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun switchSafely(login: Credentials): Boolean {
+        try {
+            onSwitch(login)
+            return true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Couldn't switch to the synced playlist", e)
+            return false
+        }
     }
 
     private fun lastAgreed(): JsonObject? {
@@ -280,7 +347,16 @@ class CloudSyncRepository(
         plain: ByteArray,
         local: String,
         version: Int,
+        remoteCopy: ByteArray? = null,
     ) {
+        // Don't wipe playlists in a damaged-but-still-holding-logins backup with a device that has none. Mark the
+        // remote as synced so the next run doesn't thrash replaceDamaged forever (2026-11-29).
+        if (remoteCopy != null && !PlaylistSync.hasPlaylists(plain) && PlaylistSync.hasPlaylists(remoteCopy)) {
+            AppLog.w(TAG, "Backup looks damaged but still has playlists; keeping it and waiting for another device")
+            markSynced(CloudSync.fingerprint(remoteCopy), version)
+            base.save(remoteCopy)
+            return
+        }
         account.upload(plain, local, System.currentTimeMillis(), version)
         markSynced(local, version + 1)
         base.save(plain)

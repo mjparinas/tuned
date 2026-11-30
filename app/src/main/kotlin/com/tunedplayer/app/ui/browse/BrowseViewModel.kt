@@ -18,24 +18,28 @@ import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.TitleRatings
+import com.tunedplayer.app.data.WatchLaterFold
 import com.tunedplayer.app.data.db.ChannelNumbers
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.data.db.GroupCount
 import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.ListCounts
 import com.tunedplayer.app.data.db.ListEntity
+import com.tunedplayer.app.data.db.LiveSource
 import com.tunedplayer.app.data.db.ProfileEntity
+import com.tunedplayer.app.data.db.QuickLists
+import com.tunedplayer.app.data.db.QuickPagingSource
 import com.tunedplayer.app.data.db.RegionCount
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.db.SortFields
-import com.tunedplayer.app.data.db.sortedItems
-import com.tunedplayer.app.data.db.sortedShows
-import com.tunedplayer.app.data.db.sortedShowsTab
 import com.tunedplayer.app.data.hiddenCountries
 import com.tunedplayer.app.data.hiddenKeys
+import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.settings.PinActions
@@ -52,6 +56,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -94,6 +99,17 @@ private data class Query(
     val now: Long,
 )
 
+/** What the Shows tab reads: the filters, the sort, the shows favourited whole, and whether to skip grouping. */
+private data class ShowsQuery(
+    val q: Query,
+    val order: TitleSort.Order,
+    val favs: List<String>,
+    val flat: Boolean,
+)
+
+/** The browse lists' last lengths ([ListCounts]), in the cache folder. */
+private const val LIST_COUNTS_FILE = "list-counts"
+
 /** What [BrowseViewModel.liveRegions] reads from Settings, so the Flow only restarts when one of them changes. */
 private data class LiveRegionsQuery(
     val visible: List<String>,
@@ -120,6 +136,8 @@ class BrowseViewModel(
         // runs its SQL off the screen thread itself (data/db/OffMain.kt).
         viewModelScope.launchSafely("BrowseViewModel") {
             container.quietStart.await()
+            // Watch later saved before it became part of Favourites (2026-11-27): move it there.
+            attempt("BrowseViewModel", "Watch later into Favourites failed") { WatchLaterFold.fold(container.db) }
             // A cache from before channel numbers: number it.
             ChannelNumbers.fillIfMissing(container.db)
             // A cache from before the Movies and Shows sorts: work out its titles and years.
@@ -191,6 +209,12 @@ class BrowseViewModel(
     }
 
     private val config = PagingConfig(pageSize = 60, prefetchDistance = 60, enablePlaceholders = true, initialLoadSize = 120)
+
+    /**
+     * How long each list is, counted in the background so the first rows never wait on it ([QuickPagingSource]). The
+     * last lengths are kept in the cache folder, which signing out empties (data/AppReset).
+     */
+    private val counts = ListCounts(container.db, viewModelScope, app.cacheDir.resolve(LIST_COUNTS_FILE))
 
     /** Live TV's quick filters (Sports, PPV, a country or a language), on top of the chip chosen. */
     val liveQuick = MutableStateFlow(LiveQuick())
@@ -302,39 +326,28 @@ class BrowseViewModel(
             // The categories only change the keys while Sports or PPV is chosen; otherwise the list isn't reloaded.
             .distinctUntilChanged()
             .flatMapLatest { (q, f) ->
-                Pager(config) {
-                    val group = (q.filter as? Filter.Group)?.name
-                    val match = Search.match(q.search)
+                val source =
                     when (q.filter) {
-                        Filter.Favourites -> {
-                            items.favouriteChannels(q.now, q.hidden, q.adult, group, q.search, match, f.topic, f.keys, f.quality, f.genre)
-                        }
-
-                        is Filter.OwnList -> {
-                            container.db.lists().listChannels(
-                                q.filter.id,
-                                q.now,
-                                q.hidden,
-                                q.adult,
-                                group,
-                                q.search,
-                                match,
-                                f.topic,
-                                f.keys,
-                                f.quality,
-                                f.genre,
-                            )
-                        }
-
-                        Filter.Recent -> {
-                            items.recentChannels(q.now, q.hidden, q.adult, group, q.search, match, f.topic, f.keys, f.quality, f.genre)
-                        }
-
-                        else -> {
-                            items.channels(q.now, q.hidden, q.adult, group, q.search, match, f.topic, f.keys, f.quality, f.genre)
-                        }
+                        Filter.Favourites -> LiveSource.Favourites
+                        is Filter.OwnList -> LiveSource.OwnList(q.filter.id)
+                        Filter.Recent -> LiveSource.Recent
+                        else -> LiveSource.All
                     }
-                }.flow
+                val list =
+                    QuickLists.channels(
+                        source,
+                        q.now,
+                        q.hidden,
+                        q.adult,
+                        (q.filter as? Filter.Group)?.name,
+                        q.search,
+                        Search.match(q.search),
+                        f.topic,
+                        f.keys,
+                        f.quality,
+                        f.genre,
+                    )
+                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
             }.cachedIn(viewModelScope)
 
     /** The order each tab's titles are listed in (Movies and Shows; Live TV keeps the playlist's), remembered in Settings. */
@@ -368,12 +381,13 @@ class BrowseViewModel(
         }
     }
 
-    /** Ratings being looked up for Top rated ([TitleRatings]), for the line above the grid; null when none are. */
+    /** Ratings being looked up for Top rated ([TitleRatings]), for the sticky bar above the lists; null when none are. */
     val ratingProgress: StateFlow<TitleRatings.Progress?> get() = container.titleRatings.progress
 
     init {
         // Top rated sorts on the rating each poster shows, TMDB's: while it's chosen, the titles TMDB hasn't been asked
         // about yet are looked up in the background, after the first screen is up, and the list re-sorts as they land.
+        // Films then shows (one mutex): the sticky bar still shows whichever fill is under way on either Top rated tab.
         viewModelScope.launchSafely("BrowseViewModel") {
             container.quietStart.await()
             combine(sort(ContentKind.MOVIE), sort(ContentKind.SERIES)) { films, shows ->
@@ -389,8 +403,8 @@ class BrowseViewModel(
     val movies: Flow<PagingData<ItemEntity>> =
         combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE)) { q, order -> q to order }
             .flatMapLatest { (q, order) ->
-                Pager(config) {
-                    container.db.sortedItems(
+                val list =
+                    QuickLists.titles(
                         order,
                         ContentKind.MOVIE.code,
                         q.hidden,
@@ -401,19 +415,52 @@ class BrowseViewModel(
                         Search.match(q.search),
                         (q.filter as? Filter.OwnList)?.id ?: 0,
                     )
-                }.flow
+                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
             }.cachedIn(viewModelScope)
 
+    /**
+     * The shows favourited whole ([FavouriteShows]), while the Shows tab shows Favourites; empty otherwise, so browsing
+     * never waits on it and a heart tapped elsewhere doesn't start the list over.
+     */
+    private val favouriteShows: Flow<List<String>> =
+        combine(
+            filter(ContentKind.SERIES).map { it == Filter.Favourites }.distinctUntilChanged(),
+            container.picks.favourites.value,
+        ) { on, ids -> if (on) ids else emptySet() }
+            .distinctUntilChanged()
+            .mapLatest { ids ->
+                attempt("BrowseViewModel", "Favourite shows failed") {
+                    FavouriteShows.keys(container.db, ids)
+                }.getOrDefault(emptyList())
+            }.distinctUntilChanged()
+
+    /** Every show has one row in the per-show table, so the Shows tab skips grouping (most playlists). */
+    private val oneRowEach: Flow<Boolean> =
+        container.db
+            .shows()
+            .oneRowEach()
+            .catch { e ->
+                AppLog.w("BrowseViewModel", "Couldn't check the per-show table", e)
+                emit(false)
+            }.distinctUntilChanged()
+
     val shows: Flow<PagingData<ShowSummary>> =
-        combine(query(ContentKind.SERIES), sort(ContentKind.SERIES)) { q, order -> q to order }
-            .flatMapLatest { (q, order) ->
-                Pager(config) {
-                    val group = (q.filter as? Filter.Group)?.name
-                    // Browsing reads the per-show table; a search or Favourites narrows the episodes themselves.
+        combine(
+            query(ContentKind.SERIES),
+            sort(ContentKind.SERIES),
+            favouriteShows,
+            oneRowEach,
+        ) { q, order, favs, flat -> ShowsQuery(q, order, favs, flat) }
+            .flatMapLatest { shows ->
+                val (q, order, favs) = shows
+                val flat = shows.flat
+                val group = (q.filter as? Filter.Group)?.name
+                // Browsing reads the per-show table; a search or Favourites narrows the episodes themselves.
+                val list =
                     if (q.search.isEmpty() && q.filter != Filter.Favourites) {
-                        container.db.sortedShowsTab(order, q.hidden, q.adult, group)
+                        QuickLists.showsTab(order, q.hidden, q.adult, group, flat)
                     } else {
-                        container.db.sortedShows(
+                        QuickLists.shows(
                             order,
                             q.hidden,
                             q.adult,
@@ -421,9 +468,10 @@ class BrowseViewModel(
                             q.filter == Filter.Favourites,
                             q.search,
                             Search.match(q.search),
+                            favs,
                         )
                     }
-                }.flow
+                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
             }.cachedIn(viewModelScope)
 
     private val continueFlows = mutableMapOf<ContentKind, StateFlow<List<ContinueRow>>>()
@@ -562,6 +610,14 @@ class BrowseViewModel(
         favourite: Boolean,
     ) {
         container.picks.setFavourite(itemId, !favourite)
+    }
+
+    /** A whole show's heart, on its poster's long press ([FavouriteShows]). */
+    fun toggleShowFavourite(
+        showKey: String,
+        favourite: Boolean,
+    ) {
+        container.picks.setShowFavourite(showKey, !favourite)
     }
 
     private val listFlows = mutableMapOf<ContentKind, StateFlow<List<ListEntity>>>()

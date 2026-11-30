@@ -45,6 +45,8 @@
     <string name="player_next">Ensuite : %1$s</string>
     <string name="player_not_allowed">C\'est verrouillé sur ce profil. Ouvrez Tuned pour le déverrouiller.</string>
     <string name="player_error">Impossible de lire ce flux (%1$s)</string>
+    <string name="player_loading">Chargement…</string>
+    <string name="player_resuming">Reprise à %1$s…</string>
     <string name="sync_channel">Actualisation des chaînes</string>
     <string name="sync_running">Actualisation des chaînes et du guide</string>
     <string name="sync_size_of">%1$s sur %2$s</string>
@@ -234,6 +236,12 @@
     <string name="settings_header_troubleshooting">Dépannage</string>
     <string name="settings_logs_summary">Rapports de plantage et journal récent, à lire, copier ou partager. Sans identifiants.</string>
     <string name="logs_title">Journaux</string>
+    <string name="settings_speed_trace">Enregistrer une trace de vitesse</string>
+    <string name="settings_speed_trace_summary">Redémarre Tuned et chronomètre son démarrage et les 20 secondes suivantes, pour trouver les lenteurs sur cet appareil. Les mesures vont dans les journaux.</string>
+    <string name="settings_speed_trace_restarting">Redémarrage de Tuned pour enregistrer…</string>
+    <string name="settings_speed_trace_recording">Enregistrement, encore %1$d s. Utilisez Tuned comme d’habitude.</string>
+    <string name="settings_speed_trace_done">Terminé. Les mesures sont dans les journaux.</string>
+    <string name="settings_speed_trace_done_home">Terminé : l’accueil était à l’écran %1$s s après le démarrage de Tuned. Les mesures sont dans les journaux.</string>
     <string name="logs_copy">Copier le journal</string>
     <string name="logs_copied">Journal copié</string>
     <string name="logs_share">Partager le journal</string>
@@ -247,18 +255,13 @@
         <item quantity="other">%d rapports de plantages et de blocages</item>
     </plurals>
     <string name="report_title">Signaler un problème</string>
-    <string name="report_summary">Envoie la version, cet appareil, le dernier plantage ou blocage et le journal récent, sans identifiants, à Tuned ou là où vous le partagez.</string>
-    <string name="report_copied">Rien ici ne permet de le partager, le rapport a donc été copié. Collez-le dans un e-mail ou un message.</string>
-    <string name="report_failed">Impossible de partager ou de copier le rapport. Journaux, plus bas, contient les mêmes détails.</string>
-    <string name="report_subject">Rapport de problème Tuned %1$s</string>
-    <string name="report_dialog_text">Décrivez ce qui s\'est passé. La version, cet appareil, le dernier plantage ou blocage et le journal récent sont joints, sans les identifiants.</string>
+    <string name="report_summary">Envoie ce qui s\'est passé, le journal récent, le dernier plantage ou blocage et les détails de cet appareil, comme son modèle et sa version d\'Android, à Tuned. Les identifiants sont exclus.</string>
+    <string name="report_dialog_text">Décrivez ce qui s\'est passé. Le journal récent, le dernier plantage ou blocage et les détails de cet appareil, comme son modèle et sa version d\'Android, sont joints, sans les identifiants.</string>
     <string name="report_what">Que s\'est-il passé ?</string>
     <string name="report_contact">E-mail pour une réponse (facultatif)</string>
     <string name="report_send">Envoyer à Tuned</string>
     <string name="report_sending">Envoi…</string>
-    <string name="report_share_instead">Partager plutôt</string>
     <string name="report_sent">Envoyé à Tuned. Merci de nous l\'avoir signalé.</string>
-    <string name="report_send_failed">Envoi impossible. Vérifiez la connexion et réessayez, ou partagez-le plutôt.</string>
     <string name="logs_report_summary">Envoie ce journal et les détails de cet appareil, comme son modèle et sa version d\'Android, à Tuned. Rien à saisir, et les identifiants sont exclus.</string>
     <string name="logs_report_sending">Envoi du journal et des détails de l\'appareil…</string>
     <string name="logs_report_failed">Échec de l\'envoi. Vérifiez la connexion, puis réessayez.</string>
@@ -378,6 +381,10 @@
     <string name="premium_store_unreachable">Impossible de joindre Google Play. Réessayez dans un instant.</string>
     <string name="premium_loading">Demande des prix à Google Play…</string>
     <string name="premium_fine_print">L\'abonnement annuel se renouvelle jusqu\'à ce que vous l\'annuliez dans Google Play. Un achat couvre jusqu\'à 3 appareils de votre compte Google, comme un téléphone, une TV et un autre.</string>
+    <string name="premium_account_only">Premium sur ce téléviseur vient avec votre compte Tuned. Vous avez déjà Premium ? Connectez-vous ci-dessous et il s\'active ici.</string>
+    <string name="premium_account_check">Vérifier à nouveau</string>
+    <string name="premium_account_none">Votre compte Tuned n\'a pas encore Premium.</string>
+    <string name="premium_account_unreachable">Impossible de joindre votre compte Tuned. Réessayez dans un instant.</string>
     <string name="premium_summary_on">Activé</string>
     <string name="premium_summary_off">Offre gratuite. Découvrez ce qu\'ajoute Premium</string>
     <string name="premium_locked">Premium</string>
@@ -431,6 +438,7 @@
     <string name="sort_added">Ajouts récents</string>
     <string name="sort_year">Plus récents</string>
     <string name="sort_rating">Mieux notés</string>
+    <string name="sort_rating_preparing">Préparation des notes…</string>
     <string name="sort_rating_progress">Récupération des notes : %1$s sur %2$s</string>
     <string name="sort_title">A à Z</string>
     <string name="live_filters">Filtres</string>

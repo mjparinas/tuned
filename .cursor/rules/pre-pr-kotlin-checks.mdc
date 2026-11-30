@@ -1,0 +1,17 @@
+---
+description: Run spotless and detekt before opening Kotlin/Gradle pull requests
+alwaysApply: true
+---
+
+# Pre-PR Kotlin checks
+
+Before creating or pushing a pull request that changes Kotlin or Gradle:
+
+1. Run `./gradlew spotlessApply detekt` (or `spotlessCheck detekt` if already formatted).
+2. Commit any files Spotless rewrites.
+3. Fix every detekt finding at the cause (suppress only with a comment saying why).
+4. Only then open or update the PR.
+
+Skip when the change is docs/Markdown/website-only with no Kotlin or Gradle edits.
+
+Same rule in [AGENTS.md](../../AGENTS.md) under How work lands.

@@ -45,6 +45,8 @@
     <string name="player_next">A seguir: %1$s</string>
     <string name="player_not_allowed">Isto está bloqueado neste perfil. Abra o Tuned para desbloquear.</string>
     <string name="player_error">Não foi possível reproduzir esta transmissão (%1$s)</string>
+    <string name="player_loading">Carregando…</string>
+    <string name="player_resuming">Retomando de %1$s…</string>
     <string name="sync_channel">Atualizando canais</string>
     <string name="sync_running">Atualizando canais e guia</string>
     <string name="sync_size_of">%1$s de %2$s</string>
@@ -234,6 +236,12 @@
     <string name="settings_header_troubleshooting">Solução de problemas</string>
     <string name="settings_logs_summary">Relatórios de falhas e o registro recente, para ler, copiar ou compartilhar. Logins ficam de fora.</string>
     <string name="logs_title">Registros</string>
+    <string name="settings_speed_trace">Gravar um registro de velocidade</string>
+    <string name="settings_speed_trace_summary">Reinicia o Tuned e mede o início e os 20 segundos seguintes, para encontrar lentidões neste aparelho. Os tempos vão para Registros.</string>
+    <string name="settings_speed_trace_restarting">Reiniciando o Tuned para gravar…</string>
+    <string name="settings_speed_trace_recording">Gravando, faltam %1$d s. Use o Tuned normalmente.</string>
+    <string name="settings_speed_trace_done">Pronto. Os tempos estão em Registros.</string>
+    <string name="settings_speed_trace_done_home">Pronto: a tela inicial apareceu %1$s s depois de o Tuned abrir. Os tempos estão em Registros.</string>
     <string name="logs_copy">Copiar registro</string>
     <string name="logs_copied">Registro copiado</string>
     <string name="logs_share">Compartilhar registro</string>
@@ -247,18 +255,13 @@
         <item quantity="other">%d relatórios de falhas e travamentos</item>
     </plurals>
     <string name="report_title">Relatar um problema</string>
-    <string name="report_summary">Envia a versão, este dispositivo, a última falha ou travamento e o registro recente, sem login, para o Tuned ou para onde você compartilhar.</string>
-    <string name="report_copied">Nada aqui consegue compartilhar, então o relatório foi copiado. Cole num e-mail ou mensagem.</string>
-    <string name="report_failed">Não foi possível compartilhar nem copiar o relatório. Registros, abaixo, tem os mesmos detalhes.</string>
-    <string name="report_subject">Relatório de problema do Tuned %1$s</string>
-    <string name="report_dialog_text">Conte o que aconteceu. A versão, este dispositivo, a última falha ou travamento e o registro recente vão junto, sem os logins.</string>
+    <string name="report_summary">Envia para o Tuned o que aconteceu, o registro recente, a última falha ou travamento e os detalhes deste dispositivo, como o modelo e a versão do Android. Os logins ficam de fora.</string>
+    <string name="report_dialog_text">Conte o que aconteceu. O registro recente, a última falha ou travamento e os detalhes deste dispositivo, como o modelo e a versão do Android, vão junto, sem os logins.</string>
     <string name="report_what">O que aconteceu?</string>
     <string name="report_contact">E-mail para resposta (opcional)</string>
     <string name="report_send">Enviar ao Tuned</string>
     <string name="report_sending">Enviando…</string>
-    <string name="report_share_instead">Compartilhar</string>
     <string name="report_sent">Enviado ao Tuned. Obrigado por avisar.</string>
-    <string name="report_send_failed">Não foi possível enviar. Confira a conexão e tente de novo, ou compartilhe.</string>
     <string name="logs_report_summary">Envia este registro e os detalhes deste dispositivo, como modelo e versão do Android, ao Tuned. Nada para digitar, e os logins ficam de fora.</string>
     <string name="logs_report_sending">Enviando este registro e os detalhes do dispositivo…</string>
     <string name="logs_report_failed">Não foi possível enviar. Verifique a conexão e tente novamente.</string>
@@ -378,6 +381,10 @@
     <string name="premium_store_unreachable">Não foi possível acessar o Google Play. Tente de novo em instantes.</string>
     <string name="premium_loading">Consultando preços no Google Play…</string>
     <string name="premium_fine_print">O plano anual é renovado até você cancelar no Google Play. Uma compra cobre até 3 dispositivos na sua conta do Google, como um celular, uma TV e mais um.</string>
+    <string name="premium_account_only">O Premium nesta TV vem com sua conta Tuned. Já tem Premium? Entre abaixo e ele será ativado aqui.</string>
+    <string name="premium_account_check">Verificar novamente</string>
+    <string name="premium_account_none">Sua conta Tuned ainda não tem Premium.</string>
+    <string name="premium_account_unreachable">Não foi possível acessar sua conta Tuned. Tente novamente em instantes.</string>
     <string name="premium_summary_on">Ativado</string>
     <string name="premium_summary_off">Plano grátis. Veja o que o Premium traz</string>
     <string name="premium_locked">Premium</string>
@@ -431,6 +438,7 @@
     <string name="sort_added">Adicionados recentemente</string>
     <string name="sort_year">Mais recentes</string>
     <string name="sort_rating">Mais bem avaliados</string>
+    <string name="sort_rating_preparing">A preparar avaliações…</string>
     <string name="sort_rating_progress">Obtendo avaliações: %1$s de %2$s</string>
     <string name="sort_title">A–Z</string>
     <string name="live_filters">Filtros</string>

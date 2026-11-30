@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Dialog
@@ -17,8 +18,10 @@ import androidx.compose.ui.window.DialogProperties
  * of Filters: "I can't click to any of these selections"). A sheet opened half way with a drag handle a remote can't
  * drag, and the remote's focus slipped out of it into the guide behind, which scrolled under it. On a TV the panel is
  * its own full-screen window inside the overscan margin, so focus stays inside it, every option is a press of the
- * arrows away, the list scrolls as focus moves, and Back closes it. Use this rather than Material's
- * [ModalBottomSheet]; detekt's ForbiddenImport rule enforces it.
+ * arrows away, the list scrolls as focus moves, and Back closes it. On a phone or tablet the sheet skips Material's
+ * half-height stop, so a long list (What's new) opens as tall as the content needs and stays there instead of
+ * expanding then settling halfway (Melvin, 2026-11-29). Use this rather than Material's [ModalBottomSheet]; detekt's
+ * ForbiddenImport rule enforces it.
  */
 @Composable
 fun TunedSheet(
@@ -28,7 +31,9 @@ fun TunedSheet(
     if (isTelevision()) {
         TvFullScreen(onDismissRequest) { Column(Modifier.fillMaxSize(), content = content) }
     } else {
-        ModalBottomSheet(onDismissRequest = onDismissRequest, content = content)
+        // skipPartiallyExpanded: tall content stays fully open; Material's default settles at half height a moment later.
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState, content = content)
     }
 }
 

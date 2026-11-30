@@ -1,15 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { check } from "../build-site.mjs";
 import { SITE } from "../site/config.mjs";
 import {
     buildSite,
+    cardBlurb,
     faqJsonLd,
+    heroOf,
+    coverOf,
+    DEFAULT_COVERS,
     homePosts,
+    indexPage,
+    indexPreview,
     inline,
     markdown,
+    navIsCurrent,
     noteLine,
     parseFrontmatter,
+    postPage,
     postCard,
     readPost,
     relatedPosts,
@@ -18,6 +29,7 @@ import {
     releasePostPath,
     sitemap,
 } from "./site-build.mjs";
+const here = dirname(fileURLToPath(import.meta.url));
 
 test("the committed website matches its sources (run node devices/build-site.mjs)", () => {
     assert.deepEqual(check(), []);
@@ -39,6 +51,10 @@ test("inline Markdown escapes text and keeps code literal", () => {
 test("block Markdown: headings never make a second h1, lists, tables and raw HTML", () => {
     assert.equal(markdown("# Top"), '<h2 id="top">Top</h2>');
     assert.equal(markdown("- a\n- b"), "<ul><li>a</li><li>b</li></ul>");
+    assert.equal(
+        markdown('```xml\n<tv>\n  <a b="1">x & y</a>\n</tv>\n```\n\nAfter'),
+        '<pre tabindex="0" role="region" aria-label="Code"><code>&lt;tv&gt;\n  &lt;a b=&quot;1&quot;&gt;x &amp; y&lt;/a&gt;\n&lt;/tv&gt;</code></pre>\n<p>After</p>',
+    );
     assert.equal(markdown("1. a\n2. b"), "<ol><li>a</li><li>b</li></ol>");
     assert.match(
         markdown("| A | B |\n|---|:-:|\n| 1 | 2 |"),
@@ -61,6 +77,52 @@ test("post cards never skip a heading level", () => {
     assert.match(postCard(p, 2), /<h2>T<\/h2>/);
     // As a map callback it must not take the index as its level.
     assert.match([p, p].map((x) => postCard(x))[1], /<h3>T<\/h3>/);
+});
+
+test("a post's top picture is its card's picture and the picture shared links show", () => {
+    const post = readPost(
+        "guides/x.md",
+        `---\ntitle: T\ndescription: D\ndate: 2026-11-26\nkind: guide\n---\n<figure class="cover"><img src="/blog/img/posts/x.jpg" alt="Tuned's guide" width="1200" height="760"></figure>\n\nBody`,
+    );
+    assert.deepEqual(heroOf(post), { src: "/blog/img/posts/x.jpg", alt: "Tuned's guide", width: 1200, height: 760 });
+    assert.match(postCard(post), /<img class="thumb" src="\/blog\/img\/posts\/x.jpg" alt="" width="1200" height="760"/);
+    const page = postPage(SITE, post, {});
+    assert.match(page, /<meta property="og:image" content="https:\/\/www.tunedplayer.com\/blog\/img\/posts\/x.jpg" \/>/);
+    assert.match(page, /<meta property="og:image:height" content="760" \/>/);
+});
+
+test("every post opens with a picture and every card shows one, even without a cover of its own (Melvin, 2026-11-27)", () => {
+    const plain = readPost("guides/y.md", `---\ntitle: T\ndescription: D\ndate: 2026-11-26\nkind: guide\n---\nBody`);
+    assert.deepEqual(heroOf(plain), DEFAULT_COVERS.other);
+    assert.match(postCard(plain), /<img class="thumb" src="\/blog\/img\/posts\/blog.jpg" alt=""/);
+    assert.match(
+        postPage(SITE, plain, {}),
+        /<div class="prose">\n<figure class="cover"><img src="\/blog\/img\/posts\/blog.jpg" alt="Tuned, /,
+    );
+    const release = readPost(
+        "whats-new/tuned-9-0-0.md",
+        `---\ntitle: T\ndescription: D\ndate: 2026-11-26\nkind: release\nversion: 9.0.0\n---\nBody`,
+    );
+    const page = postPage(SITE, release, {});
+    assert.match(page, /<figure class="cover"><img src="\/blog\/img\/posts\/whats-new.jpg"/);
+    assert.match(page, /<meta property="og:image" content="https:\/\/www.tunedplayer.com\/blog\/img\/posts\/whats-new.jpg" \/>/);
+    // A post with its own cover isn't given a second one.
+    const own = readPost(
+        "guides/z.md",
+        `---\ntitle: T\ndescription: D\ndate: 2026-11-26\nkind: guide\n---\n<figure class="cover"><img src="/blog/img/posts/x.jpg" alt="A" width="1200" height="760"></figure>`,
+    );
+    assert.equal((postPage(SITE, own, {}).match(/class="cover"/g) || []).length, 1);
+});
+
+test("every guide, comparison and pick has a cover of its own, and every picture a card shows exists", () => {
+    const posts = join(here, "..", "site", "posts");
+    for (const folder of readdirSync(posts)) {
+        for (const name of readdirSync(join(posts, folder)).filter((f) => f.endsWith(".md"))) {
+            const post = readPost(`${folder}/${name}`, readFileSync(join(posts, folder, name), "utf8"));
+            if (post.kind !== "release") assert.ok(coverOf(post), `${folder}/${name} has no <figure class="cover">`);
+            assert.ok(existsSync(join(here, "..", "public", heroOf(post).src)), `${heroOf(post).src} is missing`);
+        }
+    }
 });
 
 test("a post's address is its file's path", () => {
@@ -161,8 +223,16 @@ test("the landing page's hero has the one download button and no Coming soon bad
     const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
     const hero = html.slice(html.indexOf('class="wrap hero"'), html.indexOf('class="facts"'));
     assert.ok(hero.includes('data-cta="apk-hero"'));
+    assert.equal((hero.match(/class="button/g) || []).length, 1, "hero has only the download button");
+    assert.ok(!hero.includes("features-hero"), "no secondary features CTA in the hero");
+    assert.ok(hero.includes("hero-install"), "sideload trust sits beside the download");
     assert.ok(!hero.includes("store-badge"), "no store badges in the hero");
     assert.equal(html.split('class="badges"').length - 1, 1, "the store badges appear once, in Coming soon");
+    assert.ok(html.includes('id="coming-soon"'), "Coming soon is not #download");
+    assert.ok(!html.includes('id="download"'), "no dead #download section");
+    assert.ok(!html.includes("See every feature"), "closing CTA is download-only");
+    assert.ok(html.includes("feature-more"), "feature groups progressive-disclose after a short list");
+    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Blog and Account in a Menu");
 });
 
 test("From the blog shows the chosen posts, then the newest that aren't release notes", async () => {
@@ -255,4 +325,68 @@ test("More from the blog links to posts on the same subject, not the same newest
 test("a release's search description names what changed", () => {
     const d = releaseDescription("2.0.1", "Tuned 2.0.1 is out: 2 fixed.", [{ text: "Subtitle timing" }, { text: "The splash screen." }]);
     assert.equal(d, "Tuned 2.0.1, the IPTV player for Android and Android TV, is out. Subtitle timing. The splash screen.");
+    assert.match(releaseDescription("2.13.3", "Tuned 2.13.3 is out.", []), /no changes that affect watching/);
+});
+
+test("blog index is a help desk: guides first, curated previews, no kind on cards", () => {
+    const post = (path, kind, title, description = "A useful description for the card.") => ({
+        path,
+        url: `/blog/${path.replace(/\.md$/, "")}/`,
+        folder: path.split("/")[0],
+        kind,
+        title,
+        description,
+        date: "2026-11-19",
+        version: kind === "release" ? title.replace(/.* /, "") : undefined,
+    });
+    const posts = [
+        post(
+            "whats-new/tuned-2-0-0.md",
+            "release",
+            "What's new in Tuned 2.0.0",
+            "Tuned 2.0.0, the IPTV player for Android and Android TV, is out.",
+        ),
+        post(
+            "whats-new/tuned-2-1-0.md",
+            "release",
+            "What's new in Tuned 2.1.0",
+            "Tuned 2.1.0, the IPTV player for Android and Android TV, is out. Favourites on the home screen.",
+        ),
+        post("guides/add-xtream-codes-playlist.md", "guide", "Xtream"),
+        post("guides/casting.md", "guide", "Casting"),
+        post("guides/add-m3u-playlist.md", "guide", "M3U"),
+        post("vs/duplecast.md", "compare", "Tuned vs Duplecast"),
+        post("vs/tivimate.md", "compare", "Tuned vs TiviMate"),
+        post("roundups/best-iptv-player-android-tv.md", "roundup", "Best IPTV player"),
+    ];
+    assert.equal(cardBlurb(posts[0]), "");
+    assert.equal(cardBlurb(posts[1]), "Favourites on the home screen.");
+    assert.deepEqual(
+        indexPreview(
+            posts.filter((p) => p.kind === "compare"),
+            "compare",
+        ).map((p) => p.path),
+        ["vs/tivimate.md", "vs/duplecast.md"],
+    );
+    assert.deepEqual(
+        indexPreview(
+            posts.filter((p) => p.kind === "release"),
+            "release",
+        ).map((p) => p.path),
+        ["whats-new/tuned-2-1-0.md"],
+    );
+    assert.equal(navIsCurrent("/blog/", "/blog/whats-new/"), true);
+    assert.equal(navIsCurrent("/account", "/blog/"), false);
+    const html = indexPage(SITE, { posts, latestVersion: "2.1.0" });
+    assert.match(html, /aria-current="page">Blog<\/a>/);
+    assert.match(html, /class="blog-intents"/);
+    assert.match(html, /href="#k-guide">Set up/);
+    assert.match(html, /href="\/blog\/feed\.xml">RSS/);
+    // Guides section before What's new.
+    assert.ok(html.indexOf('id="k-guide"') < html.indexOf('id="k-release"'));
+    // TiviMate before Duplecast; no kind label inside a kind section.
+    const compare = html.slice(html.indexOf('id="k-compare"'));
+    assert.ok(compare.indexOf("TiviMate") < compare.indexOf("Duplecast"));
+    assert.doesNotMatch(compare.slice(0, compare.indexOf("</section>")), /class="kind"/);
+    assert.match(html, /Best picks/);
 });

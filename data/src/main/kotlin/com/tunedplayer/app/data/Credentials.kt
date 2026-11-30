@@ -125,7 +125,8 @@ class CredentialStore(
     }
 
     fun save(credentials: Credentials) {
-        prefs.edit { putString(KEY_BLOB, encrypt(encode(credentials))) }
+        // commit: restore and the first download worker must see the login at once (apply() can lag a process death).
+        prefs.edit(commit = true) { putString(KEY_BLOB, encrypt(encode(credentials))) }
         cached = credentials
         maskInLogs(credentials)
     }
@@ -198,7 +199,7 @@ class CredentialStore(
     }
 
     private fun write(list: List<Credentials>) {
-        prefs.edit { putString(KEY_SAVED, encrypt(list.joinToString(LINE, transform = ::encode))) }
+        prefs.edit(commit = true) { putString(KEY_SAVED, encrypt(list.joinToString(LINE, transform = ::encode))) }
     }
 
     /** Gives a saved playlist a new name, the one in use included. */

@@ -58,11 +58,13 @@ internal object WidgetParts {
 internal fun WidgetCard(
     modifier: GlanceModifier = GlanceModifier,
     padding: Dp = 12.dp,
+    height: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val size = if (height == null) GlanceModifier.fillMaxSize() else GlanceModifier.fillMaxWidth().height(height)
     Column(
         modifier
-            .fillMaxSize()
+            .then(size)
             .appWidgetBackground()
             .background(GlanceTheme.colors.background)
             .cornerRadius(24.dp)
@@ -158,9 +160,10 @@ internal fun WidgetMessage(
     body: String?,
     button: String,
     compact: Boolean,
+    height: Dp? = null,
 ) {
     val context = LocalContext.current
-    WidgetCard {
+    WidgetCard(height = height) {
         Column(
             GlanceModifier.fillMaxSize().semantics { contentDescription = listOfNotNull(title, body).joinToString(". ") },
             horizontalAlignment = Alignment.CenterHorizontally,
