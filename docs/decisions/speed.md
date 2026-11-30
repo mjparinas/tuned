@@ -119,6 +119,6 @@ A big M3U can hold over a million episode rows in `items` (Melvin's dump: ~1.2M 
 - **Skip hidden countries at import** (default on): Settings › What's hidden › Don't store hidden countries. The next refresh leaves those regions out of the database; turning a country back on refreshes to load it (moved from [scope](scope.md) offered).
 - **Guide descriptions** are no longer stored (null on import; cleared on upgrade). Account share already omitted them.
 - **Compact Xtream URLs** (`xtream://live|movie|series/id.ext`) store templated links without repeating host and login; play expands them with the current login (`XtreamCompactUrl`).
-- **Partial sort indexes** (Room 28) for live and movies so episode keys do not fill those indexes.
+- **Partial sort indexes** were tried in Room 28 for live and movies so episode keys would not fill those indexes, but Room has no `@Index` form for `WHERE` clauses and rejects them after migrate; Room 29 drops any that 2.28.0 already wrote.
 - **Reclaim in Settings** › Updates and advanced › Troubleshooting: clear artwork cache, clear TMDB details, on-demand `VACUUM` (scheduled VACUUM stays ruled out).
 - **`items.searchName` kept** for Room FTS content-entity triggers. Normalizing episode show fields onto `show_groups` is deferred while lazy M3U is the main size win.
