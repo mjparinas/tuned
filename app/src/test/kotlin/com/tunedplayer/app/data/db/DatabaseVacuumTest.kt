@@ -8,6 +8,7 @@ import com.tunedplayer.app.core.Search
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,7 +51,19 @@ class DatabaseVacuumTest {
 
         assertTrue(result.bytesBefore > 0L)
         assertTrue(result.bytesAfter <= result.bytesBefore)
+        // freelist_count before VACUUM is flaky under Robolectric WAL; after a reclaim it must be empty.
         assertEquals(0L, freelistCount())
+    }
+
+    @Test
+    fun vacuumWithNoFreePagesReportsSkipped() = runBlocking {
+        db.items().insertAll((1L..100L).map { item(it) })
+
+        val result = DatabaseVacuum.run(db)
+
+        assertEquals(0L, result.freePagesBefore)
+        assertFalse(result.compacted)
+        assertEquals(result.bytesBefore, result.bytesAfter)
     }
 
     private fun freelistCount(): Long = db.openHelper.writableDatabase.query("PRAGMA freelist_count").use { c ->

@@ -10,7 +10,8 @@ import kotlin.test.assertTrue
 
 /**
  * Every refresh used to save the whole playlist again ("Saving channels" for minutes) even when the server sent the
- * very same file. These check that an unchanged file is recognised, and that anything else is still saved.
+ * very same file. These check that an unchanged file is recognised, and that anything else is still saved. Import
+ * settings (countries / lazy episodes) are part of the memo so changing them forces one fresh import.
  */
 class PlaylistMemoTest {
     @get:Rule val folder = TemporaryFolder()
@@ -23,49 +24,85 @@ class PlaylistMemoTest {
     ) = memo.fingerprint(text.byteInputStream())
 
     private val playlist = "#EXTM3U\n#EXTINF:-1 group-title=\"News\",CBC News\nhttp://example.test/live/1.ts\n"
+    private val importKey = "skip|1|AR,BR,DE"
 
     @Test
     fun theSameFileAgainIsUnchanged() {
         val memo = memo()
-        memo.remember(print(memo, playlist))
+        memo.remember(print(memo, playlist), importKey)
 
-        assertTrue(memo.unchanged(print(memo, playlist), cached = true))
+        assertTrue(memo.unchanged(print(memo, playlist), cached = true, importKey))
     }
 
     @Test
     fun aChangedFileIsSavedAgain() {
         val memo = memo()
-        memo.remember(print(memo, playlist))
+        memo.remember(print(memo, playlist), importKey)
 
-        assertFalse(memo.unchanged(print(memo, playlist.replace("CBC News", "CTV News")), cached = true))
+        assertFalse(memo.unchanged(print(memo, playlist.replace("CBC News", "CTV News")), cached = true, importKey))
     }
 
     @Test
     fun anEmptyCacheIsAlwaysFilled() {
         val memo = memo()
-        memo.remember(print(memo, playlist))
+        memo.remember(print(memo, playlist), importKey)
 
-        assertFalse(memo.unchanged(print(memo, playlist), cached = false))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = false, importKey))
     }
 
     @Test
     fun nothingRememberedOrForgottenMeansSave() {
         val memo = memo()
-        assertFalse(memo.unchanged(print(memo, playlist), cached = true))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey))
 
-        memo.remember(print(memo, playlist))
+        memo.remember(print(memo, playlist), importKey)
         memo.forget()
-        assertFalse(memo.unchanged(print(memo, playlist), cached = true))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey))
     }
 
     @Test
     fun aNewAppVersionReadsTheFileOnceMore() {
         val old = memo(salt = "1004000")
-        old.remember(print(old, playlist))
+        old.remember(print(old, playlist), importKey)
         val updated = memo(salt = "1005000")
 
         assertNotEquals(print(old, playlist), print(updated, playlist))
-        assertFalse(updated.unchanged(print(updated, playlist), cached = true))
+        assertFalse(updated.unchanged(print(updated, playlist), cached = true, importKey))
+    }
+
+    @Test
+    fun changedImportSettingsForceAFreshSave() {
+        val memo = memo()
+        memo.remember(print(memo, playlist), importKey)
+
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|1|US,CA"))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "all|1"))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|0|AR,BR,DE"))
+    }
+
+    @Test
+    fun importKeyFollowsSkipAndLazyEpisodeSettings() {
+        val all = AppSettings(skipHiddenAtImport = false, loadEpisodesOnOpen = true)
+        assertEquals("all|1", PlaylistMemo.importKey(all))
+
+        val skip =
+            AppSettings(
+                skipHiddenAtImport = true,
+                loadEpisodesOnOpen = false,
+                // Only CA and US shown: everything else hidden. EN follows those countries, so it stays visible too.
+                hiddenRegions = setOf("AR", "BR", "DE", "GB"),
+                seenRegions = setOf("AR", "BR", "CA", "DE", "GB", "US"),
+            )
+        assertEquals("skip|0|AR,BR,DE,GB", PlaylistMemo.importKey(skip))
+    }
+
+    @Test
+    fun aLegacyFingerprintWithoutImportKeyIsNotUnchanged() {
+        val memo = memo()
+        val print = print(memo, playlist)
+        folder.root.resolve("playlist.fingerprint").writeText(print)
+
+        assertFalse(memo.unchanged(print, cached = true, importKey))
     }
 
     @Test

@@ -287,8 +287,9 @@ class SyncRepository(
             runCatchingIo {
                 download(url, "playlist", Step.DownloadPlaylist, Step.ReadPlaylist, progress) { input, fingerprint ->
                     val print = fingerprint()
-                    // The same file as last time changes nothing: keep the cache and skip the minutes of saving.
-                    if (memo.unchanged(print, db.items().any())) {
+                    // Same file and same import settings (countries / lazy episodes) change nothing: keep the cache.
+                    val importKey = PlaylistMemo.importKey(settings.settings.first())
+                    if (memo.unchanged(print, db.items().any(), importKey)) {
                         AppLog.i(TAG_SYNC) { "The playlist hasn't changed since the last refresh; keeping the cache" }
                         return@download db.items().count()
                     }
@@ -314,7 +315,7 @@ class SyncRepository(
                             attempt(TAG_SYNC, "No shows from the API either") { addApiShows(api, order, add) }
                         }
                         markDetailsDue(xtream, shows)
-                    }.also { if (fromOneFile) memo.remember(print) }
+                    }.also { if (fromOneFile) memo.remember(print, importKey) }
                 }
             }
         val failure =

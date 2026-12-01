@@ -229,9 +229,11 @@ class SettingsViewModel(
 
     private val vacuumBusyFlow = MutableStateFlow(false)
     private val vacuumDoneFlow = MutableStateFlow(false)
+    private val vacuumSkippedFlow = MutableStateFlow(false)
     private val vacuumFailedFlow = MutableStateFlow(false)
     val vacuumBusy: StateFlow<Boolean> = vacuumBusyFlow.asStateFlow()
     val vacuumDone: StateFlow<Boolean> = vacuumDoneFlow.asStateFlow()
+    val vacuumSkipped: StateFlow<Boolean> = vacuumSkippedFlow.asStateFlow()
     val vacuumFailed: StateFlow<Boolean> = vacuumFailedFlow.asStateFlow()
 
     /**
@@ -243,6 +245,7 @@ class SettingsViewModel(
         if (vacuumBusyFlow.value) return
         vacuumBusyFlow.value = true
         vacuumDoneFlow.value = false
+        vacuumSkippedFlow.value = false
         vacuumFailedFlow.value = false
         container.appScope.launchSafely(
             "Settings",
@@ -252,12 +255,17 @@ class SettingsViewModel(
             },
         ) {
             try {
-                withContext(Dispatchers.IO) {
-                    container.quietStart.await()
-                    com.tunedplayer.app.data.db.DatabaseVacuum
-                        .run(container.db)
+                val result =
+                    withContext(Dispatchers.IO) {
+                        container.quietStart.await()
+                        com.tunedplayer.app.data.db.DatabaseVacuum
+                            .run(container.db)
+                    }
+                if (result.compacted) {
+                    vacuumDoneFlow.value = true
+                } else {
+                    vacuumSkippedFlow.value = true
                 }
-                vacuumDoneFlow.value = true
             } finally {
                 vacuumBusyFlow.value = false
             }
