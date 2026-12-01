@@ -20,7 +20,10 @@ object DatabaseVacuum {
         val bytesBefore: Long,
         val bytesAfter: Long,
         val freePagesBefore: Long,
-    )
+    ) {
+        /** False when there was nothing to reclaim (VACUUM was skipped). */
+        val compacted: Boolean get() = freePagesBefore > 0L
+    }
 
     /**
      * Reclaims free pages into the file size. Safe when Room's writer is idle (no open transaction on this connection).
@@ -42,7 +45,11 @@ object DatabaseVacuum {
             }
             val after = fileBytes(sql)
             AppLog.i(TAG) {
-                "Database compacted: ${mb(before)} → ${mb(after)} (free pages were $freePages)"
+                if (freePages > 0L) {
+                    "Database compacted: ${mb(before)} → ${mb(after)} (free pages were $freePages)"
+                } else {
+                    "No free pages to reclaim (${mb(before)})"
+                }
             }
             // Room's table observers may have been blocked during the exclusive lock; nudge them.
             db.invalidationTracker.refreshAsync()
