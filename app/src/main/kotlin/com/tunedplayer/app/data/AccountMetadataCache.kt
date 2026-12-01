@@ -3,7 +3,6 @@ package com.tunedplayer.app.data
 import com.tunedplayer.app.core.SharedMetadata
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
-import kotlinx.coroutines.CancellationException
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -23,17 +22,12 @@ class AccountMetadataCache(
 
     override suspend fun lookup(keys: List<String>): SharedLookup {
         if (!enabled() || keys.isEmpty()) return SharedLookup.Ok(emptyList())
-        return try {
-            SharedLookup.Ok(account.lookupMetadata(keys))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: SharedRateLimited) {
+        val result = attempt(TAG, "Couldn't look up shared metadata") { account.lookupMetadata(keys) }
+        if (result.exceptionOrNull() is SharedRateLimited) {
             pause()
-            SharedLookup.RateLimited
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Couldn't look up shared metadata", e)
-            SharedLookup.Ok(emptyList())
+            return SharedLookup.RateLimited
         }
+        return SharedLookup.Ok(result.getOrDefault(emptyList()))
     }
 
     override suspend fun contribute(rows: List<SharedMetadata.Row>) {
