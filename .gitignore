@@ -16,3 +16,9 @@ node_modules/
 .env
 # Built in CI from androidx/media (.github/actions/ffmpeg-decoder), never committed.
 app/libs/*.aar
+# Local store/TV package builds; listing assets live under docs/amazon-store/.
+*.aab
+*.vpkg
+aarch64-release/
+armv7-release/
+x86_64-release/
