@@ -1,7 +1,7 @@
 # One place for every version. Dependabot (weekly, into staging) keeps these current; see docs/decisions/tooling.md.
 [versions]
 androidx-test-core = "1.6.1"
-agp = "9.5.2"
+agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 coroutines = "1.11.0"
