@@ -118,11 +118,11 @@ class PlayerTools(
     val subtitleTimingButton: ImageButton = button(R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing) { pickSubtitleTiming() }
 
     /**
-     * Switches the sound track on films and episodes with more than one; placed beside CC. Hidden on live TV and when
-     * the stream has only one track.
+     * Switches the sound track on films and episodes with more than one; placed beside CC. Stays in place and greyed
+     * out when there is nothing to pick (live TV, one track) or while casting.
      */
     val audioButton: ImageButton =
-        button(R.drawable.ic_player_audio, R.string.player_audio) { pickAudio() }.apply { visibility = View.GONE }
+        button(R.drawable.ic_player_audio, R.string.player_audio) { pickAudio() }.also { it.usable(false) }
 
     /** Puts another button (the cast button) at the start of the toolbar. */
     fun addButton(view: View) {
@@ -194,13 +194,11 @@ class PlayerTools(
     }
 
     /**
-     * Films and episodes with more than one sound track: show the audio button beside CC. Live TV and a single track
-     * hide it. Greyed out while casting (the TV's track can't be switched from here).
+     * Films and episodes with more than one sound track: the audio button beside CC is usable. Live TV, a single track
+     * and casting leave it greyed out in place (the TV's track can't be switched from here).
      */
     private fun refreshAudio() {
-        val choice = !hooks.isLive() && AudioPicker.hasChoice(tracks)
-        audioButton.isVisible = choice
-        audioButton.usable(choice && !hooks.casting())
+        audioButton.usable(!hooks.isLive() && AudioPicker.hasChoice(tracks) && !hooks.casting())
     }
 
     private fun renditionChoice(tracks: Tracks): Boolean =

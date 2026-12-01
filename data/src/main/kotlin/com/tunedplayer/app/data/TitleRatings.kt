@@ -62,6 +62,9 @@ class TitleRatings(
             val names = unasked(tv)
             if (names.isEmpty()) return@withLock
             AppLog.i(TAG) { "Looking up ${names.size} ratings for Top rated" }
+            // Count is known: show progress while the shared cache (and then TMDB) fills, so a huge movie library
+            // doesn't look stuck during the batch lookups.
+            running.value = Progress(tv, done = 0, total = names.size, startedAt)
             // Pull what other devices already shared before asking TMDB title by title.
             if (metadata.sharedEnabled()) {
                 val fromShared = attempt(TAG, "Shared ratings lookup failed") { metadata.fillFromShared(names, tv) }.getOrDefault(0)
@@ -97,7 +100,8 @@ class TitleRatings(
                     chunk
                         .map { name ->
                             async {
-                                attempt(TAG, "Rating lookup failed") { metadata.ask(name, tv) }
+                                // Shared cache already ran in fill(); skip one-key shared asks here.
+                                attempt(TAG, "Rating lookup failed") { metadata.ask(name, tv, useShared = false) }
                                     .getOrDefault(RatingAsk.FAILED)
                             }
                         }.awaitAll()

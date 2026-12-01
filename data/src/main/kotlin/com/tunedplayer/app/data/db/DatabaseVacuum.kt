@@ -1,0 +1,61 @@
+package com.tunedplayer.app.data.db
+
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.tunedplayer.app.diagnostics.AppLog
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Compacts the on-disk database after large deletes (docs/decisions/speed.md › Database size). Follows Room's own
+ * [androidx.room.RoomDatabase.clearAllTables] pattern: checkpoint the WAL, then `VACUUM`, never inside a transaction.
+ * [exclusive] is also held by the one-time episode collapse so reclaim and collapse never lock the file at once.
+ */
+object DatabaseVacuum {
+    private const val TAG = "DatabaseVacuum"
+
+    /** Shared with [com.tunedplayer.app.data.EpisodeCollapseJob] so VACUUM never races a million-row rewrite. */
+    val exclusive = Mutex()
+
+    data class Result(
+        val bytesBefore: Long,
+        val bytesAfter: Long,
+        val freePagesBefore: Long,
+    )
+
+    /**
+     * Reclaims free pages into the file size. Safe when Room's writer is idle (no open transaction on this connection).
+     * Concurrent readers may briefly wait; that is why Settings runs this only on demand, never on a schedule.
+     */
+    suspend fun run(db: TunedDatabase): Result = exclusive.withLock {
+        offMain {
+            val sql = db.openHelper.writableDatabase
+            check(!sql.inTransaction()) { "Can't compact the database while a write is in progress" }
+            val freePages = pragmaLong(sql, "PRAGMA freelist_count")
+            val before = fileBytes(sql)
+            // Truncate the WAL first so VACUUM sees one file and the -wal copy can shrink too (Room clearAllTables does
+            // the same with FULL; TRUNCATE also resets the WAL file size).
+            sql.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            if (freePages > 0L) {
+                // VACUUM returns no rows; execSQL is correct. PRAGMA checkpoint above must use query() because it returns
+                // columns — execSQL on a returning PRAGMA fails on some Android SQLite builds.
+                sql.execSQL("VACUUM")
+            }
+            val after = fileBytes(sql)
+            AppLog.i(TAG) {
+                "Database compacted: ${mb(before)} → ${mb(after)} (free pages were $freePages)"
+            }
+            // Room's table observers may have been blocked during the exclusive lock; nudge them.
+            db.invalidationTracker.refreshAsync()
+            Result(before, after, freePages)
+        }
+    }
+
+    private fun fileBytes(sql: SupportSQLiteDatabase): Long = pragmaLong(sql, "PRAGMA page_count") * pragmaLong(sql, "PRAGMA page_size")
+
+    private fun pragmaLong(
+        sql: SupportSQLiteDatabase,
+        pragma: String,
+    ): Long = sql.query(pragma).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+
+    private fun mb(bytes: Long): String = "${bytes / 1_000_000} MB"
+}
