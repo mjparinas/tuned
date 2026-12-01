@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Programm wird verarbeitet</string>
     <string name="sync_step_save_guide">Programm wird gespeichert</string>
     <string name="sync_step_library">Filme und Serien werden geladen</string>
+    <string name="sync_step_compact">Datenbank wird verdichtet</string>
     <string name="sync_waiting_server">Warte auf den Server…</string>
     <string name="sync_size_so_far">%1$s bisher</string>
     <plurals name="progress_seconds_left">

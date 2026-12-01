@@ -9,9 +9,18 @@ import kotlinx.coroutines.sync.withLock
  * Compacts the on-disk database after large deletes (docs/decisions/speed.md › Database size). Follows Room's own
  * [androidx.room.RoomDatabase.clearAllTables] pattern: checkpoint the WAL, then `VACUUM`, never inside a transaction.
  * [exclusive] is also held by the one-time episode collapse so reclaim and collapse never lock the file at once.
+ *
+ * A full refresh that frees at least [AUTO_MIN_FREE_BYTES] (country skip, lazy episodes) runs this itself so people
+ * never need Settings › Reclaim for the common case (Melvin, 2026-11-30). Scheduled VACUUM stays ruled out.
  */
 object DatabaseVacuum {
     private const val TAG = "DatabaseVacuum"
+
+    /**
+     * Free pages worth at least this many bytes after a refresh → compact automatically. Small refreshes leave free
+     * pages for the next side-table write; a country filter that drops most of a 1 GB catalogue is well above this.
+     */
+    const val AUTO_MIN_FREE_BYTES = 32L * 1_000_000
 
     /** Shared with [com.tunedplayer.app.data.EpisodeCollapseJob] so VACUUM never races a million-row rewrite. */
     val exclusive = Mutex()
@@ -26,24 +35,38 @@ object DatabaseVacuum {
     }
 
     /**
+     * Free bytes in the main file after a WAL checkpoint. Holds [exclusive]. Call before deciding to show a Compact
+     * step so the UI only appears when VACUUM will do real work.
+     */
+    suspend fun freeBytes(db: TunedDatabase): Long = exclusive.withLock {
+        offMain {
+            val sql = db.openHelper.writableDatabase
+            check(!sql.inTransaction()) { "Can't measure free pages while a write is in progress" }
+            sql.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            pragmaLong(sql, "PRAGMA freelist_count") * pragmaLong(sql, "PRAGMA page_size")
+        }
+    }
+
+    /**
      * Reclaims free pages into the file size. Safe when Room's writer is idle (no open transaction on this connection).
-     * Concurrent readers may briefly wait; that is why Settings runs this only on demand, never on a schedule.
+     * Concurrent readers may briefly wait; Settings offers this on demand, and a refresh runs it when free space is
+     * large enough ([AUTO_MIN_FREE_BYTES]).
      */
     suspend fun run(db: TunedDatabase): Result = exclusive.withLock {
         offMain {
             val sql = db.openHelper.writableDatabase
             check(!sql.inTransaction()) { "Can't compact the database while a write is in progress" }
-            val freePages = pragmaLong(sql, "PRAGMA freelist_count")
-            val before = fileBytes(sql)
-            // Truncate the WAL first so VACUUM sees one file and the -wal copy can shrink too (Room clearAllTables does
-            // the same with FULL; TRUNCATE also resets the WAL file size).
+            // Checkpoint first: WAL deletes aren't in freelist_count until they're in the main file (Robolectric too).
             sql.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+            val pageSize = pragmaLong(sql, "PRAGMA page_size")
+            val freePages = pragmaLong(sql, "PRAGMA freelist_count")
+            val before = pragmaLong(sql, "PRAGMA page_count") * pageSize
             if (freePages > 0L) {
                 // VACUUM returns no rows; execSQL is correct. PRAGMA checkpoint above must use query() because it returns
                 // columns — execSQL on a returning PRAGMA fails on some Android SQLite builds.
                 sql.execSQL("VACUUM")
             }
-            val after = fileBytes(sql)
+            val after = pragmaLong(sql, "PRAGMA page_count") * pageSize
             AppLog.i(TAG) {
                 if (freePages > 0L) {
                     "Database compacted: ${mb(before)} → ${mb(after)} (free pages were $freePages)"
@@ -56,8 +79,6 @@ object DatabaseVacuum {
             Result(before, after, freePages)
         }
     }
-
-    private fun fileBytes(sql: SupportSQLiteDatabase): Long = pragmaLong(sql, "PRAGMA page_count") * pragmaLong(sql, "PRAGMA page_size")
 
     private fun pragmaLong(
         sql: SupportSQLiteDatabase,
