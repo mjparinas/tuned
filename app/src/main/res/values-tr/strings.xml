@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Rehber işleniyor</string>
     <string name="sync_step_save_guide">Rehber kaydediliyor</string>
     <string name="sync_step_library">Filmler ve diziler alınıyor</string>
+    <string name="sync_step_compact">Veritabanı sıkıştırılıyor</string>
     <string name="sync_waiting_server">Sunucu bekleniyor…</string>
     <string name="sync_size_so_far">Şimdiye kadar %1$s</string>
     <plurals name="progress_seconds_left">

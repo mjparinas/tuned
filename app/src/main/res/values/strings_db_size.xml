@@ -17,7 +17,7 @@
     <string name="settings_clear_tmdb_summary">Removes saved TMDB summaries, cast and season info from the device</string>
     <string name="settings_clear_tmdb_done">Title details cleared</string>
     <string name="settings_reclaim_db">Reclaim database space</string>
-    <string name="settings_reclaim_db_summary">Compacts the database after a large cleanup. May take a minute on a big playlist</string>
+    <string name="settings_reclaim_db_summary">Usually happens after a refresh that frees a lot of space. Tap to compact any leftover free pages; may take a minute on a big playlist</string>
     <string name="settings_reclaim_db_busy">Reclaiming space…</string>
     <string name="settings_reclaim_db_done">Database compacted</string>
     <string name="settings_reclaim_db_skipped">No free pages to reclaim</string>

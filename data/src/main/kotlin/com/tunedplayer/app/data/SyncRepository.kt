@@ -23,6 +23,7 @@ import com.tunedplayer.app.core.XtreamUrls
 import com.tunedplayer.app.data.SyncProgress.Step
 import com.tunedplayer.app.data.db.CatchUpEntity
 import com.tunedplayer.app.data.db.CatchUpItemEntity
+import com.tunedplayer.app.data.db.DatabaseVacuum
 import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import com.tunedplayer.app.data.db.DeferredEpisodesWriter
 import com.tunedplayer.app.data.db.EpisodeCollapse
@@ -146,6 +147,15 @@ class SyncRepository(
                 }
 
                 else -> {}
+            }
+            // Country skip / lazy episodes can leave hundreds of MB of free pages; compact here so Reclaim isn't needed.
+            // Small freelists stay for the next side-table write (docs/decisions/speed.md). Not fatal if it fails.
+            attempt(TAG_SYNC, "Database compact after refresh failed") {
+                val free = DatabaseVacuum.freeBytes(db)
+                if (free < DatabaseVacuum.AUTO_MIN_FREE_BYTES) return@attempt
+                plan.steps = plan.steps + SyncProgress.Step.Compact
+                plan.report(SyncProgress(SyncProgress.Step.Compact))
+                DatabaseVacuum.run(db)
             }
             Result(items, programmes)
         }

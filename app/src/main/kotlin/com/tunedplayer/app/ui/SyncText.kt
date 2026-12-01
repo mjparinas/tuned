@@ -43,6 +43,7 @@ object SyncText {
         Step.ReadGuide -> R.string.sync_step_read_guide
         Step.SaveGuide -> R.string.sync_step_save_guide
         Step.Library -> R.string.sync_step_library
+        Step.Compact -> R.string.sync_step_compact
     }
 
     /**
@@ -67,7 +68,7 @@ object SyncText {
             listOfNotNull(percent(progress), rows).joinToString(" · ").ifEmpty { null }
         }
 
-        Step.SavePlaylist, Step.SaveGuide, Step.Details -> {
+        Step.SavePlaylist, Step.SaveGuide, Step.Details, Step.Compact -> {
             percent(progress)
         }
     }
