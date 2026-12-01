@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Traitement du guide</string>
     <string name="sync_step_save_guide">Enregistrement du guide</string>
     <string name="sync_step_library">Récupération des films et séries</string>
+    <string name="sync_step_compact">Compression de la base de données</string>
     <string name="sync_waiting_server">En attente du serveur…</string>
     <string name="sync_size_so_far">%1$s jusqu\'ici</string>
     <plurals name="progress_seconds_left">
@@ -135,6 +136,11 @@
     <string name="profiles_done">OK</string>
     <string name="profiles_ask_at_start">Demander qui regarde au démarrage</string>
     <string name="profiles_ask_at_start_summary">Affiche les profils à chaque ouverture de Tuned</string>
+    <string name="profiles_preparing">Mise à jour de Tuned…</string>
+    <string name="profiles_preparing_summary">Cela peut prendre une minute après une mise à jour. Vos profils s’afficheront quand ce sera prêt.</string>
+    <string name="profiles_opening">Ouverture…</string>
+    <string name="profiles_opening_slow">Après une mise à jour, cela peut prendre une minute pendant que Tuned met à jour votre bibliothèque.</string>
+    <string name="profiles_opening_failed">Impossible d’ouvrir ce profil. Ouvrez Journaux pour voir ce qui s’est passé.</string>
     <string name="profile_default_name">Moi</string>
     <string name="profile_add">Ajouter un profil</string>
     <string name="profile_new_title">Nouveau profil</string>

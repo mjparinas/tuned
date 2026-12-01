@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">جارٍ معالجة الدليل</string>
     <string name="sync_step_save_guide">جارٍ حفظ الدليل</string>
     <string name="sync_step_library">جارٍ جلب الأفلام والمسلسلات</string>
+    <string name="sync_step_compact">جارٍ ضغط قاعدة البيانات</string>
     <string name="sync_waiting_server">في انتظار الخادم…</string>
     <string name="sync_size_so_far">%1$s حتى الآن</string>
     <plurals name="progress_seconds_left">
@@ -147,6 +148,11 @@
     <string name="profiles_done">تم</string>
     <string name="profiles_ask_at_start">السؤال عمّن يشاهد عند البدء</string>
     <string name="profiles_ask_at_start_summary">يعرض الملفات الشخصية في كل مرة يُفتح فيها Tuned</string>
+    <string name="profiles_preparing">جارٍ تحديث Tuned…</string>
+    <string name="profiles_preparing_summary">قد يستغرق هذا دقيقة بعد التحديث. ستظهر ملفاتك الشخصية عندما يصبح جاهزاً.</string>
+    <string name="profiles_opening">جارٍ الفتح…</string>
+    <string name="profiles_opening_slow">بعد التحديث قد يستغرق هذا دقيقة بينما يحدّث Tuned مكتبتك.</string>
+    <string name="profiles_opening_failed">تعذّر فتح هذا الملف الشخصي. افتح السجلات لمعرفة ما حدث.</string>
     <string name="profile_default_name">أنا</string>
     <string name="profile_add">إضافة ملف شخصي</string>
     <string name="profile_new_title">ملف شخصي جديد</string>

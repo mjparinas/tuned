@@ -69,6 +69,7 @@
     <string name="sync_step_read_guide">Processing the guide</string>
     <string name="sync_step_save_guide">Saving the guide</string>
     <string name="sync_step_library">Getting films and shows</string>
+    <string name="sync_step_compact">Compacting the database</string>
     <string name="sync_waiting_server">Waiting for the server…</string>
     <string name="sync_size_so_far">%1$s so far</string>
     <!-- How much longer a countable job has left, after the count or size (Melvin, 2026-11-22). -->
@@ -143,6 +144,11 @@
     <string name="profiles_done">Done</string>
     <string name="profiles_ask_at_start">Ask who\'s watching at start</string>
     <string name="profiles_ask_at_start_summary">Shows the profiles each time Tuned opens</string>
+    <string name="profiles_preparing">Updating Tuned…</string>
+    <string name="profiles_preparing_summary">This can take a minute after an update. Your profiles will show when it\'s ready.</string>
+    <string name="profiles_opening">Opening…</string>
+    <string name="profiles_opening_slow">After an update this can take a minute while Tuned updates your library.</string>
+    <string name="profiles_opening_failed">Couldn\'t open that profile. Open Logs to see what went wrong.</string>
     <string name="profile_default_name">Me</string>
     <string name="profile_add">Add profile</string>
     <string name="profile_new_title">New profile</string>

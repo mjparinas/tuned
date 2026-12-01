@@ -135,6 +135,7 @@ class AppReset(
         context.noBackupFilesDir.resolve(PlaylistCache.DIR).deleteRecursively()
         SpeedTrace.clear(context)
         EpisodeCollapseJob.clear(context)
+        HiddenPurgeJob.clear(context.noBackupFilesDir)
         context.cacheDir
             .listFiles()
             .orEmpty()

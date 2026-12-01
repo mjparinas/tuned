@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Rehber işleniyor</string>
     <string name="sync_step_save_guide">Rehber kaydediliyor</string>
     <string name="sync_step_library">Filmler ve diziler alınıyor</string>
+    <string name="sync_step_compact">Veritabanı sıkıştırılıyor</string>
     <string name="sync_waiting_server">Sunucu bekleniyor…</string>
     <string name="sync_size_so_far">Şimdiye kadar %1$s</string>
     <plurals name="progress_seconds_left">
@@ -131,6 +132,11 @@
     <string name="profiles_done">Bitti</string>
     <string name="profiles_ask_at_start">Açılışta kimin izlediğini sor</string>
     <string name="profiles_ask_at_start_summary">Tuned her açıldığında profilleri gösterir</string>
+    <string name="profiles_preparing">Tuned güncelleniyor…</string>
+    <string name="profiles_preparing_summary">Bir güncellemeden sonra bu bir dakika sürebilir. Hazır olunca profilleriniz görünür.</string>
+    <string name="profiles_opening">Açılıyor…</string>
+    <string name="profiles_opening_slow">Bir güncellemeden sonra Tuned kitaplığınızı güncellerken bu bir dakika sürebilir.</string>
+    <string name="profiles_opening_failed">O profil açılamadı. Ne olduğunu görmek için Günlükler’i açın.</string>
     <string name="profile_default_name">Ben</string>
     <string name="profile_add">Profil ekle</string>
     <string name="profile_new_title">Yeni profil</string>

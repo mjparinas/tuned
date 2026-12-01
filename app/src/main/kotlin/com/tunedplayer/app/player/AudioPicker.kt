@@ -14,8 +14,8 @@ import java.util.Locale
 
 /**
  * Audio language picker for films and episodes (Melvin, 2026-11-29): when a stream has more than one sound track, a
- * button beside CC lists them so switching languages doesn't need the settings menu. Live TV hides it (one language is
- * usual there); while casting it stays greyed out, since the TV picks its own track.
+ * button beside CC lists them so switching languages doesn't need the settings menu. The button stays in place and is
+ * greyed out on live TV, when there is only one track, or while casting (the TV picks its own track).
  */
 @OptIn(UnstableApi::class)
 object AudioPicker {

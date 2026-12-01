@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">正在处理节目单</string>
     <string name="sync_step_save_guide">正在保存节目单</string>
     <string name="sync_step_library">正在获取电影和剧集</string>
+    <string name="sync_step_compact">正在压缩数据库</string>
     <string name="sync_waiting_server">正在等待服务器…</string>
     <string name="sync_size_so_far">已下载 %1$s</string>
     <plurals name="progress_seconds_left">
@@ -127,6 +128,11 @@
     <string name="profiles_done">完成</string>
     <string name="profiles_ask_at_start">启动时询问谁在观看</string>
     <string name="profiles_ask_at_start_summary">每次打开 Tuned 时显示个人资料</string>
+    <string name="profiles_preparing">正在更新 Tuned…</string>
+    <string name="profiles_preparing_summary">更新后可能需要一分钟。准备好后会显示你的个人资料。</string>
+    <string name="profiles_opening">正在打开…</string>
+    <string name="profiles_opening_slow">更新后，Tuned 更新媒体库时可能需要一分钟。</string>
+    <string name="profiles_opening_failed">无法打开该个人资料。打开日志查看原因。</string>
     <string name="profile_default_name">我</string>
     <string name="profile_add">添加个人资料</string>
     <string name="profile_new_title">新个人资料</string>

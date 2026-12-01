@@ -189,6 +189,7 @@ class TunedAccount(
         val request = signedIn(post("api/metadata/lookup", body))
         val (status, text) = call(request)
         if (status == HTTP_NOT_FOUND) return emptyList()
+        if (status == HTTP_TOO_MANY) throw SharedRateLimited()
         if (status != HTTP_OK) throw IOException("Metadata lookup answered $status")
         val reply = json.decodeFromString(MetaLookupReply.serializer(), text)
         return reply.rows.map {
@@ -233,6 +234,7 @@ class TunedAccount(
         val request = signedIn(post("api/metadata/contribute", body))
         val (status) = call(request)
         if (status == HTTP_NOT_FOUND) return
+        if (status == HTTP_TOO_MANY) throw SharedRateLimited()
         if (status != HTTP_OK) throw IOException("Metadata contribute answered $status")
     }
 
@@ -498,6 +500,7 @@ class TunedAccount(
         const val HTTP_OK = 200
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_NOT_FOUND = 404
+        const val HTTP_TOO_MANY = 429
         const val HTTP_CONFLICT = 409
         val JSON = "application/json".toMediaType()
         val GZIP = "application/gzip".toMediaType()

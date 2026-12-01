@@ -7,8 +7,8 @@
     <string name="settings_load_all_episodes_summary">Put every deferred episode back in the database</string>
     <string name="settings_load_all_episodes_busy">Loading episodes…</string>
     <string name="settings_load_all_episodes_done">All episodes loaded</string>
-    <string name="settings_skip_hidden_at_import">Don\'t store hidden countries</string>
-    <string name="settings_skip_hidden_at_import_summary">Hidden countries and languages are left out of the database on the next refresh, so Tuned stays smaller and faster. Turn a country back on and refresh to load it</string>
+    <string name="settings_skip_hidden_at_import">छिपा हुआ संग्रहीत न करें</string>
+    <string name="settings_skip_hidden_at_import_summary">छिपे देश, भाषाएँ, समूह और 24/7 चैनल डेटाबेस से तुरंत हटा दिए जाते हैं, और अगला रीफ़्रेश उन्हें वापस नहीं लाएगा। किसी को वापस चालू करें और लोड करने के लिए रीफ़्रेश करें</string>
     <string name="show_loading_episodes">Loading episodes…</string>
     <string name="settings_clear_artwork">Clear artwork cache</string>
     <string name="settings_clear_artwork_summary">Frees space used by channel logos and posters; they download again when needed</string>
@@ -17,7 +17,9 @@
     <string name="settings_clear_tmdb_summary">Removes saved TMDB summaries, cast and season info from the device</string>
     <string name="settings_clear_tmdb_done">Title details cleared</string>
     <string name="settings_reclaim_db">Reclaim database space</string>
-    <string name="settings_reclaim_db_summary">Compacts the database after a large cleanup. May take a minute on a big playlist</string>
+    <string name="settings_reclaim_db_summary">आमतौर पर तब होता है जब रिफ़्रेश बहुत जगह खाली करता है। बची खाली पृष्ठों को संक्षिप्त करने के लिए टैप करें; बड़ी प्लेलिस्ट पर एक मिनट लग सकता है</string>
     <string name="settings_reclaim_db_busy">Reclaiming space…</string>
     <string name="settings_reclaim_db_done">Database compacted</string>
+    <string name="settings_reclaim_db_skipped">पुनः प्राप्त करने के लिए कोई खाली पृष्ठ नहीं</string>
+    <string name="settings_reclaim_db_failed">डेटाबेस को संक्षिप्त नहीं किया जा सका। जब और कुछ रिफ़्रेश न हो रहा हो तब फिर कोशिश करें</string>
 </resources>

@@ -22,6 +22,7 @@ Melvin, 2026-11-17: "optimize for the app not crashing or being unreliable", and
 ## The log
 
 - `AppLog` keeps the last 1,000 lines in memory. Every level is always kept (Melvin, 2026-11-18: "remove developer mode but keep logs"); the detailed debug and info lines come only from sync and casting, so they are few, and their text is built lazily. Debug builds mirror every line to logcat.
+- **Refresh and purge stats** (Melvin, 2026-12-01): each playlist refresh logs start and end with the on-disk database size, the playlist/guide download size, how many live / movies / shows were found, how many Don't store what's hidden ignored, duplicates, how many rows were saved (plus deferred episodes when lazy), and guide programme count. An immediate hidden purge logs how many streams, deferred episodes and programmes it deleted and the database size before → after.
 - **No login ever reaches the log** ([security](security.md)). Every line goes through `AppLog.scrub`: `LogScrubber` (`:core`, tested) masks Xtream stream paths, `user:pass@` addresses and secret query values (`username`, `password`, `token`, `api_key`, …) without knowing the login, and the login in use is masked on top (set by `CredentialStore` on load and save, cleared on sign-out).
 
 ## Settings › Updates and advanced › Logs
