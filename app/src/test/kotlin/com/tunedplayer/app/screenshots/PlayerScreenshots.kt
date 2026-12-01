@@ -122,7 +122,7 @@ class PlayerScreenshots {
         captionsOn = false,
     )
 
-    /** Films and episodes with more than one sound track: the audio button sits beside CC (Melvin, 2026-11-29). */
+    /** Films and episodes with more than one sound track: the audio button beside CC is usable (Melvin, 2026-11-29). */
     @Test
     fun audioPicker() = shot(
         "player-audio",
@@ -135,7 +135,7 @@ class PlayerScreenshots {
         ),
         note = null,
         busy = false,
-        showAudio = true,
+        audioUsable = true,
     )
 
     @Test
@@ -148,7 +148,7 @@ class PlayerScreenshots {
         busy: Boolean,
         glance: StreamInfo.Pills? = null,
         captionsOn: Boolean = true,
-        showAudio: Boolean = false,
+        audioUsable: Boolean = false,
         casting: Boolean = false,
         volume: Float? = 0.6f,
     ) {
@@ -191,7 +191,7 @@ class PlayerScreenshots {
         tintScrubber(playerView, playerAccent(activity, Accent.VIOLET, dynamicColour = false))
         placeBesideCaptions(
             playerView,
-            captionButtons(activity, timingUsable = !casting && captionsOn, showAudio = showAudio && !casting),
+            captionButtons(activity, timingUsable = !casting && captionsOn, audioUsable = audioUsable && !casting),
         )
         val density = activity.resources.displayMetrics.density
         val overlay = topBar(activity, density, glance, casting)
@@ -305,17 +305,17 @@ class PlayerScreenshots {
     }
 
     /**
-     * Subtitle search, timing and audio beside CC; timing is greyed out while casting or while subtitles are off, and
-     * audio only shows when the film or episode has more than one sound track.
+     * Subtitle search, timing and audio beside CC; timing and audio stay in place and are greyed out when they can't
+     * work (casting, subtitles off, or no audio choice).
      */
     private fun captionButtons(
         activity: ComponentActivity,
         timingUsable: Boolean,
-        showAudio: Boolean = false,
+        audioUsable: Boolean = false,
     ) = buildList {
         add(toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search))
         add(toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply { usable(timingUsable) })
-        if (showAudio) add(toolButton(activity, R.drawable.ic_player_audio, R.string.player_audio))
+        add(toolButton(activity, R.drawable.ic_player_audio, R.string.player_audio).apply { usable(audioUsable) })
     }
 
     private fun toolButton(
