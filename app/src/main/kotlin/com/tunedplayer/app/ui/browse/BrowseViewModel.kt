@@ -634,7 +634,12 @@ class BrowseViewModel(
     ) {
         filter(kind).value = Filter.All
         viewModelScope.launchSafely("BrowseViewModel") {
+            val skip =
+                container.settings.settings
+                    .first()
+                    .skipHiddenAtImport
             container.settings.update { it.copy(hiddenGroups = it.hiddenGroups + HiddenGroups.key(kind.code, group)) }
+            if (skip) container.sync.purgeHidden()
         }
     }
 
@@ -644,8 +649,13 @@ class BrowseViewModel(
         group: String,
     ) {
         viewModelScope.launchSafely("BrowseViewModel") {
+            val skip =
+                container.settings.settings
+                    .first()
+                    .skipHiddenAtImport
             container.settings.update { it.copy(hiddenGroups = it.hiddenGroups - HiddenGroups.key(kind.code, group)) }
             filter(kind).value = Filter.Group(group)
+            if (skip) container.scheduler.refreshNow()
         }
     }
 

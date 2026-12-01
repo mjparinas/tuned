@@ -182,7 +182,7 @@ class AppContainer(
     /** Movies and show cards shared for provider-fail fallback (docs/decisions/playlist.md). */
     val sharedCatalog by lazy { SharedCatalog(context, db, credentials::load, tunedAccount) }
     val accountChannels by lazy { AccountChannels(tunedAccount, sync, credentials::load) }
-    private val accountMetadata by lazy { AccountMetadataCache(tunedAccount) { connectivity.onlineNow() } }
+    private val accountMetadata by lazy { AccountMetadataCache(tunedAccount, online = { connectivity.onlineNow() }) }
     val reminders by lazy { Reminders(context) }
     val events by lazy { EventsRepository(db, settings, reminders) }
     val offline by lazy { Offline(context, db, settings) { watching() || recordingOpen.value } }

@@ -7,8 +7,8 @@
     <string name="settings_load_all_episodes_summary">Put every deferred episode back in the database</string>
     <string name="settings_load_all_episodes_busy">Loading episodes…</string>
     <string name="settings_load_all_episodes_done">All episodes loaded</string>
-    <string name="settings_skip_hidden_at_import">Don\'t store hidden countries</string>
-    <string name="settings_skip_hidden_at_import_summary">Hidden countries and languages are left out of the database on the next refresh, so Tuned stays smaller and faster. Turn a country back on and refresh to load it</string>
+    <string name="settings_skip_hidden_at_import">Non memorizzare ciò che è nascosto</string>
+    <string name="settings_skip_hidden_at_import_summary">Paesi, lingue, gruppi e canali 24/7 nascosti vengono rimossi subito dal database e il prossimo aggiornamento non li riporta. Riattiva uno e aggiorna per caricarlo</string>
     <string name="show_loading_episodes">Loading episodes…</string>
     <string name="settings_clear_artwork">Clear artwork cache</string>
     <string name="settings_clear_artwork_summary">Frees space used by channel logos and posters; they download again when needed</string>
@@ -17,7 +17,9 @@
     <string name="settings_clear_tmdb_summary">Removes saved TMDB summaries, cast and season info from the device</string>
     <string name="settings_clear_tmdb_done">Title details cleared</string>
     <string name="settings_reclaim_db">Reclaim database space</string>
-    <string name="settings_reclaim_db_summary">Compacts the database after a large cleanup. May take a minute on a big playlist</string>
+    <string name="settings_reclaim_db_summary">Di solito dopo un aggiornamento che libera molto spazio. Tocca per compattare le pagine libere rimaste; su una playlist grande può richiedere un minuto</string>
     <string name="settings_reclaim_db_busy">Reclaiming space…</string>
     <string name="settings_reclaim_db_done">Database compacted</string>
+    <string name="settings_reclaim_db_skipped">Nessuna pagina libera da recuperare</string>
+    <string name="settings_reclaim_db_failed">Impossibile compattare il database. Riprova quando non c’è altro aggiornamento in corso</string>
 </resources>
