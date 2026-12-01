@@ -66,6 +66,8 @@ object EpisodeCollapseJob {
                 AppLog.w(TAG, "Couldn't optimize the library", e)
             }
         }
+        // Collapse frees a lot of pages; shrink the file now (outside the rewrite lock to avoid nesting VACUUM).
+        attempt(TAG, "Couldn't compact after episode collapse") { DatabaseVacuum.run(db) }
     }
 
     /** Sign-out: the marker goes with the rest of the cache so a new playlist collapses again if needed. */

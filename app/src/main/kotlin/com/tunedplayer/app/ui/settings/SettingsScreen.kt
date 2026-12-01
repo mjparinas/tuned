@@ -80,6 +80,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -142,12 +143,37 @@ class SettingsViewModel(
     }
 
     /**
-     * Skip hidden countries at import. Turning it on (or changing countries while it is on) needs a refresh to drop
-     * or restore rows; turning it off refreshes so hidden countries come back.
+     * Don't store what's hidden (countries, groups, 24/7). Turning it on purges matching rows at once; turning it off
+     * refreshes so they can come back. The next refresh still filters them out while it is on.
      */
     fun setSkipHiddenAtImport(on: Boolean) {
-        update { it.copy(skipHiddenAtImport = on) }
-        refreshNow()
+        viewModelScope.launchSafely("Settings") {
+            container.settings.update { it.copy(skipHiddenAtImport = on) }
+            if (on) {
+                container.sync.purgeHidden()
+            } else {
+                com.tunedplayer.app.data.HiddenPurgeJob
+                    .clear(getApplication<Application>().noBackupFilesDir)
+                refreshNow()
+            }
+        }
+    }
+
+    /** Hide 24/7 in the UI always; with Don't store what's hidden on, purges those rows at once (refresh restores). */
+    fun setHide247(on: Boolean) {
+        viewModelScope.launchSafely("Settings") {
+            val skip =
+                container.settings.settings
+                    .first()
+                    .skipHiddenAtImport
+            container.settings.update { it.copy(hide247 = on) }
+            if (!skip) return@launchSafely
+            if (on) {
+                container.sync.purgeHidden()
+            } else {
+                refreshNow()
+            }
+        }
     }
 
     val deferredEpisodeCount =
@@ -229,9 +255,11 @@ class SettingsViewModel(
 
     private val vacuumBusyFlow = MutableStateFlow(false)
     private val vacuumDoneFlow = MutableStateFlow(false)
+    private val vacuumSkippedFlow = MutableStateFlow(false)
     private val vacuumFailedFlow = MutableStateFlow(false)
     val vacuumBusy: StateFlow<Boolean> = vacuumBusyFlow.asStateFlow()
     val vacuumDone: StateFlow<Boolean> = vacuumDoneFlow.asStateFlow()
+    val vacuumSkipped: StateFlow<Boolean> = vacuumSkippedFlow.asStateFlow()
     val vacuumFailed: StateFlow<Boolean> = vacuumFailedFlow.asStateFlow()
 
     /**
@@ -243,6 +271,7 @@ class SettingsViewModel(
         if (vacuumBusyFlow.value) return
         vacuumBusyFlow.value = true
         vacuumDoneFlow.value = false
+        vacuumSkippedFlow.value = false
         vacuumFailedFlow.value = false
         container.appScope.launchSafely(
             "Settings",
@@ -252,12 +281,17 @@ class SettingsViewModel(
             },
         ) {
             try {
-                withContext(Dispatchers.IO) {
-                    container.quietStart.await()
-                    com.tunedplayer.app.data.db.DatabaseVacuum
-                        .run(container.db)
+                val result =
+                    withContext(Dispatchers.IO) {
+                        container.quietStart.await()
+                        com.tunedplayer.app.data.db.DatabaseVacuum
+                            .run(container.db)
+                    }
+                if (result.compacted) {
+                    vacuumDoneFlow.value = true
+                } else {
+                    vacuumSkippedFlow.value = true
                 }
-                vacuumDoneFlow.value = true
             } finally {
                 vacuumBusyFlow.value = false
             }

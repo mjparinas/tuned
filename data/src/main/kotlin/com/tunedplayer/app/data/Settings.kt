@@ -142,8 +142,9 @@ data class AppSettings(
      */
     val loadEpisodesOnOpen: Boolean = true,
     /**
-     * Leave hidden countries and languages out of the database on the next playlist refresh (Settings › What's hidden).
-     * Turn a country back on and refresh to load it.
+     * Remove what's hidden (countries/languages, groups, and 24/7 when that setting is on) from the database at once,
+     * and leave them out of the next playlist refresh (Settings › What's hidden). Turn something back on and refresh
+     * to load it.
      */
     val skipHiddenAtImport: Boolean = true,
     val buffer: BufferMode = BufferMode.BALANCED,

@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">正在处理节目单</string>
     <string name="sync_step_save_guide">正在保存节目单</string>
     <string name="sync_step_library">正在获取电影和剧集</string>
+    <string name="sync_step_compact">正在压缩数据库</string>
     <string name="sync_waiting_server">正在等待服务器…</string>
     <string name="sync_size_so_far">已下载 %1$s</string>
     <plurals name="progress_seconds_left">

@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Przetwarzanie programu</string>
     <string name="sync_step_save_guide">Zapisywanie programu</string>
     <string name="sync_step_library">Pobieranie filmów i seriali</string>
+    <string name="sync_step_compact">Kompaktowanie bazy danych</string>
     <string name="sync_waiting_server">Czekanie na serwer…</string>
     <string name="sync_size_so_far">Na razie %1$s</string>
     <plurals name="progress_seconds_left">

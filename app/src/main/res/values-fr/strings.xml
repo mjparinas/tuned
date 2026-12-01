@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Traitement du guide</string>
     <string name="sync_step_save_guide">Enregistrement du guide</string>
     <string name="sync_step_library">Récupération des films et séries</string>
+    <string name="sync_step_compact">Compression de la base de données</string>
     <string name="sync_waiting_server">En attente du serveur…</string>
     <string name="sync_size_so_far">%1$s jusqu\'ici</string>
     <plurals name="progress_seconds_left">

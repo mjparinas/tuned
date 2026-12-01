@@ -377,7 +377,7 @@ test("blog index is a help desk: guides first, curated previews, no kind on card
     );
     assert.equal(navIsCurrent("/blog/", "/blog/whats-new/"), true);
     assert.equal(navIsCurrent("/account", "/blog/"), false);
-    const html = indexPage(SITE, { posts, latestVersion: "2.1.0" });
+    const html = indexPage(SITE, { posts });
     assert.match(html, /aria-current="page">Blog<\/a>/);
     assert.match(html, /class="blog-intents"/);
     assert.match(html, /href="#k-guide">Set up/);

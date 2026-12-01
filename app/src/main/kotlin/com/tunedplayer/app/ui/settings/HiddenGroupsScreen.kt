@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -69,7 +70,17 @@ class HiddenGroupsViewModel(
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     fun setHidden(hidden: Set<String>) {
-        viewModelScope.launchSafely("HiddenGroups") { container.settings.update { it.copy(hiddenGroups = hidden) } }
+        viewModelScope.launchSafely("HiddenGroups") {
+            val before =
+                container.settings.settings
+                    .first()
+            container.settings.update { it.copy(hiddenGroups = hidden) }
+            if (!before.skipHiddenAtImport) return@launchSafely
+            val newlyHidden = hidden - before.hiddenGroups
+            val newlyShown = before.hiddenGroups - hidden
+            if (newlyHidden.isNotEmpty()) container.sync.purgeHidden()
+            if (newlyShown.isNotEmpty()) container.scheduler.refreshNow()
+        }
     }
 }
 
