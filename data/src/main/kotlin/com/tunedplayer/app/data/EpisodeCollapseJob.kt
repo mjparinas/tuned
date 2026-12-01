@@ -1,6 +1,7 @@
 package com.tunedplayer.app.data
 
 import android.content.Context
+import com.tunedplayer.app.data.db.DatabaseVacuum
 import com.tunedplayer.app.data.db.EpisodeCollapse
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.diagnostics.AppLog
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -34,6 +36,7 @@ object EpisodeCollapseJob {
 
     /**
      * Collapses if the setting is on and the marker is unset. Idempotent. Call after [com.tunedplayer.app.work.QuietStart.await].
+     * Holds [DatabaseVacuum.exclusive] for the whole rewrite so Settings › Reclaim database space can't VACUUM mid-collapse.
      */
     @Suppress("TooGenericExceptionCaught")
     suspend fun runIfNeeded(
@@ -46,20 +49,22 @@ object EpisodeCollapseJob {
             markDone(context)
             return
         }
-        try {
-            AppLog.i(TAG) { "Collapsing episodes into deferred storage" }
-            EpisodeCollapse.collapseAll(db) { done, total ->
-                progress.value = Progress(done, total)
+        DatabaseVacuum.exclusive.withLock {
+            try {
+                AppLog.i(TAG) { "Collapsing episodes into deferred storage" }
+                EpisodeCollapse.collapseAll(db) { done, total ->
+                    progress.value = Progress(done, total)
+                }
+                progress.value = null
+                markDone(context)
+                AppLog.i(TAG) { "Episode collapse finished" }
+            } catch (e: CancellationException) {
+                progress.value = null
+                throw e
+            } catch (e: Exception) {
+                progress.value = null
+                AppLog.w(TAG, "Couldn't optimize the library", e)
             }
-            progress.value = null
-            markDone(context)
-            AppLog.i(TAG) { "Episode collapse finished" }
-        } catch (e: CancellationException) {
-            progress.value = null
-            throw e
-        } catch (e: Exception) {
-            progress.value = null
-            AppLog.w(TAG, "Couldn't optimize the library", e)
         }
     }
 

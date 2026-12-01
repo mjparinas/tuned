@@ -20,4 +20,5 @@
     <string name="settings_reclaim_db_summary">Compacts the database after a large cleanup. May take a minute on a big playlist</string>
     <string name="settings_reclaim_db_busy">Reclaiming space…</string>
     <string name="settings_reclaim_db_done">Database compacted</string>
+    <string name="settings_reclaim_db_failed">डेटाबेस को संक्षिप्त नहीं किया जा सका। जब और कुछ रिफ़्रेश न हो रहा हो तब फिर कोशिश करें</string>
 </resources>
