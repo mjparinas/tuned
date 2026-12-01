@@ -132,6 +132,45 @@ class TitleRatingsTest {
         assertEquals(null, metadata.summary("Dune", tv = false))
     }
 
+    @Test
+    fun sharedCacheRateLimitStillLetsTmdbFillTopRated() = runTest {
+        db.items().insertAll(listOf(film(1, "Dune"), film(2, "Heat")))
+        val sharedCalls = AtomicInteger(0)
+        val shared =
+            object : SharedMetadataStore {
+                override fun enabled() = true
+
+                override suspend fun lookup(keys: List<String>): SharedLookup {
+                    sharedCalls.incrementAndGet()
+                    return SharedLookup.RateLimited
+                }
+
+                override suspend fun contribute(rows: List<com.tunedplayer.app.core.SharedMetadata.Row>) = Unit
+            }
+        val withShared =
+            MetadataRepository(
+                http,
+                "key",
+                db.metadata(),
+                CoroutineScope(SupervisorJob()),
+                online = { true },
+                shared = shared,
+            )
+        val ratingsWithShared = TitleRatings(db, withShared)
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    MockResponse.Builder().body(hit(request.url.encodedPath)).build()
+            }
+
+        ratingsWithShared.fill(tv = false)
+
+        assertTrue(withShared.answered("Dune", tv = false))
+        assertTrue(withShared.answered("Heat", tv = false))
+        assertEquals(1, sharedCalls.get(), "one shared batch then stop on 429")
+        assertTrue(server.requestCount >= 2, "TMDB still asked for both titles")
+    }
+
     private fun hit(path: String): String {
         val title = if (path.contains("/tv")) "\"name\":\"Heat\"" else "\"title\":\"Dune\""
         return """{"results":[{"id":1,$title,"vote_average":8.1,"vote_count":100}]}"""
