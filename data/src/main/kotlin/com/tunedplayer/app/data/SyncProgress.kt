@@ -28,6 +28,9 @@ data class SyncProgress(
         ReadGuide,
         SaveGuide,
         Library,
+
+        /** After a refresh that freed a lot of pages (country skip, etc.); only added when VACUUM will run. */
+        Compact,
     }
 
     /** 0 to 1 while the size is known, otherwise null (an indeterminate bar). */
