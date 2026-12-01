@@ -368,13 +368,13 @@ ${badge(site.stores.samsungTv, "Samsung TV", "COMING TO", "Samsung TV", TV_LOGO,
 export const downloadButton = (site, place, label = "Download for Android") =>
     `<a class="button big" href="${site.apk}" data-cta="apk-${place}">${ANDROID_LOGO}<span>${label}</span></a>`;
 
-/** The call to action under every post and at the foot of the landing page. */
-export function ctaCard(site, place, version) {
+/** The call to action under every post and at the foot of the landing page. No version number (Melvin, 2026-11-30). */
+export function ctaCard(site, place) {
     return `<section class="cta-card" aria-labelledby="cta-${place}">
 <img src="/icon.svg" alt="" width="64" height="64" />
 <div>
 <h2 id="cta-${place}">Get Tuned for Android</h2>
-<p>A fast, quiet IPTV player for phones, tablets and Android TV. Free, with no ads.${version ? ` The latest version is ${esc(version)}.` : ""}</p>
+<p>A fast, quiet IPTV player for phones, tablets and Android TV. Free, with no ads.</p>
 <div class="actions">${downloadButton(site, place)}</div>
 <p class="fine">Free APK · updates itself. On a TV, use the Downloader app — <a href="/blog/guides/android-tv/">Android TV guide</a>. Google Play and Samsung TV are coming soon.</p>
 </div>
@@ -609,7 +609,7 @@ export const postCard = (p, level = 3, { showKind = true } = {}) => {
 };
 
 /** A post's own page. */
-export function postPage(site, post, { latestVersion, related = [] }) {
+export function postPage(site, post, { related = [] } = {}) {
     const section = KINDS.find((k) => k.kind === post.kind);
     const crumbs = [`<a href="/blog/">Blog</a>`];
     const trail = [["Blog", "/blog/"]];
@@ -625,7 +625,7 @@ export function postPage(site, post, { latestVersion, related = [] }) {
 <div class="prose">
 ${coverOf(post) ? "" : `${coverFigure(heroOf(post))}\n`}${post.html}
 </div>
-${ctaCard(site, "post", latestVersion)}
+${ctaCard(site, "post")}
 ${related.length ? `<section aria-labelledby="more"><h2 id="more" class="section-title">More from the blog</h2><ul class="post-grid">${related.map((p) => postCard(p)).join("\n")}</ul></section>` : ""}
 </article>`;
     const hero = heroOf(post);
@@ -673,7 +673,7 @@ const blogIntents = () => `<nav class="blog-intents" aria-label="Browse the blog
 </nav>`;
 
 /** The blog's front page (help desk: guides first, curated previews) or one folder's page. */
-export function indexPage(site, { posts, folder, latestVersion }) {
+export function indexPage(site, { posts, folder }) {
     const sorted = [...posts].sort(byDate);
     let title,
         description,
@@ -721,7 +721,7 @@ ${crumbs}
 <p class="lede">${esc(description)}</p>
 ${intents}
 ${sections}
-${ctaCard(site, "blog", latestVersion)}
+${ctaCard(site, "blog")}
 </div>`;
     const trail = folder
         ? [
@@ -990,15 +990,14 @@ export function buildSite(site, { template, groups, posts: sources, privacy }) {
     const files = {
         "index.html": homePage(site, { template, groups, posts, latestVersion }),
         ...(privacy ? { "privacy/index.html": privacyPage(site, privacy) } : {}),
-        "blog/index.html": indexPage(site, { posts, latestVersion }),
+        "blog/index.html": indexPage(site, { posts }),
         "blog/feed.xml": feed(site, posts),
         "sitemap.xml": sitemap(site, { posts, folders }),
         "features.json": `${JSON.stringify({ groups }, null, 2)}\n`,
         "chrome.js": chromeScript(site),
     };
-    for (const f of folders)
-        files[`blog/${f}/index.html`] = indexPage(site, { posts: posts.filter((p) => p.folder === f), folder: f, latestVersion });
+    for (const f of folders) files[`blog/${f}/index.html`] = indexPage(site, { posts: posts.filter((p) => p.folder === f), folder: f });
     files["404.html"] = notFoundPage(site);
-    for (const p of posts) files[`${p.url.slice(1)}index.html`] = postPage(site, p, { latestVersion, related: relatedPosts(p, posts) });
+    for (const p of posts) files[`${p.url.slice(1)}index.html`] = postPage(site, p, { related: relatedPosts(p, posts) });
     return files;
 }
