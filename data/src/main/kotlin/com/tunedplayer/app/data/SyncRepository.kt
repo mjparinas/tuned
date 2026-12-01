@@ -12,7 +12,6 @@ import com.tunedplayer.app.core.PlaylistEntry
 import com.tunedplayer.app.core.PlaylistLink
 import com.tunedplayer.app.core.Programme
 import com.tunedplayer.app.core.ProgrammeGenre
-import com.tunedplayer.app.core.RegionLanguages
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.StableId
 import com.tunedplayer.app.core.Stalker
@@ -23,6 +22,7 @@ import com.tunedplayer.app.core.XtreamUrls
 import com.tunedplayer.app.data.SyncProgress.Step
 import com.tunedplayer.app.data.db.CatchUpEntity
 import com.tunedplayer.app.data.db.CatchUpItemEntity
+import com.tunedplayer.app.data.db.DatabaseVacuum
 import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import com.tunedplayer.app.data.db.DeferredEpisodesWriter
 import com.tunedplayer.app.data.db.EpisodeCollapse
@@ -74,6 +74,7 @@ import java.net.URI
  * written beside the old ones and brought in at the end, so browsing and search keep working on the
  * cache throughout a refresh. A failed refresh leaves the guide as it was, and the playlist's streams in place.
  */
+@Suppress("LargeClass", "TooManyFunctions") // One refresh lock owns playlist, guide, portal, media and hidden purge.
 class SyncRepository(
     private val db: TunedDatabase,
     private val http: OkHttpClient,
@@ -128,6 +129,9 @@ class SyncRepository(
 
     suspend fun refreshAll(progress: (SyncProgress) -> Unit = {}): Result = offMain {
         lock.withLock {
+            val startedAt = System.currentTimeMillis()
+            val sizeBefore = DatabaseVacuum.onDiskBytes(db)
+            AppLog.i(TAG_SYNC) { "Refresh started (database ${DatabaseVacuum.formatBytes(sizeBefore)})" }
             val plan = Plan(progress)
             plan.steps = SyncProgress.planFor(currentLogin(), headerGuide.exists())
             plan.start()
@@ -135,6 +139,7 @@ class SyncRepository(
             // A plain playlist's header names its guide, or doesn't: the steps now say which.
             plan.steps = SyncProgress.planFor(currentLogin(), headerGuide.exists())
             val programmes = attempt(TAG_SYNC, "Guide refresh failed") { refreshGuideLocked(plan::report) }.getOrElse { 0 } // not fatal
+            if (programmes > 0) AppLog.i(TAG_SYNC) { "Guide saved: $programmes programmes" }
             // A portal's or media server's films and shows come last: Live TV and the guide are ready first.
             when (currentLogin()?.kind) {
                 Credentials.Kind.Stalker -> {
@@ -147,6 +152,21 @@ class SyncRepository(
 
                 else -> {}
             }
+            // Country skip / lazy episodes can leave hundreds of MB of free pages; compact here so Reclaim isn't needed.
+            // Small freelists stay for the next side-table write (docs/decisions/speed.md). Not fatal if it fails.
+            attempt(TAG_SYNC, "Database compact after refresh failed") {
+                val free = DatabaseVacuum.freeBytes(db)
+                if (free < DatabaseVacuum.AUTO_MIN_FREE_BYTES) return@attempt
+                plan.steps = plan.steps + SyncProgress.Step.Compact
+                plan.report(SyncProgress(SyncProgress.Step.Compact))
+                DatabaseVacuum.run(db)
+            }
+            val sizeAfter = DatabaseVacuum.onDiskBytes(db)
+            val seconds = (System.currentTimeMillis() - startedAt) / 1_000
+            AppLog.i(TAG_SYNC) {
+                "Refresh completed in ${seconds}s: $items streams in items, $programmes programmes " +
+                    "(database ${DatabaseVacuum.formatBytes(sizeBefore)} → ${DatabaseVacuum.formatBytes(sizeAfter)})"
+            }
             Result(items, programmes)
         }
     }
@@ -157,6 +177,28 @@ class SyncRepository(
             plan.steps = SyncProgress.GUIDE
             plan.start()
             refreshGuideLocked(plan::report)
+        }
+    }
+
+    /**
+     * Deletes what's currently hidden from the database at once (Don't store what's hidden). Compacts when the freelist
+     * is large enough. The next playlist refresh still filters those rows out when it inserts.
+     */
+    suspend fun purgeHidden(): HiddenPurge.Result = offMain {
+        lock.withLock {
+            val prefs = settings.settings.first()
+            val result = HiddenPurge.run(db, prefs)
+            if (prefs.skipHiddenAtImport) {
+                HiddenPurgeJob.remember(dir.parentFile ?: dir, PlaylistMemo.importKey(prefs))
+            }
+            if (result.total > 0) {
+                attempt(TAG_SYNC, "Database compact after purge failed") {
+                    val free = DatabaseVacuum.freeBytes(db)
+                    if (free < DatabaseVacuum.AUTO_MIN_FREE_BYTES) return@attempt
+                    DatabaseVacuum.run(db)
+                }
+            }
+            result
         }
     }
 
@@ -287,10 +329,15 @@ class SyncRepository(
             runCatchingIo {
                 download(url, "playlist", Step.DownloadPlaylist, Step.ReadPlaylist, progress) { input, fingerprint ->
                     val print = fingerprint()
-                    // The same file as last time changes nothing: keep the cache and skip the minutes of saving.
-                    if (memo.unchanged(print, db.items().any())) {
-                        AppLog.i(TAG_SYNC) { "The playlist hasn't changed since the last refresh; keeping the cache" }
-                        return@download db.items().count()
+                    // Same file and same import settings (countries / lazy episodes) change nothing: keep the cache.
+                    val importKey = PlaylistMemo.importKey(settings.settings.first())
+                    if (memo.unchanged(print, db.items().any(), importKey)) {
+                        val kept = db.items().count()
+                        AppLog.i(TAG_SYNC) {
+                            "The playlist hasn't changed since the last refresh; keeping the cache " +
+                                "($kept streams, database ${DatabaseVacuum.formatBytes(DatabaseVacuum.onDiskBytes(db))})"
+                        }
+                        return@download kept
                     }
                     var fromOneFile = true
                     memo.forget()
@@ -314,7 +361,7 @@ class SyncRepository(
                             attempt(TAG_SYNC, "No shows from the API either") { addApiShows(api, order, add) }
                         }
                         markDetailsDue(xtream, shows)
-                    }.also { if (fromOneFile) memo.remember(print) }
+                    }.also { if (fromOneFile) memo.remember(print, importKey) }
                 }
             }
         val failure =
@@ -617,6 +664,7 @@ class SyncRepository(
             // A playlist picked from a file was copied into the app when it was added: read it where it is.
             val local = File(URI(url))
             if (!local.exists()) throw IOException("The playlist file is missing. Add it again in Settings › Playlists.")
+            AppLog.i(TAG_SYNC) { "${name.replaceFirstChar { it.uppercase() }} file: ${DatabaseVacuum.formatBytes(local.length())}" }
             return reads.read(local, readStep, progress) { read(it) { fingerprintOf(local) } }
         }
         val ua = settings.settings.first().userAgent
@@ -625,6 +673,7 @@ class SyncRepository(
             // Until the server answers, the step says it is waiting rather than showing nothing.
             progress(SyncProgress(step))
             downloader.download(url, file, ua) { bytes, total -> progress(SyncProgress(step, bytes, total)) }
+            AppLog.i(TAG_SYNC) { "${name.replaceFirstChar { it.uppercase() }} downloaded: ${DatabaseVacuum.formatBytes(file.length())}" }
             return reads.read(file, readStep, progress) { read(it) { fingerprintOf(file) } }
         } finally {
             file.delete()
@@ -670,13 +719,7 @@ class SyncRepository(
     ): Int {
         val prefs = settings.settings.first()
         val lazyEpisodes = prefs.loadEpisodesOnOpen && scope != "kind = 0"
-        val skipHidden = prefs.skipHiddenAtImport
-        val hiddenRegions =
-            if (skipHidden) {
-                RegionLanguages.effectiveHidden(prefs.hiddenRegions, prefs.seenRegions)
-            } else {
-                emptySet()
-            }
+        val filters = ImportSkip.filters(prefs)
         // Shows already opened (real episode URLs in items) stay expanded across a lazy refresh.
         val keepExpanded =
             if (lazyEpisodes) {
@@ -701,10 +744,13 @@ class SyncRepository(
                 val saver = launch(Dispatchers.IO) { for (batch in batches) writer.add(batch) }
                 val deferredSaver =
                     launch(Dispatchers.IO) {
-                        for (batch in deferredBatches) deferredWriter.add(batch)
+                        for (batch in deferredBatches) {
+                            filters.stats.deferredEpisodes += batch.size
+                            deferredWriter.add(batch)
+                        }
                     }
                 try {
-                    readBatches(writer, fill, lazyEpisodes, keepExpanded, hiddenRegions) { items, deferred ->
+                    readBatches(writer, fill, lazyEpisodes, keepExpanded, filters) { items, deferred ->
                         batches.send(items)
                         if (lazyEpisodes) deferredBatches.send(deferred)
                         progress(reads.at(read, writer.count))
@@ -727,6 +773,11 @@ class SyncRepository(
                 // Lazy off (or turned off): every episode is in items; drop any deferred left from before.
                 deferredWriter.clearLive()
             }
+            filters.stats.savedItems = writer.count
+            AppLog.i(TAG_SYNC) {
+                "Playlist import: ${filters.stats.summary()} " +
+                    "(database ${DatabaseVacuum.formatBytes(DatabaseVacuum.onDiskBytes(db))})"
+            }
             return writer.count
         } finally {
             writer.discard() // a no-op after a commit; after a failure, the cache stays as it was
@@ -742,14 +793,15 @@ class SyncRepository(
      * laptop's JVM, and more on a TV box, where turning them into rows was a third of the time.
      *
      * When [lazyEpisodes] is on, series rows become one stand-in plus deferred episodes ([EpisodeCollapse.partition]),
-     * except shows in [keepExpanded]. When [hiddenRegions] is non-empty, those countries are left out of the cache.
+     * except shows in [keepExpanded]. When Don't store what's hidden is on, [filters] leaves those countries, groups
+     * and 24/7 streams out of the cache.
      */
     private suspend fun readBatches(
         writer: PlaylistWriter,
         fill: suspend (add: suspend (PlaylistEntry) -> Unit) -> Unit,
         lazyEpisodes: Boolean,
         keepExpanded: Set<String>,
-        hiddenRegions: Set<String>,
+        filters: ImportSkip.Filters,
         send: suspend (List<ItemEntity>, List<DeferredEpisodeEntity>) -> Unit,
     ) = coroutineScope {
         // A few chunks at a time, so a slow save holds the reading back rather than filling memory.
@@ -761,9 +813,10 @@ class SyncRepository(
                 for (rows in converted) {
                     val parsed = ArrayList<ItemEntity>(BATCH)
                     for (row in rows.await()) {
-                        if (hiddenRegions.isNotEmpty()) {
-                            val region = row.region ?: "none"
-                            if (region in hiddenRegions) continue
+                        filters.stats.found(row.kind)
+                        if (!filters.keep(row)) {
+                            filters.stats.ignored++
+                            continue
                         }
                         parsed += row
                     }
@@ -771,7 +824,10 @@ class SyncRepository(
                     val (partitioned, deferred) = EpisodeCollapse.partition(parsed, keepExpanded, seenStandIns, lazyEpisodes)
                     val items = ArrayList<ItemEntity>(partitioned.size)
                     for (item in partitioned) {
-                        if (!writer.accept(item.id)) continue
+                        if (!writer.accept(item.id)) {
+                            filters.stats.duplicates++
+                            continue
+                        }
                         // Live channels are numbered 1 up in playlist order, for typing a number on the remote.
                         items += if (item.kind == ContentKind.LIVE.code) item.copy(number = ++live) else item
                     }

@@ -64,13 +64,16 @@ class RegionViewModel(
     fun setHidden(hidden: Set<String>) {
         val known = regions.value.map { it.region }
         viewModelScope.launchSafely("RegionSettings") {
-            val skip =
+            val before =
                 container.settings.settings
                     .first()
-                    .skipHiddenAtImport
             container.settings.update { it.copy(hiddenRegions = hidden, seenRegions = it.seenRegions + known) }
-            // Import skip stores only shown countries: a change needs a refresh to drop or restore rows.
-            if (skip) container.scheduler.refreshNow()
+            if (!before.skipHiddenAtImport) return@launchSafely
+            val newlyHidden = hidden - before.hiddenRegions
+            val newlyShown = before.hiddenRegions - hidden
+            // Don't store: drop newly hidden rows at once; a country turned back on needs a refresh to load it.
+            if (newlyHidden.isNotEmpty()) container.sync.purgeHidden()
+            if (newlyShown.isNotEmpty()) container.scheduler.refreshNow()
         }
     }
 }

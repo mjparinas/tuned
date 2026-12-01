@@ -6,6 +6,7 @@ import com.tunedplayer.app.core.Tmdb
 import com.tunedplayer.app.data.db.MetadataDao
 import com.tunedplayer.app.data.db.MetadataEntity
 import com.tunedplayer.app.data.db.TmdbSeasonEntity
+import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,14 +107,17 @@ class MetadataRepository(
     /**
      * Asks TMDB about one title for Top rated ([TitleRatings]): whether an answer is now on the device, TMDB said to
      * slow down (429), or the ask failed with nothing cached. Screens that only need a poster still use [summary].
+     * [useShared] is false for the per-title loop after [fillFromShared], so titles the batch pass missed don't each
+     * spend another shared-cache request (Melvin, 2026-11-30).
      */
     suspend fun ask(
         name: String,
         tv: Boolean,
+        useShared: Boolean = true,
     ): RatingAsk {
         if (answered(name, tv)) return RatingAsk.ANSWERED
         return try {
-            lookup(name, tv, full = false)
+            lookup(name, tv, full = false, useShared = useShared)
             if (answered(name, tv)) RatingAsk.ANSWERED else RatingAsk.FAILED
         } catch (_: TooManyRequests) {
             RatingAsk.RATE_LIMITED
@@ -122,7 +126,8 @@ class MetadataRepository(
 
     /**
      * Fills the device from Tuned's shared cache for [names] that have no Room row yet. Returns how many keys were
-     * answered (found or miss). Used by [TitleRatings] before the TMDB loop.
+     * answered (found or miss). Used by [TitleRatings] before the TMDB loop. Stops on a 429 so a huge movie library
+     * doesn't burn the hour asking for empty answers (Melvin, 2026-11-30).
      */
     suspend fun fillFromShared(
         names: List<String>,
@@ -136,10 +141,18 @@ class MetadataRepository(
             val known = dao.knownKeys(keys).toHashSet()
             val missing = keys.filterNot { it in known }
             if (missing.isEmpty()) continue
-            val rows = store.lookup(missing)
-            if (rows.isEmpty()) continue
-            dao.upsertAll(rows.map { it.toEntity() })
-            answered += rows.size
+            when (val result = store.lookup(missing)) {
+                SharedLookup.RateLimited -> {
+                    AppLog.i(TAG) { "Shared cache rate-limited after $answered ratings; asking TMDB for the rest" }
+                    break
+                }
+
+                is SharedLookup.Ok -> {
+                    if (result.rows.isEmpty()) continue
+                    dao.upsertAll(result.rows.map { it.toEntity() })
+                    answered += result.rows.size
+                }
+            }
         }
         return answered
     }
@@ -168,6 +181,7 @@ class MetadataRepository(
         name: String,
         tv: Boolean,
         full: Boolean,
+        useShared: Boolean = true,
     ): Metadata? {
         val key = cacheKey(name, tv)
         val lock = locks.getOrPut(key) { Mutex() }
@@ -184,7 +198,7 @@ class MetadataRepository(
                 }
 
                 MetadataCache.Use.FETCH -> {
-                    if (!full && tryShared(key)) {
+                    if (!full && useShared && tryShared(key)) {
                         dao.get(key)?.takeIf { it.found }?.toMetadata()
                     } else {
                         fetch(key, name, tv, full, row)
@@ -198,8 +212,11 @@ class MetadataRepository(
     private suspend fun tryShared(key: String): Boolean {
         val store = shared ?: return false
         if (!store.enabled()) return false
-        val rows = store.lookup(listOf(key))
-        val hit = rows.firstOrNull() ?: return false
+        val hit =
+            when (val result = store.lookup(listOf(key))) {
+                SharedLookup.RateLimited -> return false
+                is SharedLookup.Ok -> result.rows.firstOrNull() ?: return false
+            }
         dao.upsert(hit.toEntity())
         return true
     }

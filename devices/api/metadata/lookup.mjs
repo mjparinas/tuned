@@ -7,7 +7,9 @@ import { command } from "../../lib/redis.mjs";
 import { readLookup } from "../../lib/tmdb-cache.mjs";
 import { lookupRows } from "../../lib/tmdb-cache-store.mjs";
 
-const READS_PER_HOUR = 240;
+// Enough for one Top rated pass over a ~200k-film library at 200 keys per request, plus poster lookups
+// (Melvin, 2026-11-30: 240/hour left a 150k movie library hammering 429s while shows stayed under the budget).
+const READS_PER_HOUR = 2_500;
 
 async function limited(key, max) {
     const count = await command("INCR", key);
