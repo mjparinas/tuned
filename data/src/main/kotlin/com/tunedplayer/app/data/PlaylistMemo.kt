@@ -11,9 +11,9 @@ import java.security.MessageDigest
  * line into a side table and compares it with the cache, which takes minutes on a phone, while a file that hasn't
  * changed would change nothing. [salt] is the app's version, so a new parser still reads an old file once.
  *
- * The remembered value also carries an [importKey]: country skip and lazy-episode settings that change what is stored
- * from the same file. Without that, changing countries (or turning Don't store hidden countries on) could keep a
- * stale full cache when the provider sent the identical M3U again (2026-11-30).
+ * The remembered value also carries an [importKey]: Don't store what's hidden (countries, groups, 24/7) and lazy
+ * episodes, which change what is stored from the same file. Without that, changing those filters could keep a stale
+ * full cache when the provider sent the identical M3U again (2026-11-30; groups and 24/7 2026-12-01).
  */
 class PlaylistMemo(
     private val file: File,
@@ -34,7 +34,7 @@ class PlaylistMemo(
 
     /**
      * True when the cache holds channels and they were saved from a file with this [fingerprint] under the same
-     * [importKey] (hidden countries at import and lazy episodes).
+     * [importKey] (Don't store what's hidden and lazy episodes).
      */
     fun unchanged(
         fingerprint: String,
@@ -67,18 +67,20 @@ class PlaylistMemo(
         private const val BUFFER = 64 * 1024
 
         /**
-         * What [importPlaylist] would store from the file given [prefs]: whether hidden countries are skipped, which
-         * ones, and whether episodes stay deferred. Sorted so the same selections always match.
+         * What [importPlaylist] would store from the file given [prefs]: whether what's hidden is skipped, which
+         * countries/groups, 24/7, and whether episodes stay deferred. Sorted so the same selections always match.
          */
         fun importKey(prefs: AppSettings): String {
             val lazy = if (prefs.loadEpisodesOnOpen) "1" else "0"
             if (!prefs.skipHiddenAtImport) return "all|$lazy"
-            val hidden =
+            val regions =
                 RegionLanguages
                     .effectiveHidden(prefs.hiddenRegions, prefs.seenRegions)
                     .sorted()
                     .joinToString(",")
-            return "skip|$lazy|$hidden"
+            val groups = prefs.hiddenGroups.sorted().joinToString(",")
+            val roundTheClock = if (prefs.hide247) "1" else "0"
+            return "skip|$lazy|$regions|$groups|$roundTheClock"
         }
     }
 }

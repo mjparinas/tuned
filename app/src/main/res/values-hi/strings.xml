@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">गाइड प्रोसेस हो रही है</string>
     <string name="sync_step_save_guide">गाइड सहेजी जा रही है</string>
     <string name="sync_step_library">फ़िल्में और शो लिए जा रहे हैं</string>
+    <string name="sync_step_compact">डेटाबेस संक्षिप्त किया जा रहा है</string>
     <string name="sync_waiting_server">सर्वर का इंतज़ार…</string>
     <string name="sync_size_so_far">अब तक %1$s</string>
     <plurals name="progress_seconds_left">

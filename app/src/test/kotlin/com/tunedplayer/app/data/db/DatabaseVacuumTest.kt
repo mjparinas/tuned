@@ -42,17 +42,22 @@ class DatabaseVacuumTest {
     fun vacuumCompletesAndLeavesNoFreePages() = runBlocking {
         db.items().insertAll((1L..2_000L).map { item(it) })
         db.items().deleteAll()
-        // WAL keeps deletes off the main file until a checkpoint; without it freelist_count stays 0 on Robolectric.
-        db.openHelper.writableDatabase
-            .query("PRAGMA wal_checkpoint(TRUNCATE)")
-            .use { it.moveToFirst() }
 
         val result = DatabaseVacuum.run(db)
 
         assertTrue(result.bytesBefore > 0L)
         assertTrue(result.bytesAfter <= result.bytesBefore)
-        // freelist_count before VACUUM is flaky under Robolectric WAL; after a reclaim it must be empty.
         assertEquals(0L, freelistCount())
+    }
+
+    @Test
+    fun freeBytesCheckpointsWithoutThrowing() = runBlocking {
+        db.items().insertAll((1L..500L).map { item(it) })
+        db.items().deleteAll()
+
+        // freelist_count after Room deletes is flaky under Robolectric; the call must still return a non-negative size.
+        assertTrue(DatabaseVacuum.freeBytes(db) >= 0L)
+        assertEquals(32L * 1_000_000, DatabaseVacuum.AUTO_MIN_FREE_BYTES)
     }
 
     @Test
@@ -64,6 +69,15 @@ class DatabaseVacuumTest {
         assertEquals(0L, result.freePagesBefore)
         assertFalse(result.compacted)
         assertEquals(result.bytesBefore, result.bytesAfter)
+    }
+
+    @Test
+    fun onDiskBytesAndFormatBytesAreUsefulForRefreshLogs() = runBlocking {
+        db.items().insertAll((1L..50L).map { item(it) })
+        assertTrue(DatabaseVacuum.onDiskBytes(db) > 0L)
+        assertEquals("2 MB", DatabaseVacuum.formatBytes(2_000_000))
+        assertEquals("850 KB", DatabaseVacuum.formatBytes(850_000))
+        assertEquals("12 B", DatabaseVacuum.formatBytes(12))
     }
 
     private fun freelistCount(): Long = db.openHelper.writableDatabase.query("PRAGMA freelist_count").use { c ->

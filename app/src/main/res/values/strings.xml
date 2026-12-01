@@ -69,6 +69,7 @@
     <string name="sync_step_read_guide">Processing the guide</string>
     <string name="sync_step_save_guide">Saving the guide</string>
     <string name="sync_step_library">Getting films and shows</string>
+    <string name="sync_step_compact">Compacting the database</string>
     <string name="sync_waiting_server">Waiting for the server…</string>
     <string name="sync_size_so_far">%1$s so far</string>
     <!-- How much longer a countable job has left, after the count or size (Melvin, 2026-11-22). -->
