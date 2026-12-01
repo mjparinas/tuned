@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Procesando la guía</string>
     <string name="sync_step_save_guide">Guardando la guía</string>
     <string name="sync_step_library">Obteniendo películas y series</string>
+    <string name="sync_step_compact">Compactando la base de datos</string>
     <string name="sync_waiting_server">Esperando al servidor…</string>
     <string name="sync_size_so_far">%1$s hasta ahora</string>
     <plurals name="progress_seconds_left">

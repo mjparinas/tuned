@@ -60,6 +60,15 @@ class SyncTextTest {
     }
 
     @Test
+    fun compactIsNamedAndNumbered() {
+        val withCompact = steps + Step.Compact
+        assertEquals(
+            "Step 8 of 8 · Compacting the database",
+            SyncText.describe(context, SyncProgress(Step.Compact, steps = withCompact)),
+        )
+    }
+
+    @Test
     fun aStepTheStepsLeftOutIsCountedOnTheEnd() {
         val progress = SyncProgress(Step.Library, steps = listOf(Step.ReadPlaylist, Step.SavePlaylist))
         assertEquals(3, progress.number)

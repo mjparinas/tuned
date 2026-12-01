@@ -60,6 +60,7 @@
     <string name="sync_step_read_guide">Обработка телегида</string>
     <string name="sync_step_save_guide">Сохранение телегида</string>
     <string name="sync_step_library">Получение фильмов и сериалов</string>
+    <string name="sync_step_compact">Сжатие базы данных</string>
     <string name="sync_waiting_server">Ожидание ответа сервера…</string>
     <string name="sync_size_so_far">Пока %1$s</string>
     <plurals name="progress_seconds_left">
