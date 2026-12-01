@@ -71,6 +71,15 @@ class DatabaseVacuumTest {
         assertEquals(result.bytesBefore, result.bytesAfter)
     }
 
+    @Test
+    fun onDiskBytesAndFormatBytesAreUsefulForRefreshLogs() = runBlocking {
+        db.items().insertAll((1L..50L).map { item(it) })
+        assertTrue(DatabaseVacuum.onDiskBytes(db) > 0L)
+        assertEquals("2 MB", DatabaseVacuum.formatBytes(2_000_000))
+        assertEquals("850 KB", DatabaseVacuum.formatBytes(850_000))
+        assertEquals("12 B", DatabaseVacuum.formatBytes(12))
+    }
+
     private fun freelistCount(): Long = db.openHelper.writableDatabase.query("PRAGMA freelist_count").use { c ->
         check(c.moveToFirst())
         c.getLong(0)

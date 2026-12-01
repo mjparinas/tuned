@@ -4,6 +4,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tunedplayer.app.diagnostics.AppLog
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 
 /**
  * Compacts the on-disk database after large deletes (docs/decisions/speed.md › Database size). Follows Room's own
@@ -32,6 +33,22 @@ object DatabaseVacuum {
     ) {
         /** False when there was nothing to reclaim (VACUUM was skipped). */
         val compacted: Boolean get() = freePagesBefore > 0L
+    }
+
+    /**
+     * On-disk size of the main database file plus its WAL and shared-memory sidecars. Safe to call while Room is
+     * writing; used for refresh log lines, not for deciding whether to VACUUM.
+     */
+    fun onDiskBytes(db: TunedDatabase): Long {
+        val path = db.openHelper.writableDatabase.path ?: return 0L
+        return sequenceOf(path, "$path-wal", "$path-shm").sumOf { File(it).length() }
+    }
+
+    /** Human-readable size for log lines ("1144 MB", "850 KB"). */
+    fun formatBytes(bytes: Long): String = when {
+        bytes >= 1_000_000L -> "${bytes / 1_000_000} MB"
+        bytes >= 1_000L -> "${bytes / 1_000} KB"
+        else -> "$bytes B"
     }
 
     /**
@@ -69,9 +86,9 @@ object DatabaseVacuum {
             val after = pragmaLong(sql, "PRAGMA page_count") * pageSize
             AppLog.i(TAG) {
                 if (freePages > 0L) {
-                    "Database compacted: ${mb(before)} → ${mb(after)} (free pages were $freePages)"
+                    "Database compacted: ${formatBytes(before)} → ${formatBytes(after)} (free pages were $freePages)"
                 } else {
-                    "No free pages to reclaim (${mb(before)})"
+                    "No free pages to reclaim (${formatBytes(before)})"
                 }
             }
             // Room's table observers may have been blocked during the exclusive lock; nudge them.
@@ -84,6 +101,4 @@ object DatabaseVacuum {
         sql: SupportSQLiteDatabase,
         pragma: String,
     ): Long = sql.query(pragma).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
-
-    private fun mb(bytes: Long): String = "${bytes / 1_000_000} MB"
 }
