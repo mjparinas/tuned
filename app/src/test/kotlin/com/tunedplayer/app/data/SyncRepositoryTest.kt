@@ -104,4 +104,54 @@ class SyncRepositoryTest {
         assertEquals(SyncProgress.Step.ReadPlaylist, reports.first().step)
         assertEquals(1, reports.last { it.step == SyncProgress.Step.ReadPlaylist }.rows)
     }
+
+    /**
+     * Don't store what's hidden must delete rows on refresh (not only hide them in the UI): countries, groups and
+     * 24/7. Reclaim then finds free pages only after those deletes.
+     */
+    @Test
+    fun skipHiddenAtImportDeletesCountriesGroupsAnd247() = runTest {
+        val body =
+            """
+            #EXTM3U
+            #EXTINF:-1 tvg-country="US" group-title="News",US CNN
+            http://h.example/live/cnn.ts
+            #EXTINF:-1 tvg-country="FR" group-title="FR| News",FR TF1
+            http://h.example/live/tf1.ts
+            #EXTINF:-1 tvg-country="US" group-title="Sports",US ESPN
+            http://h.example/live/espn.ts
+            #EXTINF:-1 tvg-country="US" group-title="US| Comedy",24/7 Friends
+            http://h.example/live/friends.ts
+            """.trimIndent()
+        val playlist =
+            File(context.filesDir, "playlists/skip-hidden.m3u").apply {
+                parentFile?.mkdirs()
+                writeText(body)
+            }
+        val login = Credentials("", "", "", playlist.toURI().toString())
+        val settings = SettingsRepository(context)
+        val sync = SyncRepository(db, OkHttpClient(), { login }, settings, dir)
+
+        sync.refreshAll()
+        assertEquals(4, db.items().count())
+
+        settings.update {
+            it.copy(
+                skipHiddenAtImport = true,
+                hiddenRegions = setOf("FR"),
+                seenRegions = setOf("FR", "US"),
+                hiddenGroups = setOf("g:0:Sports"),
+                hide247 = true,
+            )
+        }
+        // Same file, different import key: must rewrite and drop the hidden rows.
+        sync.refreshAll()
+        val names =
+            db
+                .items()
+                .getAll(db.items().allIds())
+                .map { it.name }
+                .sorted()
+        assertEquals(listOf("US CNN"), names)
+    }
 }
