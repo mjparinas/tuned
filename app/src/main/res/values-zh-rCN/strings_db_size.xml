@@ -20,4 +20,5 @@
     <string name="settings_reclaim_db_summary">Compacts the database after a large cleanup. May take a minute on a big playlist</string>
     <string name="settings_reclaim_db_busy">Reclaiming space…</string>
     <string name="settings_reclaim_db_done">Database compacted</string>
+    <string name="settings_reclaim_db_failed">无法压缩数据库。请在没有其他刷新进行时再试</string>
 </resources>

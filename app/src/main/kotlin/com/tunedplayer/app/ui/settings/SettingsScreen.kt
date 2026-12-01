@@ -229,19 +229,33 @@ class SettingsViewModel(
 
     private val vacuumBusyFlow = MutableStateFlow(false)
     private val vacuumDoneFlow = MutableStateFlow(false)
+    private val vacuumFailedFlow = MutableStateFlow(false)
     val vacuumBusy: StateFlow<Boolean> = vacuumBusyFlow.asStateFlow()
     val vacuumDone: StateFlow<Boolean> = vacuumDoneFlow.asStateFlow()
+    val vacuumFailed: StateFlow<Boolean> = vacuumFailedFlow.asStateFlow()
 
+    /**
+     * Compacts the database on demand ([com.tunedplayer.app.data.db.DatabaseVacuum]). Runs in the app scope so leaving
+     * Settings can't cancel a mid-VACUUM, and waits for episode collapse to finish first so the two don't lock each
+     * other (docs/decisions/speed.md › Database size).
+     */
     fun reclaimDatabase() {
         if (vacuumBusyFlow.value) return
-        viewModelScope.launchSafely("Settings", onError = { vacuumBusyFlow.value = false }) {
-            vacuumBusyFlow.value = true
-            vacuumDoneFlow.value = false
+        vacuumBusyFlow.value = true
+        vacuumDoneFlow.value = false
+        vacuumFailedFlow.value = false
+        container.appScope.launchSafely(
+            "Settings",
+            onError = {
+                vacuumBusyFlow.value = false
+                vacuumFailedFlow.value = true
+            },
+        ) {
             try {
                 withContext(Dispatchers.IO) {
                     container.quietStart.await()
-                    container.db.openHelper.writableDatabase
-                        .execSQL("VACUUM")
+                    com.tunedplayer.app.data.db.DatabaseVacuum
+                        .run(container.db)
                 }
                 vacuumDoneFlow.value = true
             } finally {

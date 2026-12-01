@@ -112,10 +112,12 @@ private fun ReclaimStorageRows(vm: SettingsViewModel) {
     )
     val vacuumBusy by vm.vacuumBusy.collectAsStateWithLifecycle()
     val vacuumDone by vm.vacuumDone.collectAsStateWithLifecycle()
+    val vacuumFailed by vm.vacuumFailed.collectAsStateWithLifecycle()
     SettingRow(
         stringResource(R.string.settings_reclaim_db),
         when {
             vacuumBusy -> stringResource(R.string.settings_reclaim_db_busy)
+            vacuumFailed -> stringResource(R.string.settings_reclaim_db_failed)
             vacuumDone -> stringResource(R.string.settings_reclaim_db_done)
             else -> stringResource(R.string.settings_reclaim_db_summary)
         },
