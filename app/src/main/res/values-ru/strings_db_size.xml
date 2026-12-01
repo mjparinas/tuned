@@ -7,8 +7,8 @@
     <string name="settings_load_all_episodes_summary">Put every deferred episode back in the database</string>
     <string name="settings_load_all_episodes_busy">Loading episodes…</string>
     <string name="settings_load_all_episodes_done">All episodes loaded</string>
-    <string name="settings_skip_hidden_at_import">Don\'t store hidden countries</string>
-    <string name="settings_skip_hidden_at_import_summary">Hidden countries and languages are left out of the database on the next refresh, so Tuned stays smaller and faster. Turn a country back on and refresh to load it</string>
+    <string name="settings_skip_hidden_at_import">Не хранить скрытое</string>
+    <string name="settings_skip_hidden_at_import_summary">Скрытые страны, языки, группы и каналы 24/7 сразу удаляются из базы, и следующее обновление их не вернёт. Включите снова и обновите, чтобы загрузить</string>
     <string name="show_loading_episodes">Loading episodes…</string>
     <string name="settings_clear_artwork">Clear artwork cache</string>
     <string name="settings_clear_artwork_summary">Frees space used by channel logos and posters; they download again when needed</string>

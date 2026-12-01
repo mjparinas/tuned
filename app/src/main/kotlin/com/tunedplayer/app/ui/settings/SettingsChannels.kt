@@ -97,7 +97,7 @@ internal fun ChannelsPage(
         stringResource(R.string.settings_hide_247),
         settings.hide247,
         stringResource(R.string.settings_hide_247_summary),
-    ) { on -> vm.update { it.copy(hide247 = on) } }
+    ) { on -> vm.setHide247(on) }
 }
 
 private fun startTabLabel(tab: StartTab): Int = when (tab) {

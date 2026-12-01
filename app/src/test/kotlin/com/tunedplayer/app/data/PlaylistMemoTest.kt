@@ -24,7 +24,7 @@ class PlaylistMemoTest {
     ) = memo.fingerprint(text.byteInputStream())
 
     private val playlist = "#EXTM3U\n#EXTINF:-1 group-title=\"News\",CBC News\nhttp://example.test/live/1.ts\n"
-    private val importKey = "skip|1|AR,BR,DE"
+    private val importKey = "skip|1|AR,BR,DE||0"
 
     @Test
     fun theSameFileAgainIsUnchanged() {
@@ -75,9 +75,10 @@ class PlaylistMemoTest {
         val memo = memo()
         memo.remember(print(memo, playlist), importKey)
 
-        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|1|US,CA"))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|1|US,CA||0"))
         assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "all|1"))
-        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|0|AR,BR,DE"))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|0|AR,BR,DE||0"))
+        assertFalse(memo.unchanged(print(memo, playlist), cached = true, importKey = "skip|1|AR,BR,DE|g:0:News|1"))
     }
 
     @Test
@@ -92,8 +93,10 @@ class PlaylistMemoTest {
                 // Only CA and US shown: everything else hidden. EN follows those countries, so it stays visible too.
                 hiddenRegions = setOf("AR", "BR", "DE", "GB"),
                 seenRegions = setOf("AR", "BR", "CA", "DE", "GB", "US"),
+                hiddenGroups = setOf("g:0:News", "g:1:Kids"),
+                hide247 = true,
             )
-        assertEquals("skip|0|AR,BR,DE,GB", PlaylistMemo.importKey(skip))
+        assertEquals("skip|0|AR,BR,DE,GB|g:0:News,g:1:Kids|1", PlaylistMemo.importKey(skip))
     }
 
     @Test

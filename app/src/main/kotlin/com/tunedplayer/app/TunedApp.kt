@@ -94,6 +94,15 @@ class TunedApp :
             com.tunedplayer.app.data.EpisodeCollapseJob
                 .runIfNeeded(this@TunedApp, container.db, container.settings)
         }
+        // Catch-up purge when Don't store what's hidden already had filters but rows were still in the database.
+        container.appScope.launchSafely("HiddenPurge") {
+            container.quietStart.await()
+            com.tunedplayer.app.data.HiddenPurgeJob.runIfNeeded(
+                noBackupFilesDir,
+                container.settings,
+                container.sync::purgeHidden,
+            )
+        }
         // Re-plan background refreshes whenever their settings change (not on every launch).
         container.appScope.launch {
             container.settings.settings
