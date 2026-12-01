@@ -254,7 +254,8 @@ class SettingsViewModel(
             try {
                 withContext(Dispatchers.IO) {
                     container.quietStart.await()
-                    com.tunedplayer.app.data.db.DatabaseVacuum.run(container.db)
+                    com.tunedplayer.app.data.db.DatabaseVacuum
+                        .run(container.db)
                 }
                 vacuumDoneFlow.value = true
             } finally {
