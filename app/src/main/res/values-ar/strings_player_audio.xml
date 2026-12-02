@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">الصوت</string>
-    <string name="player_audio_track">المسار %1$d</string>
-    <string name="player_audio_only_one">هذا الفيديو له مسار صوتي واحد</string>
-    <string name="player_audio_not_casting">مسارات الصوت غير متاحة أثناء البث إلى جهاز آخر</string>
 </resources>

@@ -41,6 +41,7 @@ class SubtitleSearch(
     private val settings: () -> AppSettings,
     private val casting: () -> Boolean,
     private val say: (String) -> Unit,
+    private val selected: (String) -> Unit = {},
 ) {
     /** The film or episode playing now. */
     private fun current(): ItemEntity? = player()
@@ -153,7 +154,10 @@ class SubtitleSearch(
                 }
             val p = player() ?: return@launchSafely
             if (current()?.id != item.id) return@launchSafely // moved on to another episode meanwhile
-            add(p, file, OpenSubtitles.trackLanguage(search.language))
+            if (quiet && C.TRACK_TYPE_TEXT in p.trackSelectionParameters.disabledTrackTypes) return@launchSafely
+            val language = OpenSubtitles.trackLanguage(search.language)
+            if (!quiet) selected(language)
+            add(p, file, language)
             say(activity.getString(R.string.subtitle_search_added))
         }
     }
@@ -167,6 +171,7 @@ class SubtitleSearch(
                 val item = current()?.takeIf(::onDemand) ?: return
                 val s = settings()
                 if (!hasKey || !s.autoSubtitles || !s.captions.enabled || casting() || item.id in tried) return
+                if (player()?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) == true) return
                 if (tracks.groups.any { it.type == C.TRACK_TYPE_TEXT }) return
                 tried += item.id
                 activity.lifecycleScope.launchSafely(TAG) {
@@ -241,6 +246,7 @@ class SubtitleSearch(
             player.trackSelectionParameters =
                 player.trackSelectionParameters
                     .buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .setPreferredTextLanguage(language)
                     .build()

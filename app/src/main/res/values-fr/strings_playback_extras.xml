@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Épisode suivant</string>
+    <string name="captions_replay">Revoir avec les sous-titres</string>
+    <string name="captions_replay_summary">Affiche les sous-titres pendant le passage revu, jusqu’au point de lecture précédent.</string>
+    <string name="player_details_empty">Aucun détail enregistré pour ce titre.</string>
+</resources>

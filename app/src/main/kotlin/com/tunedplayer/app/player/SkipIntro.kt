@@ -120,7 +120,9 @@ class SkipIntro(
         }
         val p = player()
         val offer = IntroSkip.intro(intro, lengthMs())
-        val show = key != null && !lesson.skipped && p != null && p.isPlaying && IntroSkip.showButton(p.currentPosition, offer)
+        val show =
+            key != null && !lesson.skipped && p != null && p.isPlaying &&
+                !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(p.currentPosition, offer)
         button.visibility = if (show) View.VISIBLE else View.GONE
     }
 

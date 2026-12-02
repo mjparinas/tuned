@@ -70,6 +70,7 @@ enum class CaptionFont { DEFAULT, SANS, SERIF, MONO, CASUAL }
 data class CaptionStyle(
     val enabled: Boolean = false,
     val language: String = "",
+    val replay: Boolean = false,
     val textScale: Float = 1f,
     val textColor: Int = 0xFFFFFFFF.toInt(),
     val backgroundColor: Int = 0xFF000000.toInt(),

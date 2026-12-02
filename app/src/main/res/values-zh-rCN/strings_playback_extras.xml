@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">下一集</string>
+    <string name="captions_replay">回看时显示字幕</string>
+    <string name="captions_replay_summary">快退后显示字幕，直到回到原来的播放位置。</string>
+    <string name="player_details_empty">此内容没有已保存的详情。</string>
+</resources>

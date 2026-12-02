@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="jump_to_live">Live</string>
-    <string name="jump_to_live_description">Jump to live</string>
+    <string name="jump_to_live_description">Go live</string>
 </resources>

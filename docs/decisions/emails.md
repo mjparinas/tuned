@@ -32,3 +32,5 @@ Melvin, 2026-11-26: "go take a look at how github.com/mjparinas/liftsmith sends 
 ## Keep it current
 
 When a feature a person would notice ships, add an email for it to `SERIES` (or a point to an existing one), a picture in `email-images.mjs`, and a line here. Removing a feature removes or rewrites its email in the same pull request, like the rest of the decision record.
+
+The Captions and Player emails cover the Android player's contextual actions, replay with captions, remembered tracks and cached details (2026-12-01). They use the Captions settings and player pictures.

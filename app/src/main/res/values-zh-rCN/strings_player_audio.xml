@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">音频</string>
-    <string name="player_audio_track">音轨 %1$d</string>
-    <string name="player_audio_only_one">此视频只有一条音轨</string>
-    <string name="player_audio_not_casting">投放时无法切换音轨</string>
 </resources>

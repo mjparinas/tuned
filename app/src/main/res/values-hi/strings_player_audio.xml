@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">ऑडियो</string>
-    <string name="player_audio_track">ट्रैक %1$d</string>
-    <string name="player_audio_only_one">इस वीडियो में एक ही ऑडियो ट्रैक है</string>
-    <string name="player_audio_not_casting">कास्ट करते समय ऑडियो ट्रैक उपलब्ध नहीं हैं</string>
 </resources>
