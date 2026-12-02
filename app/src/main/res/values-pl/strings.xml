@@ -487,6 +487,13 @@
     <string name="live_filter_adult_locked">Wymaga rodzicielskiego kodu PIN</string>
     <string name="continue_watching">Oglądaj dalej</string>
     <string name="continue_episode">%1$s · S%2$d O%3$d</string>
+    <string name="continue_edit">Edytuj</string>
+    <string name="continue_remove">Usuń z Oglądaj dalej</string>
+    <string name="continue_remove_named">Usuń %1$s z Oglądaj dalej</string>
+    <string name="continue_clear_all">Wyczyść wszystko</string>
+    <string name="continue_clear_title">Wyczyścić Oglądaj dalej?</string>
+    <string name="continue_clear_body">Tuned zapomni, gdzie skończyłeś w każdym z nich. To, co obejrzałeś do końca, zostaje oznaczone jako obejrzane.</string>
+    <string name="continue_clear">Wyczyść</string>
     <string name="settings_accent">Kolor akcentu</string>
     <string name="accent_violet">Fioletowy</string>
     <string name="accent_blue">Niebieski</string>

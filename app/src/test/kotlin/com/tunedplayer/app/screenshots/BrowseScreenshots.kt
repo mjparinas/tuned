@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
@@ -187,6 +188,43 @@ class BrowseScreenshots : Screenshots() {
     @Test
     @Config(qualifiers = TV)
     fun showsOnTv() = shot("browse-shows-tv", HomeRoute, wait = "Drama", settings = DARK.copy(startTab = StartTab.SHOWS))
+
+    /**
+     * Continue watching's Edit, open on Shows: each episode with a cross to remove it, and Clear all (Melvin, 2026-11-29:
+     * "Is there a way to clear continue watching shows in tv shows and movies?").
+     */
+    @Test
+    fun showsContinueEdit() = shot(
+        "browse-shows-continue-edit",
+        HomeRoute,
+        wait = "Snowline",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = { compose.onAllNodes(hasText(text(R.string.continue_edit))).onFirst().performClick() },
+    )
+
+    /** Clear all asks first, since the places can't come back. */
+    @Test
+    fun showsContinueClear() = shot(
+        "browse-shows-continue-clear",
+        HomeRoute,
+        wait = "Snowline",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = {
+            compose.onAllNodes(hasText(text(R.string.continue_edit))).onFirst().performClick()
+            compose.onAllNodes(hasText(text(R.string.continue_clear_all))).onFirst().performClick()
+        },
+    )
+
+    /** The same on a TV, where there are no long-press menus: a full-screen panel, the remote on the first episode. */
+    @Test
+    @Config(qualifiers = TV)
+    fun showsContinueEditOnTv() = shot(
+        "browse-shows-continue-edit-tv",
+        HomeRoute,
+        wait = "Drama",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = { compose.onAllNodes(hasText(text(R.string.continue_edit))).onFirst().performClick() },
+    )
 
     /** Movies' sort, open: the order in use ticked (Melvin, 2026-11-20: "sort by newest first or sort by the rating"). */
     @Test

@@ -487,6 +487,13 @@
     <string name="live_filter_adult_locked">Нужен родительский PIN-код</string>
     <string name="continue_watching">Продолжить просмотр</string>
     <string name="continue_episode">%1$s · С%2$d Е%3$d</string>
+    <string name="continue_edit">Изменить</string>
+    <string name="continue_remove">Убрать из «Продолжить просмотр»</string>
+    <string name="continue_remove_named">Убрать «%1$s» из «Продолжить просмотр»</string>
+    <string name="continue_clear_all">Очистить всё</string>
+    <string name="continue_clear_title">Очистить «Продолжить просмотр»?</string>
+    <string name="continue_clear_body">Tuned забудет, где вы остановились в каждом из них. Досмотренное останется отмеченным как просмотренное.</string>
+    <string name="continue_clear">Очистить</string>
     <string name="settings_accent">Акцентный цвет</string>
     <string name="accent_violet">Фиолетовый</string>
     <string name="accent_blue">Синий</string>
