@@ -599,7 +599,7 @@ private fun DownloadRowItem(
         ) {
             Icon(Icons.Filled.Movie, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             AsyncImage(
-                model = info?.still ?: row.logo,
+                model = info?.still ?: if (episode) R.drawable.placeholder_episode else row.logo ?: R.drawable.placeholder_poster,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
