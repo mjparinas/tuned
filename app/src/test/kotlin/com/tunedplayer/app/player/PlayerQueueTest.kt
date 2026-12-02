@@ -5,9 +5,14 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.CredentialStore
+import com.tunedplayer.app.data.Offline
+import com.tunedplayer.app.data.SettingsRepository
+import com.tunedplayer.app.data.SubtitleRepository
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +50,43 @@ class PlayerQueueTest {
 
         assertEquals(listOf(1L, 2L, 3L), playerSiblings(db, AppSettings(), channels[1]).map { it.id })
     }
+
+    @Test
+    fun `deferred queue splits sibling episodes around the active one`() = runTest {
+        val eps = listOf(episode(10, 1, 1), episode(11, 1, 2), episode(12, 1, 3), episode(13, 2, 1))
+        db.items().insertAll(eps)
+        val offline = Offline(context, db, SettingsRepository(context)) { false }
+        val subs = SubtitleRepository(context, db, OkHttpClient(), CredentialStore(context))
+        val sources = DeferredQueueSources(db, offline, subs) { true }
+
+        val deferred = loadDeferredQueue(sources, AppSettings(), eps[2], emptyMap(), mutableMapOf())
+
+        assertEquals(listOf(10L, 11L, 12L, 13L), deferred?.queue?.map { it.id })
+        assertEquals(listOf("10", "11"), deferred?.beforeMedia?.map { it.mediaId })
+        assertEquals(listOf("13"), deferred?.afterMedia?.map { it.mediaId })
+    }
+
+    private fun episode(
+        id: Long,
+        season: Int,
+        ep: Int,
+    ) = ItemEntity(
+        id = id,
+        kind = 2,
+        name = "Show S0${season}E0$ep",
+        searchName = Search.normalize("Show S0${season}E0$ep"),
+        groupName = "Shows",
+        region = null,
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/ep/$id.mkv",
+        tvgId = null,
+        showKey = "show",
+        showName = "Show",
+        season = season,
+        episode = ep,
+        sortOrder = id.toInt(),
+    )
 
     private fun channel(
         id: Long,
