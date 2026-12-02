@@ -430,6 +430,13 @@
     <string name="live_filter_adult_locked">需要家长 PIN</string>
     <string name="continue_watching">继续观看</string>
     <string name="continue_episode">%1$s · 第 %2$d 季第 %3$d 集</string>
+    <string name="continue_edit">编辑</string>
+    <string name="continue_remove">从继续观看中移除</string>
+    <string name="continue_remove_named">从继续观看中移除 %1$s</string>
+    <string name="continue_clear_all">全部清除</string>
+    <string name="continue_clear_title">清空继续观看？</string>
+    <string name="continue_clear_body">Tuned 会忘记你在这些内容中看到的位置。已看完的内容仍标记为已观看。</string>
+    <string name="continue_clear">清空</string>
     <string name="settings_accent">强调色</string>
     <string name="accent_violet">紫色</string>
     <string name="accent_blue">蓝色</string>

@@ -1,7 +1,8 @@
 package com.tunedplayer.app.ui.browse
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -33,13 +36,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -63,6 +70,7 @@ import com.tunedplayer.app.ui.common.FastScrollbar
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
 import com.tunedplayer.app.ui.common.firstLoad
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberFastScroll
 import com.tunedplayer.app.ui.common.rememberTvFocus
@@ -252,16 +260,18 @@ private fun LazyGridScope.continueWatching(
         val rows by vm.continueWatching(kind).collectAsStateWithLifecycle()
         val names by vm.continueNames.collectAsStateWithLifecycle()
         if (rows.isEmpty() || !fullList(vm, kind)) return@item
+        val context = LocalContext.current
         Column {
-            Text(
-                stringResource(R.string.continue_watching),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
+            ContinueHeader(kind, rows) { continueTitle(it, names[it.id]) }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(rows, key = { it.id }) { row ->
                     LaunchedEffect(row.id) { vm.loadEpisodeName(row) }
-                    ContinueCard(row, names[row.id], onClick = { onPlay(row.id) })
+                    ContinueCard(
+                        row,
+                        names[row.id],
+                        onClick = { onPlay(row.id) },
+                        onRemove = { ContinueEdits.remove(context, row.id) },
+                    )
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -280,37 +290,53 @@ private fun fullList(
     return filter == Filter.All && search.isBlank()
 }
 
+/** A Continue Watching title: TMDB's episode name ("The Simpsons · Kamp Krusty") when known, else its number. */
+@Composable
+internal fun continueTitle(
+    row: ContinueRow,
+    episodeName: String?,
+): String {
+    // Locals, since ContinueRow comes from :data and Kotlin won't smart-cast another module's properties.
+    val showName = row.showName
+    val season = row.season
+    val episode = row.episode
+    return when {
+        showName != null && episodeName != null -> {
+            stringResource(R.string.continue_episode_named, Titles.display(showName), episodeName)
+        }
+
+        showName != null && season != null && episode != null -> {
+            stringResource(R.string.continue_episode, Titles.display(showName), season, episode)
+        }
+
+        else -> {
+            Titles.display(row.name)
+        }
+    }
+}
+
+/** A Continue Watching card. On a phone a long press offers Remove; a TV uses the row's Edit ([ContinueHeader]). */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueCard(
     row: ContinueRow,
     episodeName: String?,
     onClick: () -> Unit,
+    onRemove: () -> Unit,
 ) {
-    // TMDB's episode name ("The Simpsons · Kamp Krusty") reads better than its number, when it's known.
-    // Locals, since ContinueRow comes from :data and Kotlin won't smart-cast another module's properties.
-    val showName = row.showName
-    val season = row.season
-    val episode = row.episode
-    val title =
-        when {
-            showName != null && episodeName != null -> {
-                stringResource(R.string.continue_episode_named, Titles.display(showName), episodeName)
-            }
-
-            showName != null && season != null && episode != null -> {
-                stringResource(R.string.continue_episode, Titles.display(showName), season, episode)
-            }
-
-            else -> {
-                Titles.display(row.name)
-            }
-        }
+    val title = continueTitle(row, episodeName)
+    val hasMenu = !isTelevision()
+    var menu by remember { mutableStateOf(false) }
     Column(
         Modifier
             .width(132.dp)
             .clip(RoundedCornerShape(12.dp))
             .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
+                onLongClick = if (hasMenu) ({ menu = true }) else null,
+            ),
     ) {
         Box(
             Modifier
@@ -325,6 +351,17 @@ private fun ContinueCard(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
                 drawStopIndicator = {},
             )
+            if (hasMenu) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.continue_remove)) },
+                        onClick = {
+                            menu = false
+                            onRemove()
+                        },
+                    )
+                }
+            }
         }
         Text(
             title,

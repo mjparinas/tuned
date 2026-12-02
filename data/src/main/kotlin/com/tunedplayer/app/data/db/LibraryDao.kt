@@ -124,6 +124,19 @@ interface LibraryDao {
         }
     }
 
+    /**
+     * Empties Movies' or Shows' Continue Watching ([kind] 1 or 2): forgets where every unfinished film or episode of that
+     * kind got to, for the profile in use. Finished entries stay, so watched checks don't go.
+     */
+    @Query(
+        """
+        DELETE FROM history WHERE profileId = $ME
+            AND durationMs > 0 AND positionMs < durationMs * 95 / 100
+            AND EXISTS (SELECT 1 FROM items i WHERE i.id = history.itemId AND i.kind = :kind)
+        """,
+    )
+    suspend fun clearContinueWatching(kind: Int)
+
     /** Back to unwatched: forgets where they got to. */
     @Query("DELETE FROM history WHERE itemId IN (:ids) AND profileId = $ME")
     suspend fun markUnwatched(ids: List<Long>)

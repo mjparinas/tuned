@@ -449,6 +449,13 @@
     <string name="live_filter_adult_locked">Ebeveyn PIN\'i gerekir</string>
     <string name="continue_watching">İzlemeye devam et</string>
     <string name="continue_episode">%1$s · S%2$d B%3$d</string>
+    <string name="continue_edit">Düzenle</string>
+    <string name="continue_remove">İzlemeye devam et listesinden kaldır</string>
+    <string name="continue_remove_named">%1$s öğesini İzlemeye devam et listesinden kaldır</string>
+    <string name="continue_clear_all">Tümünü temizle</string>
+    <string name="continue_clear_title">İzlemeye devam et temizlensin mi?</string>
+    <string name="continue_clear_body">Tuned bunların her birinde nerede kaldığını unutur. Bitirdiklerin izlendi olarak işaretli kalır.</string>
+    <string name="continue_clear">Temizle</string>
     <string name="settings_accent">Vurgu rengi</string>
     <string name="accent_violet">Mor</string>
     <string name="accent_blue">Mavi</string>

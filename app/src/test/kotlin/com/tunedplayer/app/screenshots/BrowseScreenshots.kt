@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
@@ -187,6 +190,53 @@ class BrowseScreenshots : Screenshots() {
     @Test
     @Config(qualifiers = TV)
     fun showsOnTv() = shot("browse-shows-tv", HomeRoute, wait = "Drama", settings = DARK.copy(startTab = StartTab.SHOWS))
+
+    /**
+     * Continue watching's Edit, open on Shows: each episode with a cross to remove it, and Clear all (Melvin, 2026-11-29:
+     * "Is there a way to clear continue watching shows in tv shows and movies?").
+     */
+    @Test
+    fun showsContinueEdit() = shot(
+        "browse-shows-continue-edit",
+        HomeRoute,
+        wait = "Snowline",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = { compose.onAllNodes(hasText(text(R.string.continue_edit))).onFirst().performClick() },
+    )
+
+    /** Clear all asks first, since the places can't come back. */
+    @Test
+    fun showsContinueClear() = shot(
+        "browse-shows-continue-clear",
+        HomeRoute,
+        wait = "Snowline",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = {
+            compose.onAllNodes(hasText(text(R.string.continue_edit))).onFirst().performClick()
+            compose.onAllNodes(hasText(text(R.string.continue_clear_all))).onFirst().performClick()
+        },
+    )
+
+    /** The same on a TV, where there are no long-press menus: a full-screen panel, the remote on the first episode. */
+    @Test
+    @Config(qualifiers = TV)
+    fun showsContinueEditOnTv() = shot(
+        "browse-shows-continue-edit-tv",
+        HomeRoute,
+        wait = "Drama",
+        settings = DARK.copy(startTab = StartTab.SHOWS),
+        then = {
+            // A TV's grid opens scrolled past the rows across its top, so Edit is brought back into the tree first.
+            val edit = hasText(text(R.string.continue_edit))
+            // The lazy lists (the grid, never the rail) take a scroll to their first row, where Continue watching sits.
+            val lazyLists = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
+            compose.onAllNodes(lazyLists).fetchSemanticsNodes().indices.forEach { i ->
+                runCatching { compose.onAllNodes(lazyLists)[i].performScrollToIndex(0) }
+            }
+            compose.waitUntil(15_000L) { compose.onAllNodes(edit).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(edit).onFirst().performClick()
+        },
+    )
 
     /** Movies' sort, open: the order in use ticked (Melvin, 2026-11-20: "sort by newest first or sort by the rating"). */
     @Test

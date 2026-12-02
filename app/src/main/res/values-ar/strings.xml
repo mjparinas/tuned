@@ -525,6 +525,13 @@
     <string name="live_filter_adult_locked">يتطلب رقم PIN الأبوي</string>
     <string name="continue_watching">متابعة المشاهدة</string>
     <string name="continue_episode">%1$s · م%2$d ح%3$d</string>
+    <string name="continue_edit">تعديل</string>
+    <string name="continue_remove">إزالة من متابعة المشاهدة</string>
+    <string name="continue_remove_named">إزالة %1$s من متابعة المشاهدة</string>
+    <string name="continue_clear_all">مسح الكل</string>
+    <string name="continue_clear_title">مسح متابعة المشاهدة؟</string>
+    <string name="continue_clear_body">سينسى Tuned أين توقفت في كل منها. ما أنهيته يبقى معلّمًا كمُشاهَد.</string>
+    <string name="continue_clear">مسح</string>
     <string name="settings_accent">لون التمييز</string>
     <string name="accent_violet">بنفسجي</string>
     <string name="accent_blue">أزرق</string>
