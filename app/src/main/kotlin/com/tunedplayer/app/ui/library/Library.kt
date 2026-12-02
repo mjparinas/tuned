@@ -45,6 +45,7 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.rememberShowArt
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -98,7 +99,10 @@ class LibraryViewModel(
         ids: List<Long>,
         watched: Boolean,
     ) {
-        viewModelScope.launchSafely("Library") { if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids) }
+        viewModelScope.launchSafely("Library") {
+            if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
+            CloudSyncWorker.schedule(getApplication())
+        }
     }
 }
 

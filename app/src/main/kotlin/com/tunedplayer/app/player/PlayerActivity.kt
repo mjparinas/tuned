@@ -36,19 +36,16 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.ServerFlags
-import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.ui.theme.playerAccent
-import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -821,19 +818,8 @@ class PlayerActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Outlives the activity, so the last position is saved even as it closes.
-        player?.let { exo ->
-            val id = exo.currentMediaItem?.mediaId?.toLongOrNull()
-            val position = exo.currentPosition
-            val duration = exo.duration
-            if (id != null && id != CatchUpLinks.ID && duration > 0 && !live()) {
-                container.appScope.launch {
-                    container.db.library().saveProgress(HistoryEntity(id, position, duration, System.currentTimeMillis()))
-                    TvHome.schedule(applicationContext) // the TV home screen's Continue watching row
-                    Widgets.refresh(applicationContext) // and the Continue watching widget
-                }
-            }
-        }
+        // Outlives the activity, so the last position is saved and synced even as it closes.
+        player?.let { if (!live()) progress.saveOnStop(it, applicationContext) }
         // Leaving the app, or closing the picture-in-picture window, stops the activity: playback ends there, unless
         // it carries on in the background. (In picture-in-picture the activity is only paused, so it keeps playing.)
         if (!isChangingConfigurations && !background.keepPlaying(isInPictureInPictureMode)) {

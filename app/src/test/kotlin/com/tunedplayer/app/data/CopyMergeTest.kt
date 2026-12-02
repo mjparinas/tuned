@@ -81,4 +81,38 @@ class CopyMergeTest {
     fun `an empty list and a missing one are the same`() {
         assertTrue(CopyMerge.same(copy("""{"playlists":[$xtream],"lists":[]}"""), copy("""{"partial":true,"playlists":[$xtream]}""")))
     }
+
+    @Test
+    fun `watch progress on two devices in the same profile both survive`() {
+        val a = """{"itemId":101,"positionMs":60000,"durationMs":3600000,"watchedAt":1000}"""
+        val b = """{"itemId":202,"positionMs":120000,"durationMs":3600000,"watchedAt":2000}"""
+        val base = copy("""{"profiles":[{"id":1,"name":"Me"}]}""")
+        val local = copy("""{"profiles":[{"id":1,"name":"Me","history":[$a]}]}""")
+        val remote = copy("""{"profiles":[{"id":1,"name":"Me","history":[$b]}]}""")
+        val merged = CopyMerge.merge(base, local, remote, remoteWins = true)
+        assertEquals(copy("""{"profiles":[{"id":1,"name":"Me","history":[$b,$a]}]}"""), merged)
+    }
+
+    @Test
+    fun `the more recent watch time wins when both devices moved the same title`() {
+        val start = """{"itemId":101,"positionMs":60000,"durationMs":3600000,"watchedAt":1000}"""
+        val phone = """{"itemId":101,"positionMs":300000,"durationMs":3600000,"watchedAt":2000}"""
+        val tv = """{"itemId":101,"positionMs":900000,"durationMs":3600000,"watchedAt":3000}"""
+        val base = copy("""{"profiles":[{"id":1,"history":[$start]}]}""")
+        val local = copy("""{"profiles":[{"id":1,"history":[$phone]}]}""")
+        val remote = copy("""{"profiles":[{"id":1,"history":[$tv]}]}""")
+        // Even if local's overall backup timestamp is newer (remoteWins = false), tv's watchedAt is newer for item 101.
+        assertEquals(copy("""{"profiles":[{"id":1,"history":[$tv]}]}"""), CopyMerge.merge(base, local, remote, remoteWins = false))
+    }
+
+    @Test
+    fun `favouriting on one device and watching on another in the same profile both stay`() {
+        val fav = """{"itemId":50,"addedAt":100,"position":1}"""
+        val prog = """{"itemId":101,"positionMs":120000,"durationMs":3600000,"watchedAt":2000}"""
+        val base = copy("""{"profiles":[{"id":1,"name":"Me"}]}""")
+        val local = copy("""{"profiles":[{"id":1,"name":"Me","history":[$prog]}]}""")
+        val remote = copy("""{"profiles":[{"id":1,"name":"Me","favourites":[$fav]}]}""")
+        val merged = CopyMerge.merge(base, local, remote, remoteWins = false)
+        assertEquals(copy("""{"profiles":[{"id":1,"name":"Me","history":[$prog],"favourites":[$fav]}]}"""), merged)
+    }
 }

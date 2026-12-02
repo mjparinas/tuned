@@ -1337,3 +1337,77 @@ describe("Trakt and Simkl on Vega", () => {
         expect(model.state.trackers.trakt).toMatchObject({ user: "robin", scrobble: true });
     });
 });
+
+describe("Continue Watching and resume sync on Vega", () => {
+    it("syncs Continue Watching and resume times from and to the account backup", async () => {
+        const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+        const answers: Record<string, unknown> = {
+            account: { user_info: { auth: 1, status: "Active" } },
+            get_live_categories: [{ category_id: "1", category_name: "News" }],
+            get_live_streams: [{ stream_id: 5, name: "Harbour News", category_id: "1" }],
+            get_vod_categories: [{ category_id: "3", category_name: "Drama" }],
+            get_vod_streams: [{ stream_id: 7, name: "Paper Boats", category_id: "3" }],
+            get_series_categories: [],
+            get_series: [],
+        };
+        const xtream: Http = {
+            async getJson(url) {
+                return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const boatsId = fnv64("1|7|Paper Boats");
+        let savedBackup = `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
+            "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[],
+                "history":[{"itemId":${boatsId},"positionMs":600000,"durationMs":3600000,"watchedAt":5000}]}],
+            "settings":{}}}`;
+        let version = 1;
+        let at = 0;
+        const accountFetch: Fetch = async (url, init) => {
+            const path = new URL(url).pathname;
+            if (path === "/api/backup" && init?.method === "PUT") {
+                savedBackup = String(init.body ?? "");
+                version++;
+                return { ok: true, status: 200, headers: { get: () => String(version) }, text: async () => "{}", json: async () => ({}) };
+            }
+            const body =
+                path === "/api/backup"
+                    ? savedBackup
+                    : path === "/api/auth/token"
+                      ? '{"status":"ok","token":"tok","email":""}'
+                      : '{"seat":"active"}';
+            return {
+                ok: true,
+                status: 200,
+                headers: { get: (k) => (k.toLowerCase() === "x-backup-version" ? String(version) : null) },
+                text: async () => body,
+                json: async () => JSON.parse(body),
+            };
+        };
+        const base = services(xtream, memoryStore());
+        const model = new AppModel({
+            ...base,
+            player: { ...base.player, position: () => ({ at, length: 3600 }) },
+            fetch: accountFetch,
+        });
+        await model.useLogin(login);
+        await model.refreshLibrary();
+        await model.accountLinked("link");
+        // Pulled from the backup: Paper Boats at 600s (10 min) is in Continue Watching.
+        expect(model.state.positions["m7"]).toBe(600);
+        expect(model.state.watching.map((w) => w.id)).toContain("m7");
+
+        // Watching further and stopping pushes the new resume position back to the backup.
+        await model.playVod({ id: "m7", title: "Paper Boats", titleId: "m7", url: "http://tv.example/movie/u/p/7.mp4" }, 600);
+        at = 1234;
+        await model.stopPlaying();
+        await until(() => version === 2);
+        expect(savedBackup).toContain(`"itemId":${boatsId}`);
+        expect(savedBackup).toContain(`"positionMs":1234000`);
+    });
+});

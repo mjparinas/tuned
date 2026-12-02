@@ -6,7 +6,8 @@ import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { store } from "../state.ts";
-import { redactor, current } from "../app.ts";
+import { accountHistoryEntry, accountProfile, current, redactor } from "../app.ts";
+import { changeAccount } from "../my-lists.ts";
 
 export interface TvPlayer extends StreamPlayer {
     pause(): void;
@@ -76,10 +77,10 @@ export const playerEvents = {
             void play(p.item, p.list);
             return;
         }
-        void forgetPosition(p.item);
         const length = player?.duration() ?? 0;
+        savePosition(true, true);
         tell("stop", p.item, length, length);
-        void finish();
+        void finish(false);
     },
     onError: (message: string) => {
         log("Player", `Stream error: ${message}`);
@@ -93,24 +94,63 @@ const positionKey = (item: Item) => `position.${current()?.id ?? ""}.${item.id}`
 /** A catch-up recording plays like a movie (pause, skip) but is never resumed: its id starts with "r". */
 const isReplay = (item: Item) => item.id.startsWith("r");
 
+interface LocalPosition {
+    readonly at: number;
+    readonly watchedAt: number;
+}
+
+function parseLocalPosition(raw: string | null): LocalPosition {
+    if (!raw) return { at: 0, watchedAt: 0 };
+    try {
+        const parsed = JSON.parse(raw) as unknown;
+        if (typeof parsed === "number") return { at: Number.isFinite(parsed) ? parsed : 0, watchedAt: 0 };
+        if (parsed && typeof parsed === "object") {
+            const p = parsed as { at?: unknown; watchedAt?: unknown };
+            return {
+                at: typeof p.at === "number" && Number.isFinite(p.at) ? p.at : 0,
+                watchedAt: typeof p.watchedAt === "number" && Number.isFinite(p.watchedAt) ? p.watchedAt : 0,
+            };
+        }
+    } catch {
+        // Plain number fallback.
+    }
+    return { at: Number(raw) || 0, watchedAt: 0 };
+}
+
 export async function savedPosition(item: Item): Promise<number> {
     if (item.kind === "live" || isReplay(item)) return 0;
-    const raw = await kv.get(positionKey(item)).catch(() => null);
-    return raw ? Number(raw) || 0 : 0;
+    const local = parseLocalPosition(await kv.get(positionKey(item)).catch(() => null));
+    const remote = accountHistoryEntry(item.androidId);
+    if (remote && remote.watchedAt > local.watchedAt) {
+        const finished = remote.durationMs > 0 && remote.positionMs >= remote.durationMs * 0.95;
+        return finished || remote.positionMs < 30_000 ? 0 : remote.positionMs;
+    }
+    return local.at;
 }
 
-async function forgetPosition(item: Item): Promise<void> {
-    await kv.remove(positionKey(item)).catch(() => undefined);
-}
-
-function savePosition(): void {
+function savePosition(sync = false, ended = false): void {
     const p = playback.get();
     if (!player || !p.item || p.item.kind === "live" || isReplay(p.item) || p.state !== "playing") return;
-    const at = player.position();
     const length = player.duration();
-    // Near the end counts as watched, so the next Play starts at the beginning.
-    if (length > 0 && at > length * 0.95) void forgetPosition(p.item);
-    else if (at > 60_000) void kv.set(positionKey(p.item), String(Math.floor(at))).catch(() => undefined);
+    const at = ended && length > 0 ? length : player.position();
+    const now = Date.now();
+    const finished = ended || (length > 0 && at > length * 0.95);
+    // Near the end counts as watched, so the next Play starts at the beginning (and overrides older remote positions).
+    if (finished) void kv.set(positionKey(p.item), JSON.stringify({ at: 0, watchedAt: now })).catch(() => undefined);
+    else if (at > 30_000) void kv.set(positionKey(p.item), JSON.stringify({ at: Math.floor(at), watchedAt: now })).catch(() => undefined);
+    if (sync && (finished || at > 30_000) && length > 0) {
+        const profile = accountProfile();
+        if (profile && p.item.androidId) {
+            void changeAccount({
+                op: "history",
+                profileId: profile.id,
+                itemId: p.item.androidId,
+                positionMs: Math.floor(at),
+                durationMs: Math.floor(length),
+                watchedAt: now,
+            });
+        }
+    }
 }
 
 /** Plays [item]; channel up and down then walk [list]. */
@@ -118,7 +158,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     if (!guard) return;
     const before = playback.get();
     const previous = before.item && before.item.id !== item.id && before.item.kind === "live" ? before.item : before.previous;
-    savePosition();
+    savePosition(true);
     // What played before stops where it got to, before the next one opens.
     if (before.item && before.state === "playing") tell("stop", before.item);
     const mine = ++ticket;
@@ -177,9 +217,9 @@ export async function stop(): Promise<void> {
     await finish();
 }
 
-async function finish(): Promise<void> {
+async function finish(sync = true): Promise<void> {
     if (playback.get().state === "idle") return;
-    savePosition();
+    if (sync) savePosition(true);
     clearInterval(saveTimer);
     clearTimeout(dialTimer);
     ticket++;

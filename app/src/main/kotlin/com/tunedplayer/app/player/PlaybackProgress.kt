@@ -1,9 +1,13 @@
 package com.tunedplayer.app.player
 
+import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.AppContainer
 import com.tunedplayer.app.data.db.HistoryEntity
+import com.tunedplayer.app.widget.Widgets
+import com.tunedplayer.app.work.CloudSyncWorker
+import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -40,5 +44,22 @@ internal class PlaybackProgress(
         val duration = exo.duration
         if (duration == C.TIME_UNSET || duration <= 0) return
         app.db.library().saveProgress(HistoryEntity(id, exo.currentPosition, duration, System.currentTimeMillis()))
+    }
+
+    /** Outlives the activity, so the last position is saved and synced even as it closes. */
+    fun saveOnStop(
+        exo: ExoPlayer,
+        context: Context,
+    ) {
+        val id = exo.currentMediaItem?.mediaId?.toLongOrNull()
+        val position = exo.currentPosition
+        val duration = exo.duration
+        if (id == null || id == CatchUpLinks.ID || duration <= 0) return
+        app.appScope.launch {
+            app.db.library().saveProgress(HistoryEntity(id, position, duration, System.currentTimeMillis()))
+            TvHome.schedule(context) // the TV home screen's Continue watching row
+            Widgets.refresh(context) // and the Continue watching widget
+            CloudSyncWorker.schedule(context) // sync resume time to other devices
+        }
     }
 }
