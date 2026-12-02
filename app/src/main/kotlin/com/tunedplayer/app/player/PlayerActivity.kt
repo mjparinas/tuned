@@ -547,14 +547,12 @@ class PlayerActivity : FragmentActivity() {
         if (live) dial.onChannel(queue[index].id)
         if (!live) progressJob = lifecycleScope.launchSafely("Player") { progress.saveProgressEvery(exo) }
         if (live && autoTune == null && item.id != CatchUpLinks.ID) backups.attach(exo)
-        if (deferSiblings) {
-            val target =
-                DeferredQueueTarget(exo, playerView, local, streamHeaders, { player === exo }) { q, files ->
-                    queue = q
-                    savedFiles = files
-                }
-            siblingsJob = launchDeferredQueue(lifecycleScope, container, settings, item, target)
-        }
+        val target =
+            DeferredQueueTarget(exo, playerView, local, streamHeaders, { player === exo }) { q, files ->
+                queue = q
+                savedFiles = files
+            }
+        siblingsJob = launchDeferredQueue(deferSiblings, lifecycleScope, container, settings, item, target)
     }
 
     /** A saved download or a recording, which play from the device and open no connection. */
@@ -863,8 +861,8 @@ class PlayerActivity : FragmentActivity() {
         private const val STATUS_RAISE_DP = 72
         internal const val EXTRA_TUNE = "tune"
         internal const val EXTRA_FROM = "catchup_from"
-        private const val EXTRA_UNTIL = "catchup_until"
-        private const val EXTRA_TITLE = "catchup_title"
+        internal const val EXTRA_UNTIL = "catchup_until"
+        internal const val EXTRA_TITLE = "catchup_title"
         internal const val EXTRA_RECORDING = "recording"
         private const val MAX_RETRIES = 5
         private const val DOWNLOAD_STOP_MS = 2_000L

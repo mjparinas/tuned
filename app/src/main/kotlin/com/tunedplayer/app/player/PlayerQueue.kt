@@ -120,14 +120,16 @@ internal class DeferredQueueTarget(
     val onApplied: (List<ItemEntity>, Map<Long, File>) -> Unit,
 )
 
-/** Launches [loadDeferredQueue] in [scope] and splices the result into [target] when ready. */
+/** Launches [loadDeferredQueue] in [scope] when [enabled] and splices the result into [target] when ready. */
 internal fun launchDeferredQueue(
+    enabled: Boolean,
     scope: CoroutineScope,
     container: AppContainer,
     settings: AppSettings,
     item: ItemEntity,
     target: DeferredQueueTarget,
-): Job {
+): Job? {
+    if (!enabled) return null
     val sources = DeferredQueueSources(container.db, container.offline, container.subtitles, container.connectivity::onlineNow)
     return scope.launchSafely("Player") {
         val deferred = loadDeferredQueue(sources, settings, item, target.local, target.streamHeaders) ?: return@launchSafely
