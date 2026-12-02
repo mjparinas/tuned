@@ -1,7 +1,11 @@
 // An M3U playlist read in pieces as it downloads (`feed`, then `end`), since React Native's fetch can't stream a body.
 // It keeps what Live TV needs (the name, the group, the logo, the guide id and the link) and sorts movies and episodes
 // (an Xtream /movie/ or /series/ path, or a file extension) into Movies and Shows, an episode going to its show by the
-// name before "S01E02". A port of the parts of core/M3uParser.kt and core/Classifier.kt the stick uses.
+// name before "S01E02". Episodes are not hung on the show: they come back as `deferredEpisodes`, one stand-in per show,
+// the same split as Android's `deferred_episodes` (`@tuned/shared/lazy`). A port of the parts of core/M3uParser.kt and
+// core/Classifier.kt the stick uses.
+import type { Hiding } from "@tuned/shared/filters";
+import { DEFAULT_IMPORT_HIDING, hiddenAtImport } from "@tuned/shared/lazy";
 import type { CatchUp } from "@tuned/shared/guide";
 import type { Category, Channel, Episode, Title } from "./models";
 
@@ -27,12 +31,15 @@ export class M3uReader {
     private groups = new Map<string, Category>();
     private movieGroups = new Map<string, Category>();
     private showGroups = new Map<string, Category>();
-    private showsByName = new Map<string, Title & { episodes: Episode[] }>();
+    private showsByName = new Map<string, Title>();
+    private deferred = new Map<string, Episode[]>();
     readonly channels: Channel[] = [];
     readonly movies: Title[] = [];
     /** Lines read, so a broken file can be told apart from an empty one. */
     lines = 0;
     sawHeader = false;
+
+    constructor(private readonly hiding: Hiding = DEFAULT_IMPORT_HIDING) {}
 
     feed(text: string): void {
         const all = this.rest + text;
@@ -52,18 +59,23 @@ export class M3uReader {
         showCategories: Category[];
         movies: Title[];
         shows: Title[];
+        /** Episodes held until the show is opened, keyed by the stand-in's id. */
+        deferredEpisodes: Record<string, Episode[]>;
     } {
         if (this.rest) this.line(this.rest);
         this.rest = "";
-        const shows = [...this.showsByName.values()];
-        for (const show of shows) show.episodes.sort((a, b) => a.season - b.season || a.episode - b.episode);
+        const deferredEpisodes: Record<string, Episode[]> = {};
+        for (const [id, episodes] of this.deferred) {
+            deferredEpisodes[id] = episodes.slice().sort((a, b) => a.season - b.season || a.episode - b.episode);
+        }
         return {
             categories: [...this.groups.values()],
             channels: this.channels,
             movieCategories: [...this.movieGroups.values()],
             showCategories: [...this.showGroups.values()],
             movies: this.movies,
-            shows,
+            shows: [...this.showsByName.values()],
+            deferredEpisodes,
         };
     }
 
@@ -76,10 +88,11 @@ export class M3uReader {
         return category;
     }
 
-    /** A movie, or an episode of the show named before its "S01E02". */
+    /** A movie, or an episode of the show named before its "S01E02". The episode is deferred, not stored on the show. */
     private vod(entry: { name: string; group: string; logo: string | null } | null, url: string): void {
         const name = entry?.name || "";
         const group = entry?.group || "Other";
+        if (hiddenAtImport(group, name, this.hiding)) return;
         const episode = EPISODE.exec(name);
         if (episode || /\/series\//i.test(url)) {
             const showName = (episode?.[1] ?? name).trim() || name;
@@ -94,19 +107,20 @@ export class M3uReader {
                     poster: entry?.logo ?? null,
                     year: Number(YEAR.exec(showName)?.[1]) || null,
                     rating: null,
-                    episodes: [],
                 };
                 this.showsByName.set(showName, show);
             }
+            const list = this.deferred.get(show.id) ?? [];
             const rest = (episode?.[4] ?? "").replace(/^[\s\-–:|.]+|[\s\-–:|.]+$/g, "").trim();
-            show.episodes.push({
+            list.push({
                 id: `e${this.lines}`,
                 season: Number(episode?.[2]) || 1,
-                episode: Number(episode?.[3]) || show.episodes.length + 1,
+                episode: Number(episode?.[3]) || list.length + 1,
                 name: rest || null,
                 rawName: name,
                 url,
             });
+            this.deferred.set(show.id, list);
             return;
         }
         if (!name) return;
@@ -158,12 +172,14 @@ export class M3uReader {
         this.pending = null;
         if (!/^(https?|rtmp|rtsp|udp):\/\//i.test(line)) return;
         if (VOD.test(line)) return this.vod(entry, line);
-        const category = this.category(this.groups, entry?.group || "Other", "g");
+        const group = entry?.group || "Other";
+        const channelName = entry?.name || `Channel ${this.channels.length + 1}`;
+        if (hiddenAtImport(group, channelName, this.hiding)) return;
+        const category = this.category(this.groups, group, "g");
         const position = this.channels.length + 1;
-        const name = entry?.name || `Channel ${position}`;
         this.channels.push({
-            id: `${position}:${name}`,
-            name,
+            id: `${position}:${channelName}`,
+            name: channelName,
             number: entry?.number ?? position,
             categoryId: category.id,
             logo: entry?.logo ?? null,

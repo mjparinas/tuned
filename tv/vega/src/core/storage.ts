@@ -1,7 +1,7 @@
 // What the stick keeps, over an async string store (on the stick, Amazon's AsyncStorage in the app's private /data;
 // in tests, a Map). Every key starts with "tuned:", so signing out clears all of it at once (AGENTS.md: a new store of
 // data must be cleared on sign-out). The lineup is split into chunks so no single value gets large.
-import type { Library, Lineup, Login, Title } from "./models";
+import type { Episode, Library, Lineup, Login, Title } from "./models";
 
 export interface Store {
     get(key: string): Promise<string | null>;
@@ -20,6 +20,8 @@ export const KEYS = {
     lastChannel: `${PREFIX}lastChannel`,
     libraryHead: `${PREFIX}library`,
     libraryChunk: (part: "m" | "s", i: number) => `${PREFIX}library:${part}:${i}`,
+    /** One show's M3U episodes, read when that show is opened. */
+    deferred: (showId: string) => `${PREFIX}deferred:${encodeURIComponent(showId)}`,
     positions: `${PREFIX}positions`,
     /** Every playlist on the stick, and which one is open (`login` above is always the open one's). */
     playlists: `${PREFIX}playlists`,
@@ -135,6 +137,22 @@ export function storage(store: Store) {
             if (stale.length) await store.remove(stale);
         },
 
+        async saveDeferred(byShow: Record<string, Episode[]>): Promise<void> {
+            const next = new Set<string>();
+            for (const [id, episodes] of Object.entries(byShow)) {
+                const key = KEYS.deferred(id);
+                next.add(key);
+                await store.set(key, JSON.stringify(episodes));
+            }
+            const stale = (await store.keys()).filter((k) => k.startsWith(`${PREFIX}deferred:`) && !next.has(k));
+            if (stale.length) await store.remove(stale);
+        },
+
+        async loadDeferred(showId: string): Promise<Episode[]> {
+            const parsed = await readJson<Episode[]>(store, KEYS.deferred(showId));
+            return Array.isArray(parsed) ? parsed : [];
+        },
+
         /** Where each movie and episode was left, in seconds. */
         loadPositions: async () => (await readJson<Record<string, number>>(store, KEYS.positions)) ?? {},
         async savePosition(id: string, seconds: number): Promise<Record<string, number>> {
@@ -155,7 +173,9 @@ export function storage(store: Store) {
         /** Switching playlists: the open one's channels, movies and last channel go, so the next one's download replaces them. */
         async clearDownloads(): Promise<void> {
             const heads = [KEYS.lineupHead, KEYS.libraryHead];
-            const gone = (await store.keys()).filter((k) => heads.some((h) => k === h || k.startsWith(`${h}:`)) || k === KEYS.lastChannel);
+            const gone = (await store.keys()).filter(
+                (k) => heads.some((h) => k === h || k.startsWith(`${h}:`)) || k === KEYS.lastChannel || k.startsWith(`${PREFIX}deferred:`),
+            );
             if (gone.length) await store.remove(gone);
         },
 
