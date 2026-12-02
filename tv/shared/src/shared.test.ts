@@ -7,7 +7,7 @@ import { pack, seal } from "../../../devices/public/tv/seal.js";
 import { b64, unb64, utf8Decode, utf8Encode, Utf8Stream } from "./bytes.ts";
 import { checkDigits, displayCode, newKeys, normalizeCode, NotOpened, openBox, unpack } from "./handoff.ts";
 import { fromHandoff, fromLink, playlistName } from "./login.ts";
-import { loadEpisodes, loadPlaylist, LoadError, type Step } from "./playlist.ts";
+import { loadEpisodes, loadPlaylist, LoadError, materializeShow, type Step } from "./playlist.ts";
 import { XmltvReader, parseTime } from "./xmltv.ts";
 import { OneConnection } from "./player.ts";
 import { TunedAccount } from "./account.ts";
@@ -158,6 +158,53 @@ test("reads an M3U link as it streams in, with its guide from the header", async
     assert.equal(items[0].region, "CA");
     assert.deepEqual([items[0].catchUpDays, items[0].catchUp], [2, "append\n?utc={utc}"]);
     assert.ok(steps.some((s) => s.progress && s.progress.total === m3u.length));
+});
+
+test("an M3U import skips hidden categories and defers episodes until the show is opened", async () => {
+    const m3u = [
+        "#EXTM3U",
+        '#EXTINF:-1 group-title="News",Harbour News',
+        "http://tv.example/live/1.ts",
+        '#EXTINF:-1 group-title="XXX | Adults",Late Night',
+        "http://tv.example/live/9.ts",
+        '#EXTINF:-1 group-title="Comedy",24/7 Friends',
+        "http://tv.example/live/3.ts",
+        '#EXTINF:-1 group-title="Drama",Harbour Street S01E02 The Night Shift',
+        "http://tv.example/series/u/p/12.mp4",
+        '#EXTINF:-1 group-title="Drama",Harbour Street S01E01 A Ship Comes In',
+        "http://tv.example/series/u/p/11.mp4",
+        "",
+    ].join("\n");
+    const items: Item[] = [];
+    const deferred: Item[] = [];
+    const result = await loadPlaylist(
+        fakeFetch((url) => (url.pathname === "/list.m3u" ? { body: m3u } : undefined)),
+        { kind: "m3u", url: "http://tv.example/list.m3u", guideUrl: "", name: "" },
+        {
+            onStep: () => {},
+            onItems: (batch) => void items.push(...batch),
+            onDeferred: (batch) => void deferred.push(...batch),
+            hiding: { hideAdult: true, hide247: true },
+        },
+    );
+    assert.deepEqual([result.live, result.movies, result.shows], [1, 0, 1]);
+    assert.deepEqual(
+        items.map((i) => i.name),
+        ["Harbour News", "Harbour Street"],
+    );
+    const show = items.find((i) => i.kind === "series")!;
+    assert.equal(show.season, 0);
+    assert.equal(show.episode, 0);
+    assert.equal(deferred.length, 2);
+    assert.ok(deferred.every((i) => !i.url.startsWith("m3u-show:")));
+    assert.deepEqual(
+        materializeShow(show.url, deferred)?.map((e) => e.episode),
+        [1, 2],
+    );
+    assert.equal(
+        items.some((i) => i.name === "Late Night" || i.name === "24/7 Friends"),
+        false,
+    );
 });
 
 test("reads a guide in pieces", () => {

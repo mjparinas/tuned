@@ -32,7 +32,7 @@ Melvin, 2026-11-18: "it's not clear what timezone these are in, it should be adj
 
 ## Where
 
-The Live events chip, first in the Live TV tab's row of categories, opens it (it was a trophy button beside search until Melvin's UI review on 2026-11-18 moved it, to give the search box its width).
+The Live events chip, first in the Live TV tab's row of categories, opens it (it was a trophy button beside search until Melvin's UI review on 2026-11-18 moved it, to give the search box its width). On a Samsung TV the same chip leads the group row when the playlist has a sports or pay-per-view channel, and auto-tune and reminders use `@tuned/shared/events` and `@tuned/shared/reminders` while the app is open ([Samsung TVs](tizen.md)).
 
 ## Not done
 

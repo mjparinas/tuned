@@ -511,3 +511,230 @@ main.account.signed-out #status {
         padding: 32px 20px 24px;
     }
 }
+
+/*
+ * Loading skeleton (Melvin, 2026-12-02): while /api/account/me or the library is asked, the page keeps the signed-in
+ * shape so the wait is never a blank flash. Bones use the soft card fill and a quiet shimmer; reduced motion keeps them still.
+ */
+/* Optimistic signed-in layout while loading; render() swaps to signed-out when needed. */
+main.account.is-loading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "head"
+        "nav"
+        "body";
+}
+main.account.is-loading.signed-in .account-head,
+main.account.is-loading.signed-in .account-body {
+    max-width: none;
+}
+main.account.is-loading .account-head {
+    grid-area: head;
+}
+main.account.is-loading .account-nav-skeleton {
+    grid-area: nav;
+}
+main.account.is-loading .account-body {
+    grid-area: body;
+}
+main.account.is-loading #signed-out,
+main.account.is-loading #signed-in,
+main.account.is-loading #off,
+main.account.is-loading #tv,
+main.account.is-loading #need-premium,
+main.account.is-loading #saved-card,
+main.account.is-loading #form-card,
+main.account.is-loading #steps-card,
+main.account.is-loading #anyway-card,
+main.account.is-loading #play-card,
+main.account.is-loading #copy-card {
+    display: none !important;
+}
+.account-nav-skeleton[hidden] {
+    display: none !important;
+}
+.account-nav-skeleton {
+    display: flex;
+    gap: 8px;
+    margin: 4px -16px 0;
+    padding: 4px 16px 8px;
+    overflow: hidden;
+}
+.account-nav-skeleton .bone {
+    flex: none;
+    height: 44px;
+    border-radius: 999px;
+}
+.account-loading[hidden] {
+    display: none !important;
+}
+.account-loading {
+    display: grid;
+    gap: 16px;
+    margin-top: 16px;
+}
+.account-loading .card {
+    margin-top: 0;
+}
+.bone {
+    display: block;
+    border-radius: 10px;
+    background: var(--card-2);
+    background-image: linear-gradient(90deg, var(--card-2) 0%, color-mix(in srgb, var(--card-2) 55%, var(--card)) 50%, var(--card-2) 100%);
+    background-size: 200% 100%;
+    animation: account-skeleton 1.4s ease-in-out infinite;
+}
+.bone-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+}
+.bone-line {
+    height: 14px;
+}
+.bone-line.wide {
+    width: 72%;
+}
+.bone-line.mid {
+    width: 48%;
+}
+.bone-line.short {
+    width: 28%;
+}
+.bone-title {
+    height: 22px;
+    width: 40%;
+    border-radius: 8px;
+}
+.bone-tile {
+    height: 72px;
+    border-radius: 16px;
+}
+.bone-row {
+    height: 56px;
+    border-radius: 14px;
+}
+.bone-bar {
+    height: 8px;
+    width: 100%;
+    border-radius: 999px;
+    margin: 12px 0;
+}
+.bone-chip {
+    width: 7.5rem;
+}
+.bone-chip.short {
+    width: 5.5rem;
+}
+.bone-chip.mid {
+    width: 9rem;
+}
+.skeleton-who {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+.skeleton-who .stack {
+    flex: 1;
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+.skeleton-glance {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+}
+.skeleton-stack {
+    display: grid;
+    gap: 10px;
+    margin-top: 14px;
+}
+.skeleton-epg-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+}
+.skeleton-epg-bar .bone {
+    height: 48px;
+    border-radius: 14px;
+}
+.skeleton-epg-bar .bone.field {
+    flex: 0 1 14rem;
+}
+.skeleton-epg-bar .bone.search {
+    flex: 1 1 16rem;
+}
+.skeleton-guide {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+}
+.skeleton-guide-row {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+}
+.skeleton-guide-row .bone-channel {
+    height: 52px;
+    border-radius: 12px;
+}
+.skeleton-guide-row .bone-shows {
+    height: 52px;
+    border-radius: 12px;
+}
+.guide-loading[hidden] {
+    display: none !important;
+}
+@keyframes account-skeleton {
+    0% {
+        background-position: 100% 0;
+    }
+    100% {
+        background-position: -100% 0;
+    }
+}
+@media (min-width: 960px) {
+    main.account.is-loading {
+        grid-template-columns: 232px minmax(0, 1fr);
+        grid-template-areas:
+            "nav head"
+            "nav body";
+        grid-template-rows: auto 1fr;
+        column-gap: 32px;
+        align-items: start;
+    }
+    main.account.is-loading .account-nav-skeleton {
+        position: sticky;
+        top: 88px;
+        margin: 24px 0 0;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0;
+        overflow: visible;
+    }
+    main.account.is-loading .account-nav-skeleton .bone {
+        width: 100%;
+        height: 44px;
+        border-radius: 12px;
+    }
+    .skeleton-glance {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .account-loading.two-up {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .account-loading.two-up > .span {
+        grid-column: 1 / -1;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bone {
+        animation: none;
+        background-image: none;
+    }
+}

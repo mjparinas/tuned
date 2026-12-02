@@ -2,7 +2,7 @@
 // changed through /api/account/library with the session cookie. Every device takes the change on its next sync.
 // Passwords and links never come back from the server; editing leaves a blank one as it was.
 
-import { drawNav, flagOn, showLinkedSection } from "/account/nav.js";
+import { drawNav, finishLoading, flagOn, showLinkedSection } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 
 const $ = (id) => document.getElementById(id);
@@ -356,6 +356,7 @@ async function load() {
     else if (answer.status === "signed out") library = null;
     else $("status").textContent = refusals.unavailable;
     render();
+    finishLoading();
     if (library && !linkedSectionShown) {
         linkedSectionShown = true;
         showLinkedSection();

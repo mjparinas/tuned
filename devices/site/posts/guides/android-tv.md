@@ -4,7 +4,7 @@ seoTitle: "Tuned IPTV player on Android TV: set-up and remote tips"
 description: Install Tuned on an Android TV, sign in with your phone, and get the most out of the remote, from channel numbers to flip back.
 date: 2026-11-19
 kind: guide
-updated: 2026-11-26
+updated: 2026-12-02
 ---
 
 <figure class="cover"><img src="/blog/img/posts/android-tv.jpg" alt="Tuned's Live TV on an Android TV, with the channel list, filters and the Show the TV guide grid button" width="1200" height="760"></figure>
@@ -13,13 +13,10 @@ Tuned is one app for phones, tablets and TVs. On an Android TV it shows its own 
 
 ## Install it
 
-Most TVs have no web browser, so use the free **Downloader** app:
+1. On the TV, open the **Google Play Store**.
+2. Search for **Tuned** and choose **Install**.
 
-1. On the TV, open the Google Play Store, search for **Downloader** and install it.
-2. Open Downloader and type **tunedplayer.com/download** into its address box.
-3. When Android asks, allow Downloader to install apps, then choose **Install**.
-
-Tuned then keeps itself up to date.
+Google Play keeps Tuned up to date automatically. You can also open [Tuned on Google Play](https://play.google.com/store/apps/details?id=com.tunedplayer.app) on your phone or computer and pick your TV under **Install on more devices**.
 
 <figure><img src="/blog/img/guides/playlist-welcome-tv.webp" alt="Tuned's welcome screen on a TV, with Restore from your Tuned account and the ways to add a playlist" width="640" height="360" loading="lazy"><figcaption>Tuned's first screen on a TV.</figcaption></figure>
 

@@ -6,9 +6,10 @@ import type { Item, KeyValueStore, Programme } from "@tuned/shared";
 import { MemoryStore } from "@tuned/shared";
 
 const NAME = "tuned";
-const VERSION = 1;
+const VERSION = 2;
 
 type Stored = Item & { key: string; list: string; gen: number };
+type StoredDeferred = Stored & { showKey: string };
 type StoredProgramme = Programme & { list: string };
 
 let opening: Promise<IDBDatabase | null> | null = null;
@@ -19,12 +20,22 @@ function open(): Promise<IDBDatabase | null> {
             const request = indexedDB.open(NAME, VERSION);
             request.onupgradeneeded = () => {
                 const db = request.result;
-                db.createObjectStore("kv");
-                const items = db.createObjectStore("items", { keyPath: "key" });
-                items.createIndex("byKind", ["list", "gen", "kind"]);
-                items.createIndex("byGen", ["list", "gen"]);
-                const guide = db.createObjectStore("guide", { keyPath: ["list", "channel", "start"] });
-                guide.createIndex("byList", "list");
+                if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+                if (!db.objectStoreNames.contains("items")) {
+                    const items = db.createObjectStore("items", { keyPath: "key" });
+                    items.createIndex("byKind", ["list", "gen", "kind"]);
+                    items.createIndex("byGen", ["list", "gen"]);
+                }
+                if (!db.objectStoreNames.contains("guide")) {
+                    const guide = db.createObjectStore("guide", { keyPath: ["list", "channel", "start"] });
+                    guide.createIndex("byList", "list");
+                }
+                // Episodes held out of the series index until a show is opened (lazy M3U).
+                if (!db.objectStoreNames.contains("deferred")) {
+                    const deferred = db.createObjectStore("deferred", { keyPath: "key" });
+                    deferred.createIndex("byShow", ["list", "gen", "showKey"]);
+                    deferred.createIndex("byGen", ["list", "gen"]);
+                }
             };
             request.onsuccess = () => resolve(request.result);
             request.onerror = () => resolve(null);
@@ -51,7 +62,12 @@ function result<T>(request: IDBRequest<T>): Promise<T> {
     });
 }
 
-const memory = { kv: new MemoryStore(), items: new Map<string, Stored>(), guide: new Map<string, StoredProgramme>() };
+const memory = {
+    kv: new MemoryStore(),
+    items: new Map<string, Stored>(),
+    deferred: new Map<string, StoredDeferred>(),
+    guide: new Map<string, StoredProgramme>(),
+};
 
 /** Strings by key, for tv/shared's account and the app's settings. */
 export const kv: KeyValueStore = {
@@ -94,6 +110,38 @@ export async function putItems(list: string, gen: number, items: Item[]): Promis
     await done(tx);
 }
 
+/** Episodes for one show, kept out of the series list until that show is opened. */
+export async function putDeferred(list: string, gen: number, showKey: string, items: Item[]): Promise<void> {
+    const rows: StoredDeferred[] = items.map((i) => ({ ...i, key: `${list}|${gen}|${showKey}|${i.id}`, list, gen, showKey }));
+    const db = await open();
+    if (!db) {
+        for (const r of rows) memory.deferred.set(r.key, r);
+        return;
+    }
+    const tx = db.transaction("deferred", "readwrite");
+    const store = tx.objectStore("deferred");
+    for (const r of rows) store.put(r);
+    await done(tx);
+}
+
+/** A show's deferred episodes, in season and episode order. */
+export async function readDeferred(list: string, gen: number, showKey: string): Promise<Item[]> {
+    const db = await open();
+    let rows: StoredDeferred[];
+    if (!db) rows = [...memory.deferred.values()].filter((r) => r.list === list && r.gen === gen && r.showKey === showKey);
+    else
+        rows = (await result(
+            db
+                .transaction("deferred")
+                .objectStore("deferred")
+                .index("byShow")
+                .getAll(IDBKeyRange.only([list, gen, showKey])),
+        )) as StoredDeferred[];
+    return rows
+        .sort((a, b) => a.season - b.season || a.episode - b.episode || a.order - b.order)
+        .map(({ key: _key, list: _list, gen: _gen, showKey: _show, ...item }) => item);
+}
+
 export async function readKind(list: string, gen: number, kind: Item["kind"]): Promise<Item[]> {
     const db = await open();
     let rows: Stored[];
@@ -110,22 +158,28 @@ export async function readKind(list: string, gen: number, kind: Item["kind"]): P
 }
 
 /** Drops a playlist's generation (an old one after a refresh, or every one when the playlist is removed). */
-export async function dropGeneration(list: string, gen: number): Promise<void> {
+async function dropIndexed(storeName: "items" | "deferred", list: string, gen: number): Promise<void> {
     const db = await open();
     if (!db) {
-        for (const [k, r] of memory.items) if (r.list === list && r.gen === gen) memory.items.delete(k);
+        const bag = storeName === "items" ? memory.items : memory.deferred;
+        for (const [k, r] of bag) if (r.list === list && r.gen === gen) bag.delete(k);
         return;
     }
-    const tx = db.transaction("items", "readwrite");
-    const index = tx.objectStore("items").index("byGen");
+    const tx = db.transaction(storeName, "readwrite");
+    const index = tx.objectStore(storeName).index("byGen");
     const cursor = index.openKeyCursor(IDBKeyRange.only([list, gen]));
     cursor.onsuccess = () => {
         const c = cursor.result;
         if (!c) return;
-        tx.objectStore("items").delete(c.primaryKey);
+        tx.objectStore(storeName).delete(c.primaryKey);
         c.continue();
     };
     await done(tx);
+}
+
+export async function dropGeneration(list: string, gen: number): Promise<void> {
+    await dropIndexed("items", list, gen);
+    await dropIndexed("deferred", list, gen);
 }
 
 export async function putProgrammes(list: string, programmes: Programme[]): Promise<void> {
@@ -168,10 +222,11 @@ export async function clearGuide(list: string): Promise<void> {
 /** Sign out: the app as it was installed (onboarding.md › Sign out). */
 export async function clearEverything(): Promise<void> {
     memory.items.clear();
+    memory.deferred.clear();
     memory.guide.clear();
     const db = await open();
     if (!db) return;
-    const tx = db.transaction(["kv", "items", "guide"], "readwrite");
-    for (const name of ["kv", "items", "guide"]) tx.objectStore(name).clear();
+    const tx = db.transaction(["kv", "items", "deferred", "guide"], "readwrite");
+    for (const name of ["kv", "items", "deferred", "guide"]) tx.objectStore(name).clear();
     await done(tx);
 }

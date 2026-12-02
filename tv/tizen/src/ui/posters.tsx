@@ -1,9 +1,13 @@
 // Movies and Shows: groups across the top and a grid of posters. OK opens the movie's or show's page.
 import { useMemo, useState } from "preact/hooks";
 import { core, type Item, type Kind } from "@tuned/shared";
-import { currentId, favourites, groupsOf, inGroup, shows } from "../app.ts";
+import { nextSort } from "@tuned/shared/sort";
+import { currentId, favourites, groupsOf, inGroup, saveSettings, settings, shows } from "../app.ts";
+import { CONTINUE, continueItems, ordered } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
+import { tmdbRatings } from "../tmdb-client.ts";
+import { watchingList } from "../watching.ts";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
 import { VirtualGrid } from "./lists.tsx";
@@ -36,21 +40,49 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     const { items, loading } = useItems(props.kind);
     const listId = useStore(currentId);
     const favs = useStore(favourites);
+    const prefs = useStore(settings);
+    const watched = useStore(watchingList);
+    const ratings = useStore(tmdbRatings);
     const all = useMemo(() => (props.kind === "series" ? shows(items) : items), [items, props.kind]);
     const [picked, pick] = usePickedGroup(props.kind, listId);
-    const groups = useMemo(() => groupsOf(all), [all, favs]);
-    const shown = useMemo(() => inGroup(all, groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? "")), [all, picked, groups]);
+    const watching = useMemo(() => continueItems(all, watched), [all, watched]);
+    const groups = useMemo(() => {
+        const base = groupsOf(all);
+        if (!watching.length) return base;
+        return [{ id: CONTINUE, name: t.continueWatching, count: watching.length }, ...base];
+    }, [all, favs, watching]);
+    const groupId = groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? "");
+    const order = props.kind === "movie" ? prefs.sortMovies : prefs.sortShows;
+    const shown = useMemo(() => {
+        if (groupId === CONTINUE) return watching;
+        const inIt = inGroup(all, groupId);
+        return ordered(inIt, order, (item) => ratings[item.id] ?? null);
+    }, [all, groupId, watching, order, ratings]);
     if (loading) return <Spinner />;
     if (!all.length) return <p class="empty">{t.nothingHere}</p>;
+    const sort =
+        groupId === CONTINUE ? null : (
+            <button
+                type="button"
+                class="chip"
+                data-focus
+                onClick={() => {
+                    const key = props.kind === "movie" ? "sortMovies" : "sortShows";
+                    void saveSettings({ [key]: nextSort(order) });
+                }}
+            >
+                {t.sortButton(t.sortNames[order])}
+            </button>
+        );
     return (
         <div class="posters">
-            <Groups groups={groups} picked={picked} onPick={pick} />
+            <Groups groups={groups} picked={groupId} onPick={pick} trailing={sort} />
             <VirtualGrid
                 items={shown}
                 columns={6}
                 cellHeight={400}
                 height={props.height - 96}
-                resetKey={picked}
+                resetKey={`${groupId}:${order}`}
                 start
                 label={props.kind === "movie" ? t.movies : t.shows}
                 cell={(item) => <Poster item={item} />}

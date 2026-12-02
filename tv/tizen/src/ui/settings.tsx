@@ -19,8 +19,10 @@ import {
     switchPlaylist,
     tunedAccount,
 } from "../app.ts";
+import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
+import { tmdb } from "../tmdb-client.ts";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
@@ -144,6 +146,21 @@ export function Settings(props: { height: number }) {
                         else void saveSettings({ hideAdult: on });
                     }}
                 />
+                <Toggle label={t.hide247} on={s.hide247} onChange={(on) => void saveSettings({ hide247: on })} />
+                <p class="muted small">{t.hide247Hint}</p>
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        const at = TUNE_WAITS.indexOf(s.tuneWaitS as (typeof TUNE_WAITS)[number]);
+                        const next = TUNE_WAITS[(at + 1) % TUNE_WAITS.length] ?? 8;
+                        void saveSettings({ tuneWaitS: next });
+                    }}
+                >
+                    <span class="grow">{t.tuneWait}</span>
+                    <span>{t.seconds(s.tuneWaitS)}</span>
+                </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
                 <button type="button" class="row" data-focus onClick={() => open({ name: "log" })}>
                     {t.log}
@@ -154,6 +171,7 @@ export function Settings(props: { height: number }) {
                 <p class="muted small">
                     Tuned {typeof __VERSION__ === "string" ? __VERSION__ : ""} · {t.noContent}
                 </p>
+                {tmdb.enabled ? <p class="muted small">{t.tmdbNotice}</p> : null}
             </section>
             {confirming ? <ConfirmSignOut onClose={() => setConfirming(false)} /> : null}
             {askingPin ? (

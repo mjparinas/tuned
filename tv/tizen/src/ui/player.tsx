@@ -9,6 +9,7 @@ import { focus } from "../focus.ts";
 import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
+import { skipTune, stepTune, tune } from "../tune.ts";
 import { useKeys } from "./nav.ts";
 import { Bar, Button, Spinner } from "./parts.tsx";
 
@@ -16,6 +17,7 @@ const HIDE_AFTER = 5000;
 
 export function Player() {
     const p = useStore(playback);
+    const session = useStore(tune);
     const numbers = useStore(settings).channelNumbers;
     const [shown, setShown] = useState(true);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -72,7 +74,8 @@ export function Player() {
                 return true;
             case "channelUp":
             case "channelDown":
-                step(press.action === "channelUp" ? 1 : -1);
+                if (session) stepTune(press.action === "channelUp" ? 1 : -1);
+                else step(press.action === "channelUp" ? 1 : -1);
                 return true;
             case "previousChannel":
                 flipBack();
@@ -94,8 +97,9 @@ export function Player() {
                 return true;
             case "up":
             case "down":
-                if (!shown && live) {
-                    step(press.action === "up" ? 1 : -1);
+                if (!shown && p.item?.kind === "live") {
+                    if (session) stepTune(press.action === "up" ? 1 : -1);
+                    else step(press.action === "up" ? 1 : -1);
                     return true;
                 }
                 show();
@@ -127,13 +131,18 @@ export function Player() {
     const { at, length } = position();
     return (
         <div ref={root} class={shown ? "player shown" : "player"} data-layer>
+            {session && !session.found ? (
+                <div class="tune-line" role="status">
+                    {t.tuning(session.at + 1, session.ids.length)}
+                </div>
+            ) : null}
             {busy ? (
                 <div class="player-spinner" aria-label={t.opening}>
                     <Spinner />
                 </div>
             ) : null}
             {p.dial ? <div class="dial">{p.dial}</div> : null}
-            {p.state === "failed" ? (
+            {p.state === "failed" && !session ? (
                 <div class="player-failed">
                     <p>{t.playFailed}</p>
                     <div class="buttons" data-row>
@@ -150,6 +159,11 @@ export function Player() {
                             <h2>{item.kind === "live" ? t.channelLine(numbers ? item.number : 0, item.name) : item.name}</h2>
                             <span class="time">{timeOfDay(Date.now())}</span>
                         </div>
+                        {session?.found ? (
+                            <div class="buttons" data-row>
+                                <Button label={t.nextStream} onClick={() => skipTune()} />
+                            </div>
+                        ) : null}
                         {item.kind === "live" ? (
                             <>
                                 {on.now ? (

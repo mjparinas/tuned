@@ -1,0 +1,85 @@
+// What Movies, Shows, Live TV and Search keep or drop, and the order they show, using the same rules as Android
+// (`@tuned/shared/filters`, `@tuned/shared/sort`, `@tuned/shared/search`). Pure, so the tests don't need the TV's database.
+import type { Item } from "@tuned/shared";
+import { visible, type Hiding } from "@tuned/shared/filters";
+import { forKids } from "@tuned/shared/profiles";
+import type { Watched } from "@tuned/shared/progress";
+import { search as searchItems } from "@tuned/shared/search";
+import { isSortOrder, sortItems, type SortOrder } from "@tuned/shared/sort";
+
+/** The Movies and Shows category of titles started and not finished. */
+export const CONTINUE = "__continue";
+
+/** Settings › Auto-tune's waits, as on Android (5 to 20 seconds, 8 by default). */
+export const TUNE_WAITS = [5, 8, 12, 20] as const;
+
+export interface BrowsePrefs {
+    hideAdult: boolean;
+    hide247: boolean;
+    sortMovies: SortOrder;
+    sortShows: SortOrder;
+    tuneWaitS: number;
+}
+
+export const DEFAULT_BROWSE: BrowsePrefs = {
+    hideAdult: true,
+    hide247: false,
+    sortMovies: "provider",
+    sortShows: "provider",
+    tuneWaitS: 8,
+};
+
+/** Saved settings, with anything missing or unreadable put back to the default. */
+export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): BrowsePrefs {
+    const wait = saved?.tuneWaitS;
+    return {
+        hideAdult: saved?.hideAdult !== false,
+        hide247: saved?.hide247 === true,
+        sortMovies: isSortOrder(saved?.sortMovies) ? saved.sortMovies : DEFAULT_BROWSE.sortMovies,
+        sortShows: isSortOrder(saved?.sortShows) ? saved.sortShows : DEFAULT_BROWSE.sortShows,
+        tuneWaitS: typeof wait === "number" && (TUNE_WAITS as readonly number[]).includes(wait) ? wait : DEFAULT_BROWSE.tuneWaitS,
+    };
+}
+
+/** Drops adult and 24/7 rows the settings hide. A kids profile always hides adult, then keeps kids and family only. */
+export function applyHiding(items: readonly Item[], hiding: Hiding, kids: boolean): Item[] {
+    const hide: Hiding = kids ? { ...hiding, hideAdult: true } : hiding;
+    let out = visible(
+        items,
+        hide,
+        (i) => i.name,
+        (i) => i.group,
+    );
+    if (hide.hideAdult) out = out.filter((i) => !i.adult);
+    if (kids) out = out.filter(forKids);
+    return out;
+}
+
+/** Search: every word typed must start a word of the name, and a renamed channel matches either name. */
+export function searchLibrary(items: readonly Item[], query: string, altName?: (id: string) => string | undefined): Item[] {
+    return searchItems(items, query, (i) => {
+        const alt = altName?.(i.id);
+        const show = i.kind === "series" && i.showName && i.showName !== i.name ? i.showName : "";
+        return [i.name, alt, show].filter(Boolean).join(" ");
+    });
+}
+
+/** Playlist order, recently added, newest, top rated or A to Z. `rating` supplies TMDB's once a page has been read. */
+export function ordered(items: readonly Item[], order: SortOrder, rating?: (item: Item) => number | null | undefined): Item[] {
+    return sortItems(items, order, rating);
+}
+
+/** Continue watching: the titles those rows point at, newest first. An unknown title is left out. */
+export function continueItems(titles: readonly Item[], watching: readonly Watched[]): Item[] {
+    const byId = new Map(titles.map((t) => [t.id, t]));
+    return watching.flatMap((w) => byId.get(w.titleId) ?? []);
+}
+
+/**
+ * The show row an episode belongs to: the first episode of that show, which is the poster `shows()` keeps.
+ * `key` is the app's show key (the same one the poster list uses).
+ */
+export function showTitleId(episode: Item, series: readonly Item[], key: (name: string) => string): string {
+    const want = key(episode.showName ?? episode.name);
+    return series.find((i) => key(i.showName ?? i.name) === want)?.id ?? episode.id;
+}

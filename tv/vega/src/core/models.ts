@@ -71,7 +71,7 @@ export interface Title {
     url?: string;
     /** An Xtream show, whose episodes are read when it's opened (`get_series_info`). */
     seriesId?: number;
-    /** A show from an M3U link, whose episodes came with the playlist. */
+    /** Episodes already stored on the show (an older cache). A new M3U import leaves this empty and defers them. */
     episodes?: Episode[];
 }
 
@@ -92,6 +92,11 @@ export interface Library {
     showCategories: Category[];
     movies: Title[];
     shows: Title[];
+    /**
+     * M3U episodes held until a show is opened, keyed by the show's id. Absent for an Xtream library, whose episodes
+     * come from `get_series_info`. Not kept on the show, so opening Movies and Shows doesn't read every episode.
+     */
+    deferredEpisodes?: Record<string, Episode[]>;
     savedAt: number;
 }
 

@@ -3,6 +3,7 @@ title: The best streaming box for IPTV in 2026
 seoTitle: "Best streaming box for IPTV in 2026: Shield, Google TV Streamer, onn 4K Pro and Fire TV"
 description: Which Android TV or Google TV box to buy for your IPTV playlist, what actually matters (Ethernet, frame rate matching, memory, sound), and the settings to change on day one.
 date: 2026-11-26
+updated: 2026-12-02
 kind: roundup
 ---
 
@@ -47,11 +48,11 @@ The value pick: a full Google TV box with Ethernet at a much lower price. Ideal 
 
 ### Fire TV
 
-Fire TV runs Amazon's own software. Most models can still install Tuned with the Downloader app, but the newest ones run a system that can't install apps from outside Amazon's store at all, so check before you buy. Step by step: [Tuned on Fire TV](/blog/guides/fire-tv/).
+Fire TV runs Amazon's own software. Tuned for Fire TV is coming soon to the Amazon Appstore — see [Tuned on Fire TV](/blog/guides/fire-tv/) for what works today and the difference between Fire OS and Vega OS.
 
 ## Day one: the settings that matter
 
-Once Tuned is on the box (install it with Downloader and **tunedplayer.com/download**, then [sign in with your phone](/blog/guides/sign-in-on-tv-with-phone/)), go to **Settings › Playback**:
+Once Tuned is on your Android TV or Google TV box (install it from [Google Play](https://play.google.com/store/apps/details?id=com.tunedplayer.app), then [sign in with your phone](/blog/guides/sign-in-on-tv-with-phone/)), go to **Settings › Playback**:
 
 - **Match frame rate**: leave it on (the default).
 - **Tunnelled playback** (TV only): try it if 4K or fast sport stutters.

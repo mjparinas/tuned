@@ -73,8 +73,11 @@
     margin: 16px 0;
 }
 
-/* A logo: the picture on white, or the channel's first letter while there's none. */
-.logo {
+/*
+ * Channel logos only (scoped under main.account). An unscoped `.logo img { background: #fff }` was leaking onto the
+ * site header and footer Tuned mark and drawing a white border around it (Melvin, 2026-12-02).
+ */
+main.account .logo {
     position: relative;
     flex: 0 0 auto;
     display: inline-grid;
@@ -87,13 +90,13 @@
     font-weight: 700;
     overflow: hidden;
 }
-.logo.small {
+main.account .logo.small {
     width: 36px;
     height: 36px;
     border-radius: 8px;
     font-size: 0.85rem;
 }
-.logo img {
+main.account .logo img {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -310,7 +313,7 @@
         --ch: 116px;
         max-height: calc(100vh - 160px);
     }
-    .epg-open .logo {
+    main.account .epg-open .logo {
         display: none;
     }
     /* The bar stays short so the guide starts on the first screen: category and Filters share a row. */
@@ -455,13 +458,6 @@
 .show-dialog form.actions {
     justify-content: flex-end;
     margin-top: 8px;
-}
-
-/* The guide wants width: on a big screen this page grows past the account's usual 1120 px. */
-@media (min-width: 960px) {
-    main.account.epg-page {
-        max-width: min(1760px, 100%);
-    }
 }
 
 /* What a click did, at the bottom of the screen wherever the page is scrolled (Melvin, 2026-11-21). */

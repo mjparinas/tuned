@@ -8,6 +8,7 @@ import { log } from "../log.ts";
 import { store } from "../state.ts";
 import { accountHistoryEntry, accountProfile, current, redactor } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
+import { remember } from "../watching.ts";
 
 export interface TvPlayer extends StreamPlayer {
     pause(): void;
@@ -44,9 +45,21 @@ let saveTimer: ReturnType<typeof setInterval> | undefined;
 /** Told when a movie or episode starts, pauses or stops, with where it is (Trakt and Simkl, services.ts). */
 export type WatchEvent = "start" | "pause" | "stop";
 let watcher: ((event: WatchEvent, item: Item, positionMs: number, durationMs: number) => void) | null = null;
+/** Auto-tune takes a live stream that ended, instead of reconnecting it. True when it did. */
+let liveEnded: (() => boolean) | null = null;
+/** Playback closed (Back, stop, or the film ended). */
+let stoppedHook: (() => void) | null = null;
 
 export function onWatch(w: typeof watcher): void {
     watcher = w;
+}
+
+export function onLiveEnded(fn: () => boolean): void {
+    liveEnded = fn;
+}
+
+export function onStopped(fn: () => void): void {
+    stoppedHook = fn;
 }
 
 function tell(event: WatchEvent, item: Item, positionMs = player?.position() ?? 0, durationMs = player?.duration() ?? 0): void {
@@ -73,6 +86,7 @@ export const playerEvents = {
         if (!p.item || p.state !== "playing") return;
         // A live channel never really ends: the provider dropped it, so it reconnects (still one connection).
         if (p.item.kind === "live") {
+            if (liveEnded?.()) return;
             log("Player", "The live stream ended; reconnecting");
             void play(p.item, p.list);
             return;
@@ -138,6 +152,7 @@ function savePosition(sync = false, ended = false): void {
     // Near the end counts as watched, so the next Play starts at the beginning (and overrides older remote positions).
     if (finished) void kv.set(positionKey(p.item), JSON.stringify({ at: 0, watchedAt: now })).catch(() => undefined);
     else if (at > 30_000) void kv.set(positionKey(p.item), JSON.stringify({ at: Math.floor(at), watchedAt: now })).catch(() => undefined);
+    if (finished || at > 30_000) void remember(p.item, finished && length > 0 ? length : at, length);
     if (sync && (finished || at > 30_000) && length > 0) {
         const profile = accountProfile();
         if (profile && p.item.androidId) {
@@ -219,6 +234,11 @@ export async function stop(): Promise<void> {
 
 async function finish(sync = true): Promise<void> {
     if (playback.get().state === "idle") return;
+    try {
+        stoppedHook?.();
+    } catch (error) {
+        log("Player", `Stop hook failed: ${String((error as Error)?.message ?? error)}`);
+    }
     if (sync) savePosition(true);
     clearInterval(saveTimer);
     clearTimeout(dialTimer);

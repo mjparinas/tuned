@@ -151,7 +151,7 @@ test("release notes become a post with only what people see", () => {
     assert.equal(releasePostPath("v1.1.0-build.4"), "whats-new/tuned-1-1-0.md");
 });
 
-test("every page carries the Android download, and the sitemap lists every post", () => {
+test("every page carries the Google Play link, and the sitemap lists every post", () => {
     const posts = [
         {
             path: "whats-new/tuned-1-0-0.md",
@@ -168,7 +168,8 @@ test("every page carries the Android download, and the sitemap lists every post"
         "blog/guides/index.html",
     ]) {
         assert.ok(files[page], page);
-        assert.ok(files[page].includes(SITE.apk), `${page} links the APK`);
+        assert.ok(files[page].includes(SITE.stores.googlePlay), `${page} links Google Play`);
+        assert.ok(!files[page].includes('href="/download"'), `${page} does not link the GitHub APK`);
         assert.ok(!/\bGitHub\b|unlocked/i.test(files[page].replace(/https:\/\/github\.com\/[^"]*/g, "")), `${page} names GitHub`);
         assert.ok(files[page].includes(`<link rel="canonical" href="${SITE.url}/`), `${page} has a canonical`);
     }
@@ -218,21 +219,29 @@ test("the privacy policy is a page on the site, linked from every footer", async
     assert.ok(files["sitemap.xml"].includes("/privacy/</loc>"));
 });
 
-test("the landing page's hero has the one download button and no Coming soon badges (Melvin, 2026-11-20)", async () => {
+test("the landing page links Google Play everywhere and shows coming soon badges in Platforms and the footer (Melvin, 2026-12-02)", async () => {
     const { readFile } = await import("node:fs/promises");
     const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
     const hero = html.slice(html.indexOf('class="wrap hero"'), html.indexOf('class="facts"'));
-    assert.ok(hero.includes('data-cta="apk-hero"'));
-    assert.equal((hero.match(/class="button/g) || []).length, 1, "hero has only the download button");
+    assert.ok(hero.includes('data-cta="google-play-hero"'));
+    assert.ok(hero.includes(SITE.stores.googlePlay));
+    assert.equal((hero.match(/class="button/g) || []).length, 1, "hero has only the primary Play Store button");
     assert.ok(!hero.includes("features-hero"), "no secondary features CTA in the hero");
-    assert.ok(hero.includes("hero-install"), "sideload trust sits beside the download");
+    assert.ok(hero.includes("hero-install"), "platform availability sits under the primary CTA");
     assert.ok(!hero.includes("store-badge"), "no store badges in the hero");
-    assert.equal(html.split('class="badges"').length - 1, 1, "the store badges appear once, in Coming soon");
-    assert.ok(html.includes('id="coming-soon"'), "Coming soon is not #download");
+    assert.equal(html.split('class="badges"').length - 1, 2, "store badges appear in Platforms and the shared footer");
+    const footer = html.slice(html.indexOf('<footer class="foot">'));
+    assert.ok(footer.includes('data-cta="google-play-footer"'), "footer links Google Play badge");
+    assert.ok(footer.includes('aria-label="Samsung TV: coming soon"'), "footer lists Samsung TV coming soon");
+    assert.ok(footer.includes('aria-label="Fire TV: coming soon"'), "footer lists Fire TV coming soon");
+    assert.ok(footer.includes('aria-label="App Store for iOS: coming soon"'), "footer lists App Store (iOS) coming soon");
+    assert.ok(!html.includes('href="/download"'), "no GitHub APK /download links on the landing page");
+    assert.ok(html.includes('id="coming-soon"'), "Platforms section keeps #coming-soon anchor");
     assert.ok(!html.includes('id="download"'), "no dead #download section");
     assert.ok(!html.includes("See every feature"), "closing CTA is download-only");
     assert.ok(html.includes("feature-more"), "feature groups progressive-disclose after a short list");
-    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Blog and Account in a Menu");
+    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Guides, Blog and Account in a Menu");
+    assert.match(html, /class="links"[\s\S]*href="\/blog\/guides\/">Guides<\/a>/);
 });
 
 test("From the blog shows the chosen posts, then the newest that aren't release notes", async () => {
@@ -376,6 +385,8 @@ test("blog index is a help desk: guides first, curated previews, no kind on card
         ["whats-new/tuned-2-1-0.md"],
     );
     assert.equal(navIsCurrent("/blog/", "/blog/whats-new/"), true);
+    assert.equal(navIsCurrent("/blog/", "/blog/guides/android-tv/"), false);
+    assert.equal(navIsCurrent("/blog/guides/", "/blog/guides/android-tv/"), true);
     assert.equal(navIsCurrent("/account", "/blog/"), false);
     const html = indexPage(SITE, { posts });
     assert.match(html, /aria-current="page">Blog<\/a>/);

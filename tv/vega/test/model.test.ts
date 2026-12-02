@@ -1411,3 +1411,51 @@ describe("Continue Watching and resume sync on Vega", () => {
         expect(savedBackup).toContain(`"positionMs":1234000`);
     });
 });
+
+describe("lazy M3U episodes on Vega", () => {
+    const m3u = [
+        "#EXTM3U",
+        '#EXTINF:-1 group-title="News",Harbour News',
+        "http://tv.example/live/1.ts",
+        '#EXTINF:-1 group-title="XXX | Adults",Late',
+        "http://tv.example/live/2.ts",
+        '#EXTINF:-1 group-title="Comedy",24/7 Friends',
+        "http://tv.example/live/3.ts",
+        '#EXTINF:-1 group-title="Drama",Harbour Street S01E02 The Night Shift',
+        "http://tv.example/series/12.mp4",
+        '#EXTINF:-1 group-title="Drama",Harbour Street S01E01',
+        "http://tv.example/series/11.mp4",
+        "",
+    ].join("\n");
+
+    it("skips hidden categories at import and loads a show's episodes from the stick, not the network", async () => {
+        let texts = 0;
+        const h: Http = {
+            async getJson() {
+                throw new Error("episodes must not be fetched");
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text() {
+                texts += 1;
+                return m3u;
+            },
+        };
+        const model = new AppModel(services(h, memoryStore()));
+        await model.useLogin({ kind: "link", playlistUrl: "http://tv.example/list.m3u", name: "Home" });
+        expect(model.state.lineup?.channels.map((c) => c.name)).toEqual(["Harbour News", "24/7 Friends"]);
+        await model.openBrowse("shows");
+        const show = model.visibleTitles("shows")[0];
+        expect(show.name).toBe("Harbour Street");
+        expect(show.episodes).toBeUndefined();
+        expect(model.state.library?.shows.every((s) => !s.episodes?.length)).toBe(true);
+        const fetched = texts;
+        await model.openTitle(show);
+        expect(texts).toBe(fetched);
+        expect(model.episodesOf(show)?.map((e) => [e.season, e.episode, e.name])).toEqual([
+            [1, 1, null],
+            [1, 2, "The Night Shift"],
+        ]);
+    });
+});

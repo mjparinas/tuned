@@ -172,3 +172,15 @@ export function showLinkedSection() {
     const target = document.getElementById(id);
     if (target && !target.hidden) target.scrollIntoView({ block: "start" });
 }
+
+/** Hides the page skeleton once signed-in or signed-out is known (docs/decisions/website.md). */
+export function finishLoading() {
+    const main = document.querySelector("main.account");
+    const loading = document.getElementById("account-loading");
+    const navSkeleton = document.getElementById("account-nav-skeleton");
+    if (loading) loading.hidden = true;
+    if (navSkeleton) navSkeleton.hidden = true;
+    if (!main) return;
+    main.classList.remove("is-loading");
+    main.removeAttribute("aria-busy");
+}

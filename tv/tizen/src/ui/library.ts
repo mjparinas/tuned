@@ -15,6 +15,6 @@ export function useItems(kind: Kind): { items: Item[]; loading: boolean } {
         return () => {
             live = false;
         };
-    }, [kind, version, s.hideAdult]);
+    }, [kind, version, s.hideAdult, s.hide247]);
     return state;
 }

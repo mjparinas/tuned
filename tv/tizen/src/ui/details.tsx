@@ -1,12 +1,16 @@
-// A movie's page (Play, or Resume where it was left, and Favourite) and a show's (its seasons and episodes, with real
-// episode names where the playlist has them).
+// A movie's page (Play, or Resume where it was left, and Favourite) and a show's (its seasons and episodes, with the
+// episode's real name from TMDB when the build has a key, else the playlist's). Summary, genres, running time, rating,
+// backdrop and cast fill in once TMDB answers; the playlist's own details stay up meanwhile (player.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
+import type { Details, EpisodeInfo } from "@tuned/shared/tmdb";
+import { runtimeText } from "@tuned/shared/tmdb";
 import { episodesOf, favourites } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t } from "../strings.ts";
+import { keepRating, tmdb } from "../tmdb-client.ts";
 import { AddToList } from "./add-to-list.tsx";
 import { VirtualList } from "./lists.tsx";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -18,23 +22,101 @@ function FavouriteButton(props: { item: Item }) {
     return <Button label={on ? t.unfavourite : t.favourite} onClick={() => void toggleFavourite(props.item)} />;
 }
 
+function useDetails(item: Item, kind: "movie" | "show") {
+    const [details, setDetails] = useState<Details | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        if (!tmdb.enabled) return;
+        let live = true;
+        setBusy(true);
+        setFailed(false);
+        setDetails(null);
+        void tmdb
+            .details(kind, item.showName ?? item.name, item.year)
+            .then((found) => {
+                if (!live) return;
+                setDetails(found);
+                keepRating(item.id, found?.rating ?? null);
+            })
+            .catch(() => {
+                if (live) setFailed(true);
+            })
+            .finally(() => {
+                if (live) setBusy(false);
+            });
+        return () => {
+            live = false;
+        };
+    }, [item.id, item.name, item.year, item.showName, kind]);
+    return { details, busy, failed };
+}
+
+function Meta(props: { item: Item; details: Details | null }) {
+    const rating = props.details?.rating ?? props.item.rating;
+    const year = props.item.year ?? props.details?.year;
+    const genres = props.details?.genres.length ? props.details.genres.slice(0, 3).join(", ") : props.item.group;
+    const line = [year, rating ? t.rating(rating) : null, runtimeText(props.details?.runtime), genres].filter(Boolean).join(" · ");
+    return line ? <p class="muted">{line}</p> : null;
+}
+
+function Plot(props: { details: Details | null }) {
+    return props.details?.overview ? <p class="plot">{props.details.overview}</p> : null;
+}
+
+function DetailsStatus(props: { busy: boolean; failed: boolean }) {
+    if (!tmdb.enabled) return null;
+    if (props.busy)
+        return (
+            <p class="muted">
+                <Spinner small /> {t.gettingDetails}
+            </p>
+        );
+    return props.failed ? <p class="muted">{t.detailsFailed}</p> : null;
+}
+
+function Cast(props: { details: Details | null }) {
+    const cast = (props.details?.cast ?? []).slice(0, 8);
+    if (!cast.length) return null;
+    return (
+        <div class="cast" aria-label={`${t.cast}: ${cast.map((person) => person.name).join(", ")}`}>
+            <div class="cast-label">{t.cast}</div>
+            <div class="cast-row" data-row>
+                {cast.map((person) => (
+                    <div class="cast-person" key={person.id}>
+                        {person.photo ? <img src={person.photo} alt="" /> : <div class="cast-photo">{person.name.slice(0, 1)}</div>}
+                        <span>{person.name}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function Backdrop(props: { url: string | null }) {
+    if (!props.url) return null;
+    return <div class="backdrop" style={{ backgroundImage: `url("${props.url}")` }} />;
+}
+
 export function FilmPage(props: { item: Item }) {
     const [resumeAt, setResumeAt] = useState(0);
     const [adding, setAdding] = useState(false);
+    const { details, busy, failed } = useDetails(props.item, "movie");
     useEffect(() => {
         void savedPosition(props.item).then(setResumeAt);
     }, [props.item.id]);
     const item = props.item;
     return (
         <Screen class="detail">
+            <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
                 <Poster item={item} />
             </div>
             <div class="detail-text">
-                <h1>{item.name}</h1>
-                <p class="muted">
-                    {[item.year, item.rating ? `★ ${item.rating.toFixed(1)}` : null, item.group].filter(Boolean).join(" · ")}
-                </p>
+                <h1>{details?.title || item.name}</h1>
+                <Meta item={item} details={details} />
+                <Plot details={details} />
+                <DetailsStatus busy={busy} failed={failed} />
                 <div class="buttons" data-row>
                     {resumeAt ? (
                         <>
@@ -52,6 +134,7 @@ export function FilmPage(props: { item: Item }) {
                     <FavouriteButton item={item} />
                     <Button label={t.addToList} onClick={() => setAdding(true)} />
                 </div>
+                <Cast details={details} />
             </div>
             {adding ? <AddToList item={item} onClose={() => setAdding(false)} /> : null}
         </Screen>
@@ -61,6 +144,8 @@ export function FilmPage(props: { item: Item }) {
 export function ShowPage(props: { item: Item }) {
     const [episodes, setEpisodes] = useState<Item[] | null>(null);
     const [season, setSeason] = useState(0);
+    const [tmdbEpisodes, setTmdbEpisodes] = useState<Record<number, EpisodeInfo[]>>({});
+    const { details, busy, failed } = useDetails(props.item, "show");
     useEffect(() => {
         let live = true;
         void episodesOf(props.item).then((list) => {
@@ -72,17 +157,38 @@ export function ShowPage(props: { item: Item }) {
             live = false;
         };
     }, [props.item.id]);
+    useEffect(() => {
+        if (!details || !episodes?.length) return;
+        let live = true;
+        const seasons = [...new Set(episodes.map((episode) => episode.season))];
+        for (const number of seasons) {
+            void tmdb
+                .season(details.tmdbId, number)
+                .then((list) => {
+                    if (live) setTmdbEpisodes((prev) => ({ ...prev, [number]: list }));
+                })
+                .catch(() => undefined);
+        }
+        return () => {
+            live = false;
+        };
+    }, [details, episodes]);
     const seasons = useMemo(() => [...new Set((episodes ?? []).map((e) => e.season))].sort((a, b) => a - b), [episodes]);
     const inSeason = useMemo(() => (episodes ?? []).filter((e) => e.season === season), [episodes, season]);
     const name = props.item.showName ?? props.item.name;
+    const tmdbName = (episode: Item) => tmdbEpisodes[episode.season]?.find((info) => info.episode === episode.episode)?.name ?? null;
     return (
         <Screen class="detail show">
+            <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
                 <Poster item={props.item} />
                 <FavouriteButton item={props.item} />
             </div>
             <div class="detail-text">
-                <h1>{name}</h1>
+                <h1>{details?.title || name}</h1>
+                <Meta item={props.item} details={details} />
+                <Plot details={details} />
+                <DetailsStatus busy={busy} failed={failed} />
                 {episodes === null ? (
                     <p class="muted">
                         <Spinner small /> {t.loadingEpisodes}
@@ -110,26 +216,28 @@ export function ShowPage(props: { item: Item }) {
                         <VirtualList
                             items={inSeason}
                             rowHeight={84}
-                            height={seasons.length > 1 ? 720 : 800}
+                            height={seasons.length > 1 ? 560 : 640}
                             resetKey={String(season)}
                             start
                             onPick={(item) => void savedPosition(item).then((at) => play(item, inSeason, at))}
                             row={(e) => (
                                 <div class="episode">
                                     <span class="number">{t.episode(e.season, e.episode)}</span>
-                                    <span class="name">{episodeTitle(e, name)}</span>
+                                    <span class="name">{episodeTitle(e, name, tmdbName(e))}</span>
                                 </div>
                             )}
                         />
                     </>
                 )}
+                <Cast details={details} />
             </div>
         </Screen>
     );
 }
 
-/** The episode's own name when the playlist gives one beyond the show's name and numbers, else "Episode 2". */
-function episodeTitle(e: Item, show: string): string {
+/** TMDB's name when it has one, else the playlist's own name, else "Episode 2". */
+function episodeTitle(e: Item, show: string, tmdbName: string | null): string {
+    if (tmdbName) return tmdbName;
     const rest = e.name
         .replace(show, "")
         .replace(/\bS\d{1,2}\s*E\d{1,3}\b/i, "")

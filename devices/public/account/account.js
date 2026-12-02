@@ -1,7 +1,7 @@
 // The account page (docs/decisions/accounts.md): devices and seats, buying Premium and seats through Stripe, the
 // backup, pairing a TV, signing out and deleting the account. Everything goes through /api with the session cookie.
 import { normalizeCode } from "/tv/seal.js";
-import { drawNav, showLinkedSection } from "/account/nav.js";
+import { drawNav, finishLoading, showLinkedSection } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 
 const $ = (id) => document.getElementById(id);
@@ -170,6 +170,7 @@ async function load() {
     else if (answer.status === "signed out") me = null;
     else say(refusals.unavailable);
     render();
+    finishLoading();
     if (me && !navDrawn) {
         navDrawn = true;
         drawNav($("account-nav"), "account");
