@@ -347,36 +347,41 @@ const PLAY_LOGO =
     '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="#4285F4" d="M3.6 1.8 13.5 12l-9.9 10.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#34A853" d="M3.6 1.8c.3-.2.8-.2 1.2.1l11.9 6.8-3.2 3.3z"/><path fill="#EA4335" d="m13.5 12 3.2 3.3-11.9 6.8c-.4.3-.9.3-1.2.1z"/><path fill="#FBBC04" d="m16.7 8.7 3.7 2.1c.9.5.9 1.9 0 2.4l-3.7 2.1-3.2-3.3z"/></svg>';
 const TV_LOGO =
     '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>';
+const FIRE_TV_LOGO =
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4"/></svg>';
+const APPLE_LOGO =
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8-1.29-1.82-2.32-4.63-2.32-7.28 0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg>';
 const ANDROID_LOGO =
     '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M17.6 9.48 19.44 6.3a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52M7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5m10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5"/></svg>';
 
-/** The store badges, in the stores' standard black style; a store without a listing yet shows "Coming soon". */
+/** The store badges, in the stores' standard black style; a store without a listing yet shows "Soon". */
 export function storeBadges(site, place) {
     const badge = (href, store, small, big, logo, cta) => {
         const body = `${logo}<span class="badge-text"><small>${small}</small><b>${big}</b></span>`;
         if (href) return `<a class="store-badge" href="${href}" rel="noopener" data-cta="${cta}-${place}">${body}</a>`;
-        return `<span class="store-badge soon" role="img" aria-label="${esc(store)}: coming soon"><span aria-hidden="true" class="badge-inner">${body}</span><span class="soon-pill" aria-hidden="true">Coming soon</span></span>`;
+        return `<span class="store-badge soon" role="img" aria-label="${esc(store)}: coming soon"><span aria-hidden="true" class="badge-inner">${body}</span><span class="soon-pill" aria-hidden="true">Soon</span></span>`;
     };
-    // No App Store or Mac App Store badges for now (Melvin, 2026-11-23). Sign in with Apple on the website stays.
     return `<div class="badges">
 ${badge(site.stores.googlePlay, "Google Play", "GET IT ON", "Google Play", PLAY_LOGO, "google-play")}
 ${badge(site.stores.samsungTv, "Samsung TV", "COMING TO", "Samsung TV", TV_LOGO, "samsung-tv")}
+${badge(site.stores.fireTv, "Fire TV", "COMING TO", "Fire TV", FIRE_TV_LOGO, "fire-tv")}
+${badge(site.stores.appStore, "App Store for iOS", "Download on the", "App Store", APPLE_LOGO, "app-store")}
 </div>`;
 }
 
-/** The main download button: /download, the newest Android release. */
-export const downloadButton = (site, place, label = "Download for Android") =>
-    `<a class="button big" href="${site.apk}" data-cta="apk-${place}">${ANDROID_LOGO}<span>${label}</span></a>`;
+/** The main download button: Google Play (Melvin, 2026-12-02: no more GitHub APK link). */
+export const downloadButton = (site, place, label = "Get it on Google Play") =>
+    `<a class="button big" href="${site.stores.googlePlay}" rel="noopener" data-cta="google-play-${place}">${ANDROID_LOGO}<span>${label}</span></a>`;
 
 /** The call to action under every post and at the foot of the landing page. No version number (Melvin, 2026-11-30). */
 export function ctaCard(site, place) {
     return `<section class="cta-card" aria-labelledby="cta-${place}">
 <img src="/icon.svg" alt="" width="64" height="64" />
 <div>
-<h2 id="cta-${place}">Get Tuned for Android</h2>
+<h2 id="cta-${place}">Get Tuned on Google Play</h2>
 <p>A fast, quiet IPTV player for phones, tablets and Android TV. Free, with no ads.</p>
 <div class="actions">${downloadButton(site, place)}</div>
-<p class="fine">Free APK · updates itself. On a TV, use the Downloader app — <a href="/blog/guides/android-tv/">Android TV guide</a>. Google Play and Samsung TV are coming soon.</p>
+<p class="fine">Available on Google Play for Android phones, tablets and Android TV. Samsung TV, Fire TV and iOS are coming soon.</p>
 </div>
 </section>`;
 }
@@ -412,7 +417,7 @@ ${link("/blog/", "Blog")}
 ${link("/account", "Account")}
 </div>
 </details>
-<a class="button small" href="${site.apk}" data-cta="apk-header">Download</a>
+<a class="button small" href="${site.stores.googlePlay}" rel="noopener" data-cta="google-play-header">Download</a>
 </nav>
 </header>`;
 };
@@ -423,11 +428,12 @@ export const siteFooter = (site) => `<footer class="foot">
 <div>
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="32" height="32" /><span>${site.name}</span></a>
 <p>A fast, quiet IPTV player for Android. Tuned doesn't sell or include any channels: bring a playlist from your TV provider or a Plex, Jellyfin or Emby server.</p>
+${storeBadges(site, "footer")}
 </div>
-<nav aria-label="Tuned"><h2>Tuned</h2><a href="/#features">Features</a><a href="/blog/whats-new/">What's new</a><a href="${site.apk}">Download for Android</a></nav>
+<nav aria-label="Tuned"><h2>Tuned</h2><a href="/#features">Features</a><a href="/blog/whats-new/">What's new</a><a href="${site.stores.googlePlay}" rel="noopener" data-cta="google-play-footer-nav">Google Play</a></nav>
 <nav aria-label="Help"><h2>Help</h2><a href="/blog/guides/">Guides</a><a href="/blog/vs/">Compare IPTV players</a><a href="/blog/">Blog</a><a href="/account">Your Tuned account</a><a href="/devices">Lost your devices?</a><a href="${site.privacy}" rel="noopener">Privacy</a></nav>
 </div>
-<p class="wrap copy">© 2026 ${site.name}. Android, Google Play and the Google Play logo are trademarks of Google LLC. Apple, the Apple logo, iPhone, iPad and Mac are trademarks of Apple Inc. Samsung is a trademark of Samsung Electronics.</p>
+<p class="wrap copy">© 2026 ${site.name}. Android, Google Play and the Google Play logo are trademarks of Google LLC. Apple, the Apple logo and App Store are trademarks of Apple Inc. Amazon and Fire TV are trademarks of Amazon.com, Inc. Samsung is a trademark of Samsung Electronics.</p>
 </footer>`;
 
 /**
@@ -816,8 +822,8 @@ ${more}
                 applicationSubCategory: "IPTV player",
                 description,
                 url: site.url,
-                downloadUrl: site.url + site.apk,
-                installUrl: site.url + site.apk,
+                downloadUrl: site.stores.googlePlay,
+                installUrl: site.stores.googlePlay,
                 softwareVersion: latestVersion,
                 inLanguage: "en-CA",
                 image: `${site.url}/apple-touch-icon.png`,

@@ -3,6 +3,7 @@ title: How to set up IPTV on your TV, step by step
 seoTitle: "How to set up IPTV on your TV: a step-by-step guide for beginners"
 description: Everything you need to watch your IPTV playlist on a TV, from the box and the player to adding the playlist and the TV guide, with pictures of every step.
 date: 2026-11-26
+updated: 2026-12-02
 kind: guide
 ---
 
@@ -31,13 +32,10 @@ Tuned includes no channels or content. It plays the playlist from your own provi
 
 ## Step 1: Install Tuned on the TV
 
-Most TVs have no web browser, so you install Tuned with the free **Downloader** app:
+1. On the TV, open the **Google Play Store**.
+2. Search for **Tuned** and choose **Install**.
 
-1. On the TV, open the Google Play Store, find **Downloader** and install it.
-2. Open Downloader and type **tunedplayer.com/download** into its address box.
-3. When Android asks, let Downloader install apps, then choose **Install**.
-
-Tuned shows up on the TV's home screen with its own banner, and keeps itself up to date from then on.
+Tuned shows up on the TV's home screen with its own banner, and Google Play keeps it up to date from then on. You can also send it to the TV from [Tuned on Google Play](https://play.google.com/store/apps/details?id=com.tunedplayer.app) on your phone.
 
 <figure><img src="/blog/img/guides/playlist-welcome-tv.webp" alt="Tuned's welcome screen on a TV: Restore from your Tuned account, and Xtream Codes login, Playlist link, Playlist file, MAC portal and Media server" width="640" height="360" loading="lazy"><figcaption>Tuned's first screen on a TV.</figcaption></figure>
 
