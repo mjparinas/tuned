@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Próximo episódio</string>
+    <string name="captions_replay">Rever com legendas</string>
+    <string name="captions_replay_summary">Ao voltar, mostra legendas até chegar ao ponto anterior da reprodução.</string>
+    <string name="player_details_empty">Não há detalhes salvos para este título.</string>
+</resources>

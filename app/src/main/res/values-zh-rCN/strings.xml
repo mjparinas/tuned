@@ -276,7 +276,7 @@
     <string name="settings_version">Tuned %1$s (%2$d)</string>
     <string name="settings_build_commit">构建 %1$s</string>
     <string name="captions_show">显示字幕</string>
-    <string name="captions_show_summary">通过 CC 按钮为单个视频开启或关闭</string>
+    <string name="captions_show_summary">观看时可使用 CC 按钮更改字幕。</string>
     <string name="captions_language">字幕语言</string>
     <string name="captions_text">文字</string>
     <string name="captions_size">大小</string>

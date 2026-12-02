@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Next episode</string>
+    <string name="captions_replay">Replay with captions</string>
+    <string name="captions_replay_summary">When you skip back, show captions until you catch up.</string>
+    <string name="player_details_empty">No details saved for this title.</string>
+</resources>

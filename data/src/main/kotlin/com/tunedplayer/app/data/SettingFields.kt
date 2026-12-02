@@ -181,6 +181,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         // Captions
         bool("cc_enabled", { captions.enabled }) { cc { copy(enabled = it) } },
         string("cc_language", { captions.language }) { cc { copy(language = it) } },
+        bool("cc_replay", { captions.replay }) { cc { copy(replay = it) } },
         float("cc_scale", { captions.textScale }) { cc { copy(textScale = it) } },
         int("cc_text", { captions.textColor }) { cc { copy(textColor = it) } },
         int("cc_background", { captions.backgroundColor }) { cc { copy(backgroundColor = it) } },

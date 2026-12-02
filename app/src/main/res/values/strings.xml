@@ -298,7 +298,7 @@
     <string name="settings_build_commit">Build %1$s</string>
 
     <string name="captions_show">Show captions</string>
-    <string name="captions_show_summary">Turn them on or off for one video from the CC button</string>
+    <string name="captions_show_summary">Use the CC button to change captions while watching.</string>
     <string name="captions_language">Caption language</string>
     <string name="captions_text">Text</string>
     <string name="captions_size">Size</string>

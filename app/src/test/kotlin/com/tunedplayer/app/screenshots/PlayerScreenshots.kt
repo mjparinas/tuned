@@ -9,18 +9,30 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.platform.ComposeView
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.data.Accent
+import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.player.CastingScreen
 import com.tunedplayer.app.player.ChannelZap
 import com.tunedplayer.app.player.InfoPills
+import com.tunedplayer.app.player.JumpToLive
+import com.tunedplayer.app.player.NextEpisode
+import com.tunedplayer.app.player.PlaybackButtons
+import com.tunedplayer.app.player.PlayerDetailsContent
+import com.tunedplayer.app.player.PlayerDetailsDialog
 import com.tunedplayer.app.player.StatusNote
 import com.tunedplayer.app.player.StreamInfo
 import com.tunedplayer.app.player.TvControls
@@ -28,11 +40,15 @@ import com.tunedplayer.app.player.TvState
 import com.tunedplayer.app.player.ViewPlayer
 import com.tunedplayer.app.player.backButton
 import com.tunedplayer.app.player.placeBesideCaptions
+import com.tunedplayer.app.player.placePlaybackAction
 import com.tunedplayer.app.player.playerClock
+import com.tunedplayer.app.player.sampleAudioTracks
 import com.tunedplayer.app.player.subtitleText
 import com.tunedplayer.app.player.tintScrubber
 import com.tunedplayer.app.player.titleText
+import com.tunedplayer.app.player.updateSubtitleTiming
 import com.tunedplayer.app.player.usable
+import com.tunedplayer.app.ui.theme.TunedTheme
 import com.tunedplayer.app.ui.theme.playerAccent
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,9 +65,20 @@ import org.robolectric.annotation.GraphicsMode
  * app's [ViewPlayer], as in the app.
  */
 @RunWith(RobolectricTestRunner::class)
+@OptIn(ExperimentalRoborazziApi::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = PHONE_SIDEWAYS)
 class PlayerScreenshots {
+    private val multitrackEpisode =
+        TvState(
+            positionMs = 14 * MINUTE + 5_000,
+            durationMs = 41 * MINUTE + 30_000,
+            playWhenReady = true,
+            playbackState = Player.STATE_READY,
+            seekable = true,
+            subtitle = TvState.Subtitle("en", on = true),
+        )
+
     @Test
     fun castingPlaying() = shot(
         "player-casting",
@@ -126,16 +153,54 @@ class PlayerScreenshots {
     @Test
     fun audioPicker() = shot(
         "player-audio",
-        TvState(
-            positionMs = 14 * MINUTE + 5_000,
-            durationMs = 41 * MINUTE + 30_000,
-            playWhenReady = true,
-            playbackState = Player.STATE_READY,
-            seekable = true,
-        ),
+        multitrackEpisode,
         note = null,
         busy = false,
         audioUsable = true,
+    )
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-xhdpi")
+    fun tvAudioAndSpeed() = shot(
+        "player-tv-audio-and-speed",
+        multitrackEpisode,
+        note = null,
+        busy = false,
+        audioUsable = true,
+        tvDevice = true,
+    )
+
+    @Test
+    fun nextEpisode() = shot(
+        "player-next-episode",
+        multitrackEpisode.copy(positionMs = multitrackEpisode.durationMs - MINUTE),
+        note = null,
+        busy = false,
+        audioUsable = true,
+        nextEpisode = true,
+    )
+
+    @Test
+    fun goLive() = shot(
+        "player-go-live",
+        TvState(positionMs = 3 * MINUTE, durationMs = 5 * MINUTE, playbackState = Player.STATE_READY, seekable = true),
+        note = null,
+        busy = false,
+        behindLive = true,
+    )
+
+    @Test
+    fun pausedDetails() = shot(
+        "player-paused-details",
+        multitrackEpisode.copy(playWhenReady = false),
+        note = null,
+        busy = false,
+        details =
+            PlayerDetailsContent(
+                "The Lighthouse Keeper",
+                "A storm cuts Harbour Town off from the mainland just as Maya finds a light burning in the old lighthouse.",
+                listOf(CastMember("Isa Morgan", "Maya", null), CastMember("Ari Clarke", "Rowan", null)),
+            ),
     )
 
     @Test
@@ -151,6 +216,10 @@ class PlayerScreenshots {
         audioUsable: Boolean = false,
         casting: Boolean = false,
         volume: Float? = 0.6f,
+        tvDevice: Boolean = false,
+        nextEpisode: Boolean = false,
+        behindLive: Boolean = false,
+        details: PlayerDetailsContent? = null,
     ) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val exo = ExoPlayer.Builder(activity).build()
@@ -180,46 +249,92 @@ class PlayerScreenshots {
 
                 override fun showSubtitles(on: Boolean) = Unit
             }
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
+        val tracks = if (audioUsable) sampleAudioTracks() else Tracks.EMPTY
+        val shown = ViewPlayer(exo, { tv }, {}, { false })
         val playerView =
-            PlayerView(activity).apply {
+            (activity.layoutInflater.inflate(R.layout.tuned_player_view, root, false) as PlayerView).apply {
                 setBackgroundColor(Color.BLACK)
                 setShowSubtitleButton(true)
                 setShowNextButton(true)
                 setShowPreviousButton(true)
-                player = ViewPlayer(exo, { tv }, {}, { false })
+                player =
+                    if (casting) {
+                        shown
+                    } else {
+                        object : ForwardingPlayer(shown) {
+                            // Sample playback uses the stand-in for timing, with the commands of a local player.
+                            override fun getCurrentTracks() = Tracks(tracks.groups + super.getCurrentTracks().groups)
+
+                            override fun getAvailableCommands(): Player.Commands = super
+                                .getAvailableCommands()
+                                .buildUpon()
+                                .add(Player.COMMAND_SET_SPEED_AND_PITCH)
+                                .build()
+
+                            override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
+                        }
+                    }
             }
-        tintScrubber(playerView, playerAccent(activity, Accent.VIOLET, dynamicColour = false))
+        val accent = playerAccent(activity, Accent.VIOLET, dynamicColour = false)
+        tintScrubber(playerView, accent)
         placeBesideCaptions(
             playerView,
-            captionButtons(activity, timingUsable = !casting && captionsOn, audioUsable = audioUsable && !casting),
+            captionButtons(activity, showing = captionsOn && state.subtitle?.on == true, casting = casting, search = !behindLive),
         )
         val density = activity.resources.displayMetrics.density
-        val overlay = topBar(activity, density, glance, casting)
+        val overlay = topBar(activity, density, glance, casting, tvDevice, behindLive)
         // Notes over the video are for the phone's own player; while casting they go on the casting screen.
         val status = StatusNote(activity).apply { if (!casting) note?.let { show(it, busy) } }
-        val root =
-            FrameLayout(activity).apply {
-                setBackgroundColor(Color.BLACK)
-                addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-                addView(
-                    overlay,
-                    FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP),
-                )
-                addView(
-                    status,
-                    FrameLayout
-                        .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
-                        .apply { bottomMargin = (STATUS_RAISE_DP * density).toInt() },
-                )
-            }
+        root.apply {
+            addView(playerView)
+            addView(
+                overlay,
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP),
+            )
+            addView(
+                status,
+                FrameLayout
+                    .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+                    .apply { bottomMargin = (STATUS_RAISE_DP * density).toInt() },
+            )
+        }
+        addContextActions(root, playerView, accent, nextEpisode, behindLive)
+        if (details != null) {
+            val dialog =
+                ComposeView(activity).apply {
+                    setContent { TunedTheme(ThemeMode.DARK) { PlayerDetailsDialog(details) {} } }
+                }
+            root.addView(dialog, FrameLayout.LayoutParams(0, 0))
+        }
         if (casting) castOnto(root, playerView, CastingScreen.Look("SHIELD", null, state.takeIf { note == null }, volume), note, busy)
         activity.setContentView(root)
         playerView.showController()
-        (playerView.player as ViewPlayer).tvChanged()
-        playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.usable(false)
+        shown.tvChanged()
+        PlaybackButtons(playerView).update(tracks, live = behindLive || (casting && !state.seekable), casting = casting)
         shadowOf(Looper.getMainLooper()).idle()
-        root.captureRoboImage("$name.png")
+        if (details != null) captureScreenRoboImage("$name.png") else root.captureRoboImage("$name.png")
         exo.release()
+    }
+
+    private fun addContextActions(
+        root: FrameLayout,
+        playerView: PlayerView,
+        accent: Int,
+        nextEpisode: Boolean,
+        behindLive: Boolean,
+    ) {
+        if (nextEpisode) {
+            val action = NextEpisode(root.context, { playerView.player }, { true }, { accent })
+            root.placePlaybackAction(action.button)
+            action.update(controls = true)
+            playerView.findViewById<View>(androidx.media3.ui.R.id.exo_next).visibility = View.INVISIBLE
+        }
+        if (behindLive) {
+            val action = JumpToLive(root.context, { true }, {}, { accent })
+            root.placePlaybackAction(action.button)
+            action.update(controls = true)
+        }
     }
 
     /** Title, episode line, optional pills, and the top-row fit/lock/clock buttons. */
@@ -228,12 +343,14 @@ class PlayerScreenshots {
         density: Float,
         glance: StreamInfo.Pills?,
         casting: Boolean,
+        tvDevice: Boolean,
+        live: Boolean,
     ): LinearLayout {
         val titles =
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(titleText(activity).apply { text = "The Lighthouse Keeper" })
-                addView(subtitleText(activity).apply { text = "Harbour Town · S2 E4" })
+                addView(titleText(activity).apply { text = if (live) "Harbour News" else "The Lighthouse Keeper" })
+                addView(subtitleText(activity).apply { text = if (live) "Now · Evening Report" else "Harbour Town · S2 E4" })
                 if (glance != null) {
                     val pills = InfoPills(activity, { null }, { false }).apply { show(glance) }
                     addView(pills.view, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = (6 * density).toInt() })
@@ -249,7 +366,7 @@ class PlayerScreenshots {
             addView(titles, LinearLayout.LayoutParams(0, WRAP, 1f))
             // The top row's own buttons (PlayerTools), with no three-dot menu: fit greyed out while the TV plays.
             addView(toolButton(activity, R.drawable.ic_player_fit, R.string.player_fit).apply { usable(!casting) })
-            addView(toolButton(activity, R.drawable.ic_player_lock, R.string.player_lock))
+            if (!tvDevice) addView(toolButton(activity, R.drawable.ic_player_lock, R.string.player_lock))
             addView(playerClock(activity))
         }
     }
@@ -305,17 +422,21 @@ class PlayerScreenshots {
     }
 
     /**
-     * Subtitle search, timing and audio beside CC; timing and audio stay in place and are greyed out when they can't
-     * work (casting, subtitles off, or no audio choice).
+     * Subtitle search and timing beside Media3's audio and CC buttons. Timing is hidden with captions off and
+     * disabled while casting.
      */
     private fun captionButtons(
         activity: ComponentActivity,
-        timingUsable: Boolean,
-        audioUsable: Boolean = false,
+        showing: Boolean,
+        casting: Boolean,
+        search: Boolean,
     ) = buildList {
-        add(toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search))
-        add(toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply { usable(timingUsable) })
-        add(toolButton(activity, R.drawable.ic_player_audio, R.string.player_audio).apply { usable(audioUsable) })
+        if (search) add(toolButton(activity, R.drawable.ic_player_subtitle_search, R.string.subtitle_search))
+        add(
+            toolButton(activity, R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing).apply {
+                updateSubtitleTiming(showing, casting)
+            },
+        )
     }
 
     private fun toolButton(

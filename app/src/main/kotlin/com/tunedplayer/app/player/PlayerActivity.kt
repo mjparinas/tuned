@@ -15,7 +15,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.fragment.app.FragmentActivity
@@ -33,7 +32,6 @@ import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
-import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.db.ItemEntity
@@ -54,10 +52,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Full-screen playback. Nothing on screen but the video until a tap shows the standard Media3 controls: play and
- * pause, seek, previous and next (the next channel in the category, or the next episode), captions, the audio
- * picker beside CC for films and episodes with more than one sound track, and the settings menu for speed (films and
- * episodes only; see [ViewPlayer]). Built on Views, not Compose, because PlayerView is Media3's own tested surface
- * and starts fastest.
+ * pause, seek, previous and next (the next channel in the category, or the next episode), and direct buttons for
+ * captions, audio tracks and on-demand playback speed. PlayerView is Media3's own tested playback surface.
  */
 @OptIn(UnstableApi::class)
 class PlayerActivity : FragmentActivity() {
@@ -79,8 +75,6 @@ class PlayerActivity : FragmentActivity() {
     }
     private lateinit var playerView: PlayerView
     private lateinit var overlay: LinearLayout
-    private lateinit var titleView: TextView
-    private lateinit var subtitleView: TextView
     private var settings = AppSettings()
     private var queue: List<ItemEntity> = emptyList()
 
@@ -120,7 +114,9 @@ class PlayerActivity : FragmentActivity() {
     private val progress by lazy { PlaybackProgress(container) }
     private val playUsage by lazy { PlayUsage(container.usage) }
     private val subtitleSearch by lazy {
-        SubtitleSearch(this, container.subtitles, { player }, { queue }, { settings }, { cast?.casting == true }, loading::flash)
+        SubtitleSearch(this, container.subtitles, { player }, { queue }, { settings }, { cast?.casting == true }, loading::flash) {
+            (playerView.player as? ViewPlayer)?.rememberSubtitle(it)
+        }
     }
     private val reconnect by lazy {
         ReconnectWhenOnline(this) {
@@ -220,12 +216,10 @@ class PlayerActivity : FragmentActivity() {
     }
     private val timeshift by lazy { playerTimeshift { settings } }
 
-    private val jumpToLive by lazy {
-        JumpToLive(
-            activity = this,
-            behind = { timeshift.behind && cast?.casting != true },
-            goLive = { player?.let(timeshift::goLive) == true },
-        )
+    private val extras by lazy {
+        PlaybackExtras(this, container, playerView, { queue }, { settings }, { cast?.casting == true }, { timeshift.behind }) {
+            player?.let(timeshift::goLive)
+        }
     }
 
     private val recorder by lazy {
@@ -300,18 +294,21 @@ class PlayerActivity : FragmentActivity() {
     }
 
     private fun buildViews() {
+        // TV remote buttons go to the tools before the player's own controls; see [PlayerTools.onKey].
+        val root =
+            object : FrameLayout(this) {
+                override fun dispatchKeyEvent(event: KeyEvent): Boolean = tools.onKey(event) || super.dispatchKeyEvent(event)
+            }
         playerView =
-            PlayerView(this).apply {
+            (layoutInflater.inflate(R.layout.tuned_player_view, root, false) as PlayerView).apply {
                 setBackgroundColor(Color.BLACK)
                 keepScreenOn = true
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 setShowSubtitleButton(true)
             }
-        titleView = titleText(this)
-        subtitleView = subtitleText(this)
         // Back sits with the title, so it shows whenever the controls do (system back and gestures work too).
         val back = backButton(this) { onBackPressedDispatcher.onBackPressed() }
-        val titles = titleColumn(this, titleView, subtitleView)
+        val titles = extras.title.view
         overlay = topBar(this, back, titles)
         // Before the tools: opening the player mid-cast shows its note as the cast button is set up.
         statusView = StatusNote(this)
@@ -319,12 +316,7 @@ class PlayerActivity : FragmentActivity() {
         setUpTools()
         // The time of day at the top right, after the tools, and the stream's pills under the title.
         addGlance(overlay, titles, pills)
-        // TV remote buttons go to the tools before the player's own controls; see [PlayerTools.onKey].
-        val root =
-            object : FrameLayout(this) {
-                override fun dispatchKeyEvent(event: KeyEvent): Boolean = tools.onKey(event) || super.dispatchKeyEvent(event)
-            }
-        root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        root.addView(playerView)
         root.addView(
             overlay,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP),
@@ -344,7 +336,7 @@ class PlayerActivity : FragmentActivity() {
                 if (visibility == View.VISIBLE) pills.update()
                 tools.onControls(visibility)
                 recorder.onControls(visibility)
-                jumpToLive.onControls(visibility)
+                extras.onControls(visibility)
                 tuneNext.onControls(visibility)
                 zap.onControls(visibility)
             },
@@ -359,7 +351,7 @@ class PlayerActivity : FragmentActivity() {
         tools.attach(root)
         recorder.attach(root)
         skipIntro.attach(root)
-        jumpToLive.attach(root)
+        extras.attach(root)
         tuneNext.attach(root)
         zap.attach(root)
         levelBars.attach(root)
@@ -391,7 +383,7 @@ class PlayerActivity : FragmentActivity() {
                 copies = qualityCopies,
             )
         overlay.addView(tools.toolbar)
-        val captionButtons = listOf(subtitleSearch.button, tools.subtitleTimingButton, tools.audioButton)
+        val captionButtons = listOf(subtitleSearch.button, tools.subtitleTimingButton)
         if (!placeBesideCaptions(playerView, captionButtons)) captionButtons.reversed().forEach(tools::addButton)
         cast =
             CastControl(
@@ -426,7 +418,7 @@ class PlayerActivity : FragmentActivity() {
                 playerView = playerView,
                 isLive = ::live,
                 onSeek = { forward ->
-                    player?.let { p ->
+                    playerView.player?.let { p ->
                         if (forward) p.seekForward() else p.seekBack()
                         val seconds = (if (forward) settings.seekForwardMs else settings.seekBackMs) / 1_000
                         loading.flash(getString(if (forward) R.string.gesture_forward else R.string.gesture_back, seconds))
@@ -442,8 +434,6 @@ class PlayerActivity : FragmentActivity() {
     /** A cast began or ended, or the TV changed: the controls show the TV, and what can't work there is greyed out. */
     private fun castChanged() {
         (playerView.player as? ViewPlayer)?.tvChanged()
-        // Speed and sound tracks don't apply to the TV; Media3 enables the button again once the cast ends.
-        if (cast?.casting == true) playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.usable(false)
         castScreen.follow(player?.let { queue.getOrNull(it.currentMediaItemIndex) })
         tools.onControls(View.VISIBLE)
         recorder.onControls(View.VISIBLE)
@@ -504,8 +494,18 @@ class PlayerActivity : FragmentActivity() {
             }
         player = exo
         scrobblers.attach(exo)
-        val shown = ViewPlayer(exo, { cast?.tv }, { statusView.visibility = View.GONE }, ::pauseLive, ::live) { zap.flip(exo, it) }
+        val shown =
+            ViewPlayer(
+                exo,
+                { cast?.tv },
+                { statusView.visibility = View.GONE },
+                ::pauseLive,
+                ::live,
+                extras.localActions(exo),
+            ) { zap.flip(exo, it) }
         playerView.player = shown
+        shown.addListener(extras.listener)
+        tools.onTracks(shown.currentTracks)
         // Media buttons and the Assistant act through the same player as the on-screen controls.
         session.attach(shown)
         playerView.setControllerShowTimeoutMs(castScreen.timeoutMs())
@@ -717,42 +717,9 @@ class PlayerActivity : FragmentActivity() {
     }
 
     private fun updateOverlay(item: ItemEntity) {
-        // The name without the provider's language tag ("EN - "), and no category beneath it (Melvin, 2026-11-18). A
-        // catch-up recording keeps its channel's name there.
-        titleView.text = Titles.display(item.name)
-        subtitleView.text = if (item.id == CatchUpLinks.ID) item.groupName else ""
-        // A new channel or episode on the TV: the casting screen shows its art.
+        extras.title.show(item)
         if (castScreen.shown) castChanged()
-        // The episode's TMDB name, from the device at once when the show's page was opened, else one cached
-        // TMDB request. Playback never waits for it, and it stays out of its own function because detekt caps
-        // this class at 30.
-        val show = item.showName
-        val season = item.season
-        val episode = item.episode
-        if (show != null && season != null && episode != null) {
-            lifecycleScope.launchSafely("Player") {
-                val info = container.metadata.cachedEpisode(show, season, episode) ?: container.metadata.episode(show, season, episode)
-                // Moved on to the next episode meanwhile: that one has its own lookup.
-                if (info?.name != null && player?.currentMediaItem?.mediaId == item.id.toString()) {
-                    titleView.text = info.name
-                    subtitleView.text = getString(R.string.continue_episode, Titles.display(show), season, episode)
-                }
-            }
-        }
-        if (ContentKind.fromCode(item.kind) == ContentKind.LIVE) progress.rememberChannel(item.id)
-        val tvgId = item.tvgId ?: return
-        if (ContentKind.fromCode(item.kind) != ContentKind.LIVE) return
-        lifecycleScope.launchSafely("Player") {
-            val now = System.currentTimeMillis()
-            val shows = container.db.programmes().nowAndNext(tvgId, now)
-            val current = shows.firstOrNull { it.start <= now }
-            val next = shows.firstOrNull { it.start > now }
-            subtitleView.text =
-                listOfNotNull(
-                    current?.let { getString(R.string.player_now, it.title) },
-                    next?.let { getString(R.string.player_next, it.title) },
-                ).joinToString("  ·  ")
-        }
+        if (item.kind == ContentKind.LIVE.code) progress.rememberChannel(item.id)
     }
 
     private fun live(): Boolean = queue.firstOrNull()?.kind == ContentKind.LIVE.code
@@ -781,7 +748,6 @@ class PlayerActivity : FragmentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         playerView.useController = !isInPictureInPictureMode && !tools.locked
         recorder.hideMark(isInPictureInPictureMode)
-        jumpToLive.hide(isInPictureInPictureMode)
         if (isInPictureInPictureMode) {
             playerView.hideController()
             overlay.visibility = View.GONE

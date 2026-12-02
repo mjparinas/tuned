@@ -286,7 +286,7 @@
     <string name="settings_version">Tuned %1$s (%2$d)</string>
     <string name="settings_build_commit">Build %1$s</string>
     <string name="captions_show">Mostra sottotitoli</string>
-    <string name="captions_show_summary">Attivali o disattivali per un video con il pulsante CC</string>
+    <string name="captions_show_summary">Usa il pulsante CC per cambiare i sottotitoli durante la riproduzione.</string>
     <string name="captions_language">Lingua dei sottotitoli</string>
     <string name="captions_text">Testo</string>
     <string name="captions_size">Dimensione</string>

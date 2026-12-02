@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Следующая серия</string>
+    <string name="captions_replay">Повтор с субтитрами</string>
+    <string name="captions_replay_summary">При перемотке назад показывать субтитры до прежней позиции.</string>
+    <string name="player_details_empty">Сведения об этом видео не сохранены.</string>
+</resources>

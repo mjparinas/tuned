@@ -281,7 +281,7 @@
     <string name="settings_version">Tuned %1$s (%2$d)</string>
     <string name="settings_build_commit">बिल्ड %1$s</string>
     <string name="captions_show">कैप्शन दिखाएं</string>
-    <string name="captions_show_summary">CC बटन से किसी एक वीडियो के लिए इन्हें चालू या बंद करें</string>
+    <string name="captions_show_summary">देखते समय कैप्शन बदलने के लिए CC बटन का उपयोग करें।</string>
     <string name="captions_language">कैप्शन की भाषा</string>
     <string name="captions_text">टेक्स्ट</string>
     <string name="captions_size">आकार</string>

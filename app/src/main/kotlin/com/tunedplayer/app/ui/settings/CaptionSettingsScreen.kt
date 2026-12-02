@@ -91,6 +91,9 @@ private fun CaptionRows(
         ChoiceRow(stringResource(R.string.captions_language), languageCodes, c.language, label = { languageName(it) }) { l ->
             set { copy(language = l) }
         }
+        SwitchRow(stringResource(R.string.captions_replay), c.replay, stringResource(R.string.captions_replay_summary)) { on ->
+            set { copy(replay = on) }
+        }
         SectionHeader(stringResource(R.string.captions_text))
         SliderRow(
             stringResource(R.string.captions_size),
@@ -147,7 +150,7 @@ private fun CaptionRows(
             set { copy(overrideStreamStyle = on) }
         }
         SettingRow(stringResource(R.string.captions_reset), onClick = {
-            vm.update { it.copy(captions = CaptionStyle(enabled = c.enabled, language = c.language)) }
+            vm.update { it.copy(captions = CaptionStyle(enabled = c.enabled, language = c.language, replay = c.replay)) }
         })
     }
 }
