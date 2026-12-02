@@ -81,6 +81,8 @@ export interface Episode {
     episode: number;
     /** The episode's own name where the provider gives one (Melvin, 2026-11-17: real names over "S1 E1"). */
     name: string | null;
+    /** The raw provider title before stripping show/episode prefixes, matching Android's StableId. */
+    rawName?: string;
     url: string;
     plot?: string;
 }

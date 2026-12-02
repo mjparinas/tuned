@@ -69,6 +69,41 @@ export class WatchProgress {
         await this.store.set(this.key, JSON.stringify(this.list));
     }
 
+    /**
+     * Merges positions from the account's backup into this device's list: for each item, the newer `watchedAt` wins.
+     * An entry finished on another device (near the end or under 5 seconds) removes a stale local entry.
+     */
+    async merge(remote: readonly Watched[]): Promise<boolean> {
+        if (!remote.length) return false;
+        const byId = new Map(this.list.map((w) => [w.id, w]));
+        let changed = false;
+        for (const r of remote) {
+            const existing = byId.get(r.id);
+            if (existing && existing.watchedAt >= r.watchedAt) continue;
+            const done = r.at < MIN_SECONDS || (r.length > 0 && r.at >= r.length * DONE);
+            if (done) {
+                if (existing) {
+                    byId.delete(r.id);
+                    changed = true;
+                }
+            } else {
+                byId.set(r.id, {
+                    id: r.id,
+                    titleId: r.titleId,
+                    at: Math.round(r.at),
+                    length: Math.round(r.length),
+                    watchedAt: r.watchedAt,
+                });
+                changed = true;
+            }
+        }
+        if (!changed) return false;
+        this.list = [...byId.values()].sort((a, b) => b.watchedAt - a.watchedAt).slice(0, KEEP);
+        this.tell();
+        await this.store.set(this.key, JSON.stringify(this.list));
+        return true;
+    }
+
     /** Adds positions kept before titles were recorded, as { id: seconds }; `titleOf` finds each one's title. */
     async adopt(old: Record<string, number>, titleOf: (id: string) => string | null): Promise<void> {
         if (this.list.length) return;

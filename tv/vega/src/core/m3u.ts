@@ -104,6 +104,7 @@ export class M3uReader {
                 season: Number(episode?.[2]) || 1,
                 episode: Number(episode?.[3]) || show.episodes.length + 1,
                 name: rest || null,
+                rawName: name,
                 url,
             });
             return;

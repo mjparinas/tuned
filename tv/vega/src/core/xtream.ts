@@ -136,12 +136,17 @@ export function parseEpisodes(json: any, login: XtreamLogin, show: string): Epis
         for (const e of list) {
             const id = text(e?.id);
             if (!id) continue;
+            const season = Number(e.season) || 1;
+            const episode = Number(e.episode_num) || out.length + 1;
+            const rawTitle = text(e.title);
+            const rawName = rawTitle || `${show} S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
             const plot = text(e.info?.plot);
             out.push({
                 id: `e${id}`,
-                season: Number(e.season) || 1,
-                episode: Number(e.episode_num) || out.length + 1,
-                name: episodeName(text(e.title), show) ?? (episodeName(text(e.info?.name), show) || null),
+                season,
+                episode,
+                name: episodeName(rawTitle, show) ?? (episodeName(text(e.info?.name), show) || null),
+                rawName,
                 url: vodUrl(login, "series", id, e.container_extension),
                 ...(plot ? { plot } : {}),
             });
