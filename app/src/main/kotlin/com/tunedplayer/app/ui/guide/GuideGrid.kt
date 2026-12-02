@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -137,8 +138,45 @@ class GuideGridViewModel(
     }
 }
 
+/** Compact row at the default font. Larger fonts grow past this in [guideRowHeight]. */
 private val ROW_HEIGHT = 64.dp
+
+/** Compact time header at the default font. Larger fonts grow past this in [guideHeaderHeight]. */
 private val HEADER_HEIGHT = 36.dp
+
+/** Padding above a programme's title and below its time. Both count toward [guideRowHeight]. */
+private val PROGRAMME_VERTICAL_PADDING = 6.dp
+
+/**
+ * Tall enough for the title and the time at the current font scale, and never shorter than [ROW_HEIGHT], so the
+ * default grid stays dense and a large system font doesn't cut the time off.
+ */
+@Composable
+private fun guideRowHeight(): Dp {
+    val type = MaterialTheme.typography
+    val text = with(LocalDensity.current) { type.bodyMedium.lineHeight.toDp() + type.bodySmall.lineHeight.toDp() }
+    return maxOf(ROW_HEIGHT, text + PROGRAMME_VERTICAL_PADDING * 2)
+}
+
+/** Tall enough for the day or "Now" label, and never shorter than [HEADER_HEIGHT]. */
+@Composable
+private fun guideHeaderHeight(): Dp {
+    val line =
+        with(LocalDensity.current) {
+            MaterialTheme.typography.labelLarge.lineHeight
+                .toDp()
+        }
+    return maxOf(HEADER_HEIGHT, line)
+}
+
+/** One channel's strip in the grid. The height comes from [guideRowHeight], so every row matches. */
+@Composable
+internal fun GuideGridChannelRow(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(modifier.fillMaxWidth().height(guideRowHeight()), content = content)
+}
 
 /** Pixels per minute of the timeline; wider screens show more time rather than bigger cells. */
 private const val DP_PER_MINUTE = 3.2f
@@ -241,9 +279,9 @@ fun GuideGridView(
                     items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
                         val channel = channels[index]
                         if (channel == null) {
-                            Spacer(Modifier.fillMaxWidth().height(ROW_HEIGHT))
+                            Spacer(Modifier.fillMaxWidth().height(guideRowHeight()))
                         } else {
-                            Row(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
+                            GuideGridChannelRow {
                                 ChannelCell(channel, channelWidth) { onPlay(channel.id) }
                                 ProgrammeRow(
                                     channel = channel,
@@ -288,7 +326,7 @@ private fun TimeHeader(
             times.zoneName(viewStart),
         )
     val showingNow = now in viewStart..(viewStart + visible)
-    Row(Modifier.fillMaxWidth().height(HEADER_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(guideHeaderHeight()), verticalAlignment = Alignment.CenterVertically) {
         // The corner says which day is in view; when "now" has scrolled away, it brings it back.
         Box(
             Modifier
@@ -425,7 +463,7 @@ private fun ProgrammeRow(
 }
 
 @Composable
-private fun ProgrammeCell(
+internal fun ProgrammeCell(
     programme: ProgrammeEntity,
     now: Long,
     width: Dp,
@@ -468,7 +506,7 @@ private fun ProgrammeCell(
         Column(
             Modifier
                 .offset { IntOffset((-x()).coerceAtLeast(0), 0) }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = PROGRAMME_VERTICAL_PADDING),
         ) {
             Text(
                 programme.title,
