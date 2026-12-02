@@ -80,6 +80,7 @@ class SettingFieldsTest {
                 CaptionStyle(
                     enabled = true,
                     language = "en",
+                    replay = true,
                     textScale = 1.5f,
                     textColor = 1,
                     backgroundColor = 2,
@@ -206,6 +207,7 @@ private val KNOWN_KEYS =
         "auto_report",
         "cc_enabled",
         "cc_language",
+        "cc_replay",
         "cc_scale",
         "cc_text",
         "cc_background",

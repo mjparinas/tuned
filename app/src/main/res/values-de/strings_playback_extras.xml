@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Nächste Folge</string>
+    <string name="captions_replay">Wiederholen mit Untertiteln</string>
+    <string name="captions_replay_summary">Beim Zurückspringen werden Untertitel bis zur vorherigen Wiedergabeposition angezeigt.</string>
+    <string name="player_details_empty">Für diesen Titel sind keine Details gespeichert.</string>
+</resources>

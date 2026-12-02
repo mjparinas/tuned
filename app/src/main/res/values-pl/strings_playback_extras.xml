@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Następny odcinek</string>
+    <string name="captions_replay">Powtórz z napisami</string>
+    <string name="captions_replay_summary">Po cofnięciu wyświetlaj napisy do poprzedniego miejsca odtwarzania.</string>
+    <string name="player_details_empty">Nie zapisano szczegółów tego tytułu.</string>
+</resources>

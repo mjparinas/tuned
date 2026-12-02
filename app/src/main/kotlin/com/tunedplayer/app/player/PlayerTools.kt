@@ -36,7 +36,7 @@ import kotlinx.coroutines.delay
 /**
  * The buttons at the top right of the player, shown with the controls: channels and flip back (live), quality, fit and
  * screen lock, each its own button with no menu behind three dots (Melvin, 2026-11-19: "I don't like the 3 dots"). The
- * subtitle timing and audio buttons sit beside the CC button instead ([placeBesideCaptions]). Each stays out of the way
+ * subtitle timing button sits beside the audio and CC buttons ([placeBesideCaptions]). Each stays out of the way
  * until asked for, as everything in the player does.
  */
 @OptIn(UnstableApi::class)
@@ -65,6 +65,7 @@ class PlayerTools(
     )
 
     private val density = activity.resources.displayMetrics.density
+    private val playbackButtons = PlaybackButtons(playerView)
     private val guide = MiniGuide(activity, hooks.player, hooks.queue, beside = listOf(playerView, overlay), onClosed = { syncBack() })
     private val guideButton = button(R.drawable.ic_player_guide, R.string.player_guide) { toggleGuide() }
     private val flipButton = button(R.drawable.ic_player_flip_back, R.string.player_flip_back) { hooks.dial.flipBack() }
@@ -115,14 +116,8 @@ class PlayerTools(
     }
 
     /** Moves the captions earlier or later; placed beside the CC button by the player. */
-    val subtitleTimingButton: ImageButton = button(R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing) { pickSubtitleTiming() }
-
-    /**
-     * Switches the sound track on films and episodes with more than one; placed beside CC. Stays in place and greyed
-     * out when there is nothing to pick (live TV, one track) or while casting.
-     */
-    val audioButton: ImageButton =
-        button(R.drawable.ic_player_audio, R.string.player_audio) { pickAudio() }.also { it.usable(false) }
+    val subtitleTimingButton: ImageButton =
+        button(R.drawable.ic_player_subtitle_timing, R.string.subtitle_timing) { pickSubtitleTiming() }.apply { visibility = View.GONE }
 
     /** Puts another button (the cast button) at the start of the toolbar. */
     fun addButton(view: View) {
@@ -157,7 +152,7 @@ class PlayerTools(
         if (visibility == View.VISIBLE) {
             refreshQuality()
             refreshSubtitleTiming()
-            refreshAudio()
+            playbackButtons.update(tracks, hooks.isLive(), hooks.casting())
             guideButton.visibility = if (hooks.isLive() && hooks.queue().size > 1) View.VISIBLE else View.GONE
             flipButton.visibility = if (hooks.isLive() && hooks.dial.canFlipBack) View.VISIBLE else View.GONE
             // The TV draws the picture, so the fit can't change there.
@@ -176,7 +171,7 @@ class PlayerTools(
         this.tracks = tracks
         refreshQuality()
         refreshSubtitleTiming()
-        refreshAudio()
+        playbackButtons.update(tracks, hooks.isLive(), hooks.casting())
     }
 
     /** The copies or the stream changed, or the controls showed. */
@@ -186,19 +181,10 @@ class PlayerTools(
     }
 
     /**
-     * Subtitle timing is greyed out while subtitles are off, and comes back as soon as a subtitle track is picked (the
-     * tracks change then); also while casting, where the TV draws the captions.
+     * Subtitle timing is available once a text track is active. Casting shows it disabled because the TV draws the captions.
      */
     private fun refreshSubtitleTiming() {
-        subtitleTimingButton.usable(!hooks.casting() && SubtitleTiming.showing(tracks))
-    }
-
-    /**
-     * Films and episodes with more than one sound track: the audio button beside CC is usable. Live TV, a single track
-     * and casting leave it greyed out in place (the TV's track can't be switched from here).
-     */
-    private fun refreshAudio() {
-        audioButton.usable(!hooks.isLive() && AudioPicker.hasChoice(tracks) && !hooks.casting())
+        subtitleTimingButton.updateSubtitleTiming(SubtitleTiming.showing(tracks), hooks.casting())
     }
 
     private fun renditionChoice(tracks: Tracks): Boolean =
@@ -298,7 +284,7 @@ class PlayerTools(
     }
 
     private fun perform(action: RemoteKeys.Action) {
-        val player = hooks.player()
+        val player = playerView.player
         when (action) {
             // Through the on-screen player, so a flip shows the channel card at once ([ChannelZap]).
             RemoteKeys.Action.NEXT_CHANNEL -> {
@@ -411,15 +397,6 @@ class PlayerTools(
             hooks.say(activity.getString(R.string.subtitle_timing_not_casting))
         } else {
             hooks.subtitles.pick(activity, p, hooks.say)
-        }
-    }
-
-    private fun pickAudio() {
-        val p = hooks.player() ?: return
-        if (hooks.casting()) {
-            hooks.say(activity.getString(R.string.player_audio_not_casting))
-        } else {
-            AudioPicker.pick(activity, p, hooks.say)
         }
     }
 

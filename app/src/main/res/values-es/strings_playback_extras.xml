@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Siguiente episodio</string>
+    <string name="captions_replay">Repetir con subtítulos</string>
+    <string name="captions_replay_summary">Al retroceder, muestra subtítulos hasta volver al punto anterior.</string>
+    <string name="player_details_empty">No hay detalles guardados para este título.</string>
+</resources>

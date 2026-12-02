@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">Audio</string>
-    <string name="player_audio_track">Piste %1$d</string>
-    <string name="player_audio_only_one">Cette vidéo a une seule piste audio</string>
-    <string name="player_audio_not_casting">Les pistes audio ne sont pas disponibles pendant le cast</string>
 </resources>

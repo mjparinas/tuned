@@ -281,7 +281,7 @@
     <string name="settings_version">Tuned %1$s (%2$d)</string>
     <string name="settings_build_commit">Derleme %1$s</string>
     <string name="captions_show">Altyazıları göster</string>
-    <string name="captions_show_summary">Tek bir video için CC düğmesiyle aç veya kapat</string>
+    <string name="captions_show_summary">İzlerken altyazıları değiştirmek için CC düğmesini kullanın.</string>
     <string name="captions_language">Altyazı dili</string>
     <string name="captions_text">Metin</string>
     <string name="captions_size">Boyut</string>

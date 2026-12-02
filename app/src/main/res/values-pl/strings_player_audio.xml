@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">Dźwięk</string>
-    <string name="player_audio_track">Ścieżka %1$d</string>
-    <string name="player_audio_only_one">Ten film ma jedną ścieżkę dźwiękową</string>
-    <string name="player_audio_not_casting">Ścieżki dźwiękowe są niedostępne podczas przesyłania na inne urządzenie</string>
 </resources>

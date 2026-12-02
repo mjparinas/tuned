@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">Sonraki bölüm</string>
+    <string name="captions_replay">Altyazıyla yeniden izle</string>
+    <string name="captions_replay_summary">Geri atladığınızda önceki konuma dönene kadar altyazıları gösterir.</string>
+    <string name="player_details_empty">Bu içerik için kayıtlı ayrıntı yok.</string>
+</resources>
