@@ -12,6 +12,7 @@ import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.SpeedTrace
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.player.clearPlaybackTrackChoices
 import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,7 @@ class AppReset(
                     step("the database") { c.db.wipe(if (keepDownloads) KEPT_WITH_DOWNLOADS else emptySet()) },
                     step("the settings") { c.settings.reset() },
                     step("the learned intros") { IntroStore(context).clear() },
+                    step("the remembered playback tracks") { clearPlaybackTrackChoices(context) },
                     step("the chosen filters") { c.browseFilters.clear() },
                     step("the channel scan report") { c.channelScan.forgetReport() },
                     step("the files") { files() },

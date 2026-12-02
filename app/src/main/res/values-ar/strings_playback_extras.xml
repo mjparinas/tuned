@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">الحلقة التالية</string>
+    <string name="captions_replay">إعادة العرض مع الترجمة</string>
+    <string name="captions_replay_summary">عند الرجوع للخلف، تظهر الترجمة حتى تصل إلى موضع التشغيل السابق.</string>
+    <string name="player_details_empty">لا توجد تفاصيل محفوظة لهذا العنوان.</string>
+</resources>

@@ -202,7 +202,7 @@ class SettingsScreenshots : Screenshots() {
     fun captions() = shot(
         "settings-captions",
         CaptionSettingsRoute,
-        wait = text(R.string.settings_captions),
+        wait = text(R.string.captions_replay),
         settings = DARK.copy(captions = CaptionStyle(enabled = true)),
     )
 
@@ -212,7 +212,7 @@ class SettingsScreenshots : Screenshots() {
     fun captionsTv() = shot(
         "settings-captions-tv",
         CaptionSettingsRoute,
-        wait = text(R.string.settings_captions),
+        wait = text(R.string.captions_replay),
         settings = DARK.copy(captions = CaptionStyle(enabled = true)),
     )
 

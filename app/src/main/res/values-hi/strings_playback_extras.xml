@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_next_episode">अगला एपिसोड</string>
+    <string name="captions_replay">कैप्शन के साथ फिर से देखें</string>
+    <string name="captions_replay_summary">पीछे जाने पर पिछली जगह तक पहुँचने तक कैप्शन दिखाएँ।</string>
+    <string name="player_details_empty">इस शीर्षक के लिए कोई जानकारी सहेजी नहीं गई है।</string>
+</resources>

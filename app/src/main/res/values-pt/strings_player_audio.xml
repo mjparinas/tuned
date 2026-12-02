@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">Áudio</string>
-    <string name="player_audio_track">Faixa %1$d</string>
-    <string name="player_audio_only_one">Este vídeo tem uma só faixa de áudio</string>
-    <string name="player_audio_not_casting">As faixas de áudio não estão disponíveis durante a transmissão para outro aparelho</string>
 </resources>

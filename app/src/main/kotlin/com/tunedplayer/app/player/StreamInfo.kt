@@ -40,22 +40,6 @@ object StreamInfo {
     ): String = listOfNotNull(if (height > 0) "${height}p" else null, bitrate(bitrate)).joinToString(" · ")
 
     /**
-     * An audio picker label: the stream's own name, else the language, else [untitled], then the codec and speakers
-     * when known ("English · AAC · Stereo"). [untitled] is "Track 1" when the stream tags nothing.
-     */
-    fun audioTrack(
-        streamLabel: String?,
-        language: String?,
-        mimeType: String?,
-        speakersLabel: String?,
-        untitled: String,
-    ): String {
-        val name = streamLabel?.takeIf { it.isNotBlank() } ?: language?.takeIf { it.isNotBlank() } ?: untitled
-        val extras = listOfNotNull(codec(mimeType)?.uppercase(Locale.ROOT), speakersLabel?.takeIf { it.isNotBlank() })
-        return if (extras.isEmpty()) name else (listOf(name) + extras).joinToString(" · ")
-    }
-
-    /**
      * Whether a stream's video renditions, as (height, bitrate), give a real choice: two or more that the picker
      * would label differently. A single TS rendition, or copies of one, is no choice.
      */

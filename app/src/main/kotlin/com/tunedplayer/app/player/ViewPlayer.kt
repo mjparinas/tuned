@@ -33,9 +33,20 @@ class ViewPlayer(
     private val pauseLive: (ExoPlayer) -> Boolean,
     /** Playing a live channel: no playback speed (Melvin, 2026-11-19: "remove that for live tv"). */
     private val live: () -> Boolean = { false },
+    private val localActions: LocalActions? = null,
     /** Channel up (true) or down on live TV; true when it took the flip ([ChannelZap]). */
     private val zap: (next: Boolean) -> Boolean = { false },
 ) : ForwardingPlayer(exo) {
+    interface LocalActions {
+        fun beforeRewind()
+
+        fun endReplay()
+
+        fun selectTracks(parameters: TrackSelectionParameters)
+
+        fun rememberSubtitle(language: String)
+    }
+
     /** The TV, while something is cast to it. */
     private val casting: TvControls? get() = tv()?.takeIf { it.casting }
 
@@ -57,6 +68,7 @@ class ViewPlayer(
 
     /** The TV started, stopped, moved or changed its subtitles, or a cast began or ended: the controls look again. */
     fun tvChanged() {
+        if (casting != null) localActions?.endReplay()
         val events = Player.Events(FlagSet.Builder().apply { TV_EVENTS.forEach(::add) }.build())
         val state = playbackState
         val whenReady = playWhenReady
@@ -183,6 +195,7 @@ class ViewPlayer(
     // Moving the TV.
 
     override fun seekTo(positionMs: Long) {
+        localActions?.endReplay()
         val t = casting
         if (t == null) super.seekTo(positionMs) else t.seekTo(positionMs.coerceAtLeast(0))
     }
@@ -191,6 +204,7 @@ class ViewPlayer(
         mediaItemIndex: Int,
         positionMs: Long,
     ) {
+        localActions?.endReplay()
         val t = casting
         // The seek bar seeks within the video on screen; another index is a change of channel or episode.
         if (t != null && mediaItemIndex == currentMediaItemIndex) {
@@ -202,7 +216,12 @@ class ViewPlayer(
 
     override fun seekBack() {
         val t = casting
-        if (t == null) super.seekBack() else t.seekTo((t.state().positionMs - seekBackIncrement).coerceAtLeast(0))
+        if (t == null) {
+            localActions?.beforeRewind()
+            super.seekBack()
+        } else {
+            t.seekTo((t.state().positionMs - seekBackIncrement).coerceAtLeast(0))
+        }
     }
 
     override fun seekForward() {
@@ -217,6 +236,7 @@ class ViewPlayer(
      * player still holds where it was when the cast began.
      */
     override fun seekToPrevious() {
+        localActions?.endReplay()
         // Live TV with nothing to rewind: the previous channel, as Media3 would, but through the channel card.
         val previousChannel = live() && (!isCurrentMediaItemSeekable || currentPosition <= maxSeekToPreviousPosition)
         if (casting == null && previousChannel && zap(false)) return
@@ -261,11 +281,19 @@ class ViewPlayer(
 
     /** The CC menu while casting: picking the track turns the TV's subtitles on, "None" turns them off. */
     override fun setTrackSelectionParameters(parameters: TrackSelectionParameters) {
-        val t = casting ?: return super.setTrackSelectionParameters(parameters)
+        val t = casting
+        if (t == null) {
+            localActions?.selectTracks(parameters) ?: super.setTrackSelectionParameters(parameters)
+            return
+        }
         val on =
             parameters.overrides.keys.any { it.id == TV_TEXT_ID } &&
                 !parameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
         t.showSubtitles(on)
+    }
+
+    internal fun rememberSubtitle(language: String) {
+        if (casting == null) localActions?.rememberSubtitle(language)
     }
 
     /** One window of the phone's timeline with the TV's length and seekability. */

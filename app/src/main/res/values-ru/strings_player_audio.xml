@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="player_audio">Звук</string>
-    <string name="player_audio_track">Дорожка %1$d</string>
-    <string name="player_audio_only_one">У этого видео одна звуковая дорожка</string>
-    <string name="player_audio_not_casting">Звуковые дорожки недоступны во время трансляции на другое устройство</string>
 </resources>
