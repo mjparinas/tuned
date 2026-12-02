@@ -13,7 +13,9 @@ import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.work.OfflineWorker
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -89,12 +91,15 @@ class Offline(
     }
 
     /** The saved files among [ids], to play instead of streaming. */
-    suspend fun files(ids: List<Long>): Map<Long, File> = db
-        .downloads()
-        .done(ids)
-        .map { it.itemId to File(it.path) }
-        .filter { it.second.exists() }
-        .toMap()
+    suspend fun files(ids: List<Long>): Map<Long, File> = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext emptyMap()
+        ids
+            .chunked(SQL_CHUNK)
+            .flatMap { db.downloads().done(it) }
+            .map { it.itemId to File(it.path) }
+            .filter { it.second.exists() }
+            .toMap()
+    }
 
     /** Space left where downloads are saved, or null when Android won't say. */
     fun freeBytes(): Long? =
@@ -150,5 +155,6 @@ class Offline(
     private companion object {
         const val DIR = "offline"
         const val MAX_EXT = 5
+        const val SQL_CHUNK = 900
     }
 }
