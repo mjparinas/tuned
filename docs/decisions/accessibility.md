@@ -20,4 +20,6 @@ This file is the Android app. The website's WCAG 2.2 AA rules and its automated 
 
 The semantics of shared Settings widgets are checked by `SettingsSemanticsTest` (Compose UI test on Robolectric).
 
-**Known gaps, not fixed yet** (2026-11-18 audit): the grid guide's rows are a fixed 64dp, so a programme's time can be cut off at the largest font sizes; brightness and volume are drag gestures only in the player (the device's own volume keys and brightness still work).
+**Guide rows grow with the font** (2026-12-02). The grid guide's rows were a fixed 64dp, so a programme's time was cut off at the largest font sizes. A row is now at least 64dp and as tall as the title and time at the current font scale, and the time header grows the same way from 36dp. At the default font both stay at those heights, so the grid stays as dense as before. `GuideGridFontScaleTest` draws a programme at twice the font size and checks the time sits inside the row.
+
+**Known gaps, not fixed yet** (2026-11-18 audit): brightness and volume are drag gestures only in the player (the device's own volume keys and brightness still work).

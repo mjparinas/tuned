@@ -66,4 +66,4 @@ Speed first and a quiet UI that gets out of your way: fully native Media3 (not a
 
 ## Accessibility & Inclusion
 
-Android: TalkBack, Switch Access, keyboard/remote, large text, and Android’s “Time to take action”; 48 dp targets; colour states also given in words; player controls stay up while a screen reader is on. Website: WCAG 2.2 AA, checked in CI (`devices/a11y-check.mjs`). Known gap: grid guide row height can clip times at the largest font sizes.
+Android: TalkBack, Switch Access, keyboard/remote, large text, and Android’s “Time to take action”; 48 dp targets; colour states also given in words; player controls stay up while a screen reader is on. Grid guide rows grow with the system font so programme times stay visible at the largest sizes, and stay the usual height at the default font. Website: WCAG 2.2 AA, checked in CI (`devices/a11y-check.mjs`).
