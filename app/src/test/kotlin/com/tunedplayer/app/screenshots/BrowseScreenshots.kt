@@ -223,7 +223,16 @@ class BrowseScreenshots : Screenshots() {
         HomeRoute,
         wait = "Drama",
         settings = DARK.copy(startTab = StartTab.SHOWS),
-        then = { compose.onAllNodes(hasText(text(R.string.continue_edit))).onFirst().performClick() },
+        then = {
+            // A TV's grid opens scrolled past the rows across its top, so Edit is brought back into the tree first.
+            val edit = hasText(text(R.string.continue_edit))
+            val grid =
+                hasScrollAction() and
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+                    hasAnyDescendant(hasText("Drama"))
+            compose.onAllNodes(grid).onFirst().performScrollToNode(edit)
+            compose.onAllNodes(edit).onFirst().performClick()
+        },
     )
 
     /** Movies' sort, open: the order in use ticked (Melvin, 2026-11-20: "sort by newest first or sort by the rating"). */
