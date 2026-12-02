@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import androidx.work.workDataOf
 import com.tunedplayer.app.data.SyncProgress
+import com.tunedplayer.app.diagnostics.AppLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
@@ -53,6 +54,7 @@ class SyncScheduler(
     ) {
         if (hours <= 0) {
             work.cancelUniqueWork(name)
+            AppLog.i(TAG) { "Refresh schedule disabled: name=$name" }
             return
         }
         val request =
@@ -63,6 +65,7 @@ class SyncScheduler(
                 .setInputData(workDataOf(SyncWorker.KEY_MODE to mode))
                 .build()
         work.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
+        AppLog.i(TAG) { "Refresh scheduled: name=$name, mode=$mode, every=${hours}h, work=${request.id}" }
     }
 
     /**
@@ -86,6 +89,10 @@ class SyncScheduler(
                     ),
                 ).build()
         work.enqueueUniqueWork(NOW, if (first) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
+        AppLog.i(TAG) {
+            "Refresh requested: mode=${if (guideOnly) SyncWorker.MODE_GUIDE else SyncWorker.MODE_ALL}, " +
+                "first=$first, policy=${if (first) "REPLACE" else "KEEP"}, work=${request.id}"
+        }
     }
 
     /**
@@ -136,5 +143,6 @@ class SyncScheduler(
         const val PLAYLIST = "refresh-playlist"
         const val GUIDE = "refresh-guide"
         const val NOW = "refresh-now"
+        const val TAG = "Sync"
     }
 }
