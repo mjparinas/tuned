@@ -489,6 +489,13 @@
     <string name="live_filter_watched">Recently watched</string>
     <string name="continue_watching">Continue watching</string>
     <string name="continue_episode">%1$s · S%2$d E%3$d</string>
+    <string name="continue_edit">Edit</string>
+    <string name="continue_remove">Remove from Continue watching</string>
+    <string name="continue_remove_named">Remove %1$s from Continue watching</string>
+    <string name="continue_clear_all">Clear all</string>
+    <string name="continue_clear_title">Clear Continue watching?</string>
+    <string name="continue_clear_body">Tuned forgets where you stopped in each of these. Anything you finished stays marked as watched.</string>
+    <string name="continue_clear">Clear</string>
     <string name="settings_accent">Accent colour</string>
     <string name="accent_violet">Violet</string>
     <string name="accent_blue">Blue</string>

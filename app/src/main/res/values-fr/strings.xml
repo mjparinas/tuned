@@ -468,6 +468,13 @@
     <string name="live_filter_adult_locked">Nécessite le PIN parental</string>
     <string name="continue_watching">Reprendre la lecture</string>
     <string name="continue_episode">%1$s · S%2$d É%3$d</string>
+    <string name="continue_edit">Modifier</string>
+    <string name="continue_remove">Retirer de Reprendre la lecture</string>
+    <string name="continue_remove_named">Retirer %1$s de Reprendre la lecture</string>
+    <string name="continue_clear_all">Tout effacer</string>
+    <string name="continue_clear_title">Vider Reprendre la lecture ?</string>
+    <string name="continue_clear_body">Tuned oublie où vous vous êtes arrêté pour chacun. Ce que vous avez terminé reste marqué comme vu.</string>
+    <string name="continue_clear">Vider</string>
     <string name="settings_accent">Couleur d\'accent</string>
     <string name="accent_violet">Violet</string>
     <string name="accent_blue">Bleu</string>

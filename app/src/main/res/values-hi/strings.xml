@@ -449,6 +449,13 @@
     <string name="live_filter_adult_locked">पैरेंटल PIN चाहिए</string>
     <string name="continue_watching">देखना जारी रखें</string>
     <string name="continue_episode">%1$s · S%2$d E%3$d</string>
+    <string name="continue_edit">संपादित करें</string>
+    <string name="continue_remove">देखना जारी रखें से हटाएँ</string>
+    <string name="continue_remove_named">%1$s को देखना जारी रखें से हटाएँ</string>
+    <string name="continue_clear_all">सब साफ़ करें</string>
+    <string name="continue_clear_title">देखना जारी रखें साफ़ करें?</string>
+    <string name="continue_clear_body">Tuned भूल जाएगा कि आप इनमें से हर एक में कहाँ रुके थे। जो आपने पूरा देखा, वह देखा हुआ ही रहेगा।</string>
+    <string name="continue_clear">साफ़ करें</string>
     <string name="settings_accent">एक्सेंट रंग</string>
     <string name="accent_violet">बैंगनी</string>
     <string name="accent_blue">नीला</string>
