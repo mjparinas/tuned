@@ -23,7 +23,7 @@
     </head>
     <body>
         <script src="/chrome.js" data-part="header"></script>
-        <main class="wide account watch-page">
+        <main class="wide account watch-page is-loading signed-in" aria-busy="true">
             <div class="account-head">
                 <p class="back"><a href="/account">‹ Your Tuned account</a></p>
                 <h1>Watch</h1>
@@ -34,8 +34,36 @@
                 <p id="status" role="status" aria-live="polite"></p>
             </div>
             <nav class="account-nav" id="account-nav" aria-label="Your account" hidden></nav>
+            <div class="account-nav-skeleton" id="account-nav-skeleton" aria-hidden="true">
+                <span class="bone bone-chip"></span>
+                <span class="bone bone-chip mid"></span>
+                <span class="bone bone-chip short"></span>
+                <span class="bone bone-chip"></span>
+                <span class="bone bone-chip mid"></span>
+                <span class="bone bone-chip short"></span>
+            </div>
 
             <div class="account-body">
+                <div class="account-loading" id="account-loading" role="status" aria-live="polite" aria-label="Loading Watch">
+                    <section class="card span" aria-hidden="true">
+                        <div class="skeleton-epg-bar">
+                            <span class="bone field"></span>
+                            <span class="bone search"></span>
+                        </div>
+                        <div class="watch-skeleton-layout">
+                            <span class="bone watch-skeleton-stage"></span>
+                            <div class="skeleton-stack watch-skeleton-list">
+                                <span class="bone bone-row"></span>
+                                <span class="bone bone-row"></span>
+                                <span class="bone bone-row"></span>
+                                <span class="bone bone-row"></span>
+                                <span class="bone bone-row"></span>
+                                <span class="bone bone-row"></span>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
                 <section id="off" class="card" hidden>
                     <h2>Not available yet</h2>
                     <p>The web player isn't switched on yet. Your channels are in the Tuned app, and on Channels and guide.</p>
@@ -70,7 +98,27 @@
                         <p id="source" class="message" role="status" aria-live="polite" data-tone="ok"></p>
                         <p id="lease" class="message" role="status" aria-live="polite" hidden></p>
 
-                        <div class="watch-layout">
+                        <div
+                            class="watch-channels-loading"
+                            id="watch-channels-loading"
+                            role="status"
+                            aria-live="polite"
+                            aria-label="Loading channels"
+                        >
+                            <div class="watch-skeleton-layout">
+                                <span class="bone watch-skeleton-stage"></span>
+                                <div class="skeleton-stack watch-skeleton-list">
+                                    <span class="bone bone-row"></span>
+                                    <span class="bone bone-row"></span>
+                                    <span class="bone bone-row"></span>
+                                    <span class="bone bone-row"></span>
+                                    <span class="bone bone-row"></span>
+                                    <span class="bone bone-row"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="watch-layout" id="watch-layout" hidden>
                             <div class="watch-stage">
                                 <div class="video-wrap" id="video-wrap">
                                     <video id="video" playsinline controls></video>

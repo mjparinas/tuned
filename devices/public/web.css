@@ -764,7 +764,11 @@ body.web {
     transform: translateY(-2px);
     border-color: var(--primary);
 }
-/* A post's top picture, along the top of its card. */
+/*
+ * A post's top picture, along the top of its card. Until it paints, a quiet shimmer fills the reserved aspect
+ * ratio (Melvin, 2026-12-02: loading skeletons on /blog/; the page itself is static HTML, so the wait is the covers).
+ * beacon.js adds .is-loaded when the picture is ready.
+ */
 .post-card .thumb {
     display: block;
     width: calc(100% + 44px);
@@ -774,6 +778,22 @@ body.web {
     object-fit: cover;
     margin: -22px -22px 16px;
     border-radius: 20px 20px 0 0;
+    background-color: var(--card-2);
+    background-image: linear-gradient(90deg, var(--card-2) 0%, color-mix(in srgb, var(--card-2) 55%, var(--card)) 50%, var(--card-2) 100%);
+    background-size: 200% 100%;
+    animation: post-thumb-skeleton 1.4s ease-in-out infinite;
+}
+.post-card .thumb.is-loaded {
+    background-image: none;
+    animation: none;
+}
+@keyframes post-thumb-skeleton {
+    0% {
+        background-position: 100% 0;
+    }
+    100% {
+        background-position: -100% 0;
+    }
 }
 .post-card .kind {
     color: var(--primary);
@@ -1092,6 +1112,10 @@ body.web {
 @media (prefers-reduced-motion: reduce) {
     .post-card a {
         transition: none;
+    }
+    .post-card .thumb {
+        animation: none;
+        background-image: none;
     }
 }
 

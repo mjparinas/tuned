@@ -22,7 +22,7 @@
     </head>
     <body>
         <script src="/chrome.js" data-part="header"></script>
-        <main class="wide account check-page">
+        <main class="wide account check-page is-loading signed-in" aria-busy="true">
             <div class="account-head">
                 <p class="back"><a href="/account">‹ Your Tuned account</a></p>
                 <h1>Does your provider work in a browser?</h1>
@@ -36,8 +36,29 @@
                 </p>
             </div>
             <nav class="account-nav" id="account-nav" aria-label="Your account" hidden></nav>
+            <div class="account-nav-skeleton" id="account-nav-skeleton" aria-hidden="true">
+                <span class="bone bone-chip"></span>
+                <span class="bone bone-chip mid"></span>
+                <span class="bone bone-chip short"></span>
+                <span class="bone bone-chip"></span>
+                <span class="bone bone-chip mid"></span>
+                <span class="bone bone-chip short"></span>
+            </div>
 
             <div class="account-body">
+                <div class="account-loading" id="account-loading" role="status" aria-live="polite" aria-label="Loading provider check">
+                    <section class="card" aria-hidden="true">
+                        <span class="bone bone-title"></span>
+                        <div class="skeleton-stack">
+                            <span class="bone bone-row"></span>
+                            <span class="bone bone-row"></span>
+                            <span class="bone bone-row"></span>
+                            <span class="bone bone-bar"></span>
+                            <span class="bone bone-line mid"></span>
+                        </div>
+                    </section>
+                </div>
+
                 <section id="off" class="card" hidden>
                     <h2>Not available yet</h2>
                     <p>The provider check and the web player aren't open yet.</p>

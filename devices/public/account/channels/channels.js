@@ -8,7 +8,7 @@
 // page never plays or fetches a stream. Links are never shown on the page (they carry the login); they're only
 // handed to the player or copied.
 
-import { drawNav } from "/account/nav.js";
+import { drawNav, finishLoading } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 import { access, httpsVariant, isMixed, parseServer } from "/check/verdict.mjs";
 import {
@@ -818,6 +818,14 @@ function drawGroups() {
 
 // ---------- loading a playlist ----------
 
+function setGuideLoading(on) {
+    $("guide-loading").hidden = !on;
+    if (on) {
+        $("grid-box").hidden = true;
+        $("list").hidden = true;
+    }
+}
+
 function reset() {
     state.abort?.abort();
     state.abort = new AbortController();
@@ -832,6 +840,7 @@ function reset() {
     tell("pick-message", "");
     tell("source", "", "ok");
     tell("count", "", "ok");
+    setGuideLoading(true);
 }
 
 /** Shows the channels: the filters this playlist had last time, and the guide at now. */
@@ -844,6 +853,7 @@ function show(channels, guide) {
     $("search").value = "";
     tell("status", "");
     $("channels").classList.remove("empty");
+    setGuideLoading(false);
     drawGroups();
     drawFilters();
     draw();
@@ -859,6 +869,7 @@ async function open(p) {
     history.replaceState(null, "", url);
     drawWhole();
     if (p.kind === "stalker") {
+        setGuideLoading(false);
         tell("status", "A MAC portal only works in the Tuned app: a web page or VLC can't sign in to it as a set-top box does.", "error");
         return;
     }
@@ -937,6 +948,7 @@ async function appCopy(playlistId) {
 
 /** The card that says this playlist has no channels in the account yet, why, and what to do. */
 function showNoCopy(missing, extra) {
+    setGuideLoading(false);
     $("blocked-title").textContent = missing.title;
     $("blocked-why").textContent = missing.why;
     $("blocked-fix").textContent = missing.fix;
@@ -1045,18 +1057,24 @@ setInterval(() => {
 
 async function start() {
     const library = await getJson("/api/account/library");
+    const main = document.querySelector("main");
     if (library.status === "signed out" || library.http === 401) {
+        main.classList.remove("signed-in");
         $("signed-out").hidden = false;
+        finishLoading();
         return;
     }
     if (library.status !== "ok") {
+        main.classList.remove("signed-in");
         tell("status", "Something went wrong on our side. Try again in a moment.");
+        finishLoading();
         return;
     }
-    document.querySelector("main").classList.add("signed-in");
+    main.classList.add("signed-in");
     $("account-nav").hidden = false;
     drawNav($("account-nav"), "channels");
     $("signed-in").hidden = false;
+    finishLoading();
     edits.takeLibrary(library);
     enhanceSelect($("profile"));
     state.playlists = library.playlists ?? [];

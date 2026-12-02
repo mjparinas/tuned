@@ -1,7 +1,7 @@
 // The provider check (docs/decisions/web.md): Phase 0 of the web player. Everything runs in this browser; the
 // address and login stay in memory and are never sent to Tuned. One stream at a time, closed before the next opens.
 // Signed in, it keeps the account side menu (Melvin, 2026-11-23).
-import { drawNav } from "/account/nav.js";
+import { drawNav, finishLoading } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 import {
     access,
@@ -140,12 +140,15 @@ async function loadSaved() {
     } catch {
         answer = null;
     }
+    const main = document.querySelector("main");
     if (answer?.status === "signed out") $("sign-in-line").hidden = false;
     // Melvin, 2026-11-23: signed in, keep the account left side navigation on /check.
     if (answer?.status === "ok") {
-        document.querySelector("main").classList.add("signed-in");
+        main.classList.add("signed-in");
         drawNav($("account-nav"), "check");
         $("account-nav").hidden = false;
+    } else {
+        main.classList.remove("signed-in");
     }
     const playlists = answer?.status === "ok" ? answer.playlists : [];
     if (!playlists.length) return false;
@@ -831,13 +834,17 @@ function tabs() {
 }
 
 async function start() {
+    const main = document.querySelector("main");
     if (!(await enabled())) {
+        main.classList.remove("signed-in");
         $("off").hidden = false;
+        finishLoading();
         return;
     }
     tabs();
     const autoCheck = await loadSaved();
     $("form-card").hidden = !$("saved-card").hidden;
+    finishLoading();
     $("type-instead").addEventListener("click", () => {
         const open = $("form-card").hidden;
         $("form-card").hidden = !open;
@@ -891,4 +898,7 @@ async function start() {
 
 enhanceSelect($("live"));
 enhanceSelect($("film"));
-start();
+start().catch(() => {
+    document.querySelector("main")?.classList.remove("signed-in");
+    finishLoading();
+});
