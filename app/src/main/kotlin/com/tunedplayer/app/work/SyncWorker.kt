@@ -51,11 +51,18 @@ class SyncWorker(
 
     private suspend fun refresh(): Result {
         val container = applicationContext.container
+        val startedAt = SystemClock.elapsedRealtime()
         // A refresh the person asked for opens this at once ([QuietStart.openNow]); a scheduled one waits for the first screen.
         container.quietStart.await()
         val first = inputData.getBoolean(KEY_FIRST, false)
+        val guideOnly = inputData.getString(KEY_MODE) == MODE_GUIDE
+        AppLog.i(TAG) {
+            "Refresh worker started: work=$id, mode=${if (guideOnly) MODE_GUIDE else MODE_ALL}, " +
+                "first=$first, attempt=${runAttemptCount + 1}"
+        }
         if (container.credentials.load() == null) {
             // Restore may have scheduled this a beat before the login was committed; try again once.
+            AppLog.i(TAG) { "Refresh worker skipped without credentials: work=$id" }
             return if (first && container.cloudSync.signedIn.value) Result.retry() else Result.success()
         }
         // A 400 MB playlist on a slow server can take many minutes. Running as a foreground service keeps the
@@ -69,7 +76,6 @@ class SyncWorker(
             } catch (_: IllegalStateException) {
                 false
             }
-        val guideOnly = inputData.getString(KEY_MODE) == MODE_GUIDE
         return try {
             // First download after restore or sign-in: prefer the account's playlist backup (live channels + a day of
             // guide) so Home isn't empty while the provider URL loads; films, shows and the full guide still come from
@@ -98,18 +104,37 @@ class SyncWorker(
             attempt(TAG, "Couldn't save the channel list to the account") { container.sharedChannels.run() }
             // A copy left running for days still hears about a new release.
             UpdateNotice.checkInBackground(applicationContext)
-            Result.success()
+            Result.success().also {
+                AppLog.i(TAG) {
+                    "Refresh worker completed: work=$id, mode=${if (guideOnly) MODE_GUIDE else MODE_ALL}, " +
+                        "result=success, elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
+                }
+            }
         } catch (e: StallWatchdog.Stalled) {
             AppLog.w(TAG, "The first download stopped moving; ending it so Retry shows", e)
             fromAccount() ?: run {
                 container.settings.update { it.copy(lastSyncError = applicationContext.getString(R.string.sync_stalled)) }
+                AppLog.i(TAG) { "Refresh worker completed: work=$id, result=failure, reason=stalled" }
                 Result.failure()
             }
         } catch (e: IOException) {
             AppLog.w(TAG, "Refresh failed (attempt ${runAttemptCount + 1})", e)
             // The download already retried with backoff; the first sign-in reports at once instead of waiting for more.
-            fromAccount()
-                ?: if (!inputData.getBoolean(KEY_FIRST, false) && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+            val fallback = fromAccount()
+            if (fallback != null) {
+                AppLog.i(TAG) {
+                    "Refresh worker completed: work=$id, result=$fallback, reason=account-fallback, " +
+                        "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
+                }
+                fallback
+            } else {
+                val result = if (!first && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+                AppLog.i(TAG) {
+                    "Refresh worker completed: work=$id, result=$result, reason=io, " +
+                        "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
+                }
+                result
+            }
         }
     }
 
