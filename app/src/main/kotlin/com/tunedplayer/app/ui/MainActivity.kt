@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
             } else {
                 { nav.navigate(DownloadsRoute) { launchSingleTop = true } }
             }
-        WithOfflineBanner(offline = !online, onOpenDownloads = toDownloads) {
+        WithOfflineBanner(offline = !online && !container.connectivity.onlineNow(), onOpenDownloads = toDownloads) {
             Routes(nav, current, signedIn, play, tune)
         }
     }

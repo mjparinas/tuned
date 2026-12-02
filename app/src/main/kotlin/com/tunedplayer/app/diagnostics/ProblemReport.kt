@@ -84,7 +84,12 @@ object ProblemReport {
                 .url("$site/api/report")
                 .post(body.toRequestBody(JSON))
                 .build()
-        http.newCall(request).execute().use { it.isSuccessful }
+        http.newCall(request).execute().use {
+            if (!it.isSuccessful) {
+                AppLog.w(TAG, "Tuned rejected the report with HTTP ${it.code}")
+            }
+            it.isSuccessful
+        }
     }.getOrDefault(false)
 
     @Serializable
