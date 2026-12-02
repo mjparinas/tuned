@@ -226,11 +226,13 @@ class BrowseScreenshots : Screenshots() {
         then = {
             // A TV's grid opens scrolled past the rows across its top, so Edit is brought back into the tree first.
             val edit = hasText(text(R.string.continue_edit))
-            val grid =
-                hasScrollAction() and
-                    SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
-                    hasAnyDescendant(hasText("Drama"))
-            compose.onAllNodes(grid).onFirst().performScrollToNode(edit)
+            // Tried on each up-and-down scroller (the rail is one too) until the grid brings Edit back.
+            val scrollers = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            val count = compose.onAllNodes(scrollers).fetchSemanticsNodes().size
+            for (i in 0 until count) {
+                if (compose.onAllNodes(edit).fetchSemanticsNodes().isNotEmpty()) break
+                runCatching { compose.onAllNodes(scrollers)[i].performScrollToNode(edit) }
+            }
             compose.onAllNodes(edit).onFirst().performClick()
         },
     )
