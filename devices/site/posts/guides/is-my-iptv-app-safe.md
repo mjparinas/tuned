@@ -3,6 +3,7 @@ title: "Is that IPTV app safe? Copycat apps, installing outside the store, and p
 seoTitle: "Is my IPTV app safe? How to spot fake player apps and keep your IPTV login private"
 description: Copycat IPTV players, "premium unlocked" downloads and pages that ask for your login. How to tell a real player from a risky one, install apps safely, and keep your account private.
 date: 2026-11-27
+updated: 2026-12-02
 kind: guide
 ---
 
@@ -21,15 +22,15 @@ It sits beside [is IPTV legal?](/blog/guides/is-iptv-legal/), which is about pro
 
 ## Get the app from its maker
 
-The safest copy of any app is the one its maker publishes, from the maker's own site or listing. For Tuned:
+The safest copy of any app is the one its maker publishes, from the maker's own store listing. For Tuned:
 
-- **Download it from [tunedplayer.com/download](/download).** On a TV, type that address into the free Downloader app; see [how to set up IPTV on your TV](/blog/guides/set-up-iptv-on-tv/).
-- When Tuned arrives in an app store, tunedplayer.com will link to it. Check the link there rather than searching a store, where look-alikes can sit beside the real one.
+- **Install it from [Google Play](https://play.google.com/store/apps/details?id=com.tunedplayer.app).** Follow the link from tunedplayer.com rather than searching a store, where look-alikes can sit beside the real one.
+- **Samsung TV, Fire TV and iOS apps are coming soon.** When each store listing is ready, tunedplayer.com will link straight to it.
 - **We don't publish "modded" or "unlocked" versions.** There's no reason to look for one: the app is free, with no ads.
 
 ### Why updates protect you
 
-Android checks that every update to an app is signed with the same key as the copy you installed. A changed copy can't quietly replace the real one, and the real one can't be replaced by a fake. Tuned installed from our site offers each new version itself and shows the download's real progress; you never need to go looking for an update elsewhere. If an update ever says "App not installed" over an existing copy, that copy came from somewhere else: uninstall it and install from the maker.
+Android checks that every update to an app is signed with the same key as the copy you installed. A changed copy can't quietly replace the real one, and the real one can't be replaced by a fake. Google Play delivers signed updates automatically; if an update ever says "App not installed" over an existing copy, that copy came from somewhere else — uninstall it and install from Google Play.
 
 <figure><img src="/blog/img/guides/update-install-steps.webp" alt="Tuned installing an update in three steps: downloading with its size, checking the download, then Android's installer, with clear messages when something fails" width="270" height="586" loading="lazy"><figcaption>An update downloads, is checked, then goes to Android's own installer.</figcaption></figure>
 

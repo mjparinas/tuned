@@ -250,7 +250,7 @@
   "redirects": [
     {
       "source": "/download",
-      "destination": "https://github.com/mjparinas/tuned/releases/latest/download/tuned.apk",
+      "destination": "https://play.google.com/store/apps/details?id=com.tunedplayer.app",
       "permanent": false
     }
   ]
