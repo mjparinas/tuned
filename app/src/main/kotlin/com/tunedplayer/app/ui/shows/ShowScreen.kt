@@ -289,6 +289,7 @@ private fun PhoneShowDetails(
     start: StartFocus,
     modifier: Modifier = Modifier,
 ) {
+    val poster = metadata?.poster ?: episodes.firstOrNull()?.logo
     Column(modifier.fillMaxSize()) {
         if (seasons.size > 1) {
             PrimaryScrollableTabRow(selectedTabIndex = selected.coerceIn(0, seasons.size - 1), edgePadding = 12.dp) {
@@ -306,15 +307,13 @@ private fun PhoneShowDetails(
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
             item(key = "details") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    metadata?.backdrop?.let { image ->
-                        AsyncImage(
-                            model = image,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
+                    AsyncImage(
+                        model = metadata?.backdrop ?: poster ?: R.drawable.placeholder_backdrop,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)),
+                    )
+                    Spacer(Modifier.height(12.dp))
                     MetaLine(metadata)
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -386,7 +385,7 @@ private fun TvShowPage(
                     DetailsBackdrop(metadata?.backdrop ?: metadata?.poster ?: poster, onBack)
                     Row(Modifier.padding(horizontal = 20.dp).offset(y = (-72).dp)) {
                         AsyncImage(
-                            model = poster,
+                            model = poster ?: R.drawable.placeholder_poster,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier =
@@ -655,9 +654,12 @@ private fun EpisodeStill(
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Filled.PlayArrow, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (still != null) {
-            AsyncImage(model = still, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
+        AsyncImage(
+            model = still ?: R.drawable.placeholder_episode,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
         if (started != null && started.durationMs > 0) {
             LinearProgressIndicator(
                 progress = { (started.positionMs.toFloat() / started.durationMs).coerceIn(0f, 1f) },

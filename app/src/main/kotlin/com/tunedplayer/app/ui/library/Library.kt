@@ -183,7 +183,12 @@ private fun FavouriteCardView(
         ) {
             // A show's cover, TMDB's poster first, rather than an episode's still.
             val image = if (row.showKey != null) rememberShowArt(row.title, row.image).image else row.image
-            AsyncImage(model = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            AsyncImage(
+                model = image ?: R.drawable.placeholder_poster,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
         Text(
             row.title,
