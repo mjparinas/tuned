@@ -12,6 +12,16 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConnectivityTest {
     @Test
+    fun `an unvalidated non captive network is usable`() {
+        assertEquals(true, hasUsableNetwork(hasInternet = true, captivePortal = false))
+    }
+
+    @Test
+    fun `a captive portal is not usable`() {
+        assertEquals(false, hasUsableNetwork(hasInternet = true, captivePortal = true))
+    }
+
+    @Test
     fun `a moment between two networks is not reported as offline`() = runTest {
         val seen =
             flow {

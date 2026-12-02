@@ -175,7 +175,7 @@ fun Poster(
             Box(tile.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 if (backdrop) PosterBackdrop(image, Modifier.matchParentSize())
                 AsyncImage(
-                    model = image,
+                    model = image ?: R.drawable.placeholder_poster,
                     contentDescription = null,
                     contentScale = if (show) ShowScale else FilmScale,
                     onSuccess = { loaded ->

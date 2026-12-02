@@ -36,19 +36,18 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.ServerFlags
-import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.ui.theme.playerAccent
-import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -88,6 +87,7 @@ class PlayerActivity : FragmentActivity() {
     /** Headers the playlist asks for, by stream host; read by the player's network requests on their own threads. */
     private val streamHeaders = ConcurrentHashMap<String, Map<String, String>>()
     private var progressJob: Job? = null
+    private var siblingsJob: Job? = null
     private var liveRetries = 0
     private var gestures: PlayerGestures? = null
     private val skipIntro by lazy {
@@ -199,6 +199,7 @@ class PlayerActivity : FragmentActivity() {
                             exo.seekTo(index, C.TIME_UNSET)
                         } else if (exo != null) {
                             // Another group: its channels become next and previous. The same player, so one stream.
+                            siblingsJob?.cancel()
                             queue = playerSiblings(container.db, settings, item)
                             val at = queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
                             exo.setMediaItems(queue.map { it.toMediaItem(null, streamHeaders) }, at, C.TIME_UNSET)
@@ -275,49 +276,26 @@ class PlayerActivity : FragmentActivity() {
         hideSystemBars(window)
         // Nothing to show if the channel can't be read: log it and close rather than sit on a black screen.
         lifecycleScope.launchSafely("Player", onError = { finish() }) {
-            settings = container.settings.settings.first()
+            val launch = resolvePlayLaunch(container, intent)
+            settings = launch.settings
             if (settings.landscapePlayback) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             tools.applyFit(settings.videoFit)
             tintScrubber(playerView, playerAccent(this@PlayerActivity, settings.accent, settings.dynamicColour).also(castScreen::tint))
             if (settings.playerGestures) setUpGestures()
             if (settings.autoReconnect) reconnect.start()
-            val query = intent.getStringExtra(EXTRA_TUNE)
-            if (query != null) {
-                startTune(query)
+            if (launch.tune != null) {
+                startTune(launch.tune)
                 return@launchSafely
             }
-            val id = intent.getLongExtra(EXTRA_ID, 0)
-            val channel = container.db.items().get(id)
-            val catchUpStart = intent.getLongExtra(EXTRA_FROM, 0)
-            val recording = intent.getLongExtra(EXTRA_RECORDING, 0)
-            val item =
-                when {
-                    recording != 0L -> {
-                        container.recordings.get(recording)?.let(container.recordings::item)
-                    }
-
-                    channel != null && catchUpStart > 0 -> {
-                        val title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
-                        CatchUpLinks.item(container, channel, title, catchUpStart, intent.getLongExtra(EXTRA_UNTIL, 0))
-                    }
-
-                    else -> {
-                        channel
-                    }
-                }
-            if (item == null) {
-                finish()
-                return@launchSafely
-            }
-            // The tile, the widget, TV home cards and other apps' play intents skip the lists' filters.
-            if (channel != null && recording == 0L && !settings.mayPlay(channel)) {
+            val item = launch.item ?: return@launchSafely finish()
+            if (!launch.allowed) {
                 Toast.makeText(this@PlayerActivity, R.string.player_not_allowed, Toast.LENGTH_LONG).show()
                 finish()
                 return@launchSafely
             }
-            // A recording plays on its own; next and previous would leave it for live channels.
-            queue = if (item.id == CatchUpLinks.ID) listOf(item) else playerSiblings(container.db, settings, item)
-            start(item)
+            // Start preparing this item immediately; sibling episodes/channels splice in behind it.
+            queue = listOf(item)
+            start(item, deferSiblings = launch.hasSiblings)
         }
     }
 
@@ -511,10 +489,19 @@ class PlayerActivity : FragmentActivity() {
         tuner.begin()
     }
 
-    private suspend fun start(item: ItemEntity) {
+    private suspend fun start(
+        item: ItemEntity,
+        deferSiblings: Boolean = false,
+    ) {
         val kind = ContentKind.fromCode(item.kind)
         val live = kind == ContentKind.LIVE
-        val exo = buildPlayer(live)
+        val (exo, local, resumeAt) =
+            coroutineScope {
+                val localDeferred = async { container.offline.files(queue.map { it.id }) }
+                val resumeDeferred = async { if (!live && settings.resumePlayback) progress.resumePosition(item.id) else C.TIME_UNSET }
+                val built = buildPlayer(live)
+                Triple(built, localDeferred.await(), resumeDeferred.await())
+            }
         player = exo
         scrobblers.attach(exo)
         val shown = ViewPlayer(exo, { cast?.tv }, { statusView.visibility = View.GONE }, ::pauseLive, ::live) { zap.flip(exo, it) }
@@ -530,7 +517,6 @@ class PlayerActivity : FragmentActivity() {
         CaptionStyles.apply(requireNotNull(playerView.subtitleView), settings.captions)
 
         // Saved films and episodes play from the device.
-        val local = container.offline.files(queue.map { it.id })
         savedFiles = local
         // Offline with a saved episode: next and previous keep to the saved ones, which are all that can play.
         if (item.id in local && !container.connectivity.onlineNow()) {
@@ -540,7 +526,6 @@ class PlayerActivity : FragmentActivity() {
         }
         val mediaItems = subtitleSearch.withSaved(exo, queue, item.id, queue.map { it.toMediaItem(local[it.id], streamHeaders) })
         val index = queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-        val resumeAt = if (!live && settings.resumePlayback) progress.resumePosition(item.id) else C.TIME_UNSET
         exo.setMediaItems(mediaItems, index, resumeAt)
         exo.pauseAtEndOfMediaItems = kind == ContentKind.SERIES && !settings.autoPlayNext
         val castNow = cast?.takeIf { it.casting }
@@ -562,6 +547,12 @@ class PlayerActivity : FragmentActivity() {
         if (live) dial.onChannel(queue[index].id)
         if (!live) progressJob = lifecycleScope.launchSafely("Player") { progress.saveProgressEvery(exo) }
         if (live && autoTune == null && item.id != CatchUpLinks.ID) backups.attach(exo)
+        val target =
+            DeferredQueueTarget(exo, playerView, local, streamHeaders, { player === exo }) { q, files ->
+                queue = q
+                savedFiles = files
+            }
+        siblingsJob = launchDeferredQueue(deferSiblings, lifecycleScope, container, settings, item, target)
     }
 
     /** A saved download or a recording, which play from the device and open no connection. */
@@ -582,6 +573,7 @@ class PlayerActivity : FragmentActivity() {
                 headers = { uri -> uri.host?.let(streamHeaders::get).orEmpty() },
                 network = { network -> if (live) timeshift.factory(network) else network },
                 portal = container::resolveStream,
+                cacheRedirects = !live,
             )
         // Decoder fallback, and the sound delay from Settings › Player (lip sync); see [TunedRenderersFactory].
         val renderers = TunedRenderersFactory(this) { settings.audioDelayMs }
@@ -599,6 +591,7 @@ class PlayerActivity : FragmentActivity() {
             .setWakeMode(if (settings.backgroundPlay) C.WAKE_MODE_NETWORK else C.WAKE_MODE_NONE)
             .build()
             .apply {
+                setSeekParameters(PlayerSetup.seekParameters(live))
                 addListener(listener(live))
                 addListener(background.listener)
                 addListener(skipIntro.listener)
@@ -821,19 +814,8 @@ class PlayerActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Outlives the activity, so the last position is saved even as it closes.
-        player?.let { exo ->
-            val id = exo.currentMediaItem?.mediaId?.toLongOrNull()
-            val position = exo.currentPosition
-            val duration = exo.duration
-            if (id != null && id != CatchUpLinks.ID && duration > 0 && !live()) {
-                container.appScope.launch {
-                    container.db.library().saveProgress(HistoryEntity(id, position, duration, System.currentTimeMillis()))
-                    TvHome.schedule(applicationContext) // the TV home screen's Continue watching row
-                    Widgets.refresh(applicationContext) // and the Continue watching widget
-                }
-            }
-        }
+        // Outlives the activity, so the last position is saved and synced even as it closes.
+        player?.let { if (!live()) progress.saveOnStop(it, applicationContext) }
         // Leaving the app, or closing the picture-in-picture window, stops the activity: playback ends there, unless
         // it carries on in the background. (In picture-in-picture the activity is only paused, so it keeps playing.)
         if (!isChangingConfigurations && !background.keepPlaying(isInPictureInPictureMode)) {
@@ -844,6 +826,7 @@ class PlayerActivity : FragmentActivity() {
 
     override fun onDestroy() {
         progressJob?.cancel()
+        siblingsJob?.cancel()
         scrobblers.release()
         autoTune?.release()
         backups.release()
@@ -878,8 +861,8 @@ class PlayerActivity : FragmentActivity() {
         private const val STATUS_RAISE_DP = 72
         internal const val EXTRA_TUNE = "tune"
         internal const val EXTRA_FROM = "catchup_from"
-        private const val EXTRA_UNTIL = "catchup_until"
-        private const val EXTRA_TITLE = "catchup_title"
+        internal const val EXTRA_UNTIL = "catchup_until"
+        internal const val EXTRA_TITLE = "catchup_title"
         internal const val EXTRA_RECORDING = "recording"
         private const val MAX_RETRIES = 5
         private const val DOWNLOAD_STOP_MS = 2_000L

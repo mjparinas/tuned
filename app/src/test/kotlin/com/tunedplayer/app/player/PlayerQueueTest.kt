@@ -46,6 +46,41 @@ class PlayerQueueTest {
         assertEquals(listOf(1L, 2L, 3L), playerSiblings(db, AppSettings(), channels[1]).map { it.id })
     }
 
+    @Test
+    fun `deferred queue splits sibling episodes around the active one`() = runTest {
+        val eps = listOf(episode(10, 1, 1), episode(11, 1, 2), episode(12, 1, 3), episode(13, 2, 1))
+        db.items().insertAll(eps)
+        val sources = DeferredQueueSources(db, { emptyMap() }, { emptyMap() }) { true }
+
+        val deferred = loadDeferredQueue(sources, AppSettings(), eps[2], emptyMap(), mutableMapOf())
+
+        assertEquals(listOf(10L, 11L, 12L, 13L), deferred?.queue?.map { it.id })
+        assertEquals(listOf("10", "11"), deferred?.beforeMedia?.map { it.mediaId })
+        assertEquals(listOf("13"), deferred?.afterMedia?.map { it.mediaId })
+    }
+
+    private fun episode(
+        id: Long,
+        season: Int,
+        ep: Int,
+    ) = ItemEntity(
+        id = id,
+        kind = 2,
+        name = "Show S0${season}E0$ep",
+        searchName = Search.normalize("Show S0${season}E0$ep"),
+        groupName = "Shows",
+        region = null,
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/ep/$id.mkv",
+        tvgId = null,
+        showKey = "show",
+        showName = "Show",
+        season = season,
+        episode = ep,
+        sortOrder = id.toInt(),
+    )
+
     private fun channel(
         id: Long,
         name: String,

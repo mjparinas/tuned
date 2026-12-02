@@ -29,7 +29,17 @@ import {
     type AccountProfiles,
     type Profile,
 } from "@tuned/shared/profiles";
-import { NO_LISTS, listOnTv, listsFromBackup, withEdit, type AccountLists } from "@tuned/shared/lists";
+import {
+    NO_HISTORY,
+    NO_LISTS,
+    historyFromBackup,
+    listOnTv,
+    listsFromBackup,
+    withEdit,
+    type AccountHistory,
+    type AccountLists,
+    type HistoryEntry,
+} from "@tuned/shared/lists";
 import { gunzipSync } from "fflate";
 import { clearEverything, clearGuide, dropGeneration, kv, putItems, putProgrammes, readGuide, readKind } from "./db.ts";
 import { log, safely } from "./log.ts";
@@ -81,6 +91,8 @@ export const profileId = store<string | null>(null);
 export const profilePicked = store(false);
 /** The account's own lists for each profile, and its renamed channels and logos (lists.md); none when signed out. */
 export const accountLists = store<AccountLists>(NO_LISTS);
+/** Each profile's watch history from the account backup, for resume times across devices. */
+export const accountHistory = store<AccountHistory>(NO_HISTORY);
 /** Bumped whenever the lists on the device change, so screens read them again. */
 export const libraryVersion = store(0);
 export const guideVersion = store(0);
@@ -105,6 +117,7 @@ const KEYS = {
     profiles: "profiles",
     profile: "profile.current",
     lists: "lists.account",
+    history: "history.account",
     /** Each playlist's favourites, and with profiles each profile's own. */
     favourites: (id: string, profile?: string | null) => (profile ? `favourites.${id}.${profile}` : `favourites.${id}`),
 };
@@ -133,6 +146,8 @@ export async function start(): Promise<void> {
             if (kept && Array.isArray(kept.profiles)) profiles.set(kept);
             const lists = JSON.parse((await unseal(await kv.get(KEYS.lists))) ?? "null") as AccountLists | null;
             if (lists && lists.lists && lists.edits) accountLists.set(lists);
+            const history = JSON.parse((await unseal(await kv.get(KEYS.history))) ?? "null") as AccountHistory | null;
+            if (history && typeof history === "object") accountHistory.set(history);
             const who = await kv.get(KEYS.profile);
             profileId.set(profiles.get().profiles.some((x) => x.id === who) ? who : null);
             profilePicked.set(profiles.get().profiles.length < 2);
@@ -223,6 +238,7 @@ export async function signOutEverything(): Promise<void> {
     account.set(SIGNED_OUT);
     profiles.set(NO_PROFILES);
     accountLists.set(NO_LISTS);
+    accountHistory.set(NO_HISTORY);
     profileId.set(null);
     profilePicked.set(true);
     favourites.set(new Set());
@@ -459,14 +475,24 @@ export async function keepFavourite(itemId: string, on: boolean): Promise<void> 
  * Takes the profiles, lists and channel edits from the account's backup, as read or as the TV just saved it, and
  * keeps them for when the TV is offline. Edits that changed redraw the lists.
  */
+/** The active profile's synced watch progress for `androidId`, if any. */
+export function accountHistoryEntry(androidId: string): HistoryEntry | null {
+    const p = accountProfile();
+    if (!p || !androidId) return null;
+    return accountHistory.get()[p.id]?.find((h) => h.itemId === androidId) ?? null;
+}
+
 export async function takeBackup(text: string): Promise<void> {
     const read = profilesFromBackup(text);
     const lists = listsFromBackup(text);
+    const history = historyFromBackup(text);
     const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(accountLists.get().edits);
     profiles.set(read);
     accountLists.set(lists);
+    accountHistory.set(history);
     await kv.set(KEYS.profiles, await seal(JSON.stringify(read)));
     await kv.set(KEYS.lists, await seal(JSON.stringify(lists)));
+    await kv.set(KEYS.history, await seal(JSON.stringify(history)));
     if (editsChanged) {
         cache.clear();
         playlistNames.clear();
@@ -494,8 +520,10 @@ account.subscribe((state) => {
 async function forgetProfiles(): Promise<void> {
     profiles.set(NO_PROFILES);
     accountLists.set(NO_LISTS);
+    accountHistory.set(NO_HISTORY);
     await kv.remove(KEYS.profiles);
     await kv.remove(KEYS.lists);
+    await kv.remove(KEYS.history);
     cache.clear();
     playlistNames.clear();
     await useProfile(null);

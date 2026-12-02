@@ -6,10 +6,10 @@ import org.junit.Test
 
 class WidgetSizingTest {
     @Test
-    fun continueHeightStopsAtTwoCells() {
+    fun continueHeightStopsAtThreeCells() {
         assertEquals(130.dp, continueHeight(130.dp))
-        assertEquals(180.dp, continueHeight(180.dp))
-        assertEquals(180.dp, continueHeight(406.dp))
+        assertEquals(288.dp, continueHeight(288.dp))
+        assertEquals(288.dp, continueHeight(406.dp))
     }
 
     @Test

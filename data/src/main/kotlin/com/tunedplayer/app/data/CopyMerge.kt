@@ -37,7 +37,7 @@ object CopyMerge {
                 pick(empty(base[key]), empty(local[key]), empty(remote[key]), remoteWins) { b, l, r ->
                     when (key) {
                         "playlists" -> keyed(b, l, r, remoteWins, ::playlistKey)
-                        "profiles" -> keyed(b, l, r, remoteWins) { it.field("id") }
+                        "profiles" -> keyed(b, l, r, remoteWins, ::idKey) { bi, li, ri -> mergeProfile(bi, li, ri, remoteWins) }
                         "settings", "intros" -> fields(b as? JsonObject, l as? JsonObject, r as? JsonObject, remoteWins)
                         else -> if (remoteWins) r else l
                     }
@@ -58,9 +58,89 @@ object CopyMerge {
     /** A saved playlist's identity, as `Credentials.samePlaylist` has it: the server, the username and the link. */
     private fun playlistKey(e: JsonElement) = listOf("server", "username", "playlistUrl").joinToString("\n") { e.field(it) }
 
+    private fun idKey(e: JsonElement) = e.field("id")
+
+    private fun itemIdKey(e: JsonElement) = e.field("itemId")
+
+    private fun watchLaterKey(e: JsonElement) = e.field("key")
+
     private fun JsonElement.field(name: String): String = ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.let {
         if (it is JsonNull) "" else it.jsonPrimitive.content
     } ?: ""
+
+    private fun JsonElement.longField(name: String): Long? = field(name).toLongOrNull()
+
+    /** Joins one profile field by field so watch progress, favourites, lists and seen episodes from both devices stay. */
+    private fun mergeProfile(
+        b: JsonElement?,
+        l: JsonElement,
+        r: JsonElement,
+        remoteWins: Boolean,
+    ): JsonElement {
+        if (l !is JsonObject || r !is JsonObject) return if (remoteWins) r else l
+        val base = b as? JsonObject
+        val keys = (l.keys + r.keys + base.orEmpty().keys).distinct()
+        val out = LinkedHashMap<String, JsonElement>()
+        for (key in keys) {
+            val joined =
+                pick(empty(base?.get(key)), empty(l[key]), empty(r[key]), remoteWins) { bf, lf, rf ->
+                    mergeProfileField(key, bf, lf, rf, remoteWins)
+                }
+            if (joined != null) out[key] = joined
+        }
+        return JsonObject(out)
+    }
+
+    private fun mergeProfileField(
+        key: String,
+        b: JsonElement?,
+        l: JsonElement,
+        r: JsonElement,
+        remoteWins: Boolean,
+    ): JsonElement? = when (key) {
+        "history" -> keyedArrays(b, l, r, remoteWins, ::itemIdKey) { _, li, ri -> newerHistory(li, ri, remoteWins) }
+        "favourites", "seen" -> keyedArrays(b, l, r, remoteWins, ::itemIdKey)
+        "watchLater" -> keyedArrays(b, l, r, remoteWins, ::watchLaterKey)
+        "lists" -> keyedArrays(b, l, r, remoteWins, ::idKey) { bi, li, ri -> mergeList(bi, li, ri, remoteWins) }
+        else -> if (remoteWins) r else l
+    }
+
+    private fun mergeList(
+        b: JsonElement?,
+        l: JsonElement,
+        r: JsonElement,
+        remoteWins: Boolean,
+    ): JsonElement {
+        if (l !is JsonObject || r !is JsonObject) return if (remoteWins) r else l
+        val base = b as? JsonObject
+        val keys = (l.keys + r.keys + base.orEmpty().keys).distinct()
+        val out = LinkedHashMap<String, JsonElement>()
+        for (key in keys) {
+            val joined =
+                pick(empty(base?.get(key)), empty(l[key]), empty(r[key]), remoteWins) { bf, lf, rf ->
+                    when (key) {
+                        "items" -> keyedArrays(bf, lf, rf, remoteWins, ::itemIdKey)
+                        else -> if (remoteWins) rf else lf
+                    }
+                }
+            if (joined != null) out[key] = joined
+        }
+        return JsonObject(out)
+    }
+
+    /** When both devices updated the same title's watch position, the more recent watch time wins. */
+    private fun newerHistory(
+        l: JsonElement,
+        r: JsonElement,
+        remoteWins: Boolean,
+    ): JsonElement {
+        val lt = l.longField("watchedAt")
+        val rt = r.longField("watchedAt")
+        return when {
+            lt != null && rt != null && lt != rt -> if (rt > lt) r else l
+            else -> if (remoteWins) r else l
+        }
+    }
 
     /** The three-way rule: equal sides agree, one side unchanged takes the other, and both changed asks [conflict]. */
     private inline fun pick(
@@ -68,7 +148,7 @@ object CopyMerge {
         l: JsonElement?,
         r: JsonElement?,
         remoteWins: Boolean,
-        conflict: (JsonElement?, JsonElement?, JsonElement?) -> JsonElement?,
+        conflict: (JsonElement?, JsonElement, JsonElement) -> JsonElement?,
     ): JsonElement? = when {
         l == r -> l
 
@@ -82,6 +162,18 @@ object CopyMerge {
         else -> conflict(b, l, r)
     }
 
+    private fun keyedArrays(
+        b: JsonElement?,
+        l: JsonElement?,
+        r: JsonElement?,
+        remoteWins: Boolean,
+        key: (JsonElement) -> String,
+        conflict: (JsonElement?, JsonElement, JsonElement) -> JsonElement = { _, li, ri -> if (remoteWins) ri else li },
+    ): JsonElement? {
+        if (l !is JsonArray || r !is JsonArray) return if (remoteWins) r else l
+        return keyed(b, l, r, remoteWins, key, conflict)
+    }
+
     /** Lists of items with an identity: each item joined on its own; the backup's order, then this device's additions. */
     private fun keyed(
         b: JsonElement?,
@@ -89,12 +181,13 @@ object CopyMerge {
         r: JsonElement?,
         remoteWins: Boolean,
         key: (JsonElement) -> String,
+        conflict: (JsonElement?, JsonElement, JsonElement) -> JsonElement = { _, li, ri -> if (remoteWins) ri else li },
     ): JsonElement? {
         val base = (b as? JsonArray).orEmpty().associateBy(key)
         val local = (l as? JsonArray).orEmpty().associateBy(key)
         val remote = (r as? JsonArray).orEmpty().associateBy(key)
         val order = (remote.keys + local.keys + base.keys).distinct()
-        val items = order.mapNotNull { k -> pick(base[k], local[k], remote[k], remoteWins) { _, li, ri -> if (remoteWins) ri else li } }
+        val items = order.mapNotNull { k -> pick(base[k], local[k], remote[k], remoteWins) { bi, li, ri -> conflict(bi, li, ri) } }
         return if (items.isEmpty()) null else JsonArray(items)
     }
 

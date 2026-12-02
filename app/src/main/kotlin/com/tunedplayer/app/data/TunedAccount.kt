@@ -232,7 +232,16 @@ class TunedAccount(
                 ),
             )
         val request = signedIn(post("api/metadata/contribute", body))
-        val (status) = call(request)
+        val answer = call(request)
+        if (answer.status != HTTP_OK && answer.status != HTTP_NOT_FOUND && answer.status != HTTP_TOO_MANY) {
+            AppLog.w(
+                TAG,
+                "Metadata contribute rejected: status=${answer.status}, " +
+                    "rows=${rows.joinToString { metadataRowForLog(it) }}, " +
+                    "response=${answer.text.replace(Regex("\\s+"), " ").take(256)}",
+            )
+        }
+        val status = answer.status
         if (status == HTTP_NOT_FOUND) return
         if (status == HTTP_TOO_MANY) throw SharedRateLimited()
         if (status != HTTP_OK) throw IOException("Metadata contribute answered $status")
@@ -331,6 +340,11 @@ class TunedAccount(
         path: String,
         body: String,
     ) = Request.Builder().url(url(path)).post(body.toRequestBody(JSON))
+
+    private fun metadataRowForLog(row: SharedMetadata.Row): String {
+        val key = row.key.replace("\n", "\\n").replace("\r", "\\r")
+        return "key=${key.take(160)}${if (key.length > 160) "…" else ""}(len=${key.length},found=${row.found},fetchedAt=${row.fetchedAt})"
+    }
 
     private fun authorized(request: Request.Builder): Request? {
         val sealed = prefs.getString(KEY_TOKEN, null) ?: return null

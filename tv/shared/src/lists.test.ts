@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
     applyListChange,
     changeBackup,
+    historyFromBackup,
     idText,
     listOnTv,
     listsFromBackup,
@@ -14,6 +15,8 @@ import {
     type BackupAccess,
 } from "./lists.ts";
 import { profilesFromBackup } from "./profiles.ts";
+import { MemoryStore } from "./platform.ts";
+import { WatchProgress } from "./progress.ts";
 
 const big = "-7046029254386353131";
 const other = "8070450532247928832";
@@ -143,4 +146,65 @@ test("the TV reads the backup with its version and saves on top of it, as the ap
     assert.equal(await account.saveBackup(backup, 6), "ok");
     await store.remove("account.token");
     assert.equal(await account.backupToChange(), null);
+});
+
+test("historyFromBackup keeps 64-bit ids whole and sorts newest first", () => {
+    const withHistory = `{"fingerprint":"f1","changedAt":10,"copy":{"profiles":[{"id":1,"name":"Melvin","history":[
+        {"itemId":${big},"positionMs":120000,"durationMs":3600000,"watchedAt":1000},
+        {"itemId":${other},"positionMs":450000,"durationMs":7200000,"watchedAt":2000}
+    ]}]}}`;
+    assert.deepEqual(historyFromBackup(withHistory), {
+        "1": [
+            { itemId: other, positionMs: 450000, durationMs: 7200000, watchedAt: 2000 },
+            { itemId: big, positionMs: 120000, durationMs: 3600000, watchedAt: 1000 },
+        ],
+    });
+    assert.deepEqual(historyFromBackup(null), {});
+});
+
+test("history op writes 64-bit ids whole and never overwrites a newer watch time", () => {
+    const root = parseKeepingIds(copy) as Record<string, unknown>;
+    assert.equal(
+        applyListChange(
+            root,
+            { op: "history", profileId: "1", itemId: big, positionMs: 300000, durationMs: 3600000, watchedAt: 5000 },
+            5000,
+            () => "1",
+        ),
+        null,
+    );
+    // An older timestamp does not clobber the newer one.
+    assert.equal(
+        applyListChange(
+            root,
+            { op: "history", profileId: "1", itemId: big, positionMs: 100000, durationMs: 3600000, watchedAt: 4000 },
+            4000,
+            () => "1",
+        ),
+        null,
+    );
+    const saved = stringifyKeepingIds(root);
+    assert.ok(saved.includes(`"itemId":${big}`), "64-bit itemId stays an exact JSON integer");
+    assert.deepEqual(historyFromBackup(saved)["1"], [{ itemId: big, positionMs: 300000, durationMs: 3600000, watchedAt: 5000 }]);
+});
+
+test("WatchProgress.merge takes newer remote positions and drops items finished elsewhere", async () => {
+    const store = new MemoryStore();
+    const wp = new WatchProgress(store, "progress.test", () => 2000);
+    await wp.save("m1", "m1", 120, 3600); // watchedAt = 2000
+    await wp.save("m2", "m2", 300, 3600); // watchedAt = 2000
+
+    const changed = await wp.merge([
+        { id: "m1", titleId: "m1", at: 60, length: 3600, watchedAt: 1000 }, // older than local -> ignored
+        { id: "m2", titleId: "m2", at: 3500, length: 3600, watchedAt: 3000 }, // finished on another device -> removed
+        { id: "m3", titleId: "m3", at: 900, length: 5400, watchedAt: 2500 }, // new from another device -> added
+    ]);
+    assert.equal(changed, true);
+    assert.equal(wp.position("m1"), 120);
+    assert.equal(wp.position("m2"), 0);
+    assert.equal(wp.position("m3"), 900);
+    assert.deepEqual(
+        wp.continueWatching().map((w) => w.id),
+        ["m3", "m1"],
+    );
 });

@@ -154,7 +154,7 @@ fun MovieScreen(
             DetailsBackdrop(details?.backdrop ?: details?.poster ?: item?.logo, onBack)
             Row(Modifier.padding(horizontal = 20.dp).offset(y = (-72).dp)) {
                 AsyncImage(
-                    model = details?.poster ?: item?.logo,
+                    model = details?.poster ?: item?.logo ?: R.drawable.placeholder_poster,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier =
@@ -219,7 +219,7 @@ fun DetailsBackdrop(
     val background = MaterialTheme.colorScheme.background
     Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
         AsyncImage(
-            model = image,
+            model = image ?: R.drawable.placeholder_backdrop,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh),

@@ -1,10 +1,14 @@
 package com.tunedplayer.app.player
 
 import android.content.Intent
+import com.tunedplayer.app.AppContainer
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.PlayGate
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 
 /** What a player intent asks to play, so a second tap on the same thing doesn't restart it. */
 internal data class PlayRequest(
@@ -21,6 +25,52 @@ internal data class PlayRequest(
             from = intent?.getLongExtra(PlayerActivity.EXTRA_FROM, 0) ?: 0,
         )
     }
+}
+
+/** Settings and resolved target for [PlayerActivity.onCreate], fetched in parallel off the main thread. */
+internal data class PlayLaunch(
+    val settings: AppSettings,
+    val tune: String?,
+    val item: ItemEntity?,
+    val allowed: Boolean,
+    val hasSiblings: Boolean,
+)
+
+/**
+ * Loads settings and the requested item in parallel so playback doesn't wait sequentially on DataStore then Room.
+ * Out here so [PlayerActivity] stays under detekt's LargeClass limit.
+ */
+internal suspend fun resolvePlayLaunch(
+    container: AppContainer,
+    intent: Intent,
+): PlayLaunch {
+    val req = PlayRequest.of(intent)
+    val (settings, channel) =
+        coroutineScope {
+            val s = async { container.settings.settings.first() }
+            val c = async { if (req.tune == null && req.id != 0L) container.db.items().get(req.id) else null }
+            s.await() to c.await()
+        }
+    if (req.tune != null) return PlayLaunch(settings, req.tune, item = null, allowed = true, hasSiblings = false)
+    val item =
+        when {
+            req.recording != 0L -> {
+                container.recordings.get(req.recording)?.let(container.recordings::item)
+            }
+
+            channel != null && req.from > 0 -> {
+                val title = intent.getStringExtra(PlayerActivity.EXTRA_TITLE).orEmpty()
+                CatchUpLinks.item(container, channel, title, req.from, intent.getLongExtra(PlayerActivity.EXTRA_UNTIL, 0))
+            }
+
+            else -> {
+                channel
+            }
+        }
+    val allowed = channel == null || req.recording != 0L || settings.mayPlay(channel)
+    val hasSiblings =
+        item != null && item.id != CatchUpLinks.ID && req.recording == 0L && ContentKind.fromCode(item.kind) != ContentKind.MOVIE
+    return PlayLaunch(settings, tune = null, item = item, allowed = allowed, hasSiblings = hasSiblings)
 }
 
 /**

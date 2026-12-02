@@ -142,6 +142,50 @@ export function listsFromBackup(text: string | null): AccountLists {
     return { lists, edits };
 }
 
+/** A watch-progress row from Android's `ProfileSync.Progress` in the account's backup. */
+export interface HistoryEntry {
+    /** Android's id for the movie or episode, as decimal text. */
+    readonly itemId: string;
+    readonly positionMs: number;
+    readonly durationMs: number;
+    readonly watchedAt: number;
+}
+
+/** Each profile's watch history by profile id, newest watched first. */
+export type AccountHistory = Readonly<Record<string, readonly HistoryEntry[]>>;
+
+export const NO_HISTORY: AccountHistory = {};
+
+/** Each profile's watch history from the backup's text; empty when it can't be read. */
+export function historyFromBackup(text: string | null): AccountHistory {
+    let copy: Row | null;
+    try {
+        copy = text ? copyOf(parseKeepingIds(text)) : null;
+    } catch {
+        copy = null;
+    }
+    if (!copy) return NO_HISTORY;
+    const out: Record<string, HistoryEntry[]> = {};
+    for (const p of rows(copy.profiles)) {
+        const id = idText(p.id);
+        if (!id) continue;
+        const entries: HistoryEntry[] = [];
+        for (const h of rows(p.history)) {
+            const itemId = idText(h.itemId);
+            if (!itemId) continue;
+            entries.push({
+                itemId,
+                positionMs: Math.max(0, num(h.positionMs)),
+                durationMs: Math.max(0, num(h.durationMs)),
+                watchedAt: Math.max(0, num(h.watchedAt)),
+            });
+        }
+        entries.sort((a, b) => b.watchedAt - a.watchedAt);
+        out[id] = entries;
+    }
+    return out;
+}
+
 /** A list's items on this TV, matched by Android's id: channels in the order they were added, the rest in `items`' order. */
 export function listOnTv<T extends Pick<ListItem, "androidId" | "kind">>(list: UserList, items: readonly T[]): T[] {
     const wanted = new Set(list.items);
@@ -164,7 +208,16 @@ export type ListChange =
     /** A new list, with `itemId` already inside when given ("Add to list" › New list). */
     | { readonly op: "list_add"; readonly profileId: string; readonly name: string; readonly itemId?: string }
     | { readonly op: "list_delete"; readonly profileId: string; readonly listId: string }
-    | { readonly op: "list_item"; readonly profileId: string; readonly listId: string; readonly itemId: string; readonly on: boolean };
+    | { readonly op: "list_item"; readonly profileId: string; readonly listId: string; readonly itemId: string; readonly on: boolean }
+    /** Watch progress (resume time or watched) for a movie or episode. */
+    | {
+          readonly op: "history";
+          readonly profileId: string;
+          readonly itemId: string;
+          readonly positionMs: number;
+          readonly durationMs: number;
+          readonly watchedAt: number;
+      };
 
 /** Why a change didn't stick, for the screen to say. */
 export type ListProblem = "offline" | "gone" | "too many lists" | "bad name" | "busy";
@@ -211,6 +264,22 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
             const list = keyed(profile, "lists").find((l) => idText(l.id) === change.listId);
             if (!list) return "gone";
             toggle(list, "items", change.itemId, change.on);
+            return null;
+        }
+        case "history": {
+            const history = keyed(profile, "history");
+            const existing = history.find((h) => idText(h.itemId) === change.itemId);
+            if (existing && num(existing.watchedAt) > change.watchedAt) return null;
+            const rest = history.filter((h) => idText(h.itemId) !== change.itemId);
+            profile.history = [
+                ...rest,
+                {
+                    itemId: idValue(change.itemId),
+                    positionMs: Math.max(0, Math.round(change.positionMs)),
+                    durationMs: Math.max(0, Math.round(change.durationMs)),
+                    watchedAt: Math.round(change.watchedAt),
+                },
+            ];
             return null;
         }
     }

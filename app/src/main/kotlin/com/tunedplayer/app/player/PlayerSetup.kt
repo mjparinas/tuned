@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
@@ -20,10 +21,21 @@ import kotlin.math.min
  */
 @OptIn(UnstableApi::class)
 internal object PlayerSetup {
-    /** TS streams from IPTV servers often start on a non-IDR frame; these flags start them sooner. */
-    fun extractors(): DefaultExtractorsFactory = DefaultExtractorsFactory().setTsExtractorFlags(
-        DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
-    )
+    /**
+     * TS streams from IPTV servers often start on a non-IDR frame; these flags start them sooner. Constant-bitrate
+     * seeking lets indexless VOD streams (such as `.ts` episodes) jump straight to a resume position instead of
+     * scanning from the start.
+     */
+    fun extractors(): DefaultExtractorsFactory = DefaultExtractorsFactory()
+        .setTsExtractorFlags(
+            DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
+        ).setConstantBitrateSeekingEnabled(true)
+
+    /**
+     * On-demand resume and scrubbing jump to the nearest keyframe at or before the target instead of [SeekParameters.EXACT],
+     * which otherwise downloads and decodes-to-discard up to a full GOP (5–10 s of video) before showing the first frame.
+     */
+    fun seekParameters(live: Boolean): SeekParameters = if (live) SeekParameters.DEFAULT else SeekParameters.PREVIOUS_SYNC
 
     /**
      * [live] keeps the person's buffer start as chosen. Films and episodes (especially Continue watching) already wait

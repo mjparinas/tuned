@@ -307,7 +307,7 @@ private fun describe(
 
 /** Shorter than this shows one title. */
 private val POSTERS_FROM_HEIGHT = 170.dp
-private val CONTINUE_MAX_HEIGHT = 180.dp
+private val CONTINUE_MAX_HEIGHT = 288.dp
 
 internal fun continueHeight(height: Dp): Dp = minOf(height, CONTINUE_MAX_HEIGHT)
 

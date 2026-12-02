@@ -21,11 +21,14 @@ class ServiceCheck(
     private val client: OkHttpClient,
     private val credentials: CredentialStore,
 ) {
-    /** Android's own check of the network: connected and validated (it reached the internet). */
+    /** Android's network capabilities, without requiring the optional validation probe to have passed. */
     fun internetUp(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return true
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        return hasUsableNetwork(
+            hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+            captivePortal = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+        )
     }
 
     /** UP when the login is accepted with a connection free; UNKNOWN for a plain M3U, which has no account call. */

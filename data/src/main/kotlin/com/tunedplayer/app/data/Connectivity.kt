@@ -19,10 +19,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * Whether the device can reach the internet, for the offline banner and for choosing what can play. Online means
- * Android's own check passed (a network that reached the internet), the same test the channel scan uses. Going
- * offline is reported after a short wait, so switching from Wi-Fi to mobile data doesn't flash the banner; coming
- * back is reported at once.
+ * Whether the device has a usable network, for the offline banner and for choosing what can play. Android does not
+ * validate every usable network (some VPNs, private networks and provider networks omit VALIDATED), so only an
+ * explicit captive portal is treated as offline here. The request that needs the network remains the final authority.
+ * Going offline is reported after a short wait, so switching from Wi-Fi to mobile data doesn't flash the banner;
+ * coming back is reported at once.
  */
 class Connectivity(
     private val context: Context,
@@ -64,9 +65,10 @@ class Connectivity(
         awaitClose { if (registered) attempt(TAG, "Couldn't stop watching the network") { cm.unregisterNetworkCallback(callback) } }
     }
 
-    private fun NetworkCapabilities?.reachesInternet(): Boolean = this != null &&
-        hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    private fun NetworkCapabilities?.reachesInternet(): Boolean = hasUsableNetwork(
+        hasInternet = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+        captivePortal = this?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true,
+    )
 
     companion object {
         private const val TAG = "Connectivity"
@@ -74,6 +76,12 @@ class Connectivity(
         private const val STOP_AFTER_MS = 5_000L
     }
 }
+
+/** A network is usable unless Android explicitly says it is behind a captive portal. */
+fun hasUsableNetwork(
+    hasInternet: Boolean,
+    captivePortal: Boolean,
+): Boolean = hasInternet && !captivePortal
 
 /**
  * Passes the first answer and every `true` on at once, and a later `false` only once it has held for
