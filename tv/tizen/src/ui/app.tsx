@@ -6,12 +6,15 @@ import { focus } from "../focus.ts";
 import { notice } from "../my-lists.ts";
 import { playback } from "../player/controller.ts";
 import { useStore } from "../state.ts";
+import { t } from "../strings.ts";
+import { dismissDue, dueReminder, watchDue } from "../tune.ts";
 import { FilmPage, ShowPage } from "./details.tsx";
+import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
 import { LogScreen } from "./log.tsx";
 import { routes, type Route } from "./nav.ts";
-import { Spinner } from "./parts.tsx";
+import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
 import { WhoIsWatching } from "./profiles.tsx";
 import { Manual, SignIn } from "./signin.tsx";
@@ -32,6 +35,8 @@ function screenFor(route: Route) {
             return <LogScreen />;
         case "profiles":
             return <WhoIsWatching closable />;
+        case "events":
+            return <EventsScreen />;
     }
 }
 
@@ -90,8 +95,27 @@ export function App() {
                 </div>
             ))}
             {playing ? <Player /> : null}
+            <DueReminder />
             <Notice />
         </>
+    );
+}
+
+/** A live-event reminder that has come due, while the app is open. */
+function DueReminder() {
+    const due = useStore(dueReminder);
+    if (!due) return null;
+    return (
+        <div class="dialog-backdrop">
+            <Screen class="dialog" layer>
+                <p>{t.reminderNow(due.title, due.channelName)}</p>
+                <p class="muted">{t.reminderOpenNote}</p>
+                <div class="buttons" data-row>
+                    <Button start kind="primary" label={t.watch} onClick={() => void watchDue()} />
+                    <Button label={t.notNow} onClick={dismissDue} />
+                </div>
+            </Screen>
+        </div>
     );
 }
 

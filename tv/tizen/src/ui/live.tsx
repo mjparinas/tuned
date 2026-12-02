@@ -2,6 +2,7 @@
 // now and next from the guide. OK plays it; channel up and down then walk the same group (player.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
+import { sportyChannel } from "@tuned/shared/events";
 import { currentId, favourites, groupsOf, guideVersion, inGroup, nowNext, saveSettings, settings } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play } from "../player/controller.ts";
@@ -12,7 +13,7 @@ import { GuideGrid } from "./guide.tsx";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
 import { px, VirtualList } from "./lists.tsx";
-import { useKeys } from "./nav.ts";
+import { useKeys, open } from "./nav.ts";
 import { Spinner } from "./parts.tsx";
 
 export function Logo(props: { item: Item; size: number }) {
@@ -47,6 +48,7 @@ export function LiveTv(props: { height: number }) {
     const favs = useStore(favourites);
     const [picked, pick] = usePickedGroup("live", listId);
     const groups = useMemo(() => groupsOf(items), [items, favs]);
+    const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
     const shown = useMemo(
         () => inGroup(items, groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? "")),
         [items, picked, groups],
@@ -77,13 +79,13 @@ export function LiveTv(props: { height: number }) {
     if (guideGrid)
         return (
             <div class="live">
-                <Groups groups={groups} picked={picked} onPick={pick} />
+                <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
                 <GuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />
             </div>
         );
     return (
         <div class="live">
-            <Groups groups={groups} picked={picked} onPick={pick} />
+            <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
             <div class="live-body">
                 <VirtualList
                     items={shown}
@@ -159,5 +161,14 @@ export function ProgrammeLine(props: { label: string; p: Programme; showProgress
             ) : null}
             {props.p.desc ? <p class="desc">{props.p.desc}</p> : null}
         </div>
+    );
+}
+
+/** Live events, first in the group row when the playlist has sports or pay-per-view channels (events.md). */
+function EventsChip() {
+    return (
+        <button type="button" class="chip" data-focus onClick={() => open({ name: "events" })}>
+            {t.liveEvents}
+        </button>
     );
 }

@@ -1,5 +1,5 @@
 // The browser harness's player (desktop Chromium, for development and CI): a <video>. Not used on a TV. close() drops
-// the source and reloads, which ends the browser's connection before the next one opens.
+// the source and waits until the element has emptied, which ends the browser's connection before the next one opens.
 import type { StreamPlayer } from "@tuned/shared";
 import type { PlayerEvents } from "./avplay.ts";
 
@@ -42,9 +42,21 @@ export class VideoPlayer implements StreamPlayer {
     }
 
     async close(): Promise<void> {
-        this.video.pause();
-        this.video.removeAttribute("src");
-        this.video.load();
+        const video = this.video;
+        if (!video.getAttribute("src") && video.networkState === HTMLMediaElement.NETWORK_EMPTY) return;
+        // Resolve only once the element has dropped the source, so the old connection is gone before the next opens.
+        await new Promise<void>((resolve) => {
+            const done = () => {
+                video.removeEventListener("emptied", done);
+                video.removeEventListener("error", done);
+                resolve();
+            };
+            video.addEventListener("emptied", done);
+            video.addEventListener("error", done);
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+        });
     }
 
     pause(): void {

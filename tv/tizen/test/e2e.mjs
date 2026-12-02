@@ -105,7 +105,7 @@ function playlist(base) {
 function guide() {
     const shows = {
         "news.ca": ["The National", "Morning Live"],
-        "sport.ca": ["Hockey Night", "SportsCentre"],
+        "sport.ca": ["Canucks vs Oilers", "SportsCentre"],
         "kids.ca": ["Cartoons", "Story Time"],
     };
     let xml = '<?xml version="1.0"?><tv>';
@@ -291,6 +291,18 @@ try {
         await page.waitForTimeout(300);
         const playing = await page.evaluate(() => document.body.classList.contains("playing"));
         if (playing) throw new Error("Still playing after Back");
+    });
+    await step("Live events lists the game and Back returns to Live TV", async () => {
+        await page.getByRole("button", { name: "Live events" }).click();
+        await page.getByText("Canucks vs Oilers").waitFor({ timeout: 8000 });
+        await page.getByText("Auto-tune").first().waitFor();
+        await page.waitForTimeout(300);
+        await shot("8b-live-events");
+        await key("Escape");
+        await page.locator(".channel").first().waitFor();
+        // Back returns to the Live events chip. The guide step starts from a channel, which the grid replaces.
+        for (let i = 0; i < 6 && !(await focused()).includes("CBC News"); i++) await key("ArrowDown");
+        if (!(await focused()).includes("CBC News")) throw new Error(`Back from events left focus on "${await focused()}"`);
     });
     await step("Green shows the guide grid, and a past programme replays from its recording", async () => {
         await remote(GREEN);

@@ -382,10 +382,11 @@ jobs:
       - name: Samsung app
         working-directory: tv/tizen
         env:
-          # The app's ids for Trakt and Simkl, built in like the Android release's (vite.config.ts); with none, a TV
-          # hides that service. The end-to-end run stands in for both, so nothing reaches them from CI.
+          # The app's ids for Trakt and Simkl, and the TMDB key, built in like the Android release's (vite.config.ts).
+          # With one not set, that feature stays off. The end-to-end run stands in for Trakt and Simkl.
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
           npm ci --no-audit --no-fund
           npm test

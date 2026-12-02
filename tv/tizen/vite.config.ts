@@ -10,7 +10,11 @@ const version =
 
 // The app's own ids for Trakt and Simkl, from the build's environment (CI passes them from its secrets, as the Android
 // release does); never committed. With none, that service stays hidden on a TV (docs/decisions/trakt.md).
-const keys = { trakt: (process.env.TRAKT_CLIENT_ID ?? "").trim(), simkl: (process.env.SIMKL_CLIENT_ID ?? "").trim() };
+const keys = {
+    trakt: (process.env.TRAKT_CLIENT_ID ?? "").trim(),
+    simkl: (process.env.SIMKL_CLIENT_ID ?? "").trim(),
+    tmdb: (process.env.TMDB_API_KEY ?? "").trim(),
+};
 
 export default defineConfig({
     base: "./",
