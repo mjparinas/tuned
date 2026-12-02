@@ -37,13 +37,8 @@ object CopyMerge {
                 pick(empty(base[key]), empty(local[key]), empty(remote[key]), remoteWins) { b, l, r ->
                     when (key) {
                         "playlists" -> keyed(b, l, r, remoteWins, ::playlistKey)
-
-                        "profiles" -> keyed(b, l, r, remoteWins, { it.field("id") }) { bi, li, ri ->
-                            mergeProfile(bi as? JsonObject, li, ri, remoteWins)
-                        }
-
+                        "profiles" -> keyed(b, l, r, remoteWins, ::idKey) { bi, li, ri -> mergeProfile(bi, li, ri, remoteWins) }
                         "settings", "intros" -> fields(b as? JsonObject, l as? JsonObject, r as? JsonObject, remoteWins)
-
                         else -> if (remoteWins) r else l
                     }
                 }
@@ -63,6 +58,12 @@ object CopyMerge {
     /** A saved playlist's identity, as `Credentials.samePlaylist` has it: the server, the username and the link. */
     private fun playlistKey(e: JsonElement) = listOf("server", "username", "playlistUrl").joinToString("\n") { e.field(it) }
 
+    private fun idKey(e: JsonElement) = e.field("id")
+
+    private fun itemIdKey(e: JsonElement) = e.field("itemId")
+
+    private fun watchLaterKey(e: JsonElement) = e.field("key")
+
     private fun JsonElement.field(name: String): String = ((this as? JsonObject)?.get(name) as? JsonPrimitive)?.let {
         if (it is JsonNull) "" else it.jsonPrimitive.content
     } ?: ""
@@ -71,52 +72,54 @@ object CopyMerge {
 
     /** Joins one profile field by field so watch progress, favourites, lists and seen episodes from both devices stay. */
     private fun mergeProfile(
-        b: JsonObject?,
+        b: JsonElement?,
         l: JsonElement,
         r: JsonElement,
         remoteWins: Boolean,
     ): JsonElement {
         if (l !is JsonObject || r !is JsonObject) return if (remoteWins) r else l
-        val keys = (l.keys + r.keys + b.orEmpty().keys).distinct()
+        val base = b as? JsonObject
+        val keys = (l.keys + r.keys + base.orEmpty().keys).distinct()
         val out = LinkedHashMap<String, JsonElement>()
         for (key in keys) {
             val joined =
-                pick(empty(b?.get(key)), empty(l[key]), empty(r[key]), remoteWins) { bf, lf, rf ->
-                    when (key) {
-                        "history" -> keyedArrays(bf, lf, rf, remoteWins, { it.field("itemId") }) { _, li, ri ->
-                            newerHistory(li, ri, remoteWins)
-                        }
-
-                        "favourites", "seen" -> keyedArrays(bf, lf, rf, remoteWins) { it.field("itemId") }
-
-                        "watchLater" -> keyedArrays(bf, lf, rf, remoteWins) { it.field("key") }
-
-                        "lists" -> keyedArrays(bf, lf, rf, remoteWins, { it.field("id") }) { bi, li, ri ->
-                            mergeList(bi as? JsonObject, li, ri, remoteWins)
-                        }
-
-                        else -> if (remoteWins) rf else lf
-                    }
+                pick(empty(base?.get(key)), empty(l[key]), empty(r[key]), remoteWins) { bf, lf, rf ->
+                    mergeProfileField(key, bf, lf, rf, remoteWins)
                 }
             if (joined != null) out[key] = joined
         }
         return JsonObject(out)
     }
 
+    private fun mergeProfileField(
+        key: String,
+        b: JsonElement?,
+        l: JsonElement,
+        r: JsonElement,
+        remoteWins: Boolean,
+    ): JsonElement? = when (key) {
+        "history" -> keyedArrays(b, l, r, remoteWins, ::itemIdKey) { _, li, ri -> newerHistory(li, ri, remoteWins) }
+        "favourites", "seen" -> keyedArrays(b, l, r, remoteWins, ::itemIdKey)
+        "watchLater" -> keyedArrays(b, l, r, remoteWins, ::watchLaterKey)
+        "lists" -> keyedArrays(b, l, r, remoteWins, ::idKey) { bi, li, ri -> mergeList(bi, li, ri, remoteWins) }
+        else -> if (remoteWins) r else l
+    }
+
     private fun mergeList(
-        b: JsonObject?,
+        b: JsonElement?,
         l: JsonElement,
         r: JsonElement,
         remoteWins: Boolean,
     ): JsonElement {
         if (l !is JsonObject || r !is JsonObject) return if (remoteWins) r else l
-        val keys = (l.keys + r.keys + b.orEmpty().keys).distinct()
+        val base = b as? JsonObject
+        val keys = (l.keys + r.keys + base.orEmpty().keys).distinct()
         val out = LinkedHashMap<String, JsonElement>()
         for (key in keys) {
             val joined =
-                pick(empty(b?.get(key)), empty(l[key]), empty(r[key]), remoteWins) { bf, lf, rf ->
+                pick(empty(base?.get(key)), empty(l[key]), empty(r[key]), remoteWins) { bf, lf, rf ->
                     when (key) {
-                        "items" -> keyedArrays(bf, lf, rf, remoteWins) { it.field("itemId") }
+                        "items" -> keyedArrays(bf, lf, rf, remoteWins, ::itemIdKey)
                         else -> if (remoteWins) rf else lf
                     }
                 }
