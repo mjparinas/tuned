@@ -2,18 +2,27 @@
 // running the remote along the row doesn't redraw the list at every step. The pick stays until changed, per section,
 // even after the app closes (playlist.md › filters stay chosen).
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import { kv } from "../db.ts";
 import type { Group } from "../app.ts";
 import { ALL, FAVOURITES } from "../app.ts";
+import { CONTINUE } from "../browse.ts";
 import { t } from "../strings.ts";
 
-const nameOf = (g: Group) => (g.id === ALL ? t.all : g.id === FAVOURITES ? t.favourites : g.name);
+const nameOf = (g: Group) => (g.id === ALL ? t.all : g.id === FAVOURITES ? t.favourites : g.id === CONTINUE ? t.continueWatching : g.name);
 
-export function Groups(props: { groups: Group[]; picked: string; onPick: (id: string) => void }) {
+export function Groups(props: {
+    groups: Group[];
+    picked: string;
+    onPick: (id: string) => void;
+    leading?: ComponentChildren;
+    trailing?: ComponentChildren;
+}) {
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     useEffect(() => () => clearTimeout(timer.current), []);
     return (
         <div class="groups" data-row role="tablist">
+            {props.leading}
             {props.groups.map((g) => (
                 <button
                     key={g.id}
@@ -31,6 +40,7 @@ export function Groups(props: { groups: Group[]; picked: string; onPick: (id: st
                     {nameOf(g)} <span class="count">{g.count}</span>
                 </button>
             ))}
+            {props.trailing}
         </div>
     );
 }

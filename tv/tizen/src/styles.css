@@ -1019,6 +1019,151 @@ button.row:focus {
     margin: 16px 0;
 }
 
+/* Title pages: TMDB backdrop, plot and cast. The backdrop sits behind the text. */
+.detail-art,
+.detail-text {
+    position: relative;
+    z-index: 1;
+}
+
+.backdrop {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center top;
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--ink) 0%, rgba(10, 8, 16, 0.72) 42%, rgba(10, 8, 16, 0.2) 100%);
+}
+
+.plot {
+    max-width: 920px;
+    font-size: 26px;
+    line-height: 1.35;
+}
+
+.cast {
+    margin-top: 28px;
+}
+
+.cast-label {
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-size: 22px;
+}
+
+.cast-row {
+    display: flex;
+    gap: 18px;
+    overflow: hidden;
+}
+
+.cast-person {
+    width: 140px;
+    font-size: 20px;
+    text-align: center;
+}
+
+.cast-person img,
+.cast-photo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 8px;
+    border-radius: 48px;
+    background: var(--card);
+    object-fit: cover;
+    font-size: 32px;
+}
+
+.events {
+    overflow-y: auto;
+}
+
+.events h1 {
+    margin: 0 0 8px;
+}
+
+.event-list {
+    max-width: 1400px;
+    margin-top: 12px;
+}
+
+.event-list h2 {
+    margin: 22px 0 8px;
+    color: var(--muted);
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.event-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    width: 100%;
+    min-height: 84px;
+    margin: 8px 0;
+    padding: 12px 24px;
+    border: 0;
+    border-radius: 16px;
+    font: inherit;
+    color: var(--text);
+    background: var(--card);
+    text-align: start;
+}
+
+.event-row:focus {
+    background: #fff;
+    color: var(--ink);
+}
+
+.event-row .when {
+    width: 200px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.event-row .when.live {
+    color: var(--error);
+    font-weight: 700;
+}
+
+.event-row:focus .when {
+    color: var(--ink);
+}
+
+.event-title {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.event-row .action {
+    color: var(--violet-soft);
+    font-weight: 600;
+}
+
+.tune-line {
+    position: absolute;
+    top: 48px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 28px;
+    border-radius: 16px;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.72);
+    font-size: 28px;
+}
+
 .check {
     display: inline-flex;
     align-items: center;

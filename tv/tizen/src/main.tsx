@@ -9,6 +9,7 @@ import { language, rightToLeft } from "./strings.ts";
 import { AvPlayPlayer } from "./player/avplay.ts";
 import { connections, onWatch, playback, playerEvents, usePlayer } from "./player/controller.ts";
 import { scrobble } from "./services.ts";
+import { attachTune } from "./tune.ts";
 import { VideoPlayer } from "./player/html5.ts";
 import { exitApp, onTv, registerKeys } from "./tizen.ts";
 import { App } from "./ui/app.tsx";
@@ -37,6 +38,7 @@ registerKeys();
 
 // What plays goes to Trakt and Simkl when they're connected (docs/decisions/trakt.md).
 onWatch((event, item, at, length) => void scrobble(event, item, at, length));
+attachTune();
 
 document.addEventListener("keydown", (event) => {
     const typing = isTyping(event.target);

@@ -1,4 +1,5 @@
-// Search across channels, movies and shows of the playlist in use. Typing uses the TV's own keyboard.
+// Search across channels, movies and shows of the playlist in use (`@tuned/shared/search`: each word must start a word
+// of the name). Typing uses the TV's own keyboard.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
 import { kindItems, libraryVersion, search, shows, visibleItems } from "../app.ts";
