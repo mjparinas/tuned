@@ -120,22 +120,28 @@ class SyncWorker(
         } catch (e: IOException) {
             AppLog.w(TAG, "Refresh failed (attempt ${runAttemptCount + 1})", e)
             // The download already retried with backoff; the first sign-in reports at once instead of waiting for more.
-            val fallback = fromAccount()
-            if (fallback != null) {
-                AppLog.i(TAG) {
-                    "Refresh worker completed: work=$id, result=$fallback, reason=account-fallback, " +
-                        "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
-                }
-                fallback
-            } else {
-                val result = if (!first && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
-                AppLog.i(TAG) {
-                    "Refresh worker completed: work=$id, result=$result, reason=io, " +
-                        "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
-                }
-                result
-            }
+            finishIoFailure(first, startedAt)
         }
+    }
+
+    private suspend fun finishIoFailure(
+        first: Boolean,
+        startedAt: Long,
+    ): Result {
+        val fallback = fromAccount()
+        if (fallback != null) {
+            AppLog.i(TAG) {
+                "Refresh worker completed: work=$id, result=$fallback, reason=account-fallback, " +
+                    "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
+            }
+            return fallback
+        }
+        val result = if (!first && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
+        AppLog.i(TAG) {
+            "Refresh worker completed: work=$id, result=$result, reason=io, " +
+                "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
+        }
+        return result
     }
 
     /**
