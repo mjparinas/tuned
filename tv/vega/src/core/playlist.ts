@@ -2,6 +2,8 @@
 // answer player_api.php in JSON, which is smaller and quicker to read than their M3U: Live TV first, so the channels
 // show as soon as they can, then movies and shows on their own (`downloadLibrary`). A link is read as M3U in slices,
 // letting the screen draw between them so the stick never freezes, and gives its movies and shows in the same read.
+import type { Hiding } from "@tuned/shared/filters";
+import { DEFAULT_IMPORT_HIDING } from "@tuned/shared/lazy";
 import { HttpError, type Http } from "./http";
 import { M3uReader } from "./m3u";
 import type { Library, Lineup, Login } from "./models";
@@ -44,6 +46,7 @@ export async function downloadLineup(
     login: Login,
     onProgress: OnProgress,
     now: () => number = Date.now,
+    hiding: Hiding = DEFAULT_IMPORT_HIDING,
 ): Promise<Lineup & { library?: Library }> {
     const download = downloader(http, onProgress, now);
     if (login.kind === "xtream") {
@@ -59,13 +62,13 @@ export async function downloadLineup(
     }
 
     const text = await download(login.playlistUrl, 1, 2, t.downloadingPlaylist);
-    const reader = new M3uReader();
+    const reader = new M3uReader(hiding);
     for (let at = 0; at < text.length; at += SLICE) {
         reader.feed(text.slice(at, at + SLICE));
         onProgress({ step: 2, steps: 2, label: t.readingChannels(reader.channels.length) });
         await breathe();
     }
-    const { categories, channels, movieCategories, showCategories, movies, shows } = reader.end();
+    const { categories, channels, movieCategories, showCategories, movies, shows, deferredEpisodes } = reader.end();
     const nothing = !channels.length && !movies.length && !shows.length;
     if (!reader.sawHeader && nothing) throw new PlaylistError("not a playlist");
     if (nothing) throw new PlaylistError("empty");
@@ -75,7 +78,7 @@ export async function downloadLineup(
         channels,
         savedAt,
         ...(reader.guideUrl ? { guideUrl: reader.guideUrl } : {}),
-        library: { movieCategories, showCategories, movies, shows, savedAt },
+        library: { movieCategories, showCategories, movies, shows, deferredEpisodes, savedAt },
     };
 }
 

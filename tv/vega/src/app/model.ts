@@ -601,9 +601,15 @@ export class AppModel {
         const generation = this.generation;
         this.set({ loading: { progress: null, error: null } });
         try {
-            const { library, ...lineup } = await downloadLineup(this.services.http, login, (progress) => {
-                if (generation === this.generation) this.set({ loading: { progress, error: null } });
-            });
+            const { library, ...lineup } = await downloadLineup(
+                this.services.http,
+                login,
+                (progress) => {
+                    if (generation === this.generation) this.set({ loading: { progress, error: null } });
+                },
+                Date.now,
+                this.importHiding(),
+            );
             if (generation !== this.generation) return;
             await this.saved.saveLineup(lineup);
             if (library) await this.keepLibrary(library);
@@ -631,9 +637,15 @@ export class AppModel {
         const generation = this.generation;
         this.set({ refresh: { busy: true, progress: null, result: null } });
         try {
-            const { library, ...lineup } = await downloadLineup(this.services.http, login, (progress) => {
-                if (generation === this.generation) this.set({ refresh: { busy: true, progress } });
-            });
+            const { library, ...lineup } = await downloadLineup(
+                this.services.http,
+                login,
+                (progress) => {
+                    if (generation === this.generation) this.set({ refresh: { busy: true, progress } });
+                },
+                Date.now,
+                this.importHiding(),
+            );
             if (generation !== this.generation) return;
             await this.saved.saveLineup(lineup);
             if (library) await this.keepLibrary(library);
@@ -647,9 +659,27 @@ export class AppModel {
         if (login.kind === "xtream") await this.refreshLibrary();
     }
 
+    /** Adult and 24/7 as Settings has them now. A kids profile still hides adult on screen without dropping those rows. */
+    private importHiding(): Hiding {
+        return { hideAdult: this.state.prefs.hideAdult, hide247: this.state.prefs.hide247 };
+    }
+
     private async keepLibrary(library: Library): Promise<void> {
-        await this.saved.saveLibrary(library);
-        this.set({ library, libraryLoad: { busy: false, result: { ok: true, text: t.refreshedLibrary } } });
+        const deferred = library.deferredEpisodes;
+        const browse: Library = {
+            movieCategories: library.movieCategories,
+            showCategories: library.showCategories,
+            movies: library.movies,
+            shows: library.shows.map((show) => (show.episodes ? { ...show, episodes: undefined } : show)),
+            savedAt: library.savedAt,
+        };
+        await this.saved.saveLibrary(browse);
+        if (deferred) await this.saved.saveDeferred(deferred);
+        this.set({
+            library: browse,
+            ...(deferred ? { episodes: {} } : {}),
+            libraryLoad: { busy: false, result: { ok: true, text: t.refreshedLibrary } },
+        });
         await this.seedFavourites();
         await this.syncProgressFromAccount();
     }
@@ -698,7 +728,8 @@ export class AppModel {
 
     /** Settings › Content and the tabs' Sort: on screen at once, then kept. */
     async setPrefs(patch: Partial<Prefs>): Promise<void> {
-        const prefs = { ...this.state.prefs, ...patch };
+        const before = this.state.prefs;
+        const prefs = { ...before, ...patch };
         const category = (kind: "movies" | "shows") => (kind === "movies" ? this.state.movieCategory : this.state.showCategory);
         this.set({ prefs });
         // A category that just got hidden can't stay picked.
@@ -710,6 +741,9 @@ export class AppModel {
             }
         }
         await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+        // An M3U import left hidden rows out. Turning a filter off refreshes so they can load.
+        const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
+        if (reveal && this.state.login?.kind === "link") void this.refreshNow();
     }
 
     /** The tab's Sort button: the next order (Playlist order, Recently added, Newest, Top rated, A to Z). */
@@ -1007,8 +1041,29 @@ export class AppModel {
     }
 
     async loadEpisodes(title: Title): Promise<void> {
+        if (title.episodes?.length) {
+            this.set({
+                episodes: { ...this.state.episodes, [title.id]: title.episodes },
+                episodesLoad: { id: title.id, busy: false, failed: false },
+            });
+            return;
+        }
         const login = this.state.login;
-        if (!login || login.kind !== "xtream" || title.seriesId === undefined) return;
+        if (!login || login.kind !== "xtream" || title.seriesId === undefined) {
+            this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
+            try {
+                const episodes = await this.saved.loadDeferred(title.id);
+                this.set({
+                    episodes: { ...this.state.episodes, [title.id]: episodes },
+                    episodesLoad: { id: title.id, busy: false, failed: false },
+                });
+                await this.syncProgressFromAccount();
+            } catch (error) {
+                log.warn("AppModel", "episodes", error);
+                this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
+            }
+            return;
+        }
         this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
         try {
             const answer = await this.services.http.getJson(seriesInfoUrl(login, title.seriesId));

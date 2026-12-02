@@ -48,17 +48,45 @@ describe("M3U", () => {
                 "",
             ].join("\n"),
         );
-        const { channels, movies, shows, movieCategories, showCategories } = reader.end();
+        const { channels, movies, shows, movieCategories, showCategories, deferredEpisodes } = reader.end();
         expect(channels).toEqual([]);
         expect(movies[0]).toMatchObject({ name: "Paper Boats (2025)", year: 2025, poster: "http://logo/m.jpg", kind: "movie" });
         expect(movieCategories.map((c) => c.name)).toEqual(["Films"]);
         expect(showCategories.map((c) => c.name)).toEqual(["Drama"]);
         expect(shows).toHaveLength(1);
         expect(shows[0].name).toBe("Harbour Street");
-        expect(shows[0].episodes!.map((e) => [e.season, e.episode, e.name])).toEqual([
+        expect(shows[0].episodes).toBeUndefined();
+        expect(deferredEpisodes[shows[0].id].map((e) => [e.season, e.episode, e.name])).toEqual([
             [1, 1, null],
             [1, 2, "The Night Shift"],
         ]);
+    });
+
+    it("skips adult and 24/7 categories at import and keeps episodes off the show", () => {
+        const reader = new M3uReader({ hideAdult: true, hide247: true });
+        reader.feed(
+            [
+                "#EXTM3U",
+                '#EXTINF:-1 group-title="News",Harbour News',
+                "http://tv.example/live/1.ts",
+                '#EXTINF:-1 group-title="XXX | Adults",Late',
+                "http://tv.example/live/2.ts",
+                '#EXTINF:-1 group-title="Comedy",24/7 Friends',
+                "http://tv.example/live/3.ts",
+                '#EXTINF:-1 group-title="Drama",Harbour Street S01E01',
+                "http://tv.example/series/11.mp4",
+                '#EXTINF:-1 group-title="XXX",Harbour Street S01E02 Hidden',
+                "http://tv.example/series/12.mp4",
+                "",
+            ].join("\n"),
+        );
+        const { channels, shows, movies, deferredEpisodes } = reader.end();
+        expect(channels.map((c) => c.name)).toEqual(["Harbour News"]);
+        expect(movies).toEqual([]);
+        expect(shows).toHaveLength(1);
+        expect(shows[0].episodes).toBeUndefined();
+        expect(deferredEpisodes[shows[0].id]).toHaveLength(1);
+        expect(deferredEpisodes[shows[0].id][0].name).toBeNull();
     });
 });
 
@@ -317,6 +345,10 @@ describe("storage", () => {
         expect(kept.e0).toBe(90);
         expect(kept.e5).toBeUndefined();
         expect((await s.savePosition("e0", 0)).e0).toBeUndefined();
+        await s.saveDeferred({ "s:Harbour Street": [{ id: "e1", season: 1, episode: 1, name: "Pilot", url: "http://e/1" }] });
+        expect(await s.loadDeferred("s:Harbour Street")).toEqual([{ id: "e1", season: 1, episode: 1, name: "Pilot", url: "http://e/1" }]);
+        await s.saveDeferred({});
+        expect(await s.loadDeferred("s:Harbour Street")).toEqual([]);
         await s.reset();
         expect(await store.keys()).toEqual([]);
     });

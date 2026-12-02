@@ -2,12 +2,17 @@
 // An Xtream server is read through its JSON API, as Android does (data/XtreamImport.kt), and through its M3U download
 // when the API is off; an M3U link is read as it downloads. None of this is a stream connection: the one-connection
 // rule (scope.md) is the player's (player.ts).
-import { ChannelNumbers, toItem, type Item } from "./catalog.ts";
+import { ChannelNumbers, hashText, toItem, type Item } from "./catalog.ts";
 import { core, M3uReader, Xtream, type Entry } from "./core.ts";
 import { xtreamDays } from "./guide.ts";
 import { HttpError, readJson, readText, type Progress } from "./http.ts";
+import { DEFAULT_IMPORT_HIDING, episodeShowName, hiddenAtImport, isM3uEpisodeUrl, m3uShowKey, m3uShowUrl, type Hiding } from "./lazy.ts";
 import type { PlaylistLogin } from "./login.ts";
 import type { AbortSignalLike, Fetch } from "./platform.ts";
+import { fnv64 } from "./stableid.ts";
+
+export { episodeShowName, hiddenAtImport, isM3uEpisodeUrl, materializeShow, m3uShowKey, m3uShowUrl } from "./lazy.ts";
+export type { Hiding } from "./lazy.ts";
 
 /** The steps, for the screen to name in its own language. */
 export type StepId = "login" | "live" | "movies" | "shows" | "playlist" | "guide";
@@ -24,6 +29,15 @@ export interface LoadEvents {
     onStep(step: Step): void;
     /** A batch of items in playlist order; the app writes it to its store before the next arrives. */
     onItems(items: Item[]): void | Promise<void>;
+    /**
+     * M3U episodes held out of the catalogue until their show is opened. Present only when the app can store them;
+     * without it, episodes stay in `onItems` so nothing is dropped.
+     */
+    onDeferred?(items: Item[]): void | Promise<void>;
+    /** What an M3U import leaves out. Defaults to adult hidden and 24/7 kept. Xtream's JSON API is not filtered here. */
+    hiding?: Hiding;
+    /** Collapse M3U episodes to one stand-in per show. Default on when `onDeferred` is set. */
+    lazyEpisodes?: boolean;
 }
 
 export interface LoadResult {
@@ -83,18 +97,39 @@ class Counter {
     shows = 0;
     readonly numbers = new ChannelNumbers();
     private batch: Item[] = [];
+    private deferred: Item[] = [];
+    private readonly seenShows = new Set<string>();
     private readonly events: LoadEvents;
+    /** Set for an M3U read: leave hidden rows out, and collapse episodes when the app stores them. */
+    private readonly hiding: Hiding | null;
+    private readonly lazy: boolean;
 
-    constructor(events: LoadEvents) {
+    constructor(events: LoadEvents, m3u: boolean) {
         this.events = events;
+        this.hiding = m3u ? (events.hiding ?? DEFAULT_IMPORT_HIDING) : null;
+        this.lazy = m3u && events.lazyEpisodes !== false && typeof events.onDeferred === "function";
     }
 
     async add(entry: Entry, extra?: Parameters<typeof toItem>[2]): Promise<void> {
-        if (entry.kind === "live") this.live++;
-        else if (entry.kind === "movie") this.movies++;
-        else this.shows++;
-        this.batch.push(toItem(entry, this.numbers.number(entry), extra));
+        if (this.hiding && hiddenAtImport(entry.group, entry.name, this.hiding, entry.adult)) return;
+        const item = toItem(entry, this.numbers.number(entry), extra);
+        if (this.lazy && item.kind === "series" && isM3uEpisodeUrl(item.url)) {
+            const showName = episodeShowName(item.showName, item.name);
+            const key = String(core.showKey(showName));
+            this.deferred.push(item);
+            if (!this.seenShows.has(key)) {
+                this.seenShows.add(key);
+                this.shows++;
+                this.batch.push(standInItem(item, key, showName));
+            }
+        } else {
+            if (item.kind === "live") this.live++;
+            else if (item.kind === "movie") this.movies++;
+            else this.shows++;
+            this.batch.push(item);
+        }
         if (this.batch.length >= BATCH) await this.flush();
+        if (this.deferred.length >= BATCH) await this.flushDeferred();
     }
 
     async flush(): Promise<void> {
@@ -103,6 +138,33 @@ class Counter {
         this.batch = [];
         await this.events.onItems(out);
     }
+
+    async flushDeferred(): Promise<void> {
+        if (!this.deferred.length) return;
+        const out = this.deferred;
+        this.deferred = [];
+        await this.events.onDeferred?.(out);
+    }
+
+    async finish(): Promise<void> {
+        await this.flush();
+        await this.flushDeferred();
+    }
+}
+
+/** One catalogue row for a show, keyed the way Android's `M3uShow.standInId` is (`m3u-show|<showKey>`). */
+function standInItem(episode: Item, showKey: string, showName: string): Item {
+    const url = m3uShowUrl(showKey);
+    return {
+        ...episode,
+        id: `s${hashText(url)}`,
+        name: showName,
+        url,
+        showName,
+        season: 0,
+        episode: 0,
+        androidId: fnv64(`m3u-show|${showKey}`),
+    };
 }
 
 async function loadM3u(
@@ -115,7 +177,7 @@ async function loadM3u(
     count: number,
 ): Promise<LoadResult> {
     const reader = new M3uReader();
-    const counter = new Counter(events);
+    const counter = new Counter(events, true);
     // The first line, which may name the guide (`url-tvg`); it can arrive over several pieces.
     let header = "";
     let headerDone = false;
@@ -142,7 +204,7 @@ async function loadM3u(
         throw new LoadError("unreachable", (error as Error)?.message ?? String(error));
     });
     for (const e of reader.end()) await counter.add(e);
-    await counter.flush();
+    await counter.finish();
     if (counter.live + counter.movies + counter.shows === 0) throw new LoadError("empty", "The playlist has no streams");
     const tvg = /url-tvg="([^"]+)"|x-tvg-url="([^"]+)"/i.exec(header);
     return {
@@ -177,7 +239,7 @@ async function loadXtream(
     const body = JSON.stringify(account ?? {});
     if (core.xtreamAccepted(body) === false) throw new LoadError("login", "The server didn't accept the login");
 
-    const counter = new Counter(events);
+    const counter = new Counter(events, false);
     const get = async (action: string, step: Step["id"], number: number): Promise<Json[]> => {
         const answer = await readJson(fetch, x.actionUrl(action), {
             signal,
@@ -256,8 +318,8 @@ async function loadXtream(
 /** The show id of a stand-in row (an Xtream show before its episodes are read), or null. */
 export const standInId = (url: string): string | null => (url.startsWith("xtream-series:") ? url.slice("xtream-series:".length) : null);
 
-/** An M3U show collapsed until opened on Android (`m3u-show:<showKey>`); TV apps still expand at import for now. */
-export const m3uStandInKey = (url: string): string | null => (url.startsWith("m3u-show:") ? url.slice("m3u-show:".length) : null);
+/** An M3U show collapsed until opened (`m3u-show:<showKey>`), the same stand-in Android writes. */
+export const m3uStandInKey = m3uShowKey;
 
 /** A show's episodes from `get_series_info`, in season and episode order. */
 export async function loadEpisodes(fetch: Fetch, login: PlaylistLogin, show: Item): Promise<Item[]> {

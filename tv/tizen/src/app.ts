@@ -4,10 +4,13 @@ import { forgetServices, readServices, takeServicesFromBackup } from "./services
 import {
     TunedAccount,
     core,
+    episodeShowName,
     loadEpisodes,
     loadGuide,
     loadPlaylist,
     LoadError,
+    materializeShow,
+    m3uShowKey,
     playlistName,
     redactor,
     samePlaylist,
@@ -35,7 +38,18 @@ import {
 } from "@tuned/shared/lists";
 import { gunzipSync } from "fflate";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
-import { clearEverything, clearGuide, dropGeneration, kv, putItems, putProgrammes, readGuide, readKind } from "./db.ts";
+import {
+    clearEverything,
+    clearGuide,
+    dropGeneration,
+    kv,
+    putDeferred,
+    putItems,
+    putProgrammes,
+    readDeferred,
+    readGuide,
+    readKind,
+} from "./db.ts";
 import { log, safely } from "./log.ts";
 import { tvFetch } from "./net.ts";
 import { forgetKey, seal, unseal } from "./secret.ts";
@@ -188,9 +202,14 @@ export async function start(): Promise<void> {
 const REFRESH_EVERY = 6 * 3_600_000;
 
 export async function saveSettings(next: Partial<Settings>): Promise<void> {
-    settings.set({ ...settings.get(), ...next });
-    await kv.set(KEYS.settings, JSON.stringify(settings.get()));
+    const before = settings.get();
+    const now = { ...before, ...next };
+    settings.set(now);
+    await kv.set(KEYS.settings, JSON.stringify(now));
     libraryVersion.set((v) => v + 1);
+    // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
+    const reveal = (before.hideAdult && !now.hideAdult) || (before.hide247 && !now.hide247);
+    if (reveal && current()?.login.kind === "m3u") void refreshNow();
 }
 
 /** Free: one playlist. More than one is Premium, through the Tuned account (premium.md). */
@@ -261,9 +280,21 @@ export async function refreshNow(): Promise<void> {
     const gen = p.gen + 1;
     refresh.set({ running: true, step: null, startedAt: Date.now(), error: null, finishedAt: 0 });
     try {
+        const { hideAdult, hide247 } = settings.get();
         const result = await loadPlaylist(tvFetch, p.login, {
             onStep: (step) => refresh.set((r) => ({ ...r, step })),
             onItems: (items) => putItems(p.id, gen, items),
+            onDeferred: (items) => {
+                const groups = new Map<string, Item[]>();
+                for (const item of items) {
+                    const key = core.showKey(episodeShowName(item.showName, item.name));
+                    const rows = groups.get(key) ?? [];
+                    rows.push(item);
+                    groups.set(key, rows);
+                }
+                return Promise.all([...groups].map(([key, rows]) => putDeferred(p.id, gen, key, rows))).then(() => undefined);
+            },
+            hiding: { hideAdult, hide247 },
         });
         const updated: SavedPlaylist = { ...p, gen, guideUrl: result.guideUrl, refreshedAt: Date.now(), timezone: result.timezone ?? null };
         playlists.set(playlists.get().map((x) => (x.id === p.id ? updated : x)));
@@ -424,9 +455,14 @@ export function shows(items: Item[]): Item[] {
 export async function episodesOf(show: Item): Promise<Item[]> {
     const p = current();
     if (!p) return [];
+    const deferredKey = m3uShowKey(show.url);
+    if (deferredKey) {
+        const stored = await safely("Episodes", () => readDeferred(p.id, p.gen, deferredKey), [] as Item[]);
+        return materializeShow(show.url, stored) ?? [];
+    }
     const all = await kindItems("series");
     const key = core.showKey(show.showName ?? show.name);
-    const own = all.filter((i) => core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:"));
+    const own = all.filter((i) => core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:") && !m3uShowKey(i.url));
     if (own.length) return own.sort((a, b) => a.season - b.season || a.episode - b.episode);
     return safely("Episodes", () => loadEpisodes(tvFetch, p.login, show), []);
 }
