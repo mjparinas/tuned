@@ -1,13 +1,13 @@
 package com.tunedplayer.app.player
 
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.AppContainer
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.data.AppSettings
-import com.tunedplayer.app.data.Offline
-import com.tunedplayer.app.data.SubtitleRepository
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.hiddenKeys
@@ -42,8 +42,8 @@ suspend fun playerSiblings(
 /** Sources needed to resolve sibling items off the main thread once playback has started. */
 internal class DeferredQueueSources(
     val db: TunedDatabase,
-    val offline: Offline,
-    val subtitles: SubtitleRepository,
+    val offlineFiles: suspend (List<Long>) -> Map<Long, File>,
+    val savedSubtitles: suspend (Collection<Long>) -> Map<Long, File>,
     val onlineNow: () -> Boolean,
 )
 
@@ -86,8 +86,8 @@ internal suspend fun loadDeferredQueue(
     val live = ContentKind.fromCode(item.kind) == ContentKind.LIVE
     val (otherLocal, savedSubs) =
         coroutineScope {
-            val localDeferred = async { sources.offline.files(otherIds) }
-            val subsDeferred = async { if (live) emptyMap() else sources.subtitles.saved(otherIds) }
+            val localDeferred = async { sources.offlineFiles(otherIds) }
+            val subsDeferred = async { if (live) emptyMap() else sources.savedSubtitles(otherIds) }
             localDeferred.await() to subsDeferred.await()
         }
     val combinedLocal = initialLocal + otherLocal
@@ -121,6 +121,7 @@ internal class DeferredQueueTarget(
 )
 
 /** Launches [loadDeferredQueue] in [scope] when [enabled] and splices the result into [target] when ready. */
+@OptIn(UnstableApi::class)
 internal fun launchDeferredQueue(
     enabled: Boolean,
     scope: CoroutineScope,
@@ -130,7 +131,8 @@ internal fun launchDeferredQueue(
     target: DeferredQueueTarget,
 ): Job? {
     if (!enabled) return null
-    val sources = DeferredQueueSources(container.db, container.offline, container.subtitles, container.connectivity::onlineNow)
+    val sources =
+        DeferredQueueSources(container.db, container.offline::files, container.subtitles::saved, container.connectivity::onlineNow)
     return scope.launchSafely("Player") {
         val deferred = loadDeferredQueue(sources, settings, item, target.local, target.streamHeaders) ?: return@launchSafely
         if (target.isActivePlayer() && deferred.spliceInto(target.exo, item.id)) {

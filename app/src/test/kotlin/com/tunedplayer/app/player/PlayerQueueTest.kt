@@ -5,14 +5,9 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.data.AppSettings
-import com.tunedplayer.app.data.CredentialStore
-import com.tunedplayer.app.data.Offline
-import com.tunedplayer.app.data.SettingsRepository
-import com.tunedplayer.app.data.SubtitleRepository
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import kotlinx.coroutines.test.runTest
-import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,9 +50,7 @@ class PlayerQueueTest {
     fun `deferred queue splits sibling episodes around the active one`() = runTest {
         val eps = listOf(episode(10, 1, 1), episode(11, 1, 2), episode(12, 1, 3), episode(13, 2, 1))
         db.items().insertAll(eps)
-        val offline = Offline(context, db, SettingsRepository(context)) { false }
-        val subs = SubtitleRepository(context, db, OkHttpClient(), CredentialStore(context))
-        val sources = DeferredQueueSources(db, offline, subs) { true }
+        val sources = DeferredQueueSources(db, { emptyMap() }, { emptyMap() }) { true }
 
         val deferred = loadDeferredQueue(sources, AppSettings(), eps[2], emptyMap(), mutableMapOf())
 
