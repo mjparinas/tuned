@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
@@ -226,13 +228,12 @@ class BrowseScreenshots : Screenshots() {
         then = {
             // A TV's grid opens scrolled past the rows across its top, so Edit is brought back into the tree first.
             val edit = hasText(text(R.string.continue_edit))
-            // Tried on each up-and-down scroller (the rail is one too) until the grid brings Edit back.
-            val scrollers = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-            val count = compose.onAllNodes(scrollers).fetchSemanticsNodes().size
-            for (i in 0 until count) {
-                if (compose.onAllNodes(edit).fetchSemanticsNodes().isNotEmpty()) break
-                runCatching { compose.onAllNodes(scrollers)[i].performScrollToNode(edit) }
+            // The lazy lists (the grid, never the rail) take a scroll to their first row, where Continue watching sits.
+            val lazyLists = SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex)
+            compose.onAllNodes(lazyLists).fetchSemanticsNodes().indices.forEach { i ->
+                runCatching { compose.onAllNodes(lazyLists)[i].performScrollToIndex(0) }
             }
+            compose.waitUntil(15_000L) { compose.onAllNodes(edit).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodes(edit).onFirst().performClick()
         },
     )
