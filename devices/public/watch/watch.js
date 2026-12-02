@@ -1,7 +1,7 @@
 // The web player at /watch (docs/decisions/web.md): Premium Live TV in the browser, one stream and one browser at a
 // time, straight from the provider with no relay. Channels come from the copy the Tuned app keeps in the account, as
 // Channels and guide does. Behind the web_player flag (preview deployments and localhost always).
-import { drawNav, flagOn } from "/account/nav.js";
+import { drawNav, finishLoading, flagOn } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 import { isPreviewHost } from "/check/verdict.mjs";
 import { ago, applyFilters, fromAppCopy, NO_FILTERS, nowNext, parseWholeIds, platformOf, vlcLink } from "/account/channels/core.mjs";
@@ -178,6 +178,11 @@ function drawList() {
     );
 }
 
+function setChannelsLoading(on) {
+    $("watch-channels-loading").hidden = !on;
+    $("watch-layout").hidden = on;
+}
+
 function showChannels(channels, guide, sourceLine) {
     for (const c of channels) c.hasGuide = Boolean(c.epgId && guide.has(c.epgId));
     state.channels = channels;
@@ -185,6 +190,7 @@ function showChannels(channels, guide, sourceLine) {
     state.shown = PAGE;
     tell("source", sourceLine, "ok");
     drawList();
+    setChannelsLoading(false);
 }
 
 async function openPlaylist(p) {
@@ -196,10 +202,12 @@ async function openPlaylist(p) {
     url.searchParams.set("playlist", p.id);
     history.replaceState(null, "", url);
     $("channels-link").href = `/account/channels?playlist=${encodeURIComponent(p.id)}`;
+    setChannelsLoading(true);
     if (p.kind === "stalker") {
         tell("source", "A MAC portal only works in the Tuned app.", "error");
         state.channels = [];
         drawList();
+        setChannelsLoading(false);
         return;
     }
     tell("source", "Getting your channels…", "ok");
@@ -226,6 +234,7 @@ async function openPlaylist(p) {
         );
         state.channels = [];
         drawList();
+        setChannelsLoading(false);
         return;
     }
     tell(
@@ -235,6 +244,7 @@ async function openPlaylist(p) {
     );
     state.channels = [];
     drawList();
+    setChannelsLoading(false);
 }
 
 // ---------- playback ----------
@@ -298,27 +308,46 @@ function showGate(which) {
 }
 
 async function start() {
-    if (!(await enabled())) return showGate("off");
+    const main = document.querySelector("main");
+    if (!(await enabled())) {
+        main.classList.remove("signed-in");
+        finishLoading();
+        return showGate("off");
+    }
 
     const me = await getJson("/api/account/me");
-    if (me.status === "signed out" || me.http === 401) return showGate("signed-out");
+    if (me.status === "signed out" || me.http === 401) {
+        main.classList.remove("signed-in");
+        finishLoading();
+        return showGate("signed-out");
+    }
     // Same account chrome as Channels and Check: left menu on a desktop once signed in.
-    document.querySelector("main").classList.add("signed-in");
+    main.classList.add("signed-in");
     drawNav($("account-nav"), "watch");
     $("account-nav").hidden = false;
-    if (!me.premium) return showGate("need-premium");
+    if (!me.premium) {
+        finishLoading();
+        return showGate("need-premium");
+    }
 
     const library = await getJson("/api/account/library");
-    if (library.status === "signed out") return showGate("signed-out");
+    if (library.status === "signed out") {
+        main.classList.remove("signed-in");
+        finishLoading();
+        return showGate("signed-out");
+    }
     const playlists = (library.playlists ?? []).filter((p) => p.kind === "xtream" || p.kind === "link" || p.kind === "file");
     state.playlists = playlists;
     if (!playlists.length) {
         showGate("signed-in");
+        finishLoading();
+        setChannelsLoading(false);
         tell("source", "No playlists in this account yet. Add one in the app or on Playlists and settings.", "error");
         return;
     }
 
     showGate("signed-in");
+    finishLoading();
     browserId();
     const wanted = new URLSearchParams(location.search).get("playlist");
     const first = playlists.find((p) => p.id === wanted) ?? playlists[0];
@@ -351,4 +380,7 @@ async function start() {
     await openPlaylist(first);
 }
 
-start().catch(() => tell("status", "Something went wrong loading Watch.", "error"));
+start().catch(() => {
+    finishLoading();
+    tell("status", "Something went wrong loading Watch.", "error");
+});

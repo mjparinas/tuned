@@ -4,6 +4,36 @@
     padding-bottom: 16px;
 }
 
+/* Channel load skeleton (Melvin, 2026-12-02): stage + list bones while the app copy is asked. */
+.watch-channels-loading[hidden],
+.watch-layout[hidden] {
+    display: none !important;
+}
+
+.watch-skeleton-layout {
+    display: grid;
+    gap: 16px;
+    margin-top: 12px;
+}
+
+@media (min-width: 900px) {
+    .watch-skeleton-layout {
+        grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.9fr);
+        align-items: start;
+    }
+}
+
+.watch-skeleton-stage {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    border-radius: 12px;
+    min-height: 0;
+}
+
+.watch-skeleton-list {
+    margin-top: 0;
+}
+
 .watch-bar {
     display: flex;
     flex-wrap: wrap;

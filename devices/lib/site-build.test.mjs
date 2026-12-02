@@ -232,7 +232,8 @@ test("the landing page's hero has the one download button and no Coming soon bad
     assert.ok(!html.includes('id="download"'), "no dead #download section");
     assert.ok(!html.includes("See every feature"), "closing CTA is download-only");
     assert.ok(html.includes("feature-more"), "feature groups progressive-disclose after a short list");
-    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Blog and Account in a Menu");
+    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Guides, Blog and Account in a Menu");
+    assert.match(html, /class="links"[\s\S]*href="\/blog\/guides\/">Guides<\/a>/);
 });
 
 test("From the blog shows the chosen posts, then the newest that aren't release notes", async () => {
@@ -376,6 +377,8 @@ test("blog index is a help desk: guides first, curated previews, no kind on card
         ["whats-new/tuned-2-1-0.md"],
     );
     assert.equal(navIsCurrent("/blog/", "/blog/whats-new/"), true);
+    assert.equal(navIsCurrent("/blog/", "/blog/guides/android-tv/"), false);
+    assert.equal(navIsCurrent("/blog/guides/", "/blog/guides/android-tv/"), true);
     assert.equal(navIsCurrent("/account", "/blog/"), false);
     const html = indexPage(SITE, { posts });
     assert.match(html, /aria-current="page">Blog<\/a>/);

@@ -384,7 +384,9 @@ export function ctaCard(site, place) {
 /** Whether a main-nav href is the page the person is on. */
 export const navIsCurrent = (href, path = "") => {
     if (!path) return false;
-    if (href === "/blog/" || href === "/blog") return path === "/blog/" || path.startsWith("/blog/");
+    if (href === "/blog/guides/" || href === "/blog/guides") return path === "/blog/guides/" || path.startsWith("/blog/guides/");
+    // Guides has its own header link, so it isn't marked as Blog.
+    if (href === "/blog/" || href === "/blog") return (path === "/blog/" || path.startsWith("/blog/")) && !path.startsWith("/blog/guides/");
     if (href === "/account") return path === "/account" || path.startsWith("/account/");
     return false;
 };
@@ -397,6 +399,7 @@ export const siteHeader = (site, path = "") => {
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="36" height="36" /><span>${site.name}</span></a>
 <div class="links">
 ${link("/#features", "Features")}
+${link("/blog/guides/", "Guides")}
 ${link("/blog/", "Blog")}
 ${link("/account", "Account")}
 </div>
@@ -404,6 +407,7 @@ ${link("/account", "Account")}
 <summary>Menu</summary>
 <div class="nav-menu-panel">
 ${link("/#features", "Features")}
+${link("/blog/guides/", "Guides")}
 ${link("/blog/", "Blog")}
 ${link("/account", "Account")}
 </div>
@@ -446,7 +450,14 @@ export function chromeScript(site) {
     const path = location.pathname;
     for (const a of root.querySelectorAll(".links a[href], .nav-menu-panel a[href]")) {
         const href = a.getAttribute("href");
-        if ((href === "/blog/" || href === "/blog") && (path === "/blog/" || path.startsWith("/blog/"))) {
+        if ((href === "/blog/guides/" || href === "/blog/guides") && (path === "/blog/guides/" || path.startsWith("/blog/guides/"))) {
+            a.setAttribute("aria-current", "page");
+        }
+        if (
+            (href === "/blog/" || href === "/blog") &&
+            (path === "/blog/" || path.startsWith("/blog/")) &&
+            !path.startsWith("/blog/guides/")
+        ) {
             a.setAttribute("aria-current", "page");
         }
         if (href === "/account" && (path === "/account" || path.startsWith("/account/"))) {
