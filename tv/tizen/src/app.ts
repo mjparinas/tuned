@@ -114,6 +114,8 @@ export const accountHistory = store<AccountHistory>(NO_HISTORY);
 /** Bumped whenever the lists on the device change, so screens read them again. */
 export const libraryVersion = store(0);
 export const guideVersion = store(0);
+/** Search's "In the guide": open Live TV's grid on this channel and programme start, then clear. */
+export const guideFocus = store<{ channelId: string; start: number } | null>(null);
 export const ready = store(false);
 
 export const tunedAccount = new TunedAccount({
