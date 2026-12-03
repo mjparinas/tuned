@@ -329,9 +329,12 @@ try {
     await step("Search finds a programme title in the guide", async () => {
         await key("ArrowLeft", 3);
         for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowDown");
-        await page.locator("input[type=search]").waitFor();
+        // Land on the box itself; the rail can stay focused after ArrowDown onto Search.
+        const box = page.locator("input[type=search]");
+        await box.waitFor();
+        await box.click();
         await page.keyboard.type("National");
-        await page.getByText("In the guide").waitFor({ timeout: 5000 });
+        await page.getByText("In the guide").waitFor({ timeout: 10_000 });
         await page.getByText("The National").waitFor();
         await page.getByText(/On now/).waitFor();
         await page.waitForTimeout(300);

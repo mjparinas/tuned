@@ -1,7 +1,7 @@
 import type { Fetch } from "@tuned/shared/platform";
 import { pbkdf2Sync } from "node:crypto";
 import { fnv64 } from "@tuned/shared/stableid";
-import { AppModel, CONTINUE, FAVOURITES, hasPremium, type Found } from "../src/app/model";
+import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
 
@@ -334,6 +334,33 @@ describe("search, favourites and TMDB details on Vega", () => {
         expect(again.visibleTitles("movies").map((x) => x.id)).toEqual(["m7"]);
         await again.signOut();
         expect(again.state.favourites.size).toBe(0);
+    });
+
+    it("records Recent channels newest first and reorders Favourites with up and down", async () => {
+        const store = memoryStore();
+        const model = make(store);
+        await model.useLogin(login);
+        await until(() => !!model.state.lineup);
+        const a = model.state.lineup!.channels[0]!;
+        const b = model.state.lineup!.channels[1]!;
+        await model.play(a);
+        await model.play(b);
+        expect(model.state.recent.map((w) => w.id)).toEqual([b.id, a.id]);
+        model.pickCategory(RECENT);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+
+        await model.toggleFavourite(a.id, a.name);
+        await model.toggleFavourite(b.id, b.name);
+        model.pickCategory(FAVOURITES);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([a.id, b.id]);
+        await model.moveFavouriteChannel(1, -1);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+
+        const again = make(store);
+        await again.boot();
+        expect(again.state.recent.map((w) => w.id)).toEqual([b.id, a.id]);
+        again.pickCategory(FAVOURITES);
+        expect(again.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
     });
 
     it("fills a page from TMDB, with real episode names, and keeps the playlist's own when TMDB is down", async () => {
