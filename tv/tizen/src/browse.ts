@@ -35,6 +35,12 @@ export interface BrowsePrefs {
     skipIntroMs: number;
     /** Settings › Play next episode automatically. */
     autoPlayNext: boolean;
+    /** Settings › Channel health › Hide channels that keep failing (on by default). */
+    hideDeadChannels: boolean;
+    /** Settings › Channel health › Hide channels that won't play (on by default). */
+    hideFailedOnPlay: boolean;
+    /** Settings › Channel health › Hide empty event channels (on by default). */
+    hidePlaceholders: boolean;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -49,6 +55,9 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     autoSubtitles: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
+    hideDeadChannels: true,
+    hideFailedOnPlay: true,
+    hidePlaceholders: true,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -66,6 +75,9 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         autoSubtitles: saved?.autoSubtitles !== false,
         skipIntroMs: isSkipIntroMs(saved?.skipIntroMs) ? saved.skipIntroMs : DEFAULT_BROWSE.skipIntroMs,
         autoPlayNext: saved?.autoPlayNext !== false,
+        hideDeadChannels: saved?.hideDeadChannels !== false,
+        hideFailedOnPlay: saved?.hideFailedOnPlay !== false,
+        hidePlaceholders: saved?.hidePlaceholders !== false,
     };
 }
 

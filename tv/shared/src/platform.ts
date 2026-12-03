@@ -89,6 +89,9 @@ export interface CryptoLike {
 /** Unzips gzip bytes: `DecompressionStream` on newer TVs, pako elsewhere. */
 export type Gunzip = (bytes: Uint8Array) => Promise<Uint8Array>;
 
+/** Zips bytes for ChannelShare / CatalogShare uploads (`fflate` on Tizen, `pako` on Vega). */
+export type Gzip = (bytes: Uint8Array) => Promise<Uint8Array> | Uint8Array;
+
 /** Writes a line to the app's log. tv/shared never passes it a login; links go through `redact` first. */
 export type Log = (tag: string, message: string) => void;
 
