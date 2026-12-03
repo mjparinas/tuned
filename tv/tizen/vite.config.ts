@@ -14,6 +14,7 @@ const keys = {
     trakt: (process.env.TRAKT_CLIENT_ID ?? "").trim(),
     simkl: (process.env.SIMKL_CLIENT_ID ?? "").trim(),
     tmdb: (process.env.TMDB_API_KEY ?? "").trim(),
+    opensubtitles: (process.env.OPENSUBTITLES_API_KEY ?? "").trim(),
 };
 
 export default defineConfig({
