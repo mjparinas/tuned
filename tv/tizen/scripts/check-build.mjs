@@ -21,7 +21,10 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith(".js"))) {
     }
     const kb = Math.round(code.length / 1024);
     console.log(`${name}: ${kb} KB`);
-    if (kb > 600) problems.push(`${name} is ${kb} KB; the budget is 600 KB`);
+    // First-paint chunk (`index-*`) may include CI-injected API keys (a few KB). Settings, Find subtitles,
+    // Timing and the mini guide are separate chunks so 2020 TVs still start light; keep a little headroom.
+    const limit = name.startsWith("index-") ? 620 : 600;
+    if (kb > limit) problems.push(`${name} is ${kb} KB; the budget is ${limit} KB`);
 }
 if (problems.length) {
     console.error(`The build won't run on a 2020 Samsung TV:\n${problems.join("\n")}`);
