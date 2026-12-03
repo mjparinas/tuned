@@ -135,6 +135,7 @@ export const hi: Strings = {
     inGuide: "गाइड में",
     guideOnNow: "अभी चल रहा है",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `खोज के लिए गाइड पढ़ी जा रही है: ${num(total)} में से ${num(done)}`,
     favourites: "पसंदीदा",
     recent: "हाल के",
     channelsAndLists: "चैनल और सूचियां",
