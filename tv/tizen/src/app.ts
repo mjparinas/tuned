@@ -3,6 +3,7 @@
 import { forgetServices, readServices, takeServicesFromBackup } from "./services.ts";
 import { forgetSubtitles, takeSubtitlesFromBackup } from "./subtitles.ts";
 import {
+    LastChannels,
     TunedAccount,
     core,
     episodeShowName,
@@ -16,7 +17,9 @@ import {
     m3uShowKey,
     playlistName,
     redactor,
+    resolveStartChannel,
     samePlaylist,
+    startsOnLastChannel,
     type AccountState,
     type Item,
     type Kind,
@@ -89,6 +92,8 @@ export interface Settings extends BrowsePrefs {
     readonly channelNumbers: boolean;
     /** Live TV as a grid guide instead of a list (playlist.md › Grid guide); the list stays the default, as on Android. */
     readonly guideGrid: boolean;
+    /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
+    readonly startOnLastChannel: boolean;
 }
 
 /** Days of guide kept ahead, and how far the grid scrolls. */
@@ -98,7 +103,11 @@ export const playlists = store<SavedPlaylist[]>([]);
 export const currentId = store<string | null>(null);
 export const refresh = store<Refresh>({ running: false, step: null, startedAt: 0, error: null, finishedAt: 0 });
 export const account = store<AccountState>(SIGNED_OUT);
-export const settings = store<Settings>({ channelNumbers: true, guideGrid: false, ...browsePrefs(null) });
+export const settings = store<Settings>({ channelNumbers: true, guideGrid: false, startOnLastChannel: false, ...browsePrefs(null) });
+/** Last live channel per playlist and profile (`@tuned/shared/last-channel`). */
+export const lastChannels = new LastChannels(kv);
+/** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
+let didAutoStart = false;
 /** Teams, leagues and fighters followed on the phone or the website (events.md). */
 export const follows = store<string[]>([]);
 export const favourites = store<Set<string>>(new Set());
@@ -171,6 +180,7 @@ export async function start(): Promise<void> {
                 settings.set({
                     channelNumbers: parsed.channelNumbers !== false,
                     guideGrid: parsed.guideGrid === true,
+                    startOnLastChannel: parsed.startOnLastChannel === true,
                     ...browsePrefs(parsed),
                 });
             }
@@ -772,6 +782,36 @@ export async function useProfile(id: string | null): Promise<void> {
     else await kv.remove(KEYS.profile);
     await loadFavourites();
     libraryVersion.set((v) => v + 1);
+}
+
+/** Remembers the live channel just opened, for Start on the last channel and Live TV focus. */
+export function rememberLastChannel(item: Item): void {
+    if (item.kind !== "live") return;
+    const playlist = currentId.get();
+    if (!playlist) return;
+    void lastChannels.save(playlist, profileId.get(), item.id).catch(() => undefined);
+}
+
+/**
+ * Like a cable box: once per open, with the setting on and Who's watching answered, open the player on the last
+ * visible live channel (or the first when none is stored). Returns the item when it started playback.
+ */
+export async function maybeStartLastChannel(play: (item: Item, list: readonly Item[]) => Promise<void>): Promise<Item | null> {
+    if (didAutoStart) return null;
+    const waiting = profiles.get().profiles.length > 1 && !profilePicked.get();
+    if (!startsOnLastChannel({ startOnLastChannel: settings.get().startOnLastChannel, waitingForProfile: waiting })) return null;
+    const playlist = current();
+    if (!playlist?.gen) return null;
+    didAutoStart = true;
+    const all = visibleItems(await kindItems("live"));
+    const saved = await lastChannels.load(playlist.id, profileId.get()).catch(() => null);
+    const channel = resolveStartChannel(saved, all);
+    if (!channel) return null;
+    // Open in the channel's own group so up/down walk that list, as picking it from Live TV would.
+    const group = channel.group ? inGroup(all, channel.group) : all;
+    const list = group.some((c) => c.id === channel.id) ? group : all;
+    await play(channel, list);
+    return channel;
 }
 
 // ---- The guide ----
