@@ -329,6 +329,9 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <ManageLists model={model} state={state} />
                     </Section>
                 ) : null}
+                <Section title={t.channelsAndLists}>
+                    <Choice label={t.orderFavourites} value={t.orderFavouritesSummary} onPress={() => model.go("favourite-order")} />
+                </Section>
                 {TRACKERS.filter((name) => model.trackerAvailable(name)).map((name) => (
                     <Section key={name} title={TRACKER_WORDS[name]().name}>
                         <TrackerSection model={model} state={state} name={name} />
@@ -383,6 +386,23 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         onPress={() => {
                             const at = TUNE_WAITS.indexOf(state.prefs.tuneWaitS as (typeof TUNE_WAITS)[number]);
                             void model.setPrefs({ tuneWaitS: TUNE_WAITS[(at + 1) % TUNE_WAITS.length] });
+                        }}
+                    />
+                </Section>
+                <Section title={t.playbackTitle}>
+                    <Toggle
+                        label={t.autoPlayNext}
+                        hint=""
+                        on={state.prefs.autoPlayNext}
+                        onChange={(autoPlayNext) => void model.setPrefs({ autoPlayNext })}
+                    />
+                    <Choice
+                        label={t.skipIntroSetting}
+                        value={state.prefs.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(state.prefs.skipIntroMs / 1000)}
+                        onPress={() => {
+                            const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
+                            const at = choices.indexOf(state.prefs.skipIntroMs as (typeof choices)[number]);
+                            void model.setPrefs({ skipIntroMs: choices[(at + 1) % choices.length] });
                         }}
                     />
                 </Section>

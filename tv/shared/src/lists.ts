@@ -205,11 +205,13 @@ export function withEdit<T extends Pick<ListItem, "androidId" | "name" | "logo">
 /** A change the TV makes to the account's backup. Ids are Android's, as decimal text. */
 export type ListChange =
     | { readonly op: "favourite"; readonly profileId: string; readonly itemId: string; readonly on: boolean }
+    /** Settings › Order favourites: `itemIds` first to last (Android ids). Unknown ids are ignored. */
+    | { readonly op: "favourite_order"; readonly profileId: string; readonly itemIds: readonly string[] }
     /** A new list, with `itemId` already inside when given ("Add to list" › New list). */
     | { readonly op: "list_add"; readonly profileId: string; readonly name: string; readonly itemId?: string }
     | { readonly op: "list_delete"; readonly profileId: string; readonly listId: string }
     | { readonly op: "list_item"; readonly profileId: string; readonly listId: string; readonly itemId: string; readonly on: boolean }
-    /** Watch progress (resume time or watched) for a movie or episode. */
+    /** Watch progress (resume time or watched) for a movie or episode. Live Recent uses 0 / 0. */
     | {
           readonly op: "history";
           readonly profileId: string;
@@ -244,6 +246,26 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
         case "favourite":
             toggle(profile, "favourites", change.itemId, change.on);
             return null;
+        case "favourite_order": {
+            const favourites = keyed(profile, "favourites");
+            const byId = new Map(favourites.map((f) => [idText(f.itemId), f] as const).filter((x): x is [string, Row] => !!x[0]));
+            const ordered: Row[] = [];
+            const seen = new Set<string>();
+            for (const id of change.itemIds) {
+                const row = byId.get(id);
+                if (!row || seen.has(id)) continue;
+                seen.add(id);
+                ordered.push(row);
+            }
+            for (const f of favourites) {
+                const id = idText(f.itemId);
+                if (!id || seen.has(id)) continue;
+                seen.add(id);
+                ordered.push(f);
+            }
+            profile.favourites = ordered.map((f, i) => ({ ...f, position: i }));
+            return null;
+        }
         case "list_add": {
             const name = change.name.trim().slice(0, MAX_LIST_NAME);
             if (!name) return "bad name";
