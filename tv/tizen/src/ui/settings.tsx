@@ -1,6 +1,6 @@
 // Settings on the TV: the Tuned account (Premium), Trakt and Simkl, playlists, Refresh now with its progress and how it ended, channel
 // numbers, adult groups, the app log and signing out of everything. Every button answers at once (settings.md).
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
     account,
     canAddPlaylist,
@@ -22,6 +22,7 @@ import {
 import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
+import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -97,6 +98,7 @@ export function Settings(props: { height: number }) {
             ) : null}
             <ManageLists />
             <Services />
+            {subtitleSearchOn() ? <SubtitlesSection s={s} /> : null}
             <section>
                 <h2>{t.playlists}</h2>
                 <div class="buttons" data-row>
@@ -186,6 +188,41 @@ export function Settings(props: { height: number }) {
                 />
             ) : null}
         </div>
+    );
+}
+
+/** Settings › Subtitles when OPENSUBTITLES_API_KEY is built in: auto-find and preferred language. Account stays on the phone. */
+function SubtitlesSection(props: { s: ReturnType<typeof settings.get> }) {
+    const [user, setUser] = useState<string | null>(null);
+    useEffect(() => {
+        void opensubtitles.account().then((a) => setUser(a?.username ?? null));
+    }, []);
+    const lang = props.s.captionLanguage;
+    const langLabel = !lang ? t.settingsCaptionLanguageAny : (t.languageNames[lang] ?? lang);
+    return (
+        <section>
+            <h2>{t.settingsSubtitles}</h2>
+            <Toggle
+                label={t.settingsAutoSubtitles}
+                on={props.s.autoSubtitles}
+                onChange={(on) => void saveSettings({ autoSubtitles: on })}
+            />
+            <p class="muted small">{t.settingsAutoSubtitlesHint}</p>
+            <button
+                type="button"
+                class="row"
+                data-focus
+                onClick={() => {
+                    const at = CAPTION_LANGUAGES.indexOf(lang as (typeof CAPTION_LANGUAGES)[number]);
+                    const next = CAPTION_LANGUAGES[(at + 1) % CAPTION_LANGUAGES.length] ?? "";
+                    void saveSettings({ captionLanguage: next });
+                }}
+            >
+                <span class="grow">{t.settingsCaptionLanguage}</span>
+                <span>{langLabel}</span>
+            </button>
+            <p class="muted small">{user ? t.settingsOpensubtitlesAccountSet(user) : t.settingsOpensubtitlesAccountSummary}</p>
+        </section>
     );
 }
 

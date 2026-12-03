@@ -19,6 +19,13 @@ export interface BrowsePrefs {
     sortMovies: SortOrder;
     sortShows: SortOrder;
     tuneWaitS: number;
+    /**
+     * Preferred caption language for OpenSubtitles search (blank = English), as Android's Captions language. Styling
+     * stays in the Captions thread; this is only what subtitle search asks for.
+     */
+    captionLanguage: string;
+    /** With a film or episode that has no stream captions, fetch the best OpenSubtitles match by itself. */
+    autoSubtitles: boolean;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -27,6 +34,8 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     sortMovies: "provider",
     sortShows: "provider",
     tuneWaitS: 8,
+    captionLanguage: "",
+    autoSubtitles: true,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -38,6 +47,8 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         sortMovies: isSortOrder(saved?.sortMovies) ? saved.sortMovies : DEFAULT_BROWSE.sortMovies,
         sortShows: isSortOrder(saved?.sortShows) ? saved.sortShows : DEFAULT_BROWSE.sortShows,
         tuneWaitS: typeof wait === "number" && (TUNE_WAITS as readonly number[]).includes(wait) ? wait : DEFAULT_BROWSE.tuneWaitS,
+        captionLanguage: typeof saved?.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_BROWSE.captionLanguage,
+        autoSubtitles: saved?.autoSubtitles !== false,
     };
 }
 

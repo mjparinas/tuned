@@ -34,9 +34,13 @@ test("browse settings fall back to the defaults", () => {
         sortMovies: "provider",
         sortShows: "provider",
         tuneWaitS: 8,
+        captionLanguage: "",
+        autoSubtitles: true,
     });
     assert.equal(browsePrefs({ tuneWaitS: 3, sortMovies: "nope" as never }).tuneWaitS, 8);
     assert.equal(browsePrefs({ hideAdult: false, hide247: true, sortShows: "title", tuneWaitS: 12 }).sortShows, "title");
+    assert.equal(browsePrefs({ autoSubtitles: false, captionLanguage: "fr" }).autoSubtitles, false);
+    assert.equal(browsePrefs({ captionLanguage: "fr" }).captionLanguage, "fr");
 });
 
 test("adult and 24/7 rows drop when those settings are on, and a kids profile sees kids only", () => {

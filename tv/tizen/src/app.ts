@@ -1,6 +1,7 @@
 // The app's state below the screens: playlists, the lists read from the device, the guide, refresh with its steps,
 // the Tuned account and Premium. Screens read the stores here and call the functions; nothing here draws.
 import { forgetServices, readServices, takeServicesFromBackup } from "./services.ts";
+import { forgetSubtitles, takeSubtitlesFromBackup } from "./subtitles.ts";
 import {
     TunedAccount,
     core,
@@ -256,6 +257,7 @@ export async function signOutEverything(): Promise<void> {
     await safely("SignOut", () => tunedAccount.signOut(), SIGNED_OUT);
     await safely("SignOut", clearEverything, undefined);
     await safely("SignOut", forgetServices, undefined);
+    await safely("SignOut", forgetSubtitles, undefined);
     await safely("SignOut", forgetKey, undefined);
     playlists.set([]);
     currentId.set(null);
@@ -539,6 +541,7 @@ export async function takeBackup(text: string): Promise<void> {
     await loadFavourites();
     libraryVersion.set((v) => v + 1);
     await takeServicesFromBackup(text);
+    await takeSubtitlesFromBackup(text);
 }
 
 // ---- Profiles (profiles.md) ----

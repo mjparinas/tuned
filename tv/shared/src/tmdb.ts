@@ -159,6 +159,26 @@ export class Tmdb {
     }
 
     /**
+     * The TMDB id already kept from a details page, or null. Never asks the network (Android's MetadataRepository.knownId),
+     * so subtitle search can prefer it when the device already opened the title.
+     */
+    async knownId(kind: "movie" | "show", name: string, year: number | null = null): Promise<number | null> {
+        if (!this.enabled) return null;
+        const query = tmdbQuery(name);
+        const wantYear = query.year ?? year;
+        const cacheKey = `tmdb.${kind}.${query.title.toLowerCase()}.${wantYear ?? ""}.${this.language}`;
+        try {
+            const raw = await this.store.get(cacheKey);
+            if (!raw) return null;
+            const saved = JSON.parse(raw) as { at: number; value: Details | null };
+            if (this.now() - saved.at >= KEEP_MS) return null;
+            return saved.value?.tmdbId ?? null;
+        } catch {
+            return null;
+        }
+    }
+
+    /**
      * A movie's or show's details by its name as the playlist gives it, or null when TMDB has no match. Throws when
      * TMDB can't be reached, so the screen can say so; a page still shows the playlist's own details either way.
      */

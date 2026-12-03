@@ -682,6 +682,32 @@ button.row:focus {
     gap: 20px;
 }
 
+.subtitle-overlay {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: calc(var(--safe-y) + 120px);
+    text-align: center;
+    color: #fff;
+    font-size: 36px;
+    line-height: 1.35;
+    text-shadow:
+        0 2px 4px #000,
+        0 0 8px #000;
+    white-space: pre-line;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.dialog.subtitle-search {
+    max-height: 80vh;
+    overflow: auto;
+}
+
+.subtitle-result .pre {
+    white-space: pre-line;
+}
+
 .banner {
     position: absolute;
     left: var(--safe-x);

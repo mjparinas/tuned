@@ -32,6 +32,7 @@ export const App = makeApp(
         tmdbKey: KEYS.tmdb,
         simklId: KEYS.simkl,
         traktId: KEYS.trakt,
+        opensubtitlesKey: KEYS.opensubtitles,
         language: locale(),
     },
     player,

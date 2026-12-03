@@ -55,6 +55,14 @@ import { search as searchItems } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
 import { Tmdb, type Details, type EpisodeInfo } from "@tuned/shared/tmdb";
+import {
+    OpenSubtitlesClient,
+    SubtitleFailed,
+    subtitlePrefsFromBackup,
+    subtitlesFromBackup,
+    type Result,
+    type Search,
+} from "@tuned/shared/opensubtitles";
 import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
@@ -65,6 +73,7 @@ import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from ".
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
 import { t } from "../ui/strings";
 import { backupLogins, playlistName, sameLogin } from "./logins";
+import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
 
 /** The Tuned account as the screens show it; null when the stick isn't signed in. */
@@ -121,6 +130,10 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Preferred language for OpenSubtitles search (blank = English). Caption styling is another thread. */
+    captionLanguage: string;
+    /** A film or episode with no stream captions gets the best OpenSubtitles match by itself. */
+    autoSubtitles: boolean;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -133,7 +146,30 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    captionLanguage: "",
+    autoSubtitles: true,
 };
+
+/** Caption languages Settings › Subtitles cycles through. */
+export const CAPTION_LANGUAGES = [
+    "",
+    "en",
+    "fr",
+    "es",
+    "de",
+    "it",
+    "pt",
+    "ar",
+    "hi",
+    "zh",
+    "ja",
+    "ko",
+    "tl",
+    "ru",
+    "tr",
+    "pl",
+    "nl",
+] as const;
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
 export const MAX_EVENT_ROWS = 300;
@@ -249,6 +285,10 @@ export interface State {
     listSave: { busy: string | null; problem: ListProblem | null };
     /** Trakt and Simkl in Settings: signed in or not, the code being shown, and how the last step ended. */
     trackers: Record<Tracker, TrackerView>;
+    /** OpenSubtitles SRT drawn over the picture for the film or episode playing. */
+    externalSubs: ExternalSubs | null;
+    /** OpenSubtitles username from the phone's backup, when signed in there. */
+    opensubtitlesUser: string | null;
 }
 
 export interface Services {
@@ -267,6 +307,8 @@ export interface Services {
     /** Simkl's and Trakt's app ids (SIMKL_CLIENT_ID, TRAKT_CLIENT_ID), built in the same way; empty hides that one. */
     simklId?: string;
     traktId?: string;
+    /** OPENSUBTITLES_API_KEY; empty hides subtitle search. */
+    opensubtitlesKey?: string;
     /** The TV's language for TMDB ("fr-CA"). */
     language?: string;
 }
@@ -337,6 +379,8 @@ export class AppModel {
         listFor: null,
         listSave: { busy: null, problem: null },
         trackers: NO_TRACKERS,
+        externalSubs: null,
+        opensubtitlesUser: null,
     };
     /** One guard for every PIN on the stick, so switching between a profile's and the parental PIN doesn't reset it. */
     readonly pins = new PinThrottle();
@@ -352,6 +396,9 @@ export class AppModel {
     readonly saved: Storage;
     favourites!: Favourites;
     readonly tmdb: Tmdb;
+    readonly opensubtitles: OpenSubtitlesClient;
+    /** Items already auto-searched this session. */
+    private subtitleTried = new Set<string>();
     progress!: WatchProgress;
     reminders!: Reminders;
     health!: ChannelHealth;
@@ -390,6 +437,13 @@ export class AppModel {
         this.stream = new OneStream(services.player);
         const shared = sharedStore(services.store);
         this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
+        this.opensubtitles = new OpenSubtitlesClient({
+            fetch: services.fetch,
+            store: shared,
+            apiKey: services.opensubtitlesKey ?? "",
+            version: "vega",
+            log: (tag, message) => log.info(tag, message),
+        });
         this.shared = shared;
         const say = (tag: string, message: string) => log.info(tag, message);
         this.trackers = {
@@ -719,11 +773,14 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    captionLanguage: typeof saved.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_PREFS.captionLanguage,
+                    autoSubtitles: saved.autoSubtitles !== false,
                 },
             });
         } catch (error) {
             log.warn("AppModel", "settings", error);
         }
+        await this.readOpensubtitlesUser();
     }
 
     /** Settings › Content and the tabs' Sort: on screen at once, then kept. */
@@ -1092,8 +1149,78 @@ export class AppModel {
         }
         this.scrobbleEnd();
         this.endTune();
-        this.set({ vod: item, route: "player" });
+        this.set({ vod: item, route: "player", externalSubs: null });
         await this.stream.play(item.url, from > 0 ? from : undefined);
+        if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
+    }
+
+    /** Whether this build has OpenSubtitles; the player hides Find subtitles without it. */
+    subtitleSearchOn(): boolean {
+        return this.opensubtitles.available;
+    }
+
+    async searchSubtitles(vod: Playable): Promise<{ search: Search; results: Result[] }> {
+        const tmdbId = await this.knownTmdbId(vod);
+        const search = searchInput(vod, this.state.prefs.captionLanguage, tmdbId);
+        const results = limitResults(await this.opensubtitles.search(search));
+        return { search, results };
+    }
+
+    async applySubtitle(vod: Playable, search: Search, result: Result): Promise<void> {
+        const text = await this.opensubtitles.download(vod.id, result, search.language);
+        this.set({ externalSubs: cuesFromSrt(vod.id, search.language, text) });
+    }
+
+    private async knownTmdbId(vod: Playable): Promise<number | null> {
+        const title = this.state.title;
+        const details = title ? this.state.details[title.id] : null;
+        if (details?.tmdbId) return details.tmdbId;
+        const scrobble = vod.scrobble;
+        if (scrobble?.type === "episode") {
+            return this.tmdb.knownId("show", scrobble.show, scrobble.year ?? null).catch(() => null);
+        }
+        if (scrobble?.type === "movie") {
+            return this.tmdb.knownId("movie", scrobble.title, scrobble.year ?? null).catch(() => null);
+        }
+        return this.tmdb.knownId("movie", vod.title, null).catch(() => null);
+    }
+
+    private async prepareSubtitles(vod: Playable): Promise<void> {
+        try {
+            const saved = await this.opensubtitles.saved(vod.id);
+            if (saved) {
+                this.set({ externalSubs: cuesFromSrt(vod.id, saved.language, saved.text) });
+                return;
+            }
+            if (!this.state.prefs.autoSubtitles || this.subtitleTried.has(vod.id)) return;
+            this.subtitleTried.add(vod.id);
+            const { search, results } = await this.searchSubtitles(vod);
+            const best = results[0];
+            if (!best) return;
+            await this.applySubtitle(vod, search, best);
+        } catch (error) {
+            const problem = error instanceof SubtitleFailed ? error.problem : "offline";
+            log.warn("AppModel", `subtitle auto-find ${problem}`);
+        }
+    }
+
+    private async readOpensubtitlesUser(): Promise<void> {
+        try {
+            const account = await this.opensubtitles.account();
+            this.set({ opensubtitlesUser: account?.username ?? null });
+        } catch {
+            this.set({ opensubtitlesUser: null });
+        }
+    }
+
+    private async adoptSubtitles(text: string): Promise<void> {
+        await this.opensubtitles.adopt(subtitlesFromBackup(text));
+        const prefs = subtitlePrefsFromBackup(text);
+        const patch: Partial<Prefs> = {};
+        if (prefs.captionLanguage !== null) patch.captionLanguage = prefs.captionLanguage;
+        if (prefs.autoSubtitles !== null) patch.autoSubtitles = prefs.autoSubtitles;
+        if (Object.keys(patch).length) await this.setPrefs(patch);
+        await this.readOpensubtitlesUser();
     }
 
     /** Keeps where the movie or episode is; one near its end counts as watched and starts over next time. */
@@ -1685,6 +1812,7 @@ export class AppModel {
         const history = historyFromBackup(text);
         this.accountHistory = history;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
+        launchSafely("opensubtitles.adopt", () => this.adoptSubtitles(text));
         await Promise.all([
             this.shared.set(PROFILES_KEY, JSON.stringify(read)),
             this.shared.set(FOLLOWS_KEY, JSON.stringify(follows)),
@@ -2115,6 +2243,7 @@ export class AppModel {
         this.scrobbleEnd();
         await this.stream.stop();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
+        await this.opensubtitles.forgetAccount().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
         if (this.state.account) await this.account.signOut();
         await this.saved.reset();
         clearSecrets();
@@ -2160,7 +2289,10 @@ export class AppModel {
             lists: NO_LISTS,
             listFor: null,
             listSave: { busy: null, problem: null },
+            externalSubs: null,
+            opensubtitlesUser: null,
         });
+        this.subtitleTried.clear();
         this.picked = false;
         this.endTune();
         this.gridAsked.clear();
