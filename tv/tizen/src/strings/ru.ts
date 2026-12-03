@@ -234,6 +234,24 @@ export const ru: Strings = {
     gettingDetails: "Загрузка сведений…",
     detailsFailed: "Не удалось подключиться к TMDB. Показаны сведения из плейлиста.",
     cast: "В ролях",
+    personMovie: "Фильм",
+    personShow: "Сериал",
+    personUpcoming: "Скоро",
+    personAs: (role) => `в роли: ${role}`,
+    personInYourPlaylist: "В вашем плейлисте",
+    personInPlaylist: (n) => `${n} в вашем плейлисте`,
+    personUnavailable: "Не удалось загрузить страницу. Проверьте подключение и попробуйте снова.",
+    personNoCredits: "В TMDB пока нет фильмов или сериалов с этим человеком.",
+    personNoneInPlaylist: "Ничего из этого нет в вашем плейлисте.",
+    personOpen: (name) => `Открыть фильмы и сериалы: ${name}`,
+    personEpisodes: (n) => {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        const word =
+            mod10 === 1 && mod100 !== 11 ? "серия" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "серии" : "серий";
+        return `${n} ${word}`;
+    },
+    detailsSource: "Данные из The Movie Database (TMDB)",
     rating: (r) => `★ ${r.toFixed(1).replace(".", ",")}`,
     tmdbNotice: "Этот продукт использует API TMDB, но не одобрен и не сертифицирован TMDB.",
     liveEvents: "Прямые трансляции",
