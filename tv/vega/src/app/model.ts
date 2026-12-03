@@ -1167,7 +1167,6 @@ export class AppModel {
                 const episodes = this.episodesOf(title);
                 if (episodes) await this.noteShowOpened(title, episodes);
             }
-            await this.loadSeasons(title);
         }
     }
 
