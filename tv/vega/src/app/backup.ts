@@ -53,7 +53,8 @@ export function loginRows(logins: Login[]): ReturnType<typeof playlistRows> {
                 password: login.password,
                 name: login.name ?? "",
             });
-        } else {
+        } else if (login.kind === "link") {
+            // File playlists stay on this stick and are never pushed in the account backup.
             shared.push({
                 kind: "m3u",
                 url: login.playlistUrl,
@@ -139,6 +140,8 @@ export async function fillLineupFromAccount(deps: {
     site?: string;
     log?: Log;
 }): Promise<{ lineup: Lineup; guide: Record<string, GuideProgramme[]>; fromAccount: true } | null> {
+    // A local file has no share id on the account; catalogue fallback is for network playlists only.
+    if (deps.login.kind === "file") return null;
     const shareLogin =
         deps.login.kind === "xtream"
             ? { kind: "xtream" as const, server: deps.login.server, username: deps.login.username, password: deps.login.password }

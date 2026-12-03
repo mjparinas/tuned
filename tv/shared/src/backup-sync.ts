@@ -93,11 +93,16 @@ export function keepMixedPlaylists(local: Obj[], remote: unknown): Obj[] {
 }
 
 export function playlistRows(logins: PlaylistLogin[]): Obj[] {
-    return logins.map((l) =>
-        l.kind === "xtream"
-            ? { server: l.server, username: l.username, password: l.password, playlistUrl: "", guideUrl: "", name: l.name }
-            : { server: "", username: "", password: "", playlistUrl: l.url, guideUrl: l.guideUrl, name: l.name },
-    );
+    // Local file playlists stay on this device and never join the account backup (onboarding.md / tv-parity.md).
+    return logins.flatMap((l) => {
+        if (l.kind === "xtream") {
+            return [{ server: l.server, username: l.username, password: l.password, playlistUrl: "", guideUrl: "", name: l.name }];
+        }
+        if (l.kind === "m3u") {
+            return [{ server: "", username: "", password: "", playlistUrl: l.url, guideUrl: l.guideUrl, name: l.name }];
+        }
+        return [];
+    });
 }
 
 /**

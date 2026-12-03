@@ -113,6 +113,8 @@ export async function fillItemsFromAccount(deps: {
     base?: string;
     log?: Log;
 }): Promise<{ items: Item[]; programmes: Programme[] } | null> {
+    // Local file playlists never join the account catalogue; fallback is for Xtream and M3U links only.
+    if (deps.login.kind === "file") return null;
     const shareLogin =
         deps.login.kind === "xtream"
             ? { kind: "xtream" as const, server: deps.login.server, username: deps.login.username, password: deps.login.password }
