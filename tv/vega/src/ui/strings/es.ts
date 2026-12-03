@@ -151,7 +151,7 @@ export const es: Strings = {
     gettingDetails: "Obteniendo detalles…",
     detailsFailed: "No se pudo conectar con TMDB. Se muestran los detalles de la lista.",
     trailer: "Tráiler",
-    trailerBack: "Atrás cierra el tráiler",
+    trailerBack: "Atrás cierra el tráiler; Abajo entra en el vídeo",
     trailerFailed: "No se pudo reproducir el tráiler. Comprueba la conexión del televisor e inténtalo de nuevo.",
     cast: "Reparto",
     personMovie: "Película",

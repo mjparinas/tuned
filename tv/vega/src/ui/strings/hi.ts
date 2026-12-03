@@ -146,7 +146,7 @@ export const hi: Strings = {
     gettingDetails: "जानकारी ला रहे हैं…",
     detailsFailed: "TMDB तक नहीं पहुँच सके। प्लेलिस्ट की अपनी जानकारी दिखा रहे हैं।",
     trailer: "ट्रेलर",
-    trailerBack: "वापस ट्रेलर बंद करता है",
+    trailerBack: "वापस ट्रेलर बंद करता है; नीचे वीडियो में जाता है",
     trailerFailed: "ट्रेलर नहीं चल सका। स्टिक का इंटरनेट जाँचें और फिर कोशिश करें।",
     cast: "कलाकार",
     personMovie: "फ़िल्म",
