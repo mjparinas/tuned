@@ -1,9 +1,14 @@
 // Settings: the Tuned account and Premium (Premium comes only with the account on Fire TV; no prices, no buy
 // buttons, no store links), refreshing the channels and signing out. Every button answers at once with a spinner and
 // then says how it ended (docs/decisions/settings.md#every-button-says-it-did-something-melvin-2026-11-21).
+import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
+import type { ImportProgress } from "@tuned/shared/history-import";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextColour, nextLanguage, nextNear } from "../app/captions";
+import { CAPTION_LANGUAGES, hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { eta } from "../core/progress";
+import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
 import { ManageLists } from "./AddToList";
@@ -104,6 +109,82 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
     );
 }
 
+function importBusy(progress: ImportProgress | null): boolean {
+    return !!progress && progress.kind !== "done" && progress.kind !== "failed";
+}
+
+function importSummary(service: string, progress: ImportProgress | null): string {
+    if (!progress) return t.importSummary;
+    switch (progress.kind) {
+        case "starting":
+        case "reading":
+            return t.importReading;
+        case "films":
+            return t.importFilms(service);
+        case "shows":
+            return t.importShows(service);
+        case "marking": {
+            const line = t.importMarking(progress.done, progress.total);
+            const left = eta(progress.done, progress.total, progress.startedAt, Date.now());
+            return left ? `${line}, ${left}` : line;
+        }
+        case "done":
+            return progress.films === 0 && progress.episodes === 0
+                ? t.importNone(service)
+                : t.importDone(t.importFilmsCount(progress.films), t.importEpisodesCount(progress.episodes));
+        case "failed":
+            return t.importFailed(service);
+    }
+}
+
+/** Settings › Import watched history: spinner and named steps from the tap, then how many were marked or Try again. */
+function ImportHistoryRow({
+    model,
+    name,
+    progress,
+    service,
+}: {
+    model: AppModel;
+    name: Tracker;
+    progress: ImportProgress | null;
+    service: string;
+}) {
+    const dp = useDp();
+    const busy = importBusy(progress);
+    return (
+        <Focusable
+            onPress={() => {
+                if (busy) return;
+                model.clearTrackerImport(name);
+                void model.importTrackerHistory(name);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.importHistory}
+            accessibilityState={{ busy }}
+            style={{
+                minHeight: dp(48),
+                borderRadius: dp(14),
+                paddingHorizontal: dp(14),
+                paddingVertical: dp(10),
+                backgroundColor: colours.card2,
+            }}
+            focusedStyle={{ backgroundColor: colours.line }}
+        >
+            {() => (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
+                    <View style={{ flex: 1, gap: dp(4) }}>
+                        <Text style={{ color: colours.text, fontSize: dp(15), fontWeight: "600" }}>{t.importHistory}</Text>
+                        <Text style={{ color: colours.muted, fontSize: dp(13), lineHeight: dp(19) }}>
+                            {importSummary(service, progress)}
+                        </Text>
+                    </View>
+                    {busy ? <Spinner /> : null}
+                </View>
+            )}
+        </Focusable>
+    );
+}
+
 /** Each service's words: its name and the lines that say it, the rest shared. */
 const TRACKER_WORDS = {
     trakt: () => ({
@@ -171,6 +252,7 @@ function TrackerSection({ model, state, name }: { model: AppModel; state: State;
                         on={view.scrobble}
                         onChange={(on) => void model.setTrackerScrobble(name, on)}
                     />
+                    <ImportHistoryRow model={model} name={name} progress={view.import} service={words.name} />
                     <View style={{ flexDirection: "row" }}>
                         <Button label={t.trackerDisconnect} busy={view.busy} onPress={() => void model.disconnectTracker(name)} />
                     </View>
@@ -181,6 +263,72 @@ function TrackerSection({ model, state, name }: { model: AppModel; state: State;
                 </View>
             )}
         </View>
+    );
+}
+
+/**
+ * Settings › Captions (Android's caption page, [player](player.md)): on or off, the caption and audio languages,
+ * replay with captions, and the look, with a preview between the languages and the look so it stays in view while
+ * the look changes. Each row saves at once.
+ */
+function CaptionsSection({ model, state }: { model: AppModel; state: State }) {
+    const dp = useDp();
+    const prefs = state.captions;
+    const style = prefs.captions;
+    const set = (patch: Partial<CaptionStyle>) => void model.setCaptions({ ...prefs, captions: { ...style, ...patch } });
+    const percent = (share: number) => t.percent(Math.round(share * 100));
+    const colour = colourName(style.textColor);
+    return (
+        <>
+            <Toggle label={t.captionsShow} hint={t.captionsShowHint} on={style.enabled} onChange={(enabled) => set({ enabled })} />
+            <Toggle label={t.captionsReplay} hint={t.captionsReplayHint} on={style.replay} onChange={(replay) => set({ replay })} />
+            <Choice
+                label={t.captionLanguage}
+                value={languageName(style.language)}
+                onPress={() => set({ language: nextLanguage(style.language) })}
+            />
+            <Choice
+                label={t.audioLanguage}
+                value={languageName(prefs.audioLanguage)}
+                onPress={() => void model.setCaptions({ ...prefs, audioLanguage: nextLanguage(prefs.audioLanguage) })}
+            />
+            <CaptionPreview style={style} />
+            <Choice
+                label={t.captionSize}
+                value={percent(style.textScale)}
+                onPress={() => set({ textScale: nextNear(CAPTION_SCALES, style.textScale) })}
+            />
+            <Choice
+                label={t.captionFont}
+                value={t.captionFonts[style.font]}
+                onPress={() => set({ font: nextChoice(CAPTION_FONTS, style.font) })}
+            />
+            <Toggle label={t.captionBold} hint={t.captionBoldHint} on={style.bold} onChange={(bold) => set({ bold })} />
+            <Choice
+                label={t.captionColour}
+                value={colour ? t.captionColours[colour] : t.captionColours.custom}
+                onPress={() => set({ textColor: nextColour(style.textColor) })}
+            />
+            <Choice
+                label={t.captionEdge}
+                value={t.captionEdges[style.edge]}
+                onPress={() => set({ edge: nextChoice(CAPTION_EDGES, style.edge) })}
+            />
+            <Choice
+                label={t.captionBackground}
+                value={percent(style.backgroundOpacity)}
+                onPress={() => set({ backgroundOpacity: nextNear(CAPTION_OPACITIES, style.backgroundOpacity) })}
+            />
+            <Choice
+                label={t.captionPosition}
+                value={percent(style.bottomPadding)}
+                onPress={() => set({ bottomPadding: nextNear(CAPTION_BOTTOMS, style.bottomPadding) })}
+            />
+            <View style={{ flexDirection: "row", marginTop: dp(4) }}>
+                <Button label={t.captionReset} onPress={() => void model.setCaptions({ ...prefs, captions: resetCaptionStyle(style) })} />
+            </View>
+            <Line text={t.captionsNote} />
+        </>
     );
 }
 
@@ -227,12 +375,20 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         {account ? (
                             <>
                                 <Button label={t.checkAgain} filled start busy={check.busy} onPress={() => void model.checkAccount()} />
+                                <Button
+                                    label={state.backup.busy ? t.backingUp : t.backUpNow}
+                                    busy={state.backup.busy}
+                                    onPress={() => void model.backupNow()}
+                                />
                                 <Button label={t.accountSignOut} onPress={() => void model.signOutOfAccount()} />
                             </>
                         ) : (
                             <Button label={t.accountSignIn} filled start onPress={() => model.go("account")} />
                         )}
                     </View>
+                    {account && state.backup.result && !state.backup.busy ? (
+                        <Line text={state.backup.result.text} tone={state.backup.result.ok ? "ok" : "bad"} />
+                    ) : null}
                 </Section>
                 {profile ? (
                     <Section title={t.profiles}>
@@ -250,11 +406,72 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <ManageLists model={model} state={state} />
                     </Section>
                 ) : null}
+                <Section title={t.channelsAndLists}>
+                    <Choice label={t.orderFavourites} value={t.orderFavouritesSummary} onPress={() => model.go("favourite-order")} />
+                </Section>
+                <Section title={t.recordings}>
+                    <Line text={t.recordingPeriodicNote} />
+                    {state.recordings.filter((r) => !r.writing && r.durationMs > 0).length === 0 ? (
+                        <Line text={t.noRecordings} />
+                    ) : (
+                        state.recordings
+                            .filter((r) => !r.writing && r.durationMs > 0)
+                            .map((r) => (
+                                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: dp(10) }}>
+                                    <Text style={{ flex: 1, color: colours.text, fontSize: dp(15) }} numberOfLines={1}>
+                                        {r.title ?? r.channel}
+                                    </Text>
+                                    <Button
+                                        label={t.playRecording}
+                                        onPress={() =>
+                                            void model.playVod({
+                                                id: `rec:${r.id}`,
+                                                title: r.title ?? r.channel,
+                                                subtitle: r.channel,
+                                                url: r.uri,
+                                                replay: true,
+                                            })
+                                        }
+                                    />
+                                    <Button label={t.deleteRecording} onPress={() => void model.deleteRecording(r.id)} />
+                                </View>
+                            ))
+                    )}
+                </Section>
                 {TRACKERS.filter((name) => model.trackerAvailable(name)).map((name) => (
                     <Section key={name} title={TRACKER_WORDS[name]().name}>
                         <TrackerSection model={model} state={state} name={name} />
                     </Section>
                 ))}
+                {model.subtitleSearchOn() ? (
+                    <Section title={t.settingsSubtitles}>
+                        <Toggle
+                            label={t.settingsAutoSubtitles}
+                            hint={t.settingsAutoSubtitlesHint}
+                            on={state.prefs.autoSubtitles}
+                            onChange={(autoSubtitles) => void model.setPrefs({ autoSubtitles })}
+                        />
+                        <Choice
+                            label={t.settingsCaptionLanguage}
+                            value={
+                                state.prefs.captionLanguage
+                                    ? (t.languageNames[state.prefs.captionLanguage] ?? state.prefs.captionLanguage)
+                                    : t.settingsCaptionLanguageAny
+                            }
+                            onPress={() => {
+                                const at = CAPTION_LANGUAGES.indexOf(state.prefs.captionLanguage as (typeof CAPTION_LANGUAGES)[number]);
+                                void model.setPrefs({ captionLanguage: CAPTION_LANGUAGES[(at + 1) % CAPTION_LANGUAGES.length] ?? "" });
+                            }}
+                        />
+                        <Line
+                            text={
+                                state.opensubtitlesUser
+                                    ? t.settingsOpensubtitlesAccountSet(state.opensubtitlesUser)
+                                    : t.settingsOpensubtitlesAccountSummary
+                            }
+                        />
+                    </Section>
+                ) : null}
                 <Section title={t.playlists}>
                     {state.playlists.map((p) => (
                         <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: dp(12), minHeight: dp(48) }}>
@@ -280,6 +497,18 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     )}
                 </Section>
                 <Section title={t.contentTitle}>
+                    <Toggle
+                        label={t.channelNumbers}
+                        hint={t.channelNumbersHint}
+                        on={state.prefs.channelNumbers}
+                        onChange={(channelNumbers) => void model.setPrefs({ channelNumbers })}
+                    />
+                    <Toggle
+                        label={t.startOnLastChannel}
+                        hint={t.startOnLastChannelHint}
+                        on={state.prefs.startOnLastChannel}
+                        onChange={(startOnLastChannel) => void model.setPrefs({ startOnLastChannel })}
+                    />
                     {kids ? null : (
                         <Toggle
                             label={t.hideAdult}
@@ -297,6 +526,9 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         onChange={(hide247) => void model.setPrefs({ hide247 })}
                     />
                 </Section>
+                <Section title={t.captionsTitle}>
+                    <CaptionsSection model={model} state={state} />
+                </Section>
                 <Section title={t.autoTune}>
                     <Choice
                         label={t.tuneWait}
@@ -304,6 +536,35 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         onPress={() => {
                             const at = TUNE_WAITS.indexOf(state.prefs.tuneWaitS as (typeof TUNE_WAITS)[number]);
                             void model.setPrefs({ tuneWaitS: TUNE_WAITS[(at + 1) % TUNE_WAITS.length] });
+                        }}
+                    />
+                    <Toggle
+                        label={t.autoReconnect}
+                        hint={t.autoReconnectHint}
+                        on={state.prefs.autoReconnect}
+                        onChange={(autoReconnect) => void model.setPrefs({ autoReconnect })}
+                    />
+                    <Toggle
+                        label={t.backupCopies}
+                        hint={t.backupCopiesHint}
+                        on={state.prefs.backupCopies}
+                        onChange={(backupCopies) => void model.setPrefs({ backupCopies })}
+                    />
+                </Section>
+                <Section title={t.playbackTitle}>
+                    <Toggle
+                        label={t.autoPlayNext}
+                        hint=""
+                        on={state.prefs.autoPlayNext}
+                        onChange={(autoPlayNext) => void model.setPrefs({ autoPlayNext })}
+                    />
+                    <Choice
+                        label={t.skipIntroSetting}
+                        value={state.prefs.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(state.prefs.skipIntroMs / 1000)}
+                        onPress={() => {
+                            const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
+                            const at = choices.indexOf(state.prefs.skipIntroMs as (typeof choices)[number]);
+                            void model.setPrefs({ skipIntroMs: choices[(at + 1) % choices.length] });
                         }}
                     />
                 </Section>
@@ -318,10 +579,16 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             ].join(", ")}
                         />
                     ) : null}
+                    <Choice
+                        label={t.refreshEvery}
+                        value={t.refreshEveryValue(state.prefs.playlistRefreshHours)}
+                        onPress={() => void model.cycleRefreshHours()}
+                    />
+                    <Line text={t.refreshEveryHint} />
                     {refresh.busy ? <ProgressLines progress={refresh.progress ?? null} /> : null}
                     {!refresh.busy && refresh.result ? <Line text={refresh.result.text} tone={refresh.result.ok ? "ok" : "bad"} /> : null}
                     {library.busy ? <ProgressLines progress={library.progress ?? null} /> : null}
-                    {!library.busy && library.result && state.login?.kind === "xtream" ? (
+                    {!library.busy && library.result && (state.login?.kind === "xtream" || state.login?.kind === "stalker") ? (
                         <Line text={library.result.text} tone={library.result.ok ? "ok" : "bad"} />
                     ) : null}
                     <View style={{ flexDirection: "row", gap: dp(12), flexWrap: "wrap" }}>

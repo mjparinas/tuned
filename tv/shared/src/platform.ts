@@ -14,7 +14,8 @@ export interface HttpResponse {
 export interface HttpInit {
     method?: string;
     headers?: Record<string, string>;
-    body?: string;
+    /** JSON text, or raw bytes (a gzipped ChannelShare upload). */
+    body?: string | Uint8Array;
     signal?: AbortSignalLike;
 }
 
@@ -90,3 +91,9 @@ export type Gunzip = (bytes: Uint8Array) => Promise<Uint8Array>;
 
 /** Writes a line to the app's log. tv/shared never passes it a login; links go through `redact` first. */
 export type Log = (tag: string, message: string) => void;
+
+/**
+ * Reads the M3U text the app kept for a local file playlist (`storageId`). Each TV app stores its own copy so a
+ * refresh never depends on a USB path that may have vanished.
+ */
+export type ReadLocalPlaylist = (storageId: string) => Promise<string>;

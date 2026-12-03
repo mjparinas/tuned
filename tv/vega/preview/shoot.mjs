@@ -58,6 +58,9 @@ const SCENES = [
     "settings-lists",
     "settings-simkl-code",
     "settings-trakt-code",
+    "settings-captions",
+    "movie-player-captions",
+    "movie-player-timing",
 ];
 // A few scenes in other languages: German for long words, Arabic right to left, Chinese for another script.
 const LANGUAGE_SCENES = ["de-DE", "ar-EG", "zh-CN"].flatMap((lang) =>
@@ -84,7 +87,12 @@ for (const scene of SCENES) {
     await page.goto(`http://localhost:${port}/?scene=${scene}`);
     await page.waitForTimeout(400);
     // Settings › Your lists is further down the page: scroll to it, as the remote would.
-    const below = { "settings-lists": "Your lists", "settings-simkl-code": "Trakt", "settings-trakt-code": "Trakt" }[scene];
+    const below = {
+        "settings-lists": "Your lists",
+        "settings-simkl-code": "Trakt",
+        "settings-trakt-code": "Trakt",
+        "settings-captions": "Captions",
+    }[scene];
     if (below) {
         await page.getByText(below, { exact: true }).evaluate((e) => e.scrollIntoView({ block: "start" }));
         await page.waitForTimeout(100);

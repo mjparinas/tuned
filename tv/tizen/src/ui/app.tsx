@@ -1,20 +1,21 @@
 // The app's screens: the welcome (sign in with a phone) until there's a playlist, its first download, then Home.
 // Screens opened from there stack above it and keep their place underneath; the player sits on top of everything.
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { currentId, playlists, profilePicked, ready } from "../app.ts";
+import { currentId, maybeStartLastChannel, playlists, profilePicked, ready } from "../app.ts";
 import { focus } from "../focus.ts";
 import { notice } from "../my-lists.ts";
-import { playback } from "../player/controller.ts";
+import { play, playback } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { dismissDue, dueReminder, watchDue } from "../tune.ts";
-import { ContinueScreen } from "./continue.tsx";
 import { FilmPage, ShowPage } from "./details.tsx";
 import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
+import { FavouriteOrderScreen } from "./favourite-order.tsx";
 import { LogScreen } from "./log.tsx";
 import { routes, type Route } from "./nav.ts";
+import { PersonPageScreen } from "./person.tsx";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
 import { WhoIsWatching } from "./profiles.tsx";
@@ -28,14 +29,16 @@ function screenFor(route: Route) {
             return <FilmPage item={route.item} />;
         case "show":
             return <ShowPage item={route.item} />;
-        case "continue":
-            return <ContinueScreen titles={route.titles} />;
+        case "person":
+            return <PersonPageScreen personId={route.personId} name={route.personName} />;
         case "signin":
             return <SignIn purpose={route.purpose} />;
         case "manual":
             return <Manual />;
         case "log":
             return <LogScreen />;
+        case "favourite-order":
+            return <FavouriteOrderScreen />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":
@@ -52,6 +55,12 @@ export function App() {
     const playing = p.state !== "idle";
     const using = lists.find((x) => x.id === id);
     const picked = useStore(profilePicked);
+
+    // Settings › Start on the last channel: once Who's watching is answered, open the player like a cable box.
+    useEffect(() => {
+        if (!isReady || !picked || !using?.gen) return;
+        void maybeStartLastChannel(play);
+    }, [isReady, picked, using?.id, using?.gen]);
 
     const base = !lists.length ? (
         <SignIn purpose="playlist" welcome />
@@ -98,16 +107,16 @@ export function App() {
                 </div>
             ))}
             {playing ? <Player /> : null}
-            {!playing ? <DueReminder /> : null}
+            <DueReminder />
             <Notice />
         </>
     );
 }
 
-/** A programme or event reminder that has come due, while the app is open. */
+/** A live-event reminder that has come due, while the app is open. */
 function DueReminder() {
     const due = useStore(dueReminder);
-    if (!due || due.stop <= Date.now()) return null;
+    if (!due) return null;
     return (
         <div class="dialog-backdrop">
             <Screen class="dialog" layer>

@@ -2,7 +2,7 @@
 // and the day in the corner. The remote moves programme by programme: up and down keep the time, left and right step
 // through a channel's programmes and scroll time just enough to show them. OK on what's on now plays the channel; on a
 // past programme of a channel that keeps recordings it plays the recording from the start (catch-up), through the same
-// one connection. OK on a future programme toggles its reminder. One focusable box draws only what's on screen, so a group of
+// one connection. One focusable box holds the whole grid and draws only the rows and hours on screen, so a group of
 // 2,000 channels moves like one of 20.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
@@ -19,12 +19,12 @@ import {
     slotStart,
     ticks,
 } from "@tuned/shared/guide";
-import { GUIDE_DAYS, guideByChannel, guideVersion } from "../app.ts";
+import { GUIDE_DAYS, guideByChannel, guideFocus, guideVersion } from "../app.ts";
 import { log } from "../log.ts";
 import { play, playReplay } from "../player/controller.ts";
+import { scheduled, toggleScheduledRecording } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { language, t, timeOfDay } from "../strings.ts";
-import { reminders, toggleReminder } from "../tune.ts";
 import { px } from "./lists.tsx";
 import { Logo } from "./live.tsx";
 import { useKeys } from "./nav.ts";
@@ -47,7 +47,8 @@ interface Slot {
 export function GuideGrid(props: { channels: readonly Item[]; width: number; height: number; resetKey: string; numbers: boolean }) {
     const box = useRef<HTMLDivElement>(null);
     const version = useStore(guideVersion);
-    const saved = useStore(reminders);
+    const recording = useStore(scheduled);
+    const jump = useStore(guideFocus);
     const [guide, setGuide] = useState<Map<string, Programme[]>>(new Map());
     const [now, setNow] = useState(Date.now());
     const [row, setRow] = useState(0);
@@ -97,7 +98,6 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
     };
     const channel = props.channels[row];
     const cell = channel ? cellAt(row, time) : null;
-    const reminded = (id: string, start: number) => saved.some((r) => r.channelId === id && r.start === start);
 
     const moveTo = (r: number, when: number) => {
         const target = cellAt(r, when);
@@ -107,20 +107,27 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         setViewStart((v) => clampStart(reveal(target.start, target.stop, v, VISIBLE), first, last, VISIBLE));
     };
 
+    // Search's "In the guide": land the remote on the matching programme, then clear so a later open starts at now.
+    useEffect(() => {
+        if (!jump || !props.channels.length) return;
+        const at = props.channels.findIndex((c) => c.id === jump.channelId);
+        if (at < 0) return;
+        moveTo(at, jump.start);
+        box.current?.focus({ preventScroll: true });
+        guideFocus.set(null);
+    }, [jump, props.channels]);
+
     const pick = async () => {
         if (!channel || !cell) return;
         const at = Date.now();
         if (cell.start <= at && cell.stop > at) return void play(channel, props.channels);
         if (cell.start > at) {
-            if (cell.title !== null) {
-                await toggleReminder({
-                    channelId: channel.id,
-                    channelName: channel.name,
-                    title: cell.title,
-                    start: cell.start,
-                    stop: cell.stop,
-                });
-            }
+            const note = await toggleScheduledRecording(channel, {
+                title: cell.title,
+                start: cell.start,
+                stop: cell.stop,
+            });
+            if (note) setMessage(note);
             return;
         }
         if ("title" in cell && cell.title !== null && replayable(cell.start, at, channel.catchUpDays)) {
@@ -174,13 +181,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
 
     return (
         <div class="guide" style={{ width: px(props.width), height: px(props.height) }}>
-            <Details
-                channel={channel ?? null}
-                cell={cell}
-                now={now}
-                message={message}
-                reminded={!!channel && !!cell && reminded(channel.id, cell.start)}
-            />
+            <Details channel={channel ?? null} cell={cell} now={now} message={message} recording={recording} />
             <div
                 class="grid"
                 ref={box}
@@ -218,6 +219,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                 const focused = r === row && cell !== null && p.start === cell.start;
                                 const past = p.stop <= now;
                                 const replay = past && replayable(p.start, now, item.catchUpDays);
+                                const willRecord = recording.some((x) => x.channelId === item.id && x.start === p.start);
                                 return (
                                     <div
                                         key={p.start}
@@ -230,9 +232,10 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                             <span class="replay" aria-label={t.catchUp}>
                                                 ↺
                                             </span>
-                                        ) : reminded(item.id, p.start) ? (
-                                            <span class="replay" aria-label={t.reminderSet}>
-                                                🔔
+                                        ) : null}
+                                        {willRecord ? (
+                                            <span class="replay" aria-label={t.recordingSetHint}>
+                                                ●
                                             </span>
                                         ) : null}
                                         {p.title}
@@ -272,14 +275,20 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
 }
 
 /** The focused programme above the grid: its time, title and description, and what OK does with it. */
-function Details(props: { channel: Item | null; cell: Programme | Slot | null; now: number; message: string | null; reminded: boolean }) {
+function Details(props: {
+    channel: Item | null;
+    cell: Programme | Slot | null;
+    now: number;
+    message: string | null;
+    recording: readonly { channelId: string; start: number }[];
+}) {
     const { channel, cell, now } = props;
     if (!channel || !cell) return <div class="guide-info" style={{ height: px(INFO) }} />;
     const title = cell.title ?? channel.name;
+    const willRecord = props.recording.some((x) => x.channelId === channel.id && x.start === cell.start);
     let action: string;
     if (cell.start <= now && cell.stop > now) action = t.watchLiveHint;
-    else if (cell.start > now && cell.title !== null) action = `${props.reminded ? t.reminderSet : t.remindMe} · ${t.reminderOpenNote}`;
-    else if (cell.start > now) action = t.startsAt(timeOfDay(cell.start));
+    else if (cell.start > now) action = willRecord ? t.recordingSetHint : t.record;
     else if (cell.title !== null && replayable(cell.start, now, channel.catchUpDays)) action = t.replayHint;
     else action = t.aired;
     return (

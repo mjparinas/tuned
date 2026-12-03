@@ -1,18 +1,24 @@
-// A movie's page (Play, or Resume where it was left, and Favourite) and a show's (its seasons and episodes, with the
-// episode's real name from TMDB when the build has a key, else the playlist's). Summary, genres, running time, rating,
-// backdrop and cast fill in once TMDB answers; the playlist's own details stay up meanwhile (player.md).
+// A movie's page (Play, or Resume where it was left, Trailer, Favourite, Mark watched) and a show's (its seasons and
+// episodes, with the episode's real name from TMDB when the build has a key, else the playlist's). Watched checks and
+// New badges match Android TV. Summary, genres, running time, rating, backdrop and cast fill in once TMDB answers; the
+// playlist's own details stay up meanwhile (player.md). Trailer opens the official YouTube app (or the watch URL in the
+// browser harness); never AVPlay (tizen.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
-import type { Details, EpisodeInfo } from "@tuned/shared/tmdb";
-import { runtimeText } from "@tuned/shared/tmdb";
+import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
+import { episodeArt, runtimeText } from "@tuned/shared/tmdb";
 import { episodesOf, favourites } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t } from "../strings.ts";
+import { openYoutubeTrailer } from "../open-trailer.ts";
+import { youtubeId } from "../trailer.ts";
 import { keepRating, tmdb } from "../tmdb-client.ts";
+import { markShowOpened, setWatched, watchedIds } from "../watching.ts";
 import { AddToList } from "./add-to-list.tsx";
 import { VirtualList } from "./lists.tsx";
+import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Poster } from "./posters.tsx";
 
@@ -20,6 +26,35 @@ function FavouriteButton(props: { item: Item }) {
     const favs = useStore(favourites);
     const on = favs.has(props.item.id);
     return <Button label={on ? t.unfavourite : t.favourite} onClick={() => void toggleFavourite(props.item)} />;
+}
+
+/** Opens YouTube for the trailer (Android's ACTION_VIEW). Hidden when TMDB has no usable id. */
+function TrailerButton(props: { videoId: string }) {
+    const id = youtubeId(props.videoId);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    if (!id) return null;
+    return (
+        <>
+            <Button
+                label={t.trailer}
+                busy={busy}
+                onClick={() => {
+                    setBusy(true);
+                    setFailed(false);
+                    void openYoutubeTrailer(id).then((result) => {
+                        setBusy(false);
+                        if (!result.ok) setFailed(true);
+                    });
+                }}
+            />
+            {failed ? (
+                <p class="muted" style={{ flexBasis: "100%", margin: 0 }}>
+                    {t.trailerFailed}
+                </p>
+            ) : null}
+        </>
+    );
 }
 
 function useDetails(item: Item, kind: "movie" | "show") {
@@ -78,15 +113,23 @@ function DetailsStatus(props: { busy: boolean; failed: boolean }) {
 function Cast(props: { details: Details | null }) {
     const cast = (props.details?.cast ?? []).slice(0, 8);
     if (!cast.length) return null;
+    const openPerson = (person: Person) => open({ name: "person", personId: person.id, personName: person.name });
     return (
         <div class="cast" aria-label={`${t.cast}: ${cast.map((person) => person.name).join(", ")}`}>
             <div class="cast-label">{t.cast}</div>
             <div class="cast-row" data-row>
                 {cast.map((person) => (
-                    <div class="cast-person" key={person.id}>
+                    <button
+                        type="button"
+                        class="cast-person"
+                        key={person.id}
+                        data-focus
+                        aria-label={t.personOpen(person.name)}
+                        onClick={() => openPerson(person)}
+                    >
                         {person.photo ? <img src={person.photo} alt="" /> : <div class="cast-photo">{person.name.slice(0, 1)}</div>}
                         <span>{person.name}</span>
-                    </div>
+                    </button>
                 ))}
             </div>
         </div>
@@ -101,16 +144,18 @@ function Backdrop(props: { url: string | null }) {
 export function FilmPage(props: { item: Item }) {
     const [resumeAt, setResumeAt] = useState(0);
     const [adding, setAdding] = useState(false);
+    const done = useStore(watchedIds);
+    const watched = done.has(props.item.id);
     const { details, busy, failed } = useDetails(props.item, "movie");
     useEffect(() => {
         void savedPosition(props.item).then(setResumeAt);
-    }, [props.item.id]);
+    }, [props.item.id, watched]);
     const item = props.item;
     return (
         <Screen class="detail">
             <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
-                <Poster item={item} />
+                <Poster item={item} watched={watched} />
             </div>
             <div class="detail-text">
                 <h1>{details?.title || item.name}</h1>
@@ -131,8 +176,13 @@ export function FilmPage(props: { item: Item }) {
                     ) : (
                         <Button kind="primary" start label={t.play} onClick={() => void play(item, [item], 0)} />
                     )}
+                    {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
                     <FavouriteButton item={item} />
                     <Button label={t.addToList} onClick={() => setAdding(true)} />
+                    <Button
+                        label={watched ? t.markUnwatched : t.markWatched}
+                        onClick={() => void setWatched(item, !watched).then(() => savedPosition(item).then(setResumeAt))}
+                    />
                 </div>
                 <Cast details={details} />
             </div>
@@ -143,13 +193,18 @@ export function FilmPage(props: { item: Item }) {
 
 export function ShowPage(props: { item: Item }) {
     const [episodes, setEpisodes] = useState<Item[] | null>(null);
+    const [fresh, setFresh] = useState<Set<string>>(new Set());
     const [season, setSeason] = useState(0);
     const [tmdbEpisodes, setTmdbEpisodes] = useState<Record<number, EpisodeInfo[]>>({});
+    const done = useStore(watchedIds);
     const { details, busy, failed } = useDetails(props.item, "show");
     useEffect(() => {
         let live = true;
-        void episodesOf(props.item).then((list) => {
+        void episodesOf(props.item).then(async (list) => {
             if (!live) return;
+            const newly = await markShowOpened(props.item, list);
+            if (!live) return;
+            setFresh(new Set(newly));
             setEpisodes(list);
             setSeason(list[0]?.season ?? 0);
         });
@@ -157,32 +212,36 @@ export function ShowPage(props: { item: Item }) {
             live = false;
         };
     }, [props.item.id]);
+    // Only the season on screen is asked of TMDB (Android's tmdb_seasons behaviour); others wait until picked.
+    // `tmdb.season` itself is cached on the device, so re-entering a season is cheap.
     useEffect(() => {
-        if (!details || !episodes?.length) return;
+        if (!details || !episodes?.length || !episodes.some((e) => e.season === season)) return;
         let live = true;
-        const seasons = [...new Set(episodes.map((episode) => episode.season))];
-        for (const number of seasons) {
-            void tmdb
-                .season(details.tmdbId, number)
-                .then((list) => {
-                    if (live) setTmdbEpisodes((prev) => ({ ...prev, [number]: list }));
-                })
-                .catch(() => undefined);
-        }
+        void tmdb
+            .season(details.tmdbId, season)
+            .then((list) => {
+                if (live) setTmdbEpisodes((prev) => (prev[season] ? prev : { ...prev, [season]: list }));
+            })
+            .catch(() => undefined);
         return () => {
             live = false;
         };
-    }, [details, episodes]);
+    }, [details, episodes, season]);
     const seasons = useMemo(() => [...new Set((episodes ?? []).map((e) => e.season))].sort((a, b) => a - b), [episodes]);
     const inSeason = useMemo(() => (episodes ?? []).filter((e) => e.season === season), [episodes, season]);
     const name = props.item.showName ?? props.item.name;
-    const tmdbName = (episode: Item) => tmdbEpisodes[episode.season]?.find((info) => info.episode === episode.episode)?.name ?? null;
+    const seasonInfo = tmdbEpisodes[season];
+    const tmdbName = (episode: Item) => seasonInfo?.find((info) => info.episode === episode.episode)?.name ?? null;
+    const allWatched = inSeason.length > 0 && inSeason.every((e) => done.has(e.id));
     return (
         <Screen class="detail show">
             <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
                 <Poster item={props.item} />
-                <FavouriteButton item={props.item} />
+                <div class="buttons" data-row>
+                    {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
+                    <FavouriteButton item={props.item} />
+                </div>
             </div>
             <div class="detail-text">
                 <h1>{details?.title || name}</h1>
@@ -213,19 +272,43 @@ export function ShowPage(props: { item: Item }) {
                                 ))}
                             </div>
                         ) : null}
+                        <div class="buttons" data-row>
+                            <Button
+                                label={allWatched ? t.markSeasonUnwatched : t.markSeasonWatched}
+                                onClick={() => {
+                                    void (async () => {
+                                        for (const episode of inSeason) await setWatched(episode, !allWatched);
+                                    })();
+                                }}
+                            />
+                        </div>
                         <VirtualList
                             items={inSeason}
-                            rowHeight={84}
+                            rowHeight={120}
                             height={seasons.length > 1 ? 560 : 640}
-                            resetKey={String(season)}
+                            resetKey={`${season}:${[...done].join(",")}`}
                             start
-                            onPick={(item) => void savedPosition(item).then((at) => play(item, inSeason, at))}
-                            row={(e) => (
-                                <div class="episode">
-                                    <span class="number">{t.episode(e.season, e.episode)}</span>
-                                    <span class="name">{episodeTitle(e, name, tmdbName(e))}</span>
-                                </div>
-                            )}
+                            onPick={(item) => void savedPosition(item).then((at) => play(item, episodes ?? inSeason, at))}
+                            row={(e) => {
+                                const still = episodeArt(seasonInfo, e.episode, e.logo);
+                                return (
+                                    <div class="episode">
+                                        <div class={`episode-still${still ? "" : " empty"}`}>
+                                            {still ? <img src={still} alt="" /> : <span aria-hidden="true">▶</span>}
+                                        </div>
+                                        {done.has(e.id) ? (
+                                            <span class="episode-check on" aria-label={t.watched}>
+                                                ✓
+                                            </span>
+                                        ) : (
+                                            <span class="episode-check" aria-hidden="true" />
+                                        )}
+                                        <span class="number">{t.episode(e.season, e.episode)}</span>
+                                        <span class="name">{episodeTitle(e, name, tmdbName(e))}</span>
+                                        {fresh.has(e.id) ? <span class="episode-new">{t.episodeNew}</span> : null}
+                                    </div>
+                                );
+                            }}
                         />
                     </>
                 )}

@@ -1,8 +1,20 @@
-// Settings on the TV: the Tuned account (Premium), Trakt and Simkl, playlists, Refresh now with its progress and how it ended, channel
-// numbers, adult groups, the app log and signing out of everything. Every button answers at once (settings.md).
-import { useState } from "preact/hooks";
+// Settings on the TV: the Tuned account (Premium), Trakt and Simkl, playlists, Refresh now with its progress and how it ended, captions
+// and the preferred audio language, OpenSubtitles, recordings, channel numbers, adult groups, the app log and signing out of everything.
+// Every button answers at once (settings.md).
+import type { CSSProperties } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import {
+    CAPTION_EDGES,
+    CAPTION_FONTS,
+    captionOverlayStyle,
+    nextChoice,
+    resetCaptionStyle,
+    type CaptionStyle,
+} from "@tuned/shared/captions";
 import {
     account,
+    backup,
+    backupNow,
     canAddPlaylist,
     currentId,
     currentProfile,
@@ -22,11 +34,13 @@ import {
 import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
+import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
 import { Avatar, PinPad } from "./profiles.tsx";
+import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
 
@@ -49,6 +63,7 @@ export function Settings(props: { height: number }) {
     const [checking, setChecking] = useState(false);
     const [askingPin, setAskingPin] = useState(false);
     const accountProfiles = useStore(profiles);
+    const backupState = useStore(backup);
     useStore(profileId);
     const who = currentProfile();
     const usingList = lists.find((p) => p.id === using);
@@ -73,7 +88,15 @@ export function Settings(props: { height: number }) {
                                         .finally(() => setChecking(false));
                                 }}
                             />
+                            <Button
+                                label={backupState.busy ? t.backingUp : t.backUpNow}
+                                busy={backupState.busy}
+                                onClick={() => void backupNow()}
+                            />
                         </div>
+                        {backupState.result && !backupState.busy ? (
+                            <p class={backupState.result.ok ? "ok" : "error"}>{backupState.result.text}</p>
+                        ) : null}
                     </>
                 ) : (
                     <>
@@ -96,7 +119,16 @@ export function Settings(props: { height: number }) {
                 </section>
             ) : null}
             <ManageLists />
+            <section>
+                <h2>{t.channelsAndLists}</h2>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "favourite-order" })}>
+                    <span class="grow">{t.orderFavourites}</span>
+                    <span class="muted">{t.orderFavouritesSummary}</span>
+                </button>
+            </section>
             <Services />
+            {subtitleSearchOn() ? <SubtitlesSection s={s} /> : null}
+            <RecordingsSection />
             <section>
                 <h2>{t.playlists}</h2>
                 <div class="buttons" data-row>
@@ -134,9 +166,16 @@ export function Settings(props: { height: number }) {
                     <p class="muted">{t.premiumForMore}</p>
                 )}
             </section>
+            <Captions />
             <section>
                 <h2>{t.settings}</h2>
                 <Toggle label={t.channelNumbers} on={s.channelNumbers} onChange={(on) => void saveSettings({ channelNumbers: on })} />
+                <Toggle
+                    label={t.startOnLastChannel}
+                    on={s.startOnLastChannel}
+                    onChange={(on) => void saveSettings({ startOnLastChannel: on })}
+                />
+                <p class="muted small">{t.startOnLastChannelHint}</p>
                 <Toggle
                     label={t.hideAdult}
                     on={s.hideAdult}
@@ -160,6 +199,25 @@ export function Settings(props: { height: number }) {
                 >
                     <span class="grow">{t.tuneWait}</span>
                     <span>{t.seconds(s.tuneWaitS)}</span>
+                </button>
+                <Toggle label={t.autoReconnect} on={s.autoReconnect} onChange={(on) => void saveSettings({ autoReconnect: on })} />
+                <p class="muted small">{t.autoReconnectHint}</p>
+                <Toggle label={t.backupCopies} on={s.backupCopies} onChange={(on) => void saveSettings({ backupCopies: on })} />
+                <p class="muted small">{t.backupCopiesHint}</p>
+                <Toggle label={t.autoPlayNext} on={s.autoPlayNext} onChange={(on) => void saveSettings({ autoPlayNext: on })} />
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
+                        const at = choices.indexOf(s.skipIntroMs as (typeof choices)[number]);
+                        const next = choices[(at + 1) % choices.length] ?? 85_000;
+                        void saveSettings({ skipIntroMs: next });
+                    }}
+                >
+                    <span class="grow">{t.skipIntroSetting}</span>
+                    <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
                 </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
                 <button type="button" class="row" data-focus onClick={() => open({ name: "log" })}>
@@ -186,6 +244,140 @@ export function Settings(props: { height: number }) {
                 />
             ) : null}
         </div>
+    );
+}
+
+/** A row that steps through its choices with OK, showing the one in use at its end. */
+function Choice(props: { label: string; value: string; onClick: () => void }) {
+    return (
+        <button type="button" class="row" data-focus onClick={props.onClick}>
+            <span class="grow">{props.label}</span>
+            <span>{props.value}</span>
+        </button>
+    );
+}
+
+const SIZES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const BOTTOMS = [0, 0.04, 0.08, 0.12, 0.16, 0.24, 0.32, 0.4];
+/** The Android app's languages, each in its own words, after the stream's own choice (""). */
+const AUDIO_LANGUAGES: readonly (readonly [string, string])[] = [
+    ["en", "English"],
+    ["es", "Español"],
+    ["pt", "Português"],
+    ["fr", "Français"],
+    ["de", "Deutsch"],
+    ["it", "Italiano"],
+    ["tr", "Türkçe"],
+    ["ru", "Русский"],
+    ["pl", "Polski"],
+    ["ar", "العربية"],
+    ["hi", "हिन्दी"],
+    ["zh", "中文"],
+];
+
+/** The next step up from `value`, wrapping round; a value set elsewhere (the phone's slider) goes to the next one above. */
+const nextStep = (steps: readonly number[], value: number) => steps.find((x) => x > value + 0.001) ?? steps[0];
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+/** Settings › Captions: how captions look, matching the Android app's (player.md › Captions), with a preview. */
+function Captions() {
+    const s = useStore(settings);
+    const c = s.captions;
+    const save = (next: Partial<CaptionStyle>) => void saveSettings({ captions: { ...settings.get().captions, ...next } });
+    const audioAt = AUDIO_LANGUAGES.findIndex(([code]) => code === s.audioLanguage);
+    return (
+        <section>
+            <h2>{t.captions}</h2>
+            <Toggle label={t.captionsShow} on={c.enabled} onChange={(on) => save({ enabled: on })} />
+            <Toggle label={t.captionsReplay} on={c.replay} onChange={(on) => save({ replay: on })} />
+            <p class="muted small">{t.captionsReplayHint}</p>
+            <Choice label={t.captionsSize} value={percent(c.textScale)} onClick={() => save({ textScale: nextStep(SIZES, c.textScale) })} />
+            <Choice
+                label={t.captionsFont}
+                value={t.captionFonts[c.font]}
+                onClick={() => save({ font: nextChoice(CAPTION_FONTS, c.font) })}
+            />
+            <Toggle label={t.captionsBold} on={c.bold} onChange={(on) => save({ bold: on })} />
+            <Choice
+                label={t.captionsEdge}
+                value={t.captionEdges[c.edge]}
+                onClick={() => save({ edge: nextChoice(CAPTION_EDGES, c.edge) })}
+            />
+            <Choice
+                label={t.captionsBottom}
+                value={percent(c.bottomPadding)}
+                onClick={() => save({ bottomPadding: nextStep(BOTTOMS, c.bottomPadding) })}
+            />
+            <div class="caption-preview" aria-hidden="true">
+                <span class="caption-overlay" style={captionOverlayStyle(c) as CSSProperties}>
+                    {t.captionsPreview}
+                </span>
+            </div>
+            <div class="buttons" data-row>
+                <Button label={t.captionsReset} onClick={() => save(resetCaptionStyle(c))} />
+            </div>
+            <Choice
+                label={t.audioLanguage}
+                value={audioAt < 0 ? t.languageDefault : AUDIO_LANGUAGES[audioAt][1]}
+                onClick={() => void saveSettings({ audioLanguage: AUDIO_LANGUAGES[audioAt + 1]?.[0] ?? "" })}
+            />
+        </section>
+    );
+}
+
+/** Settings › Subtitles when OPENSUBTITLES_API_KEY is built in: auto-find and preferred language. Account stays on the phone. */
+function SubtitlesSection(props: { s: ReturnType<typeof settings.get> }) {
+    const [user, setUser] = useState<string | null>(null);
+    useEffect(() => {
+        void opensubtitles.account().then((a) => setUser(a?.username ?? null));
+    }, []);
+    const lang = props.s.captionLanguage;
+    const langLabel = !lang ? t.settingsCaptionLanguageAny : (t.languageNames[lang] ?? lang);
+    return (
+        <section>
+            <h2>{t.settingsSubtitles}</h2>
+            <Toggle
+                label={t.settingsAutoSubtitles}
+                on={props.s.autoSubtitles}
+                onChange={(on) => void saveSettings({ autoSubtitles: on })}
+            />
+            <p class="muted small">{t.settingsAutoSubtitlesHint}</p>
+            <button
+                type="button"
+                class="row"
+                data-focus
+                onClick={() => {
+                    const at = CAPTION_LANGUAGES.indexOf(lang as (typeof CAPTION_LANGUAGES)[number]);
+                    const next = CAPTION_LANGUAGES[(at + 1) % CAPTION_LANGUAGES.length] ?? "";
+                    void saveSettings({ captionLanguage: next });
+                }}
+            >
+                <span class="grow">{t.settingsCaptionLanguage}</span>
+                <span>{langLabel}</span>
+            </button>
+            <p class="muted small">{user ? t.settingsOpensubtitlesAccountSet(user) : t.settingsOpensubtitlesAccountSummary}</p>
+        </section>
+    );
+}
+
+function RecordingsSection() {
+    const list = useStore(recordings).filter((r) => !r.writing && r.durationMs > 0);
+    return (
+        <section>
+            <h2>{t.recordings}</h2>
+            <p class="muted small">{t.recordingAlarmNote}</p>
+            {!list.length ? <p class="muted">{t.noRecordings}</p> : null}
+            {list.map((r) => (
+                <div class="row" key={r.id} data-row>
+                    <span class="grow">
+                        {r.title ?? r.channel}
+                        <span class="muted"> · {r.channel}</span>
+                    </span>
+                    <Button label={t.playRecording} onClick={() => void playRecording(r)} />
+                    <Button label={t.deleteRecording} onClick={() => void deleteRecording(r.id)} />
+                </div>
+            ))}
+        </section>
     );
 }
 

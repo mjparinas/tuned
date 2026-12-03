@@ -1,8 +1,8 @@
 // The app shell: one model, the screen for its route, and Back going up one level (Back on Live TV leaves the app,
 // as Amazon expects). Nothing here waits on the network: boot reads what the stick saved and draws it.
-import { useKeplerAppStateManager, useKeplerBackHandler } from "@amazon-devices/react-native-kepler";
+import { useKeplerBackHandler } from "@amazon-devices/react-native-kepler";
 import * as React from "react";
-import { Text, View } from "react-native";
+import { AppState, Text, View, type AppStateStatus as RnAppStateStatus } from "react-native";
 import { AppModel, type Services, type State } from "./app/model";
 import { launchSafely, log } from "./core/log";
 import { BrowseScreen } from "./ui/BrowseScreen";
@@ -17,11 +17,14 @@ import { Button, Screen, Spinner } from "./ui/parts";
 import { t } from "./ui/strings";
 import { colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
+import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { SignInScreen } from "./ui/SignInScreen";
+import { PersonScreen } from "./ui/PersonScreen";
 import { TitleScreen } from "./ui/TitleScreen";
 import { TrailerScreen } from "./ui/TrailerScreen";
 import type { VegaPlayer } from "./platform/VegaPlayer";
+import { bindMediaReleaseOnBackground, type AppStateStatus } from "./work/mediaLifecycle";
 
 export function useModelState(model: AppModel): State {
     return React.useSyncExternalStore(model.subscribe, model.getState, model.getState);
@@ -78,13 +81,23 @@ export function ReminderBanner({ model, state }: { model: AppModel; state: State
 
 export function Shell({ model, player }: { model: AppModel; player: VegaPlayer }) {
     const state = useModelState(model);
-    const lifecycle = useKeplerAppStateManager();
+
+    // Amazon: release the video decoder when backgrounded — no playback-while-hidden on Vega.
     React.useEffect(() => {
-        const subscription = lifecycle.addEventListener("change", (phase) => {
-            if (phase === "background") launchSafely("background.player", () => model.leavePlaybackInBackground());
-        });
-        return () => subscription.remove();
-    }, [lifecycle, model]);
+        return bindMediaReleaseOnBackground(
+            (listener) => {
+                const sub = AppState.addEventListener("change", (next: RnAppStateStatus) => listener(next as AppStateStatus));
+                return () => sub.remove();
+            },
+            {
+                holdingMedia: () => model.holdingMedia(),
+                releaseMedia: () => model.releaseMediaForBackground(),
+            },
+        );
+    }, [model]);
+
+    React.useEffect(() => () => model.stopPeriodicRefresh(), [model]);
+
     return (
         <View style={{ flex: 1 }}>
             <Screens model={model} player={player} state={state} />
@@ -110,7 +123,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                     return true;
                 case "settings":
                 case "account":
-                    if (model.state.route === "account") model.go("settings");
+                case "favourite-order":
+                    if (model.state.route === "account" || model.state.route === "favourite-order") model.go("settings");
                     else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
                     return true;
                 case "signin":
@@ -135,6 +149,9 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                     return true;
                 case "title":
                     model.closeTitle();
+                    return true;
+                case "person":
+                    model.closePerson();
                     return true;
                 case "trailer":
                     model.closeTrailer();
@@ -168,7 +185,7 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
         case "profiles":
             return <ProfilesScreen model={model} state={state} />;
         case "live":
-            return <LiveScreen model={model} state={state} />;
+            return <LiveScreen model={model} state={state} focusProgramme={state.guideFocus ?? undefined} />;
         case "events":
             return <EventsScreen model={model} state={state} />;
         case "movies":
@@ -178,12 +195,16 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <SearchScreen model={model} state={state} />;
         case "title":
             return <TitleScreen model={model} state={state} />;
+        case "person":
+            return <PersonScreen model={model} state={state} />;
         case "trailer":
             return <TrailerScreen model={model} state={state} />;
         case "player":
             return <PlayerScreen ref={playerRef} model={model} state={state} player={player} />;
         case "settings":
             return <SettingsScreen model={model} state={state} />;
+        case "favourite-order":
+            return <FavouriteOrderScreen model={model} state={state} />;
     }
 }
 

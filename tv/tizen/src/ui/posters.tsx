@@ -1,20 +1,22 @@
-// Movies and Shows: groups across the top and a grid of posters. OK opens the movie's or show's page.
+// Movies and Shows: groups across the top and a grid of posters. OK opens the movie's or show's page. Watched films
+// get a check; shows that gained episodes since last open show "N new", as on Android TV.
 import { useMemo, useState } from "preact/hooks";
 import { core, type Item, type Kind } from "@tuned/shared";
+import { episodesWithNew, newEpisodeCount } from "@tuned/shared/seen";
 import { nextSort } from "@tuned/shared/sort";
 import { currentId, favourites, groupsOf, inGroup, saveSettings, settings, shows } from "../app.ts";
 import { CONTINUE, continueItems, ordered } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { tmdbRatings } from "../tmdb-client.ts";
-import { watchingList } from "../watching.ts";
+import { seenList, watchedIds, watchingList } from "../watching.ts";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
 import { VirtualGrid } from "./lists.tsx";
 import { open } from "./nav.ts";
 import { Spinner } from "./parts.tsx";
 
-export function Poster(props: { item: Item }) {
+export function Poster(props: { item: Item; watched?: boolean; subtitle?: string | null }) {
     const [failed, setFailed] = useState(false);
     const full = props.item.kind === "series" ? (props.item.showName ?? props.item.name) : props.item.name;
     // "The Long Field (2021)" shows as its name, with the year beside it.
@@ -23,15 +25,23 @@ export function Poster(props: { item: Item }) {
     const year = found ? ` · ${found}` : "";
     return (
         <div class="poster">
-            {props.item.logo && !failed ? (
-                <img src={props.item.logo} alt="" loading="lazy" onError={() => setFailed(true)} />
-            ) : (
-                <div class="poster-none">{name}</div>
-            )}
+            <div class="poster-art">
+                {props.item.logo && !failed ? (
+                    <img src={props.item.logo} alt="" loading="lazy" onError={() => setFailed(true)} />
+                ) : (
+                    <div class="poster-none">{name}</div>
+                )}
+                {props.watched ? (
+                    <span class="poster-watched" aria-label={t.watched}>
+                        ✓
+                    </span>
+                ) : null}
+            </div>
             <div class="poster-name">
                 {name}
                 <span class="muted">{year}</span>
             </div>
+            {props.subtitle ? <div class="poster-sub muted">{props.subtitle}</div> : null}
         </div>
     );
 }
@@ -42,10 +52,24 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     const favs = useStore(favourites);
     const prefs = useStore(settings);
     const watched = useStore(watchingList);
+    const done = useStore(watchedIds);
+    const seen = useStore(seenList);
     const ratings = useStore(tmdbRatings);
     const all = useMemo(() => (props.kind === "series" ? shows(items) : items), [items, props.kind]);
     const [picked, pick] = usePickedGroup(props.kind, listId);
     const watching = useMemo(() => continueItems(all, watched), [all, watched]);
+    const episodeIdsByShow = useMemo(() => {
+        if (props.kind !== "series") return new Map<string, string[]>();
+        const map = new Map<string, string[]>();
+        for (const item of items) {
+            if (item.url.startsWith("xtream-series:") || item.url.startsWith("m3u-show:")) continue;
+            const key = core.showKey(item.showName ?? item.name);
+            const list = map.get(key) ?? [];
+            list.push(item.id);
+            map.set(key, list);
+        }
+        return map;
+    }, [items, props.kind]);
     const groups = useMemo(() => {
         const base = groupsOf(all);
         if (!watching.length) return base;
@@ -84,12 +108,29 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
             <VirtualGrid
                 items={shown}
                 columns={6}
-                cellHeight={400}
+                cellHeight={props.kind === "series" ? 430 : 400}
                 height={props.height - 96}
                 resetKey={`${groupId}:${order}`}
                 start
                 label={props.kind === "movie" ? t.movies : t.shows}
-                cell={(item) => <Poster item={item} />}
+                cell={(item) => {
+                    if (props.kind === "movie") {
+                        return <Poster item={item} watched={done.has(item.id)} />;
+                    }
+                    const key = core.showKey(item.showName ?? item.name);
+                    const ids = episodeIdsByShow.get(key) ?? [];
+                    const n = newEpisodeCount(key, ids, seen);
+                    const countText = ids.length ? t.episodeCount(ids.length) : null;
+                    const subtitle =
+                        countText && n > 0
+                            ? episodesWithNew(countText, t.newEpisodes(n))
+                            : countText
+                              ? countText
+                              : n > 0
+                                ? t.newEpisodes(n)
+                                : null;
+                    return <Poster item={item} subtitle={subtitle} />;
+                }}
                 onPick={(item) => open(props.kind === "movie" ? { name: "movie", item } : { name: "show", item })}
             />
         </div>

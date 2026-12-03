@@ -6,7 +6,8 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { pack, seal } from "../../../devices/public/tv/seal.js";
 import { b64, unb64, utf8Decode, utf8Encode, Utf8Stream } from "./bytes.ts";
 import { checkDigits, displayCode, newKeys, normalizeCode, NotOpened, openBox, unpack } from "./handoff.ts";
-import { fromHandoff, fromLink, playlistName } from "./login.ts";
+import { fileBaseName, headerGuide, looksLikeM3u, newPlaylistFileId } from "./file-playlist.ts";
+import { fileLogin, fromHandoff, fromLink, m3uLogin, playlistName, samePlaylist } from "./login.ts";
 import { loadEpisodes, loadPlaylist, LoadError, materializeShow, type Step } from "./playlist.ts";
 import { XmltvReader, parseTime } from "./xmltv.ts";
 import { OneConnection } from "./player.ts";
@@ -62,13 +63,40 @@ test("reads logins from the phone and from pasted links", () => {
                     name: "Free",
                 },
                 { server: "tv.example:8080", username: "u", password: "p" },
+                {
+                    server: "http://192.168.1.20:8096",
+                    username: "ada",
+                    password: "secret",
+                    playlistUrl: "jellyfin:",
+                    name: "Home JF",
+                },
+                { server: "http://portal.example", username: "00:11:22:33:44:55", password: "", playlistUrl: "stalker:" },
+                {
+                    server: "http://plex.local:32400",
+                    username: "",
+                    password: "plex-token",
+                    playlistUrl: "plex:",
+                    name: "Plex",
+                },
             ],
         }),
     );
-    assert.equal(logins.length, 2);
+    assert.equal(logins.length, 5);
     assert.deepEqual(logins[0], { kind: "xtream", server: "http://tv.example:8080", username: "u", password: "p", name: "" });
     assert.equal(playlistName(logins[0]), "tv.example");
     assert.equal(logins[1].kind, "m3u");
+    assert.deepEqual(logins[2], {
+        kind: "media",
+        product: "jellyfin",
+        server: "http://192.168.1.20:8096",
+        username: "ada",
+        password: "secret",
+        guideUrl: "",
+        name: "Home JF",
+    });
+    assert.equal(logins[3].kind, "stalker");
+    assert.equal(logins[4].kind, "media");
+    assert.equal(logins[4].kind === "media" && logins[4].product, "plex");
     assert.deepEqual(fromLink("http://tv.example:8080/get.php?username=me&password=p%20w&type=m3u_plus"), {
         kind: "xtream",
         server: "http://tv.example:8080",
@@ -78,6 +106,57 @@ test("reads logins from the phone and from pasted links", () => {
     });
     assert.equal(fromLink("lists.example/x.m3u")?.kind, "m3u");
     assert.deepEqual(fromHandoff("not json"), []);
+    assert.equal(m3uLogin("file:///tmp/x.m3u"), null);
+    assert.deepEqual(
+        fromHandoff(
+            JSON.stringify({
+                playlists: [{ server: "", username: "", password: "", playlistUrl: "file:///data/x.m3u", name: "Local" }],
+            }),
+        ),
+        [],
+    );
+});
+
+test("validates and loads a local M3U file copy from storage", async () => {
+    assert.equal(looksLikeM3u("#EXTM3U\n#EXTINF:-1,A\nhttp://a\n"), true);
+    assert.equal(looksLikeM3u("#EXTINF:-1,A\nhttp://a\n"), true);
+    assert.equal(looksLikeM3u("not a playlist"), false);
+    assert.equal(headerGuide('#EXTM3U url-tvg="http://g.example/x.xml,http://g.example/y.xml"'), "http://g.example/x.xml");
+    assert.equal(headerGuide("#EXTINF:-1,A"), "");
+    assert.equal(fileBaseName("/usb/Sports.m3u8"), "Sports");
+    assert.ok(newPlaylistFileId().length >= 8);
+    const login = fileLogin("abc", "http://g.example/guide.xml", "Sports")!;
+    assert.deepEqual(login, { kind: "file", storageId: "abc", guideUrl: "http://g.example/guide.xml", name: "Sports" });
+    assert.equal(samePlaylist(login, fileLogin("abc")!), true);
+    assert.equal(samePlaylist(login, fileLogin("other")!), false);
+    assert.equal(playlistName(fileLogin("abc")!), "Playlist");
+
+    const m3u =
+        '#EXTM3U x-tvg-url="http://g.example/guide.xml"\n#EXTINF:-1 tvg-id="cbc.ca" group-title="CA| News",CBC News\nhttp://tv.example/live/1.ts\n';
+    const files = new Map([["kept", m3u]]);
+    const steps: Step[] = [];
+    const items: Item[] = [];
+    const result = await loadPlaylist(
+        fakeFetch(() => undefined),
+        { kind: "file", storageId: "kept", guideUrl: "", name: "Home" },
+        { onStep: (s) => steps.push(s), onItems: (b) => void items.push(...b) },
+        { readLocal: async (id) => files.get(id) ?? "" },
+    );
+    assert.equal(result.live, 1);
+    assert.equal(result.guideUrl, "http://g.example/guide.xml");
+    assert.equal(items[0].name, "CBC News");
+    assert.ok(steps.some((s) => s.id === "playlist" && s.progress && s.progress.total === m3u.length));
+    await assert.rejects(
+        loadPlaylist(
+            fakeFetch(() => undefined),
+            { kind: "file", storageId: "gone", guideUrl: "", name: "" },
+            { onStep: () => {}, onItems: () => {} },
+            {
+                readLocal: async () => "",
+            },
+        ),
+        (e: unknown) => e instanceof LoadError && e.reason === "unreachable",
+    );
 });
 
 test("skips unsupported Android sources before restoring the first supported playlist", () => {

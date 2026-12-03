@@ -120,6 +120,23 @@ p {
     padding: 48px;
 }
 
+.search-section {
+    color: var(--text);
+    font-size: 28px;
+    font-weight: 600;
+    padding: 20px 8px 8px;
+}
+
+.search-results > .channel {
+    width: 100%;
+    text-align: start;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
 [data-focus] {
     outline: none;
 }
@@ -353,6 +370,57 @@ p {
     background: var(--card);
 }
 
+.episode-still {
+    flex: none;
+    width: 160px;
+    aspect-ratio: 16 / 9;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--card-high, rgba(255, 255, 255, 0.08));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+}
+
+.episode-still img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.episode-still.empty {
+    font-size: 22px;
+}
+
+.episode-check {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    color: var(--muted);
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.episode-check.on {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+.episode-new {
+    flex: none;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--accent, #7c6af5);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+}
+
 .channel .name,
 .episode .name {
     flex: 1;
@@ -436,6 +504,15 @@ p {
     min-width: 0;
 }
 
+.live-refresh {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 40px;
+    margin-bottom: 8px;
+    color: var(--muted);
+}
+
 .live-body {
     display: flex;
     gap: 32px;
@@ -488,6 +565,13 @@ p {
     background: var(--card);
 }
 
+.poster-art {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
 .poster img,
 .poster-none {
     flex: 1;
@@ -506,9 +590,33 @@ p {
     background: linear-gradient(160deg, #2a2540, #16131f);
 }
 
+.poster-watched {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+}
+
 .poster-name {
-    padding: 10px 14px;
+    padding: 10px 14px 4px;
     font-size: 22px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.poster-sub {
+    padding: 0 14px 10px;
+    font-size: 18px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -682,6 +790,158 @@ button.row:focus {
     gap: 20px;
 }
 
+/* Captions painted by the app in Tuned's style; the cue's own style sets its colours, size and distance from bottom. */
+.caption-layer {
+    position: absolute;
+    inset: 0;
+    font-size: 48px;
+    pointer-events: none;
+}
+
+/* With the controls up, captions sit above the banner rather than under it. */
+.player.shown .caption-layer {
+    bottom: 260px;
+}
+
+.caption-overlay {
+    position: absolute;
+    left: 50%;
+    max-width: 80%;
+    transform: translateX(-50%);
+    border-radius: 6px;
+    line-height: 1.3;
+    text-align: center;
+    white-space: pre-line;
+}
+
+.caption-preview {
+    position: relative;
+    height: 220px;
+    margin: 20px 0;
+    border-radius: 16px;
+    overflow: hidden;
+    font-size: 36px;
+    background: linear-gradient(135deg, #3a3150, #14111d);
+}
+
+.screen.timing-panel {
+    inset: auto;
+    top: var(--safe-y);
+    left: 50%;
+    width: 1100px;
+    transform: translateX(-50%);
+    padding: 32px 40px;
+    border-radius: 28px;
+    background: rgba(30, 26, 43, 0.95);
+}
+
+.mini-guide {
+    position: absolute;
+    top: var(--safe-y);
+    right: var(--safe-x);
+    bottom: var(--safe-y);
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    background: rgba(16, 16, 20, 0.9);
+    border-radius: 16px;
+    overflow: hidden;
+    z-index: 2;
+}
+
+.mini-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 8px;
+}
+
+.mini-guide-head h2 {
+    margin: 0;
+    font-size: 28px;
+}
+
+.mini-guide-close {
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text);
+    font-size: 24px;
+}
+
+.mini-guide .vlist {
+    flex: 1;
+    min-height: 0;
+}
+
+.mini-channel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 100%;
+    padding: 0 16px;
+}
+
+.mini-channel.playing .name {
+    color: #b9a8ff;
+}
+
+.mini-channel .mini-texts {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.mini-channel .name {
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mini-channel .now {
+    color: var(--muted);
+    font-size: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mini-channel .playing-label {
+    color: #b9a8ff;
+    font-size: 18px;
+    flex: none;
+}
+
+.subtitle-overlay {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: calc(var(--safe-y) + 120px);
+    text-align: center;
+    color: #fff;
+    font-size: 36px;
+    line-height: 1.35;
+    text-shadow:
+        0 2px 4px #000,
+        0 0 8px #000;
+    white-space: pre-line;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.dialog.subtitle-search {
+    max-height: 80vh;
+    overflow: auto;
+}
+
+.subtitle-result .pre {
+    white-space: pre-line;
+}
+
 .banner {
     position: absolute;
     left: var(--safe-x);
@@ -708,6 +968,12 @@ button.row:focus {
 
 .seek .bar {
     flex: 1;
+}
+
+.skip-intro {
+    position: absolute;
+    right: var(--safe-x);
+    bottom: calc(var(--safe-y) + 112px);
 }
 
 /* ---- The grid guide (playlist.md › Grid guide) ---- */
@@ -1066,8 +1332,21 @@ button.row:focus {
 
 .cast-person {
     width: 140px;
+    padding: 8px 4px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     font-size: 20px;
     text-align: center;
+    cursor: pointer;
+}
+
+.cast-person:focus {
+    outline: none;
+    box-shadow: 0 0 0 4px var(--ring);
+    background: var(--card-high, rgba(255, 255, 255, 0.08));
 }
 
 .cast-person img,
@@ -1082,6 +1361,111 @@ button.row:focus {
     background: var(--card);
     object-fit: cover;
     font-size: 32px;
+}
+
+.person-body {
+    max-width: 1100px;
+}
+
+.person-header {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    margin: 12px 0 20px;
+}
+
+.person-photo {
+    flex: none;
+    width: 120px;
+    height: 120px;
+    border-radius: 60px;
+    object-fit: cover;
+    background: var(--card);
+}
+
+.person-photo.empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 40px;
+    color: var(--muted);
+}
+
+.person-bio {
+    flex: 1;
+    max-height: 7.5em;
+    overflow: hidden;
+}
+
+.person-credits {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 620px;
+    overflow-y: auto;
+    margin-top: 12px;
+}
+
+.person-credit {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--card);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.person-credit:focus {
+    outline: none;
+    box-shadow: 0 0 0 4px var(--ring);
+    background: var(--card-high, rgba(255, 255, 255, 0.08));
+}
+
+.person-credit.dimmed {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.person-credit:disabled {
+    cursor: default;
+}
+
+.person-poster {
+    flex: none;
+    width: 64px;
+    aspect-ratio: 2 / 3;
+    border-radius: 8px;
+    object-fit: cover;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.person-poster.empty {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.person-credit-text {
+    flex: 1;
+    min-width: 0;
+}
+
+.person-credit-text .name {
+    font-weight: 600;
+}
+
+.person-play {
+    color: var(--accent, #b5a3ff);
+    font-size: 22px;
+}
+
+.person-source {
+    margin-top: 18px;
+    font-size: 18px;
 }
 
 .events {
@@ -1166,6 +1550,18 @@ button.row:focus {
     color: #fff;
     background: rgba(0, 0, 0, 0.72);
     font-size: 28px;
+}
+
+.rec-mark {
+    position: absolute;
+    top: 48px;
+    left: 48px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    color: #fff;
+    background: #c62828;
+    font-size: 22px;
+    font-weight: 700;
 }
 
 .check {

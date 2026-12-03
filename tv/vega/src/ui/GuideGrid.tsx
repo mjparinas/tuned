@@ -110,20 +110,33 @@ export function GuideGrid({
         }
     };
 
-    const shownFocus =
-        focus ??
-        (showFocused
-            ? (() => {
-                  const channel = channels.find((c) => c.id === showFocused.channelId);
-                  const programme = channel ? (state.grid[channel.id] ?? []).find((p) => p.start === showFocused.start) : null;
-                  return channel ? { channel, programme: programme ?? null } : null;
-              })()
-            : null);
+    // Kept after the model clears guideFocus, so the remote stays on the match.
+    const [jump, setJump] = React.useState<{ channelId: string; start: number } | null>(null);
+    const target = showFocused ?? jump;
+    const jumpIndex = target ? channels.findIndex((c) => c.id === target.channelId) : -1;
+
+    // Search's "In the guide": land on the match, keep it in local focus, then clear the jump so a later open starts at now.
+    React.useEffect(() => {
+        if (!showFocused) return;
+        setJump(showFocused);
+        const channel = channels.find((c) => c.id === showFocused.channelId);
+        if (!channel) return;
+        const programme = (state.grid[channel.id] ?? []).find((p) => p.start === showFocused.start) ?? null;
+        setFocus({ channel, programme });
+        if (programme) setViewStart((v) => clampStart(reveal(programme.start, programme.stop, v, VISIBLE), first, last, VISIBLE));
+        model.clearGuideFocus();
+    }, [showFocused?.channelId, showFocused?.start, state.grid, channels]);
+
+    const shownFocus = focus;
+    const recordFocused = () => {
+        if (!shownFocus?.programme || shownFocus.programme.start <= now) return;
+        void model.toggleScheduledRecording(shownFocus.channel, shownFocus.programme);
+    };
 
     const load = state.gridLoad;
     return (
         <View style={{ flex: 1 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-            <Details state={state} focus={shownFocus} now={now} message={message} />
+            <Details state={state} focus={shownFocus} now={now} message={message} onRecord={recordFocused} />
             {load.busy ? (
                 <Spinner line={[t.gettingGuide, load.progress ? detailLine(load.progress) : null].filter(Boolean).join(" · ")} />
             ) : load.result && !load.result.ok ? (
@@ -150,6 +163,7 @@ export function GuideGrid({
                 data={channels}
                 keyExtractor={(c) => c.id}
                 getItemLayout={(_, index) => ({ length: dp(ROW), offset: dp(ROW) * index, index })}
+                initialScrollIndex={jumpIndex >= 0 ? jumpIndex : undefined}
                 initialNumToRender={8}
                 maxToRenderPerBatch={8}
                 windowSize={5}
@@ -160,14 +174,19 @@ export function GuideGrid({
                         channel={item}
                         programmes={state.grid[item.id]}
                         reminders={state.reminders}
+                        showNumber={state.prefs.channelNumbers}
+                        recordings={state.scheduledRecordings}
                         viewStart={viewStart}
                         viewEnd={viewEnd}
                         x={x}
                         timeline={timeline}
                         now={now}
-                        start={index === 0}
-                        showFocused={showFocused?.channelId === item.id ? showFocused.start : undefined}
-                        onFocus={(p) => focused(item, p)}
+                        start={jumpIndex >= 0 ? index === jumpIndex : index === 0}
+                        showFocused={target?.channelId === item.id ? target.start : undefined}
+                        onFocus={(p) => {
+                            setJump(null);
+                            focused(item, p);
+                        }}
                         onPress={(p) => void pick(item, p)}
                     />
                 )}
@@ -180,6 +199,8 @@ function GridRow({
     channel,
     programmes,
     reminders,
+    showNumber,
+    recordings,
     viewStart,
     viewEnd,
     x,
@@ -193,6 +214,8 @@ function GridRow({
     channel: Channel;
     programmes: GuideProgramme[] | undefined;
     reminders: State["reminders"];
+    showNumber: boolean;
+    recordings: State["scheduledRecordings"];
     viewStart: number;
     viewEnd: number;
     x: (ms: number) => number;
@@ -214,6 +237,11 @@ function GridRow({
     return (
         <View style={{ flexDirection: "row", height: dp(ROW), alignItems: "center" }}>
             <View style={{ width: dp(CHANNEL_W), flexDirection: "row", alignItems: "center", gap: dp(10), paddingRight: dp(10) }}>
+                {showNumber ? (
+                    <Text style={{ width: dp(36), color: colours.muted, fontSize: dp(12), fontVariant: ["tabular-nums"] }}>
+                        {channel.number}
+                    </Text>
+                ) : null}
                 {channel.logo ? (
                     <Image source={{ uri: channel.logo }} resizeMode="contain" style={{ width: dp(40), height: dp(30) }} />
                 ) : null}
@@ -246,6 +274,7 @@ function GridRow({
                         const past = p.stop <= now;
                         const replay = past && !!channel.catchUp && replayable(p.start, now, channel.catchUp.days);
                         const reminded = reminders.some((r) => r.channelId === channel.id && r.start === p.start);
+                        const willRecord = recordings.some((r) => r.channelId === channel.id && r.start === p.start);
                         return (
                             <Cell
                                 key={p.start}
@@ -254,8 +283,8 @@ function GridRow({
                                 title={p.title}
                                 past={past && !replay}
                                 live={p.start <= now && p.stop > now}
-                                mark={replay ? "↺" : reminded ? "⏰" : undefined}
-                                markLabel={replay ? t.catchUp : reminded ? t.reminderSetHint : undefined}
+                                mark={replay ? "↺" : willRecord ? "●" : reminded ? "⏰" : undefined}
+                                markLabel={replay ? t.catchUp : willRecord ? t.recordingSetHint : reminded ? t.reminderSetHint : undefined}
                                 start={start && p === nowPick}
                                 showFocused={showFocused === p.start}
                                 onFocus={() => onFocus(p)}
@@ -342,11 +371,24 @@ function Cell({
 }
 
 /** The focused programme above the grid: its channel and times, title, description, and what OK does with it. */
-function Details({ state, focus, now, message }: { state: State; focus: Focus | null; now: number; message: string | null }) {
+function Details({
+    state,
+    focus,
+    now,
+    message,
+    onRecord,
+}: {
+    state: State;
+    focus: Focus | null;
+    now: number;
+    message: string | null;
+    onRecord: () => void;
+}) {
     const dp = useDp();
-    const box = { height: dp(112), gap: dp(4), marginBottom: dp(6) } as const;
+    const box = { height: dp(128), gap: dp(4), marginBottom: dp(6) } as const;
     if (!focus) return <View style={box} />;
     const { channel, programme: p } = focus;
+    const willRecord = !!p && state.scheduledRecordings.some((r) => r.channelId === channel.id && r.start === p.start);
     let action: string;
     if (!p || (p.start <= now && p.stop > now)) action = t.watchLiveHint;
     else if (p.start > now)
@@ -367,6 +409,27 @@ function Details({ state, focus, now, message }: { state: State; focus: Focus | 
                 </Text>
             ) : null}
             <Text style={{ color: message ? colours.danger : colours.teal, fontSize: dp(13) }}>{message ?? action}</Text>
+            {p && p.start > now ? (
+                <Focusable
+                    onPress={onRecord}
+                    accessibilityRole="button"
+                    accessibilityLabel={willRecord ? t.recordingSetHint : t.record}
+                    style={{
+                        alignSelf: "flex-start",
+                        paddingHorizontal: dp(12),
+                        paddingVertical: dp(6),
+                        borderRadius: dp(8),
+                        backgroundColor: colours.card2,
+                    }}
+                    focusedStyle={{ backgroundColor: colours.primarySoft }}
+                >
+                    {() => (
+                        <Text style={{ color: colours.text, fontSize: dp(13), fontWeight: "600" }}>
+                            {willRecord ? t.recordingSetHint : t.record}
+                        </Text>
+                    )}
+                </Focusable>
+            ) : null}
         </View>
     );
 }

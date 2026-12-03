@@ -5,7 +5,15 @@ import { View } from "react-native";
 
 export type HWEvent = { eventType: string; eventKeyAction?: number };
 
-const KEYS: Record<string, string> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "select" };
+const KEYS: Record<string, string> = {
+    ArrowUp: "up",
+    ArrowDown: "down",
+    ArrowLeft: "left",
+    ArrowRight: "right",
+    Enter: "select",
+    // Preview stand-in for a remote's last-channel / flip-back key (Android KEYCODE_LAST_CHANNEL).
+    Backquote: "last_channel",
+};
 
 export function useTVEventHandler(handle: (event: HWEvent) => void): void {
     const ref = React.useRef(handle);

@@ -10,7 +10,7 @@ import { Brand, Screen } from "./parts.tsx";
 import { LiveTv } from "./live.tsx";
 import { Posters } from "./posters.tsx";
 import { Search } from "./search.tsx";
-import { Settings } from "./settings.tsx";
+import { LazySettings } from "./lazy-settings.tsx";
 
 const TABS: { tab: Tab; label: string; icon: string }[] = [
     { tab: "live", label: t.live, icon: "▶" },
@@ -70,7 +70,7 @@ export function Home(props: { tab: Tab }) {
                 {tab === "movie" ? <Posters kind="movie" height={HEIGHT} /> : null}
                 {tab === "series" ? <Posters kind="series" height={HEIGHT} /> : null}
                 {tab === "search" ? <Search height={HEIGHT} /> : null}
-                {tab === "settings" ? <Settings height={HEIGHT} /> : null}
+                {tab === "settings" ? <LazySettings height={HEIGHT} /> : null}
             </main>
         </Screen>
     );
