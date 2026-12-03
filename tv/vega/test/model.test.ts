@@ -1,9 +1,15 @@
 import type { Fetch } from "@tuned/shared/platform";
 import { pbkdf2Sync } from "node:crypto";
 import { fnv64 } from "@tuned/shared/stableid";
-import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium } from "../src/app/model";
+import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
+
+function foundName(f: Found): string {
+    if (f.kind === "live") return f.channel.name;
+    if (f.kind === "guide") return f.title;
+    return f.title.name;
+}
 
 function http(routes: Record<string, (body: any) => { status: number; body: any } | Promise<never>>): Http {
     const answer = async (url: string, body?: any) => {
@@ -341,7 +347,7 @@ describe("search, favourites and TMDB details on Vega", () => {
         await model.useLogin(login);
         await until(() => !!model.state.library);
         model.setQuery("tele que");
-        expect(model.results().map((f) => (f.kind === "live" ? f.channel.name : f.title.name))).toEqual(["Télé-Québec"]);
+        expect(model.results().map(foundName)).toEqual(["Télé-Québec"]);
         model.setQuery("harbour");
         expect(model.results().map((f) => f.kind)).toEqual(["live", "show"]);
         model.setQuery("  ");
@@ -488,7 +494,7 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         await model.setPrefs({ hide247: true });
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News"]);
         model.setQuery("harbour");
-        expect(model.results().map((r) => (r.kind === "live" ? r.channel.name : r.title.name))).toEqual(["Harbour News", "Harbour Street"]);
+        expect(model.results().map(foundName)).toEqual(["Harbour News", "Harbour Street"]);
 
         await model.setPrefs({ hideAdult: false, hide247: false });
         model.pickCategory("9");
@@ -723,6 +729,24 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         expect(model.state.grid[quiet.id]).toEqual([]);
         await model.setPrefs({ liveGrid: true });
         expect(model.state.prefs.liveGrid).toBe(true);
+    });
+
+    it("finds a programme by title in the guide already on the stick, and opens the grid on a later one", async () => {
+        const model = new AppModel(services(xtream));
+        await model.useLogin(login);
+        const [news] = model.visibleChannels();
+        await model.loadGridRows([news]);
+        model.setQuery("lat");
+        const hits = model.results().filter((r) => r.kind === "guide");
+        expect(hits.map((h) => (h.kind === "guide" ? h.title : ""))).toEqual(["Later"]);
+        expect(hits[0]).toMatchObject({ kind: "guide", channel: { id: news.id } });
+        await model.openGuideHit(hits[0] as Extract<(typeof hits)[number], { kind: "guide" }>);
+        expect(model.state.route).toBe("live");
+        expect(model.state.prefs.liveGrid).toBe(true);
+        expect(model.state.guideFocus).toEqual({ channelId: news.id, start: hits[0].kind === "guide" ? hits[0].start : 0 });
+        model.setQuery("now");
+        const onNow = model.results().find((r) => r.kind === "guide");
+        expect(onNow).toMatchObject({ kind: "guide", title: "Now" });
     });
 
     it("plays a past programme from its recording through the one connection, and keeps no position for it", async () => {
@@ -1166,7 +1190,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
         expect(model.listCategories("movies")).toMatchObject([{ name: "Weekend", count: 1 }]);
         for (const q of ["harbour 24", "harbour news"]) {
             model.setQuery(q);
-            expect(model.results().map((f) => (f.kind === "live" ? f.channel.name : f.title.name))).toEqual(["Harbour 24"]);
+            expect(model.results().map(foundName)).toEqual(["Harbour 24"]);
         }
     });
 
