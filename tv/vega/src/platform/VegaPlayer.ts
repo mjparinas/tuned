@@ -1,15 +1,19 @@
-// The stick's player: Amazon's W3C VideoPlayer (the stick's own GStreamer pipeline, hardware decoding) in URL mode,
-// which plays an Xtream `.ts` live link straight from the link (docs/decisions/vega.md). Only `OneStream` opens and
-// closes it, so there is never more than one connection. The screen hands it the video surface when it has one.
-// Live pause freezes the picture. Rewind needs a provider seekable/DVR window on this same connection — there is no
-// local LiveBuffer tee (no byte interception, no local segmenter server).
+// The stick's player: Amazon's W3C VideoPlayer (the stick's own GStreamer pipeline, hardware decoding).
+// URL mode plays Xtream `.ts` and flat `.mp4` / `.mkv` straight from the link. Adaptive `.m3u8` goes through
+// MSE + hls.js (Amazon's adaptive path), gated so URL mode stays the default (docs/decisions/vega.md).
+// Only `OneStream` opens and closes it, so there is never more than one connection. The screen hands it the
+// video surface when it has one. Live pause freezes the picture. Rewind needs a provider seekable/DVR window
+// on this same connection — there is no local LiveBuffer tee (no byte interception, no local segmenter server).
 import { VideoPlayer } from "@amazon-devices/react-native-w3cmedia";
 import { clampLiveSeek, goLivePosition, isBehindLive, windowFromSeekable, type LiveWindow } from "@tuned/shared/live-window";
 import { log } from "../core/log";
 import type { StreamPlayer } from "../core/oneStream";
+import { choosePlaybackMode, isHlsUrl, type PlaybackMode } from "./hlsUrl";
+import { AdaptiveHls } from "./mseHls";
 import { VegaTracks } from "./vegaTracks";
 
 export type PlaybackState = "idle" | "starting" | "playing" | "buffering" | "failed";
+export type { PlaybackMode };
 
 /** How long a stream may take to show its first frame before the screen says it didn't start. */
 const START_LIMIT_MS = 20_000;
@@ -19,6 +23,9 @@ export class VegaPlayer implements StreamPlayer {
     private surface: string | null = null;
     private startTimer: ReturnType<typeof setTimeout> | null = null;
     private lastTime = -1;
+    private adaptive: AdaptiveHls | null = null;
+    /** Which open path the current stream used; tests and the Audio/CC UI can read it. */
+    mode: PlaybackMode = "url";
     readonly tracks = new VegaTracks(() => this.video);
     onState: (state: PlaybackState) => void = () => {};
     /** Fired when a VOD item reaches its end (not live). */
@@ -71,7 +78,31 @@ export class VegaPlayer implements StreamPlayer {
         if (this.surface) video.setSurfaceHandle(this.surface);
         video.autoplay = true;
         video.playbackRate = 1;
-        video.src = url;
+
+        // Short-circuit: polyfills and hls.js capability checks run only for `.m3u8`.
+        this.mode = choosePlaybackMode(url, isHlsUrl(url) && AdaptiveHls.canPlay());
+        if (this.mode === "mse") {
+            const adaptive = new AdaptiveHls();
+            this.adaptive = adaptive;
+            try {
+                await adaptive.open(video, url, {
+                    onFatal: () => {
+                        this.clearStartTimer();
+                        this.onState("failed");
+                    },
+                });
+            } catch (error) {
+                log.warn("VegaPlayer", "adaptive open", error);
+                adaptive.destroy();
+                this.adaptive = null;
+                this.clearStartTimer();
+                this.onState("failed");
+                throw error;
+            }
+        } else {
+            video.src = url;
+        }
+
         this.startTimer = setTimeout(() => {
             log.warn("VegaPlayer", "no first frame in time");
             this.onState("failed");
@@ -80,8 +111,13 @@ export class VegaPlayer implements StreamPlayer {
 
     async close(): Promise<void> {
         this.clearStartTimer();
+        const adaptive = this.adaptive;
+        this.adaptive = null;
+        // Drop the MSE session before deinitialize so SourceBuffers release the one connection.
+        adaptive?.destroy();
         const video = this.video;
         this.video = null;
+        this.mode = "url";
         if (!video) return;
         try {
             video.pause();
@@ -153,7 +189,7 @@ export class VegaPlayer implements StreamPlayer {
 
     /**
      * Provider live DVR / seekable window on the same connection. Continuous Xtream `.ts` live in URL mode
-     * almost always returns null; catch-up from the guide stays the path for past programmes.
+     * almost always returns null; HLS MSE may expose a window; catch-up from the guide stays the path for past programmes.
      */
     liveWindow(): LiveWindow | null {
         const video = this.video as { seekable?: { length: number; start(i: number): number; end(i: number): number } } | null;

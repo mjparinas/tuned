@@ -246,7 +246,7 @@ Android TV exposes Media3's Audio and CC buttons; they switch tracks on the same
 
 Vega's player UI matches that shape: Timing (when captions are on) then Audio then CC in the top row (OpenSubtitles sits before Timing; playback speed after CC), cycling tracks on the open `VideoPlayer`, greying out when `audioTracks` has fewer than two entries or `textTracks` is empty, with Tuned drawing the in-band cues itself in the caption style (`KeplerCaptionsView` stays unused; see Captions below). Picks call `model.rememberTrack` / `model.restoreTracks` (from `@tuned/shared/playbackTracks`, same Android key shape) — not a second store — so remembered audio/CC land with caption styling, timing and replay.
 
-**Hard player limit:** Amazon's W3C media player in **URL mode** (what Vega uses for Xtream `.ts` live links and flat MP4/MKV; [vega](vega.md)) does not populate `audioTracks` / `textTracks` on the JS side (Amazon Developer Community, 2026-07-21). Embedded MKV text pads are not linked in that pipeline either. So on today's sticks the pickers stay greyed for URL-mode streams. MSE + Shaka would expose tracks, but stays out until someone needs HLS-only providers (same leave-out as patched hls.js). Out-of-band OpenSubtitles SRT is drawn as Tuned's own overlay instead.
+**Hard player limit:** Amazon's W3C media player in **URL mode** (Xtream `.ts` live links and flat MP4/MKV; [vega](vega.md)) does not populate `audioTracks` / `textTracks` on the JS side (Amazon Developer Community, 2026-07-21). Embedded MKV text pads are not linked in that pipeline either. So on today's sticks the pickers stay greyed for URL-mode streams. **Adaptive HLS** (2026-12-03): `.m3u8` plays through Amazon's MSE path + `hls.js` (`platform/mseHls.ts`), gated so URL mode stays the default; MSE may list audio/CC tracks for those streams. Out-of-band OpenSubtitles SRT is drawn as Tuned's own overlay instead.
 
 ## Live pause and rewind
 
@@ -307,7 +307,7 @@ Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing
 | Remembered tracks          | Per profile and show, episodes only                                | Yes, per profile (or `tv`) and show, episodes only; cleared on sign-out                                                                         | Yes via `model.rememberTrack` / `restoreTracks`; the Audio/CC buttons call them                   |
 | Subtitle search            | OpenSubtitles, with the app's key                                  | Yes when `OPENSUBTITLES_API_KEY` is built in; SRT drawn by the same overlay                                                                     | Yes when the key is built in; SRT drawn as Tuned's overlay (no `addTextTrack`)                    |
 
-**Why Vega can do less** (details in [Vega OS](vega.md#captions)): Amazon's `VideoPlayer` in URL mode marks `textTracks`, `audioTracks` and `addTextTrack` as `@hidden` (not promised), exposes no captions carried inside a live MPEG-TS stream, documents its own caption renderer only for MSE mode and only with the system's captions setting on, and has no hook to change cues as they're read. Everything on the stick treats "no tracks" as normal, so the settings are kept and nothing breaks when a stream offers none.
+**Why Vega can do less** (details in [Vega OS](vega.md#captions)): Amazon's `VideoPlayer` in URL mode marks `textTracks`, `audioTracks` and `addTextTrack` as `@hidden` (not promised), exposes no captions carried inside a live MPEG-TS stream, documents its own caption renderer only for MSE mode and only with the system's captions setting on, and has no hook to change cues as they're read. Adaptive `.m3u8` through MSE may list tracks; URL-mode `.ts` / flat VOD usually do not. Everything on the stick treats "no tracks" as normal, so the settings are kept and nothing breaks when a stream offers none.
 
 ## System Watch Next and launcher favourites rows (2026-12-03)
 
@@ -326,6 +326,7 @@ One stream connection is unchanged: launcher cards only open play intents; nothi
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide, Live TV list now/next
 - [player](player.md) › Captions, subtitle timing, replay with captions, remembered tracks, Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording, live pause/rewind, live reconnect and backup copies, OpenSubtitles; mini guide, start on the last channel, channel numbers and flip back
+- [vega](vega.md) › Adaptive HLS via MSE (`.m3u8` gated; URL mode for `.ts` / flat files)
 - [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file; Instant switching back
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
