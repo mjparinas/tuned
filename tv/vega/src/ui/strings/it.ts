@@ -118,6 +118,11 @@ export const it: Strings = {
         title: "Dalla A alla Z",
     },
     contentTitle: "Contenuti",
+    channelNumbers: "Numeri dei canali",
+    channelNumbersHint:
+        "Mostra un numero accanto a ogni canale in diretta. Digitalo sul telecomando mentre guardi per cambiare canale, e premi Ultimo canale per tornare indietro.",
+    noChannel: (n: number) => `Nessun canale ${n}`,
+    flipBack: "Ultimo canale",
     hideAdult: "Nascondi categorie per adulti",
     hideAdultHint: "Esclude categorie e flussi per adulti da TV in diretta, Film, Serie e ricerca.",
     hide247: "Nascondi i canali 24/7",

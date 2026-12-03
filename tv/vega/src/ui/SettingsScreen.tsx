@@ -280,6 +280,12 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     )}
                 </Section>
                 <Section title={t.contentTitle}>
+                    <Toggle
+                        label={t.channelNumbers}
+                        hint={t.channelNumbersHint}
+                        on={state.prefs.channelNumbers}
+                        onChange={(channelNumbers) => void model.setPrefs({ channelNumbers })}
+                    />
                     {kids ? null : (
                         <Toggle
                             label={t.hideAdult}

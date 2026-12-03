@@ -160,6 +160,7 @@ export function GuideGrid({
                         channel={item}
                         programmes={state.grid[item.id]}
                         reminders={state.reminders}
+                        showNumber={state.prefs.channelNumbers}
                         viewStart={viewStart}
                         viewEnd={viewEnd}
                         x={x}
@@ -180,6 +181,7 @@ function GridRow({
     channel,
     programmes,
     reminders,
+    showNumber,
     viewStart,
     viewEnd,
     x,
@@ -193,6 +195,7 @@ function GridRow({
     channel: Channel;
     programmes: GuideProgramme[] | undefined;
     reminders: State["reminders"];
+    showNumber: boolean;
     viewStart: number;
     viewEnd: number;
     x: (ms: number) => number;
@@ -214,6 +217,11 @@ function GridRow({
     return (
         <View style={{ flexDirection: "row", height: dp(ROW), alignItems: "center" }}>
             <View style={{ width: dp(CHANNEL_W), flexDirection: "row", alignItems: "center", gap: dp(10), paddingRight: dp(10) }}>
+                {showNumber ? (
+                    <Text style={{ width: dp(36), color: colours.muted, fontSize: dp(12), fontVariant: ["tabular-nums"] }}>
+                        {channel.number}
+                    </Text>
+                ) : null}
                 {channel.logo ? (
                     <Image source={{ uri: channel.logo }} resizeMode="contain" style={{ width: dp(40), height: dp(30) }} />
                 ) : null}

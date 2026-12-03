@@ -412,7 +412,7 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         await model.boot();
         await model.useLogin(login);
         await until(() => !!model.state.library);
-        expect(model.state.prefs).toMatchObject({ hideAdult: true, hide247: false });
+        expect(model.state.prefs).toMatchObject({ hideAdult: true, hide247: false, channelNumbers: true });
         expect(model.shownCategories("live").map((c) => c.name)).toEqual(["News"]);
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News", "24/7 Harbour Street"]);
 
@@ -430,6 +430,60 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         const again = new AppModel(services(xtream, store));
         await again.boot();
         expect(again.state.prefs).toMatchObject({ hideAdult: true, hide247: false });
+    });
+
+    it("keeps the channel numbers setting and jumps by number among what's shown", async () => {
+        const store = memoryStore();
+        const opened: string[] = [];
+        const model = new AppModel({
+            ...services(xtream, store),
+            player: {
+                open: async (url: string) => void opened.push(url),
+                close: async () => {},
+            },
+        });
+        await model.useLogin(login);
+        const [news, loop] = model.shownChannels();
+        expect(news.number).toBe(1);
+        expect(loop.number).toBe(2);
+        expect(await model.jumpToNumber("2")).toBe("jumped");
+        expect(model.state.channelId).toBe(loop.id);
+        expect(await model.jumpToNumber("2")).toBe("same");
+        expect(await model.jumpToNumber("99")).toBe("missing");
+        expect(await model.jumpToNumber("0")).toBe("none");
+        // Adult channel 3 stays out while Hide adult is on.
+        expect(await model.jumpToNumber("3")).toBe("missing");
+        await model.setPrefs({ channelNumbers: false });
+        const again = new AppModel(services(xtream, store));
+        await again.boot();
+        expect(again.state.prefs.channelNumbers).toBe(false);
+        expect(opened.length).toBeGreaterThan(0);
+        expect(model.stream.open).toBe(1);
+    });
+
+    it("flips back to the previous live channel and never opens two streams", async () => {
+        const opened: string[] = [];
+        const model = new AppModel({
+            ...services(xtream),
+            player: {
+                open: async (url: string) => void opened.push(url),
+                close: async () => {},
+            },
+        });
+        await model.useLogin(login);
+        const [news, loop] = model.shownChannels();
+        expect(model.canFlipBack()).toBe(false);
+        await model.play(news);
+        expect(model.canFlipBack()).toBe(false);
+        await model.play(loop);
+        expect(model.canFlipBack()).toBe(true);
+        expect(await model.flipBack()).toBe(true);
+        expect(model.state.channelId).toBe(news.id);
+        expect(model.canFlipBack()).toBe(true);
+        expect(await model.flipBack()).toBe(true);
+        expect(model.state.channelId).toBe(loop.id);
+        expect(model.stream.open).toBe(1);
+        expect(opened.length).toBe(4);
     });
 
     it("sorts each tab its own way and keeps it", async () => {

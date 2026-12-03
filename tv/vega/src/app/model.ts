@@ -27,6 +27,7 @@ import {
     type ListProblem,
     type UserList,
 } from "@tuned/shared/lists";
+import { dialNumber, findByNumber, rememberChannel } from "@tuned/shared/channel-dial";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import {
     ChannelHealth,
@@ -121,6 +122,8 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Settings › Channel numbers: show playlist numbers on Live TV rows; on by default, as on Android. */
+    channelNumbers: boolean;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -133,6 +136,7 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    channelNumbers: true,
 };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
@@ -358,6 +362,9 @@ export class AppModel {
     private tuneTimer: ReturnType<typeof setTimeout> | null = null;
     /** Bumped on each channel auto-tune tries, so a late answer about an earlier one is ignored. */
     private tuneTry = 0;
+    /** The live channel playing, and the one before it for flip back (Android's ChannelDial). */
+    private liveId: string | null = null;
+    private previousLiveId: string | null = null;
     private reminderTimer: ReturnType<typeof setTimeout> | null = null;
     /** Channels whose guide is being read, so a row scrolled past twice is asked for once. */
     private gridAsked = new Set<string>();
@@ -538,6 +545,7 @@ export class AppModel {
         await this.stream.stop();
         if (switching) {
             this.generation++;
+            this.clearFlipBack();
             await this.saved.clearDownloads().catch((e) => log.warn("AppModel", "clear downloads", e));
             this.keepFor(id);
             this.libraryRead = false;
@@ -719,6 +727,7 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    channelNumbers: typeof saved.channelNumbers === "boolean" ? saved.channelNumbers : DEFAULT_PREFS.channelNumbers,
                 },
             });
         } catch (error) {
@@ -1125,10 +1134,52 @@ export class AppModel {
     async play(channel: Channel): Promise<void> {
         this.scrobbleEnd();
         this.endTune();
+        this.rememberLive(channel.id);
         this.set({ channelId: channel.id, vod: null, route: "player" });
         launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
         await this.stream.play(channel.url);
         launchSafely("play.guide", () => this.loadGuide(channel));
+    }
+
+    /** The remote's last-channel / flip-back: the distinct live channel before this one. */
+    canFlipBack(): boolean {
+        return !!this.previousLiveId && this.previousLiveId !== this.liveId;
+    }
+
+    /** Flip back to the previous live channel through the one connection (Android's ChannelDial.flipBack). */
+    async flipBack(): Promise<boolean> {
+        const id = this.previousLiveId;
+        if (!id || this.state.vod) return false;
+        // Kids and hidden filters: only a channel still shown can come back, as the list the person can reach.
+        const channel = this.shownChannels().find((c) => c.id === id);
+        if (!channel) return false;
+        await this.play(channel);
+        return true;
+    }
+
+    /**
+     * A settled channel-number dial: jump to that playlist number among the filtered live list (kids, adult, 24/7).
+     * Returns whether it jumped, found nothing, or stayed (same channel / empty / zero).
+     */
+    async jumpToNumber(typed: string): Promise<"jumped" | "missing" | "same" | "none"> {
+        const number = dialNumber(typed);
+        if (number == null) return "none";
+        const channel = findByNumber(this.shownChannels(), number);
+        if (!channel) return "missing";
+        if (channel.id === this.state.channelId && !this.state.vod) return "same";
+        await this.play(channel);
+        return "jumped";
+    }
+
+    private rememberLive(id: string): void {
+        const next = rememberChannel(this.liveId, this.previousLiveId, id);
+        this.liveId = next.current;
+        this.previousLiveId = next.previous;
+    }
+
+    private clearFlipBack(): void {
+        this.liveId = null;
+        this.previousLiveId = null;
     }
 
     /** Up and down in the player: the next or previous channel in the list being shown, wrapping round. */
@@ -2114,6 +2165,7 @@ export class AppModel {
     async signOut(): Promise<void> {
         this.scrobbleEnd();
         await this.stream.stop();
+        this.clearFlipBack();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
         if (this.state.account) await this.account.signOut();
         await this.saved.reset();

@@ -118,6 +118,11 @@ export const fr: Strings = {
         title: "A à Z",
     },
     contentTitle: "Contenu",
+    channelNumbers: "Numéros de chaîne",
+    channelNumbersHint:
+        "Affiche un numéro à côté de chaque chaîne en direct. Tapez-le sur la télécommande pendant la lecture pour changer de chaîne, et appuyez sur Dernière chaîne pour revenir.",
+    noChannel: (n: number) => `Pas de chaîne ${n}`,
+    flipBack: "Dernière chaîne",
     hideAdult: "Masquer les catégories pour adultes",
     hideAdultHint: "Retire les catégories et les flux pour adultes de la télé en direct, des Films, des Séries et de la recherche.",
     hide247: "Masquer les chaînes 24/7",

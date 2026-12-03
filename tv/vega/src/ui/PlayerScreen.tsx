@@ -1,10 +1,11 @@
 // The player (docs/decisions/player.md): only video until a key. OK shows the channel, now and next, which hide
 // themselves after a few seconds; up and down change channel while they're hidden; number keys jump to a channel;
-// Back hides them, then closes the player. A movie or episode shows its name and where it is instead: OK pauses and
-// plays, left and right skip 10 seconds back and forward, and where it was left is kept. A stream that won't start
-// says so in words, with Try again.
+// Last channel flips back; Back hides them, then closes the player. A movie or episode shows its name and where it is
+// instead: OK pauses and plays, left and right skip 10 seconds back and forward, and where it was left is kept. A
+// stream that won't start says so in words, with Try again.
 import { KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
+import { NUMBER_WAIT_MS, typeDigit } from "@tuned/shared/channel-dial";
 import * as React from "react";
 import { Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
@@ -15,7 +16,6 @@ import { colours, SAFE, useDp } from "./theme";
 import { clockTime } from "../core/progress";
 
 const HIDE_MS = 5000;
-const DIGITS_MS = 1500;
 const SKIP_S = 10;
 const KEEP_MS = 15_000;
 
@@ -39,14 +39,37 @@ export const PlayerScreen = React.forwardRef<
     const [playback, setPlayback] = React.useState<PlaybackState>(shown?.playback ?? "starting");
     const [controls, setControls] = React.useState(!!shown?.controls);
     const [digits, setDigits] = React.useState("");
+    const [dialNote, setDialNote] = React.useState<string | null>(null);
     const hideTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const digitTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+    const noteTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const vod = state.vod;
     const channel = vod ? null : (state.lineup?.channels.find((c) => c.id === state.channelId) ?? null);
     const guide = channel ? (state.guide[channel.id] ?? []) : [];
     const [position, setPosition] = React.useState(shown?.position ?? { at: 0, length: 0 });
     const [paused, setPaused] = React.useState(!!shown?.paused);
     const tune = vod ? null : state.tune;
+    const showNumbers = state.prefs.channelNumbers;
+    const canFlip = !vod && model.canFlipBack();
+
+    const flash = React.useCallback((line: string) => {
+        setDialNote(line);
+        if (noteTimer.current) clearTimeout(noteTimer.current);
+        noteTimer.current = setTimeout(() => setDialNote(null), HIDE_MS);
+    }, []);
+
+    const settleDigits = React.useCallback(
+        (typed: string) => {
+            setDigits("");
+            void model.jumpToNumber(typed).then((result) => {
+                if (result === "missing") {
+                    const n = Number(typed);
+                    if (Number.isFinite(n) && n > 0) flash(t.noChannel(n));
+                }
+            });
+        },
+        [model, flash],
+    );
 
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
@@ -80,6 +103,7 @@ export const PlayerScreen = React.forwardRef<
         () => () => {
             if (hideTimer.current) clearTimeout(hideTimer.current);
             if (digitTimer.current) clearTimeout(digitTimer.current);
+            if (noteTimer.current) clearTimeout(noteTimer.current);
         },
         [],
     );
@@ -119,14 +143,17 @@ export const PlayerScreen = React.forwardRef<
             return;
         }
         if (/^num_\d$/.test(type)) {
-            const next = (digits + type.slice(4)).slice(-4);
+            const next = typeDigit(digits, Number(type.slice(4)));
             setDigits(next);
+            setDialNote(null);
             if (digitTimer.current) clearTimeout(digitTimer.current);
-            digitTimer.current = setTimeout(() => {
-                setDigits("");
-                const found = state.lineup?.channels.find((c) => c.number === Number(next));
-                if (found) void model.play(found);
-            }, DIGITS_MS);
+            // Always wait after the last digit, as Android's ChannelDial does (even at five digits).
+            digitTimer.current = setTimeout(() => settleDigits(next), NUMBER_WAIT_MS);
+            return;
+        }
+        // Android KEYCODE_LAST_CHANNEL / a remote's flip-back; sticks without that key use the on-screen button.
+        if (type === "last_channel" || type === "previous_channel" || type === "channel_last") {
+            void model.flipBack();
             return;
         }
         if (!controls && (type === "up" || type === "channel_up")) return void model.zap(-1);
@@ -191,19 +218,19 @@ export const PlayerScreen = React.forwardRef<
                     </View>
                 </View>
             ) : null}
-            {digits ? (
+            {digits || dialNote ? (
                 <Text
                     style={{
                         position: "absolute",
                         top: dp(SAFE.top + 12),
                         right: dp(SAFE.side + 24),
                         color: colours.text,
-                        fontSize: dp(40),
+                        fontSize: digits ? dp(40) : dp(22),
                         fontWeight: "700",
                         fontVariant: ["tabular-nums"],
                     }}
                 >
-                    {digits}
+                    {digits || dialNote}
                 </Text>
             ) : null}
             {controls && channel ? (
@@ -221,7 +248,9 @@ export const PlayerScreen = React.forwardRef<
                     }}
                 >
                     <View style={{ flexDirection: "row", alignItems: "baseline", gap: dp(14) }}>
-                        <Text style={{ color: colours.muted, fontSize: dp(18), fontVariant: ["tabular-nums"] }}>{channel.number}</Text>
+                        {showNumbers ? (
+                            <Text style={{ color: colours.muted, fontSize: dp(18), fontVariant: ["tabular-nums"] }}>{channel.number}</Text>
+                        ) : null}
                         <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1 }}>
                             {channel.name}
                         </Text>
@@ -235,13 +264,18 @@ export const PlayerScreen = React.forwardRef<
                             {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
                         </Text>
                     ))}
-                    {tune && tune.found ? (
-                        // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
+                    {tune?.found || canFlip ? (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14), justifyContent: "flex-end" }}>
-                            <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(14), flexShrink: 1 }}>
-                                {`${t.autoTune}: ${tune.title} · ${tune.at + 1}/${tune.ids.length}`}
-                            </Text>
-                            <Button label={t.nextStream} filled start onPress={() => void model.nextStream()} />
+                            {tune?.found ? (
+                                // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
+                                <>
+                                    <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(14), flexShrink: 1 }}>
+                                        {`${t.autoTune}: ${tune.title} · ${tune.at + 1}/${tune.ids.length}`}
+                                    </Text>
+                                    <Button label={t.nextStream} filled start onPress={() => void model.nextStream()} />
+                                </>
+                            ) : null}
+                            {canFlip ? <Button label={t.flipBack} start={!tune?.found} onPress={() => void model.flipBack()} /> : null}
                         </View>
                     ) : null}
                 </View>

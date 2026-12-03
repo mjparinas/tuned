@@ -115,6 +115,11 @@ export const en = {
         title: "A to Z",
     },
     contentTitle: "Content",
+    channelNumbers: "Channel numbers",
+    channelNumbersHint:
+        "Show a number beside each live channel. Type it on the remote while watching to change channel, and press Last channel to flip back.",
+    noChannel: (n: number) => `No channel ${n}`,
+    flipBack: "Last channel",
     hideAdult: "Hide adult categories",
     hideAdultHint: "Leaves out categories and streams for adults in Live TV, Movies, Shows and search.",
     hide247: "Hide 24/7 channels",

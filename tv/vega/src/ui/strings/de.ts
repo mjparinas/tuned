@@ -118,6 +118,11 @@ export const de: Strings = {
         title: "A bis Z",
     },
     contentTitle: "Inhalte",
+    channelNumbers: "Sendernummern",
+    channelNumbersHint:
+        "Neben jedem Live-Sender eine Nummer anzeigen. Gib sie beim Schauen auf der Fernbedienung ein, um umzuschalten, und drücke Letzter Sender, um zurückzuspringen.",
+    noChannel: (n: number) => `Kein Sender ${n}`,
+    flipBack: "Letzter Sender",
     hideAdult: "Erwachseneninhalte ausblenden",
     hideAdultHint: "Lässt Kategorien und Streams für Erwachsene in Live-TV, Filme, Serien und der Suche weg.",
     hide247: "24/7-Sender ausblenden",

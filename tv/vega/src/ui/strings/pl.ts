@@ -118,6 +118,11 @@ export const pl: Strings = {
         title: "Od A do Z",
     },
     contentTitle: "Treści",
+    channelNumbers: "Numery kanałów",
+    channelNumbersHint:
+        "Pokazuj numer obok każdego kanału na żywo. Wpisz go na pilocie podczas oglądania, aby przełączyć kanał, i naciśnij Poprzedni kanał, aby wrócić.",
+    noChannel: (n: number) => `Brak kanału ${n}`,
+    flipBack: "Poprzedni kanał",
     hideAdult: "Ukryj kategorie dla dorosłych",
     hideAdultHint: "Pomija kategorie i strumienie dla dorosłych w TV na żywo, Filmach, Serialach i wyszukiwaniu.",
     hide247: "Ukryj kanały 24/7",

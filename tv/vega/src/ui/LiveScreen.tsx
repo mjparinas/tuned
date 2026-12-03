@@ -70,6 +70,7 @@ function ChannelRow({
     favourite,
     start,
     showFocused,
+    showNumber,
 }: {
     channel: Channel;
     now?: string;
@@ -78,8 +79,10 @@ function ChannelRow({
     favourite: boolean;
     start?: boolean;
     showFocused?: boolean;
+    showNumber: boolean;
 }) {
     const dp = useDp();
+    const label = showNumber ? `${channel.number} ${channel.name}` : channel.name;
     return (
         <Focusable
             start={start}
@@ -87,7 +90,7 @@ function ChannelRow({
             onPress={onPress}
             onLongPress={onLongPress}
             accessibilityRole="button"
-            accessibilityLabel={favourite ? `${channel.number} ${channel.name}, ${t.favourites}` : `${channel.number} ${channel.name}`}
+            accessibilityLabel={favourite ? `${label}, ${t.favourites}` : label}
             style={{
                 height: dp(ROW - 4),
                 marginBottom: dp(4),
@@ -100,9 +103,11 @@ function ChannelRow({
         >
             {() => (
                 <>
-                    <Text style={{ width: dp(44), color: colours.muted, fontSize: dp(14), fontVariant: ["tabular-nums"] }}>
-                        {channel.number}
-                    </Text>
+                    {showNumber ? (
+                        <Text style={{ width: dp(44), color: colours.muted, fontSize: dp(14), fontVariant: ["tabular-nums"] }}>
+                            {channel.number}
+                        </Text>
+                    ) : null}
                     <View
                         style={{
                             width: dp(56),
@@ -278,6 +283,7 @@ export function LiveScreen({
                                     start={item.id === startId}
                                     showFocused={item.id === focusChannel}
                                     favourite={state.favourites.has(item.id)}
+                                    showNumber={state.prefs.channelNumbers}
                                     onPress={() => void model.play(item)}
                                     onLongPress={() =>
                                         model.canUseLists()
