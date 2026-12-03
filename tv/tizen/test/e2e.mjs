@@ -326,9 +326,29 @@ try {
         await page.locator(".channel").first().waitFor();
         await page.waitForTimeout(300);
     });
-    await step("Movies", async () => {
+    await step("Search finds a programme title in the guide", async () => {
         await key("ArrowLeft", 3);
+        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowDown");
+        // Land on the box itself; the rail can stay focused after ArrowDown onto Search.
+        const box = page.locator("input[type=search]");
+        await box.waitFor();
+        await box.click();
+        await page.keyboard.type("National");
+        await page.getByText("In the guide").waitFor({ timeout: 10_000 });
+        await page.getByText("The National").waitFor();
+        await page.getByText(/On now/).waitFor();
+        await page.waitForTimeout(300);
+        await shot("4b-search-guide");
         await key("ArrowDown");
+        await key("Enter");
+        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await page.waitForTimeout(5500);
+        await key("Escape");
+        await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
+    });
+    await step("Movies", async () => {
+        await key("ArrowLeft", 4);
+        for (let i = 0; i < 4 && !(await focused()).includes("Movies"); i++) await key("ArrowUp");
         await page.locator(".poster").first().waitFor();
         await page.waitForTimeout(400);
         await shot("5-movies");

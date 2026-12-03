@@ -182,4 +182,17 @@ export class AvPlayPlayer implements StreamPlayer {
             return false;
         }
     }
+
+    /**
+     * VOD playback speed. AVPlay's setSpeed takes integer multipliers (1×, 2×, …); fractional Android rates may be
+     * refused on a real TV — the controller keeps the last rate that stuck (docs/decisions/tizen.md › Player).
+     */
+    setPlaybackRate(rate: number): boolean {
+        try {
+            this.av.setSpeed?.(rate);
+            return true;
+        } catch {
+            return false;
+        }
+    }
 }

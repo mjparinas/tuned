@@ -3,7 +3,7 @@
 // step in the corner while the saved channels stay usable.
 import * as React from "react";
 import { FlatList, Image, Text, View } from "react-native";
-import { FAVOURITES, LIST, type AppModel, type State } from "../app/model";
+import { FAVOURITES, LIST, RECENT, type AppModel, type State } from "../app/model";
 import type { Category, Channel } from "../core/models";
 import { GuideGrid } from "./GuideGrid";
 import { Button, Focusable, Screen, Spinner } from "./parts";
@@ -165,7 +165,7 @@ export function LiveScreen({
     }, [shown]);
     const channels = React.useMemo(
         () => model.visibleChannels(),
-        [model, shown, state.category, state.favourites, state.lists, state.profileId],
+        [model, shown, state.category, state.favourites, state.recent, state.lists, state.profileId],
     );
     const startId = state.channelId && channels.some((c) => c.id === state.channelId) ? state.channelId : channels[0]?.id;
     const startIndex = Math.max(
@@ -173,23 +173,30 @@ export function LiveScreen({
         channels.findIndex((c) => c.id === startId),
     );
     const favouriteCount = React.useMemo(() => shown.filter((c) => state.favourites.has(c.id)).length, [shown, state.favourites]);
-    // Your own lists that hold a channel, after Favourites (lists.md).
+    const recentCount = React.useMemo(() => {
+        const visible = new Set(shown.map((c) => c.id));
+        return state.recent.filter((w) => visible.has(w.id)).length;
+    }, [shown, state.recent]);
+    // Your own lists that hold a channel, after Favourites (lists.md); Recent follows, as on Android.
     const lists = React.useMemo(() => model.listCategories("live"), [model, shown, state.lists, state.profileId, state.account]);
     const listCounts = new Map(lists.map((l) => [l.id, l.count]));
     const categories: (Category | null)[] = [
         null,
         ...(favouriteCount || state.category === FAVOURITES ? [{ id: FAVOURITES, name: t.favourites }] : []),
         ...lists.map((l) => ({ id: l.id, name: l.name })),
+        ...(recentCount || state.category === RECENT ? [{ id: RECENT, name: t.recent }] : []),
         ...shownCategories.filter((c) => counts.has(c.id)),
     ];
     const title =
         state.category === FAVOURITES
             ? t.favourites
-            : state.category?.startsWith(LIST)
-              ? (lists.find((l) => l.id === state.category)?.name ?? "")
-              : state.category
-                ? (lineup?.categories.find((c) => c.id === state.category)?.name ?? "")
-                : t.allChannels;
+            : state.category === RECENT
+              ? t.recent
+              : state.category?.startsWith(LIST)
+                ? (lists.find((l) => l.id === state.category)?.name ?? "")
+                : state.category
+                  ? (lineup?.categories.find((c) => c.id === state.category)?.name ?? "")
+                  : t.allChannels;
     const nowTitle = (c: Channel) => state.guide[c.id]?.[0]?.title;
     // Live events first, as Android's chip is, when the playlist has sports or pay-per-view channels.
     const hasSports = React.useMemo(() => model.sportsChannels().length > 0, [model, shown]);
@@ -234,7 +241,9 @@ export function LiveScreen({
                                     item
                                         ? item.id === FAVOURITES
                                             ? favouriteCount
-                                            : (listCounts.get(item.id) ?? counts.get(item.id))
+                                            : item.id === RECENT
+                                              ? recentCount
+                                              : (listCounts.get(item.id) ?? counts.get(item.id))
                                         : shown.length
                                 }
                                 selected={(item?.id ?? null) === state.category}
@@ -260,7 +269,13 @@ export function LiveScreen({
                         />
                     </View>
                     {channels.length && state.prefs.liveGrid ? (
-                        <GuideGrid model={model} state={state} channels={channels} showFocused={focusProgramme} now={fixedNow} />
+                        <GuideGrid
+                            model={model}
+                            state={state}
+                            channels={channels}
+                            showFocused={focusProgramme ?? state.guideFocus ?? undefined}
+                            now={fixedNow}
+                        />
                     ) : channels.length ? (
                         <FlatList
                             data={channels}

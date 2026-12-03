@@ -18,6 +18,8 @@ export class VegaPlayer implements StreamPlayer {
     private lastTime = -1;
     readonly tracks = new VegaTracks(() => this.video);
     onState: (state: PlaybackState) => void = () => {};
+    /** Fired when a VOD item reaches its end (not live). */
+    onEnded: () => void = () => {};
 
     /** From `KeplerVideoSurfaceView`'s onSurfaceViewCreated, or null when it goes away. */
     setSurface(handle: string | null): void {
@@ -53,6 +55,10 @@ export class VegaPlayer implements StreamPlayer {
             }
         });
         video.addEventListener("waiting", () => this.onState("buffering"));
+        video.addEventListener("ended", () => {
+            this.clearStartTimer();
+            this.onEnded();
+        });
         video.addEventListener("error", () => {
             log.warn("VegaPlayer", `playback error ${String((video as { error?: { code?: number } }).error?.code ?? "")}`);
             this.clearStartTimer();
@@ -60,6 +66,7 @@ export class VegaPlayer implements StreamPlayer {
         });
         if (this.surface) video.setSurfaceHandle(this.surface);
         video.autoplay = true;
+        video.playbackRate = 1;
         video.src = url;
         this.startTimer = setTimeout(() => {
             log.warn("VegaPlayer", "no first frame in time");
@@ -108,6 +115,19 @@ export class VegaPlayer implements StreamPlayer {
 
     seekBy(seconds: number): void {
         this.seekTo(this.position().at + seconds);
+    }
+
+    /** VOD playback rate (HTMLMediaElement-style); live TV leaves this alone. False when the stick refused it. */
+    setPlaybackRate(rate: number): boolean {
+        const video = this.video as (VideoPlayer & { playbackRate?: number }) | null;
+        if (!video) return false;
+        try {
+            video.playbackRate = rate;
+            return true;
+        } catch (error) {
+            log.warn("VegaPlayer", "playbackRate", error);
+            return false;
+        }
     }
 
     /** Play or pause; true when it's now paused. */

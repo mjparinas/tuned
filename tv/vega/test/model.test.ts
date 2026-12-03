@@ -1,9 +1,15 @@
 import type { Fetch } from "@tuned/shared/platform";
 import { pbkdf2Sync } from "node:crypto";
 import { fnv64 } from "@tuned/shared/stableid";
-import { AppModel, CONTINUE, FAVOURITES, hasPremium } from "../src/app/model";
+import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
+
+function foundName(f: Found): string {
+    if (f.kind === "live") return f.channel.name;
+    if (f.kind === "guide") return f.title;
+    return f.title.name;
+}
 
 function http(routes: Record<string, (body: any) => { status: number; body: any } | Promise<never>>): Http {
     const answer = async (url: string, body?: any) => {
@@ -211,6 +217,45 @@ describe("Movies and Shows on Vega", () => {
         expect(model.state.positions[episode.id]).toBeUndefined();
     });
 
+    it("queues the next episode and skips the intro with Settings' length", async () => {
+        const open: string[] = [];
+        let at = 10;
+        const length = 600;
+        const player = {
+            open: async (url: string) => void open.push(url),
+            close: async () => {},
+            position: () => ({ at, length }),
+            seekTo: (seconds: number) => {
+                at = seconds;
+            },
+            setPlaybackRate: () => true,
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            { id: "e42", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/42.mp4" },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        expect(model.nextEpisodeVisible(540, 600)).toBe(true);
+        expect(model.skipIntroVisible(5, 600, false)).toBe(true);
+        model.skipIntro();
+        expect(at).toBe(85);
+        await model.playNextEpisode();
+        expect(model.state.vod?.id).toBe(queue[1].id);
+        expect(open.at(-1)).toBe(queue[1].url);
+        expect(model.stream.open).toBe(1);
+        await model.setPrefs({ skipIntroMs: 0, autoPlayNext: false });
+        expect(model.state.prefs.skipIntroMs).toBe(0);
+        expect(model.skipIntroVisible(5, 600, false)).toBe(false);
+        model.bumpSpeed();
+        expect(model.state.vodSpeed).toBe(1.25);
+    });
+
     it("says when a show's episodes couldn't be read, with Try again", async () => {
         const broken = xtream();
         const model = new AppModel({ ...services(broken), player: { open: async () => {}, close: async () => {} } });
@@ -302,7 +347,7 @@ describe("search, favourites and TMDB details on Vega", () => {
         await model.useLogin(login);
         await until(() => !!model.state.library);
         model.setQuery("tele que");
-        expect(model.results().map((f) => (f.kind === "live" ? f.channel.name : f.title.name))).toEqual(["Télé-Québec"]);
+        expect(model.results().map(foundName)).toEqual(["Télé-Québec"]);
         model.setQuery("harbour");
         expect(model.results().map((f) => f.kind)).toEqual(["live", "show"]);
         model.setQuery("  ");
@@ -328,6 +373,33 @@ describe("search, favourites and TMDB details on Vega", () => {
         expect(again.visibleTitles("movies").map((x) => x.id)).toEqual(["m7"]);
         await again.signOut();
         expect(again.state.favourites.size).toBe(0);
+    });
+
+    it("records Recent channels newest first and reorders Favourites with up and down", async () => {
+        const store = memoryStore();
+        const model = make(store);
+        await model.useLogin(login);
+        await until(() => !!model.state.lineup);
+        const a = model.state.lineup!.channels[0]!;
+        const b = model.state.lineup!.channels[1]!;
+        await model.play(a);
+        await model.play(b);
+        expect(model.state.recent.map((w) => w.id)).toEqual([b.id, a.id]);
+        model.pickCategory(RECENT);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+
+        await model.toggleFavourite(a.id, a.name);
+        await model.toggleFavourite(b.id, b.name);
+        model.pickCategory(FAVOURITES);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([a.id, b.id]);
+        await model.moveFavouriteChannel(1, -1);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+
+        const again = make(store);
+        await again.boot();
+        expect(again.state.recent.map((w) => w.id)).toEqual([b.id, a.id]);
+        again.pickCategory(FAVOURITES);
+        expect(again.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
     });
 
     it("fills a page from TMDB, with real episode names, and keeps the playlist's own when TMDB is down", async () => {
@@ -419,7 +491,7 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         await model.setPrefs({ hide247: true });
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News"]);
         model.setQuery("harbour");
-        expect(model.results().map((r) => (r.kind === "live" ? r.channel.name : r.title.name))).toEqual(["Harbour News", "Harbour Street"]);
+        expect(model.results().map(foundName)).toEqual(["Harbour News", "Harbour Street"]);
 
         await model.setPrefs({ hideAdult: false, hide247: false });
         model.pickCategory("9");
@@ -654,6 +726,24 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         expect(model.state.grid[quiet.id]).toEqual([]);
         await model.setPrefs({ liveGrid: true });
         expect(model.state.prefs.liveGrid).toBe(true);
+    });
+
+    it("finds a programme by title in the guide already on the stick, and opens the grid on a later one", async () => {
+        const model = new AppModel(services(xtream));
+        await model.useLogin(login);
+        const [news] = model.visibleChannels();
+        await model.loadGridRows([news]);
+        model.setQuery("lat");
+        const hits = model.results().filter((r) => r.kind === "guide");
+        expect(hits.map((h) => (h.kind === "guide" ? h.title : ""))).toEqual(["Later"]);
+        expect(hits[0]).toMatchObject({ kind: "guide", channel: { id: news.id } });
+        await model.openGuideHit(hits[0] as Extract<(typeof hits)[number], { kind: "guide" }>);
+        expect(model.state.route).toBe("live");
+        expect(model.state.prefs.liveGrid).toBe(true);
+        expect(model.state.guideFocus).toEqual({ channelId: news.id, start: hits[0].kind === "guide" ? hits[0].start : 0 });
+        model.setQuery("now");
+        const onNow = model.results().find((r) => r.kind === "guide");
+        expect(onNow).toMatchObject({ kind: "guide", title: "Now" });
     });
 
     it("plays a past programme from its recording through the one connection, and keeps no position for it", async () => {
@@ -1097,7 +1187,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
         expect(model.listCategories("movies")).toMatchObject([{ name: "Weekend", count: 1 }]);
         for (const q of ["harbour 24", "harbour news"]) {
             model.setQuery(q);
-            expect(model.results().map((f) => (f.kind === "live" ? f.channel.name : f.title.name))).toEqual(["Harbour 24"]);
+            expect(model.results().map(foundName)).toEqual(["Harbour 24"]);
         }
     });
 

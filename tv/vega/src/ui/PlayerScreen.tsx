@@ -95,7 +95,7 @@ export const PlayerScreen = React.forwardRef<
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
         if (shown || !vod) return;
-        const tick = setInterval(() => setPosition(player.position()), 1000);
+        const tick = setInterval(() => setPosition(player.position()), 500);
         const keep = setInterval(() => void model.rememberPosition().catch(() => undefined), KEEP_MS);
         return () => {
             clearInterval(tick);
@@ -109,8 +109,12 @@ export const PlayerScreen = React.forwardRef<
             setPlayback(next);
             model.playback(next);
         };
+        player.onEnded = () => {
+            void model.vodEnded();
+        };
         return () => {
             player.onState = () => {};
+            player.onEnded = () => {};
         };
     }, [player, model, shown]);
 
@@ -179,10 +183,14 @@ export const PlayerScreen = React.forwardRef<
             } else if (type === "left" || type === "rewind") {
                 const where = player.position();
                 model.skipBackCaptions(where.at, where.length);
+                const from = where.at;
                 player.seekBy(-SKIP_S);
+                model.noteSeek(from, player.position().at);
                 showControls();
             } else if (type === "right" || type === "fast_forward") {
+                const from = player.position().at;
                 player.seekBy(SKIP_S);
+                model.noteSeek(from, player.position().at);
                 showControls();
             } else if (type === "up" || type === "down" || type === "menu" || type === "info") showControls();
             return;
@@ -339,16 +347,40 @@ export const PlayerScreen = React.forwardRef<
                         gap: dp(10),
                     }}
                 >
-                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: dp(14) }}>
-                        <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1 }}>
-                            {vod.title}
-                        </Text>
-                        {paused ? <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text> : null}
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: dp(14) }}>
+                        <View style={{ flexDirection: "row", alignItems: "baseline", gap: dp(14), flexShrink: 1 }}>
+                            <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1 }}>
+                                {vod.title}
+                            </Text>
+                            {paused ? (
+                                <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text>
+                            ) : null}
+                        </View>
+                        <Button
+                            label={`${t.speed}: ${t.speedLabel(state.vodSpeed)}`}
+                            onPress={() => {
+                                model.bumpSpeed();
+                                showControls();
+                            }}
+                        />
                     </View>
                     {vod.subtitle ? (
                         <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(15) }}>
                             {vod.subtitle}
                         </Text>
+                    ) : null}
+                    {model.nextEpisodeVisible(position.at, position.length) ? (
+                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                            <Button
+                                label={t.nextEpisode}
+                                filled
+                                start
+                                onPress={() => {
+                                    void model.playNextEpisode();
+                                    showControls();
+                                }}
+                            />
+                        </View>
                     ) : null}
                     {position.length > 0 ? (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
@@ -364,6 +396,17 @@ export const PlayerScreen = React.forwardRef<
                         </View>
                     ) : null}
                     {captionsOn ? <TimingHint offsetMs={offsetMs} /> : null}
+                </View>
+            ) : null}
+            {vod && !timing && model.skipIntroVisible(position.at, position.length, paused) ? (
+                <View
+                    style={{
+                        position: "absolute",
+                        right: dp(SAFE.side + 24),
+                        bottom: dp(SAFE.top + 112),
+                    }}
+                >
+                    <Button label={t.skipIntro} filled onPress={() => model.skipIntro()} />
                 </View>
             ) : null}
             {timing ? <TimingPanel offsetMs={offsetMs} row={timingRow} /> : null}

@@ -120,6 +120,23 @@ p {
     padding: 48px;
 }
 
+.search-section {
+    color: var(--text);
+    font-size: 28px;
+    font-weight: 600;
+    padding: 20px 8px 8px;
+}
+
+.search-results > .channel {
+    width: 100%;
+    text-align: start;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
 [data-focus] {
     outline: none;
 }
@@ -753,6 +770,12 @@ button.row:focus {
 
 .seek .bar {
     flex: 1;
+}
+
+.skip-intro {
+    position: absolute;
+    right: var(--safe-x);
+    bottom: calc(var(--safe-y) + 112px);
 }
 
 /* ---- The grid guide (playlist.md › Grid guide) ---- */

@@ -14,6 +14,9 @@ export interface StreamPlayer {
     position?(): { at: number; length: number };
     /** The stream's audio and caption tracks, when the player can list them. */
     readonly tracks?: PlayerTracks;
+    seekTo?(seconds: number): void;
+    seekBy?(seconds: number): void;
+    setPlaybackRate?(rate: number): boolean;
 }
 
 export class OneStream {

@@ -105,6 +105,13 @@ export function Settings(props: { height: number }) {
                 </section>
             ) : null}
             <ManageLists />
+            <section>
+                <h2>{t.channelsAndLists}</h2>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "favourite-order" })}>
+                    <span class="grow">{t.orderFavourites}</span>
+                    <span class="muted">{t.orderFavouritesSummary}</span>
+                </button>
+            </section>
             <Services />
             <section>
                 <h2>{t.playlists}</h2>
@@ -170,6 +177,21 @@ export function Settings(props: { height: number }) {
                 >
                     <span class="grow">{t.tuneWait}</span>
                     <span>{t.seconds(s.tuneWaitS)}</span>
+                </button>
+                <Toggle label={t.autoPlayNext} on={s.autoPlayNext} onChange={(on) => void saveSettings({ autoPlayNext: on })} />
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
+                        const at = choices.indexOf(s.skipIntroMs as (typeof choices)[number]);
+                        const next = choices[(at + 1) % choices.length] ?? 85_000;
+                        void saveSettings({ skipIntroMs: next });
+                    }}
+                >
+                    <span class="grow">{t.skipIntroSetting}</span>
+                    <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
                 </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
                 <button type="button" class="row" data-focus onClick={() => open({ name: "log" })}>

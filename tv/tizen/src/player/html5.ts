@@ -85,6 +85,16 @@ export class VideoPlayer implements StreamPlayer {
 
     selectTrack(): void {}
 
+    /** Full Android speed list on the browser harness (`HTMLMediaElement.playbackRate`). */
+    setPlaybackRate(rate: number): boolean {
+        try {
+            this.video.playbackRate = rate;
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
     /** For the e2e test: did the error path fire. */
     get element(): HTMLVideoElement {
         return this.video;

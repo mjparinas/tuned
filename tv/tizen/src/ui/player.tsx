@@ -10,15 +10,20 @@ import { BIG_STEP_MS, SMALL_STEP_MS, timingLabel } from "@tuned/shared/subtitleO
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
 import {
+    bumpSpeed,
     chooseTrack,
     cue,
     dial,
     flipBack,
+    nextEpisodeVisible,
+    playNextEpisode,
     playback,
     position,
     retry,
     seekBy,
     shiftCaptions,
+    skipIntro,
+    skipIntroVisible,
     step,
     stop,
     togglePause,
@@ -187,6 +192,8 @@ export function Player() {
             {shown && p.state !== "failed" ? (
                 <>
                     <TopRow
+                        live={item.kind === "live"}
+                        speed={p.speed}
                         onTiming={() => {
                             setTiming(true);
                             show();
@@ -222,15 +229,27 @@ export function Player() {
                                 ) : null}
                             </>
                         ) : (
-                            <div class="seek">
-                                <span>{clock(at)}</span>
-                                <Bar done={at} total={length} />
-                                <span>{length ? clock(length) : ""}</span>
-                                {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
-                            </div>
+                            <>
+                                {nextEpisodeVisible() ? (
+                                    <div class="buttons" data-row>
+                                        <Button kind="primary" start label={t.nextEpisode} onClick={() => void playNextEpisode()} />
+                                    </div>
+                                ) : null}
+                                <div class="seek">
+                                    <span>{clock(at)}</span>
+                                    <Bar done={at} total={length} />
+                                    <span>{length ? clock(length) : ""}</span>
+                                    {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
+                                </div>
+                            </>
                         )}
                     </div>
                 </>
+            ) : null}
+            {skipIntroVisible() && !timingOpen.current ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
             ) : null}
             {timingOpen.current ? (
                 <TimingPanel
@@ -246,15 +265,16 @@ export function Player() {
 }
 
 /**
- * Audio and captions as buttons in the top row, never behind a menu (Melvin, 2026-11-19), with Subtitle timing first
- * while captions are on. Keyed, so the remote stays on Captions when Subtitle timing appears beside it.
+ * Audio, captions and VOD speed as buttons in the top row, never behind a menu (Melvin, 2026-11-19), with Subtitle
+ * timing first while captions are on. Keyed, so the remote stays on Captions when Subtitle timing appears beside it.
  */
-function TopRow(props: { onTiming: () => void }) {
+function TopRow(props: { live: boolean; speed: number; onTiming: () => void }) {
     const p = useStore(playback);
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
-    if (audio.length < 2 && !text.length) return null;
+    const showSpeed = !props.live;
+    if (audio.length < 2 && !text.length && !showSpeed) return null;
     const audioAt = Math.max(
         0,
         audio.findIndex((x) => x.index === p.audio),
@@ -277,6 +297,7 @@ function TopRow(props: { onTiming: () => void }) {
                     onClick={() => chooseTrack("TEXT", textAt + 1 >= text.length ? -1 : text[textAt + 1].index)}
                 />
             ) : null}
+            {showSpeed ? <Button key="speed" label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
         </div>
     );
 }
