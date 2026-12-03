@@ -1,7 +1,10 @@
 // The stick's player: Amazon's W3C VideoPlayer (the stick's own GStreamer pipeline, hardware decoding) in URL mode,
 // which plays an Xtream `.ts` live link straight from the link (docs/decisions/vega.md). Only `OneStream` opens and
 // closes it, so there is never more than one connection. The screen hands it the video surface when it has one.
+// Live pause freezes the picture. Rewind needs a provider seekable/DVR window on this same connection — there is no
+// local LiveBuffer tee (no byte interception, no local segmenter server).
 import { VideoPlayer } from "@amazon-devices/react-native-w3cmedia";
+import { clampLiveSeek, goLivePosition, isBehindLive, windowFromSeekable, type LiveWindow } from "@tuned/shared/live-window";
 import { log } from "../core/log";
 import type { StreamPlayer } from "../core/oneStream";
 import { VegaTracks } from "./vegaTracks";
@@ -56,6 +59,7 @@ export class VegaPlayer implements StreamPlayer {
         });
         video.addEventListener("waiting", () => this.onState("buffering"));
         video.addEventListener("ended", () => {
+            // VOD: next episode / stop. Live: the model reconnects through streamEnded.
             this.clearStartTimer();
             this.onEnded();
         });
@@ -145,6 +149,43 @@ export class VegaPlayer implements StreamPlayer {
             log.warn("VegaPlayer", "pause", error);
             return false;
         }
+    }
+
+    /**
+     * Provider live DVR / seekable window on the same connection. Continuous Xtream `.ts` live in URL mode
+     * almost always returns null; catch-up from the guide stays the path for past programmes.
+     */
+    liveWindow(): LiveWindow | null {
+        const video = this.video as { seekable?: { length: number; start(i: number): number; end(i: number): number } } | null;
+        return windowFromSeekable(video?.seekable);
+    }
+
+    /** Seek inside a provider live window; false when there is none. */
+    seekLiveBy(seconds: number): boolean {
+        const window = this.liveWindow();
+        if (!window) return false;
+        const atMs = this.position().at * 1000 + seconds * 1000;
+        this.seekTo(clampLiveSeek(atMs, window) / 1000);
+        return true;
+    }
+
+    /** Jump to the live edge when a provider window exists. */
+    goLive(): boolean {
+        const window = this.liveWindow();
+        if (!window) return false;
+        this.seekTo(goLivePosition(window) / 1000);
+        try {
+            void this.video?.play();
+        } catch (error) {
+            log.warn("VegaPlayer", "goLive play", error);
+        }
+        return true;
+    }
+
+    liveBehind(): boolean {
+        const window = this.liveWindow();
+        if (!window) return false;
+        return isBehindLive(this.position().at * 1000, window);
     }
 
     private clearStartTimer(): void {

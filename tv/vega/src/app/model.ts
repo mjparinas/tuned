@@ -3,7 +3,7 @@
 // every refresh, sign-in and account check reports progress and how it ended. Movies and shows load after Live TV,
 // in the background, so they never hold up the channels.
 import { ACCOUNT_BASE, TunedAccount, type AccountState as SharedAccount } from "@tuned/shared/account";
-import { Favourites, favouritesInOrder, favouritesKey, moveFavourite } from "@tuned/shared/favourites";
+import { Favourites, favouritesInOrder, favouritesKey, moveFavourite, showFavouriteId, showFavouriteIdHex } from "@tuned/shared/favourites";
 import { RecentChannels, recentKey, type RecentWatch } from "@tuned/shared/recent";
 import {
     isKids,
@@ -22,12 +22,17 @@ import {
     listsFromBackup,
     NO_HISTORY,
     NO_LISTS,
+    NO_SEEN,
+    seenFromBackup,
     type AccountHistory,
     type AccountLists,
+    type AccountSeen,
     type ListChange,
     type ListProblem,
     type UserList,
 } from "@tuned/shared/lists";
+import { dialNumber, findByNumber } from "@tuned/shared/channel-dial";
+import { SeenEpisodes, seenKey, showKey, type SeenEpisode } from "@tuned/shared/seen";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import {
     ChannelHealth,
@@ -46,27 +51,61 @@ import {
     type LiveEvent,
     type TuneCandidate,
 } from "@tuned/shared/events";
-import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
+import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
+import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, nowNext, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
+import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
+import { RecordingController } from "../recording";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
+import { importWatchedHistory, localEpisode, localFilm, type ImportMatch, type ImportProgress } from "@tuned/shared/history-import";
 import { decodeIntro, DEFAULT_SKIP_INTRO_MS, encodeIntro, intro, isSkipIntroMs, Lesson, showButton, type Intro } from "@tuned/shared/intro";
+import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
-import { search as searchItems } from "@tuned/shared/search";
+import { search as searchItems, searchText } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
-import { Tmdb, type Details, type EpisodeInfo } from "@tuned/shared/tmdb";
+import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
+import {
+    OpenSubtitlesClient,
+    SubtitleFailed,
+    subtitlePrefsFromBackup,
+    subtitlesFromBackup,
+    type Result,
+    type Search,
+} from "@tuned/shared/opensubtitles";
 import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
-import { downloadLibrary, downloadLineup, failureText, isStale } from "../core/playlist";
+import { playlistOpenPlan } from "@tuned/shared/playlist-switch";
+import { isMediaLink, loadMediaGuide, resolveMediaUrl } from "@tuned/shared/mediaserver";
+import { asFetch } from "../core/mediaFetch";
+import { downloadLibrary, downloadLineup, failureText, isStale, mediaEpisodes } from "../core/playlist";
+import { removePlaylistFile, storePlaylistFile } from "../core/playlist-files";
 import { eta, type StepProgress } from "../core/progress";
-import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
+import { FIRST_PLAYLIST, PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
+import { getPeriodicTasks } from "../platform/periodicTasks";
 import { t } from "../ui/strings";
+import { shareIdForLogin } from "@tuned/shared/account-channels";
+import { parseKeepingIds } from "@tuned/shared/lists";
+import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { applyTvSettings, fillLineupFromAccount, forgetBackupSync, lineupFromChannelText, syncAccountBackup } from "./backup";
+import { cancelOsRefreshSchedule, syncOsRefreshSchedule } from "../work/osSchedule";
+import { startForegroundRefresh } from "../work/foregroundRefresh";
+import { headlessStore } from "../work/headlessStore";
+import {
+    DEFAULT_PLAYLIST_REFRESH_HOURS,
+    isDue,
+    isRefreshHours,
+    nextRefreshHours,
+    REFRESH_HOURS,
+    type RefreshHours,
+} from "../work/refreshPolicy";
 import { backupLogins, playlistName, sameLogin } from "./logins";
 import type { CaptionPrefs } from "@tuned/shared/captions";
 import { PlaybackTrackMemory, TRACK_TYPE_AUDIO, TRACK_TYPE_TEXT, type OfferedTrack } from "@tuned/shared/playbackTracks";
@@ -80,7 +119,14 @@ import {
     saveCaptionPrefs,
     trackScope,
 } from "./captions";
+import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
+import { StalkerLinks } from "@tuned/shared/stalker-portal";
+import { isLink as isStalkerLink } from "@tuned/shared/stalker";
+import { sha256 } from "@noble/hashes/sha2";
+
+export { nextRefreshHours, REFRESH_HOURS };
+export type { RefreshHours };
 
 /** The Tuned account as the screens show it; null when the stick isn't signed in. */
 export interface AccountState {
@@ -113,12 +159,16 @@ export type Route =
     | "shows"
     | "search"
     | "title"
+    | "person"
     | "trailer"
     | "player"
     | "settings"
     | "account"
     | "favourite-order"
     | "profiles";
+
+/** Where a credit is in the playlist, to open it from the actor's page. */
+export type InPlaylist = { kind: "movie" | "show"; title: Title };
 
 /** The category that holds what the person starred, first after All in Live TV, Movies and Shows. */
 export const FAVOURITES = "__favourites";
@@ -127,7 +177,7 @@ export const FAVOURITES = "__favourites";
 export const RECENT = "__recent";
 
 /** The first playlist's id, which favourites and Continue watching were kept under before there could be several. */
-const FIRST = "current";
+const FIRST = FIRST_PLAYLIST;
 
 /** The category of movies and shows started and not finished, first in Movies and Shows when there are any. */
 export const CONTINUE = "__continue";
@@ -140,6 +190,23 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Settings › When a channel fails: retry a dropped live stream (on by default, as on Android). */
+    autoReconnect: boolean;
+    /** Settings › When a channel fails: try another copy of the channel (on by default, as on Android). */
+    backupCopies: boolean;
+    /** Settings › Channel numbers: show playlist numbers on Live TV rows; on by default, as on Android. */
+    channelNumbers: boolean;
+    /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
+    startOnLastChannel: boolean;
+    /** Preferred language for OpenSubtitles search (blank = English). Caption styling is another thread. */
+    captionLanguage: string;
+    /** A film or episode with no stream captions gets the best OpenSubtitles match by itself. */
+    autoSubtitles: boolean;
+    /**
+     * Settings › Refresh every: hours between playlist refreshes (0 = off). Matches Android's
+     * playlistRefreshHours; also drives Vega Task Manager when OS 2.0 is available.
+     */
+    playlistRefreshHours: RefreshHours;
     /** Settings › Skip intro button length in ms (0 = Off). */
     skipIntroMs: number;
     /** Settings › Play next episode automatically. */
@@ -156,9 +223,37 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    autoReconnect: true,
+    backupCopies: true,
+    channelNumbers: true,
+    startOnLastChannel: false,
+    captionLanguage: "",
+    autoSubtitles: true,
+    playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
 };
+
+/** Caption languages Settings › Subtitles cycles through. */
+export const CAPTION_LANGUAGES = [
+    "",
+    "en",
+    "fr",
+    "es",
+    "de",
+    "it",
+    "pt",
+    "ar",
+    "hi",
+    "zh",
+    "ja",
+    "ko",
+    "tl",
+    "ru",
+    "tr",
+    "pl",
+    "nl",
+] as const;
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
 export const MAX_EVENT_ROWS = 300;
@@ -212,6 +307,8 @@ export interface State {
     refresh: Busy;
     account: AccountState | null;
     accountCheck: Busy;
+    /** Settings › Back up now: spinner while it runs, then how it ended. */
+    backup: Busy;
     category: string | null;
     channelId: string | null;
     guide: Record<string, Programme[]>;
@@ -223,6 +320,12 @@ export interface State {
     showCategory: string | null;
     /** The movie or show whose page is open. */
     title: Title | null;
+    /** The cast member whose filmography is open. */
+    person: { id: number; name: string } | null;
+    personPage: PersonPage | null;
+    personLoad: { busy: boolean; failed: boolean };
+    /** Credits found in the playlist, keyed by creditKey. */
+    personPlayable: Record<string, InPlaylist>;
     /** Xtream shows' episodes, read when a show is opened and kept for the session. */
     episodes: Record<string, Episode[]>;
     episodesLoad: { id: string | null; busy: boolean; failed: boolean };
@@ -234,6 +337,12 @@ export interface State {
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
     watching: readonly Watched[];
+    /** Local ids counted as watched (92% or marked), for poster and episode checks. */
+    watchedIds: ReadonlySet<string>;
+    /** Seen episodes for new-episode badges, for the playlist and profile in use. */
+    seen: readonly SeenEpisode[];
+    /** Episode ids that were new when a show was opened this session (New badges on the page). */
+    freshEpisodes: ReadonlySet<string>;
     prefs: Prefs;
     /** Settings › Captions and the audio language, kept on the stick (docs/decisions/vega.md#captions). */
     captions: CaptionPrefs;
@@ -259,6 +368,11 @@ export interface State {
     gridLoad: Busy;
     /** Programmes to be told about, this playlist's. */
     reminders: readonly Reminder[];
+    /** Programmes set to record, this playlist's. */
+    scheduledRecordings: readonly ScheduledRecording[];
+    /** Finished (and in-progress) recordings on this stick. */
+    recordings: readonly RecordingMeta[];
+    recordingBusy: { kind: "instant" | "scheduled"; title: string } | null;
     /** A reminder whose programme just started, shown over any screen with Watch. */
     due: Reminder | null;
     /** Today's games, fights and pay-per-views, live first. */
@@ -268,6 +382,8 @@ export interface State {
     /** Teams, leagues and fighters followed on the phone or the website, from the account's backup. */
     follows: string[];
     tune: Tune | null;
+    /** Reconnecting or trying a backup copy, shown with the spinner until a picture arrives. */
+    playerNote: string | null;
     /** Every playlist on the stick, by name; the open one is `playlistId`. */
     playlists: { id: string; name: string }[];
     playlistId: string;
@@ -285,6 +401,10 @@ export interface State {
     listSave: { busy: string | null; problem: ListProblem | null };
     /** Trakt and Simkl in Settings: signed in or not, the code being shown, and how the last step ended. */
     trackers: Record<Tracker, TrackerView>;
+    /** OpenSubtitles SRT drawn over the picture for the film or episode playing. */
+    externalSubs: ExternalSubs | null;
+    /** OpenSubtitles username from the phone's backup, when signed in there. */
+    opensubtitlesUser: string | null;
 }
 
 export interface Services {
@@ -303,6 +423,8 @@ export interface Services {
     /** Simkl's and Trakt's app ids (SIMKL_CLIENT_ID, TRAKT_CLIENT_ID), built in the same way; empty hides that one. */
     simklId?: string;
     traktId?: string;
+    /** OPENSUBTITLES_API_KEY; empty hides subtitle search. */
+    opensubtitlesKey?: string;
     /** The TV's language for TMDB ("fr-CA"). */
     language?: string;
 }
@@ -321,9 +443,19 @@ export interface TrackerView {
     /** The code to type at simkl.com/pin or trakt.tv/activate while connecting. */
     code: SignInCode | null;
     problem: "offline" | "expired" | "denied" | null;
+    /** Settings › Import watched history, or null when idle. */
+    import: ImportProgress | null;
 }
 
-export const NO_TRACKER: TrackerView = { signedIn: false, user: null, scrobble: true, busy: false, code: null, problem: null };
+export const NO_TRACKER: TrackerView = {
+    signedIn: false,
+    user: null,
+    scrobble: true,
+    busy: false,
+    code: null,
+    problem: null,
+    import: null,
+};
 export const NO_TRACKERS: Record<Tracker, TrackerView> = { trakt: NO_TRACKER, simkl: NO_TRACKER };
 
 export class AppModel {
@@ -335,6 +467,7 @@ export class AppModel {
         refresh: { busy: false },
         account: null,
         accountCheck: { busy: false },
+        backup: { busy: false },
         category: null,
         channelId: null,
         guide: {},
@@ -343,12 +476,19 @@ export class AppModel {
         movieCategory: null,
         showCategory: null,
         title: null,
+        person: null,
+        personPage: null,
+        personLoad: { busy: false, failed: false },
+        personPlayable: {},
         episodes: {},
         episodesLoad: { id: null, busy: false, failed: false },
         vod: null,
         vodSpeed: 1,
         positions: {},
         watching: [],
+        watchedIds: new Set(),
+        seen: [],
+        freshEpisodes: new Set(),
         prefs: DEFAULT_PREFS,
         captions: DEFAULT_CAPTION_PREFS,
         favourites: new Set(),
@@ -366,17 +506,23 @@ export class AppModel {
         guideFocus: null,
         gridLoad: { busy: false },
         reminders: [],
+        scheduledRecordings: [],
+        recordings: [],
+        recordingBusy: null,
         due: null,
         events: [],
         eventsLoad: { busy: false },
         follows: [],
         tune: null,
+        playerNote: null,
         profiles: NO_PROFILES,
         profileId: null,
         lists: NO_LISTS,
         listFor: null,
         listSave: { busy: null, problem: null },
         trackers: NO_TRACKERS,
+        externalSubs: null,
+        opensubtitlesUser: null,
     };
     /** One guard for every PIN on the stick, so switching between a profile's and the parental PIN doesn't reset it. */
     readonly pins = new PinThrottle();
@@ -393,15 +539,28 @@ export class AppModel {
     favourites!: Favourites;
     recent!: RecentChannels;
     readonly tmdb: Tmdb;
+    readonly opensubtitles: OpenSubtitlesClient;
+    /** Items already auto-searched this session. */
+    private subtitleTried = new Set<string>();
     progress!: WatchProgress;
+    seenEpisodes!: SeenEpisodes;
     reminders!: Reminders;
+    recording!: RecordingController;
     health!: ChannelHealth;
     private tuneTimer: ReturnType<typeof setTimeout> | null = null;
     /** Bumped on each channel auto-tune tries, so a late answer about an earlier one is ignored. */
     private tuneTry = 0;
+    private liveRetries = 0;
+    private pictured = false;
+    private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    private backups: BackupSearch | null = null;
+    /** Bumped when a reconnect wait is cancelled by a channel change. */
+    private reconnectGen = 0;
     private reminderTimer: ReturnType<typeof setTimeout> | null = null;
     /** Channels whose guide is being read, so a row scrolled past twice is asked for once. */
     private gridAsked = new Set<string>();
+    /** Channels whose short EPG was asked for the Live TV list, same spirit as [gridAsked]. */
+    private listAsked = new Set<string>();
     private linkGuideRead = false;
     /** Every playlist with its login; only the open one's channels and movies are kept. */
     private saved_playlists: SavedPlaylist[] = [];
@@ -413,6 +572,10 @@ export class AppModel {
     private titleFrom: Route = "movies";
     /** Whether the saved movies and shows have been read yet (after the first screen, so Live TV comes first). */
     private libraryRead = false;
+    /** Settings keys changed since the last backup run took its snapshot (skip restoring those). */
+    private settingsChanged = new Set<string>();
+    /** Stops the in-process refresh poll started after the first screen. */
+    private stopForegroundRefresh: (() => void) | null = null;
     /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
     private introLesson = new Lesson();
     private learnedIntro: Intro | null = null;
@@ -422,6 +585,13 @@ export class AppModel {
     /** Audio and caption choices per profile and show, on the stick only; signing out clears them with the rest. */
     readonly trackMemory: PlaybackTrackMemory;
     readonly replay = new ReplayCaptions(() => this.services.player.tracks);
+    private readonly stalker: StalkerLinks;
+    /** Last live channel per playlist and profile; migrates Vega's old global `tuned:lastChannel`. */
+    readonly lastChannels: LastChannels;
+    /** In-session flip-back trail; distinct from lastChannels (start-on-last across launches). */
+    readonly trail = new ChannelTrail();
+    /** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
+    private didAutoStart = false;
     private listeners = new Set<() => void>();
 
     constructor(readonly services: Services) {
@@ -436,8 +606,24 @@ export class AppModel {
             log: (tag, message) => log.info(tag, message),
         });
         this.stream = new OneStream(services.player);
+        this.stalker = new StalkerLinks(
+            services.fetch,
+            () => {
+                const login = this.state.login;
+                return login?.kind === "stalker" ? { portal: login.portal, mac: login.mac } : null;
+            },
+            async (data) => sha256(data).buffer as ArrayBuffer,
+        );
         const shared = sharedStore(services.store);
+        this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
         this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
+        this.opensubtitles = new OpenSubtitlesClient({
+            fetch: services.fetch,
+            store: shared,
+            apiKey: services.opensubtitlesKey ?? "",
+            version: "vega",
+            log: (tag, message) => log.info(tag, message),
+        });
         this.shared = shared;
         this.trackMemory = new PlaybackTrackMemory(shared);
         const say = (tag: string, message: string) => log.info(tag, message);
@@ -460,13 +646,38 @@ export class AppModel {
         this.progress = new WatchProgress(this.shared, this.profileKey(progressKey(id)));
         this.progress.onChange((list) =>
             this.set({
-                positions: Object.fromEntries(list.map((w) => [w.id, w.at])),
+                // Resume spots only; finished watched marks stay in progress but leave positions (Play from the start).
+                positions: Object.fromEntries(
+                    list.flatMap((w) => {
+                        const at = this.progress.position(w.id);
+                        return at > 0 ? [[w.id, at] as const] : [];
+                    }),
+                ),
                 watching: this.progress.continueWatching(),
+                watchedIds: this.progress.watchedIds(),
             }),
         );
         this.progressRead = null;
+        this.seenEpisodes = new SeenEpisodes(this.shared, this.profileKey(seenKey(id)));
+        this.seenEpisodes.onChange((seen) => this.set({ seen }));
+        this.seenRead = null;
         this.reminders = new Reminders(this.shared, remindersKey(id));
         this.reminders.onChange((reminders) => this.set({ reminders }));
+        this.recording = new RecordingController({
+            store: this.shared,
+            playlistId: () => this.state.playlistId,
+            premium: () => hasPremium(this.state.account),
+            watching: () => !!(this.state.channelId || this.state.vod),
+            stopPlayback: () => this.stopPlaying(),
+            onChange: () =>
+                this.set({
+                    scheduledRecordings: this.recording.scheduled,
+                    recordings: this.recording.list,
+                    recordingBusy: this.recording.busy,
+                    notice: recordingNotice(this.recording.message),
+                }),
+        });
+        void this.recording.bind(id);
         this.health = new ChannelHealth(this.shared, healthKey(id));
     }
 
@@ -499,35 +710,118 @@ export class AppModel {
 
     /** Opening the app: the saved channels at once, then a refresh once the screen is up if they're old. */
     async boot(): Promise<void> {
-        const [login, lineup, account, last] = await Promise.all([
+        await this.adoptHeadlessCache();
+        const [login, account] = await Promise.all([
             this.saved.loadLogin().catch(() => null),
-            this.saved.loadLineup().catch(() => null),
             this.account.state().then(accountView, () => null),
-            this.saved.loadLastChannel().catch(() => null),
         ]);
         rememberSecrets(login);
         if (account) await this.readProfiles();
         this.keepFor(this.state.playlistId);
         await this.readPlaylists(login);
+        const playlistId = this.state.playlistId;
+        const lineup = await this.saved.loadLineup(playlistId).catch(() => null);
         await Promise.all([this.loadKept(), this.loadPrefs(), this.readTrackers()]);
         if (!login) return this.set({ route: "signin", account });
         if (!lineup) {
             this.set({ login, account, route: "loading" });
             return this.firstDownload();
         }
-        this.set({ login, lineup, account, channelId: last ?? lineup.channels[0]?.id ?? null });
-        this.set({ route: this.home() });
+        this.set({ login, lineup, account });
+        const last = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
+        const start = resolveStartChannel(last, this.shownChannels()) ?? lineup.channels[0] ?? null;
+        this.set({ channelId: start?.id ?? null, route: this.home() });
+        launchSafely("boot.autostart", () => this.maybeStartLastChannel());
         launchSafely("boot.background", async () => {
             await this.services.quietStart?.();
             await this.readSavedLibrary();
-            if (account) await this.refreshProfiles();
-            if (isStale(lineup)) await this.refreshNow();
-            else if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
+            if (account) {
+                await this.refreshProfiles();
+                await this.runBackupSync();
+            }
+            const hours = this.state.prefs.playlistRefreshHours;
+            if (isDue(lineup.savedAt, hours)) await this.refreshNow();
+            else if (!this.state.library || isDue(this.state.library.savedAt, hours)) await this.refreshLibrary();
             if (account) await this.checkAccount();
+            this.startPeriodicRefresh();
         });
     }
 
-    /** Favourites, Recent, Continue watching, reminders and channel health for the playlist and profile in use. */
+    /**
+     * Settings › Start on the last channel: once Who's watching is answered, open the player on the last visible
+     * live channel (or the first when none is stored). One attempt per app open.
+     */
+    async maybeStartLastChannel(): Promise<boolean> {
+        if (this.didAutoStart) return false;
+        const waiting = this.state.profiles.profiles.length > 1 && !this.picked;
+        if (!startsOnLastChannel({ startOnLastChannel: this.state.prefs.startOnLastChannel, waitingForProfile: waiting })) {
+            return false;
+        }
+        const channels = this.visibleChannels();
+        if (!channels.length) return false;
+        this.didAutoStart = true;
+        const saved = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
+        const channel = resolveStartChannel(saved, channels);
+        if (!channel) return false;
+        await this.play(channel);
+        return true;
+    }
+
+    /**
+     * If Task Manager refreshed the cache while the UI was closed, take that newer copy into
+     * AsyncStorage before the first screen reads it.
+     */
+    private async adoptHeadlessCache(): Promise<void> {
+        const api = getPeriodicTasks();
+        if (!api) return;
+        try {
+            const remote = storage(headlessStore(api));
+            const [headlessLineup, localLineup] = await Promise.all([remote.loadLineup(), this.saved.loadLineup()]);
+            if (headlessLineup && (!localLineup || headlessLineup.savedAt > localLineup.savedAt)) {
+                await this.saved.saveLineup(headlessLineup);
+            }
+            const [headlessLibrary, localLibrary] = await Promise.all([remote.loadLibrary(), this.saved.loadLibrary()]);
+            if (headlessLibrary && (!localLibrary || headlessLibrary.savedAt > localLibrary.savedAt)) {
+                await this.saved.saveLibrary(headlessLibrary);
+            }
+        } catch (error) {
+            log.warn("AppModel", "adopt headless cache", error);
+        }
+    }
+
+    /** Foreground poll + OS Task Manager schedule (Amazon's supported background path on OS 2.0). */
+    startPeriodicRefresh(): void {
+        this.stopPeriodicRefresh();
+        if (!this.state.login) return;
+        this.stopForegroundRefresh = startForegroundRefresh({
+            lineupSavedAt: () => this.state.lineup?.savedAt ?? null,
+            playlistRefreshHours: () => this.state.prefs.playlistRefreshHours,
+            refreshBusy: () => this.state.refresh.busy,
+            refreshNow: () => this.refreshNow(),
+        });
+        launchSafely("refresh.schedule", () => syncOsRefreshSchedule(this.state.prefs.playlistRefreshHours));
+    }
+
+    stopPeriodicRefresh(): void {
+        this.stopForegroundRefresh?.();
+        this.stopForegroundRefresh = null;
+    }
+
+    /** Amazon media requirement: true while a VideoPlayer (or trailer WebView) may hold the decoder. */
+    holdingMedia(): boolean {
+        return this.state.route === "player" || this.state.route === "trailer";
+    }
+
+    /** Release the decoder and keep resume context (detail page / Live TV). */
+    async releaseMediaForBackground(): Promise<void> {
+        if (this.state.route === "trailer") {
+            this.closeTrailer();
+            return;
+        }
+        if (this.state.route === "player") await this.stopPlaying();
+    }
+
+    /** Favourites, Recent, Continue watching, seen episodes, reminders and channel health for the playlist and profile in use. */
     private loadKept(): Promise<unknown> {
         return Promise.all([
             this.favourites.load().catch(() => undefined),
@@ -536,6 +830,7 @@ export class AppModel {
                 .then(() => this.syncRecentFromAccount())
                 .catch(() => undefined),
             this.readProgress(),
+            this.readSeen(),
             this.readReminders(),
             this.health.load(),
         ]);
@@ -564,6 +859,17 @@ export class AppModel {
      * A login from the phone, the form or the account's backup: one already on the stick opens, a new one is added and
      * opens (with any others sent alongside added too), then its first download. The first ever is "current".
      */
+    /** A local M3U already validated: copy into stick storage, then open it like any other login. */
+    async usePlaylistFile(text: string, guideUrl = "", name = ""): Promise<void> {
+        const storageId = await storePlaylistFile(this.services.store, text);
+        await this.useLogin({
+            kind: "file",
+            storageId,
+            guideUrl: guideUrl.trim() || undefined,
+            name: name.trim() || undefined,
+        });
+    }
+
     async useLogin(login: Login, others: Login[] = []): Promise<void> {
         rememberSecrets(login);
         for (const o of others) rememberSecrets(o);
@@ -586,7 +892,7 @@ export class AppModel {
         await this.open(id, login);
     }
 
-    /** Settings › Playlists: another one on the stick. Its channels download as on the first sign-in. */
+    /** Settings › Playlists: another one on the stick. A saved catalogue opens at once; otherwise it downloads. */
     async switchPlaylist(id: string): Promise<void> {
         const target = this.saved_playlists.find((p) => p.id === id);
         if (!target || (id === this.state.playlistId && this.state.lineup)) return;
@@ -598,7 +904,7 @@ export class AppModel {
         await this.stream.stop();
         if (switching) {
             this.generation++;
-            await this.saved.clearDownloads().catch((e) => log.warn("AppModel", "clear downloads", e));
+            this.trail.clear();
             this.keepFor(id);
             this.libraryRead = false;
         }
@@ -607,30 +913,58 @@ export class AppModel {
         this.showPlaylists(id);
         await this.loadKept();
         this.gridAsked.clear();
+        this.listAsked.clear();
         this.linkGuideRead = false;
         this.endTune();
-        this.set({
+        const [lineup, library] = await Promise.all([
+            this.saved.loadLineup(id).catch(() => null),
+            this.saved.loadLibrary(id).catch(() => null),
+        ]);
+        const last = await this.lastChannels.load(id, this.state.profileId).catch(() => null);
+        const plan = playlistOpenPlan(!!lineup);
+        await this.saved.touchCatalogue(id).catch((e) => log.warn("AppModel", "touch catalogue", e));
+        const cleared = {
             grid: {},
             guideFocus: null,
-            gridLoad: { busy: false },
+            gridLoad: { busy: false as const },
             events: [],
-            eventsLoad: { busy: false },
+            eventsLoad: { busy: false as const },
             due: null,
             login,
-            lineup: null,
-            library: null,
             episodes: {},
             guide: {},
-            channelId: null,
             category: null,
             movieCategory: null,
             showCategory: null,
             title: null,
             vod: null,
             query: "",
-            refresh: { busy: false },
-            libraryLoad: { busy: false },
+            libraryLoad: { busy: false as const },
             adding: false,
+        };
+        if (plan.mode === "instant" && lineup) {
+            this.libraryRead = !!library;
+            const channelId = last && lineup.channels.some((c) => c.id === last) ? last : (lineup.channels[0]?.id ?? null);
+            this.set({
+                ...cleared,
+                lineup,
+                library,
+                channelId,
+                refresh: { busy: false },
+                route: this.home(),
+            });
+            launchSafely("switch.refresh", async () => {
+                await this.refreshNow();
+                if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
+            });
+            return;
+        }
+        this.set({
+            ...cleared,
+            lineup: null,
+            library: null,
+            channelId: null,
+            refresh: { busy: false },
             route: "loading",
         });
         await this.firstDownload();
@@ -645,14 +979,22 @@ export class AppModel {
         this.set({ adding: false, route: this.state.login ? (this.state.lineup ? "settings" : "loading") : "signin" });
     }
 
-    /** Takes a playlist off the stick (never the open one), with its favourites and Continue watching. */
+    /** Takes a playlist off the stick (never the open one), with its favourites, Continue watching and catalogue. */
     async removePlaylist(id: string): Promise<void> {
-        if (id === this.state.playlistId || !this.saved_playlists.some((p) => p.id === id)) return;
+        const gone = this.saved_playlists.find((p) => p.id === id);
+        if (id === this.state.playlistId || !gone) return;
         this.saved_playlists = this.saved_playlists.filter((p) => p.id !== id);
         await this.saved.savePlaylists(this.saved_playlists);
-        await Promise.all([this.shared.remove(favouritesKey(id)), this.shared.remove(progressKey(id))]).catch((e) =>
-            log.warn("AppModel", "remove playlist", e),
-        );
+        if (gone.login.kind === "file") {
+            await removePlaylistFile(this.services.store, gone.login.storageId).catch((e) =>
+                log.warn("AppModel", "remove playlist file", e),
+            );
+        }
+        await Promise.all([
+            this.shared.remove(favouritesKey(id)),
+            this.shared.remove(progressKey(id)),
+            this.saved.forgetCatalogue(id),
+        ]).catch((e) => log.warn("AppModel", "remove playlist", e));
         this.showPlaylists(this.state.playlistId);
     }
 
@@ -670,9 +1012,10 @@ export class AppModel {
                 },
                 Date.now,
                 this.importHiding(),
+                this.services.store,
             );
             if (generation !== this.generation) return;
-            await this.saved.saveLineup(lineup);
+            await this.saved.saveLineup(lineup, this.state.playlistId);
             if (library) await this.keepLibrary(library);
             this.libraryRead = true;
             this.set({
@@ -683,11 +1026,70 @@ export class AppModel {
                 loading: { progress: null, error: null },
             });
             launchSafely("first.favourites", () => this.seedFavourites());
-            if (login.kind === "xtream") launchSafely("first.library", () => this.refreshLibrary());
+            if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media")
+                launchSafely("first.library", () => this.refreshLibrary());
+            if (this.state.account) launchSafely("first.backup", () => this.runBackupSync());
         } catch (error) {
             log.warn("AppModel", "first download", error);
             if (generation !== this.generation) return;
+            // Prefer the account's shared catalogue when the provider fails (playlist.md › AccountChannels).
+            if (this.state.account && (await this.fillFromAccountCatalogue(login, generation))) return;
             this.set({ loading: { progress: null, error: failureText(error) } });
+        }
+    }
+
+    /**
+     * Fills Live TV from the Tuned account's shared channel copy when the provider download failed. Shows progress,
+     * then Live TV with a note; never opens a stream.
+     */
+    private async fillFromAccountCatalogue(login: Login, generation: number): Promise<boolean> {
+        this.set({ loading: { progress: null, error: null } });
+        try {
+            const filled = await fillLineupFromAccount({
+                account: this.account,
+                fetch: this.services.fetch,
+                crypto: nobleCrypto(this.services.random),
+                gunzip,
+                login,
+                site: this.site,
+                log: (tag, message) => log.info(tag, message),
+            });
+            // Direct account.channelList path when the shared helper needs the share id for this login.
+            const viaAccount =
+                filled ??
+                (await (async () => {
+                    if (login.kind === "file" || login.kind === "stalker" || login.kind === "media") return null;
+                    const id = await shareIdForLogin(
+                        nobleCrypto(this.services.random),
+                        login.kind === "xtream"
+                            ? { kind: "xtream", server: login.server, username: login.username, password: login.password }
+                            : { kind: "link", url: login.playlistUrl },
+                    );
+                    const text = await this.account.channelList(id);
+                    return text ? lineupFromChannelText(text, login) : null;
+                })());
+            if (generation !== this.generation || !viaAccount) return false;
+            const { lineup, guide } = viaAccount;
+            await this.saved.saveLineup(lineup);
+            this.set({
+                lineup,
+                grid: guide,
+                route: this.home(),
+                category: null,
+                channelId: lineup.channels[0]?.id ?? null,
+                loading: { progress: null, error: null },
+            });
+            this.say({ on: true, name: "", text: t.fromAccountCopy });
+            launchSafely("first.favourites", () => this.seedFavourites());
+            // Still try the real provider shortly after, as Android does.
+            launchSafely("account.fill.retry", async () => {
+                await new Promise((r) => setTimeout(r, 15_000));
+                if (this.generation === generation) await this.refreshNow();
+            });
+            return true;
+        } catch (error) {
+            log.warn("AppModel", "account channels", error);
+            return false;
         }
     }
 
@@ -706,18 +1108,25 @@ export class AppModel {
                 },
                 Date.now,
                 this.importHiding(),
+                this.services.store,
             );
-            if (generation !== this.generation) return;
-            await this.saved.saveLineup(lineup);
+            if (generation !== this.generation) {
+                this.set({ refresh: { busy: false } });
+                return;
+            }
+            await this.saved.saveLineup(lineup, this.state.playlistId);
             if (library) await this.keepLibrary(library);
             this.set({ lineup, refresh: { busy: false, result: { ok: true, text: t.refreshed } } });
         } catch (error) {
             log.warn("AppModel", "refresh", error);
-            if (generation !== this.generation) return;
+            if (generation !== this.generation) {
+                this.set({ refresh: { busy: false } });
+                return;
+            }
             this.set({ refresh: { busy: false, result: { ok: false, text: failureText(error) } } });
             return;
         }
-        if (login.kind === "xtream") await this.refreshLibrary();
+        if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media") await this.refreshLibrary();
     }
 
     /** Adult and 24/7 as Settings has them now. A kids profile still hides adult on screen without dropping those rows. */
@@ -734,8 +1143,8 @@ export class AppModel {
             shows: library.shows.map((show) => (show.episodes ? { ...show, episodes: undefined } : show)),
             savedAt: library.savedAt,
         };
-        await this.saved.saveLibrary(browse);
-        if (deferred) await this.saved.saveDeferred(deferred);
+        await this.saved.saveLibrary(browse, this.state.playlistId);
+        if (deferred) await this.saved.saveDeferred(deferred, this.state.playlistId);
         this.set({
             library: browse,
             ...(deferred ? { episodes: {} } : {}),
@@ -748,13 +1157,14 @@ export class AppModel {
     private async readSavedLibrary(): Promise<void> {
         if (this.libraryRead) return;
         this.libraryRead = true;
-        const library = await this.saved.loadLibrary().catch(() => null);
+        const library = await this.saved.loadLibrary(this.state.playlistId).catch(() => null);
         this.set({ library: this.state.library ?? library });
         await this.seedFavourites();
         await this.syncProgressFromAccount();
     }
 
     private progressRead: Promise<void> | null = null;
+    private seenRead: Promise<void> | null = null;
 
     /** Where movies and episodes were left, read once (small, so it comes with the first screen). */
     private readProgress(): Promise<void> {
@@ -766,6 +1176,15 @@ export class AppModel {
             await this.progress.adopt(old, (id) => (id.startsWith("m") ? id : null)).catch((e) => log.warn("AppModel", "adopt", e));
         })();
         return this.progressRead;
+    }
+
+    /** Seen episodes for new-episode badges, read once with Continue watching. */
+    private readSeen(): Promise<void> {
+        this.seenRead ??= (async () => {
+            await this.seenEpisodes.load();
+            await this.syncSeenFromAccount();
+        })();
+        return this.seenRead;
     }
 
     private async loadPrefs(): Promise<void> {
@@ -780,6 +1199,16 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    autoReconnect: saved.autoReconnect !== false,
+                    backupCopies: saved.backupCopies !== false,
+                    channelNumbers: typeof saved.channelNumbers === "boolean" ? saved.channelNumbers : DEFAULT_PREFS.channelNumbers,
+                    startOnLastChannel:
+                        typeof saved.startOnLastChannel === "boolean" ? saved.startOnLastChannel : DEFAULT_PREFS.startOnLastChannel,
+                    captionLanguage: typeof saved.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_PREFS.captionLanguage,
+                    autoSubtitles: saved.autoSubtitles !== false,
+                    playlistRefreshHours: isRefreshHours(saved.playlistRefreshHours)
+                        ? saved.playlistRefreshHours
+                        : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
                     autoPlayNext: saved.autoPlayNext !== false,
                 },
@@ -789,6 +1218,7 @@ export class AppModel {
         }
         const captions = await loadCaptionPrefs(this.shared).catch((e) => void log.warn("AppModel", "captions", e));
         this.set({ captions: captions ?? DEFAULT_CAPTION_PREFS });
+        await this.readOpensubtitlesUser();
     }
 
     // ---- Captions, remembered tracks and replay with captions (docs/decisions/vega.md#captions) ----
@@ -861,6 +1291,13 @@ export class AppModel {
         const prefs = { ...before, ...patch };
         const category = (kind: "movies" | "shows") => (kind === "movies" ? this.state.movieCategory : this.state.showCategory);
         this.set({ prefs });
+        // Track Android backup keys so a sync that started before this tap doesn't put the old value back.
+        if ("hide247" in patch) this.settingsChanged.add("hide_247");
+        if ("sortMovies" in patch) this.settingsChanged.add("movie_sort");
+        if ("sortShows" in patch) this.settingsChanged.add("show_sort");
+        if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
+        if ("channelNumbers" in patch) this.settingsChanged.add("channel_numbers");
+        if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
         for (const kind of ["movies", "shows"] as const) {
@@ -872,7 +1309,17 @@ export class AppModel {
         await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
         // An M3U import left hidden rows out. Turning a filter off refreshes so they can load.
         const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
-        if (reveal && this.state.login?.kind === "link") void this.refreshNow();
+        const kind = this.state.login?.kind;
+        if (reveal && (kind === "link" || kind === "file")) void this.refreshNow();
+        // Backup sync runs on open, Check again and Back up now — not on every prefs tap (Android batches it).
+        if (before.playlistRefreshHours !== prefs.playlistRefreshHours) {
+            this.startPeriodicRefresh();
+        }
+    }
+
+    /** Settings › Refresh every: step through Android's hour choices (including Off). */
+    async cycleRefreshHours(): Promise<void> {
+        await this.setPrefs({ playlistRefreshHours: nextRefreshHours(this.state.prefs.playlistRefreshHours) });
     }
 
     /** The tab's Sort button: the next order (Playlist order, Recently added, Newest, Top rated, A to Z). */
@@ -986,7 +1433,7 @@ export class AppModel {
     async refreshLibrary(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.libraryLoad.busy) return;
-        if (login.kind !== "xtream") return this.refreshNow();
+        if (login.kind !== "xtream" && login.kind !== "stalker" && login.kind !== "media") return this.refreshNow();
         const generation = this.generation;
         this.set({ libraryLoad: { busy: true, progress: null, result: null } });
         try {
@@ -1034,7 +1481,7 @@ export class AppModel {
     /** Stars or unstars a channel, movie or show, and says which for a few seconds. */
     async toggleFavourite(id: string, name: string): Promise<void> {
         const profile = this.currentProfile();
-        const android = profile && this.state.account ? this.androidIdOf(id) : null;
+        const android = profile && this.state.account ? this.favouriteAndroidIdOf(id) : null;
         if (!profile || !android) {
             const on = await this.favourites.toggle(id);
             return this.say({ on, name });
@@ -1123,7 +1570,7 @@ export class AppModel {
      * show each season's episode names. The playlist's own details show meanwhile, and stay if TMDB can't be reached.
      */
     async loadDetails(title: Title): Promise<void> {
-        if (!this.tmdb.enabled || title.id in this.state.details) return this.loadSeasons(title);
+        if (!this.tmdb.enabled || title.id in this.state.details) return;
         this.set({ detailsLoad: { id: title.id, busy: true, failed: false } });
         try {
             const details = await this.tmdb.details(title.kind, title.name, title.year);
@@ -1134,49 +1581,141 @@ export class AppModel {
         } catch (error) {
             log.warn("AppModel", "details", error);
             this.set({ detailsLoad: { id: title.id, busy: false, failed: true } });
-            return;
         }
-        await this.loadSeasons(title);
     }
 
-    /** TMDB's names for the seasons a show's episodes are in. */
-    private async loadSeasons(title: Title): Promise<void> {
+    /**
+     * TMDB's names and stills for one season on screen (Android only fetches the season showing). Cached under
+     * `tmdb.season.*` on the stick.
+     */
+    async loadSeason(title: Title, season: number): Promise<void> {
         const details = this.state.details[title.id];
-        const episodes = this.episodesOf(title);
-        if (title.kind !== "show" || !details || !episodes) return;
-        for (const season of [...new Set(episodes.map((e) => e.season))]) {
-            const key = `${details.tmdbId}:${season}`;
-            if (this.state.seasons[key]) continue;
-            try {
-                const list = await this.tmdb.season(details.tmdbId, season);
-                this.set({ seasons: { ...this.state.seasons, [key]: list } });
-            } catch (error) {
-                log.warn("AppModel", "season names", error);
-            }
+        if (title.kind !== "show" || !details || !this.tmdb.enabled) return;
+        const key = `${details.tmdbId}:${season}`;
+        if (this.state.seasons[key]) return;
+        try {
+            const list = await this.tmdb.season(details.tmdbId, season);
+            this.set({ seasons: { ...this.state.seasons, [key]: list } });
+        } catch (error) {
+            log.warn("AppModel", "season names", error);
         }
     }
 
     /** An episode's name: TMDB's where it has one, else the provider's, else null (the screen says "Episode 2"). */
     episodeName(title: Title, episode: Episode): string | null {
+        return this.episodeInfo(title, episode)?.name ?? episode.name;
+    }
+
+    /** TMDB's season row for an episode, when that season has been loaded. */
+    episodeInfo(title: Title, episode: Episode): EpisodeInfo | undefined {
         const details = this.state.details[title.id];
-        const tmdb = details
-            ? this.state.seasons[`${details.tmdbId}:${episode.season}`]?.find((e) => e.episode === episode.episode)
-            : undefined;
-        return tmdb?.name ?? episode.name;
+        return details ? this.state.seasons[`${details.tmdbId}:${episode.season}`]?.find((e) => e.episode === episode.episode) : undefined;
     }
 
     /** A movie's or show's page; an Xtream show reads its episodes as it opens (one small request). */
     async openTitle(title: Title): Promise<void> {
-        if (this.state.route !== "title" && this.state.route !== "player") this.titleFrom = this.state.route;
-        this.set({ title, route: "title" });
+        if (this.state.route !== "title" && this.state.route !== "player" && this.state.route !== "person") {
+            this.titleFrom = this.state.route;
+        }
+        // Opening a credit from a person page keeps that page underneath so Back returns to it.
+        const fromPerson = this.state.route === "person";
+        this.set({
+            title,
+            route: "title",
+            ...(fromPerson ? {} : { person: null, personPage: null, personPlayable: {}, personLoad: { busy: false, failed: false } }),
+        });
         launchSafely("title.details", () => this.loadDetails(title));
-        if (title.kind === "show" && !title.episodes && !this.state.episodes[title.id]) await this.loadEpisodes(title);
-        if (title.kind === "show") await this.loadSeasons(title);
+        if (title.kind === "show") {
+            if (!title.episodes && !this.state.episodes[title.id]) await this.loadEpisodes(title);
+            else {
+                const episodes = this.episodesOf(title);
+                if (episodes) await this.noteShowOpened(title, episodes);
+            }
+        }
     }
 
     closeTitle(): void {
+        if (this.state.person) {
+            this.set({ route: "person" });
+            return;
+        }
         const kind = this.state.title?.kind === "show" ? "shows" : "movies";
         this.go(this.titleFrom === "search" ? "search" : kind);
+    }
+
+    /** Cast OK: open that person's filmography (oldest first, playlist titles marked). */
+    openPerson(id: number, name: string): void {
+        this.set({
+            person: { id, name },
+            personPage: null,
+            personLoad: { busy: true, failed: false },
+            personPlayable: {},
+            route: "person",
+        });
+        launchSafely(
+            "person.load",
+            () => this.loadPerson(id, name),
+            () => this.set({ personLoad: { busy: false, failed: true } }),
+        );
+    }
+
+    closePerson(): void {
+        this.set({
+            person: null,
+            personPage: null,
+            personPlayable: {},
+            personLoad: { busy: false, failed: false },
+            route: this.state.title ? "title" : "movies",
+        });
+    }
+
+    private async loadPerson(id: number, name: string): Promise<void> {
+        if (!this.tmdb.enabled) {
+            this.set({ personLoad: { busy: false, failed: true } });
+            return;
+        }
+        const personId = id > 0 ? id : ((await this.tmdb.searchPerson(name)) ?? 0);
+        if (!personId) {
+            this.set({ personLoad: { busy: false, failed: true } });
+            return;
+        }
+        const page = await this.tmdb.person(personId);
+        if (!page) {
+            this.set({ personLoad: { busy: false, failed: true } });
+            return;
+        }
+        this.set({ personPage: page, personLoad: { busy: false, failed: false } });
+        this.set({ personPlayable: this.matchCredits(page.credits) });
+    }
+
+    private matchCredits(credits: readonly Credit[]): Record<string, InPlaylist> {
+        const movies = this.visibleLibrary("movie");
+        const shows = this.visibleLibrary("show");
+        const found: Record<string, InPlaylist> = {};
+        for (const credit of credits) {
+            if (credit.tv) {
+                const narrowed = searchItems(shows, credit.title, (t) => t.name, 50);
+                const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : shows, (t) => t.name);
+                if (hit) found[creditKey(credit)] = { kind: "show", title: hit };
+            } else {
+                const narrowed = searchItems(movies, credit.title, (t) => t.name, 50);
+                const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : movies, (t) => t.name);
+                if (hit) found[creditKey(credit)] = { kind: "movie", title: hit };
+            }
+        }
+        return found;
+    }
+
+    private visibleLibrary(kind: "movie" | "show"): Title[] {
+        const lib = this.state.library;
+        if (!lib) return [];
+        const list = kind === "movie" ? lib.movies : lib.shows;
+        return visible(
+            list,
+            this.state.prefs,
+            (t) => t.name,
+            (t) => lib[kind === "movie" ? "movieCategories" : "showCategories"].find((c) => c.id === t.categoryId)?.name ?? "",
+        );
     }
 
     /**
@@ -1206,18 +1745,35 @@ export class AppModel {
                 episodes: { ...this.state.episodes, [title.id]: title.episodes },
                 episodesLoad: { id: title.id, busy: false, failed: false },
             });
+            await this.noteShowOpened(title, title.episodes);
             return;
         }
         const login = this.state.login;
-        if (!login || login.kind !== "xtream" || title.seriesId === undefined) {
+        if (login?.kind === "media" && title.url) {
             this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
             try {
-                const episodes = await this.saved.loadDeferred(title.id);
+                const episodes = await mediaEpisodes(this.services.http, login, title);
                 this.set({
                     episodes: { ...this.state.episodes, [title.id]: episodes },
                     episodesLoad: { id: title.id, busy: false, failed: false },
                 });
                 await this.syncProgressFromAccount();
+            } catch (error) {
+                log.warn("AppModel", "episodes", error);
+                this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
+            }
+            return;
+        }
+        if (!login || login.kind !== "xtream" || title.seriesId === undefined) {
+            this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
+            try {
+                const episodes = await this.saved.loadDeferred(title.id, this.state.playlistId);
+                this.set({
+                    episodes: { ...this.state.episodes, [title.id]: episodes },
+                    episodesLoad: { id: title.id, busy: false, failed: false },
+                });
+                await this.syncProgressFromAccount();
+                await this.noteShowOpened(title, episodes);
             } catch (error) {
                 log.warn("AppModel", "episodes", error);
                 this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
@@ -1234,9 +1790,40 @@ export class AppModel {
                 episodesLoad: { id: title.id, busy: false, failed: false },
             });
             await this.syncProgressFromAccount();
+            await this.noteShowOpened(title, episodes);
         } catch (error) {
             log.warn("AppModel", "episodes", error);
             this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
+        }
+    }
+
+    /** How many episodes are new on a show poster, when their ids are already known on the stick. */
+    newEpisodesFor(title: Title): number {
+        const ids = this.episodeIdsFor(title);
+        if (!ids.length) return 0;
+        return this.seenEpisodes.newCount(showKey(title.name), ids);
+    }
+
+    /** Marks a movie or episode watched or unwatched by hand; syncs a finished history row when signed in. */
+    async setWatched(id: string, titleId: string, watched: boolean, androidItemId?: string | null): Promise<void> {
+        if (watched) await this.progress.markWatched(id, titleId);
+        else await this.progress.markUnwatched(id);
+        const profile = this.state.account ? this.currentProfile() : null;
+        const itemId = androidItemId ?? this.androidIdOf(id);
+        if (!profile || !itemId) return;
+        if (!watched) {
+            this.pushHistoryRow(profile.id, itemId, 0, 0);
+            return;
+        }
+        const length = Math.max(1, Math.round((this.progress.all.find((w) => w.id === id)?.length ?? 1) * 1000));
+        this.pushHistoryRow(profile.id, itemId, length, length);
+    }
+
+    /** Marks every episode of a season watched or unwatched. */
+    async setSeasonWatched(title: Title, season: number, watched: boolean): Promise<void> {
+        const episodes = (this.episodesOf(title) ?? []).filter((e) => e.season === season);
+        for (const episode of episodes) {
+            await this.setWatched(episode.id, title.id, watched, this.episodeAndroidId(title, episode));
         }
     }
 
@@ -1255,8 +1842,101 @@ export class AppModel {
         this.introLesson = new Lesson();
         this.skippingIntro = false;
         this.learnedIntro = item.titleId ? await this.loadLearnedIntro(item.titleId) : null;
-        this.set({ vod: item, vodSpeed: 1, route: "player" });
-        await this.stream.play(item.url, from > 0 ? from : undefined);
+        this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
+        const url = await this.resolveUrl(item.url);
+        await this.stream.play(url, from > 0 ? from : undefined);
+        if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
+    }
+
+    /** Stalker and media-server links are resolved just before play; everything else passes through. */
+    private async resolveUrl(url: string): Promise<string> {
+        if (isStalkerLink(url)) return this.stalker.resolve(url);
+        const login = this.state.login;
+        if (login?.kind === "media" && isMediaLink(url)) {
+            return resolveMediaUrl(
+                asFetch(this.services.http),
+                {
+                    kind: "media",
+                    product: login.product,
+                    server: login.server,
+                    username: login.username,
+                    password: login.password,
+                    guideUrl: login.guideUrl ?? "",
+                    name: login.name ?? "",
+                },
+                url,
+            );
+        }
+        return url;
+    }
+
+    /** Whether this build has OpenSubtitles; the player hides Find subtitles without it. */
+    subtitleSearchOn(): boolean {
+        return this.opensubtitles.available;
+    }
+
+    async searchSubtitles(vod: Playable): Promise<{ search: Search; results: Result[] }> {
+        const tmdbId = await this.knownTmdbId(vod);
+        const search = searchInput(vod, this.state.prefs.captionLanguage, tmdbId);
+        const results = limitResults(await this.opensubtitles.search(search));
+        return { search, results };
+    }
+
+    async applySubtitle(vod: Playable, search: Search, result: Result): Promise<void> {
+        const text = await this.opensubtitles.download(vod.id, result, search.language);
+        this.set({ externalSubs: cuesFromSrt(vod.id, search.language, text) });
+    }
+
+    private async knownTmdbId(vod: Playable): Promise<number | null> {
+        const title = this.state.title;
+        const details = title ? this.state.details[title.id] : null;
+        if (details?.tmdbId) return details.tmdbId;
+        const scrobble = vod.scrobble;
+        if (scrobble?.type === "episode") {
+            return this.tmdb.knownId("show", scrobble.show, scrobble.year ?? null).catch(() => null);
+        }
+        if (scrobble?.type === "movie") {
+            return this.tmdb.knownId("movie", scrobble.title, scrobble.year ?? null).catch(() => null);
+        }
+        return this.tmdb.knownId("movie", vod.title, null).catch(() => null);
+    }
+
+    private async prepareSubtitles(vod: Playable): Promise<void> {
+        try {
+            const saved = await this.opensubtitles.saved(vod.id);
+            if (saved) {
+                this.set({ externalSubs: cuesFromSrt(vod.id, saved.language, saved.text) });
+                return;
+            }
+            if (!this.state.prefs.autoSubtitles || this.subtitleTried.has(vod.id)) return;
+            this.subtitleTried.add(vod.id);
+            const { search, results } = await this.searchSubtitles(vod);
+            const best = results[0];
+            if (!best) return;
+            await this.applySubtitle(vod, search, best);
+        } catch (error) {
+            const problem = error instanceof SubtitleFailed ? error.problem : "offline";
+            log.warn("AppModel", `subtitle auto-find ${problem}`);
+        }
+    }
+
+    private async readOpensubtitlesUser(): Promise<void> {
+        try {
+            const account = await this.opensubtitles.account();
+            this.set({ opensubtitlesUser: account?.username ?? null });
+        } catch {
+            this.set({ opensubtitlesUser: null });
+        }
+    }
+
+    private async adoptSubtitles(text: string): Promise<void> {
+        await this.opensubtitles.adopt(subtitlesFromBackup(text));
+        const prefs = subtitlePrefsFromBackup(text);
+        const patch: Partial<Prefs> = {};
+        if (prefs.captionLanguage !== null) patch.captionLanguage = prefs.captionLanguage;
+        if (prefs.autoSubtitles !== null) patch.autoSubtitles = prefs.autoSubtitles;
+        if (Object.keys(patch).length) await this.setPrefs(patch);
+        await this.readOpensubtitlesUser();
     }
 
     private introStoreKey(titleId: string): string {
@@ -1342,6 +2022,12 @@ export class AppModel {
         this.set({ vodSpeed: next });
     }
 
+    /** Stream ended: live reconnects / backups; VOD may auto-play the next episode. */
+    async streamEnded(): Promise<void> {
+        if (this.state.vod) return this.vodEnded();
+        await this.handleLiveDrop();
+    }
+
     /** VOD reached its end: auto-play the next episode when Settings says so, else leave the player. */
     async vodEnded(): Promise<void> {
         const vod = this.state.vod;
@@ -1387,15 +2073,55 @@ export class AppModel {
     }
 
     /** Plays a channel: the old stream closes before this one opens. */
-    async play(channel: Channel): Promise<void> {
+    async play(channel: Channel, opts: { keepRetries?: boolean; keepTune?: boolean } = {}): Promise<void> {
         this.scrobbleEnd();
-        this.endTune();
+        if (!opts.keepTune) this.endTune();
+        if (!opts.keepRetries && this.state.channelId !== channel.id) {
+            this.liveRetries = 0;
+            this.pictured = false;
+            this.reconnectGen++;
+            this.clearReconnectTimer();
+            this.backups?.onChannelChanged(channel.id);
+            if (this.state.playerNote) this.set({ playerNote: null });
+        }
+        this.trail.open(channel.id);
         this.set({ channelId: channel.id, vod: null, route: "player" });
-        launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
+        launchSafely("play.remember", () => this.lastChannels.save(this.state.playlistId, this.state.profileId, channel.id));
         // Live channels go into Recent locally, as Android's rememberChannel does.
         launchSafely("play.recent", () => this.recent.remember(channel.id));
-        await this.stream.play(channel.url);
+        const url = await this.resolveUrl(channel.url);
+        await this.stream.play(url);
         launchSafely("play.guide", () => this.loadGuide(channel));
+    }
+
+    /** The remote's last-channel / flip-back: the distinct live channel before this one. */
+    canFlipBack(): boolean {
+        return !!this.trail.previousId;
+    }
+
+    /** Flip back to the channel watched immediately before this one (session trail; one connection). */
+    async flipBack(): Promise<boolean> {
+        const id = this.trail.previousId;
+        if (!id || this.state.vod) return false;
+        // Kids and hidden filters: only a channel still shown can come back, as the list the person can reach.
+        const channel = this.shownChannels().find((c) => c.id === id);
+        if (!channel) return false;
+        await this.play(channel);
+        return true;
+    }
+
+    /**
+     * A settled channel-number dial: jump to that playlist number among the filtered live list (kids, adult, 24/7).
+     * Returns whether it jumped, found nothing, or stayed (same channel / empty / zero).
+     */
+    async jumpToNumber(typed: string): Promise<"jumped" | "missing" | "same" | "none"> {
+        const number = dialNumber(typed);
+        if (number == null) return "none";
+        const channel = findByNumber(this.shownChannels(), number);
+        if (!channel) return "missing";
+        if (channel.id === this.state.channelId && !this.state.vod) return "same";
+        await this.play(channel);
+        return "jumped";
     }
 
     /** Up and down in the player: the next or previous channel in the list being shown, wrapping round. */
@@ -1424,18 +2150,97 @@ export class AppModel {
         if (vod && where) this.pushHistory(vod, where.at, where.length);
         const tuned = !!this.state.tune;
         this.endTune();
+        this.reconnectGen++;
+        this.clearReconnectTimer();
+        this.backups?.cancel();
+        if (this.state.playerNote) this.set({ playerNote: null });
         await this.stream.stop();
         this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : "live", vod: null });
     }
 
-    /** Now and next for Xtream channels: one small request, kept for the session. */
+    /** Now and next for a channel that just started playing: the same short EPG the list uses. */
     private async loadGuide(channel: Channel): Promise<void> {
+        await this.loadListRows([channel]);
+    }
+
+    /**
+     * Now and next for the Live TV list rows on screen (+ a small buffer). An Xtream server's comes from
+     * `get_short_epg` (not a stream), two at once; a link's from the XMLTV already kept for the grid. A row still
+     * loading stays out of [state.guide] so the list can show "…"; a failure is asked again when it comes back on
+     * screen. Never blocks opening Live TV and never opens a stream.
+     */
+    async loadListRows(channels: readonly Channel[]): Promise<void> {
+        this.seedListGuideFromGrid(channels);
         const login = this.state.login;
-        if (!login || login.kind !== "xtream" || channel.streamId === undefined || this.state.guide[channel.id]) return;
-        const answer = await this.services.http.getJson(shortEpgUrl(login, channel.streamId));
-        const now = Date.now();
-        const programmes = parseShortEpg(answer.body).filter((p) => p.end > now);
-        this.set({ guide: { ...this.state.guide, [channel.id]: programmes } });
+        if (!login) return;
+        if (login.kind !== "xtream") {
+            await this.loadLinkGuide();
+            this.seedListGuideFromGrid(channels);
+            // No XMLTV (or none named): leave the list blank rather than "…" forever.
+            if (!(login.guideUrl ?? this.state.lineup?.guideUrl)) this.markListGuideEmpty(channels);
+            return;
+        }
+        this.markListGuideEmpty(channels.filter((c) => c.streamId === undefined));
+        const wanted = channels.filter((c) => c.streamId !== undefined && !this.listAsked.has(c.id) && !(c.id in this.state.guide));
+        for (const c of wanted) this.listAsked.add(c.id);
+        const generation = this.generation;
+        const next = async (): Promise<void> => {
+            const channel = wanted.shift();
+            if (!channel || generation !== this.generation) return;
+            let programmes: Programme[] | null = null;
+            try {
+                const answer = await this.services.http.getJson(shortEpgUrl(login, channel.streamId!));
+                if (answer.status >= 200 && answer.status < 300) {
+                    const at = Date.now();
+                    programmes = parseShortEpg(answer.body).filter((p) => p.end > at);
+                }
+            } catch (error) {
+                log.warn("AppModel", "list guide", error);
+            }
+            if (generation !== this.generation) return;
+            if (programmes) this.set({ guide: { ...this.state.guide, [channel.id]: programmes } });
+            else this.listAsked.delete(channel.id);
+            await next();
+        };
+        await Promise.all([next(), next()]);
+    }
+
+    /** Prefer the grid's programmes when the list opens after the grid, or a link's XMLTV has landed. */
+    private seedListGuideFromGrid(channels: readonly Channel[]): void {
+        const patch: Record<string, Programme[]> = {};
+        const at = Date.now();
+        for (const c of channels) {
+            if (c.id in this.state.guide) continue;
+            const grid = this.state.grid[c.id];
+            if (!grid) continue;
+            patch[c.id] = grid.filter((p) => p.stop > at).map((p) => ({ title: p.title, start: p.start, end: p.stop }));
+            this.listAsked.add(c.id);
+        }
+        if (Object.keys(patch).length) this.set({ guide: { ...this.state.guide, ...patch } });
+    }
+
+    private markListGuideEmpty(channels: readonly Channel[]): void {
+        const patch: Record<string, Programme[]> = {};
+        for (const c of channels) {
+            if (c.id in this.state.guide) continue;
+            patch[c.id] = [];
+            this.listAsked.add(c.id);
+        }
+        if (Object.keys(patch).length) this.set({ guide: { ...this.state.guide, ...patch } });
+    }
+
+    /**
+     * What's on now and next for a channel from [state.guide], updating as time passes without another request.
+     * Null titles when the channel has no guide yet (the list may show "…") or nothing current.
+     */
+    listNowNext(channelId: string, now = Date.now()): { now: string | null; next: string | null; known: boolean } {
+        const list = this.state.guide[channelId];
+        if (list === undefined) return { now: null, next: null, known: false };
+        const picked = nowNext(
+            list.map((p) => ({ title: p.title, start: p.start, stop: p.end })),
+            now,
+        );
+        return { now: picked.now?.title ?? null, next: picked.next?.title ?? null, known: true };
     }
 
     // ---- The grid guide, catch-up and reminders (docs/decisions/vega.md) ----
@@ -1448,6 +2253,7 @@ export class AppModel {
     async loadGridRows(channels: readonly Channel[]): Promise<void> {
         const login = this.state.login;
         if (!login) return;
+        if (login.kind === "media") return this.loadMediaServerGuide();
         if (login.kind !== "xtream") return this.loadLinkGuide();
         const wanted = channels.filter((c) => c.streamId !== undefined && !this.gridAsked.has(c.id) && !(c.id in this.state.grid));
         for (const c of wanted) this.gridAsked.add(c.id);
@@ -1476,6 +2282,57 @@ export class AppModel {
         const from = Math.min(now - 2 * 3600_000, keepFrom(now, channel.catchUp?.days ?? 0));
         const to = now + GUIDE_DAYS * 24 * 3600_000;
         return list.filter((p) => p.stop > from && p.start < to);
+    }
+
+    /** A Plex / Jellyfin / Emby Live TV guide from the server's own API, once a session. */
+    async loadMediaServerGuide(force = false): Promise<void> {
+        const login = this.state.login;
+        const lineup = this.state.lineup;
+        if (!login || login.kind !== "media" || !lineup || this.state.gridLoad.busy || (this.linkGuideRead && !force)) return;
+        this.linkGuideRead = true;
+        const generation = this.generation;
+        const guideIds = new Map<string, string>();
+        for (const c of lineup.channels) {
+            if (!c.guideId) continue;
+            // Channel ids are `c${product}-${serverId}`; programmes use the server's id.
+            const serverId = c.guideId;
+            guideIds.set(serverId, c.guideId);
+        }
+        this.set({ gridLoad: { busy: true, progress: { step: 1, steps: 1, label: t.gettingGuide }, result: null } });
+        try {
+            const programmes = await loadMediaGuide(
+                asFetch(this.services.http),
+                {
+                    kind: "media",
+                    product: login.product,
+                    server: login.server,
+                    username: login.username,
+                    password: login.password,
+                    guideUrl: login.guideUrl ?? "",
+                    name: login.name ?? "",
+                },
+                guideIds,
+                GUIDE_DAYS * 24,
+            );
+            if (generation !== this.generation) return;
+            const byGuide = new Map<string, GuideProgramme[]>();
+            for (const p of programmes) {
+                const list = byGuide.get(p.channel) ?? [];
+                list.push({ start: p.start, stop: p.stop, title: p.title, desc: p.desc });
+                byGuide.set(p.channel, list);
+            }
+            const grid = { ...this.state.grid };
+            for (const c of lineup.channels) {
+                const rows = (c.guideId && byGuide.get(c.guideId)) || [];
+                if (rows.length) grid[c.id] = this.window(rows, c);
+            }
+            this.set({ grid, gridLoad: { busy: false, progress: null, result: { ok: true, text: t.refreshed } } });
+        } catch (error) {
+            log.warn("AppModel", "media guide", error);
+            if (generation !== this.generation) return;
+            this.linkGuideRead = false;
+            this.set({ gridLoad: { busy: false, progress: null, result: { ok: false, text: t.guideFailed } } });
+        }
     }
 
     /** A link's guide (the login's, or the one its `#EXTM3U` line names), with progress, then how it ended. */
@@ -1569,6 +2426,33 @@ export class AppModel {
         this.scheduleReminders();
     }
 
+    async toggleInstantRecord(): Promise<void> {
+        const channel = this.state.lineup?.channels.find((c) => c.id === this.state.channelId) ?? null;
+        await this.recording.toggleInstant(channel);
+    }
+
+    async toggleScheduledRecording(channel: Channel, programme: GuideProgramme): Promise<void> {
+        const result = await this.recording.toggleScheduled(channel, programme);
+        const title = programme.title || channel.name;
+        const text =
+            result === "set"
+                ? t.recordingSet(title)
+                : result === "cleared"
+                  ? t.recordingCleared(title)
+                  : result === "clash"
+                    ? t.recordingClash
+                    : result === "premium"
+                      ? t.recordingPremium
+                      : result === "unsupported"
+                        ? t.recordingUnsupported
+                        : t.recordingUnavailable;
+        this.say({ on: result === "set", name: title, text });
+    }
+
+    async deleteRecording(id: number): Promise<void> {
+        await this.recording.delete(id);
+    }
+
     /** Waits for the next reminder (at most an hour at a time), then shows it over whatever is on screen. */
     private scheduleReminders(): void {
         if (this.reminderTimer) clearTimeout(this.reminderTimer);
@@ -1649,6 +2533,11 @@ export class AppModel {
     async loadEventGuide(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.eventsLoad.busy) return;
+        if (login.kind === "media") {
+            await this.loadMediaServerGuide();
+            this.buildEvents();
+            return;
+        }
         if (login.kind !== "xtream") {
             await this.loadLinkGuide();
             this.buildEvents();
@@ -1758,25 +2647,131 @@ export class AppModel {
         this.tuneTimer = setTimeout(() => {
             if (mine === this.tuneTry) launchSafely("tune.wait", () => this.tuneFailed(channel.id));
         }, this.state.prefs.tuneWaitS * 1000);
-        const opened = await this.stream.play(channel.url);
+        const url = await this.resolveUrl(channel.url);
+        if (mine !== this.tuneTry) return;
+        const opened = await this.stream.play(url);
         if (mine !== this.tuneTry) return;
         if (!opened) await this.tuneFailed(channel.id);
         else launchSafely("play.guide", () => this.loadGuide(channel));
     }
 
-    /** What the player says, for auto-tune: a picture means this channel works; an error, or none in time, moves on. */
+    /**
+     * What the player says: auto-tune may take a failure; otherwise live reconnect and backup copies run, as on Android.
+     * A stick has no ConnectivityManager callback, so there is no "reconnect when online" beyond these retries.
+     */
     playback(state: "idle" | "starting" | "playing" | "buffering" | "failed"): void {
-        if (state === "playing") this.scrobbleStart();
-        const tune = this.state.tune;
-        if (!tune || tune.failed) return;
-        const id = tune.ids[tune.at];
-        if (state === "playing" && !tune.found) {
-            this.clearTuneTimer();
-            this.set({ tune: { ...tune, found: true } });
-            launchSafely("tune.played", () => this.health.played(id));
-        } else if (state === "failed" && id === this.state.channelId) {
-            launchSafely("tune.failed", () => this.tuneFailed(id));
+        if (state === "playing") {
+            this.scrobbleStart();
+            this.pictured = true;
+            this.liveRetries = 0;
+            if (this.backups?.searching) this.backups.pictured();
+            else if (this.state.channelId && !this.state.vod)
+                launchSafely("health.played", () => this.health.played(this.state.channelId!));
+            if (this.state.playerNote) this.set({ playerNote: null });
         }
+        const tune = this.state.tune;
+        if (tune && !tune.failed) {
+            const id = tune.ids[tune.at];
+            if (state === "playing" && !tune.found) {
+                this.clearTuneTimer();
+                this.set({ tune: { ...tune, found: true } });
+                launchSafely("tune.played", () => this.health.played(id));
+            } else if (state === "failed" && id === this.state.channelId && !tune.found) {
+                launchSafely("tune.failed", () => this.tuneFailed(id));
+                return;
+            } else if (state === "failed" && tune.found) {
+                // Auto-tune already landed on a channel: treat a later drop like ordinary live failover.
+            } else if (state !== "failed") {
+                return;
+            }
+        }
+        if (state === "failed" && !this.state.vod) launchSafely("live.drop", () => this.handleLiveDrop());
+    }
+
+    /** A live stream ended or failed: retry with backoff, then backup copies (one connection). */
+    private async handleLiveDrop(): Promise<void> {
+        if (this.state.vod || this.state.route !== "player") return;
+        const channel = this.state.lineup?.channels.find((c) => c.id === this.state.channelId);
+        if (!channel) return;
+        if (this.backups?.searching) {
+            this.backups.failCurrent();
+            return;
+        }
+        const prefs = this.state.prefs;
+        const tries = retryLimit(!this.pictured, prefs.backupCopies);
+        if (prefs.autoReconnect && this.liveRetries < tries) {
+            this.liveRetries++;
+            const attempt = this.liveRetries;
+            const mine = ++this.reconnectGen;
+            this.set({ playerNote: t.reconnectingTry(attempt, tries) });
+            log.warn("AppModel", `reconnecting live (${attempt} of ${tries})`);
+            this.clearReconnectTimer();
+            await new Promise<void>((resolve) => {
+                this.reconnectTimer = setTimeout(resolve, reconnectDelayMs(attempt));
+            });
+            if (mine !== this.reconnectGen || this.state.channelId !== channel.id) return;
+            await this.play(channel, { keepRetries: true, keepTune: true });
+            return;
+        }
+        if (afterRetries(true, prefs.backupCopies) !== "backups") {
+            this.set({ playerNote: null });
+            return;
+        }
+        await this.health.failed(channel.id);
+        const names = new Map(this.state.lineup?.categories.map((c) => [c.id, c.name]) ?? []);
+        const all = (this.state.lineup?.channels ?? []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            group: names.get(c.categoryId) ?? "",
+            region: regionTag(c.name, names.get(c.categoryId) ?? ""),
+        }));
+        const ids = findCopies(
+            {
+                id: channel.id,
+                name: channel.name,
+                group: names.get(channel.categoryId) ?? "",
+                region: regionTag(channel.name, names.get(channel.categoryId) ?? ""),
+            },
+            all,
+            {
+                backupCopies: true,
+                health: (id) => this.health.of(id),
+            },
+        );
+        if (!this.ensureBackups().begin(ids)) this.set({ playerNote: null });
+    }
+
+    private ensureBackups(): BackupSearch {
+        if (this.backups) return this.backups;
+        this.backups = new BackupSearch({
+            swapTo: async (id) => {
+                const copy = this.state.lineup?.channels.find((c) => c.id === id);
+                if (!copy) return;
+                await this.play(copy, { keepTune: true });
+            },
+            onStatus: (at) => this.set({ playerNote: at ? t.tryingCopy(at.at, at.of) : null }),
+            onFound: (id) => {
+                const copy = this.state.lineup?.channels.find((c) => c.id === id);
+                if (copy) this.say({ on: true, name: copy.name, text: t.copyPlaying(copy.name) });
+                launchSafely("health.played", () => this.health.played(id));
+            },
+            onGiveUp: () => {
+                this.say({ on: false, name: "", text: t.noCopyWorks });
+                this.set({ playerNote: null });
+            },
+            onDead: (id) => launchSafely("health.failed", () => this.health.failed(id)),
+            timeoutMs: () => Math.max(5, this.state.prefs.tuneWaitS) * 1000,
+            schedule: (ms, fn) => {
+                const t = setTimeout(fn, ms);
+                return () => clearTimeout(t);
+            },
+        });
+        return this.backups;
+    }
+
+    private clearReconnectTimer(): void {
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
     }
 
     private async tuneFailed(id: string): Promise<void> {
@@ -1845,6 +2840,7 @@ export class AppModel {
             const [first, ...others] = backupLogins(await this.backup());
             if (first) await this.useLogin(first, others);
         }
+        // Full join/push waits for QuietStart / Back up now so a sign-in that only reads profiles doesn't race list edits.
     }
 
     /** The website's one-time link: this stick's own token, then Premium. */
@@ -1888,14 +2884,57 @@ export class AppModel {
         } else {
             this.set({ account: next, accountCheck: { busy: false, result: { ok: next.premium, text: premiumText(next) } } });
             await this.refreshProfiles();
+            launchSafely("account.backup", () => this.runBackupSync());
         }
+    }
+
+    /**
+     * One Tuned-account backup round-trip: join settings and compatible playlists, pull or push as Android does.
+     * Quiet when run in the background; Settings › Back up now uses [backupNow] for feedback.
+     */
+    async runBackupSync(): Promise<boolean> {
+        if (!this.state.account) return false;
+        const result = await syncAccountBackup({
+            account: this.account,
+            store: this.shared,
+            crypto: nobleCrypto(this.services.random),
+            prefs: this.state.prefs,
+            playlists: this.saved_playlists.map((p) => p.login),
+            changedSince: this.settingsChanged,
+            log: (tag, message) => log.info(tag, message),
+        });
+        if (!result.ok) return false;
+        // Keys touched while the run was in flight keep the device's newer choice.
+        const prefs = applyTvSettings(this.state.prefs, result.settings, this.settingsChanged);
+        this.settingsChanged.clear();
+        if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
+            this.set({ prefs });
+            await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+        }
+        if (result.copyText) await this.takeBackup(result.copyText, false);
+        if (result.refreshAt > 0) launchSafely("backup.refresh", () => this.refreshNow());
+        return true;
+    }
+
+    /** Settings › Back up now: a spinner, then how it ended. */
+    async backupNow(): Promise<void> {
+        if (!this.state.account || this.state.backup.busy) return;
+        this.set({ backup: { busy: true, result: null } });
+        const ok = await this.runBackupSync();
+        this.set({
+            backup: {
+                busy: false,
+                result: { ok, text: ok ? t.backedUp : t.backupFailed },
+            },
+        });
     }
 
     async signOutOfAccount(): Promise<void> {
         if (!this.state.account) return;
         await this.account.signOut();
         await this.forgetProfiles();
-        this.set({ account: null, accountCheck: { busy: false, result: null } });
+        await forgetBackupSync(this.shared).catch((e) => log.warn("AppModel", "forget backup", e));
+        this.set({ account: null, accountCheck: { busy: false, result: null }, backup: { busy: false } });
     }
 
     // ---- Profiles (docs/decisions/profiles.md) ----
@@ -1950,9 +2989,12 @@ export class AppModel {
         const follows = followsFromBackup(text);
         const lists = listsFromBackup(text);
         const history = historyFromBackup(text);
+        const seen = seenFromBackup(text);
         this.accountHistory = history;
+        this.accountSeen = seen;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
         launchSafely("captions.adopt", () => this.adoptCaptions(text));
+        launchSafely("opensubtitles.adopt", () => this.adoptSubtitles(text));
         await Promise.all([
             this.shared.set(PROFILES_KEY, JSON.stringify(read)),
             this.shared.set(FOLLOWS_KEY, JSON.stringify(follows)),
@@ -1962,16 +3004,36 @@ export class AppModel {
         const before = this.state.profileId;
         const first = this.state.profiles.profiles[0]?.id;
         const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(this.state.lists.edits);
-        this.set({ profiles: read, follows, lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits } });
+        // Join TV settings from the backup without a push (push waits for Back up now / QuietStart sync).
+        let prefs = this.state.prefs;
+        try {
+            const copy = syncCopyOf(parseKeepingIds(text));
+            prefs = applyTvSettings(this.state.prefs, tvSettingsFromBackup(copy?.settings), this.settingsChanged);
+            if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
+                await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+            }
+        } catch (error) {
+            log.warn("AppModel", "settings from backup", error);
+        }
+        this.set({
+            profiles: read,
+            follows,
+            lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits },
+            prefs,
+        });
         const still = read.profiles.length > 1 && read.profiles.some((p) => p.id === before) ? before : null;
         if (still !== before || first !== read.profiles[0]?.id) await this.switchProfile(still);
-        else await this.syncProgressFromAccount();
+        else {
+            await this.syncProgressFromAccount();
+            await this.syncSeenFromAccount();
+        }
         if (opening && read.profiles.length > 1 && !this.picked && this.state.route === "live") this.go("profiles");
         else this.showFavourites();
     }
 
     private async forgetProfiles(): Promise<void> {
         this.accountHistory = NO_HISTORY;
+        this.accountSeen = NO_SEEN;
         await Promise.all([
             this.shared.remove(PROFILES_KEY),
             this.shared.remove(PROFILE_KEY),
@@ -2021,7 +3083,12 @@ export class AppModel {
         if (id !== this.state.profileId) await this.switchProfile(id);
         await this.seedFavourites();
         await this.syncProgressFromAccount();
+        await this.syncSeenFromAccount();
+        const last = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
+        const start = resolveStartChannel(last, this.shownChannels());
+        if (start) this.set({ channelId: start.id });
         this.set({ route: "live" });
+        launchSafely("profile.autostart", () => this.maybeStartLastChannel());
     }
 
     private async switchProfile(id: string | null): Promise<void> {
@@ -2030,9 +3097,11 @@ export class AppModel {
         this.keepFor(this.state.playlistId);
         await this.loadKept();
         await this.syncProgressFromAccount();
+        await this.syncSeenFromAccount();
     }
 
     private accountHistory: AccountHistory = NO_HISTORY;
+    private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */
     private async syncProgressFromAccount(): Promise<void> {
@@ -2069,6 +3138,105 @@ export class AppModel {
         }
         if (mapped.length) await this.progress.merge(mapped).catch((e) => log.warn("AppModel", "merge progress", e));
         await this.syncRecentFromAccount();
+    }
+
+    /** Merges the signed-in profile's seen episodes from the account into the local new-episode list. */
+    private async syncSeenFromAccount(): Promise<void> {
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!profile || !this.seenEpisodes) return;
+        const entries = this.accountSeen[profile.id] ?? [];
+        if (!entries.length) return;
+        const byHex = new Map<string, string>();
+        for (const s of this.state.library?.shows ?? []) {
+            for (const ep of s.episodes ?? []) {
+                byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), ep.id);
+            }
+        }
+        for (const [showId, eps] of Object.entries(this.state.episodes)) {
+            for (const ep of eps) {
+                byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), ep.id);
+            }
+            void showId;
+        }
+        for (const [showId, eps] of Object.entries(this.state.library?.deferredEpisodes ?? {})) {
+            for (const ep of eps) {
+                byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), ep.id);
+            }
+            void showId;
+        }
+        await this.seenEpisodes
+            .merge(entries, (itemId) => {
+                const hex = idToHex(itemId);
+                return hex ? (byHex.get(hex) ?? null) : null;
+            })
+            .catch((e) => log.warn("AppModel", "merge seen", e));
+    }
+
+    private episodeIdsFor(title: Title): string[] {
+        const loaded = this.episodesOf(title);
+        if (loaded?.length) return loaded.map((e) => e.id);
+        const deferred = this.state.library?.deferredEpisodes?.[title.id];
+        return deferred?.map((e) => e.id) ?? [];
+    }
+
+    private episodeAndroidId(title: Title, episode: Episode): string | null {
+        return hexToId(androidIdHex("show", episode.url, episode.rawName ?? episode.name ?? title.name));
+    }
+
+    /** Records that this show was opened; keeps New badges for episodes not seen before. */
+    private async noteShowOpened(title: Title, episodes: readonly Episode[]): Promise<void> {
+        if (!episodes.length || !this.seenEpisodes) return;
+        const key = showKey(title.name);
+        const ids = episodes.map((e) => e.id);
+        const fresh = this.seenEpisodes.freshIds(key, ids);
+        await this.seenEpisodes.markOpened(key, ids);
+        this.set({ freshEpisodes: new Set(fresh) });
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!profile) return;
+        const androidIds = episodes.map((e) => this.episodeAndroidId(title, e)).filter((id): id is string => !!id);
+        if (!androidIds.length) return;
+        this.pushSeen(profile.id, key, androidIds);
+    }
+
+    private pushHistoryRow(profileId: string, itemId: string, positionMs: number, durationMs: number): void {
+        const change: ListChange = {
+            op: "history",
+            profileId,
+            itemId,
+            positionMs,
+            durationMs,
+            watchedAt: Date.now(),
+        };
+        const run = this.changes.then(async () => {
+            try {
+                const done = await changeBackup(this.account, change, { random: (b) => (b.set(this.services.random(b.length)), b) });
+                if ("text" in done) {
+                    const history = historyFromBackup(done.text);
+                    this.accountHistory = history;
+                    this.accountSeen = seenFromBackup(done.text);
+                    await this.shared.set(HISTORY_KEY, JSON.stringify(history)).catch(() => undefined);
+                }
+            } catch (error) {
+                log.warn("AppModel", "push history", error);
+            }
+        });
+        this.changes = run.catch(() => null);
+    }
+
+    private pushSeen(profileId: string, show: string, itemIds: readonly string[]): void {
+        const change: ListChange = { op: "seen", profileId, showKey: show, itemIds };
+        const run = this.changes.then(async () => {
+            try {
+                const done = await changeBackup(this.account, change, { random: (b) => (b.set(this.services.random(b.length)), b) });
+                if ("text" in done) {
+                    this.accountSeen = seenFromBackup(done.text);
+                    await this.syncSeenFromAccount();
+                }
+            } catch (error) {
+                log.warn("AppModel", "push seen", error);
+            }
+        });
+        this.changes = run.catch(() => null);
     }
 
     /** Android's StableId for a movie or episode currently being played. */
@@ -2115,27 +3283,42 @@ export class AppModel {
 
     // ---- Account Favourites and your own lists (docs/decisions/lists.md) ----
 
-    /** Account favourites matched on this stick (channels and movies), in Favourites order; shows stay on the stick. */
+    /** Account favourites matched on this stick (channels, movies and whole shows), in Favourites order. */
     private accountFavs: string[] = [];
     private index: { lineup: unknown; library: unknown; byHex: Map<string, string> } | null = null;
 
-    /** This playlist's channels, movies and Xtream shows by Android's id (as hex), built once per download. */
+    /**
+     * This playlist's channels, movies and whole shows by Android's id (as hex), built once per download. Shows use
+     * `StableId.show` (`showFavouriteId`), not a stream id, so they match the phone and Android TV.
+     */
     private androidIndex(): Map<string, string> {
         const { lineup, library } = this.state;
         if (this.index && this.index.lineup === lineup && this.index.library === library) return this.index.byHex;
         const byHex = new Map<string, string>();
         for (const c of lineup?.channels ?? []) byHex.set(androidIdHex("live", c.url, c.name), c.id);
         for (const m of library?.movies ?? []) if (m.url) byHex.set(androidIdHex("movie", m.url, m.name), m.id);
+        for (const s of library?.shows ?? []) byHex.set(showFavouriteIdHex(searchText(s.name)), s.id);
         this.index = { lineup, library, byHex };
         return byHex;
     }
 
-    /** Android's id for a channel or a movie on this stick; null for a show, which Android doesn't favourite or list. */
+    /**
+     * Android's stream id for a channel or movie on this stick (for your own lists). Null for a show: lists hold only
+     * channels and movies (lists.md); whole-show Favourites use [favouriteAndroidIdOf] instead.
+     */
     androidIdOf(id: string): string | null {
         const channel = this.state.lineup?.channels.find((c) => c.id === id);
         if (channel) return hexToId(androidIdHex("live", channel.url, channel.name));
         const movie = this.state.library?.movies.find((m) => m.id === id);
         return movie?.url ? hexToId(androidIdHex("movie", movie.url, movie.name)) : null;
+    }
+
+    /** Android's backup id for Favourites: a whole show's `showFavouriteId`, else the stream's id. */
+    favouriteAndroidIdOf(id: string): string | null {
+        const stream = this.androidIdOf(id);
+        if (stream) return stream;
+        const show = this.state.library?.shows.find((s) => s.id === id);
+        return show ? showFavouriteId(searchText(show.name)) : null;
     }
 
     /** The stick's ids for Android ids, in their order, leaving out what this playlist doesn't have. */
@@ -2149,16 +3332,16 @@ export class AppModel {
     }
 
     /**
-     * Favourites as shown: signed in to an account with profiles, the account's for channels and movies (as the phone
-     * and website keep them) and the stick's own for shows; otherwise the stick's own, per playlist and profile.
+     * Favourites as shown: signed in to an account with profiles, the account's (channels, movies and whole shows, as
+     * the phone and website keep them); otherwise the stick's own, per playlist and profile.
      */
     private showFavourites(fromAccount = true): void {
         const profile = this.state.account ? this.currentProfile() : null;
         const local = this.favourites?.ordered ?? [...(this.favourites?.all ?? [])];
         if (!profile) return this.set({ favourites: new Set(local) });
         if (fromAccount) this.accountFavs = this.onStick(profile.favourites);
-        const shows = new Set((this.state.library?.shows ?? []).map((x) => x.id));
-        this.set({ favourites: new Set([...this.accountFavs, ...local.filter((x) => shows.has(x))]) });
+        // Whole shows come from onStick via showFavouriteIdHex; account order is kept.
+        this.set({ favourites: new Set(this.accountFavs) });
     }
 
     /** Live watches from the account (Android's rememberChannel: no duration) join the Recent chip. */
@@ -2199,7 +3382,8 @@ export class AppModel {
             return;
         }
         const accountBefore = this.accountFavs;
-        this.accountFavs = ordered.filter((id) => accountBefore.includes(id) || live.has(id));
+        // Keep movies and whole shows after the reordered channels.
+        this.accountFavs = [...ordered, ...accountBefore.filter((id) => !live.has(id))];
         this.showFavourites(false);
         const androidIds = ordered.flatMap((id) => {
             const android = this.androidIdOf(id);
@@ -2400,6 +3584,96 @@ export class AppModel {
         await this.trackers[name].setScrobble(on).catch((e) => log.warn("AppModel", `${name} scrobble`, e));
     }
 
+    /** Clears a finished or failed import result so the Settings row goes back to its idle summary. */
+    clearTrackerImport(name: Tracker): void {
+        const current = this.state.trackers[name].import;
+        if (current?.kind === "done" || current?.kind === "failed") this.setTracker(name, { import: null });
+    }
+
+    /**
+     * Settings › Import watched history: pulls the service's watched films and episodes, matches them to this playlist,
+     * and marks them watched for the profile in use (docs/decisions/trakt.md, simkl.md).
+     */
+    async importTrackerHistory(name: Tracker): Promise<void> {
+        const view = this.state.trackers[name];
+        if (!view.signedIn || (view.import && view.import.kind !== "done" && view.import.kind !== "failed")) return;
+        this.clearTrackerImport(name);
+        const tracker = this.trackers[name];
+        await importWatchedHistory(
+            {
+                get signedIn() {
+                    return !!view.signedIn;
+                },
+                watchedHistory: () => tracker.watchedHistory(),
+            },
+            {
+                films: async () =>
+                    (this.state.library?.movies ?? []).flatMap((m) => {
+                        if (!m.url) return [];
+                        return [localFilm(m.id, m.id, m.name, m.year ?? null, hexToId(androidIdHex("movie", m.url, m.name)))];
+                    }),
+                episodes: async () => this.playlistEpisodesForImport(),
+                mark: (matches) => this.markImported(matches),
+                onProgress: (progress) => this.setTracker(name, { import: progress }),
+                log: (message) => log.info(name === "trakt" ? "Trakt" : "Simkl", message),
+            },
+        );
+    }
+
+    /** Episode rows already on the stick (M3U catalogue, deferred episodes, or previously opened Xtream shows). */
+    private playlistEpisodesForImport() {
+        const library = this.state.library;
+        if (!library) return [];
+        const out = [];
+        for (const show of library.shows) {
+            const episodes = this.state.episodes[show.id] ?? show.episodes ?? library.deferredEpisodes?.[show.id] ?? [];
+            for (const ep of episodes) {
+                if (!(ep.season > 0 && ep.episode > 0)) continue;
+                out.push(
+                    localEpisode(
+                        ep.id,
+                        show.id,
+                        show.name,
+                        show.year ?? null,
+                        ep.season,
+                        ep.episode,
+                        hexToId(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? "")),
+                    ),
+                );
+            }
+        }
+        return out;
+    }
+
+    private async markImported(matches: readonly ImportMatch[]): Promise<void> {
+        await this.progress.markFromImport(matches);
+        const profile = this.currentProfile();
+        if (!profile) return;
+        const changes = matches.flatMap((match) => {
+            if (!match.androidId) return [];
+            const length = Math.max(1, Math.round((this.progress.all.find((w) => w.id === match.id)?.length ?? 1) * 1000));
+            return [
+                {
+                    op: "history" as const,
+                    profileId: profile.id,
+                    itemId: match.androidId,
+                    positionMs: length,
+                    durationMs: length,
+                    watchedAt: match.watchedAt,
+                },
+            ];
+        });
+        if (!changes.length) return;
+        const done = await changeBackup(this.account, changes, {
+            random: (b) => (b.set(this.services.random(b.length)), b),
+        }).catch((e) => {
+            log.warn("AppModel", "import account sync", e);
+            return { problem: "offline" as const };
+        });
+        if ("problem" in done) log.warn("AppModel", `import account sync: ${done.problem}`);
+        else await this.takeBackup(done.text).catch((e) => log.warn("AppModel", "import backup", e));
+    }
+
     /** The player paused or went on (the remote's play and pause), told to Trakt and Simkl as Android does. */
     pauseChanged(paused: boolean): void {
         if (!this.scrobbling) return;
@@ -2437,11 +3711,18 @@ export class AppModel {
     /** Sign out: back to how the stick was installed (AGENTS.md), the account signed out too. */
     async signOut(): Promise<void> {
         this.scrobbleEnd();
+        await this.recording?.clearSchedule().catch((e) => log.warn("AppModel", "recordings", e));
+        this.stopPeriodicRefresh();
+        cancelOsRefreshSchedule();
         await this.stream.stop();
+        this.trail.clear();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
+        await this.opensubtitles.forgetAccount().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
         if (this.state.account) await this.account.signOut();
+        await forgetBackupSync(this.shared).catch((e) => log.warn("AppModel", "forget backup", e));
         await this.saved.reset();
         clearSecrets();
+        this.settingsChanged.clear();
         this.set({
             route: "signin",
             login: null,
@@ -2452,6 +3733,7 @@ export class AppModel {
             category: null,
             refresh: { busy: false },
             accountCheck: { busy: false },
+            backup: { busy: false },
             library: null,
             libraryLoad: { busy: false },
             movieCategory: null,
@@ -2463,6 +3745,9 @@ export class AppModel {
             trackers: NO_TRACKERS,
             positions: {},
             watching: [],
+            watchedIds: new Set(),
+            seen: [],
+            freshEpisodes: new Set(),
             prefs: DEFAULT_PREFS,
             captions: DEFAULT_CAPTION_PREFS,
             favourites: new Set(),
@@ -2470,26 +3755,40 @@ export class AppModel {
             detailsLoad: { id: null, busy: false, failed: false },
             trailer: null,
             seasons: {},
+            person: null,
+            personPage: null,
+            personLoad: { busy: false, failed: false },
+            personPlayable: {},
             query: "",
             adding: false,
             grid: {},
             guideFocus: null,
             gridLoad: { busy: false },
             reminders: [],
+            scheduledRecordings: [],
+            recordings: [],
+            recordingBusy: null,
             due: null,
             events: [],
             eventsLoad: { busy: false },
             follows: [],
             tune: null,
+            playerNote: null,
             profiles: NO_PROFILES,
             profileId: null,
             lists: NO_LISTS,
             listFor: null,
             listSave: { busy: null, problem: null },
+            externalSubs: null,
+            opensubtitlesUser: null,
         });
+        this.subtitleTried.clear();
         this.picked = false;
         this.endTune();
+        this.backups?.cancel();
+        this.clearReconnectTimer();
         this.gridAsked.clear();
+        this.listAsked.clear();
         this.linkGuideRead = false;
         if (this.reminderTimer) clearTimeout(this.reminderTimer);
         this.generation++;
@@ -2518,12 +3817,32 @@ export function premiumText(account: AccountState | null): string {
 
 export const hasPremium = (account: AccountState | null) => !!account && account.premium && account.seat !== "full";
 
+function recordingNotice(code: string | null): State["notice"] {
+    if (!code) return null;
+    const text =
+        code === "saved"
+            ? t.recordingSaved
+            : code === "failed"
+              ? t.recordingFailed
+              : code === "premium"
+                ? t.recordingPremium
+                : code === "unsupported"
+                  ? t.recordingUnsupported
+                  : code === "unavailable"
+                    ? t.recordingUnavailable
+                    : null;
+    return text ? { on: code === "saved", name: "", text } : null;
+}
+
 function rememberSecrets(login: Login | null): void {
     if (!login) return;
-    if (login.kind === "xtream") {
-        addSecret(login.username);
+    if (login.kind === "xtream" || login.kind === "media") {
+        if (login.username) addSecret(login.username);
         addSecret(login.password);
-    } else {
+    } else if (login.kind === "stalker") {
+        addSecret(login.mac);
+        addSecret(login.portal);
+    } else if (login.kind === "link") {
         addSecret(login.playlistUrl);
     }
 }

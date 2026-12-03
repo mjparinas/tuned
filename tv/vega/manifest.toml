@@ -8,9 +8,11 @@ version = "0.1.0"
 build-number = 1
 id = "com.tunedplayer.app"
 
+# Task Manager periodic refresh needs OS 2.0; keep min at 1.2 so older sticks still install —
+# the Turbo Module simply stays unavailable and in-process refresh covers them.
 [os.version]
 min = "1.2"
-target = "1.2"
+target = "2.0"
 
 [needs]
 [[needs.module]]
@@ -22,6 +24,19 @@ id = "com.tunedplayer.app.main"
 runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
 launch-type = "singleton"
 categories = ["com.amazon.category.main"]
+
+# Headless playlist refresh via Vega Task Manager (Amazon sample pattern; docs/decisions/vega.md).
+[[components.task]]
+id = "com.tunedplayer.app.refreshTask"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_headless_4@IReactNativeKeplerHeadless_0"
+
+# UI and headless must not share a process group (different runtime modules).
+[processes]
+[[processes.group]]
+component-ids = ["com.tunedplayer.app.main"]
+
+[[processes.group]]
+component-ids = ["com.tunedplayer.app.refreshTask"]
 
 [wants]
 # Video and audio through Amazon's W3C media player.

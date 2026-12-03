@@ -2,10 +2,12 @@
 // buttons, no store links), refreshing the channels and signing out. Every button answers at once with a spinner and
 // then says how it ended (docs/decisions/settings.md#every-button-says-it-did-something-melvin-2026-11-21).
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
+import type { ImportProgress } from "@tuned/shared/history-import";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextColour, nextLanguage, nextNear } from "../app/captions";
-import { hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { CAPTION_LANGUAGES, hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { eta } from "../core/progress";
 import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
@@ -107,6 +109,82 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
     );
 }
 
+function importBusy(progress: ImportProgress | null): boolean {
+    return !!progress && progress.kind !== "done" && progress.kind !== "failed";
+}
+
+function importSummary(service: string, progress: ImportProgress | null): string {
+    if (!progress) return t.importSummary;
+    switch (progress.kind) {
+        case "starting":
+        case "reading":
+            return t.importReading;
+        case "films":
+            return t.importFilms(service);
+        case "shows":
+            return t.importShows(service);
+        case "marking": {
+            const line = t.importMarking(progress.done, progress.total);
+            const left = eta(progress.done, progress.total, progress.startedAt, Date.now());
+            return left ? `${line}, ${left}` : line;
+        }
+        case "done":
+            return progress.films === 0 && progress.episodes === 0
+                ? t.importNone(service)
+                : t.importDone(t.importFilmsCount(progress.films), t.importEpisodesCount(progress.episodes));
+        case "failed":
+            return t.importFailed(service);
+    }
+}
+
+/** Settings › Import watched history: spinner and named steps from the tap, then how many were marked or Try again. */
+function ImportHistoryRow({
+    model,
+    name,
+    progress,
+    service,
+}: {
+    model: AppModel;
+    name: Tracker;
+    progress: ImportProgress | null;
+    service: string;
+}) {
+    const dp = useDp();
+    const busy = importBusy(progress);
+    return (
+        <Focusable
+            onPress={() => {
+                if (busy) return;
+                model.clearTrackerImport(name);
+                void model.importTrackerHistory(name);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.importHistory}
+            accessibilityState={{ busy }}
+            style={{
+                minHeight: dp(48),
+                borderRadius: dp(14),
+                paddingHorizontal: dp(14),
+                paddingVertical: dp(10),
+                backgroundColor: colours.card2,
+            }}
+            focusedStyle={{ backgroundColor: colours.line }}
+        >
+            {() => (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
+                    <View style={{ flex: 1, gap: dp(4) }}>
+                        <Text style={{ color: colours.text, fontSize: dp(15), fontWeight: "600" }}>{t.importHistory}</Text>
+                        <Text style={{ color: colours.muted, fontSize: dp(13), lineHeight: dp(19) }}>
+                            {importSummary(service, progress)}
+                        </Text>
+                    </View>
+                    {busy ? <Spinner /> : null}
+                </View>
+            )}
+        </Focusable>
+    );
+}
+
 /** Each service's words: its name and the lines that say it, the rest shared. */
 const TRACKER_WORDS = {
     trakt: () => ({
@@ -174,6 +252,7 @@ function TrackerSection({ model, state, name }: { model: AppModel; state: State;
                         on={view.scrobble}
                         onChange={(on) => void model.setTrackerScrobble(name, on)}
                     />
+                    <ImportHistoryRow model={model} name={name} progress={view.import} service={words.name} />
                     <View style={{ flexDirection: "row" }}>
                         <Button label={t.trackerDisconnect} busy={view.busy} onPress={() => void model.disconnectTracker(name)} />
                     </View>
@@ -296,12 +375,20 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         {account ? (
                             <>
                                 <Button label={t.checkAgain} filled start busy={check.busy} onPress={() => void model.checkAccount()} />
+                                <Button
+                                    label={state.backup.busy ? t.backingUp : t.backUpNow}
+                                    busy={state.backup.busy}
+                                    onPress={() => void model.backupNow()}
+                                />
                                 <Button label={t.accountSignOut} onPress={() => void model.signOutOfAccount()} />
                             </>
                         ) : (
                             <Button label={t.accountSignIn} filled start onPress={() => model.go("account")} />
                         )}
                     </View>
+                    {account && state.backup.result && !state.backup.busy ? (
+                        <Line text={state.backup.result.text} tone={state.backup.result.ok ? "ok" : "bad"} />
+                    ) : null}
                 </Section>
                 {profile ? (
                     <Section title={t.profiles}>
@@ -322,11 +409,69 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                 <Section title={t.channelsAndLists}>
                     <Choice label={t.orderFavourites} value={t.orderFavouritesSummary} onPress={() => model.go("favourite-order")} />
                 </Section>
+                <Section title={t.recordings}>
+                    <Line text={t.recordingPeriodicNote} />
+                    {state.recordings.filter((r) => !r.writing && r.durationMs > 0).length === 0 ? (
+                        <Line text={t.noRecordings} />
+                    ) : (
+                        state.recordings
+                            .filter((r) => !r.writing && r.durationMs > 0)
+                            .map((r) => (
+                                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: dp(10) }}>
+                                    <Text style={{ flex: 1, color: colours.text, fontSize: dp(15) }} numberOfLines={1}>
+                                        {r.title ?? r.channel}
+                                    </Text>
+                                    <Button
+                                        label={t.playRecording}
+                                        onPress={() =>
+                                            void model.playVod({
+                                                id: `rec:${r.id}`,
+                                                title: r.title ?? r.channel,
+                                                subtitle: r.channel,
+                                                url: r.uri,
+                                                replay: true,
+                                            })
+                                        }
+                                    />
+                                    <Button label={t.deleteRecording} onPress={() => void model.deleteRecording(r.id)} />
+                                </View>
+                            ))
+                    )}
+                </Section>
                 {TRACKERS.filter((name) => model.trackerAvailable(name)).map((name) => (
                     <Section key={name} title={TRACKER_WORDS[name]().name}>
                         <TrackerSection model={model} state={state} name={name} />
                     </Section>
                 ))}
+                {model.subtitleSearchOn() ? (
+                    <Section title={t.settingsSubtitles}>
+                        <Toggle
+                            label={t.settingsAutoSubtitles}
+                            hint={t.settingsAutoSubtitlesHint}
+                            on={state.prefs.autoSubtitles}
+                            onChange={(autoSubtitles) => void model.setPrefs({ autoSubtitles })}
+                        />
+                        <Choice
+                            label={t.settingsCaptionLanguage}
+                            value={
+                                state.prefs.captionLanguage
+                                    ? (t.languageNames[state.prefs.captionLanguage] ?? state.prefs.captionLanguage)
+                                    : t.settingsCaptionLanguageAny
+                            }
+                            onPress={() => {
+                                const at = CAPTION_LANGUAGES.indexOf(state.prefs.captionLanguage as (typeof CAPTION_LANGUAGES)[number]);
+                                void model.setPrefs({ captionLanguage: CAPTION_LANGUAGES[(at + 1) % CAPTION_LANGUAGES.length] ?? "" });
+                            }}
+                        />
+                        <Line
+                            text={
+                                state.opensubtitlesUser
+                                    ? t.settingsOpensubtitlesAccountSet(state.opensubtitlesUser)
+                                    : t.settingsOpensubtitlesAccountSummary
+                            }
+                        />
+                    </Section>
+                ) : null}
                 <Section title={t.playlists}>
                     {state.playlists.map((p) => (
                         <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: dp(12), minHeight: dp(48) }}>
@@ -352,6 +497,18 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     )}
                 </Section>
                 <Section title={t.contentTitle}>
+                    <Toggle
+                        label={t.channelNumbers}
+                        hint={t.channelNumbersHint}
+                        on={state.prefs.channelNumbers}
+                        onChange={(channelNumbers) => void model.setPrefs({ channelNumbers })}
+                    />
+                    <Toggle
+                        label={t.startOnLastChannel}
+                        hint={t.startOnLastChannelHint}
+                        on={state.prefs.startOnLastChannel}
+                        onChange={(startOnLastChannel) => void model.setPrefs({ startOnLastChannel })}
+                    />
                     {kids ? null : (
                         <Toggle
                             label={t.hideAdult}
@@ -380,6 +537,18 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             const at = TUNE_WAITS.indexOf(state.prefs.tuneWaitS as (typeof TUNE_WAITS)[number]);
                             void model.setPrefs({ tuneWaitS: TUNE_WAITS[(at + 1) % TUNE_WAITS.length] });
                         }}
+                    />
+                    <Toggle
+                        label={t.autoReconnect}
+                        hint={t.autoReconnectHint}
+                        on={state.prefs.autoReconnect}
+                        onChange={(autoReconnect) => void model.setPrefs({ autoReconnect })}
+                    />
+                    <Toggle
+                        label={t.backupCopies}
+                        hint={t.backupCopiesHint}
+                        on={state.prefs.backupCopies}
+                        onChange={(backupCopies) => void model.setPrefs({ backupCopies })}
                     />
                 </Section>
                 <Section title={t.playbackTitle}>
@@ -410,10 +579,16 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             ].join(", ")}
                         />
                     ) : null}
+                    <Choice
+                        label={t.refreshEvery}
+                        value={t.refreshEveryValue(state.prefs.playlistRefreshHours)}
+                        onPress={() => void model.cycleRefreshHours()}
+                    />
+                    <Line text={t.refreshEveryHint} />
                     {refresh.busy ? <ProgressLines progress={refresh.progress ?? null} /> : null}
                     {!refresh.busy && refresh.result ? <Line text={refresh.result.text} tone={refresh.result.ok ? "ok" : "bad"} /> : null}
                     {library.busy ? <ProgressLines progress={library.progress ?? null} /> : null}
-                    {!library.busy && library.result && state.login?.kind === "xtream" ? (
+                    {!library.busy && library.result && (state.login?.kind === "xtream" || state.login?.kind === "stalker") ? (
                         <Line text={library.result.text} tone={library.result.ok ? "ok" : "bad"} />
                     ) : null}
                     <View style={{ flexDirection: "row", gap: dp(12), flexWrap: "wrap" }}>

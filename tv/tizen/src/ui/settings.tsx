@@ -1,7 +1,8 @@
 // Settings on the TV: the Tuned account (Premium), Trakt and Simkl, playlists, Refresh now with its progress and how it ended, captions
-// and the preferred audio language, channel numbers, adult groups, the app log and signing out of everything. Every button answers at once (settings.md).
+// and the preferred audio language, OpenSubtitles, recordings, channel numbers, adult groups, the app log and signing out of everything.
+// Every button answers at once (settings.md).
 import type { CSSProperties } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
     CAPTION_EDGES,
     CAPTION_FONTS,
@@ -12,6 +13,8 @@ import {
 } from "@tuned/shared/captions";
 import {
     account,
+    backup,
+    backupNow,
     canAddPlaylist,
     currentId,
     currentProfile,
@@ -31,11 +34,13 @@ import {
 import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
+import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
 import { Avatar, PinPad } from "./profiles.tsx";
+import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
 
@@ -58,6 +63,7 @@ export function Settings(props: { height: number }) {
     const [checking, setChecking] = useState(false);
     const [askingPin, setAskingPin] = useState(false);
     const accountProfiles = useStore(profiles);
+    const backupState = useStore(backup);
     useStore(profileId);
     const who = currentProfile();
     const usingList = lists.find((p) => p.id === using);
@@ -82,7 +88,15 @@ export function Settings(props: { height: number }) {
                                         .finally(() => setChecking(false));
                                 }}
                             />
+                            <Button
+                                label={backupState.busy ? t.backingUp : t.backUpNow}
+                                busy={backupState.busy}
+                                onClick={() => void backupNow()}
+                            />
                         </div>
+                        {backupState.result && !backupState.busy ? (
+                            <p class={backupState.result.ok ? "ok" : "error"}>{backupState.result.text}</p>
+                        ) : null}
                     </>
                 ) : (
                     <>
@@ -113,6 +127,8 @@ export function Settings(props: { height: number }) {
                 </button>
             </section>
             <Services />
+            {subtitleSearchOn() ? <SubtitlesSection s={s} /> : null}
+            <RecordingsSection />
             <section>
                 <h2>{t.playlists}</h2>
                 <div class="buttons" data-row>
@@ -155,6 +171,12 @@ export function Settings(props: { height: number }) {
                 <h2>{t.settings}</h2>
                 <Toggle label={t.channelNumbers} on={s.channelNumbers} onChange={(on) => void saveSettings({ channelNumbers: on })} />
                 <Toggle
+                    label={t.startOnLastChannel}
+                    on={s.startOnLastChannel}
+                    onChange={(on) => void saveSettings({ startOnLastChannel: on })}
+                />
+                <p class="muted small">{t.startOnLastChannelHint}</p>
+                <Toggle
                     label={t.hideAdult}
                     on={s.hideAdult}
                     onChange={(on) => {
@@ -178,6 +200,10 @@ export function Settings(props: { height: number }) {
                     <span class="grow">{t.tuneWait}</span>
                     <span>{t.seconds(s.tuneWaitS)}</span>
                 </button>
+                <Toggle label={t.autoReconnect} on={s.autoReconnect} onChange={(on) => void saveSettings({ autoReconnect: on })} />
+                <p class="muted small">{t.autoReconnectHint}</p>
+                <Toggle label={t.backupCopies} on={s.backupCopies} onChange={(on) => void saveSettings({ backupCopies: on })} />
+                <p class="muted small">{t.backupCopiesHint}</p>
                 <Toggle label={t.autoPlayNext} on={s.autoPlayNext} onChange={(on) => void saveSettings({ autoPlayNext: on })} />
                 <button
                     type="button"
@@ -295,6 +321,62 @@ function Captions() {
                 value={audioAt < 0 ? t.languageDefault : AUDIO_LANGUAGES[audioAt][1]}
                 onClick={() => void saveSettings({ audioLanguage: AUDIO_LANGUAGES[audioAt + 1]?.[0] ?? "" })}
             />
+        </section>
+    );
+}
+
+/** Settings › Subtitles when OPENSUBTITLES_API_KEY is built in: auto-find and preferred language. Account stays on the phone. */
+function SubtitlesSection(props: { s: ReturnType<typeof settings.get> }) {
+    const [user, setUser] = useState<string | null>(null);
+    useEffect(() => {
+        void opensubtitles.account().then((a) => setUser(a?.username ?? null));
+    }, []);
+    const lang = props.s.captionLanguage;
+    const langLabel = !lang ? t.settingsCaptionLanguageAny : (t.languageNames[lang] ?? lang);
+    return (
+        <section>
+            <h2>{t.settingsSubtitles}</h2>
+            <Toggle
+                label={t.settingsAutoSubtitles}
+                on={props.s.autoSubtitles}
+                onChange={(on) => void saveSettings({ autoSubtitles: on })}
+            />
+            <p class="muted small">{t.settingsAutoSubtitlesHint}</p>
+            <button
+                type="button"
+                class="row"
+                data-focus
+                onClick={() => {
+                    const at = CAPTION_LANGUAGES.indexOf(lang as (typeof CAPTION_LANGUAGES)[number]);
+                    const next = CAPTION_LANGUAGES[(at + 1) % CAPTION_LANGUAGES.length] ?? "";
+                    void saveSettings({ captionLanguage: next });
+                }}
+            >
+                <span class="grow">{t.settingsCaptionLanguage}</span>
+                <span>{langLabel}</span>
+            </button>
+            <p class="muted small">{user ? t.settingsOpensubtitlesAccountSet(user) : t.settingsOpensubtitlesAccountSummary}</p>
+        </section>
+    );
+}
+
+function RecordingsSection() {
+    const list = useStore(recordings).filter((r) => !r.writing && r.durationMs > 0);
+    return (
+        <section>
+            <h2>{t.recordings}</h2>
+            <p class="muted small">{t.recordingAlarmNote}</p>
+            {!list.length ? <p class="muted">{t.noRecordings}</p> : null}
+            {list.map((r) => (
+                <div class="row" key={r.id} data-row>
+                    <span class="grow">
+                        {r.title ?? r.channel}
+                        <span class="muted"> · {r.channel}</span>
+                    </span>
+                    <Button label={t.playRecording} onClick={() => void playRecording(r)} />
+                    <Button label={t.deleteRecording} onClick={() => void deleteRecording(r.id)} />
+                </div>
+            ))}
         </section>
     );
 }

@@ -1,19 +1,26 @@
 // The app's state below the screens: playlists, the lists read from the device, the guide, refresh with its steps,
 // the Tuned account and Premium. Screens read the stores here and call the functions; nothing here draws.
 import { forgetServices, readServices, takeServicesFromBackup } from "./services.ts";
+import { forgetSubtitles, takeSubtitlesFromBackup } from "./subtitles.ts";
 import {
+    LastChannels,
     TunedAccount,
     core,
     episodeShowName,
+    isMediaShow,
     loadEpisodes,
     loadGuide,
+    loadMediaGuide,
     loadPlaylist,
     LoadError,
     materializeShow,
     m3uShowKey,
     playlistName,
+    playlistOpenPlan,
     redactor,
+    resolveStartChannel,
     samePlaylist,
+    startsOnLastChannel,
     type AccountState,
     type Item,
     type Kind,
@@ -24,7 +31,8 @@ import {
 } from "@tuned/shared";
 import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type CaptionPrefs } from "@tuned/shared/captions";
 import { followsFromBackup } from "@tuned/shared/events";
-import { keepFrom } from "@tuned/shared/guide";
+import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
+import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
 import {
     NO_HISTORY,
@@ -38,6 +46,10 @@ import {
     type HistoryEntry,
 } from "@tuned/shared/lists";
 import { gunzipSync } from "fflate";
+import { parseKeepingIds } from "@tuned/shared/lists";
+import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import {
     clearEverything,
@@ -55,6 +67,7 @@ import { log, safely } from "./log.ts";
 import { tvFetch } from "./net.ts";
 import { forgetKey, seal, unseal } from "./secret.ts";
 import { store } from "./state.ts";
+import { readPlaylistFile, removePlaylistFile } from "./playlist-files.ts";
 import { deviceName, onTv } from "./tizen.ts";
 
 export interface SavedPlaylist {
@@ -81,6 +94,8 @@ export interface Settings extends BrowsePrefs, CaptionPrefs {
     readonly channelNumbers: boolean;
     /** Live TV as a grid guide instead of a list (playlist.md › Grid guide); the list stays the default, as on Android. */
     readonly guideGrid: boolean;
+    /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
+    readonly startOnLastChannel: boolean;
 }
 
 /** Captions are kept under Android's own keys (`cc_*`, `audio_language`), the rest as they always were. */
@@ -96,7 +111,17 @@ export const playlists = store<SavedPlaylist[]>([]);
 export const currentId = store<string | null>(null);
 export const refresh = store<Refresh>({ running: false, step: null, startedAt: 0, error: null, finishedAt: 0 });
 export const account = store<AccountState>(SIGNED_OUT);
-export const settings = store<Settings>({ channelNumbers: true, guideGrid: false, ...browsePrefs(null), ...DEFAULT_CAPTION_PREFS });
+export const settings = store<Settings>({
+    channelNumbers: true,
+    guideGrid: false,
+    startOnLastChannel: false,
+    ...browsePrefs(null),
+    ...DEFAULT_CAPTION_PREFS,
+});
+/** Last live channel per playlist and profile (`@tuned/shared/last-channel`). */
+export const lastChannels = new LastChannels(kv);
+/** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
+let didAutoStart = false;
 /** Teams, leagues and fighters followed on the phone or the website (events.md). */
 export const follows = store<string[]>([]);
 export const favourites = store<Set<string>>(new Set());
@@ -115,6 +140,10 @@ export const guideVersion = store(0);
 /** Search's "In the guide": open Live TV's grid on this channel and programme start, then clear. */
 export const guideFocus = store<{ channelId: string; start: number } | null>(null);
 export const ready = store(false);
+/** Settings › Back up now: busy while it runs, then how it ended. */
+export const backup = store<{ busy: boolean; result: { ok: boolean; text: string } | null }>({ busy: false, result: null });
+/** Settings keys changed since the last backup run took its snapshot. */
+const settingsChanged = new Set<string>();
 
 export const tunedAccount = new TunedAccount({
     fetch: tvFetch,
@@ -165,6 +194,7 @@ export async function start(): Promise<void> {
                 settings.set({
                     channelNumbers: parsed.channelNumbers !== false,
                     guideGrid: parsed.guideGrid === true,
+                    startOnLastChannel: parsed.startOnLastChannel === true,
                     ...browsePrefs(parsed),
                     ...parseCaptionPrefs(parsed),
                 });
@@ -196,6 +226,7 @@ export async function start(): Promise<void> {
             async () => {
                 account.set(await tunedAccount.refresh());
                 await refreshProfiles();
+                if (account.get().signedIn) await runBackupSync();
             },
             undefined,
         );
@@ -215,11 +246,19 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     const before = settings.get();
     const now = { ...before, ...next };
     settings.set(now);
+    if ("hide247" in next) settingsChanged.add("hide_247");
+    if ("sortMovies" in next) settingsChanged.add("movie_sort");
+    if ("sortShows" in next) settingsChanged.add("show_sort");
+    if ("guideGrid" in next) settingsChanged.add("live_grid");
+    if ("channelNumbers" in next) settingsChanged.add("channel_numbers");
+    if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
     const reveal = (before.hideAdult && !now.hideAdult) || (before.hide247 && !now.hide247);
-    if (reveal && current()?.login.kind === "m3u") void refreshNow();
+    const kind = current()?.login.kind;
+    if (reveal && (kind === "m3u" || kind === "file")) void refreshNow();
+    // Backup sync runs after QuietStart, after a successful refresh, and Back up now — not on every prefs tap.
 }
 
 /** Free: one playlist. More than one is Premium, through the Tuned account (premium.md). */
@@ -239,13 +278,23 @@ export async function addPlaylist(login: PlaylistLogin): Promise<SavedPlaylist> 
 }
 
 export async function switchPlaylist(id: string): Promise<void> {
+    if (!id || id === currentId.get()) return;
+    const target = playlists.get().find((p) => p.id === id);
+    if (!target) return;
     currentId.set(id);
     await savePlaylists();
+    // Drop only this screen's in-memory lists; IndexedDB already holds each playlist under its own id.
     cache.clear();
-    guide.clear();
     await loadFavourites();
+    const plan = playlistOpenPlan(target.gen > 0);
+    if (plan.mode === "instant") {
+        // Warm from IndexedDB before screens re-query, so the first paint has this playlist's channels.
+        await Promise.all([kindItems("live"), kindItems("movie"), kindItems("series"), guideFor(id)]);
+    }
     libraryVersion.set((v) => v + 1);
     guideVersion.set((v) => v + 1);
+    // Background refresh after an instant open; FirstLoad starts the first download when gen is still 0.
+    if (plan.refresh === "background") void refreshNow();
 }
 
 export async function removePlaylist(id: string): Promise<void> {
@@ -253,6 +302,10 @@ export async function removePlaylist(id: string): Promise<void> {
     if (!p) return;
     await safely("Playlists", () => dropGeneration(p.id, p.gen), undefined);
     await safely("Playlists", () => clearGuide(p.id), undefined);
+    if (p.login.kind === "file") {
+        const storageId = p.login.storageId;
+        await safely("Playlists", () => removePlaylistFile(storageId), undefined);
+    }
     await kv.remove(KEYS.favourites(id));
     for (const x of profiles.get().profiles) await kv.remove(KEYS.favourites(id, x.id));
     playlists.set(playlists.get().filter((x) => x.id !== id));
@@ -263,9 +316,21 @@ export async function removePlaylist(id: string): Promise<void> {
 
 /** Sign out: every playlist, the lists, the guide, the account and the key, as installed (onboarding.md). */
 export async function signOutEverything(): Promise<void> {
+    await safely(
+        "SignOut",
+        async () => {
+            const { clearRecordingSchedule } = await import("./recording.ts");
+            await clearRecordingSchedule();
+        },
+        undefined,
+    );
     await safely("SignOut", () => tunedAccount.signOut(), SIGNED_OUT);
+    await safely("SignOut", () => forgetBackupSync(kv), undefined);
+    settingsChanged.clear();
+    backup.set({ busy: false, result: null });
     await safely("SignOut", clearEverything, undefined);
     await safely("SignOut", forgetServices, undefined);
+    await safely("SignOut", forgetSubtitles, undefined);
     await safely("SignOut", forgetKey, undefined);
     playlists.set([]);
     currentId.set(null);
@@ -291,21 +356,36 @@ export async function refreshNow(): Promise<void> {
     refresh.set({ running: true, step: null, startedAt: Date.now(), error: null, finishedAt: 0 });
     try {
         const { hideAdult, hide247 } = settings.get();
-        const result = await loadPlaylist(tvFetch, p.login, {
-            onStep: (step) => refresh.set((r) => ({ ...r, step })),
-            onItems: (items) => putItems(p.id, gen, items),
-            onDeferred: (items) => {
-                const groups = new Map<string, Item[]>();
-                for (const item of items) {
-                    const key = core.showKey(episodeShowName(item.showName, item.name));
-                    const rows = groups.get(key) ?? [];
-                    rows.push(item);
-                    groups.set(key, rows);
-                }
-                return Promise.all([...groups].map(([key, rows]) => putDeferred(p.id, gen, key, rows))).then(() => undefined);
+        let portalGuide = false;
+        let guideCleared = false;
+        const result = await loadPlaylist(
+            tvFetch,
+            p.login,
+            {
+                onStep: (step) => refresh.set((r) => ({ ...r, step })),
+                onItems: (items) => putItems(p.id, gen, items),
+                onDeferred: (items) => {
+                    const groups = new Map<string, Item[]>();
+                    for (const item of items) {
+                        const key = core.showKey(episodeShowName(item.showName, item.name));
+                        const rows = groups.get(key) ?? [];
+                        rows.push(item);
+                        groups.set(key, rows);
+                    }
+                    return Promise.all([...groups].map(([key, rows]) => putDeferred(p.id, gen, key, rows))).then(() => undefined);
+                },
+                onProgrammes: async (programmes) => {
+                    if (!guideCleared) {
+                        await clearGuide(p.id);
+                        guideCleared = true;
+                    }
+                    portalGuide = true;
+                    await putProgrammes(p.id, programmes);
+                },
+                hiding: { hideAdult, hide247 },
             },
-            hiding: { hideAdult, hide247 },
-        });
+            { readLocal: readPlaylistFile },
+        );
         const updated: SavedPlaylist = { ...p, gen, guideUrl: result.guideUrl, refreshedAt: Date.now(), timezone: result.timezone ?? null };
         playlists.set(playlists.get().map((x) => (x.id === p.id ? updated : x)));
         await savePlaylists();
@@ -314,26 +394,112 @@ export async function refreshNow(): Promise<void> {
         await loadFavourites();
         libraryVersion.set((v) => v + 1);
         log("Refresh", `${result.live} channels, ${result.movies} movies, ${result.shows} shows`);
-        await refreshGuide(updated);
+        if (!portalGuide) await refreshGuide(updated);
         refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
+        if (account.get().signedIn) void safely("Backup", runBackupSync, undefined);
     } catch (error) {
         await safely("Refresh", () => dropGeneration(p.id, gen), undefined);
         const reason = error instanceof LoadError ? error.reason : "unreachable";
         log("Refresh", redact(String((error as Error)?.message ?? error)));
+        // First download / cold start with nothing cached: fill Live TV from the account's shared catalogue.
+        const hadNothing = !p.refreshedAt;
+        if (hadNothing && account.get().signedIn && (await fillFromAccountCatalogue(p, gen))) {
+            refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
+            return;
+        }
         refresh.set({ running: false, step: null, startedAt: 0, error: reason, finishedAt: 0 });
     }
 }
 
+/** Fills Live TV from the Tuned account's shared channel copy when the provider download failed. */
+async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<boolean> {
+    const filled = await safely(
+        "AccountChannels",
+        () =>
+            fillItemsFromAccount({
+                account: tunedAccount,
+                fetch: tvFetch,
+                crypto: crypto as never,
+                gunzip: async (bytes) => gunzipSync(bytes),
+                login: p.login,
+                base: onTv() ? undefined : location.origin,
+                log,
+            }),
+        null,
+    );
+    if (!filled || !filled.items.length) return false;
+    await putItems(p.id, gen, filled.items);
+    if (filled.programmes.length) await putProgrammes(p.id, filled.programmes);
+    const updated: SavedPlaylist = { ...p, gen, refreshedAt: Date.now() };
+    playlists.set(playlists.get().map((x) => (x.id === p.id ? updated : x)));
+    await savePlaylists();
+    await safely("Refresh", () => dropGeneration(p.id, p.gen), undefined);
+    cache.clear();
+    await loadFavourites();
+    libraryVersion.set((v) => v + 1);
+    guide.clear();
+    guideVersion.set((v) => v + 1);
+    log("AccountChannels", `Filled ${filled.items.length} channels from the Tuned account`);
+    // Retry the real provider shortly after, as Android does.
+    setTimeout(() => {
+        if (current()?.id === p.id) void refreshNow();
+    }, 15_000);
+    return true;
+}
+
+/** One Tuned-account backup round-trip: join settings and compatible playlists. */
+export async function runBackupSync(): Promise<boolean> {
+    if (!account.get().signedIn) return false;
+    const result = await syncAccountBackup({
+        account: tunedAccount,
+        store: kv,
+        crypto: crypto as never,
+        settings: settings.get(),
+        playlists: playlists.get().map((p) => p.login),
+        changedSince: settingsChanged,
+        log,
+    });
+    if (!result.ok) return false;
+    const next = applyTvToSettings(settings.get(), result.settings, settingsChanged);
+    settingsChanged.clear();
+    if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
+        settings.set(next);
+        await kv.set(KEYS.settings, JSON.stringify(next));
+        libraryVersion.set((v) => v + 1);
+    }
+    if (result.copyText) await takeBackup(result.copyText);
+    if (result.refreshAt > 0) void refreshNow();
+    return true;
+}
+
+/** Settings › Back up now: spinner, then how it ended. */
+export async function backupNow(): Promise<void> {
+    if (!account.get().signedIn || backup.get().busy) return;
+    backup.set({ busy: true, result: null });
+    const { t } = await import("./strings.ts");
+    const ok = await safely("Backup", runBackupSync, false);
+    backup.set({ busy: false, result: { ok: !!ok, text: ok ? t.backedUp : t.backupFailed } });
+}
+
 async function refreshGuide(p: SavedPlaylist): Promise<void> {
-    if (!p.guideUrl) return;
     // Each channel's guide from two hours ago, or from as far back as it keeps recordings (playlist.md › Catch-up).
     const now = Date.now();
     const recent = now - 2 * 3_600_000;
     const from = new Map<string, number>();
+    const itemIds = new Map<string, string>();
     for (const i of await kindItems("live")) {
         if (!i.tvgId) continue;
         const since = Math.min(recent, i.catchUpDays > 0 ? keepFrom(now, i.catchUpDays) : recent);
         from.set(i.tvgId, Math.min(from.get(i.tvgId) ?? since, since));
+        // Media-server programmes are keyed by the server's channel id; map that onto the channel's tvg id.
+        const mediaId = i.url.match(/^(?:plex|jellyfin|emby):\/\/item\/([^?]+)/)?.[1];
+        if (mediaId) {
+            try {
+                itemIds.set(decodeURIComponent(mediaId.replace(/\+/g, " ")), i.tvgId);
+            } catch {
+                itemIds.set(mediaId, i.tvgId);
+            }
+        }
     }
     if (!from.size) return;
     const to = now + GUIDE_DAYS * 86_400_000;
@@ -343,6 +509,17 @@ async function refreshGuide(p: SavedPlaylist): Promise<void> {
         "Guide",
         async () => {
             await clearGuide(p.id);
+            if (p.login.kind === "media" && !p.guideUrl) {
+                const hours = GUIDE_DAYS * 24;
+                const programmes = (await loadMediaGuide(tvFetch, p.login, itemIds, hours)).filter((prog) => {
+                    const since = from.get(prog.channel);
+                    return since !== undefined && prog.stop > since && prog.start < to;
+                });
+                if (programmes.length) await putProgrammes(p.id, programmes);
+                log("Guide", `${programmes.length} programmes`);
+                return;
+            }
+            if (!p.guideUrl) return;
             const count = await loadGuide(
                 tvFetch,
                 p.guideUrl,
@@ -487,7 +664,10 @@ export async function episodesOf(show: Item): Promise<Item[]> {
     }
     const all = await kindItems("series");
     const key = core.showKey(show.showName ?? show.name);
-    const own = all.filter((i) => core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:") && !m3uShowKey(i.url));
+    const own = all.filter(
+        (i) =>
+            core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:") && !m3uShowKey(i.url) && !isMediaShow(i.url),
+    );
     if (own.length) return own.sort((a, b) => a.season - b.season || a.episode - b.episode);
     return safely("Episodes", () => loadEpisodes(tvFetch, p.login, show), []);
 }
@@ -498,8 +678,8 @@ export function search(items: Item[], query: string): Item[] {
 
 /**
  * The playlist's favourites for the profile in use. Signed in to an account with profiles, Favourites are the
- * account's, as the phone and website keep them, matched to this playlist's items by Android's id; a show, which
- * Android doesn't favourite, stays on the TV. Otherwise they're kept on the TV for each playlist.
+ * account's, as the phone and website keep them: channels and movies by Android's stream id, whole shows by
+ * `StableId.show` (`showFavouriteId`). Otherwise they're kept on the TV for each playlist.
  */
 export async function loadFavourites(): Promise<void> {
     const id = currentId.get();
@@ -508,8 +688,9 @@ export async function loadFavourites(): Promise<void> {
     const profile = accountProfile();
     if (!profile || !current()?.gen) return void favourites.set(new Set(kept));
     const items = [...(await kindItems("live")), ...(await kindItems("movie"))];
-    const shows = new Set((await kindItems("series")).map((i) => i.id));
-    favourites.set(new Set([...favouritesOnTv(profile, items), ...kept.filter((x) => shows.has(x))]));
+    const series = shows(await kindItems("series"));
+    const showRows = series.map((i) => ({ id: i.id, showKey: String(core.showKey(i.showName ?? i.name)) }));
+    favourites.set(new Set([...favouritesOnTv(profile, items), ...showFavouritesOnTv(profile.favourites, showRows)]));
 }
 
 function safelyParse(raw: string | null): string[] {
@@ -521,7 +702,7 @@ function safelyParse(raw: string | null): string[] {
     }
 }
 
-/** Stars or unstars one of the favourites kept on the TV (a show's, or every one when Favourites aren't the account's). */
+/** Stars or unstars a favourite kept on the TV when Favourites aren't the account's (signed out, or no profiles yet). */
 export async function keepFavourite(itemId: string, on: boolean): Promise<void> {
     const id = currentId.get();
     if (!id) return;
@@ -567,6 +748,16 @@ export async function takeBackup(text: string): Promise<void> {
     await kv.set(KEYS.lists, await seal(JSON.stringify(lists)));
     await kv.set(KEYS.history, await seal(JSON.stringify(history)));
     await kv.set(KEYS.follows, JSON.stringify(followed));
+    try {
+        const copy = syncCopyOf(parseKeepingIds(text));
+        const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
+        if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
+            settings.set(next);
+            await kv.set(KEYS.settings, JSON.stringify(next));
+        }
+    } catch (error) {
+        log("Backup", `Couldn't apply settings: ${String((error as Error)?.message ?? error)}`);
+    }
     if (editsChanged) {
         cache.clear();
         playlistNames.clear();
@@ -574,6 +765,7 @@ export async function takeBackup(text: string): Promise<void> {
     await loadFavourites();
     libraryVersion.set((v) => v + 1);
     await takeServicesFromBackup(text);
+    await takeSubtitlesFromBackup(text);
 }
 
 // ---- Profiles (profiles.md) ----
@@ -627,6 +819,36 @@ export async function useProfile(id: string | null): Promise<void> {
     libraryVersion.set((v) => v + 1);
 }
 
+/** Remembers the live channel just opened, for Start on the last channel and Live TV focus. */
+export function rememberLastChannel(item: Item): void {
+    if (item.kind !== "live") return;
+    const playlist = currentId.get();
+    if (!playlist) return;
+    void lastChannels.save(playlist, profileId.get(), item.id).catch(() => undefined);
+}
+
+/**
+ * Like a cable box: once per open, with the setting on and Who's watching answered, open the player on the last
+ * visible live channel (or the first when none is stored). Returns the item when it started playback.
+ */
+export async function maybeStartLastChannel(play: (item: Item, list: readonly Item[]) => Promise<void>): Promise<Item | null> {
+    if (didAutoStart) return null;
+    const waiting = profiles.get().profiles.length > 1 && !profilePicked.get();
+    if (!startsOnLastChannel({ startOnLastChannel: settings.get().startOnLastChannel, waitingForProfile: waiting })) return null;
+    const playlist = current();
+    if (!playlist?.gen) return null;
+    didAutoStart = true;
+    const all = visibleItems(await kindItems("live"));
+    const saved = await lastChannels.load(playlist.id, profileId.get()).catch(() => null);
+    const channel = resolveStartChannel(saved, all);
+    if (!channel) return null;
+    // Open in the channel's own group so up/down walk that list, as picking it from Live TV would.
+    const group = channel.group ? inGroup(all, channel.group) : all;
+    const list = group.some((c) => c.id === channel.id) ? group : all;
+    await play(channel, list);
+    return channel;
+}
+
 // ---- The guide ----
 
 const guide = new Map<string, Promise<Map<string, Programme[]>>>();
@@ -657,10 +879,7 @@ function guideFor(listId: string): Promise<Map<string, Programme[]>> {
 export async function nowNext(item: Item, now = Date.now()): Promise<{ now: Programme | null; next: Programme | null }> {
     const id = currentId.get();
     if (!id || !item.tvgId) return { now: null, next: null };
-    const list = (await guideFor(id)).get(item.tvgId) ?? [];
-    const at = list.findIndex((p) => p.stop > now);
-    if (at < 0) return { now: null, next: null };
-    return list[at].start <= now ? { now: list[at], next: list[at + 1] ?? null } : { now: null, next: list[at] };
+    return pickNowNext((await guideFor(id)).get(item.tvgId) ?? [], now);
 }
 
 /** Every channel's programmes by guide id, sorted, for the grid guide to read without waiting row by row. */

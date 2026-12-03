@@ -1,9 +1,23 @@
 // What plays, and the remote's moves while it does: channel up and down, typing a number, flipping back to the last
-// channel, pausing and seeking a movie, next episode, skip intro and VOD speed. Every open goes through OneConnection,
-// so there is never a second stream (scope.md), and a failed open leaves nothing open and says so on screen with Try again.
-import { OneConnection, core, episodeShowName, m3uShowKey, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
+// channel, pausing and seeking a movie, next episode, skip intro and VOD speed. Live: pause freezes the picture;
+// Premium + a provider DVR window (AVPlay GET_LIVE_DURATION) allows rewind and Go live on the same connection.
+// Every open goes through OneConnection, so there is never a second stream (scope.md), and a failed open leaves
+// nothing open and says so on screen with Try again.
+import {
+    OneConnection,
+    StalkerLinks,
+    core,
+    episodeShowName,
+    m3uShowKey,
+    resolvePlayUrl,
+    type Item,
+    type Programme,
+    type StreamPlayer,
+} from "@tuned/shared";
+import { isLink as isStalkerLink, requestHeaders } from "@tuned/shared/stalker";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
+import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import {
     PlaybackTrackMemory,
@@ -20,12 +34,19 @@ import { beginReplay, tickReplay, type ReplayCaptionsState } from "@tuned/shared
 import { step as stepOffset } from "@tuned/shared/subtitleOffset";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
+import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { accountHistoryEntry, accountProfile, current, currentProfile, redactor, settings } from "../app.ts";
+import { account, accountHistoryEntry, accountProfile, current, currentProfile, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
 import type { PlayerTrack } from "./avplay.ts";
+import { backupSearching, bindReconnect, handleLiveDrop, pictureShown, releaseReconnect, resetReconnect } from "./reconnect.ts";
+
+const stalker = new StalkerLinks(tvFetch, () => {
+    const login = current()?.login;
+    return login?.kind === "stalker" ? { portal: login.portal, mac: login.mac } : null;
+});
 
 export interface TvPlayer extends StreamPlayer {
     pause(): void;
@@ -37,6 +58,8 @@ export interface TvPlayer extends StreamPlayer {
     selectTrack(type: string, index: number): void;
     /** Moves cues earlier (negative ms) or back to 0; false when the player can't. */
     shiftSubtitles?(ms: number): boolean;
+    /** Provider live DVR window when the stream keeps past segments; null for raw live TS. */
+    liveWindow?(): LiveWindow | null;
     /** VOD only; false when the platform refused the rate (AVPlay integer limits). */
     setPlaybackRate?(rate: number): boolean;
 }
@@ -58,6 +81,8 @@ export interface Playback {
     readonly text: number;
     /** Subtitle timing for this stream only (player.md); positive shows captions later. */
     readonly offsetMs: number;
+    /** Reconnecting or trying a backup copy: shown with the spinner until a picture arrives. */
+    readonly note: string | null;
     /** VOD playback rate (1 = Normal); ignored for live. */
     readonly speed: number;
 }
@@ -73,11 +98,24 @@ const IDLE: Playback = {
     audio: -1,
     text: -1,
     offsetMs: 0,
+    note: null,
     speed: 1,
 };
 export const playback = store<Playback>(IDLE);
 /** The caption on screen now, painted by the player in Tuned's style; "" for none. */
 export const cue = store("");
+
+bindReconnect({
+    play: (item, list) => play(item, list),
+    get: () => playback.get(),
+    set: (patch) => {
+        if (typeof patch === "function") {
+            playback.set((p) => ({ ...p, ...patch(p) }));
+        } else {
+            playback.set((p) => ({ ...p, ...patch }));
+        }
+    },
+});
 
 let player: TvPlayer | null = null;
 let guard: OneConnection | null = null;
@@ -131,12 +169,13 @@ export const playerEvents = {
     onBuffering: (buffering: boolean) => playback.set((p) => ({ ...p, buffering })),
     onEnded: () => {
         const p = playback.get();
-        if (!p.item || p.state !== "playing") return;
-        // A live channel never really ends: the provider dropped it, so it reconnects (still one connection).
+        if (!p.item || (p.state !== "playing" && p.state !== "opening")) return;
+        // A live channel never really ends: the provider dropped it, so reconnect then backup copies.
         if (p.item.kind === "live") {
             if (liveEnded?.()) return;
-            log("Player", "The live stream ended; reconnecting");
-            void play(p.item, p.list);
+            void handleLiveDrop(p.item, p.list).then((handled) => {
+                if (!handled) playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
+            });
             return;
         }
         const length = player?.duration() ?? 0;
@@ -151,7 +190,16 @@ export const playerEvents = {
     },
     onError: (message: string) => {
         log("Player", `Stream error: ${message}`);
-        playback.set((p) => (p.state === "idle" ? p : { ...p, state: "failed", buffering: false }));
+        const p = playback.get();
+        if (!p.item || p.state === "idle") return;
+        if (p.item.kind === "live") {
+            if (liveEnded?.() && !backupSearching()) return;
+            void handleLiveDrop(p.item, p.list).then((handled) => {
+                if (!handled) playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
+            });
+            return;
+        }
+        playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
     },
     onSubtitle: (text: string, durationMs: number) => paintCue(text, durationMs),
 };
@@ -264,19 +312,30 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     const mine = ++ticket;
     endReplay();
     clearCue();
+    const note = before.note && before.item?.id === item.id ? before.note : null;
+    resetReconnect(item, before.item?.id ?? null);
     showKey = showKeyOf(item);
     lesson = new Lesson();
     skippingIntro = false;
     learnedIntro = await loadLearned(showKey);
     if (mine !== ticket) return;
-    playback.set({ ...IDLE, item, list, state: "opening", previous });
+    playback.set({ ...IDLE, item, list, state: "opening", previous, note });
+    rememberLastChannel(item);
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
     try {
-        const headers = Object.fromEntries(core.headers(item.url).map(([k, v]) => [k, v]));
-        await guard.play(core.address(item.url), { headers, startAt });
+        let resolved = item.url;
+        if (isStalkerLink(item.url)) resolved = await stalker.resolve(item.url);
+        else resolved = await resolvePlayUrl(tvFetch, login ?? null, item.url);
+        const url = core.address(resolved);
+        const headers =
+            isStalkerLink(item.url) && login?.kind === "stalker"
+                ? requestHeaders(login.portal, login.mac)
+                : Object.fromEntries(core.headers(resolved).map(([k, v]) => [k, v]));
+        await guard.play(url, { headers, startAt });
         if (mine !== ticket) return;
-        playback.set((p) => ({ ...p, state: "playing" }));
+        playback.set((p) => ({ ...p, state: "playing", note: null }));
+        pictureShown(item);
         tell("start", item, startAt);
         void chooseStartTracks(item, mine);
         // Live channels go into Recent locally, as Android's rememberChannel does (no cloud sync on each zap).
@@ -286,7 +345,11 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     } catch (error) {
         if (mine !== ticket) return;
         log("Player", `Couldn't open ${item.kind}: ${redact(String((error as Error)?.message ?? error))}`);
-        playback.set((p) => ({ ...p, state: "failed" }));
+        if (item.kind === "live") {
+            const handled = await handleLiveDrop(item, list);
+            if (handled) return;
+        }
+        playback.set((p) => ({ ...p, state: "failed", note: null }));
     }
 }
 
@@ -339,6 +402,7 @@ async function finish(sync = true): Promise<void> {
     clearTimeout(dialTimer);
     endReplay();
     clearCue();
+    releaseReconnect();
     ticket++;
     const previous = playback.get().previous;
     playback.set({ ...IDLE, previous });
@@ -386,9 +450,21 @@ export function togglePause(): void {
     playback.set((x) => ({ ...x, paused: !x.paused }));
 }
 
+/** Premium and a provider DVR window: the same connection can scrub; otherwise live seek is a no-op. */
+function liveDvr(): LiveWindow | null {
+    if (!player || !account.get().premium) return null;
+    return player.liveWindow?.() ?? null;
+}
+
 export function seekBy(ms: number): void {
     const p = playback.get();
-    if (!player || p.state !== "playing" || !p.item || p.item.kind === "live") return;
+    if (!player || p.state !== "playing" || !p.item) return;
+    if (p.item.kind === "live") {
+        const window = liveDvr();
+        if (!window) return;
+        player.seek(clampLiveSeek(player.position() + ms, window));
+        return;
+    }
     const length = player.duration();
     const from = player.position();
     if (ms < 0) startReplay(p.item, from, length);
@@ -452,7 +528,39 @@ export function bumpSpeed(): void {
     playback.set((x) => ({ ...x, speed: next }));
 }
 
-export const position = (): { at: number; length: number } => ({ at: player?.position() ?? 0, length: player?.duration() ?? 0 });
+/** Jump to the live edge of a provider DVR window (Android's Go live), still on the same connection. */
+export function goLive(): boolean {
+    const p = playback.get();
+    if (!player || p.state !== "playing" || p.item?.kind !== "live") return false;
+    const window = liveDvr();
+    if (!window) return false;
+    player.seek(goLivePosition(window));
+    if (p.paused) {
+        player.resume();
+        playback.set((x) => ({ ...x, paused: false }));
+    }
+    return true;
+}
+
+/** Playing live from behind the provider's live edge (after a pause or rewind into the DVR window). */
+export function liveBehind(): boolean {
+    const p = playback.get();
+    if (!player || p.item?.kind !== "live" || p.state !== "playing") return false;
+    const window = liveDvr();
+    if (!window) return false;
+    return isBehindLive(player.position(), window);
+}
+
+export const position = (): { at: number; length: number } => {
+    const p = playback.get();
+    if (p.item?.kind === "live") {
+        const window = liveDvr();
+        if (window) {
+            return { at: Math.max(0, (player?.position() ?? 0) - window.startMs), length: Math.max(0, window.endMs - window.startMs) };
+        }
+    }
+    return { at: player?.position() ?? 0, length: player?.duration() ?? 0 };
+};
 export const tracks = (): PlayerTrack[] => player?.tracks() ?? [];
 
 const offered = (type: "AUDIO" | "TEXT"): OfferedTrack[] =>

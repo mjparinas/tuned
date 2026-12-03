@@ -283,11 +283,17 @@ function Scene({ name }: { name: string }) {
                 lineup,
                 channelId: "c101",
                 guide: {
-                    c101: [{ title: "Evening Headlines", start: at(18, 0), end: at(19, 0) }],
-                    c102: [{ title: "The Week Ahead", start: at(18, 30), end: at(19, 30) }],
+                    c101: [
+                        { title: "Evening Headlines", start: at(18, 0), end: at(19, 0) },
+                        { title: "Weather Watch", start: at(19, 0), end: at(19, 30) },
+                    ],
+                    c102: [
+                        { title: "The Week Ahead", start: at(18, 30), end: at(19, 30) },
+                        { title: "City Desk", start: at(19, 30), end: at(20, 0) },
+                    ],
                 },
             });
-            return <LiveScreen model={m} state={m.state} focusChannel="c101" />;
+            return <LiveScreen model={m} state={m.state} focusChannel="c101" fixedNow={at(18, 40)} />;
         }
         case "live-guide":
         case "reminder": {

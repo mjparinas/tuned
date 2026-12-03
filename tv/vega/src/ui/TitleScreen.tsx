@@ -3,7 +3,7 @@
 // TMDB's details (summary, genres, running time, rating, backdrop and cast) fill in once read, and the playlist's own
 // show meanwhile or when TMDB can't be reached. The remote starts on the likely choice: Resume or Play, or the first
 // episode of the first season.
-import type { Details } from "@tuned/shared/tmdb";
+import { episodeArt, type Details, type Person } from "@tuned/shared/tmdb";
 import * as React from "react";
 import { FlatList, Image, ScrollView, Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
@@ -14,7 +14,7 @@ import { Brand, Button, Focusable, Screen, Spinner } from "./parts";
 import { t } from "./strings";
 import { colours, useDp } from "./theme";
 
-const EPISODE_ROW = 60;
+const EPISODE_ROW = 88;
 
 function Meta({ title, details, category }: { title: Title; details?: Details | null; category?: string }) {
     const dp = useDp();
@@ -49,39 +49,51 @@ function DetailsStatus({ state, title }: { state: State; title: Title }) {
     return load.failed ? <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.detailsFailed}</Text> : null;
 }
 
-function Cast({ details }: { details?: Details | null }) {
+function Cast({ details, onOpen }: { details?: Details | null; onOpen: (person: Person) => void }) {
     const dp = useDp();
     const cast = (details?.cast ?? []).slice(0, 8);
     if (!cast.length) return null;
     return (
         <View style={{ gap: dp(8) }} accessibilityLabel={`${t.cast}: ${cast.map((c) => c.name).join(", ")}`}>
             <Text style={{ color: colours.muted, fontSize: dp(13), fontWeight: "600" }}>{t.cast}</Text>
-            <View style={{ flexDirection: "row", gap: dp(14) }}>
+            <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: dp(14) }}>
                 {cast.map((c) => (
-                    <View key={c.id} style={{ width: dp(64), alignItems: "center", gap: dp(4) }}>
-                        <View
-                            style={{
-                                width: dp(48),
-                                height: dp(48),
-                                borderRadius: dp(24),
-                                backgroundColor: colours.card2,
-                                overflow: "hidden",
-                                alignItems: "center",
-                                justifyContent: "center",
-                            }}
-                        >
-                            {c.photo ? (
-                                <Image source={{ uri: c.photo }} style={{ width: dp(48), height: dp(48) }} />
-                            ) : (
-                                <Text style={{ color: colours.muted, fontSize: dp(15), fontWeight: "600" }}>{c.name.slice(0, 1)}</Text>
-                            )}
-                        </View>
-                        <Text numberOfLines={2} style={{ color: colours.text, fontSize: dp(11), textAlign: "center" }}>
-                            {c.name}
-                        </Text>
-                    </View>
+                    <Focusable
+                        key={c.id}
+                        onPress={() => onOpen(c)}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.personOpen(c.name)}
+                        style={{ width: dp(72), alignItems: "center", paddingVertical: dp(4), borderRadius: dp(10) }}
+                    >
+                        {() => (
+                            <View style={{ width: dp(64), alignItems: "center", gap: dp(4) }}>
+                                <View
+                                    style={{
+                                        width: dp(48),
+                                        height: dp(48),
+                                        borderRadius: dp(24),
+                                        backgroundColor: colours.card2,
+                                        overflow: "hidden",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                    }}
+                                >
+                                    {c.photo ? (
+                                        <Image source={{ uri: c.photo }} style={{ width: dp(48), height: dp(48) }} />
+                                    ) : (
+                                        <Text style={{ color: colours.muted, fontSize: dp(15), fontWeight: "600" }}>
+                                            {c.name.slice(0, 1)}
+                                        </Text>
+                                    )}
+                                </View>
+                                <Text numberOfLines={2} style={{ color: colours.text, fontSize: dp(11), textAlign: "center" }}>
+                                    {c.name}
+                                </Text>
+                            </View>
+                        )}
+                    </Focusable>
                 ))}
-            </View>
+            </ScrollView>
         </View>
     );
 }
@@ -96,6 +108,7 @@ function FavouriteButton({ model, state, title }: { model: AppModel; state: Stat
 function MoviePage({ model, state, title, category }: { model: AppModel; state: State; title: Title; category?: string }) {
     const dp = useDp();
     const at = state.positions[title.id] ?? 0;
+    const watched = state.watchedIds.has(title.id);
     const details = state.details[title.id];
     const item = {
         id: title.id,
@@ -124,9 +137,13 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
                 {model.canUseLists() ? (
                     <Button label={`+  ${t.addToList}`} onPress={() => model.openAddToList(title.id, title.name)} />
                 ) : null}
+                <Button
+                    label={watched ? t.markUnwatched : t.markWatched}
+                    onPress={() => void model.setWatched(title.id, title.id, !watched)}
+                />
             </View>
             <View style={{ marginTop: dp(10) }}>
-                <Cast details={details} />
+                <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
             </View>
         </View>
     );
@@ -135,40 +152,78 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
 function EpisodeRow({
     episode,
     name: ownName,
+    still,
     at,
+    watched,
+    isNew,
     onPress,
     start,
     showFocused,
 }: {
     episode: Episode;
     name: string | null;
+    still: string | null;
     at: number;
+    watched?: boolean;
+    isNew?: boolean;
     onPress: () => void;
     start?: boolean;
     showFocused?: boolean;
 }) {
     const dp = useDp();
     const name = ownName ?? t.episodeNumber(episode.episode);
+    const bits = [t.seasonEpisode(episode.season, episode.episode), name, watched ? t.watched : null, isNew ? t.episodeNew : null].filter(
+        Boolean,
+    );
     return (
         <Focusable
             start={start}
             showFocused={showFocused}
             onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={`${t.seasonEpisode(episode.season, episode.episode)}, ${name}`}
+            accessibilityLabel={bits.join(", ")}
             style={{
                 height: dp(EPISODE_ROW - 6),
                 marginBottom: dp(6),
-                paddingHorizontal: dp(14),
+                paddingHorizontal: dp(10),
                 flexDirection: "row",
                 alignItems: "center",
-                gap: dp(14),
+                gap: dp(12),
                 backgroundColor: colours.card,
             }}
         >
             {() => (
                 <>
-                    <Text style={{ width: dp(64), color: colours.muted, fontSize: dp(13), fontVariant: ["tabular-nums"] }}>
+                    <View
+                        style={{
+                            width: dp(112),
+                            aspectRatio: 16 / 9,
+                            borderRadius: dp(6),
+                            backgroundColor: colours.card2,
+                            overflow: "hidden",
+                            alignItems: "center",
+                            justifyContent: "center",
+                        }}
+                    >
+                        {still ? (
+                            <Image source={{ uri: still }} style={{ width: "100%", height: "100%" }} />
+                        ) : (
+                            <Text style={{ color: colours.muted, fontSize: dp(16) }}>▶</Text>
+                        )}
+                    </View>
+                    <Text
+                        accessibilityLabel={watched ? t.watched : undefined}
+                        style={{
+                            width: dp(22),
+                            color: watched ? colours.text : colours.muted,
+                            fontSize: dp(14),
+                            fontWeight: "700",
+                            textAlign: "center",
+                        }}
+                    >
+                        {watched ? "✓" : ""}
+                    </Text>
+                    <Text style={{ width: dp(56), color: colours.muted, fontSize: dp(13), fontVariant: ["tabular-nums"] }}>
                         {t.episodeShort(episode.season, episode.episode)}
                     </Text>
                     <View style={{ flex: 1 }}>
@@ -181,6 +236,22 @@ function EpisodeRow({
                             </Text>
                         ) : null}
                     </View>
+                    {isNew ? (
+                        <Text
+                            style={{
+                                color: colours.onPrimarySoft,
+                                backgroundColor: colours.primarySoft,
+                                overflow: "hidden",
+                                borderRadius: dp(10),
+                                paddingHorizontal: dp(8),
+                                paddingVertical: dp(2),
+                                fontSize: dp(11),
+                                fontWeight: "600",
+                            }}
+                        >
+                            {t.episodeNew}
+                        </Text>
+                    ) : null}
                     {at > 0 ? <Text style={{ color: colours.teal, fontSize: dp(12) }}>{t.resume(clockTime(at))}</Text> : null}
                 </>
             )}
@@ -209,6 +280,11 @@ function ShowPage({
     const shown = season ?? seasons[0] ?? 1;
     const inSeason = React.useMemo(() => (episodes ?? []).filter((e) => e.season === shown), [episodes, shown]);
     const details = state.details[title.id];
+    // Only the season on screen is asked of TMDB; answers are cached on the stick.
+    React.useEffect(() => {
+        if (title.kind === "show" && details) void model.loadSeason(title, shown);
+    }, [model, title, details, shown]);
+    const seasonInfo = details ? state.seasons[`${details.tmdbId}:${shown}`] : undefined;
     const playable = (e: Episode): Playable => {
         const name = model.episodeName(title, e);
         return {
@@ -300,7 +376,10 @@ function ShowPage({
                         <EpisodeRow
                             episode={item}
                             name={model.episodeName(title, item)}
+                            still={episodeArt(seasonInfo, item.episode, item.logo)}
                             at={state.positions[item.id] ?? 0}
+                            watched={state.watchedIds.has(item.id)}
+                            isNew={state.freshEpisodes.has(item.id)}
                             start={index === 0}
                             showFocused={item.id === focusEpisode}
                             onPress={() => play(item)}
@@ -310,6 +389,8 @@ function ShowPage({
             </View>
         );
     }
+
+    const allWatched = !!inSeason.length && inSeason.every((e) => state.watchedIds.has(e.id));
 
     return (
         <View style={{ gap: dp(10), flex: 1 }}>
@@ -324,7 +405,16 @@ function ShowPage({
             <View style={{ flexDirection: "row", gap: dp(12), alignItems: "center", flexWrap: "wrap" }}>
                 <FavouriteButton model={model} state={state} title={title} />
                 {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
+                {episodes?.length ? (
+                    <Button
+                        label={allWatched ? t.markSeasonUnwatched : t.markSeasonWatched}
+                        onPress={() => void model.setSeasonWatched(title, shown, !allWatched)}
+                    />
+                ) : null}
                 <DetailsStatus state={state} title={title} />
+            </View>
+            <View style={{ marginTop: dp(4) }}>
+                <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
             </View>
             <View style={{ flex: 1, marginTop: dp(4) }}>{list}</View>
         </View>
@@ -343,7 +433,7 @@ export function TitleScreen({ model, state, focusEpisode }: { model: AppModel; s
         <Screen backdrop={details?.backdrop}>
             <Brand />
             <View style={{ flex: 1, flexDirection: "row", gap: dp(28), marginTop: dp(18) }}>
-                <Poster title={shown} width={dp(200)} height={dp(300)} />
+                <Poster title={shown} width={dp(200)} height={dp(300)} watched={title.kind === "movie" && state.watchedIds.has(title.id)} />
                 {title.kind === "movie" ? (
                     <MoviePage model={model} state={state} title={title} category={category} />
                 ) : (
