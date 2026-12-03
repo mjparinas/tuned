@@ -36,6 +36,8 @@ const SCENES = [
     "movie-trailer",
     "movies-sorted",
     "movies-continue",
+    "movies-continue-edit",
+    "movies-continue-clear",
     "settings-playlists",
     "live-guide",
     "reminder",

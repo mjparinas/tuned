@@ -109,6 +109,12 @@ export const pl: Strings = {
     },
     tmdbNotice: "Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB.",
     continueWatching: "Oglądaj dalej",
+    continueEdit: "Edytuj",
+    continueRemoveNamed: (title: string) => `Usuń ${title} z Oglądaj dalej`,
+    continueClearAll: "Wyczyść wszystko",
+    continueClearTitle: "Wyczyścić Oglądaj dalej?",
+    continueClearBody: "Tuned zapomni, gdzie skończyłeś w każdym z nich. To, co obejrzałeś do końca, zostaje oznaczone jako obejrzane.",
+    continueClear: "Wyczyść",
     sortButton: (order: string) => `Sortuj: ${order}`,
     sortNames: {
         provider: "Kolejność playlisty",

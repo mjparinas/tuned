@@ -173,6 +173,12 @@ export const pt: Strings = {
     serviceDenied: (n) => `O ${n} não permitiu o login.`,
     serviceOffline: (n) => `Não foi possível acessar o ${n}. Verifique a conexão de internet da TV.`,
     continueWatching: "Continuar assistindo",
+    continueEdit: "Editar",
+    continueRemoveNamed: (title: string) => `Remover ${title} de Continuar assistindo`,
+    continueClearAll: "Limpar tudo",
+    continueClearTitle: "Limpar Continuar assistindo?",
+    continueClearBody: "O Tuned esquece onde você parou em cada um. O que você terminou continua marcado como assistido.",
+    continueClear: "Limpar",
     sortButton: (order) => `Ordenar: ${order}`,
     sortNames: {
         provider: "Ordem da playlist",

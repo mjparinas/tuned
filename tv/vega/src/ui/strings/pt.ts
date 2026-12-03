@@ -108,6 +108,12 @@ export const pt: Strings = {
     },
     tmdbNotice: "Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.",
     continueWatching: "Continuar assistindo",
+    continueEdit: "Editar",
+    continueRemoveNamed: (title: string) => `Remover ${title} de Continuar assistindo`,
+    continueClearAll: "Limpar tudo",
+    continueClearTitle: "Limpar Continuar assistindo?",
+    continueClearBody: "O Tuned esquece onde você parou em cada um. O que você terminou continua marcado como assistido.",
+    continueClear: "Limpar",
     sortButton: (order: string) => `Ordenar: ${order}`,
     sortNames: {
         provider: "Ordem da playlist",

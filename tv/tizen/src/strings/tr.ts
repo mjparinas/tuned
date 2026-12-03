@@ -169,6 +169,12 @@ export const tr: Strings = {
     serviceDenied: (n) => `${n} oturum açmaya izin vermedi.`,
     serviceOffline: (n) => `${n} ile bağlantı kurulamadı. Televizyonun internet bağlantısını kontrol edin.`,
     continueWatching: "İzlemeye devam et",
+    continueEdit: "Düzenle",
+    continueRemoveNamed: (title: string) => `${title} öğesini İzlemeye devam et listesinden kaldır`,
+    continueClearAll: "Tümünü temizle",
+    continueClearTitle: "İzlemeye devam et temizlensin mi?",
+    continueClearBody: "Tuned bunların her birinde nerede kaldığını unutur. Bitirdiklerin izlendi olarak işaretli kalır.",
+    continueClear: "Temizle",
     sortButton: (order) => `Sırala: ${order}`,
     sortNames: {
         provider: "Oynatma listesi sırası",

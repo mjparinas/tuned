@@ -173,6 +173,12 @@ export const ru: Strings = {
     serviceDenied: (n) => `${n} не разрешил вход.`,
     serviceOffline: (n) => `Не удалось связаться с ${n}. Проверьте подключение телевизора к интернету.`,
     continueWatching: "Продолжить просмотр",
+    continueEdit: "Изменить",
+    continueRemoveNamed: (title: string) => `Убрать «${title}» из «Продолжить просмотр»`,
+    continueClearAll: "Очистить всё",
+    continueClearTitle: "Очистить «Продолжить просмотр»?",
+    continueClearBody: "Tuned забудет, где вы остановились в каждом из них. Досмотренное останется отмеченным как просмотренное.",
+    continueClear: "Очистить",
     sortButton: (order) => `Сортировка: ${order}`,
     sortNames: {
         provider: "Порядок плейлиста",

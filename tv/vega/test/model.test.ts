@@ -179,7 +179,7 @@ describe("Movies and Shows on Vega", () => {
         expect(again.visibleTitles("shows").map((t) => t.name)).toEqual(["Harbour Street"]);
     });
 
-    it("opens a show with its episodes' real names and plays one, one connection, picking up where it was left", async () => {
+    it("releases playback in the background and resumes the episode where it was left", async () => {
         const open: (string | number | undefined)[][] = [];
         let at = 0;
         const player = {
@@ -197,7 +197,8 @@ describe("Movies and Shows on Vega", () => {
 
         await model.playVod({ id: episode.id, title: show.name, url: episode.url });
         at = 600;
-        await model.stopPlaying();
+        await model.leavePlaybackInBackground();
+        expect(model.stream.open).toBe(0);
         expect(model.state.route).toBe("title");
         expect(model.state.positions[episode.id]).toBe(600);
         await model.playVod({ id: episode.id, title: show.name, url: episode.url }, model.state.positions[episode.id]);
@@ -1409,6 +1410,10 @@ describe("Continue Watching and resume sync on Vega", () => {
         await until(() => version === 2);
         expect(savedBackup).toContain(`"itemId":${boatsId}`);
         expect(savedBackup).toContain(`"positionMs":1234000`);
+        expect(await model.clearWatching("movies", "m7")).toBeNull();
+        expect(model.state.positions["m7"]).toBeUndefined();
+        expect(model.continueTitles("movies")).toEqual([]);
+        expect(savedBackup).toContain(`"itemId":${boatsId},"positionMs":0,"durationMs":0`);
     });
 });
 

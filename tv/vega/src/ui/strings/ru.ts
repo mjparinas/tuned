@@ -109,6 +109,12 @@ export const ru: Strings = {
     },
     tmdbNotice: "Этот продукт использует API TMDB, но не одобрен и не сертифицирован TMDB.",
     continueWatching: "Продолжить просмотр",
+    continueEdit: "Изменить",
+    continueRemoveNamed: (title: string) => `Убрать «${title}» из «Продолжить просмотр»`,
+    continueClearAll: "Очистить всё",
+    continueClearTitle: "Очистить «Продолжить просмотр»?",
+    continueClearBody: "Tuned забудет, где вы остановились в каждом из них. Досмотренное останется отмеченным как просмотренное.",
+    continueClear: "Очистить",
     sortButton: (order: string) => `Сортировка: ${order}`,
     sortNames: {
         provider: "Порядок плейлиста",

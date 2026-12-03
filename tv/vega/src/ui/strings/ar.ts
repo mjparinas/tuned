@@ -107,6 +107,12 @@ export const ar: Strings = {
     },
     tmdbNotice: "يستخدم هذا المنتج واجهة TMDB البرمجية، لكنه غير معتمد أو موثق من TMDB.",
     continueWatching: "متابعة المشاهدة",
+    continueEdit: "تعديل",
+    continueRemoveNamed: (title: string) => `إزالة ${title} من متابعة المشاهدة`,
+    continueClearAll: "مسح الكل",
+    continueClearTitle: "مسح متابعة المشاهدة؟",
+    continueClearBody: "سينسى Tuned أين توقفت في كل منها. ما أنهيته يبقى معلّمًا كمُشاهَد.",
+    continueClear: "مسح",
     sortButton: (order: string) => `ترتيب: ${order}`,
     sortNames: {
         provider: "ترتيب القائمة",

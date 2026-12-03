@@ -173,6 +173,12 @@ export const fr: Strings = {
     serviceDenied: (n) => `${n} n'a pas autorisé la connexion.`,
     serviceOffline: (n) => `Impossible de joindre ${n}. Vérifiez la connexion Internet du téléviseur.`,
     continueWatching: "Reprendre la lecture",
+    continueEdit: "Modifier",
+    continueRemoveNamed: (title: string) => `Retirer ${title} de Reprendre la lecture`,
+    continueClearAll: "Tout effacer",
+    continueClearTitle: "Vider Reprendre la lecture ?",
+    continueClearBody: "Tuned oublie où vous vous êtes arrêté pour chacun. Ce que vous avez terminé reste marqué comme vu.",
+    continueClear: "Vider",
     sortButton: (order) => `Trier : ${order}`,
     sortNames: {
         provider: "Ordre de la liste",

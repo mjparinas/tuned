@@ -178,6 +178,12 @@ export const pl: Strings = {
     serviceDenied: (n) => `${n} nie zezwolił na logowanie.`,
     serviceOffline: (n) => `Nie udało się połączyć z ${n}. Sprawdź połączenie telewizora z internetem.`,
     continueWatching: "Oglądaj dalej",
+    continueEdit: "Edytuj",
+    continueRemoveNamed: (title: string) => `Usuń ${title} z Oglądaj dalej`,
+    continueClearAll: "Wyczyść wszystko",
+    continueClearTitle: "Wyczyścić Oglądaj dalej?",
+    continueClearBody: "Tuned zapomni, gdzie skończyłeś w każdym z nich. To, co obejrzałeś do końca, zostaje oznaczone jako obejrzane.",
+    continueClear: "Wyczyść",
     sortButton: (order) => `Sortuj: ${order}`,
     sortNames: {
         provider: "Kolejność playlisty",

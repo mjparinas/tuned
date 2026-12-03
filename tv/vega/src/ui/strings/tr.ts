@@ -106,6 +106,12 @@ export const tr: Strings = {
     },
     tmdbNotice: "Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır.",
     continueWatching: "İzlemeye devam et",
+    continueEdit: "Düzenle",
+    continueRemoveNamed: (title: string) => `${title} öğesini İzlemeye devam et listesinden kaldır`,
+    continueClearAll: "Tümünü temizle",
+    continueClearTitle: "İzlemeye devam et temizlensin mi?",
+    continueClearBody: "Tuned bunların her birinde nerede kaldığını unutur. Bitirdiklerin izlendi olarak işaretli kalır.",
+    continueClear: "Temizle",
     sortButton: (order: string) => `Sırala: ${order}`,
     sortNames: {
         provider: "Oynatma listesi sırası",

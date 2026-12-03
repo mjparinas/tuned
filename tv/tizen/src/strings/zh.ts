@@ -170,6 +170,12 @@ export const zh: Strings = {
     serviceDenied: (n) => `${n} 未允许登录。`,
     serviceOffline: (n) => `无法连接 ${n}。请检查电视的网络连接。`,
     continueWatching: "继续观看",
+    continueEdit: "编辑",
+    continueRemoveNamed: (title: string) => `从继续观看中移除 ${title}`,
+    continueClearAll: "全部清除",
+    continueClearTitle: "清空继续观看？",
+    continueClearBody: "Tuned 会忘记你在这些内容中看到的位置。已看完的内容仍标记为已观看。",
+    continueClear: "清空",
     sortButton: (order) => `排序：${order}`,
     sortNames: {
         provider: "播放列表顺序",

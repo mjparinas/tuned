@@ -1,6 +1,6 @@
 // The app shell: one model, the screen for its route, and Back going up one level (Back on Live TV leaves the app,
 // as Amazon expects). Nothing here waits on the network: boot reads what the stick saved and draws it.
-import { useKeplerBackHandler } from "@amazon-devices/react-native-kepler";
+import { useKeplerAppStateManager, useKeplerBackHandler } from "@amazon-devices/react-native-kepler";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { AppModel, type Services, type State } from "./app/model";
@@ -78,6 +78,13 @@ export function ReminderBanner({ model, state }: { model: AppModel; state: State
 
 export function Shell({ model, player }: { model: AppModel; player: VegaPlayer }) {
     const state = useModelState(model);
+    const lifecycle = useKeplerAppStateManager();
+    React.useEffect(() => {
+        const subscription = lifecycle.addEventListener("change", (phase) => {
+            if (phase === "background") launchSafely("background.player", () => model.leavePlaybackInBackground());
+        });
+        return () => subscription.remove();
+    }, [lifecycle, model]);
     return (
         <View style={{ flex: 1 }}>
             <Screens model={model} player={player} state={state} />

@@ -208,3 +208,43 @@ test("WatchProgress.merge takes newer remote positions and drops items finished 
         ["m3", "m1"],
     );
 });
+
+test("clearing Continue watching survives restart and ignores an older backup", async () => {
+    const store = new MemoryStore();
+    const progress = new WatchProgress(store, "progress.test", () => 1000);
+    await progress.save("e1", "show", 120, 3600, big);
+    await progress.save("e2", "show", 240, 3600, other);
+    await progress.remove(["e1"], 2000);
+
+    const reopened = new WatchProgress(store, "progress.test");
+    await reopened.load();
+    assert.equal(await reopened.merge([{ id: "e1", titleId: "show", at: 100, length: 3600, watchedAt: 1500 }]), false);
+    assert.equal(reopened.position("e1"), 0);
+    assert.equal(reopened.position("e2"), 240);
+    assert.equal(reopened.continueWatching()[0]?.id, "e2");
+    await reopened.merge([{ id: "e1", titleId: "show", at: 720, length: 3600, watchedAt: 3000 }]);
+    assert.equal(reopened.position("e1"), 720);
+});
+
+test("an account clear preserves newer playback and finished entries", () => {
+    const root = parseKeepingIds(copy) as Record<string, unknown>;
+    for (const [itemId, watchedAt, positionMs] of [
+        [big, 1000, 60000],
+        [other, 3000, 60000],
+        ["42", 1000, 180000],
+    ] as const) {
+        assert.equal(
+            applyListChange(root, { op: "history", profileId: "1", itemId, positionMs, durationMs: 180000, watchedAt }, 3000, () => "1"),
+            null,
+        );
+    }
+    assert.equal(
+        applyListChange(root, { op: "history_clear", profileId: "1", itemIds: [big, other, "42"], watchedAt: 2000 }, 3000, () => "1"),
+        null,
+    );
+    assert.deepEqual(historyFromBackup(stringifyKeepingIds(root))["1"], [
+        { itemId: other, positionMs: 60000, durationMs: 180000, watchedAt: 3000 },
+        { itemId: big, positionMs: 0, durationMs: 0, watchedAt: 2000 },
+        { itemId: "42", positionMs: 180000, durationMs: 180000, watchedAt: 1000 },
+    ]);
+});

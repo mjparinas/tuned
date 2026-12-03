@@ -4,6 +4,7 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { View } from "react-native";
 import { AppModel, CONTINUE, DEFAULT_PREFS, NO_TRACKER, type State } from "../src/app/model";
+import { ContinueScreen } from "../src/ui/ContinueScreen";
 import type { Http } from "../src/core/http";
 import type { Channel, Library, Lineup, Title } from "../src/core/models";
 import { memoryStore } from "../src/core/storage";
@@ -555,11 +556,25 @@ function Scene({ name }: { name: string }) {
             const m = model({ route: "movies", lineup, library, prefs: { ...DEFAULT_PREFS, sortMovies: "rating" } });
             return <BrowseScreen model={m} state={m.state} kind="movies" />;
         }
-        case "movies-continue": {
+        case "movies-continue":
+        case "movies-continue-edit":
+        case "movies-continue-clear": {
             const watching = library.movies
                 .slice(2, 5)
                 .map((x, i) => ({ id: x.id, titleId: x.id, at: 1200, length: 6000, watchedAt: 10 - i }));
             const m = model({ route: "movies", lineup, library, watching, movieCategory: CONTINUE });
+            if (name !== "movies-continue") {
+                return (
+                    <ContinueScreen
+                        model={m}
+                        kind="movies"
+                        watching={watching}
+                        titles={m.continueTitles("movies")}
+                        onClose={() => undefined}
+                        confirming={name === "movies-continue-clear"}
+                    />
+                );
+            }
             return <BrowseScreen model={m} state={m.state} kind="movies" />;
         }
         case "movies-loading": {

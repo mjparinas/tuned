@@ -169,6 +169,12 @@ export const it: Strings = {
     serviceDenied: (n) => `${n} non ha consentito l'accesso.`,
     serviceOffline: (n) => `Impossibile raggiungere ${n}. Controlla la connessione a internet del televisore.`,
     continueWatching: "Continua a guardare",
+    continueEdit: "Modifica",
+    continueRemoveNamed: (title: string) => `Rimuovi ${title} da Continua a guardare`,
+    continueClearAll: "Cancella tutto",
+    continueClearTitle: "Svuotare Continua a guardare?",
+    continueClearBody: "Tuned dimentica dove ti eri fermato in ciascuno. Ciò che hai finito resta segnato come visto.",
+    continueClear: "Svuota",
     sortButton: (order) => `Ordina: ${order}`,
     sortNames: {
         provider: "Ordine della playlist",

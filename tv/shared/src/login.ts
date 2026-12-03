@@ -71,8 +71,8 @@ export function samePlaylist(a: PlaylistLogin, b: PlaylistLogin): boolean {
 
 /**
  * The playlists in what a phone sealed for the TV: the phone page's `{ version, playlists }` or the app's whole sync
- * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Files and MAC portals can't
- * be sent, so they're left out.
+ * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Keep only the sources these
+ * TV clients understand, including when another device sent a mixture.
  */
 export function fromHandoff(json: string): PlaylistLogin[] {
     let root: unknown;
@@ -87,9 +87,11 @@ export function fromHandoff(json: string): PlaylistLogin[] {
     for (const item of list) {
         const p = item as Record<string, unknown>;
         const str = (key: string) => (typeof p?.[key] === "string" ? (p[key] as string) : "");
-        const login = str("server")
-            ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
-            : m3uLogin(str("playlistUrl"), str("guideUrl"), str("name"));
+        const playlistUrl = str("playlistUrl").trim();
+        if (/^file:/i.test(playlistUrl) || /^(stalker|plex|jellyfin|emby):$/i.test(playlistUrl)) continue;
+        const login = playlistUrl
+            ? m3uLogin(playlistUrl, str("guideUrl"), str("name"))
+            : xtreamLogin(str("server"), str("username"), str("password"), str("name"));
         if (login && !out.some((o) => samePlaylist(o, login))) out.push(login);
     }
     return out;

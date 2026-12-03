@@ -170,6 +170,12 @@ export const hi: Strings = {
     serviceDenied: (n) => `${n} ने साइन-इन की अनुमति नहीं दी।`,
     serviceOffline: (n) => `${n} तक नहीं पहुँच सके। टीवी का इंटरनेट कनेक्शन जाँचें।`,
     continueWatching: "देखना जारी रखें",
+    continueEdit: "संपादित करें",
+    continueRemoveNamed: (title: string) => `${title} को देखना जारी रखें से हटाएँ`,
+    continueClearAll: "सब साफ़ करें",
+    continueClearTitle: "देखना जारी रखें साफ़ करें?",
+    continueClearBody: "Tuned भूल जाएगा कि आप इनमें से हर एक में कहाँ रुके थे। जो आपने पूरा देखा, वह देखा हुआ ही रहेगा।",
+    continueClear: "साफ़ करें",
     sortButton: (order) => `क्रम: ${order}`,
     sortNames: {
         provider: "प्लेलिस्ट का क्रम",

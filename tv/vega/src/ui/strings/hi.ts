@@ -106,6 +106,12 @@ export const hi: Strings = {
     },
     tmdbNotice: "यह उत्पाद TMDB API का उपयोग करता है, लेकिन TMDB द्वारा समर्थित या प्रमाणित नहीं है।",
     continueWatching: "देखना जारी रखें",
+    continueEdit: "संपादित करें",
+    continueRemoveNamed: (title: string) => `${title} को देखना जारी रखें से हटाएँ`,
+    continueClearAll: "सब साफ़ करें",
+    continueClearTitle: "देखना जारी रखें साफ़ करें?",
+    continueClearBody: "Tuned भूल जाएगा कि आप इनमें से हर एक में कहाँ रुके थे। जो आपने पूरा देखा, वह देखा हुआ ही रहेगा।",
+    continueClear: "साफ़ करें",
     sortButton: (order: string) => `क्रम: ${order}`,
     sortNames: {
         provider: "प्लेलिस्ट का क्रम",

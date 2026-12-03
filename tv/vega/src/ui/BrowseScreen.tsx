@@ -6,6 +6,7 @@ import * as React from "react";
 import { FlatList, Image, Text, View } from "react-native";
 import { CONTINUE, FAVOURITES, LIST, type AppModel, type State } from "../app/model";
 import type { Category, Title } from "../core/models";
+import { ContinueScreen } from "./ContinueScreen";
 import { CategoryRow } from "./LiveScreen";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, Screen, Spinner } from "./parts";
@@ -120,6 +121,7 @@ export function BrowseScreen({
     focusTitle?: string;
 }) {
     const dp = useDp();
+    const [editing, setEditing] = React.useState(false);
     const library = state.library;
     const load = state.libraryLoad;
     const all = React.useMemo(() => model.shownTitles(kind), [model, library, kind, state.prefs]);
@@ -239,7 +241,11 @@ export function BrowseScreen({
                             {heading}
                         </Text>
                         <Text style={{ color: colours.muted, fontSize: dp(13), flex: 1 }}>{count}</Text>
-                        {category === CONTINUE ? null : (
+                        {category === CONTINUE ? (
+                            watching.length ? (
+                                <Button label={t.continueEdit} onPress={() => setEditing(true)} />
+                            ) : null
+                        ) : (
                             <Button label={t.sortButton(t.sortNames[order])} onPress={() => void model.nextSort(kind)} />
                         )}
                     </View>
@@ -277,6 +283,8 @@ export function BrowseScreen({
         );
     }
 
+    if (editing)
+        return <ContinueScreen model={model} kind={kind} watching={state.watching} titles={watching} onClose={() => setEditing(false)} />;
     return (
         <Screen>
             <TopBar model={model} state={state} tab={kind} status={status} />

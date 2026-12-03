@@ -8,6 +8,7 @@ import { playback } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { dismissDue, dueReminder, watchDue } from "../tune.ts";
+import { ContinueScreen } from "./continue.tsx";
 import { FilmPage, ShowPage } from "./details.tsx";
 import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
@@ -27,6 +28,8 @@ function screenFor(route: Route) {
             return <FilmPage item={route.item} />;
         case "show":
             return <ShowPage item={route.item} />;
+        case "continue":
+            return <ContinueScreen titles={route.titles} />;
         case "signin":
             return <SignIn purpose={route.purpose} />;
         case "manual":
@@ -95,16 +98,16 @@ export function App() {
                 </div>
             ))}
             {playing ? <Player /> : null}
-            <DueReminder />
+            {!playing ? <DueReminder /> : null}
             <Notice />
         </>
     );
 }
 
-/** A live-event reminder that has come due, while the app is open. */
+/** A programme or event reminder that has come due, while the app is open. */
 function DueReminder() {
     const due = useStore(dueReminder);
-    if (!due) return null;
+    if (!due || due.stop <= Date.now()) return null;
     return (
         <div class="dialog-backdrop">
             <Screen class="dialog" layer>

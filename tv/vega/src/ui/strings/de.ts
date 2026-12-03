@@ -109,6 +109,12 @@ export const de: Strings = {
     },
     tmdbNotice: "Dieses Produkt nutzt die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert.",
     continueWatching: "Weiterschauen",
+    continueEdit: "Bearbeiten",
+    continueRemoveNamed: (title: string) => `${title} aus Weiterschauen entfernen`,
+    continueClearAll: "Alle löschen",
+    continueClearTitle: "Weiterschauen leeren?",
+    continueClearBody: "Tuned vergisst, wo du bei diesen Titeln aufgehört hast. Was du zu Ende geschaut hast, bleibt als gesehen markiert.",
+    continueClear: "Leeren",
     sortButton: (order: string) => `Sortieren: ${order}`,
     sortNames: {
         provider: "Playlist-Reihenfolge",

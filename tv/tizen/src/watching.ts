@@ -5,7 +5,10 @@ import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress
 import { accountHistory, accountProfile, currentId, kindItems, libraryVersion, profileId, profiles } from "./app.ts";
 import { showTitleId } from "./browse.ts";
 import { kv } from "./db.ts";
+import { log } from "./log.ts";
+import { changeAccount } from "./my-lists.ts";
 import { store } from "./state.ts";
+import { t } from "./strings.ts";
 
 /** The newest unfinished movie or show, for the Continue watching row. */
 export const watchingList = store<Watched[]>([]);
@@ -55,35 +58,78 @@ export async function reloadWatching(): Promise<void> {
 /** Merges the signed-in profile's history from the account into the local list. */
 export async function syncFromAccount(): Promise<void> {
     if (!ready || !box) return;
+    const active = box;
     const profile = accountProfile();
     if (!profile) return;
     const entries = accountHistory.get()[profile.id] ?? [];
     if (!entries.length) return;
     const movies = await kindItems("movie");
     const series = await kindItems("series");
-    const byAndroid = new Map<string, Item>();
-    for (const item of [...movies, ...series]) if (item.androidId) byAndroid.set(item.androidId, item);
+    const known = new Map<string, { id: string; titleId: string }>();
+    const wanted = new Set(entries.map((entry) => entry.itemId));
+    for (const item of [...movies, ...series]) {
+        if (wanted.has(item.androidId))
+            known.set(item.androidId, {
+                id: item.id,
+                titleId: item.kind === "series" ? showTitleId(item, series, (name) => core.showKey(name)) : item.id,
+            });
+    }
+    for (const w of active.all) if (w.androidId) known.set(w.androidId, w);
     const mapped: Watched[] = [];
     for (const entry of entries) {
-        const item = byAndroid.get(entry.itemId);
-        if (!item) continue;
+        const prior = known.get(entry.itemId);
+        if (!prior) continue;
         mapped.push({
-            id: item.id,
-            titleId: item.kind === "series" ? showTitleId(item, series, (name) => core.showKey(name)) : item.id,
+            id: prior.id,
+            titleId: prior.titleId,
             at: Math.round(entry.positionMs / 1000),
             length: Math.round(entry.durationMs / 1000),
             watchedAt: entry.watchedAt,
+            androidId: entry.itemId,
         });
     }
-    if (mapped.length) await box.merge(mapped);
+    if (mapped.length && active === box) await active.merge(mapped);
 }
 
 /** Keeps where a movie or episode is. Near the end it leaves Continue watching. */
 export async function remember(item: Item, atMs: number, lengthMs: number): Promise<void> {
-    if (!box || item.kind === "live" || item.id.startsWith("r")) return;
+    const active = box;
+    if (!active || item.kind === "live" || item.id.startsWith("r")) return;
     const series = item.kind === "series" ? await kindItems("series") : [];
     const titleId = item.kind === "series" ? showTitleId(item, series, (name) => core.showKey(name)) : item.id;
-    await box.save(item.id, titleId, atMs / 1000, lengthMs / 1000);
+    await active.save(item.id, titleId, atMs / 1000, lengthMs / 1000, item.androidId || undefined);
+}
+
+export function progressEntry(id: string): Watched | undefined {
+    return box?.entry(id);
+}
+
+/** The individual unfinished entry, or all unfinished entries for the selected Movies or Shows titles. */
+export async function clearWatching(titles: readonly Item[], single?: string): Promise<string | null> {
+    const active = box;
+    if (!active) return null;
+    const profile = accountProfile();
+    const titleIds = new Map(titles.map((item) => [item.id, item]));
+    const entries = active.all.filter((w) => titleIds.has(w.titleId) && (!single || w.id === single));
+    const watchedAt = Date.now();
+    try {
+        const itemIds = entries.flatMap((w) => {
+            const id = w.androidId || (w.id === w.titleId ? titleIds.get(w.id)?.androidId : undefined);
+            return id ? [id] : [];
+        });
+        if (profile && itemIds.length) {
+            const failed = await changeAccount({ op: "history_clear", profileId: profile.id, itemIds, watchedAt });
+            if (failed) return t.listProblem[failed];
+        }
+        await active.remove(
+            entries.map((w) => w.id),
+            watchedAt,
+        );
+        return null;
+    } catch (error) {
+        log("Continue watching", String(error));
+        return t.tryAgain;
+    }
 }
 
 currentId.subscribe(() => void reloadWatching());

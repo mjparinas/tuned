@@ -171,6 +171,12 @@ export const en = {
     serviceDenied: (n: string) => `${n} didn't allow the sign-in.`,
     serviceOffline: (n: string) => `Couldn't reach ${n}. Check the TV's internet connection.`,
     continueWatching: "Continue watching",
+    continueEdit: "Edit",
+    continueRemoveNamed: (title: string) => `Remove ${title} from Continue watching`,
+    continueClearAll: "Clear all",
+    continueClearTitle: "Clear Continue watching?",
+    continueClearBody: "Tuned forgets where you stopped in each of these. Anything you finished stays marked as watched.",
+    continueClear: "Clear",
     sortButton: (order: string) => `Sort: ${order}`,
     sortNames: {
         provider: "Playlist order",

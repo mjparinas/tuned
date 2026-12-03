@@ -169,6 +169,12 @@ export const de: Strings = {
     serviceDenied: (n) => `${n} hat die Anmeldung nicht erlaubt.`,
     serviceOffline: (n) => `${n} war nicht erreichbar. Prüfe die Internetverbindung des Fernsehers.`,
     continueWatching: "Weiterschauen",
+    continueEdit: "Bearbeiten",
+    continueRemoveNamed: (title: string) => `${title} aus Weiterschauen entfernen`,
+    continueClearAll: "Alle löschen",
+    continueClearTitle: "Weiterschauen leeren?",
+    continueClearBody: "Tuned vergisst, wo du bei diesen Titeln aufgehört hast. Was du zu Ende geschaut hast, bleibt als gesehen markiert.",
+    continueClear: "Leeren",
     sortButton: (order) => `Sortieren: ${order}`,
     sortNames: {
         provider: "Reihenfolge der Playlist",

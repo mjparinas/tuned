@@ -6,6 +6,8 @@
 // Android TV, the TV never renames a channel, changes a logo or renames a list; that stays on the phone or website.
 // Android's ids are 64-bit and are kept whole all the way through, never turned into a JavaScript number.
 // `@tuned/shared/lists`.
+import { DONE } from "./progress.ts";
+
 /**
  * What these rules need of an item: catalog's `Item` fits, and so does Vega's own, without pulling in tv/core.
  * `androidId` is Android's id for the stream (`StableId`), as decimal text.
@@ -217,7 +219,8 @@ export type ListChange =
           readonly positionMs: number;
           readonly durationMs: number;
           readonly watchedAt: number;
-      };
+      }
+    | { readonly op: "history_clear"; readonly profileId: string; readonly itemIds: readonly string[]; readonly watchedAt: number };
 
 /** Why a change didn't stick, for the screen to say. */
 export type ListProblem = "offline" | "gone" | "too many lists" | "bad name" | "busy";
@@ -279,6 +282,31 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
                     durationMs: Math.max(0, Math.round(change.durationMs)),
                     watchedAt: Math.round(change.watchedAt),
                 },
+            ];
+            return null;
+        }
+        case "history_clear": {
+            const wanted = new Set(change.itemIds);
+            const history = keyed(profile, "history");
+            const kept = history.filter((h) => {
+                const length = num(h.durationMs);
+                return (
+                    !wanted.has(idText(h.itemId) ?? "") ||
+                    num(h.watchedAt) > change.watchedAt ||
+                    (length > 0 && num(h.positionMs) >= length * DONE)
+                );
+            });
+            const preserved = new Set(kept.map((h) => idText(h.itemId)));
+            profile.history = [
+                ...kept,
+                ...[...wanted]
+                    .filter((id) => !preserved.has(id))
+                    .map((id) => ({
+                        itemId: idValue(id),
+                        positionMs: 0,
+                        durationMs: 0,
+                        watchedAt: change.watchedAt,
+                    })),
             ];
             return null;
         }

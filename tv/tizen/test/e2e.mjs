@@ -64,6 +64,8 @@ const backup = (base) =>
     `"simkl":{"access":"s-acc","refresh":"s-ref","expiresAt":${now + 90 * 86400_000},"username":"Robin"},` +
     `"channelEdits":[{"itemId":${androidId(0, `${base}/live/0.webm`, "CBC News")},"name":"CBC National","logo":null}],"profiles":[` +
     `{"id":1,"name":"Sam","colour":1,"kids":false,"pinHash":"${pinHash("1234")}","createdAt":1,"avatar":"fox",` +
+    `"history":[{"itemId":${androidId(1, `${base}/movie/1.mp4`, "Northern Lights (2019)")},"positionMs":33000,"durationMs":60000,"watchedAt":${now - 10000}},` +
+    `{"itemId":${androidId(1, `${base}/movie/2.mp4`, "Harbour Town (2023)")},"positionMs":32000,"durationMs":60000,"watchedAt":${now - 20000}}],` +
     `"lists":[{"id":31,"name":"Game night","position":1,"createdAt":1,"items":[{"itemId":${androidId(0, `${base}/live/1.webm`, "TSN 1")},"addedAt":1,"position":1}]}]},` +
     `{"id":2,"name":"Robin","colour":5,"kids":true,"createdAt":2,"avatar":"dragon","favourites":[{"itemId":${androidId(0, `${base}/live/2.webm`, "Treehouse")},"addedAt":1,"position":0}]}]}}`;
 /** The backup as saved last (the TV saves its changes on top), and its version. */
@@ -310,6 +312,14 @@ try {
         await page.locator(".prog.on").getByText("The National").waitFor({ timeout: 5000 });
         await page.waitForTimeout(300);
         await shot("8-guide-grid");
+        await key("ArrowRight");
+        await page.locator(".prog.on").getByText("Morning Live").waitFor();
+        await key("Enter");
+        await page.locator(".prog.on").getByLabel("Reminder set").waitFor();
+        await shot("8c-guide-reminder");
+        await key("Enter");
+        await page.locator(".prog.on").getByLabel("Reminder set").waitFor({ state: "detached" });
+        await key("ArrowLeft");
         await key("ArrowLeft");
         await page.locator(".prog.on").getByText("Morning Show").waitFor({ timeout: 5000 });
         await page.getByText("OK plays it from the start").waitFor();
@@ -562,6 +572,36 @@ try {
         for (let i = 0; i < 3 && (await page.evaluate(() => window.__tuned.playback().state)) !== "idle"; i++) await key("Escape");
         for (let i = 0; i < 30 && !asked.trakt.includes("POST /scrobble/stop"); i++) await page.waitForTimeout(100);
         if (!asked.trakt.includes("POST /scrobble/stop")) throw new Error(`Trakt wasn't told the movie stopped: ${asked.trakt}`);
+    });
+    await step("Remove a movie from Continue watching and confirm Clear all", async () => {
+        await key("Escape");
+        await page.getByRole("tab", { name: /Continue watching/ }).click();
+        await page.getByRole("button", { name: "Edit", exact: true }).focus();
+        await key("Enter");
+        const remove = page.getByRole("button", { name: "Remove Northern Lights (2019) from Continue watching" });
+        await remove.waitFor();
+        await shot("18-continue-edit");
+        if (!(await focused()).includes("Northern Lights")) throw new Error(`Continue watching Edit focused "${await focused()}"`);
+        await key("Enter");
+        await remove.waitFor({ state: "detached" });
+        await page.getByRole("button", { name: "Clear all", exact: true }).click();
+        const clear = page.getByRole("button", { name: "Clear", exact: true });
+        await clear.waitFor();
+        await shot("19-continue-clear");
+        await key("Escape");
+        await page.getByRole("button", { name: "Remove Harbour Town (2023) from Continue watching" }).waitFor();
+        await page.getByRole("button", { name: "Clear all", exact: true }).click();
+        await clear.click();
+        await page.getByRole("button", { name: "Sort: Playlist order", exact: true }).waitFor();
+        await page.getByRole("tab", { name: /Continue watching/ }).waitFor({ state: "detached" });
+        const history = JSON.parse(saved.replace(/(?<=[:\[,])-?\d{16,}/g, (d) => `"${d}"`)).copy.profiles[0].history;
+        const films = [
+            androidId(1, `${base}/movie/1.mp4`, "Northern Lights (2019)"),
+            androidId(1, `${base}/movie/2.mp4`, "Harbour Town (2023)"),
+        ];
+        if (!films.every((id) => history.some((h) => h.itemId === id && h.positionMs === 0))) {
+            throw new Error("The account still has a cleared resume position");
+        }
     });
     const app = await page.evaluate(() => window.__tuned.connections());
     console.log(`Stream connections at once: app ${app.highest}, server ${highest}`);

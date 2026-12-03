@@ -8,7 +8,7 @@ import { log } from "../log.ts";
 import { store } from "../state.ts";
 import { accountHistoryEntry, accountProfile, current, redactor } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
-import { remember } from "../watching.ts";
+import { progressEntry, remember } from "../watching.ts";
 
 export interface TvPlayer extends StreamPlayer {
     pause(): void;
@@ -133,7 +133,10 @@ function parseLocalPosition(raw: string | null): LocalPosition {
 
 export async function savedPosition(item: Item): Promise<number> {
     if (item.kind === "live" || isReplay(item)) return 0;
-    const local = parseLocalPosition(await kv.get(positionKey(item)).catch(() => null));
+    const progress = progressEntry(item.id);
+    const local = progress
+        ? { at: progress.at * 1000, watchedAt: progress.watchedAt }
+        : parseLocalPosition(await kv.get(positionKey(item)).catch(() => null));
     const remote = accountHistoryEntry(item.androidId);
     if (remote && remote.watchedAt > local.watchedAt) {
         const finished = remote.durationMs > 0 && remote.positionMs >= remote.durationMs * 0.95;

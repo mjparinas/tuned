@@ -1125,6 +1125,10 @@ button.row:focus {
     color: var(--ink);
 }
 
+.continue-progress {
+    flex: 0 0 120px;
+}
+
 .event-row .when {
     width: 200px;
     color: var(--muted);

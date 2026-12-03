@@ -170,6 +170,12 @@ export const ar: Strings = {
     serviceDenied: (n) => `لم يسمح ${n} بتسجيل الدخول.`,
     serviceOffline: (n) => `تعذّر الوصول إلى ${n}. تحقق من اتصال التلفزيون بالإنترنت.`,
     continueWatching: "متابعة المشاهدة",
+    continueEdit: "تعديل",
+    continueRemoveNamed: (title: string) => `إزالة ${title} من متابعة المشاهدة`,
+    continueClearAll: "مسح الكل",
+    continueClearTitle: "مسح متابعة المشاهدة؟",
+    continueClearBody: "سينسى Tuned أين توقفت في كل منها. ما أنهيته يبقى معلّمًا كمُشاهَد.",
+    continueClear: "مسح",
     sortButton: (order) => `الترتيب: ${order}`,
     sortNames: {
         provider: "ترتيب القائمة",

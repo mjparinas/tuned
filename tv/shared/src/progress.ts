@@ -14,6 +14,8 @@ export interface Watched {
     length: number;
     /** When, in ms. */
     watchedAt: number;
+    /** The account backup's item id, kept even when an episode list isn't open. */
+    androidId?: string;
 }
 
 /** How much has to be watched for it to count as done. */
@@ -51,22 +53,35 @@ export class WatchProgress {
 
     /** Where `id` was left, in seconds; 0 when it wasn't, or was watched to the end. */
     position(id: string): number {
-        return this.list.find((w) => w.id === id)?.at ?? 0;
+        return this.entry(id)?.at ?? 0;
+    }
+
+    entry(id: string): Watched | undefined {
+        return this.list.find((w) => w.id === id);
     }
 
     get all(): readonly Watched[] {
-        return this.list;
+        return this.list.filter((w) => w.at >= MIN_SECONDS);
     }
 
     /** Keeps where it is; near the end (or under 5 seconds in) it's forgotten, so it starts over next time. */
-    async save(id: string, titleId: string, at: number, length: number): Promise<void> {
+    async save(id: string, titleId: string, at: number, length: number, androidId?: string): Promise<void> {
         const rest = this.list.filter((w) => w.id !== id);
         const done = at < MIN_SECONDS || (length > 0 && at >= length * DONE);
-        this.list = done
-            ? rest
-            : [{ id, titleId, at: Math.round(at), length: Math.round(length), watchedAt: this.now() }, ...rest].slice(0, KEEP);
-        this.tell();
-        await this.store.set(this.key, JSON.stringify(this.list));
+        await this.write([
+            { id, titleId, at: done ? 0 : Math.round(at), length: Math.round(length), watchedAt: this.now(), androidId },
+            ...rest,
+        ]);
+    }
+
+    /** Forgets unfinished positions while remembering when they were removed, so an older backup can't restore them. */
+    async remove(ids: readonly string[], watchedAt: number): Promise<void> {
+        const wanted = new Set(ids);
+        await this.write(
+            this.list.map((w) =>
+                wanted.has(w.id) && w.at >= MIN_SECONDS && w.watchedAt <= watchedAt ? { ...w, at: 0, length: 0, watchedAt } : w,
+            ),
+        );
     }
 
     /**
@@ -81,26 +96,16 @@ export class WatchProgress {
             const existing = byId.get(r.id);
             if (existing && existing.watchedAt >= r.watchedAt) continue;
             const done = r.at < MIN_SECONDS || (r.length > 0 && r.at >= r.length * DONE);
-            if (done) {
-                if (existing) {
-                    byId.delete(r.id);
-                    changed = true;
-                }
-            } else {
-                byId.set(r.id, {
-                    id: r.id,
-                    titleId: r.titleId,
-                    at: Math.round(r.at),
-                    length: Math.round(r.length),
-                    watchedAt: r.watchedAt,
-                });
-                changed = true;
-            }
+            byId.set(r.id, {
+                ...r,
+                at: done ? 0 : Math.round(r.at),
+                length: Math.round(r.length),
+                androidId: r.androidId ?? existing?.androidId,
+            });
+            changed = true;
         }
         if (!changed) return false;
-        this.list = [...byId.values()].sort((a, b) => b.watchedAt - a.watchedAt).slice(0, KEEP);
-        this.tell();
-        await this.store.set(this.key, JSON.stringify(this.list));
+        await this.write([...byId.values()]);
         return true;
     }
 
@@ -123,7 +128,7 @@ export class WatchProgress {
     continueWatching(limit = 20): Watched[] {
         const seen = new Set<string>();
         const out: Watched[] = [];
-        for (const w of [...this.list].sort((a, b) => b.watchedAt - a.watchedAt)) {
+        for (const w of this.all) {
             if (seen.has(w.titleId)) continue;
             seen.add(w.titleId);
             out.push(w);
@@ -137,10 +142,16 @@ export class WatchProgress {
         return () => void this.listeners.delete(listener);
     }
 
+    private async write(list: Watched[]): Promise<void> {
+        this.list = list.sort((a, b) => b.watchedAt - a.watchedAt).slice(0, KEEP);
+        await this.store.set(this.key, JSON.stringify(this.list));
+        this.tell();
+    }
+
     private tell(): void {
         for (const l of this.listeners) {
             try {
-                l(this.list);
+                l(this.all);
             } catch {
                 // A screen's listener failing never stops the others.
             }

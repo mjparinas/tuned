@@ -170,6 +170,12 @@ export const es: Strings = {
     serviceDenied: (n) => `${n} no permitió el inicio de sesión.`,
     serviceOffline: (n) => `No se pudo conectar con ${n}. Revisa la conexión a internet del televisor.`,
     continueWatching: "Seguir viendo",
+    continueEdit: "Editar",
+    continueRemoveNamed: (title: string) => `Quitar ${title} de Seguir viendo`,
+    continueClearAll: "Borrar todo",
+    continueClearTitle: "¿Vaciar Seguir viendo?",
+    continueClearBody: "Tuned olvidará dónde te quedaste en cada uno. Lo que terminaste sigue marcado como visto.",
+    continueClear: "Vaciar",
     sortButton: (order) => `Ordenar: ${order}`,
     sortNames: {
         provider: "Orden de la lista",

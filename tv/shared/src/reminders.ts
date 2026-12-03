@@ -1,6 +1,6 @@
 // Guide reminders for the TV apps (Android's Remind me, docs/decisions/playlist.md): programmes a person asked to be
-// told about, kept per playlist in the app's own store. Neither TV can wake an app that isn't running, so they're told
-// while it's open: `due(now)` gives each one once, when it starts (or if the app opens within its first minutes), and
+// told about, kept per playlist in the app's own store. Both ports currently deliver reminders
+// while Tuned is open: `due(now)` gives each one once, when it starts (or if the app opens within its first minutes), and
 // forgets it. `@tuned/shared/reminders`.
 import type { KeyValueStore } from "./platform.ts";
 

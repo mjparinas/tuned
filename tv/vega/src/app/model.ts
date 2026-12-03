@@ -850,6 +850,33 @@ export class AppModel {
         return this.state.watching.flatMap((w) => byId.get(w.titleId) ?? []);
     }
 
+    async clearWatching(kind: "movies" | "shows", single?: string): Promise<string | null> {
+        const progress = this.progress;
+        const catalogue = this.state.library?.[kind] ?? [];
+        const titleIds = new Set(catalogue.map((title) => title.id));
+        const entries = progress.all.filter((w) => titleIds.has(w.titleId) && (!single || w.id === single));
+        const profile = this.state.account ? this.currentProfile() : null;
+        const watchedAt = Date.now();
+        try {
+            const itemIds = entries.flatMap((w) => {
+                const id = w.androidId ?? this.androidIdOf(w.id);
+                return id ? [id] : [];
+            });
+            if (profile && itemIds.length) {
+                const failed = await this.changeAccount("history", { op: "history_clear", profileId: profile.id, itemIds, watchedAt });
+                if (failed) return t.listProblem[failed];
+            }
+            await progress.remove(
+                entries.map((w) => w.id),
+                watchedAt,
+            );
+            return null;
+        } catch (error) {
+            log.warn("AppModel", "clear Continue watching", error);
+            return t.tryAgain;
+        }
+    }
+
     /**
      * Movies and shows: an Xtream server's in four steps of their own, a link's with its channels (the same file).
      * Progress while it runs, then how it ended; the saved ones stay on screen if it fails.
@@ -1102,7 +1129,13 @@ export class AppModel {
         const where = this.services.player.position?.();
         if (!vod || vod.replay || !where || where.at < 5) return null;
         // Near its end it counts as watched, leaves Continue Watching and starts over next time.
-        await this.progress.save(vod.id, vod.titleId ?? this.state.title?.id ?? vod.id, where.at, where.length);
+        await this.progress.save(
+            vod.id,
+            vod.titleId ?? this.state.title?.id ?? vod.id,
+            where.at,
+            where.length,
+            this.vodAndroidId(vod) ?? undefined,
+        );
         return where;
     }
 
@@ -1148,17 +1181,24 @@ export class AppModel {
     async stopPlaying(): Promise<void> {
         const vod = this.state.vod;
         this.scrobbleEnd();
-        const where = vod
-            ? await this.rememberPosition().catch((error) => {
+        const saved = vod
+            ? this.rememberPosition().catch((error) => {
                   log.warn("AppModel", "position", error);
                   return null;
               })
             : null;
-        if (vod && where) this.pushHistory(vod, where.at, where.length);
         const tuned = !!this.state.tune;
         this.endTune();
         await this.stream.stop();
+        const where = await saved;
+        if (vod && where) this.pushHistory(vod, where.at, where.length);
         this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : "live", vod: null });
+    }
+
+    /** The Vega lifecycle expects inactive media resources released when Home moves Tuned into the background. */
+    async leavePlaybackInBackground(): Promise<void> {
+        if (this.state.route === "trailer") this.closeTrailer();
+        if (this.state.route === "player") await this.stopPlaying();
     }
 
     /** Now and next for Xtream channels: one small request, kept for the session. */
@@ -1773,6 +1813,10 @@ export class AppModel {
         const entries = this.accountHistory[profile.id];
         if (!entries?.length) return;
         const byHex = new Map<string, { id: string; titleId: string }>();
+        for (const w of this.progress.all) {
+            const hex = w.androidId ? idToHex(w.androidId) : null;
+            if (hex) byHex.set(hex, w);
+        }
         for (const m of this.state.library?.movies ?? []) {
             if (m.url) byHex.set(androidIdHex("movie", m.url, m.name), { id: m.id, titleId: m.id });
         }
@@ -1797,6 +1841,7 @@ export class AppModel {
                 at: Math.round(entry.positionMs / 1000),
                 length: Math.round(entry.durationMs / 1000),
                 watchedAt: entry.watchedAt,
+                androidId: entry.itemId,
             });
         }
         if (mapped.length) await this.progress.merge(mapped).catch((e) => log.warn("AppModel", "merge progress", e));
