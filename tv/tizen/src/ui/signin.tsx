@@ -1,7 +1,7 @@
 // Adding a playlist, and signing in to the Tuned account, with a phone: a code and its QR code on the TV, the phone
 // sends the login (sealed so only this TV can open it) or signs the TV in (onboarding.md › TV sign-in). Typing a login
-// with the remote is the other way in, including a local M3U file from the TV's file picker. Free is one playlist; more
-// is Premium through the account (premium.md).
+// with the remote is the other way in, including a MAC portal or a local M3U file from the TV's file picker. Free is
+// one playlist; more is Premium through the account (premium.md).
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
     checkMediaLogin,
@@ -10,6 +10,7 @@ import {
     fromLink,
     m3uLogin,
     mediaLogin,
+    stalkerLogin,
     xtreamLogin,
     type MediaProduct,
     type PlaylistLogin,
@@ -128,13 +129,13 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
     );
 }
 
-type ManualKind = "xtream" | "link" | "media" | "file";
+type ManualKind = "xtream" | "link" | "stalker" | "media" | "file";
 
-/** Typing an Xtream login, a playlist link, a media server, or picking a local M3U file with the remote and the TV's keyboard. */
+/** Typing an Xtream login, a playlist link, a MAC portal, a media server, or picking a local M3U file with the remote and the TV's keyboard. */
 export function Manual() {
     const [kind, setKind] = useState<ManualKind>("xtream");
     const [product, setProduct] = useState<MediaProduct>("jellyfin");
-    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "", name: "" });
+    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "", portal: "", mac: "", name: "" });
     const [picked, setPicked] = useState<{ file: File; label: string } | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -198,9 +199,20 @@ export function Manual() {
         if (kind === "xtream") login = xtreamLogin(fields.server, fields.username, fields.password, fields.name);
         else if (kind === "link")
             login = fromLink(fields.url, fields.guide, fields.name) ?? m3uLogin(fields.url, fields.guide, fields.name);
+        else if (kind === "stalker") login = stalkerLogin(fields.portal, fields.mac, fields.guide, fields.name);
         else if (kind === "media") login = mediaLogin(product, fields.server, fields.username, fields.password, fields.guide, fields.name);
         if (!login) {
-            setProblem(kind === "xtream" ? t.fillXtream : kind === "link" ? t.fillLink : product === "plex" ? t.fillPlex : t.fillMedia);
+            setProblem(
+                kind === "xtream"
+                    ? t.fillXtream
+                    : kind === "stalker"
+                      ? t.fillStalker
+                      : kind === "link"
+                        ? t.fillLink
+                        : product === "plex"
+                          ? t.fillPlex
+                          : t.fillMedia,
+            );
             return;
         }
         setBusy(true);
@@ -225,12 +237,15 @@ export function Manual() {
         });
     };
 
+    const kindLabel = (k: typeof kind) =>
+        k === "xtream" ? t.xtream : k === "stalker" ? t.stalker : k === "media" ? t.mediaServer : k === "file" ? t.file : t.link;
+
     return (
         <Screen class="manual">
             <Brand />
             <h1>{t.typeInstead}</h1>
             <div class="groups" data-row role="tablist">
-                {(["xtream", "link", "media", "file"] as const).map((k) => (
+                {(["xtream", "link", "stalker", "media", "file"] as const).map((k) => (
                     <button
                         key={k}
                         type="button"
@@ -241,7 +256,7 @@ export function Manual() {
                         data-start={k === "xtream" ? "" : undefined}
                         onClick={() => setKind(k)}
                     >
-                        {k === "xtream" ? t.xtream : k === "link" ? t.link : k === "media" ? t.mediaServer : t.file}
+                        {kindLabel(k)}
                     </button>
                 ))}
             </div>
@@ -267,11 +282,20 @@ export function Manual() {
                     {field("server", t.server, "url")}
                     {field("username", t.username)}
                     {field("password", t.password, "password")}
+                    {field("name", t.playlistName)}
+                </>
+            ) : kind === "stalker" ? (
+                <>
+                    {field("portal", t.portal, "url")}
+                    {field("mac", t.mac)}
+                    {field("guide", t.guideUrl, "url")}
+                    {field("name", t.playlistName)}
                 </>
             ) : kind === "link" ? (
                 <>
                     {field("url", t.playlistUrl, "url")}
                     {field("guide", t.guideUrl, "url")}
+                    {field("name", t.playlistName)}
                 </>
             ) : kind === "media" ? (
                 <>

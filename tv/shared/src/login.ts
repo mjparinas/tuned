@@ -1,7 +1,9 @@
-// A playlist login on a TV: an Xtream server, an M3U link with its guide, a Plex / Jellyfin / Emby media server, or a
-// local M3U file kept on the device. Never logged, never shown whole: the password stays in the app's own storage and
-// every message about a link goes through `redact` (security.md). File playlists stay on this TV and are never sent in
-// a handoff or account backup.
+// A playlist login on a TV: an Xtream server, an M3U link with its guide, a MAC (Stalker) portal, Plex / Jellyfin /
+// Emby media servers, or a local M3U file kept on the device. Never logged, never shown whole: the password / MAC stays
+// in the app's own storage and every message about a link goes through `redact` (security.md). File playlists stay on
+// this TV and are never sent in a handoff or account backup.
+
+import { MARKER, normalizeMac, normalizePortal, redact as redactStalker } from "./stalker.ts";
 
 export type MediaProduct = "plex" | "jellyfin" | "emby";
 
@@ -20,6 +22,13 @@ export type MediaServerLogin = {
 export type PlaylistLogin =
     | { readonly kind: "xtream"; readonly server: string; readonly username: string; readonly password: string; readonly name: string }
     | { readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string }
+    | {
+          readonly kind: "stalker";
+          readonly portal: string;
+          readonly mac: string;
+          readonly guideUrl: string;
+          readonly name: string;
+      }
     | MediaServerLogin
     | { readonly kind: "file"; readonly storageId: string; readonly guideUrl: string; readonly name: string };
 
@@ -45,6 +54,20 @@ export function m3uLogin(url: string, guideUrl = "", name = ""): PlaylistLogin |
     // A local file URI belongs on this device only; handoff and paste never invent a file playlist this way.
     if (/^file:/i.test(link)) return null;
     return { kind: "m3u", url: withScheme(link), guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "", name: name.trim() };
+}
+
+/** A MAC portal login: portal address + MAC (typed any way). Null when the MAC isn't 12 hex digits. */
+export function stalkerLogin(portal: string, mac: string, guideUrl = "", name = ""): PlaylistLogin | null {
+    const address = portal.trim();
+    const normalized = normalizeMac(mac);
+    if (!address || !normalized) return null;
+    return {
+        kind: "stalker",
+        portal: normalizePortal(address),
+        mac: normalized,
+        guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "",
+        name: name.trim(),
+    };
 }
 
 /** A Plex, Jellyfin or Emby server. Plex keeps its token in [password] and leaves [username] blank. */
@@ -115,19 +138,21 @@ function decode(value: string): string {
     }
 }
 
-/** The name a playlist shows under: its own, or the server's host, or "Playlist" for a nameless file. */
+/** The name a playlist shows under: its own, or the server's / portal's host, or "Playlist" for a nameless file. */
 export function playlistName(login: PlaylistLogin): string {
     if (login.name) return login.name;
     if (login.kind === "file") return "Playlist";
-    const link = login.kind === "m3u" ? login.url : login.server;
+    const link = login.kind === "xtream" || login.kind === "media" ? login.server : login.kind === "stalker" ? login.portal : login.url;
     const host = /^[a-z][a-z0-9+.-]*:\/\/([^/?#:]+)/i.exec(link)?.[1];
     return host ?? "Playlist";
 }
 
-/** The same playlist, whatever its name: same server and user, same link, same stored file copy, or same media marker. */
+/** The same playlist, whatever its name: same server and user, same portal and MAC, same link, stored file, or media marker. */
 export function samePlaylist(a: PlaylistLogin, b: PlaylistLogin): boolean {
     if (a.kind === "xtream" && b.kind === "xtream") return a.server.toLowerCase() === b.server.toLowerCase() && a.username === b.username;
     if (a.kind === "m3u" && b.kind === "m3u") return a.url === b.url;
+    if (a.kind === "stalker" && b.kind === "stalker")
+        return a.portal.toLowerCase() === b.portal.toLowerCase() && a.mac.toUpperCase() === b.mac.toUpperCase();
     if (a.kind === "file" && b.kind === "file") return a.storageId === b.storageId;
     if (a.kind === "media" && b.kind === "media") {
         return a.product === b.product && a.server.toLowerCase() === b.server.toLowerCase() && a.username === b.username;
@@ -137,9 +162,9 @@ export function samePlaylist(a: PlaylistLogin, b: PlaylistLogin): boolean {
 
 /**
  * The playlists in what a phone sealed for the TV: the phone page's `{ version, playlists }` or the app's whole sync
- * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Files and MAC portals can't
- * be sent, so they're left out (a `file:` playlistUrl is refused too); media servers (Plex / Jellyfin / Emby) are
- * accepted once the TV supports them.
+ * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Local file playlists stay out
+ * (they belong on each device only). MAC portals and media servers come through when the phone / backup sent their
+ * markers (`stalker:`, `plex:`, `jellyfin:`, `emby:`).
  */
 export function fromHandoff(json: string): PlaylistLogin[] {
     let root: unknown;
@@ -155,16 +180,20 @@ export function fromHandoff(json: string): PlaylistLogin[] {
         const p = item as Record<string, unknown>;
         const str = (key: string) => (typeof p?.[key] === "string" ? (p[key] as string) : "");
         const playlistUrl = str("playlistUrl");
+        if (playlistUrl.startsWith("file:")) continue;
         const marker = MEDIA_MARKERS[playlistUrl];
-        // Files and MAC portals can't run on a TV web / Vega app; media servers can once the TV reaches the LAN.
-        if (playlistUrl === "stalker:" || playlistUrl.startsWith("file:")) continue;
-        const login = marker
-            ? mediaLogin(marker, str("server"), str("username"), str("password"), str("guideUrl"), str("name"))
-            : str("server") && !playlistUrl
-              ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
-              : playlistUrl
-                ? m3uLogin(playlistUrl, str("guideUrl"), str("name"))
-                : null;
+        const login =
+            playlistUrl === MARKER
+                ? stalkerLogin(str("server"), str("username") || str("mac"), str("guideUrl"), str("name"))
+                : marker
+                  ? mediaLogin(marker, str("server"), str("username"), str("password"), str("guideUrl"), str("name"))
+                  : str("server") && !playlistUrl
+                    ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
+                    : playlistUrl
+                      ? m3uLogin(playlistUrl, str("guideUrl"), str("name"))
+                      : str("server")
+                        ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
+                        : null;
         if (login && !out.some((o) => samePlaylist(o, login))) out.push(login);
     }
     return out;
@@ -178,6 +207,19 @@ export function handoffAccountLink(json: string): string | null {
     } catch {
         return null;
     }
+}
+
+/** Scrub a login from text for logs and error messages. */
+export function redactLogin(login: PlaylistLogin, text: string): string {
+    if (login.kind === "stalker") return redactStalker(text, login.portal, login.mac);
+    if (login.kind === "media") {
+        let out = text.split(login.password).join("[password]");
+        if (login.username) out = out.split(login.username).join("[user]");
+        return out;
+    }
+    if (login.kind === "m3u") return text.split(login.url).join("[playlist link]");
+    if (login.kind === "file") return text;
+    return text.split(login.password).join("[password]").split(login.username).join("[user]");
 }
 
 /** Android's playlistUrl marker for a media-server login (`plex:` / `jellyfin:` / `emby:`). */
