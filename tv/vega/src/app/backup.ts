@@ -16,6 +16,7 @@ export interface SyncPrefs {
     sortMovies: SortOrder;
     sortShows: SortOrder;
     liveGrid: boolean;
+    channelNumbers: boolean;
     tuneWaitS: number;
 }
 
@@ -25,7 +26,7 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         sortMovies: prefs.sortMovies,
         sortShows: prefs.sortShows,
         liveGrid: prefs.liveGrid,
-        channelNumbers: true,
+        channelNumbers: prefs.channelNumbers,
         tuneWaitS: prefs.tuneWaitS,
     };
 }
@@ -38,6 +39,7 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         sortMovies: joined.sortMovies,
         sortShows: joined.sortShows,
         liveGrid: joined.liveGrid,
+        channelNumbers: joined.channelNumbers,
         tuneWaitS: joined.tuneWaitS,
     };
 }
