@@ -9,11 +9,11 @@ import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { dismissDue, dueReminder, watchDue } from "../tune.ts";
 import { FilmPage, ShowPage } from "./details.tsx";
-import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
-import { FavouriteOrderScreen } from "./favourite-order.tsx";
-import { LogScreen } from "./log.tsx";
+import { LazyEventsScreen } from "./lazy-events.tsx";
+import { LazyFavouriteOrderScreen } from "./lazy-favourite-order.tsx";
+import { LazyLogScreen } from "./lazy-log.tsx";
 import { routes, type Route } from "./nav.ts";
 import { PersonPageScreen } from "./person.tsx";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -36,13 +36,13 @@ function screenFor(route: Route) {
         case "manual":
             return <Manual />;
         case "log":
-            return <LogScreen />;
+            return <LazyLogScreen />;
         case "favourite-order":
-            return <FavouriteOrderScreen />;
+            return <LazyFavouriteOrderScreen />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":
-            return <EventsScreen />;
+            return <LazyEventsScreen />;
     }
 }
 
