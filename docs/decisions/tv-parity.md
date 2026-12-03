@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (account backup, filmography and episode artwork, guide programme search, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (account backup, whole-show Favourites, filmography and episode artwork, guide programme search, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, and in-band audio / CC; Melvin, 2026-12-02).
 
 ## Account backup, settings sync and shared-catalogue fallback (2026-12-02)
 
@@ -23,6 +23,15 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 | Instant multi-playlist cache switching                                   | Separate thread                                                                                                                           | Backup restore leaves one open playlist coherent; switching caches is not this change                                    |
 
 Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, settings, catalogue fallback and Back up now.
+
+## Whole-show Favourites (Melvin, 2026-12-02)
+
+Android favourites a whole show under `StableId.show(showKey)` (FNV-1a 64 of `show|` + the show's normalized name), not under an episode's or stand-in's stream id ([lists](lists.md)). Samsung and Vega write and read that same id through the Tuned account backup (`@tuned/shared/favourites` `showFavouriteId` / `showFavouritesOnTv`), so a show starred on the phone or Android TV appears on Shows › Favourites on both TVs, and a star on the TV reaches the phone.
+
+- **Xtream and M3U both sync.** The id is only the normalized show name, so an M3U show and an Xtream show with the same name share one favourite across devices. There is no separate "M3U stays local-only" path for whole-show Favourites (an older note that M3U shows had no Android row to match applied to matching stream-level stand-in ids, not to `StableId.show`).
+- **Your own lists still exclude shows**, as on Android.
+- **Signed out / no profiles:** Favourites stay on the TV, as before.
+- **Order favourites** reorders live channels only (as on Android); whole-show and movie favourites keep their places relative to that channel order when positions sync.
 
 ## Actor filmography and episode artwork (Melvin, 2026-12-02)
 
@@ -71,7 +80,7 @@ Android's Search everything has an **In the guide** section ([playlist](playlist
 | Sync via account `position`                         | Yes (ProfileSync) | Yes (`favourite_order` in `@tuned/shared/lists`) | Yes   |
 | Drag-and-drop                                       | Phone only        | Never (remote arrows only)                       | Never |
 
-**Gap:** none material for the remote. Whole-show favourites still stay on the TV until Android's whole-show sync is fully mirrored; order for those ids stays local, as before.
+**Gap:** none material for the remote.
 
 ## Episode queue, Skip intro and playback speed
 
