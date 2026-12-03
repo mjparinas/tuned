@@ -33,7 +33,8 @@ function http(routes: Record<string, (body: any) => { status: number; body: any 
 const fetchFrom =
     (h: Http): Fetch =>
     async (url, init) => {
-        const answer = init?.method === "POST" ? await h.postJson(url, JSON.parse(init.body ?? "{}")) : await h.getJson(url);
+        const bodyText = typeof init?.body === "string" ? init.body : "{}";
+        const answer = init?.method === "POST" ? await h.postJson(url, JSON.parse(bodyText)) : await h.getJson(url);
         return {
             ok: answer.status >= 200 && answer.status < 300,
             status: answer.status,
@@ -1242,7 +1243,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
                 if (s.down) return reply(503, "{}");
                 const wanted = (init.headers as Record<string, string>)["If-Match"];
                 if (wanted !== `"${s.version}"`) return reply(409, "{}");
-                s.text = init.body ?? "";
+                s.text = typeof init.body === "string" ? init.body : "";
                 s.version += 1;
                 s.puts += 1;
                 return reply(200, "{}");
@@ -1381,7 +1382,10 @@ describe("Trakt and Simkl on Vega", () => {
                 json: async () => body,
             });
             if (u.host === "api.simkl.com") {
-                sent.push({ path: u.pathname, body: init?.body?.startsWith("{") ? JSON.parse(init.body) : init?.body });
+                sent.push({
+                    path: u.pathname,
+                    body: typeof init?.body === "string" && init.body.startsWith("{") ? JSON.parse(init.body) : init?.body,
+                });
                 if (u.pathname === "/oauth2/device")
                     return reply(200, {
                         device_code: "d",
@@ -1398,7 +1402,10 @@ describe("Trakt and Simkl on Vega", () => {
                 return reply(201, {});
             }
             if (u.host === "api.trakt.tv") {
-                sent.push({ path: `trakt${u.pathname}`, body: init?.body ? JSON.parse(init.body) : null });
+                sent.push({
+                    path: `trakt${u.pathname}`,
+                    body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
+                });
                 if (u.pathname === "/oauth/device/code")
                     return reply(200, {
                         device_code: "td",
