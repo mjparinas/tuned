@@ -115,4 +115,6 @@ export interface Playable {
     url: string;
     /** What Simkl is told is playing: the movie, or the show with the season and episode. */
     scrobble?: ScrobbleMedia;
+    /** The show's remaining episodes after this one, for Next episode / auto-play (same show only). */
+    queue?: readonly Playable[];
 }
