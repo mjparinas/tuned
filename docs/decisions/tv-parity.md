@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -14,6 +14,18 @@ Android already signs in to a MAC portal ([onboarding](onboarding.md)). Both TV 
 
 **Gaps vs Android (honest):** portal catch-up / live pause-and-rewind is not on either TV. Vega's Live-first loader keeps its own Stalker download path that calls the same shared portal client.
 
+## Instant playlist switching (Melvin, 2026-12-02)
+
+Melvin's rule: "Opening the app shows channels from the cache at once; nothing waits on the network." The same applies when switching to another saved playlist on a TV ([onboarding](onboarding.md#instant-switching-back), [speed](speed.md)).
+
+**Android** (`PlaylistSession` + `PlaylistCache`): leaving a playlist copies its Room tables aside (newest 3 copies); opening one that has a copy restores it at once and refreshes in the background.
+
+**Samsung (Tizen)**: IndexedDB already stores each playlist's items and guide under that playlist's id and generation. Switching used to clear only the in-memory maps, so the next paint could flash empty or the previous playlist until the read finished, and no refresh ran. Now `switchPlaylist` warms Live TV, Movies and Shows (and the guide) from IndexedDB for the target before bumping `libraryVersion`, then starts a background refresh with progress on Live TV and in Settings. A playlist never downloaded yet (`gen === 0`) still opens `FirstLoad`. A failed refresh leaves the on-device generation visible.
+
+**Vega OS**: the stick previously kept only the open playlist's lineup and library, so Use always re-downloaded. Now each playlist keeps its own catalogue under its id (the first playlist's id `current` keeps the unscoped keys older sticks already had). Switching loads that catalogue at once, paints Live TV, and refreshes in the background with the existing progress UI; a miss still uses the first-download screen. The newest **3** catalogues are kept (`@tuned/shared/playlist-switch`, same count as Android's `PlaylistCache.KEEP`) because a Fire TV stick's storage is small; switching back to a pruned playlist downloads again. Removing a playlist drops its catalogue; signing out clears all.
+
+Shared plan only: `playlistOpenPlan` / `copiesToKeep` in `@tuned/shared/playlist-switch`. Each app owns its storage.
+
 ## Account backup, settings sync and shared-catalogue fallback (2026-12-02)
 
 Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / `CopyMerge` / `SettingFields`), uploads the live channel catalogue (`SharedChannels`), and fills Live TV from that copy when a first provider download fails (`AccountChannels`).
@@ -22,7 +34,6 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 
 - **Full backup round-trip** for TV-supported data: pull and join the account backup, push local changes with If-Match retries. Playlists the port can open from the account (Xtream, M3U links, MAC portals and media servers) are merged; local **file** playlists stay off the backup and are **kept in place** on the remote when a phone sent them — they remain device-only, as on Android.
 - **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen and Vega Settings › Channel numbers; on by default), `tune_timeout_ms`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
-
 - **Shared-catalogue fallback**: when the first playlist download fails (or the cold-start refresh has never succeeded), Live TV is filled from `GET /api/account/channels` when a copy exists, with feedback and a later provider retry. No second stream is opened.
 - **Back up now** in Settings, with a spinner and how it ended (as Android's "Backing up…").
 
@@ -33,9 +44,8 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 | Upload `SharedChannels` / `SharedCatalog` after every successful refresh | Read (fallback) is in; gzipped **upload** of the channel list is available on the account client but not yet wired after every TV refresh | Needs a reliable gzip encoder on each OS in the refresh path; reading the phone's copy is enough for cold-start fallback |
 | Every `SettingFields` key                                                | Only TV-meaningful keys above                                                                                                             | Phone/PiP/captions/theme and device-only fields stay on their devices                                                    |
 | Prefer account copy **before** the first provider URL on restore         | Prefer on **failure** of the first download (and still run a later refresh)                                                               | Same outcome when the provider is down; avoids blocking first paint when a local cache already exists                    |
-| Instant multi-playlist cache switching                                   | Separate thread                                                                                                                           | Backup restore leaves one open playlist coherent; switching caches is not this change                                    |
 
-Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, settings, catalogue fallback and Back up now.
+Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, settings, catalogue fallback and Back up now. Instant multi-playlist switching is covered above.
 
 ## Media servers (Plex, Jellyfin, Emby) — Melvin 2026-12-02
 
@@ -264,7 +274,7 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording; mini guide and start on the last channel
 - [people](people.md) › Actor filmography and episode artwork
-- [onboarding](onboarding.md) › Playlist file
+- [onboarding](onboarding.md) › Playlist file; Instant switching back
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels
