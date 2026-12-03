@@ -38,6 +38,7 @@
     "./reminders": "./src/reminders.ts",
     "./recording": "./src/recording.ts",
     "./events": "./src/events.ts",
+    "./failover": "./src/failover.ts",
     "./last-channel": "./src/last-channel.ts",
     "./xmltv": "./src/xmltv.ts",
     "./stableid": "./src/stableid.ts",

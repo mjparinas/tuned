@@ -466,6 +466,18 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             void model.setPrefs({ tuneWaitS: TUNE_WAITS[(at + 1) % TUNE_WAITS.length] });
                         }}
                     />
+                    <Toggle
+                        label={t.autoReconnect}
+                        hint={t.autoReconnectHint}
+                        on={state.prefs.autoReconnect}
+                        onChange={(autoReconnect) => void model.setPrefs({ autoReconnect })}
+                    />
+                    <Toggle
+                        label={t.backupCopies}
+                        hint={t.backupCopiesHint}
+                        on={state.prefs.backupCopies}
+                        onChange={(backupCopies) => void model.setPrefs({ backupCopies })}
+                    />
                 </Section>
                 <Section title={t.playbackTitle}>
                     <Toggle

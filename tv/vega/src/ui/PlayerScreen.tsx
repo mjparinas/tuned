@@ -129,7 +129,7 @@ export const PlayerScreen = React.forwardRef<
             setTextAt(selectedTextIndex(next.text));
         };
         player.onEnded = () => {
-            void model.vodEnded();
+            void model.streamEnded();
         };
         player.onTracks();
         return () => {
@@ -272,14 +272,23 @@ export const PlayerScreen = React.forwardRef<
                         line={
                             tune && !tune.found && !tune.failed
                                 ? t.tuning(tune.at + 1, tune.ids.length)
-                                : playback === "starting"
-                                  ? t.starting
-                                  : t.buffering
+                                : state.playerNote
+                                  ? state.playerNote
+                                  : playback === "starting"
+                                    ? t.starting
+                                    : t.buffering
                         }
                     />
                 </View>
             ) : null}
-            {tune?.failed || (playback === "failed" && !tune) ? (
+            {state.playerNote && playback !== "starting" && playback !== "buffering" && !(tune && !tune.found && !tune.failed) ? (
+                <View
+                    style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" }}
+                >
+                    <Spinner line={state.playerNote} />
+                </View>
+            ) : null}
+            {tune?.failed || (playback === "failed" && !tune && !state.playerNote) ? (
                 <View
                     style={{
                         position: "absolute",

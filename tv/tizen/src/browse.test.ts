@@ -34,6 +34,8 @@ test("browse settings fall back to the defaults", () => {
         sortMovies: "provider",
         sortShows: "provider",
         tuneWaitS: 8,
+        autoReconnect: true,
+        backupCopies: true,
         captionLanguage: "",
         autoSubtitles: true,
         skipIntroMs: 85_000,
@@ -41,6 +43,7 @@ test("browse settings fall back to the defaults", () => {
     });
     assert.equal(browsePrefs({ tuneWaitS: 3, sortMovies: "nope" as never }).tuneWaitS, 8);
     assert.equal(browsePrefs({ hideAdult: false, hide247: true, sortShows: "title", tuneWaitS: 12 }).sortShows, "title");
+    assert.equal(browsePrefs({ autoReconnect: false, backupCopies: false }).autoReconnect, false);
     assert.equal(browsePrefs({ autoSubtitles: false, captionLanguage: "fr" }).autoSubtitles, false);
     assert.equal(browsePrefs({ captionLanguage: "fr" }).captionLanguage, "fr");
     assert.equal(browsePrefs({ skipIntroMs: 30_000, autoPlayNext: false }).skipIntroMs, 30_000);

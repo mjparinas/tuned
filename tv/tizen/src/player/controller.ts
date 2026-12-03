@@ -14,6 +14,7 @@ import { accountHistoryEntry, accountProfile, current, rememberLastChannel, reda
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
+import { backupSearching, bindReconnect, handleLiveDrop, pictureShown, releaseReconnect, resetReconnect } from "./reconnect.ts";
 
 const stalker = new StalkerLinks(tvFetch, () => {
     const login = current()?.login;
@@ -43,6 +44,8 @@ export interface Playback {
     readonly dial: string;
     /** The channel before this one, for the remote's flip-back key. */
     readonly previous: Item | null;
+    /** Reconnecting or trying a backup copy: shown with the spinner until a picture arrives. */
+    readonly note: string | null;
     /** VOD playback rate (1 = Normal); ignored for live. */
     readonly speed: number;
 }
@@ -55,9 +58,22 @@ const IDLE: Playback = {
     paused: false,
     dial: "",
     previous: null,
+    note: null,
     speed: 1,
 };
 export const playback = store<Playback>(IDLE);
+
+bindReconnect({
+    play: (item, list) => play(item, list),
+    get: () => playback.get(),
+    set: (patch) => {
+        if (typeof patch === "function") {
+            playback.set((p) => ({ ...p, ...patch(p) }));
+        } else {
+            playback.set((p) => ({ ...p, ...patch }));
+        }
+    },
+});
 
 let player: TvPlayer | null = null;
 let guard: OneConnection | null = null;
@@ -111,12 +127,13 @@ export const playerEvents = {
     onBuffering: (buffering: boolean) => playback.set((p) => ({ ...p, buffering })),
     onEnded: () => {
         const p = playback.get();
-        if (!p.item || p.state !== "playing") return;
-        // A live channel never really ends: the provider dropped it, so it reconnects (still one connection).
+        if (!p.item || (p.state !== "playing" && p.state !== "opening")) return;
+        // A live channel never really ends: the provider dropped it, so reconnect then backup copies.
         if (p.item.kind === "live") {
             if (liveEnded?.()) return;
-            log("Player", "The live stream ended; reconnecting");
-            void play(p.item, p.list);
+            void handleLiveDrop(p.item, p.list).then((handled) => {
+                if (!handled) playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
+            });
             return;
         }
         const length = player?.duration() ?? 0;
@@ -131,7 +148,16 @@ export const playerEvents = {
     },
     onError: (message: string) => {
         log("Player", `Stream error: ${message}`);
-        playback.set((p) => (p.state === "idle" ? p : { ...p, state: "failed", buffering: false }));
+        const p = playback.get();
+        if (!p.item || p.state === "idle") return;
+        if (p.item.kind === "live") {
+            if (liveEnded?.() && !backupSearching()) return;
+            void handleLiveDrop(p.item, p.list).then((handled) => {
+                if (!handled) playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
+            });
+            return;
+        }
+        playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
     },
     onSubtitle: () => undefined,
 };
@@ -242,12 +268,14 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     // What played before stops where it got to, before the next one opens.
     if (before.item && before.state === "playing") tell("stop", before.item);
     const mine = ++ticket;
+    const note = before.note && before.item?.id === item.id ? before.note : null;
+    resetReconnect(item, before.item?.id ?? null);
     showKey = showKeyOf(item);
     lesson = new Lesson();
     skippingIntro = false;
     learnedIntro = await loadLearned(showKey);
     if (mine !== ticket) return;
-    playback.set({ item, list, state: "opening", buffering: false, paused: false, dial: "", previous, speed: 1 });
+    playback.set({ item, list, state: "opening", buffering: false, paused: false, dial: "", previous, note, speed: 1 });
     rememberLastChannel(item);
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
@@ -262,7 +290,8 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
                 : Object.fromEntries(core.headers(resolved).map(([k, v]) => [k, v]));
         await guard.play(url, { headers, startAt });
         if (mine !== ticket) return;
-        playback.set((p) => ({ ...p, state: "playing" }));
+        playback.set((p) => ({ ...p, state: "playing", note: null }));
+        pictureShown(item);
         tell("start", item, startAt);
         // Live channels go into Recent locally, as Android's rememberChannel does (no cloud sync on each zap).
         if (item.kind === "live") void rememberRecentChannel(item);
@@ -271,7 +300,11 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     } catch (error) {
         if (mine !== ticket) return;
         log("Player", `Couldn't open ${item.kind}: ${redact(String((error as Error)?.message ?? error))}`);
-        playback.set((p) => ({ ...p, state: "failed" }));
+        if (item.kind === "live") {
+            const handled = await handleLiveDrop(item, list);
+            if (handled) return;
+        }
+        playback.set((p) => ({ ...p, state: "failed", note: null }));
     }
 }
 
@@ -322,6 +355,7 @@ async function finish(sync = true): Promise<void> {
     if (sync) savePosition(true);
     clearInterval(saveTimer);
     clearTimeout(dialTimer);
+    releaseReconnect();
     ticket++;
     const previous = playback.get().previous;
     playback.set({ ...IDLE, previous });
