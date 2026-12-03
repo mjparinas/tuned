@@ -79,7 +79,9 @@ import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
-import { downloadLibrary, downloadLineup, failureText } from "../core/playlist";
+import { isMediaLink, loadMediaGuide, resolveMediaUrl } from "@tuned/shared/mediaserver";
+import { asFetch } from "../core/mediaFetch";
+import { downloadLibrary, downloadLineup, failureText, mediaEpisodes } from "../core/playlist";
 import { removePlaylistFile, storePlaylistFile } from "../core/playlist-files";
 import { eta, type StepProgress } from "../core/progress";
 import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
@@ -958,7 +960,7 @@ export class AppModel {
                 loading: { progress: null, error: null },
             });
             launchSafely("first.favourites", () => this.seedFavourites());
-            if (login.kind === "xtream") launchSafely("first.library", () => this.refreshLibrary());
+            if (login.kind === "xtream" || login.kind === "media") launchSafely("first.library", () => this.refreshLibrary());
             if (this.state.account) launchSafely("first.backup", () => this.runBackupSync());
         } catch (error) {
             log.warn("AppModel", "first download", error);
@@ -989,7 +991,7 @@ export class AppModel {
             const viaAccount =
                 filled ??
                 (await (async () => {
-                    if (login.kind === "file") return null;
+                    if (login.kind === "file" || login.kind === "media") return null;
                     const id = await shareIdForLogin(
                         nobleCrypto(this.services.random),
                         login.kind === "xtream"
@@ -1051,7 +1053,7 @@ export class AppModel {
             this.set({ refresh: { busy: false, result: { ok: false, text: failureText(error) } } });
             return;
         }
-        if (login.kind === "xtream") await this.refreshLibrary();
+        if (login.kind === "xtream" || login.kind === "media") await this.refreshLibrary();
     }
 
     /** Adult and 24/7 as Settings has them now. A kids profile still hides adult on screen without dropping those rows. */
@@ -1290,7 +1292,7 @@ export class AppModel {
     async refreshLibrary(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.libraryLoad.busy) return;
-        if (login.kind !== "xtream") return this.refreshNow();
+        if (login.kind !== "xtream" && login.kind !== "media") return this.refreshNow();
         const generation = this.generation;
         this.set({ libraryLoad: { busy: true, progress: null, result: null } });
         try {
@@ -1606,6 +1608,21 @@ export class AppModel {
             return;
         }
         const login = this.state.login;
+        if (login?.kind === "media" && title.url) {
+            this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
+            try {
+                const episodes = await mediaEpisodes(this.services.http, login, title);
+                this.set({
+                    episodes: { ...this.state.episodes, [title.id]: episodes },
+                    episodesLoad: { id: title.id, busy: false, failed: false },
+                });
+                await this.syncProgressFromAccount();
+            } catch (error) {
+                log.warn("AppModel", "episodes", error);
+                this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
+            }
+            return;
+        }
         if (!login || login.kind !== "xtream" || title.seriesId === undefined) {
             this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
             try {
@@ -1637,6 +1654,24 @@ export class AppModel {
             log.warn("AppModel", "episodes", error);
             this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
         }
+    }
+
+    private async resolveUrl(url: string): Promise<string> {
+        const login = this.state.login;
+        if (!login || login.kind !== "media" || !isMediaLink(url)) return url;
+        return resolveMediaUrl(
+            asFetch(this.services.http),
+            {
+                kind: "media",
+                product: login.product,
+                server: login.server,
+                username: login.username,
+                password: login.password,
+                guideUrl: login.guideUrl ?? "",
+                name: login.name ?? "",
+            },
+            url,
+        );
     }
 
     /** How many episodes are new on a show poster, when their ids are already known on the stick. */
@@ -1685,7 +1720,8 @@ export class AppModel {
         this.skippingIntro = false;
         this.learnedIntro = item.titleId ? await this.loadLearnedIntro(item.titleId) : null;
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
-        await this.stream.play(item.url, from > 0 ? from : undefined);
+        const url = await this.resolveUrl(item.url);
+        await this.stream.play(url, from > 0 ? from : undefined);
         if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
     }
 
@@ -1908,7 +1944,8 @@ export class AppModel {
         launchSafely("play.remember", () => this.lastChannels.save(this.state.playlistId, this.state.profileId, channel.id));
         // Live channels go into Recent locally, as Android's rememberChannel does.
         launchSafely("play.recent", () => this.recent.remember(channel.id));
-        await this.stream.play(channel.url);
+        const url = await this.resolveUrl(channel.url);
+        await this.stream.play(url);
         launchSafely("play.guide", () => this.loadGuide(channel));
     }
 
@@ -2049,6 +2086,7 @@ export class AppModel {
     async loadGridRows(channels: readonly Channel[]): Promise<void> {
         const login = this.state.login;
         if (!login) return;
+        if (login.kind === "media") return this.loadMediaServerGuide();
         if (login.kind !== "xtream") return this.loadLinkGuide();
         const wanted = channels.filter((c) => c.streamId !== undefined && !this.gridAsked.has(c.id) && !(c.id in this.state.grid));
         for (const c of wanted) this.gridAsked.add(c.id);
@@ -2077,6 +2115,57 @@ export class AppModel {
         const from = Math.min(now - 2 * 3600_000, keepFrom(now, channel.catchUp?.days ?? 0));
         const to = now + GUIDE_DAYS * 24 * 3600_000;
         return list.filter((p) => p.stop > from && p.start < to);
+    }
+
+    /** A Plex / Jellyfin / Emby Live TV guide from the server's own API, once a session. */
+    async loadMediaServerGuide(force = false): Promise<void> {
+        const login = this.state.login;
+        const lineup = this.state.lineup;
+        if (!login || login.kind !== "media" || !lineup || this.state.gridLoad.busy || (this.linkGuideRead && !force)) return;
+        this.linkGuideRead = true;
+        const generation = this.generation;
+        const guideIds = new Map<string, string>();
+        for (const c of lineup.channels) {
+            if (!c.guideId) continue;
+            // Channel ids are `c${product}-${serverId}`; programmes use the server's id.
+            const serverId = c.guideId;
+            guideIds.set(serverId, c.guideId);
+        }
+        this.set({ gridLoad: { busy: true, progress: { step: 1, steps: 1, label: t.gettingGuide }, result: null } });
+        try {
+            const programmes = await loadMediaGuide(
+                asFetch(this.services.http),
+                {
+                    kind: "media",
+                    product: login.product,
+                    server: login.server,
+                    username: login.username,
+                    password: login.password,
+                    guideUrl: login.guideUrl ?? "",
+                    name: login.name ?? "",
+                },
+                guideIds,
+                GUIDE_DAYS * 24,
+            );
+            if (generation !== this.generation) return;
+            const byGuide = new Map<string, GuideProgramme[]>();
+            for (const p of programmes) {
+                const list = byGuide.get(p.channel) ?? [];
+                list.push({ start: p.start, stop: p.stop, title: p.title, desc: p.desc });
+                byGuide.set(p.channel, list);
+            }
+            const grid = { ...this.state.grid };
+            for (const c of lineup.channels) {
+                const rows = (c.guideId && byGuide.get(c.guideId)) || [];
+                if (rows.length) grid[c.id] = this.window(rows, c);
+            }
+            this.set({ grid, gridLoad: { busy: false, progress: null, result: { ok: true, text: t.refreshed } } });
+        } catch (error) {
+            log.warn("AppModel", "media guide", error);
+            if (generation !== this.generation) return;
+            this.linkGuideRead = false;
+            this.set({ gridLoad: { busy: false, progress: null, result: { ok: false, text: t.guideFailed } } });
+        }
     }
 
     /** A link's guide (the login's, or the one its `#EXTM3U` line names), with progress, then how it ended. */
@@ -2277,6 +2366,11 @@ export class AppModel {
     async loadEventGuide(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.eventsLoad.busy) return;
+        if (login.kind === "media") {
+            await this.loadMediaServerGuide();
+            this.buildEvents();
+            return;
+        }
         if (login.kind !== "xtream") {
             await this.loadLinkGuide();
             this.buildEvents();
@@ -2386,7 +2480,9 @@ export class AppModel {
         this.tuneTimer = setTimeout(() => {
             if (mine === this.tuneTry) launchSafely("tune.wait", () => this.tuneFailed(channel.id));
         }, this.state.prefs.tuneWaitS * 1000);
-        const opened = await this.stream.play(channel.url);
+        const url = await this.resolveUrl(channel.url);
+        if (mine !== this.tuneTry) return;
+        const opened = await this.stream.play(url);
         if (mine !== this.tuneTry) return;
         if (!opened) await this.tuneFailed(channel.id);
         else launchSafely("play.guide", () => this.loadGuide(channel));
@@ -3570,8 +3666,8 @@ function recordingNotice(code: string | null): State["notice"] {
 
 function rememberSecrets(login: Login | null): void {
     if (!login) return;
-    if (login.kind === "xtream") {
-        addSecret(login.username);
+    if (login.kind === "xtream" || login.kind === "media") {
+        if (login.username) addSecret(login.username);
         addSecret(login.password);
     } else if (login.kind === "link") {
         addSecret(login.playlistUrl);

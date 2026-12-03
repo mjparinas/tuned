@@ -7,8 +7,10 @@ import {
     TunedAccount,
     core,
     episodeShowName,
+    isMediaShow,
     loadEpisodes,
     loadGuide,
+    loadMediaGuide,
     loadPlaylist,
     LoadError,
     materializeShow,
@@ -445,15 +447,24 @@ export async function backupNow(): Promise<void> {
 }
 
 async function refreshGuide(p: SavedPlaylist): Promise<void> {
-    if (!p.guideUrl) return;
     // Each channel's guide from two hours ago, or from as far back as it keeps recordings (playlist.md › Catch-up).
     const now = Date.now();
     const recent = now - 2 * 3_600_000;
     const from = new Map<string, number>();
+    const itemIds = new Map<string, string>();
     for (const i of await kindItems("live")) {
         if (!i.tvgId) continue;
         const since = Math.min(recent, i.catchUpDays > 0 ? keepFrom(now, i.catchUpDays) : recent);
         from.set(i.tvgId, Math.min(from.get(i.tvgId) ?? since, since));
+        // Media-server programmes are keyed by the server's channel id; map that onto the channel's tvg id.
+        const mediaId = i.url.match(/^(?:plex|jellyfin|emby):\/\/item\/([^?]+)/)?.[1];
+        if (mediaId) {
+            try {
+                itemIds.set(decodeURIComponent(mediaId.replace(/\+/g, " ")), i.tvgId);
+            } catch {
+                itemIds.set(mediaId, i.tvgId);
+            }
+        }
     }
     if (!from.size) return;
     const to = now + GUIDE_DAYS * 86_400_000;
@@ -463,6 +474,17 @@ async function refreshGuide(p: SavedPlaylist): Promise<void> {
         "Guide",
         async () => {
             await clearGuide(p.id);
+            if (p.login.kind === "media" && !p.guideUrl) {
+                const hours = GUIDE_DAYS * 24;
+                const programmes = (await loadMediaGuide(tvFetch, p.login, itemIds, hours)).filter((prog) => {
+                    const since = from.get(prog.channel);
+                    return since !== undefined && prog.stop > since && prog.start < to;
+                });
+                if (programmes.length) await putProgrammes(p.id, programmes);
+                log("Guide", `${programmes.length} programmes`);
+                return;
+            }
+            if (!p.guideUrl) return;
             const count = await loadGuide(
                 tvFetch,
                 p.guideUrl,
@@ -607,7 +629,10 @@ export async function episodesOf(show: Item): Promise<Item[]> {
     }
     const all = await kindItems("series");
     const key = core.showKey(show.showName ?? show.name);
-    const own = all.filter((i) => core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:") && !m3uShowKey(i.url));
+    const own = all.filter(
+        (i) =>
+            core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:") && !m3uShowKey(i.url) && !isMediaShow(i.url),
+    );
     if (own.length) return own.sort((a, b) => a.season - b.season || a.episode - b.episode);
     return safely("Episodes", () => loadEpisodes(tvFetch, p.login, show), []);
 }
