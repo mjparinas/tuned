@@ -50,7 +50,7 @@ import {
     type LiveEvent,
     type TuneCandidate,
 } from "@tuned/shared/events";
-import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
+import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, nowNext, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
 import { RecordingController } from "../recording";
@@ -65,7 +65,14 @@ import { search as searchItems, searchText } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
 import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
-import { search } from "@tuned/shared/search";
+import {
+    OpenSubtitlesClient,
+    SubtitleFailed,
+    subtitlePrefsFromBackup,
+    subtitlesFromBackup,
+    type Result,
+    type Search,
+} from "@tuned/shared/opensubtitles";
 import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
@@ -90,6 +97,7 @@ import {
     type RefreshHours,
 } from "../work/refreshPolicy";
 import { backupLogins, playlistName, sameLogin } from "./logins";
+import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
 
 export { nextRefreshHours, REFRESH_HOURS };
@@ -157,6 +165,10 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Preferred language for OpenSubtitles search (blank = English). Caption styling is another thread. */
+    captionLanguage: string;
+    /** A film or episode with no stream captions gets the best OpenSubtitles match by itself. */
+    autoSubtitles: boolean;
     /**
      * Settings › Refresh every: hours between playlist refreshes (0 = off). Matches Android's
      * playlistRefreshHours; also drives Vega Task Manager when OS 2.0 is available.
@@ -178,10 +190,33 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    captionLanguage: "",
+    autoSubtitles: true,
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
 };
+
+/** Caption languages Settings › Subtitles cycles through. */
+export const CAPTION_LANGUAGES = [
+    "",
+    "en",
+    "fr",
+    "es",
+    "de",
+    "it",
+    "pt",
+    "ar",
+    "hi",
+    "zh",
+    "ja",
+    "ko",
+    "tl",
+    "ru",
+    "tr",
+    "pl",
+    "nl",
+] as const;
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
 export const MAX_EVENT_ROWS = 300;
@@ -323,6 +358,10 @@ export interface State {
     listSave: { busy: string | null; problem: ListProblem | null };
     /** Trakt and Simkl in Settings: signed in or not, the code being shown, and how the last step ended. */
     trackers: Record<Tracker, TrackerView>;
+    /** OpenSubtitles SRT drawn over the picture for the film or episode playing. */
+    externalSubs: ExternalSubs | null;
+    /** OpenSubtitles username from the phone's backup, when signed in there. */
+    opensubtitlesUser: string | null;
 }
 
 export interface Services {
@@ -341,6 +380,8 @@ export interface Services {
     /** Simkl's and Trakt's app ids (SIMKL_CLIENT_ID, TRAKT_CLIENT_ID), built in the same way; empty hides that one. */
     simklId?: string;
     traktId?: string;
+    /** OPENSUBTITLES_API_KEY; empty hides subtitle search. */
+    opensubtitlesKey?: string;
     /** The TV's language for TMDB ("fr-CA"). */
     language?: string;
 }
@@ -434,6 +475,8 @@ export class AppModel {
         listFor: null,
         listSave: { busy: null, problem: null },
         trackers: NO_TRACKERS,
+        externalSubs: null,
+        opensubtitlesUser: null,
     };
     /** One guard for every PIN on the stick, so switching between a profile's and the parental PIN doesn't reset it. */
     readonly pins = new PinThrottle();
@@ -450,6 +493,9 @@ export class AppModel {
     favourites!: Favourites;
     recent!: RecentChannels;
     readonly tmdb: Tmdb;
+    readonly opensubtitles: OpenSubtitlesClient;
+    /** Items already auto-searched this session. */
+    private subtitleTried = new Set<string>();
     progress!: WatchProgress;
     seenEpisodes!: SeenEpisodes;
     reminders!: Reminders;
@@ -461,6 +507,8 @@ export class AppModel {
     private reminderTimer: ReturnType<typeof setTimeout> | null = null;
     /** Channels whose guide is being read, so a row scrolled past twice is asked for once. */
     private gridAsked = new Set<string>();
+    /** Channels whose short EPG was asked for the Live TV list, same spirit as [gridAsked]. */
+    private listAsked = new Set<string>();
     private linkGuideRead = false;
     /** Every playlist with its login; only the open one's channels and movies are kept. */
     private saved_playlists: SavedPlaylist[] = [];
@@ -496,6 +544,13 @@ export class AppModel {
         this.stream = new OneStream(services.player);
         const shared = sharedStore(services.store);
         this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
+        this.opensubtitles = new OpenSubtitlesClient({
+            fetch: services.fetch,
+            store: shared,
+            apiKey: services.opensubtitlesKey ?? "",
+            version: "vega",
+            log: (tag, message) => log.info(tag, message),
+        });
         this.shared = shared;
         const say = (tag: string, message: string) => log.info(tag, message);
         this.trackers = {
@@ -760,6 +815,7 @@ export class AppModel {
         this.showPlaylists(id);
         await this.loadKept();
         this.gridAsked.clear();
+        this.listAsked.clear();
         this.linkGuideRead = false;
         this.endTune();
         const [lineup, library, last] = await Promise.all([
@@ -986,6 +1042,8 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    captionLanguage: typeof saved.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_PREFS.captionLanguage,
+                    autoSubtitles: saved.autoSubtitles !== false,
                     playlistRefreshHours: isRefreshHours(saved.playlistRefreshHours)
                         ? saved.playlistRefreshHours
                         : DEFAULT_PREFS.playlistRefreshHours,
@@ -996,6 +1054,7 @@ export class AppModel {
         } catch (error) {
             log.warn("AppModel", "settings", error);
         }
+        await this.readOpensubtitlesUser();
     }
 
     /** Settings › Content and the tabs' Sort: on screen at once, then kept. */
@@ -1399,11 +1458,11 @@ export class AppModel {
         const found: Record<string, InPlaylist> = {};
         for (const credit of credits) {
             if (credit.tv) {
-                const narrowed = search(shows, credit.title, (t) => t.name, 50);
+                const narrowed = searchItems(shows, credit.title, (t) => t.name, 50);
                 const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : shows, (t) => t.name);
                 if (hit) found[creditKey(credit)] = { kind: "show", title: hit };
             } else {
-                const narrowed = search(movies, credit.title, (t) => t.name, 50);
+                const narrowed = searchItems(movies, credit.title, (t) => t.name, 50);
                 const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : movies, (t) => t.name);
                 if (hit) found[creditKey(credit)] = { kind: "movie", title: hit };
             }
@@ -1532,8 +1591,78 @@ export class AppModel {
         this.introLesson = new Lesson();
         this.skippingIntro = false;
         this.learnedIntro = item.titleId ? await this.loadLearnedIntro(item.titleId) : null;
-        this.set({ vod: item, vodSpeed: 1, route: "player" });
+        this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
         await this.stream.play(item.url, from > 0 ? from : undefined);
+        if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
+    }
+
+    /** Whether this build has OpenSubtitles; the player hides Find subtitles without it. */
+    subtitleSearchOn(): boolean {
+        return this.opensubtitles.available;
+    }
+
+    async searchSubtitles(vod: Playable): Promise<{ search: Search; results: Result[] }> {
+        const tmdbId = await this.knownTmdbId(vod);
+        const search = searchInput(vod, this.state.prefs.captionLanguage, tmdbId);
+        const results = limitResults(await this.opensubtitles.search(search));
+        return { search, results };
+    }
+
+    async applySubtitle(vod: Playable, search: Search, result: Result): Promise<void> {
+        const text = await this.opensubtitles.download(vod.id, result, search.language);
+        this.set({ externalSubs: cuesFromSrt(vod.id, search.language, text) });
+    }
+
+    private async knownTmdbId(vod: Playable): Promise<number | null> {
+        const title = this.state.title;
+        const details = title ? this.state.details[title.id] : null;
+        if (details?.tmdbId) return details.tmdbId;
+        const scrobble = vod.scrobble;
+        if (scrobble?.type === "episode") {
+            return this.tmdb.knownId("show", scrobble.show, scrobble.year ?? null).catch(() => null);
+        }
+        if (scrobble?.type === "movie") {
+            return this.tmdb.knownId("movie", scrobble.title, scrobble.year ?? null).catch(() => null);
+        }
+        return this.tmdb.knownId("movie", vod.title, null).catch(() => null);
+    }
+
+    private async prepareSubtitles(vod: Playable): Promise<void> {
+        try {
+            const saved = await this.opensubtitles.saved(vod.id);
+            if (saved) {
+                this.set({ externalSubs: cuesFromSrt(vod.id, saved.language, saved.text) });
+                return;
+            }
+            if (!this.state.prefs.autoSubtitles || this.subtitleTried.has(vod.id)) return;
+            this.subtitleTried.add(vod.id);
+            const { search, results } = await this.searchSubtitles(vod);
+            const best = results[0];
+            if (!best) return;
+            await this.applySubtitle(vod, search, best);
+        } catch (error) {
+            const problem = error instanceof SubtitleFailed ? error.problem : "offline";
+            log.warn("AppModel", `subtitle auto-find ${problem}`);
+        }
+    }
+
+    private async readOpensubtitlesUser(): Promise<void> {
+        try {
+            const account = await this.opensubtitles.account();
+            this.set({ opensubtitlesUser: account?.username ?? null });
+        } catch {
+            this.set({ opensubtitlesUser: null });
+        }
+    }
+
+    private async adoptSubtitles(text: string): Promise<void> {
+        await this.opensubtitles.adopt(subtitlesFromBackup(text));
+        const prefs = subtitlePrefsFromBackup(text);
+        const patch: Partial<Prefs> = {};
+        if (prefs.captionLanguage !== null) patch.captionLanguage = prefs.captionLanguage;
+        if (prefs.autoSubtitles !== null) patch.autoSubtitles = prefs.autoSubtitles;
+        if (Object.keys(patch).length) await this.setPrefs(patch);
+        await this.readOpensubtitlesUser();
     }
 
     private introStoreKey(titleId: string): string {
@@ -1705,14 +1834,89 @@ export class AppModel {
         this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : "live", vod: null });
     }
 
-    /** Now and next for Xtream channels: one small request, kept for the session. */
+    /** Now and next for a channel that just started playing: the same short EPG the list uses. */
     private async loadGuide(channel: Channel): Promise<void> {
+        await this.loadListRows([channel]);
+    }
+
+    /**
+     * Now and next for the Live TV list rows on screen (+ a small buffer). An Xtream server's comes from
+     * `get_short_epg` (not a stream), two at once; a link's from the XMLTV already kept for the grid. A row still
+     * loading stays out of [state.guide] so the list can show "…"; a failure is asked again when it comes back on
+     * screen. Never blocks opening Live TV and never opens a stream.
+     */
+    async loadListRows(channels: readonly Channel[]): Promise<void> {
+        this.seedListGuideFromGrid(channels);
         const login = this.state.login;
-        if (!login || login.kind !== "xtream" || channel.streamId === undefined || this.state.guide[channel.id]) return;
-        const answer = await this.services.http.getJson(shortEpgUrl(login, channel.streamId));
-        const now = Date.now();
-        const programmes = parseShortEpg(answer.body).filter((p) => p.end > now);
-        this.set({ guide: { ...this.state.guide, [channel.id]: programmes } });
+        if (!login) return;
+        if (login.kind !== "xtream") {
+            await this.loadLinkGuide();
+            this.seedListGuideFromGrid(channels);
+            // No XMLTV (or none named): leave the list blank rather than "…" forever.
+            if (!(login.guideUrl ?? this.state.lineup?.guideUrl)) this.markListGuideEmpty(channels);
+            return;
+        }
+        this.markListGuideEmpty(channels.filter((c) => c.streamId === undefined));
+        const wanted = channels.filter((c) => c.streamId !== undefined && !this.listAsked.has(c.id) && !(c.id in this.state.guide));
+        for (const c of wanted) this.listAsked.add(c.id);
+        const generation = this.generation;
+        const next = async (): Promise<void> => {
+            const channel = wanted.shift();
+            if (!channel || generation !== this.generation) return;
+            let programmes: Programme[] | null = null;
+            try {
+                const answer = await this.services.http.getJson(shortEpgUrl(login, channel.streamId!));
+                if (answer.status >= 200 && answer.status < 300) {
+                    const at = Date.now();
+                    programmes = parseShortEpg(answer.body).filter((p) => p.end > at);
+                }
+            } catch (error) {
+                log.warn("AppModel", "list guide", error);
+            }
+            if (generation !== this.generation) return;
+            if (programmes) this.set({ guide: { ...this.state.guide, [channel.id]: programmes } });
+            else this.listAsked.delete(channel.id);
+            await next();
+        };
+        await Promise.all([next(), next()]);
+    }
+
+    /** Prefer the grid's programmes when the list opens after the grid, or a link's XMLTV has landed. */
+    private seedListGuideFromGrid(channels: readonly Channel[]): void {
+        const patch: Record<string, Programme[]> = {};
+        const at = Date.now();
+        for (const c of channels) {
+            if (c.id in this.state.guide) continue;
+            const grid = this.state.grid[c.id];
+            if (!grid) continue;
+            patch[c.id] = grid.filter((p) => p.stop > at).map((p) => ({ title: p.title, start: p.start, end: p.stop }));
+            this.listAsked.add(c.id);
+        }
+        if (Object.keys(patch).length) this.set({ guide: { ...this.state.guide, ...patch } });
+    }
+
+    private markListGuideEmpty(channels: readonly Channel[]): void {
+        const patch: Record<string, Programme[]> = {};
+        for (const c of channels) {
+            if (c.id in this.state.guide) continue;
+            patch[c.id] = [];
+            this.listAsked.add(c.id);
+        }
+        if (Object.keys(patch).length) this.set({ guide: { ...this.state.guide, ...patch } });
+    }
+
+    /**
+     * What's on now and next for a channel from [state.guide], updating as time passes without another request.
+     * Null titles when the channel has no guide yet (the list may show "…") or nothing current.
+     */
+    listNowNext(channelId: string, now = Date.now()): { now: string | null; next: string | null; known: boolean } {
+        const list = this.state.guide[channelId];
+        if (list === undefined) return { now: null, next: null, known: false };
+        const picked = nowNext(
+            list.map((p) => ({ title: p.title, start: p.start, stop: p.end })),
+            now,
+        );
+        return { now: picked.now?.title ?? null, next: picked.next?.title ?? null, known: true };
     }
 
     // ---- The grid guide, catch-up and reminders (docs/decisions/vega.md) ----
@@ -2258,6 +2462,7 @@ export class AppModel {
         this.accountHistory = history;
         this.accountSeen = seen;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
+        launchSafely("opensubtitles.adopt", () => this.adoptSubtitles(text));
         await Promise.all([
             this.shared.set(PROFILES_KEY, JSON.stringify(read)),
             this.shared.set(FOLLOWS_KEY, JSON.stringify(follows)),
@@ -2959,6 +3164,7 @@ export class AppModel {
         cancelOsRefreshSchedule();
         await this.stream.stop();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
+        await this.opensubtitles.forgetAccount().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
         if (this.state.account) await this.account.signOut();
         await this.saved.reset();
         clearSecrets();
@@ -3015,10 +3221,14 @@ export class AppModel {
             lists: NO_LISTS,
             listFor: null,
             listSave: { busy: null, problem: null },
+            externalSubs: null,
+            opensubtitlesUser: null,
         });
+        this.subtitleTried.clear();
         this.picked = false;
         this.endTune();
         this.gridAsked.clear();
+        this.listAsked.clear();
         this.linkGuideRead = false;
         if (this.reminderTimer) clearTimeout(this.reminderTimer);
         this.generation++;
