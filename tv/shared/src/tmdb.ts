@@ -3,7 +3,9 @@
 // name (Melvin, 2026-11-17: real names over "S1 E1"). The key is the app's own (TMDB_API_KEY, built in at build time,
 // never typed in and never sent through Tuned's server). Answers are kept in the app's store for 30 days, so a page
 // opened twice asks the network once (AGENTS.md: saved before streamed). `@tuned/shared/tmdb`, with no tv/core.
+// Person pages and episode stills match Android's PeopleRepository / Filmography / ShowScreen (docs/decisions/people.md).
 import type { Fetch, KeyValueStore } from "./platform.ts";
+import { searchText } from "./search.ts";
 
 const API = "https://api.themoviedb.org/3";
 export const IMAGES = "https://image.tmdb.org/t/p/w500";
@@ -66,6 +68,120 @@ export interface EpisodeInfo {
     overview: string | null;
     still: string | null;
     runtime: number | null;
+}
+
+/** One credit on a person's filmography (core/Filmography.Credit). */
+export interface Credit {
+    tmdbId: number;
+    tv: boolean;
+    title: string;
+    /** "yyyy-mm-dd", "yyyy" or null when TMDB doesn't know yet. */
+    date: string | null;
+    character: string | null;
+    poster: string | null;
+    /** Episodes they were in, for a show; null for a movie or when unknown. */
+    episodes: number | null;
+    genreIds: number[];
+}
+
+/** An actor's page: who they are and everything they were in, oldest first (docs/decisions/people.md). */
+export interface PersonPage {
+    id: number;
+    name: string;
+    photo: string | null;
+    biography: string | null;
+    credits: Credit[];
+}
+
+/** TMDB genre ids for Talk and News: appearances as themselves, not roles. */
+const NOT_ROLES = new Set([10767, 10763]);
+
+const creditYear = (date: string | null | undefined): string | null => {
+    const y = date?.slice(0, 4);
+    return y && y.length === 4 && /^\d{4}$/.test(y) ? y : null;
+};
+
+/**
+ * One entry per movie or show, oldest first. A show with several parts keeps the earliest date, its parts joined
+ * and its episodes added up. Entries without a date go last, by title (core/Filmography.order).
+ */
+export function orderCredits(credits: readonly Credit[]): Credit[] {
+    const groups = new Map<string, Credit[]>();
+    for (const credit of credits) {
+        if (!credit.title.trim() || credit.genreIds.some((g) => NOT_ROLES.has(g))) continue;
+        const key = `${credit.tv ? "tv" : "movie"}:${credit.tmdbId}`;
+        const list = groups.get(key);
+        if (list) list.push(credit);
+        else groups.set(key, [credit]);
+    }
+    const merged = [...groups.values()].map((parts) => (parts.length === 1 ? parts[0]! : mergeCredits(parts)));
+    return merged.sort((a, b) => {
+        const aBlank = !a.date?.trim();
+        const bBlank = !b.date?.trim();
+        if (aBlank !== bBlank) return aBlank ? 1 : -1;
+        const byDate = (a.date ?? "").localeCompare(b.date ?? "");
+        if (byDate) return byDate;
+        return a.title.toLowerCase().localeCompare(b.title.toLowerCase());
+    });
+}
+
+function mergeCredits(parts: Credit[]): Credit {
+    const first = parts.slice().sort((a, b) => {
+        const aBlank = !a.date?.trim();
+        const bBlank = !b.date?.trim();
+        if (aBlank !== bBlank) return aBlank ? 1 : -1;
+        return (a.date ?? "").localeCompare(b.date ?? "");
+    })[0]!;
+    const roles = [...new Set(parts.map((p) => p.character?.trim()).filter((c): c is string => !!c))];
+    const episodes = parts.map((p) => p.episodes).filter((n): n is number => n != null);
+    return {
+        ...first,
+        character: roles.length ? roles.join(" / ") : null,
+        episodes: episodes.length ? episodes.reduce((a, b) => a + b, 0) : null,
+        poster: first.poster ?? parts.find((p) => p.poster)?.poster ?? null,
+    };
+}
+
+/**
+ * True when a playlist name such as "EN - Heat (1995) 4K" is the movie or show [credit] names. The words must be
+ * the same once tags and punctuation are gone, and the years must agree when both are known (core/Filmography.matches).
+ */
+export function creditMatches(playlistName: string, credit: Credit): boolean {
+    const query = tmdbQuery(playlistName);
+    if (searchText(query.title) !== searchText(credit.title)) return false;
+    const year = creditYear(credit.date);
+    const creditYearNum = year ? Number(year) : null;
+    return query.year == null || creditYearNum == null || query.year === creditYearNum;
+}
+
+/** The first candidate whose playlist name matches [credit], or null. */
+export function findCreditInPlaylist<T>(credit: Credit, candidates: readonly T[], nameOf: (item: T) => string): T | null {
+    for (const item of candidates) {
+        if (creditMatches(nameOf(item), credit)) return item;
+    }
+    return null;
+}
+
+/** The episode's TMDB still for its number in a season list, or null. */
+export function episodeStill(list: readonly EpisodeInfo[] | null | undefined, episode: number): string | null {
+    return list?.find((e) => e.episode === episode)?.still ?? null;
+}
+
+/**
+ * Artwork for an episode row: TMDB's 16:9 still first, then the provider's image, else null (the screen draws a
+ * plain tile). Match is by season/episode number; the season list must already be the one on screen.
+ */
+export function episodeArt(
+    list: readonly EpisodeInfo[] | null | undefined,
+    episode: number,
+    providerImage: string | null | undefined,
+): string | null {
+    return episodeStill(list, episode) ?? (providerImage?.trim() || null);
+}
+
+/** Stable key for a credit row (movie/tv + TMDB id). */
+export function creditKey(credit: Credit): string {
+    return `${credit.tv ? "tv" : "movie"}:${credit.tmdbId}`;
 }
 
 const languagePrefix = /^\s*(?:[[(|]\s*[A-Za-z]{2,3}\s*[\])|]|[A-Za-z]{2,3}\s*[-:|])\s*/;
@@ -227,5 +343,59 @@ export class Tmdb {
             }));
         });
         return list ?? [];
+    }
+
+    /**
+     * An actor's page in one request (`/person/{id}?append_to_response=combined_credits`), kept under
+     * `tmdb.person.<id>.<language>` for 30 days, as Android's PeopleRepository does with `person|<id>`.
+     */
+    async person(id: number): Promise<PersonPage | null> {
+        if (!this.enabled || !Number.isFinite(id) || id <= 0) return null;
+        return this.cached(`person.${id}.${this.language}`, async () => {
+            const d = await this.get(this.url(`/person/${id}`, { append_to_response: "combined_credits" }));
+            const cast = ((d.combined_credits?.cast ?? []) as Json[]).filter((c) => c.media_type === "movie" || c.media_type === "tv");
+            const credits = orderCredits(
+                cast.map((c) => {
+                    const tv = c.media_type === "tv";
+                    const title = String((tv ? c.name : c.title) ?? c.title ?? c.name ?? "").trim();
+                    const dateRaw = tv ? c.first_air_date : c.release_date;
+                    const date = typeof dateRaw === "string" && dateRaw.trim() ? dateRaw.trim() : null;
+                    const character = typeof c.character === "string" && c.character.trim() ? c.character.trim() : null;
+                    const episodes = tv && Number(c.episode_count) > 0 ? Number(c.episode_count) : null;
+                    const genreIds = Array.isArray(c.genre_ids)
+                        ? (c.genre_ids as unknown[]).map((g) => Number(g)).filter((g) => Number.isFinite(g))
+                        : [];
+                    return {
+                        tmdbId: Number(c.id),
+                        tv,
+                        title,
+                        date,
+                        character,
+                        poster: image(IMAGES, c.poster_path),
+                        episodes,
+                        genreIds,
+                    } satisfies Credit;
+                }),
+            );
+            return {
+                id: Number(d.id) || id,
+                name: String(d.name ?? ""),
+                photo: image(PROFILES, d.profile_path),
+                biography: typeof d.biography === "string" && d.biography.trim() ? d.biography.trim() : null,
+                credits,
+            } satisfies PersonPage;
+        });
+    }
+
+    /** TMDB's id for a cast name saved without one: the first person of that name. */
+    async searchPerson(name: string): Promise<number | null> {
+        if (!this.enabled) return null;
+        const query = name.trim();
+        if (!query) return null;
+        return this.cached(`person.search.${query.toLowerCase()}.${this.language}`, async () => {
+            const results = ((await this.get(this.url("/search/person", { query, include_adult: "false" }))).results ?? []) as Json[];
+            const id = Number(results[0]?.id);
+            return Number.isFinite(id) && id > 0 ? id : null;
+        });
     }
 }
