@@ -227,12 +227,20 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         {account ? (
                             <>
                                 <Button label={t.checkAgain} filled start busy={check.busy} onPress={() => void model.checkAccount()} />
+                                <Button
+                                    label={state.backup.busy ? t.backingUp : t.backUpNow}
+                                    busy={state.backup.busy}
+                                    onPress={() => void model.backupNow()}
+                                />
                                 <Button label={t.accountSignOut} onPress={() => void model.signOutOfAccount()} />
                             </>
                         ) : (
                             <Button label={t.accountSignIn} filled start onPress={() => model.go("account")} />
                         )}
                     </View>
+                    {account && state.backup.result && !state.backup.busy ? (
+                        <Line text={state.backup.result.text} tone={state.backup.result.ok ? "ok" : "bad"} />
+                    ) : null}
                 </Section>
                 {profile ? (
                     <Section title={t.profiles}>

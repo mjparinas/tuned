@@ -37,6 +37,10 @@ import {
     type HistoryEntry,
 } from "@tuned/shared/lists";
 import { gunzipSync } from "fflate";
+import { parseKeepingIds } from "@tuned/shared/lists";
+import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import {
     clearEverything,
@@ -106,6 +110,10 @@ export const accountHistory = store<AccountHistory>(NO_HISTORY);
 export const libraryVersion = store(0);
 export const guideVersion = store(0);
 export const ready = store(false);
+/** Settings › Back up now: busy while it runs, then how it ended. */
+export const backup = store<{ busy: boolean; result: { ok: boolean; text: string } | null }>({ busy: false, result: null });
+/** Settings keys changed since the last backup run took its snapshot. */
+const settingsChanged = new Set<string>();
 
 export const tunedAccount = new TunedAccount({
     fetch: tvFetch,
@@ -186,6 +194,7 @@ export async function start(): Promise<void> {
             async () => {
                 account.set(await tunedAccount.refresh());
                 await refreshProfiles();
+                if (account.get().signedIn) await runBackupSync();
             },
             undefined,
         );
@@ -205,11 +214,18 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     const before = settings.get();
     const now = { ...before, ...next };
     settings.set(now);
+    if ("hide247" in next) settingsChanged.add("hide_247");
+    if ("sortMovies" in next) settingsChanged.add("movie_sort");
+    if ("sortShows" in next) settingsChanged.add("show_sort");
+    if ("guideGrid" in next) settingsChanged.add("live_grid");
+    if ("channelNumbers" in next) settingsChanged.add("channel_numbers");
+    if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
     await kv.set(KEYS.settings, JSON.stringify(now));
     libraryVersion.set((v) => v + 1);
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
     const reveal = (before.hideAdult && !now.hideAdult) || (before.hide247 && !now.hide247);
     if (reveal && current()?.login.kind === "m3u") void refreshNow();
+    // Backup sync runs after QuietStart, after a successful refresh, and Back up now — not on every prefs tap.
 }
 
 /** Free: one playlist. More than one is Premium, through the Tuned account (premium.md). */
@@ -254,6 +270,9 @@ export async function removePlaylist(id: string): Promise<void> {
 /** Sign out: every playlist, the lists, the guide, the account and the key, as installed (onboarding.md). */
 export async function signOutEverything(): Promise<void> {
     await safely("SignOut", () => tunedAccount.signOut(), SIGNED_OUT);
+    await safely("SignOut", () => forgetBackupSync(kv), undefined);
+    settingsChanged.clear();
+    backup.set({ busy: false, result: null });
     await safely("SignOut", clearEverything, undefined);
     await safely("SignOut", forgetServices, undefined);
     await safely("SignOut", forgetKey, undefined);
@@ -306,12 +325,89 @@ export async function refreshNow(): Promise<void> {
         log("Refresh", `${result.live} channels, ${result.movies} movies, ${result.shows} shows`);
         await refreshGuide(updated);
         refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
+        if (account.get().signedIn) void safely("Backup", runBackupSync, undefined);
     } catch (error) {
         await safely("Refresh", () => dropGeneration(p.id, gen), undefined);
         const reason = error instanceof LoadError ? error.reason : "unreachable";
         log("Refresh", redact(String((error as Error)?.message ?? error)));
+        // First download / cold start with nothing cached: fill Live TV from the account's shared catalogue.
+        const hadNothing = !p.refreshedAt;
+        if (hadNothing && account.get().signedIn && (await fillFromAccountCatalogue(p, gen))) {
+            refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
+            return;
+        }
         refresh.set({ running: false, step: null, startedAt: 0, error: reason, finishedAt: 0 });
     }
+}
+
+/** Fills Live TV from the Tuned account's shared channel copy when the provider download failed. */
+async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<boolean> {
+    const filled = await safely(
+        "AccountChannels",
+        () =>
+            fillItemsFromAccount({
+                account: tunedAccount,
+                fetch: tvFetch,
+                crypto: crypto as never,
+                gunzip: async (bytes) => gunzipSync(bytes),
+                login: p.login,
+                base: onTv() ? undefined : location.origin,
+                log,
+            }),
+        null,
+    );
+    if (!filled || !filled.items.length) return false;
+    await putItems(p.id, gen, filled.items);
+    if (filled.programmes.length) await putProgrammes(p.id, filled.programmes);
+    const updated: SavedPlaylist = { ...p, gen, refreshedAt: Date.now() };
+    playlists.set(playlists.get().map((x) => (x.id === p.id ? updated : x)));
+    await savePlaylists();
+    await safely("Refresh", () => dropGeneration(p.id, p.gen), undefined);
+    cache.clear();
+    await loadFavourites();
+    libraryVersion.set((v) => v + 1);
+    guide.clear();
+    guideVersion.set((v) => v + 1);
+    log("AccountChannels", `Filled ${filled.items.length} channels from the Tuned account`);
+    // Retry the real provider shortly after, as Android does.
+    setTimeout(() => {
+        if (current()?.id === p.id) void refreshNow();
+    }, 15_000);
+    return true;
+}
+
+/** One Tuned-account backup round-trip: join settings and compatible playlists. */
+export async function runBackupSync(): Promise<boolean> {
+    if (!account.get().signedIn) return false;
+    const result = await syncAccountBackup({
+        account: tunedAccount,
+        store: kv,
+        crypto: crypto as never,
+        settings: settings.get(),
+        playlists: playlists.get().map((p) => p.login),
+        changedSince: settingsChanged,
+        log,
+    });
+    if (!result.ok) return false;
+    const next = applyTvToSettings(settings.get(), result.settings, settingsChanged);
+    settingsChanged.clear();
+    if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
+        settings.set(next);
+        await kv.set(KEYS.settings, JSON.stringify(next));
+        libraryVersion.set((v) => v + 1);
+    }
+    if (result.copyText) await takeBackup(result.copyText);
+    if (result.refreshAt > 0) void refreshNow();
+    return true;
+}
+
+/** Settings › Back up now: spinner, then how it ended. */
+export async function backupNow(): Promise<void> {
+    if (!account.get().signedIn || backup.get().busy) return;
+    backup.set({ busy: true, result: null });
+    const { t } = await import("./strings.ts");
+    const ok = await safely("Backup", runBackupSync, false);
+    backup.set({ busy: false, result: { ok: !!ok, text: ok ? t.backedUp : t.backupFailed } });
 }
 
 async function refreshGuide(p: SavedPlaylist): Promise<void> {
@@ -532,6 +628,16 @@ export async function takeBackup(text: string): Promise<void> {
     await kv.set(KEYS.lists, await seal(JSON.stringify(lists)));
     await kv.set(KEYS.history, await seal(JSON.stringify(history)));
     await kv.set(KEYS.follows, JSON.stringify(followed));
+    try {
+        const copy = syncCopyOf(parseKeepingIds(text));
+        const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
+        if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
+            settings.set(next);
+            await kv.set(KEYS.settings, JSON.stringify(next));
+        }
+    } catch (error) {
+        log("Backup", `Couldn't apply settings: ${String((error as Error)?.message ?? error)}`);
+    }
     if (editsChanged) {
         cache.clear();
         playlistNames.clear();

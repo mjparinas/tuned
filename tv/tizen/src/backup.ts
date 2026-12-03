@@ -1,0 +1,141 @@
+// Tuned-account backup round-trip, settings sync and shared-catalogue fallback for Tizen (docs/decisions/accounts.md,
+// playlist.md). Shared logic lives in `@tuned/shared`; this file maps the TV's settings and Item shapes.
+import { fillFromAccountChannels, readChannelShare, shareIdForLogin, type SharedChannelsCopy } from "@tuned/shared/account-channels";
+import { forgetBackupSync, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
+import { ACCOUNT_BASE, type TunedAccount } from "@tuned/shared/account";
+import { hashText, type Item, type Programme } from "@tuned/shared";
+import type { PlaylistLogin } from "@tuned/shared/login";
+import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
+import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
+import type { SortOrder } from "@tuned/shared/sort";
+
+export interface SyncSettings {
+    hide247: boolean;
+    sortMovies: SortOrder;
+    sortShows: SortOrder;
+    guideGrid: boolean;
+    channelNumbers: boolean;
+    tuneWaitS: number;
+}
+
+export function settingsToTv(s: SyncSettings): TvSettings {
+    return {
+        hide247: s.hide247,
+        sortMovies: s.sortMovies,
+        sortShows: s.sortShows,
+        liveGrid: s.guideGrid,
+        channelNumbers: s.channelNumbers,
+        tuneWaitS: s.tuneWaitS,
+    };
+}
+
+export function applyTvToSettings<T extends SyncSettings>(
+    local: T,
+    fromBackup: Partial<TvSettings>,
+    changedSince?: ReadonlySet<string>,
+): T {
+    const joined = joinTvSettings(settingsToTv(local), fromBackup, changedSince);
+    return {
+        ...local,
+        hide247: joined.hide247,
+        sortMovies: joined.sortMovies,
+        sortShows: joined.sortShows,
+        guideGrid: joined.liveGrid,
+        channelNumbers: joined.channelNumbers,
+        tuneWaitS: joined.tuneWaitS,
+    };
+}
+
+export async function syncAccountBackup(deps: {
+    account: TunedAccount;
+    store: KeyValueStore;
+    crypto: CryptoLike;
+    settings: SyncSettings;
+    playlists: PlaylistLogin[];
+    changedSince?: ReadonlySet<string>;
+    log?: Log;
+}): Promise<BackupRunResult> {
+    return runBackupSync({
+        account: deps.account,
+        store: deps.store,
+        crypto: deps.crypto,
+        settings: () => settingsToTv(deps.settings),
+        playlists: () => playlistRows(deps.playlists),
+        changedSince: () => deps.changedSince ?? new Set(),
+        log: deps.log,
+    });
+}
+
+export { forgetBackupSync };
+
+export function itemsFromShared(copy: SharedChannelsCopy): Item[] {
+    return copy.channels.map((c, order) => ({
+        id: `l${hashText(c.url)}`,
+        kind: "live" as const,
+        name: c.name,
+        url: c.url,
+        group: c.group,
+        tvgId: c.tvgId,
+        logo: c.logo,
+        region: c.region,
+        adult: c.adult,
+        showName: null,
+        season: 0,
+        episode: 0,
+        order,
+        added: 0,
+        year: null,
+        rating: null,
+        catchUpDays: 0,
+        catchUp: null,
+        number: c.number || order + 1,
+        androidId: c.androidId || "0",
+    }));
+}
+
+export function programmesFromShared(copy: SharedChannelsCopy): Programme[] {
+    return copy.guide.map((p) => ({
+        channel: p.channelId,
+        start: p.start,
+        stop: p.stop,
+        title: p.title,
+        desc: null,
+        categories: [],
+    }));
+}
+
+export async function fillItemsFromAccount(deps: {
+    account: TunedAccount;
+    fetch: Fetch;
+    crypto: CryptoLike;
+    gunzip: Gunzip;
+    login: PlaylistLogin;
+    base?: string;
+    log?: Log;
+}): Promise<{ items: Item[]; programmes: Programme[] } | null> {
+    const shareLogin =
+        deps.login.kind === "xtream"
+            ? { kind: "xtream" as const, server: deps.login.server, username: deps.login.username, password: deps.login.password }
+            : { kind: "m3u" as const, url: deps.login.url };
+    let copy = await fillFromAccountChannels(
+        {
+            fetch: deps.fetch,
+            base: deps.base ?? ACCOUNT_BASE,
+            token: () => deps.account.token(),
+            gunzip: deps.gunzip,
+            log: deps.log,
+        },
+        deps.crypto,
+        shareLogin,
+    );
+    if (!copy) {
+        const id = await shareIdForLogin(deps.crypto, shareLogin);
+        const text = await deps.account.channelList(id);
+        if (!text) return null;
+        const username = deps.login.kind === "xtream" ? deps.login.username : "";
+        const password = deps.login.kind === "xtream" ? deps.login.password : "";
+        copy = readChannelShare(text, username, password);
+    }
+    if (!copy || !copy.channels.length) return null;
+    return { items: itemsFromShared(copy), programmes: programmesFromShared(copy) };
+}
