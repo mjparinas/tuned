@@ -51,6 +51,7 @@ import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders"
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
+import { importWatchedHistory, localEpisode, localFilm, type ImportMatch, type ImportProgress } from "@tuned/shared/history-import";
 import { decodeIntro, DEFAULT_SKIP_INTRO_MS, encodeIntro, intro, isSkipIntroMs, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
@@ -63,17 +64,32 @@ import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
-import { downloadLibrary, downloadLineup, failureText, isStale } from "../core/playlist";
+import { downloadLibrary, downloadLineup, failureText } from "../core/playlist";
 import { removePlaylistFile, storePlaylistFile } from "../core/playlist-files";
 import { eta, type StepProgress } from "../core/progress";
 import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
+import { getPeriodicTasks } from "../platform/periodicTasks";
 import { t } from "../ui/strings";
+import { cancelOsRefreshSchedule, syncOsRefreshSchedule } from "../work/osSchedule";
+import { startForegroundRefresh } from "../work/foregroundRefresh";
+import { headlessStore } from "../work/headlessStore";
+import {
+    DEFAULT_PLAYLIST_REFRESH_HOURS,
+    isDue,
+    isRefreshHours,
+    nextRefreshHours,
+    REFRESH_HOURS,
+    type RefreshHours,
+} from "../work/refreshPolicy";
 import { backupLogins, playlistName, sameLogin } from "./logins";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
 import { StalkerLinks } from "@tuned/shared/stalker-portal";
 import { isLink as isStalkerLink } from "@tuned/shared/stalker";
 import { sha256 } from "@noble/hashes/sha2";
+
+export { nextRefreshHours, REFRESH_HOURS };
+export type { RefreshHours };
 
 /** The Tuned account as the screens show it; null when the stick isn't signed in. */
 export interface AccountState {
@@ -137,6 +153,11 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /**
+     * Settings › Refresh every: hours between playlist refreshes (0 = off). Matches Android's
+     * playlistRefreshHours; also drives Vega Task Manager when OS 2.0 is available.
+     */
+    playlistRefreshHours: RefreshHours;
     /** Settings › Skip intro button length in ms (0 = Off). */
     skipIntroMs: number;
     /** Settings › Play next episode automatically. */
@@ -153,6 +174,7 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
 };
@@ -322,9 +344,19 @@ export interface TrackerView {
     /** The code to type at simkl.com/pin or trakt.tv/activate while connecting. */
     code: SignInCode | null;
     problem: "offline" | "expired" | "denied" | null;
+    /** Settings › Import watched history, or null when idle. */
+    import: ImportProgress | null;
 }
 
-export const NO_TRACKER: TrackerView = { signedIn: false, user: null, scrobble: true, busy: false, code: null, problem: null };
+export const NO_TRACKER: TrackerView = {
+    signedIn: false,
+    user: null,
+    scrobble: true,
+    busy: false,
+    code: null,
+    problem: null,
+    import: null,
+};
 export const NO_TRACKERS: Record<Tracker, TrackerView> = { trakt: NO_TRACKER, simkl: NO_TRACKER };
 
 export class AppModel {
@@ -417,6 +449,8 @@ export class AppModel {
     private titleFrom: Route = "movies";
     /** Whether the saved movies and shows have been read yet (after the first screen, so Live TV comes first). */
     private libraryRead = false;
+    /** Stops the in-process refresh poll started after the first screen. */
+    private stopForegroundRefresh: (() => void) | null = null;
     /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
     private introLesson = new Lesson();
     private learnedIntro: Intro | null = null;
@@ -469,7 +503,13 @@ export class AppModel {
         this.progress = new WatchProgress(this.shared, this.profileKey(progressKey(id)));
         this.progress.onChange((list) =>
             this.set({
-                positions: Object.fromEntries(list.map((w) => [w.id, w.at])),
+                // Resume spots only; finished watched marks stay in progress but leave positions (Play from the start).
+                positions: Object.fromEntries(
+                    list.flatMap((w) => {
+                        const at = this.progress.position(w.id);
+                        return at > 0 ? [[w.id, at] as const] : [];
+                    }),
+                ),
                 watching: this.progress.continueWatching(),
             }),
         );
@@ -508,6 +548,7 @@ export class AppModel {
 
     /** Opening the app: the saved channels at once, then a refresh once the screen is up if they're old. */
     async boot(): Promise<void> {
+        await this.adoptHeadlessCache();
         const [login, lineup, account, last] = await Promise.all([
             this.saved.loadLogin().catch(() => null),
             this.saved.loadLineup().catch(() => null),
@@ -530,10 +571,66 @@ export class AppModel {
             await this.services.quietStart?.();
             await this.readSavedLibrary();
             if (account) await this.refreshProfiles();
-            if (isStale(lineup)) await this.refreshNow();
-            else if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
+            const hours = this.state.prefs.playlistRefreshHours;
+            if (isDue(lineup.savedAt, hours)) await this.refreshNow();
+            else if (!this.state.library || isDue(this.state.library.savedAt, hours)) await this.refreshLibrary();
             if (account) await this.checkAccount();
+            this.startPeriodicRefresh();
         });
+    }
+
+    /**
+     * If Task Manager refreshed the cache while the UI was closed, take that newer copy into
+     * AsyncStorage before the first screen reads it.
+     */
+    private async adoptHeadlessCache(): Promise<void> {
+        const api = getPeriodicTasks();
+        if (!api) return;
+        try {
+            const remote = storage(headlessStore(api));
+            const [headlessLineup, localLineup] = await Promise.all([remote.loadLineup(), this.saved.loadLineup()]);
+            if (headlessLineup && (!localLineup || headlessLineup.savedAt > localLineup.savedAt)) {
+                await this.saved.saveLineup(headlessLineup);
+            }
+            const [headlessLibrary, localLibrary] = await Promise.all([remote.loadLibrary(), this.saved.loadLibrary()]);
+            if (headlessLibrary && (!localLibrary || headlessLibrary.savedAt > localLibrary.savedAt)) {
+                await this.saved.saveLibrary(headlessLibrary);
+            }
+        } catch (error) {
+            log.warn("AppModel", "adopt headless cache", error);
+        }
+    }
+
+    /** Foreground poll + OS Task Manager schedule (Amazon's supported background path on OS 2.0). */
+    startPeriodicRefresh(): void {
+        this.stopPeriodicRefresh();
+        if (!this.state.login) return;
+        this.stopForegroundRefresh = startForegroundRefresh({
+            lineupSavedAt: () => this.state.lineup?.savedAt ?? null,
+            playlistRefreshHours: () => this.state.prefs.playlistRefreshHours,
+            refreshBusy: () => this.state.refresh.busy,
+            refreshNow: () => this.refreshNow(),
+        });
+        launchSafely("refresh.schedule", () => syncOsRefreshSchedule(this.state.prefs.playlistRefreshHours));
+    }
+
+    stopPeriodicRefresh(): void {
+        this.stopForegroundRefresh?.();
+        this.stopForegroundRefresh = null;
+    }
+
+    /** Amazon media requirement: true while a VideoPlayer (or trailer WebView) may hold the decoder. */
+    holdingMedia(): boolean {
+        return this.state.route === "player" || this.state.route === "trailer";
+    }
+
+    /** Release the decoder and keep resume context (detail page / Live TV). */
+    async releaseMediaForBackground(): Promise<void> {
+        if (this.state.route === "trailer") {
+            this.closeTrailer();
+            return;
+        }
+        if (this.state.route === "player") await this.stopPlaying();
     }
 
     /** Favourites, Recent, Continue watching, reminders and channel health for the playlist and profile in use. */
@@ -808,6 +905,9 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    playlistRefreshHours: isRefreshHours(saved.playlistRefreshHours)
+                        ? saved.playlistRefreshHours
+                        : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
                     autoPlayNext: saved.autoPlayNext !== false,
                 },
@@ -836,6 +936,14 @@ export class AppModel {
         const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
         const kind = this.state.login?.kind;
         if (reveal && (kind === "link" || kind === "file")) void this.refreshNow();
+        if (before.playlistRefreshHours !== prefs.playlistRefreshHours) {
+            this.startPeriodicRefresh();
+        }
+    }
+
+    /** Settings › Refresh every: step through Android's hour choices (including Off). */
+    async cycleRefreshHours(): Promise<void> {
+        await this.setPrefs({ playlistRefreshHours: nextRefreshHours(this.state.prefs.playlistRefreshHours) });
     }
 
     /** The tab's Sort button: the next order (Playlist order, Recently added, Newest, Top rated, A to Z). */
@@ -2454,6 +2562,96 @@ export class AppModel {
         await this.trackers[name].setScrobble(on).catch((e) => log.warn("AppModel", `${name} scrobble`, e));
     }
 
+    /** Clears a finished or failed import result so the Settings row goes back to its idle summary. */
+    clearTrackerImport(name: Tracker): void {
+        const current = this.state.trackers[name].import;
+        if (current?.kind === "done" || current?.kind === "failed") this.setTracker(name, { import: null });
+    }
+
+    /**
+     * Settings › Import watched history: pulls the service's watched films and episodes, matches them to this playlist,
+     * and marks them watched for the profile in use (docs/decisions/trakt.md, simkl.md).
+     */
+    async importTrackerHistory(name: Tracker): Promise<void> {
+        const view = this.state.trackers[name];
+        if (!view.signedIn || (view.import && view.import.kind !== "done" && view.import.kind !== "failed")) return;
+        this.clearTrackerImport(name);
+        const tracker = this.trackers[name];
+        await importWatchedHistory(
+            {
+                get signedIn() {
+                    return !!view.signedIn;
+                },
+                watchedHistory: () => tracker.watchedHistory(),
+            },
+            {
+                films: async () =>
+                    (this.state.library?.movies ?? []).flatMap((m) => {
+                        if (!m.url) return [];
+                        return [localFilm(m.id, m.id, m.name, m.year ?? null, hexToId(androidIdHex("movie", m.url, m.name)))];
+                    }),
+                episodes: async () => this.playlistEpisodesForImport(),
+                mark: (matches) => this.markImported(matches),
+                onProgress: (progress) => this.setTracker(name, { import: progress }),
+                log: (message) => log.info(name === "trakt" ? "Trakt" : "Simkl", message),
+            },
+        );
+    }
+
+    /** Episode rows already on the stick (M3U catalogue, deferred episodes, or previously opened Xtream shows). */
+    private playlistEpisodesForImport() {
+        const library = this.state.library;
+        if (!library) return [];
+        const out = [];
+        for (const show of library.shows) {
+            const episodes = this.state.episodes[show.id] ?? show.episodes ?? library.deferredEpisodes?.[show.id] ?? [];
+            for (const ep of episodes) {
+                if (!(ep.season > 0 && ep.episode > 0)) continue;
+                out.push(
+                    localEpisode(
+                        ep.id,
+                        show.id,
+                        show.name,
+                        show.year ?? null,
+                        ep.season,
+                        ep.episode,
+                        hexToId(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? "")),
+                    ),
+                );
+            }
+        }
+        return out;
+    }
+
+    private async markImported(matches: readonly ImportMatch[]): Promise<void> {
+        await this.progress.markFromImport(matches);
+        const profile = this.currentProfile();
+        if (!profile) return;
+        const changes = matches.flatMap((match) => {
+            if (!match.androidId) return [];
+            const length = Math.max(1, Math.round((this.progress.all.find((w) => w.id === match.id)?.length ?? 1) * 1000));
+            return [
+                {
+                    op: "history" as const,
+                    profileId: profile.id,
+                    itemId: match.androidId,
+                    positionMs: length,
+                    durationMs: length,
+                    watchedAt: match.watchedAt,
+                },
+            ];
+        });
+        if (!changes.length) return;
+        const done = await changeBackup(this.account, changes, {
+            random: (b) => (b.set(this.services.random(b.length)), b),
+        }).catch((e) => {
+            log.warn("AppModel", "import account sync", e);
+            return { problem: "offline" as const };
+        });
+        if ("problem" in done) log.warn("AppModel", `import account sync: ${done.problem}`);
+        else await this.takeBackup(done.text).catch((e) => log.warn("AppModel", "import backup", e));
+    }
+
     /** The player paused or went on (the remote's play and pause), told to Trakt and Simkl as Android does. */
     pauseChanged(paused: boolean): void {
         if (!this.scrobbling) return;
@@ -2491,6 +2689,8 @@ export class AppModel {
     /** Sign out: back to how the stick was installed (AGENTS.md), the account signed out too. */
     async signOut(): Promise<void> {
         this.scrobbleEnd();
+        this.stopPeriodicRefresh();
+        cancelOsRefreshSchedule();
         await this.stream.stop();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
         if (this.state.account) await this.account.signOut();
