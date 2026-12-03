@@ -233,6 +233,15 @@ class SettingsScreenshots : Screenshots() {
         settings = DARK.copy(hiddenRegions = SampleData.allButUsCanada, seenRegions = SampleData.regions),
     )
 
+    /** Australia has no stored streams and can still be turned back on. */
+    @Test
+    fun countriesWithPurgedRegion() = shot(
+        "settings-countries-purged-region",
+        RegionSettingsRoute,
+        wait = "(AU)",
+        settings = DARK.copy(hiddenRegions = setOf("AU"), seenRegions = SampleData.regions + "AU"),
+    )
+
     @Test
     fun signOut() = shot(
         "settings-sign-out",
