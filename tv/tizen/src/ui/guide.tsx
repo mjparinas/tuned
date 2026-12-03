@@ -22,6 +22,7 @@ import {
 import { GUIDE_DAYS, guideByChannel, guideFocus, guideVersion } from "../app.ts";
 import { log } from "../log.ts";
 import { play, playReplay } from "../player/controller.ts";
+import { scheduled, toggleScheduledRecording } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { language, t, timeOfDay } from "../strings.ts";
 import { px } from "./lists.tsx";
@@ -46,6 +47,7 @@ interface Slot {
 export function GuideGrid(props: { channels: readonly Item[]; width: number; height: number; resetKey: string; numbers: boolean }) {
     const box = useRef<HTMLDivElement>(null);
     const version = useStore(guideVersion);
+    const recording = useStore(scheduled);
     const jump = useStore(guideFocus);
     const [guide, setGuide] = useState<Map<string, Programme[]>>(new Map());
     const [now, setNow] = useState(Date.now());
@@ -119,7 +121,15 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         if (!channel || !cell) return;
         const at = Date.now();
         if (cell.start <= at && cell.stop > at) return void play(channel, props.channels);
-        if (cell.start > at) return;
+        if (cell.start > at) {
+            const note = await toggleScheduledRecording(channel, {
+                title: cell.title,
+                start: cell.start,
+                stop: cell.stop,
+            });
+            if (note) setMessage(note);
+            return;
+        }
         if ("title" in cell && cell.title !== null && replayable(cell.start, at, channel.catchUpDays)) {
             const ok = await playReplay(channel, cell as Programme).catch((error: unknown) => {
                 log("Guide", String((error as Error)?.message ?? error));
@@ -171,7 +181,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
 
     return (
         <div class="guide" style={{ width: px(props.width), height: px(props.height) }}>
-            <Details channel={channel ?? null} cell={cell} now={now} message={message} />
+            <Details channel={channel ?? null} cell={cell} now={now} message={message} recording={recording} />
             <div
                 class="grid"
                 ref={box}
@@ -209,6 +219,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                 const focused = r === row && cell !== null && p.start === cell.start;
                                 const past = p.stop <= now;
                                 const replay = past && replayable(p.start, now, item.catchUpDays);
+                                const willRecord = recording.some((x) => x.channelId === item.id && x.start === p.start);
                                 return (
                                     <div
                                         key={p.start}
@@ -220,6 +231,11 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                         {replay ? (
                                             <span class="replay" aria-label={t.catchUp}>
                                                 ↺
+                                            </span>
+                                        ) : null}
+                                        {willRecord ? (
+                                            <span class="replay" aria-label={t.recordingSetHint}>
+                                                ●
                                             </span>
                                         ) : null}
                                         {p.title}
@@ -259,13 +275,20 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
 }
 
 /** The focused programme above the grid: its time, title and description, and what OK does with it. */
-function Details(props: { channel: Item | null; cell: Programme | Slot | null; now: number; message: string | null }) {
+function Details(props: {
+    channel: Item | null;
+    cell: Programme | Slot | null;
+    now: number;
+    message: string | null;
+    recording: readonly { channelId: string; start: number }[];
+}) {
     const { channel, cell, now } = props;
     if (!channel || !cell) return <div class="guide-info" style={{ height: px(INFO) }} />;
     const title = cell.title ?? channel.name;
+    const willRecord = props.recording.some((x) => x.channelId === channel.id && x.start === cell.start);
     let action: string;
     if (cell.start <= now && cell.stop > now) action = t.watchLiveHint;
-    else if (cell.start > now) action = t.startsAt(timeOfDay(cell.start));
+    else if (cell.start > now) action = willRecord ? t.recordingSetHint : t.record;
     else if (cell.title !== null && replayable(cell.start, now, channel.catchUpDays)) action = t.replayHint;
     else action = t.aired;
     return (
