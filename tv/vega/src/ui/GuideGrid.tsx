@@ -110,15 +110,24 @@ export function GuideGrid({
         }
     };
 
-    const shownFocus =
-        focus ??
-        (showFocused
-            ? (() => {
-                  const channel = channels.find((c) => c.id === showFocused.channelId);
-                  const programme = channel ? (state.grid[channel.id] ?? []).find((p) => p.start === showFocused.start) : null;
-                  return channel ? { channel, programme: programme ?? null } : null;
-              })()
-            : null);
+    // Kept after the model clears guideFocus, so the remote stays on the match.
+    const [jump, setJump] = React.useState<{ channelId: string; start: number } | null>(null);
+    const target = showFocused ?? jump;
+    const jumpIndex = target ? channels.findIndex((c) => c.id === target.channelId) : -1;
+
+    // Search's "In the guide": land on the match, keep it in local focus, then clear the jump so a later open starts at now.
+    React.useEffect(() => {
+        if (!showFocused) return;
+        setJump(showFocused);
+        const channel = channels.find((c) => c.id === showFocused.channelId);
+        if (!channel) return;
+        const programme = (state.grid[channel.id] ?? []).find((p) => p.start === showFocused.start) ?? null;
+        setFocus({ channel, programme });
+        if (programme) setViewStart((v) => clampStart(reveal(programme.start, programme.stop, v, VISIBLE), first, last, VISIBLE));
+        model.clearGuideFocus();
+    }, [showFocused?.channelId, showFocused?.start, state.grid, channels]);
+
+    const shownFocus = focus;
 
     const load = state.gridLoad;
     return (
@@ -150,6 +159,7 @@ export function GuideGrid({
                 data={channels}
                 keyExtractor={(c) => c.id}
                 getItemLayout={(_, index) => ({ length: dp(ROW), offset: dp(ROW) * index, index })}
+                initialScrollIndex={jumpIndex >= 0 ? jumpIndex : undefined}
                 initialNumToRender={8}
                 maxToRenderPerBatch={8}
                 windowSize={5}
@@ -165,9 +175,12 @@ export function GuideGrid({
                         x={x}
                         timeline={timeline}
                         now={now}
-                        start={index === 0}
-                        showFocused={showFocused?.channelId === item.id ? showFocused.start : undefined}
-                        onFocus={(p) => focused(item, p)}
+                        start={jumpIndex >= 0 ? index === jumpIndex : index === 0}
+                        showFocused={target?.channelId === item.id ? target.start : undefined}
+                        onFocus={(p) => {
+                            setJump(null);
+                            focused(item, p);
+                        }}
                         onPress={(p) => void pick(item, p)}
                     />
                 )}
