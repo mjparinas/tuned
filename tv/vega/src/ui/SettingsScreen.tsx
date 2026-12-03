@@ -635,19 +635,34 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     <Line text={t.refreshEveryHint} />
                     {refresh.busy ? <ProgressLines progress={refresh.progress ?? null} /> : null}
                     {!refresh.busy && refresh.result ? <Line text={refresh.result.text} tone={refresh.result.ok ? "ok" : "bad"} /> : null}
+                    {state.share.result && !state.share.busy && refresh.result?.text !== t.shareFailed ? (
+                        <Line text={state.share.result.text} tone={state.share.result.ok ? "ok" : "bad"} />
+                    ) : null}
                     {library.busy ? <ProgressLines progress={library.progress ?? null} /> : null}
                     {!library.busy && library.result && (state.login?.kind === "xtream" || state.login?.kind === "stalker") ? (
                         <Line text={library.result.text} tone={library.result.ok ? "ok" : "bad"} />
                     ) : null}
                     <View style={{ flexDirection: "row", gap: dp(12), flexWrap: "wrap" }}>
                         <Button
-                            label={refresh.result && !refresh.result.ok ? t.tryAgain : t.refreshNow}
-                            busy={refresh.busy || library.busy}
-                            onPress={() => void model.refreshNow()}
+                            label={
+                                refresh.result && !refresh.result.ok
+                                    ? refresh.result.text === t.shareFailed
+                                        ? state.share.busy
+                                            ? t.sharing
+                                            : t.tryAgain
+                                        : t.tryAgain
+                                    : t.refreshNow
+                            }
+                            busy={refresh.busy || library.busy || state.share.busy}
+                            onPress={() => void (refresh.result?.text === t.shareFailed ? model.retryShare() : model.refreshNow())}
                         />
                         <Button label={t.signOut} onPress={() => void model.signOut()} />
                     </View>
                     <Line text={t.signOutHint} />
+                </Section>
+                <Section title={t.troubleshooting}>
+                    <Choice label={t.healthTitle} value={t.healthSummary} onPress={() => model.go("health")} />
+                    <Choice label={t.log} value="" onPress={() => model.go("log")} />
                 </Section>
                 <Line text={t.about(VERSION)} />
                 {model.tmdb.enabled ? <Line text={t.tmdbNotice} /> : null}

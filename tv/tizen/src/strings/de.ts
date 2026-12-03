@@ -57,6 +57,7 @@ export const de: Strings = {
         shows: "Serien werden geladen",
         playlist: "Playlist wird geladen",
         guide: "TV-Programm wird geladen",
+        share: "Mit deinem Tuned-Konto teilen",
     },
     stepOf: (n: number, count: number) => `Schritt ${n} von ${count}`,
     loadFailed: {
@@ -119,6 +120,9 @@ export const de: Strings = {
     backingUp: "Wird gesichert…",
     backedUp: "Gerade gesichert",
     backupFailed: "Sichern fehlgeschlagen. Verbindung prüfen und erneut versuchen.",
+    sharing: "Wird mit deinem Tuned-Konto geteilt…",
+    sharedOk: "Mit deinem Tuned-Konto geteilt",
+    shareFailed: "Teilen mit deinem Tuned-Konto fehlgeschlagen. Verbindung prüfen und erneut versuchen.",
     fromAccountCopy: "Sender aus deinem Tuned-Konto. Wir aktualisieren sie vom Anbieter, sobald es geht.",
     appearance: "Erscheinungsbild",
     accent: "Akzentfarbe",

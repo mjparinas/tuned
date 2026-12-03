@@ -1,19 +1,25 @@
-// Settings › App log loads only when opened, so it stays out of the first-paint JS budget (scripts/check-build.mjs).
+// App log (and Send to Tuned) load only when opened, so diagnostics-report stays out of the first-paint chunk.
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Spinner } from "./parts.tsx";
+import { Screen, Spinner } from "./parts.tsx";
 
-export function LazyLogScreen() {
-    const [Screen, setScreen] = useState<ComponentType | null>(null);
+export function LazyLog() {
+    const [Log, setLog] = useState<ComponentType | null>(null);
     useEffect(() => {
         let live = true;
         void import("./log.tsx").then((mod) => {
-            if (live) setScreen(() => mod.LogScreen);
+            if (live) setLog(() => mod.LogScreen);
         });
         return () => {
             live = false;
         };
     }, []);
-    if (!Screen) return <Spinner />;
-    return <Screen />;
+    if (!Log) {
+        return (
+            <Screen class="settings log" aria-busy="true">
+                <Spinner />
+            </Screen>
+        );
+    }
+    return <Log />;
 }

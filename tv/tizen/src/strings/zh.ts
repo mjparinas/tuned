@@ -57,6 +57,7 @@ export const zh: Strings = {
         shows: "正在下载剧集",
         playlist: "正在下载播放列表",
         guide: "正在下载电视节目单",
+        share: "正在同步到你的 Tuned 账户",
     },
     stepOf: (n: number, count: number) => `第 ${n} 步，共 ${count} 步`,
     loadFailed: {
@@ -119,6 +120,9 @@ export const zh: Strings = {
     backingUp: "正在备份…",
     backedUp: "刚刚已备份",
     backupFailed: "无法备份。请检查网络连接后重试。",
+    sharing: "正在同步到你的 Tuned 账户…",
+    sharedOk: "已同步到你的 Tuned 账户",
+    shareFailed: "无法同步到你的 Tuned 账户。请检查网络连接后重试。",
     fromAccountCopy: "正在显示 Tuned 账号中的频道。我们会在可以时从服务商刷新。",
     appearance: "外观",
     accent: "强调色",

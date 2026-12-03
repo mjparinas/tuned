@@ -19,6 +19,8 @@ import { AppearanceProvider, colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
+import { HealthScreen } from "./ui/HealthScreen";
+import { LogScreen } from "./ui/LogScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { SignInScreen } from "./ui/SignInScreen";
 import { PersonScreen } from "./ui/PersonScreen";
@@ -123,12 +125,20 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                     if (!playerRef.current?.back()) launchSafely("back.player", () => model.stopPlaying());
                     return true;
                 case "settings":
+                case "health":
+                case "log":
                 case "account":
                 case "favourite-order":
                 case "calibrate":
-                    if (model.state.route === "account" || model.state.route === "favourite-order" || model.state.route === "calibrate") {
+                    if (
+                        model.state.route === "account" ||
+                        model.state.route === "favourite-order" ||
+                        model.state.route === "calibrate" ||
+                        model.state.route === "health" ||
+                        model.state.route === "log"
+                    )
                         model.go("settings");
-                    } else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                    else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
                     return true;
                 case "signin":
                     if (!model.state.adding) {
@@ -206,6 +216,10 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <PlayerScreen ref={playerRef} model={model} state={state} player={player} />;
         case "settings":
             return <SettingsScreen model={model} state={state} />;
+        case "health":
+            return <HealthScreen model={model} state={state} />;
+        case "log":
+            return <LogScreen model={model} state={state} />;
         case "favourite-order":
             return <FavouriteOrderScreen model={model} state={state} />;
         case "calibrate":

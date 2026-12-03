@@ -57,6 +57,7 @@ export const ar: Strings = {
         shows: "جارٍ تنزيل المسلسلات",
         playlist: "جارٍ تنزيل قائمة التشغيل",
         guide: "جارٍ تنزيل دليل التلفاز",
+        share: "المشاركة مع حساب Tuned",
     },
     stepOf: (n: number, count: number) => `الخطوة ${n} من ${count}`,
     loadFailed: {
@@ -119,6 +120,9 @@ export const ar: Strings = {
     backingUp: "جارٍ النسخ الاحتياطي…",
     backedUp: "تم النسخ الاحتياطي للتو",
     backupFailed: "تعذّر النسخ الاحتياطي. تحقق من الاتصال وحاول مرة أخرى.",
+    sharing: "جارٍ المشاركة مع حساب Tuned…",
+    sharedOk: "تمت المشاركة مع حساب Tuned",
+    shareFailed: "تعذّرت المشاركة مع حساب Tuned. تحقق من الاتصال وحاول مرة أخرى.",
     fromAccountCopy: "تُعرض القنوات من حساب Tuned. سنحدّثها من المزوّد عندما نستطيع.",
     appearance: "المظهر",
     accent: "لون التمييز",
