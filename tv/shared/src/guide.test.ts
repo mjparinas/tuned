@@ -15,6 +15,7 @@ import {
     partsIn,
     replayable,
     reveal,
+    searchGuideProgrammes,
     slotStart,
     ticks,
     xtreamDays,
@@ -140,4 +141,45 @@ test("keeps the live link's headers, and reads dates in the server's time zone",
         "http://h/timeshift/u/p/60/2026-11-17:15-00/42.ts",
     );
     assert.deepEqual(partsIn(start, "Not/AZone"), partsIn(start, null));
+});
+
+test("whole-guide search finds titles on now and in the next week by word starts", () => {
+    const now = noon;
+    const programmes = new Map([
+        [
+            "tsn",
+            [
+                { title: "Hockey: Leafs at Canucks", start: now - HOUR, stop: now + HOUR },
+                { title: "Hockey: Leafs at Habs", start: now + DAY, stop: now + DAY + HOUR },
+                { title: "Leafs earlier", start: now - 3 * HOUR, stop: now - 2 * HOUR },
+                { title: "Leafs next season", start: now + 9 * DAY, stop: now + 9 * DAY + HOUR },
+            ],
+        ],
+        ["news", [{ title: "The Leafs Report", start: now + 2 * DAY, stop: now + 2 * DAY + HOUR }]],
+        ["kids", [{ title: "Pokémon Horizons", start: now + HOUR, stop: now + 2 * HOUR }]],
+    ]);
+    const channels = [
+        { channel: "TSN 1", guideId: "tsn", order: 1 },
+        { channel: "News 24", guideId: "news", order: 2 },
+        { channel: "Kids", guideId: "kids", order: 3 },
+    ];
+    const titles = (q: string) => searchGuideProgrammes(q, channels, programmes, now).map((h) => `${h.title}|${h.channel}`);
+    assert.deepEqual(titles("leafs"), ["Hockey: Leafs at Canucks|TSN 1", "Hockey: Leafs at Habs|TSN 1", "The Leafs Report|News 24"]);
+    assert.deepEqual(titles("LEAF HAB"), ["Hockey: Leafs at Habs|TSN 1"]);
+    assert.deepEqual(titles("leafs bruins"), []);
+    assert.deepEqual(titles("pokemon"), ["Pokémon Horizons|Kids"]);
+    assert.deepEqual(titles("  "), []);
+});
+
+test("whole-guide search shows a programme once on its favourite channel", () => {
+    const now = noon;
+    const programmes = new Map([["tsn", [{ title: "Curling", start: now + HOUR, stop: now + 2 * HOUR }]]]);
+    const channels = [
+        { channel: "TSN 1 HD", guideId: "tsn", favourite: false, order: 1 },
+        { channel: "TSN 1 backup", guideId: "tsn", favourite: true, order: 2 },
+    ];
+    assert.deepEqual(
+        searchGuideProgrammes("curling", channels, programmes, now).map((h) => h.channel),
+        ["TSN 1 backup"],
+    );
 });

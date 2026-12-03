@@ -307,7 +307,13 @@ export function LiveScreen({
                         />
                     </View>
                     {channels.length && state.prefs.liveGrid ? (
-                        <GuideGrid model={model} state={state} channels={channels} showFocused={focusProgramme} now={fixedNow} />
+                        <GuideGrid
+                            model={model}
+                            state={state}
+                            channels={channels}
+                            showFocused={focusProgramme ?? state.guideFocus ?? undefined}
+                            now={fixedNow}
+                        />
                     ) : channels.length ? (
                         <FlatList
                             data={channels}
