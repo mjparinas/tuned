@@ -22,7 +22,7 @@ import {
 import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { language, t, timeOfDay } from "../strings.ts";
-import { dictate, voiceQuery, voiceSearchAvailable } from "../voice.ts";
+import { voiceQuery } from "../voice-state.ts";
 import { Spinner } from "./parts.tsx";
 import { Logo } from "./live.tsx";
 import { px } from "./lists.tsx";
@@ -70,7 +70,8 @@ export function Search(props: { height: number }) {
     const [typed, setTyped] = useState("");
     const [now, setNow] = useState(Date.now());
     const [listening, setListening] = useState(false);
-    const mic = voiceSearchAvailable();
+    // Mic shows once the voice chunk confirms a path (VoiceInteraction, SpeechRecognition, or TV keyboard).
+    const [mic, setMic] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -88,6 +89,16 @@ export function Search(props: { height: number }) {
             live = false;
         };
     }, [gVersion]);
+    useEffect(() => {
+        // Dictate / availability load with the voice chunk so SpeechRecognition stays out of first paint.
+        let live = true;
+        void import("../voice.ts").then((voice) => {
+            if (live) setMic(voice.voiceSearchAvailable());
+        });
+        return () => {
+            live = false;
+        };
+    }, []);
     useEffect(() => {
         if (!spoken.trim()) return;
         setTyped(spoken);
@@ -108,6 +119,14 @@ export function Search(props: { height: number }) {
         if (!said) return;
         setTyped(said);
         setQuery(said);
+    };
+
+    const startDictate = () => {
+        if (listening) return;
+        setListening(true);
+        void import("../voice.ts").then((voice) => {
+            voice.dictate(applyVoice, () => setListening(false));
+        });
     };
 
     const rows = useMemo(() => {
@@ -166,11 +185,7 @@ export function Search(props: { height: number }) {
                         aria-label={t.voiceSearch}
                         aria-busy={listening ? "true" : undefined}
                         title={t.voicePrompt}
-                        onClick={() => {
-                            if (listening) return;
-                            setListening(true);
-                            dictate(applyVoice, () => setListening(false));
-                        }}
+                        onClick={startDictate}
                     >
                         {listening ? <Spinner small /> : <span aria-hidden="true">🎙</span>}
                     </button>

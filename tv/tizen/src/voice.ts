@@ -3,12 +3,13 @@
 // the TV's own keyboard (which has a dictation mic on newer sets). Hides cleanly when neither path exists.
 import { log } from "./log.ts";
 import { playback } from "./player/controller.ts";
-import { store } from "./state.ts";
 import { language, t } from "./strings.ts";
 import { top, setTab } from "./ui/nav.ts";
+import { voiceQuery } from "./voice-state.ts";
 import { spokenFromSearchTerm } from "./voice-term.ts";
 
 export { spokenFromSearchTerm } from "./voice-term.ts";
+export { voiceQuery } from "./voice-state.ts";
 
 export type VoiceApplicationState = "None" | "Home" | "List" | "Player" | "Setting" | "Search" | "Unknown";
 
@@ -37,9 +38,6 @@ declare global {
         webkitSpeechRecognition?: new () => SpeechRec;
     }
 }
-
-/** Query spoken through the remote mic / assistant; Search applies it when it opens or while it is open. */
-export const voiceQuery = store<string>("");
 
 let interactionOn = false;
 
