@@ -1,6 +1,8 @@
-// A movie's page (Play, or Resume where it was left, Favourite, Mark watched) and a show's (its seasons and episodes,
-// with the episode's real name from TMDB when the build has a key, else the playlist's). Watched checks and New badges
-// match Android TV. Summary, genres, running time, rating, backdrop and cast fill in once TMDB answers.
+// A movie's page (Play, or Resume where it was left, Trailer, Favourite, Mark watched) and a show's (its seasons and
+// episodes, with the episode's real name from TMDB when the build has a key, else the playlist's). Watched checks and
+// New badges match Android TV. Summary, genres, running time, rating, backdrop and cast fill in once TMDB answers; the
+// playlist's own details stay up meanwhile (player.md). Trailer opens the official YouTube app (or the watch URL in the
+// browser harness); never AVPlay (tizen.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
 import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
@@ -10,6 +12,8 @@ import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t } from "../strings.ts";
+import { openYoutubeTrailer } from "../open-trailer.ts";
+import { youtubeId } from "../trailer.ts";
 import { keepRating, tmdb } from "../tmdb-client.ts";
 import { markShowOpened, setWatched, watchedIds } from "../watching.ts";
 import { AddToList } from "./add-to-list.tsx";
@@ -22,6 +26,35 @@ function FavouriteButton(props: { item: Item }) {
     const favs = useStore(favourites);
     const on = favs.has(props.item.id);
     return <Button label={on ? t.unfavourite : t.favourite} onClick={() => void toggleFavourite(props.item)} />;
+}
+
+/** Opens YouTube for the trailer (Android's ACTION_VIEW). Hidden when TMDB has no usable id. */
+function TrailerButton(props: { videoId: string }) {
+    const id = youtubeId(props.videoId);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    if (!id) return null;
+    return (
+        <>
+            <Button
+                label={t.trailer}
+                busy={busy}
+                onClick={() => {
+                    setBusy(true);
+                    setFailed(false);
+                    void openYoutubeTrailer(id).then((result) => {
+                        setBusy(false);
+                        if (!result.ok) setFailed(true);
+                    });
+                }}
+            />
+            {failed ? (
+                <p class="muted" style={{ flexBasis: "100%", margin: 0 }}>
+                    {t.trailerFailed}
+                </p>
+            ) : null}
+        </>
+    );
 }
 
 function useDetails(item: Item, kind: "movie" | "show") {
@@ -143,6 +176,7 @@ export function FilmPage(props: { item: Item }) {
                     ) : (
                         <Button kind="primary" start label={t.play} onClick={() => void play(item, [item], 0)} />
                     )}
+                    {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
                     <FavouriteButton item={item} />
                     <Button label={t.addToList} onClick={() => setAdding(true)} />
                     <Button
@@ -204,7 +238,10 @@ export function ShowPage(props: { item: Item }) {
             <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
                 <Poster item={props.item} />
-                <FavouriteButton item={props.item} />
+                <div class="buttons" data-row>
+                    {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
+                    <FavouriteButton item={props.item} />
+                </div>
             </div>
             <div class="detail-text">
                 <h1>{details?.title || name}</h1>
