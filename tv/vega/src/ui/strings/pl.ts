@@ -154,7 +154,7 @@ export const pl: Strings = {
     gettingDetails: "Pobieranie szczegółów…",
     detailsFailed: "Nie można połączyć się z TMDB. Pokazujemy szczegóły z playlisty.",
     trailer: "Zwiastun",
-    trailerBack: "Wstecz zamyka zwiastun",
+    trailerBack: "Wstecz zamyka zwiastun; W dół wchodzi do wideo",
     trailerFailed: "Nie udało się odtworzyć zwiastuna. Sprawdź internet na sticku i spróbuj ponownie.",
     cast: "Obsada",
     personMovie: "Film",

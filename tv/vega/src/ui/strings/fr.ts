@@ -155,7 +155,7 @@ export const fr: Strings = {
     gettingDetails: "Récupération des détails…",
     detailsFailed: "Impossible de joindre TMDB. Voici les détails de la playlist.",
     trailer: "Bande-annonce",
-    trailerBack: "Retour ferme la bande-annonce",
+    trailerBack: "Retour ferme la bande-annonce ; Bas entre dans la vidéo",
     trailerFailed: "Impossible de lire la bande-annonce. Vérifiez la connexion du téléviseur et réessayez.",
     cast: "Distribution",
     personMovie: "Film",

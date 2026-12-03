@@ -151,7 +151,7 @@ export const ar: Strings = {
     gettingDetails: "جارٍ جلب التفاصيل…",
     detailsFailed: "تعذّر الوصول إلى TMDB. تُعرض تفاصيل قائمة التشغيل نفسها.",
     trailer: "الإعلان",
-    trailerBack: "رجوع يغلق الإعلان",
+    trailerBack: "رجوع يغلق الإعلان؛ أسفل يدخل إلى الفيديو",
     trailerFailed: "تعذّر تشغيل الإعلان. تحقق من اتصال الجهاز بالإنترنت وحاول مرة أخرى.",
     cast: "طاقم التمثيل",
     personMovie: "فيلم",
