@@ -1459,3 +1459,92 @@ describe("lazy M3U episodes on Vega", () => {
         ]);
     });
 });
+
+describe("last channel and mini-guide tune on Vega", () => {
+    const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+    const answers: Record<string, unknown> = {
+        account: { user_info: { auth: 1, status: "Active" } },
+        get_live_categories: [{ category_id: "1", category_name: "News" }],
+        get_live_streams: [
+            { stream_id: 5, name: "Harbour News", category_id: "1" },
+            { stream_id: 6, name: "City Night", category_id: "1" },
+        ],
+        get_vod_categories: [],
+        get_vod_streams: [],
+        get_series_categories: [],
+        get_series: [],
+    };
+    const xtream: Http = {
+        async getJson(url) {
+            return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+        },
+        async postJson() {
+            return { status: 500, body: null };
+        },
+        async text(url) {
+            return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+        },
+    };
+
+    it("remembers the last channel per playlist, starts on it when the setting is on, and flips back without a second stream", async () => {
+        let open = 0;
+        let highest = 0;
+        const player = {
+            open: async () => {
+                open += 1;
+                highest = Math.max(highest, open);
+            },
+            close: async () => {
+                open = Math.max(0, open - 1);
+            },
+        };
+        const store = memoryStore();
+        const model = new AppModel({ ...services(xtream, store), player });
+        await model.useLogin(login);
+        await until(() => (model.state.lineup?.channels.length ?? 0) >= 2);
+        const [first, second] = model.visibleChannels();
+        expect(first && second).toBeTruthy();
+        await model.play(first);
+        await model.play(second);
+        expect(model.trail.previousId).toBe(first.id);
+        expect(highest).toBe(1);
+
+        await model.flipBack();
+        expect(model.state.channelId).toBe(first.id);
+        expect(highest).toBe(1);
+
+        await model.setPrefs({ startOnLastChannel: true });
+        await model.stopPlaying();
+
+        const again = new AppModel({ ...services(xtream, store), player });
+        await again.boot();
+        // Setting on and no Who's watching: boot auto-starts the last watched channel.
+        await until(() => again.state.route === "player");
+        expect(again.state.channelId).toBe(first.id);
+        expect(highest).toBe(1);
+    });
+
+    it("waits for Who's watching before starting on the last channel", async () => {
+        const store = memoryStore();
+        const model = new AppModel(services(xtream, store));
+        await model.useLogin(login);
+        await until(() => (model.state.lineup?.channels.length ?? 0) >= 1);
+        const [first] = model.visibleChannels();
+        await model.play(first);
+        await model.stopPlaying();
+        await model.setPrefs({ startOnLastChannel: true });
+        // Two profiles and none picked yet: start-on-last must wait (StartUp.startsOnLastChannel on Android).
+        (model as unknown as { set: (p: object) => void; picked: boolean }).set({
+            profiles: {
+                profiles: [
+                    { id: "a", name: "Ada", kids: false, pinHash: null, avatar: null },
+                    { id: "b", name: "Bea", kids: false, pinHash: null, avatar: null },
+                ],
+                parentalPin: null,
+            },
+        });
+        (model as unknown as { picked: boolean }).picked = false;
+        expect(await model.maybeStartLastChannel()).toBe(false);
+        expect(model.state.route).not.toBe("player");
+    });
+});

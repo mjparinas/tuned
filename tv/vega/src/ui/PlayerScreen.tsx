@@ -9,6 +9,7 @@ import * as React from "react";
 import { Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
+import { MiniGuide } from "./MiniGuide";
 import { Button, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
@@ -38,6 +39,7 @@ export const PlayerScreen = React.forwardRef<
     const dp = useDp();
     const [playback, setPlayback] = React.useState<PlaybackState>(shown?.playback ?? "starting");
     const [controls, setControls] = React.useState(!!shown?.controls);
+    const [guideOpen, setGuideOpen] = React.useState(false);
     const [digits, setDigits] = React.useState("");
     const hideTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const digitTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,6 +49,11 @@ export const PlayerScreen = React.forwardRef<
     const [position, setPosition] = React.useState(shown?.position ?? { at: 0, length: 0 });
     const [paused, setPaused] = React.useState(!!shown?.paused);
     const tune = vod ? null : state.tune;
+    const canGuide = !!channel && model.visibleChannels().length > 1;
+
+    React.useEffect(() => {
+        setGuideOpen(false);
+    }, [state.channelId, vod]);
 
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
@@ -92,6 +99,10 @@ export const PlayerScreen = React.forwardRef<
 
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (guideOpen) {
+                setGuideOpen(false);
+                return true;
+            }
             if (!controls) return false;
             setControls(false);
             return true;
@@ -101,6 +112,10 @@ export const PlayerScreen = React.forwardRef<
     useTVEventHandler((event: HWEvent) => {
         if (shown || event.eventKeyAction === 1) return;
         const type = event.eventType;
+        if (guideOpen) {
+            if (type === "menu") setGuideOpen(false);
+            return;
+        }
         if (vod) {
             if (type === "select" || type === "play_pause" || type === "playpause") {
                 if (controls || type !== "select") {
@@ -131,6 +146,12 @@ export const PlayerScreen = React.forwardRef<
         }
         if (!controls && (type === "up" || type === "channel_up")) return void model.zap(-1);
         if (!controls && (type === "down" || type === "channel_down")) return void model.zap(1);
+        // Fire TV has no Guide key: Menu opens the mini guide on live, as Android's Fire TV build does.
+        if (type === "menu" && canGuide) {
+            setControls(false);
+            setGuideOpen(true);
+            return;
+        }
         if (type === "select" || type === "menu" || type === "info" || type === "left" || type === "right") showControls();
     });
 
@@ -206,7 +227,8 @@ export const PlayerScreen = React.forwardRef<
                     {digits}
                 </Text>
             ) : null}
-            {controls && channel ? (
+            {guideOpen && channel ? <MiniGuide model={model} state={state} channel={channel} onClose={() => setGuideOpen(false)} /> : null}
+            {controls && !guideOpen && channel ? (
                 <View
                     style={{
                         position: "absolute",
@@ -235,6 +257,17 @@ export const PlayerScreen = React.forwardRef<
                             {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
                         </Text>
                     ))}
+                    {canGuide ? (
+                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                            <Button
+                                label={t.channelList}
+                                onPress={() => {
+                                    setControls(false);
+                                    setGuideOpen(true);
+                                }}
+                            />
+                        </View>
+                    ) : null}
                     {tune && tune.found ? (
                         // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14), justifyContent: "flex-end" }}>

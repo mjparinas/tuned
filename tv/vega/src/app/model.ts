@@ -49,6 +49,7 @@ import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable } from "@tuned/sha
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
+import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
 import { search as searchItems } from "@tuned/shared/search";
@@ -121,6 +122,8 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
+    startOnLastChannel: boolean;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -133,6 +136,7 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    startOnLastChannel: false,
 };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
@@ -374,6 +378,12 @@ export class AppModel {
     private libraryRead = false;
     readonly account: TunedAccount;
     readonly stream: OneStream;
+    /** Last live channel per playlist and profile; migrates Vega's old global `tuned:lastChannel`. */
+    readonly lastChannels: LastChannels;
+    /** In-session flip-back trail; distinct from lastChannels (start-on-last across launches). */
+    readonly trail = new ChannelTrail();
+    /** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
+    private didAutoStart = false;
     private listeners = new Set<() => void>();
 
     constructor(readonly services: Services) {
@@ -389,6 +399,7 @@ export class AppModel {
         });
         this.stream = new OneStream(services.player);
         const shared = sharedStore(services.store);
+        this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
         this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
         this.shared = shared;
         const say = (tag: string, message: string) => log.info(tag, message);
@@ -448,11 +459,10 @@ export class AppModel {
 
     /** Opening the app: the saved channels at once, then a refresh once the screen is up if they're old. */
     async boot(): Promise<void> {
-        const [login, lineup, account, last] = await Promise.all([
+        const [login, lineup, account] = await Promise.all([
             this.saved.loadLogin().catch(() => null),
             this.saved.loadLineup().catch(() => null),
             this.account.state().then(accountView, () => null),
-            this.saved.loadLastChannel().catch(() => null),
         ]);
         rememberSecrets(login);
         if (account) await this.readProfiles();
@@ -464,8 +474,11 @@ export class AppModel {
             this.set({ login, account, route: "loading" });
             return this.firstDownload();
         }
-        this.set({ login, lineup, account, channelId: last ?? lineup.channels[0]?.id ?? null });
-        this.set({ route: this.home() });
+        this.set({ login, lineup, account });
+        const last = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
+        const start = resolveStartChannel(last, this.shownChannels()) ?? lineup.channels[0] ?? null;
+        this.set({ channelId: start?.id ?? null, route: this.home() });
+        launchSafely("boot.autostart", () => this.maybeStartLastChannel());
         launchSafely("boot.background", async () => {
             await this.services.quietStart?.();
             await this.readSavedLibrary();
@@ -474,6 +487,26 @@ export class AppModel {
             else if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
             if (account) await this.checkAccount();
         });
+    }
+
+    /**
+     * Settings › Start on the last channel: once Who's watching is answered, open the player on the last visible
+     * live channel (or the first when none is stored). One attempt per app open.
+     */
+    async maybeStartLastChannel(): Promise<boolean> {
+        if (this.didAutoStart) return false;
+        const waiting = this.state.profiles.profiles.length > 1 && !this.picked;
+        if (!startsOnLastChannel({ startOnLastChannel: this.state.prefs.startOnLastChannel, waitingForProfile: waiting })) {
+            return false;
+        }
+        const channels = this.visibleChannels();
+        if (!channels.length) return false;
+        this.didAutoStart = true;
+        const saved = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
+        const channel = resolveStartChannel(saved, channels);
+        if (!channel) return false;
+        await this.play(channel);
+        return true;
     }
 
     /** Favourites, Continue watching, reminders and channel health for the playlist and profile in use. */
@@ -719,6 +752,8 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    startOnLastChannel:
+                        typeof saved.startOnLastChannel === "boolean" ? saved.startOnLastChannel : DEFAULT_PREFS.startOnLastChannel,
                 },
             });
         } catch (error) {
@@ -1125,10 +1160,19 @@ export class AppModel {
     async play(channel: Channel): Promise<void> {
         this.scrobbleEnd();
         this.endTune();
+        this.trail.open(channel.id);
         this.set({ channelId: channel.id, vod: null, route: "player" });
-        launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
+        launchSafely("play.remember", () => this.lastChannels.save(this.state.playlistId, this.state.profileId, channel.id));
         await this.stream.play(channel.url);
         launchSafely("play.guide", () => this.loadGuide(channel));
+    }
+
+    /** Flip back to the channel watched immediately before this one (session trail; one connection). */
+    async flipBack(): Promise<void> {
+        const id = this.trail.previousId;
+        if (!id || this.state.vod) return;
+        const channel = this.shownChannels().find((c) => c.id === id) ?? this.state.lineup?.channels.find((c) => c.id === id);
+        if (channel) await this.play(channel);
     }
 
     /** Up and down in the player: the next or previous channel in the list being shown, wrapping round. */
@@ -1753,7 +1797,11 @@ export class AppModel {
         if (id !== this.state.profileId) await this.switchProfile(id);
         await this.seedFavourites();
         await this.syncProgressFromAccount();
+        const last = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
+        const start = resolveStartChannel(last, this.shownChannels());
+        if (start) this.set({ channelId: start.id });
         this.set({ route: "live" });
+        launchSafely("profile.autostart", () => this.maybeStartLastChannel());
     }
 
     private async switchProfile(id: string | null): Promise<void> {

@@ -173,12 +173,18 @@ export function storage(store: Store) {
         /** Switching playlists: the open one's channels, movies and last channel go, so the next one's download replaces them. */
         async clearDownloads(): Promise<void> {
             const heads = [KEYS.lineupHead, KEYS.libraryHead];
+            const lastHead = `${PREFIX}lastChannel`;
             const gone = (await store.keys()).filter(
-                (k) => heads.some((h) => k === h || k.startsWith(`${h}:`)) || k === KEYS.lastChannel || k.startsWith(`${PREFIX}deferred:`),
+                (k) =>
+                    heads.some((h) => k === h || k.startsWith(`${h}:`)) ||
+                    k === lastHead ||
+                    k.startsWith(`${lastHead}.`) ||
+                    k.startsWith(`${PREFIX}deferred:`),
             );
             if (gone.length) await store.remove(gone);
         },
 
+        /** @deprecated Prefer LastChannels in AppModel; kept for older tests that write the legacy key. */
         loadLastChannel: () => store.get(KEYS.lastChannel),
         saveLastChannel: (id: string) => store.set(KEYS.lastChannel, id),
 

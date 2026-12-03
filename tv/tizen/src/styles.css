@@ -682,6 +682,87 @@ button.row:focus {
     gap: 20px;
 }
 
+.mini-guide {
+    position: absolute;
+    top: var(--safe-y);
+    right: var(--safe-x);
+    bottom: var(--safe-y);
+    width: 320px;
+    display: flex;
+    flex-direction: column;
+    background: rgba(16, 16, 20, 0.9);
+    border-radius: 16px;
+    overflow: hidden;
+    z-index: 2;
+}
+
+.mini-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 8px;
+}
+
+.mini-guide-head h2 {
+    margin: 0;
+    font-size: 28px;
+}
+
+.mini-guide-close {
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 24px;
+    background: transparent;
+    color: var(--text);
+    font-size: 24px;
+}
+
+.mini-guide .vlist {
+    flex: 1;
+    min-height: 0;
+}
+
+.mini-channel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 100%;
+    padding: 0 16px;
+}
+
+.mini-channel.playing .name {
+    color: #b9a8ff;
+}
+
+.mini-channel .mini-texts {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+}
+
+.mini-channel .name {
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mini-channel .now {
+    color: var(--muted);
+    font-size: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mini-channel .playing-label {
+    color: #b9a8ff;
+    font-size: 18px;
+    flex: none;
+}
+
 .banner {
     position: absolute;
     left: var(--safe-x);
