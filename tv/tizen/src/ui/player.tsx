@@ -13,6 +13,8 @@ import {
     bumpSpeed,
     dial,
     flipBack,
+    goLive,
+    liveBehind,
     nextEpisodeVisible,
     playNextEpisode,
     playback,
@@ -190,7 +192,8 @@ export function Player() {
                 return false;
             case "left":
             case "right":
-                if (!shown && !live) {
+                // Movies always; live only when Premium and the provider keeps a DVR window.
+                if (!shown && (!live || position().length > 0)) {
                     seekBy(press.action === "right" ? 10_000 : -10_000);
                     show();
                     return true;
@@ -299,6 +302,15 @@ export function Player() {
                                 {on.next ? (
                                     <div class="programme muted">
                                         {t.nextOn} · {timeOfDay(on.next.start)} {on.next.title}
+                                    </div>
+                                ) : null}
+                                {p.paused ? <p class="muted">{t.paused}</p> : null}
+                                {length > 0 ? (
+                                    <div class="seek">
+                                        <span>{clock(at)}</span>
+                                        <Bar done={at} total={length} />
+                                        <span>{t.liveEdge}</span>
+                                        {liveBehind() ? <Button kind="primary" label={t.goLive} onClick={() => goLive()} /> : null}
                                     </div>
                                 ) : null}
                             </>

@@ -112,6 +112,8 @@ export const hi: Strings = {
     episodeCount: (n: number) => `${num(n)} एपिसोड`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "रुका हुआ",
+    goLive: "लाइव पर जाएँ",
+    liveEdge: "लाइव",
     audio: "ऑडियो",
     captions: "कैप्शन",
     captionsOff: "बंद",

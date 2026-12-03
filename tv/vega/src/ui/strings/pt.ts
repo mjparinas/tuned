@@ -116,6 +116,8 @@ export const pt: Strings = {
     episodeCount: (n: number) => count(n, "episódio", "episódios"),
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "Pausado",
+    goLive: "Ir para o ao vivo",
+    liveEdge: "Ao vivo",
     audio: "Áudio",
     captions: "Legendas",
     captionsOff: "Desativadas",

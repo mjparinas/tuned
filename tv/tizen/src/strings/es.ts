@@ -141,6 +141,8 @@ export const es: Strings = {
     captions: "Subtítulos",
     captionsOff: "Desactivados",
     paused: "En pausa",
+    goLive: "Ir al directo",
+    liveEdge: "Directo",
     skipIntro: "Saltar intro",
     nextEpisode: "Siguiente episodio",
     speed: "Velocidad",

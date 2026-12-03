@@ -1,16 +1,19 @@
 // What plays, and the remote's moves while it does: channel up and down, typing a number, flipping back to the last
-// channel, pausing and seeking a movie, next episode, skip intro and VOD speed. Every open goes through OneConnection,
-// so there is never a second stream (scope.md), and a failed open leaves nothing open and says so on screen with Try again.
+// channel, pausing and seeking a movie, next episode, skip intro and VOD speed. Live: pause freezes the picture;
+// Premium + a provider DVR window (AVPlay GET_LIVE_DURATION) allows rewind and Go live on the same connection.
+// Every open goes through OneConnection, so there is never a second stream (scope.md), and a failed open leaves
+// nothing open and says so on screen with Try again.
 import { OneConnection, StalkerLinks, core, resolvePlayUrl, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
 import { isLink as isStalkerLink, requestHeaders } from "@tuned/shared/stalker";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
+import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { accountHistoryEntry, accountProfile, current, rememberLastChannel, redactor, settings } from "../app.ts";
+import { account, accountHistoryEntry, accountProfile, current, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
@@ -29,6 +32,8 @@ export interface TvPlayer extends StreamPlayer {
     duration(): number;
     tracks(): { index: number; type: string; label: string }[];
     selectTrack(type: string, index: number): void;
+    /** Provider live DVR window when the stream keeps past segments; null for raw live TS. */
+    liveWindow?(): LiveWindow | null;
     /** VOD only; false when the platform refused the rate (AVPlay integer limits). */
     setPlaybackRate?(rate: number): boolean;
 }
@@ -403,9 +408,21 @@ export function togglePause(): void {
     playback.set((x) => ({ ...x, paused: !x.paused }));
 }
 
+/** Premium and a provider DVR window: the same connection can scrub; otherwise live seek is a no-op. */
+function liveDvr(): LiveWindow | null {
+    if (!player || !account.get().premium) return null;
+    return player.liveWindow?.() ?? null;
+}
+
 export function seekBy(ms: number): void {
     const p = playback.get();
-    if (!player || p.state !== "playing" || !p.item || p.item.kind === "live") return;
+    if (!player || p.state !== "playing" || !p.item) return;
+    if (p.item.kind === "live") {
+        const window = liveDvr();
+        if (!window) return;
+        player.seek(clampLiveSeek(player.position() + ms, window));
+        return;
+    }
     const length = player.duration();
     const from = player.position();
     const to = Math.max(0, from + ms);
@@ -466,6 +483,38 @@ export function bumpSpeed(): void {
     playback.set((x) => ({ ...x, speed: next }));
 }
 
-export const position = (): { at: number; length: number } => ({ at: player?.position() ?? 0, length: player?.duration() ?? 0 });
+/** Jump to the live edge of a provider DVR window (Android's Go live), still on the same connection. */
+export function goLive(): boolean {
+    const p = playback.get();
+    if (!player || p.state !== "playing" || p.item?.kind !== "live") return false;
+    const window = liveDvr();
+    if (!window) return false;
+    player.seek(goLivePosition(window));
+    if (p.paused) {
+        player.resume();
+        playback.set((x) => ({ ...x, paused: false }));
+    }
+    return true;
+}
+
+/** Playing live from behind the provider's live edge (after a pause or rewind into the DVR window). */
+export function liveBehind(): boolean {
+    const p = playback.get();
+    if (!player || p.item?.kind !== "live" || p.state !== "playing") return false;
+    const window = liveDvr();
+    if (!window) return false;
+    return isBehindLive(player.position(), window);
+}
+
+export const position = (): { at: number; length: number } => {
+    const p = playback.get();
+    if (p.item?.kind === "live") {
+        const window = liveDvr();
+        if (window) {
+            return { at: Math.max(0, (player?.position() ?? 0) - window.startMs), length: Math.max(0, window.endMs - window.startMs) };
+        }
+    }
+    return { at: player?.position() ?? 0, length: player?.duration() ?? 0 };
+};
 export const tracks = () => player?.tracks() ?? [];
 export const selectTrack = (type: string, index: number) => player?.selectTrack(type, index);

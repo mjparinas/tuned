@@ -140,6 +140,8 @@ export const zh: Strings = {
     captions: "字幕",
     captionsOff: "关闭",
     paused: "已暂停",
+    goLive: "回到直播",
+    liveEdge: "直播",
     skipIntro: "跳过片头",
     nextEpisode: "下一集",
     speed: "速度",

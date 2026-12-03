@@ -142,6 +142,8 @@ export const en = {
     captions: "Captions",
     captionsOff: "Off",
     paused: "Paused",
+    goLive: "Go live",
+    liveEdge: "Live",
     skipIntro: "Skip intro",
     nextEpisode: "Next episode",
     speed: "Speed",

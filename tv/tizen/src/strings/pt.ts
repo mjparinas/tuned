@@ -140,6 +140,8 @@ export const pt: Strings = {
     captions: "Legendas",
     captionsOff: "Desativadas",
     paused: "Pausado",
+    goLive: "Ir para o ao vivo",
+    liveEdge: "Ao vivo",
     skipIntro: "Pular abertura",
     nextEpisode: "Próximo episódio",
     speed: "Velocidade",

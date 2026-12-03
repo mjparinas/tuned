@@ -114,6 +114,8 @@ export const tr: Strings = {
     episodeCount: (n: number) => `${num(n)} bölüm`,
     rating: (r: number) => `★ ${r.toFixed(1).replace(".", ",")}`,
     paused: "Duraklatıldı",
+    goLive: "Canlıya dön",
+    liveEdge: "Canlı",
     audio: "Ses",
     captions: "Altyazılar",
     captionsOff: "Kapalı",

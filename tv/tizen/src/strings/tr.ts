@@ -140,6 +140,8 @@ export const tr: Strings = {
     captions: "Altyazılar",
     captionsOff: "Kapalı",
     paused: "Duraklatıldı",
+    goLive: "Canlıya dön",
+    liveEdge: "Canlı",
     skipIntro: "Girişi atla",
     nextEpisode: "Sonraki bölüm",
     speed: "Hız",

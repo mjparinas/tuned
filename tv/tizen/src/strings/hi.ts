@@ -139,6 +139,8 @@ export const hi: Strings = {
     captions: "कैप्शन",
     captionsOff: "बंद",
     paused: "रुका हुआ",
+    goLive: "लाइव पर जाएँ",
+    liveEdge: "लाइव",
     skipIntro: "इंट्रो छोड़ें",
     nextEpisode: "अगला एपिसोड",
     speed: "गति",

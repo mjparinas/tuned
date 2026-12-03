@@ -140,6 +140,8 @@ export const ar: Strings = {
     captions: "الترجمة المصاحبة",
     captionsOff: "إيقاف",
     paused: "متوقف مؤقتًا",
+    goLive: "البث المباشر",
+    liveEdge: "مباشر",
     skipIntro: "تخطي المقدمة",
     nextEpisode: "الحلقة التالية",
     speed: "السرعة",

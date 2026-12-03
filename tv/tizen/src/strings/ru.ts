@@ -144,6 +144,8 @@ export const ru: Strings = {
     captions: "Субтитры",
     captionsOff: "Выкл.",
     paused: "Пауза",
+    goLive: "К прямому эфиру",
+    liveEdge: "Эфир",
     skipIntro: "Пропустить заставку",
     nextEpisode: "Следующая серия",
     speed: "Скорость",

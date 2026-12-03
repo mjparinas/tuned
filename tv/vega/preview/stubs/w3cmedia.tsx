@@ -7,7 +7,8 @@ export class VideoPlayer {
     autoplay = false;
     src = "";
     currentTime = 0;
-    duration = 0;
+    duration = NaN;
+    seekable = { length: 0, start: () => 0, end: () => 0 };
     playbackRate = 1;
     paused = true;
     audioTracks = { length: 0 } as { length: number };

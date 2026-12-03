@@ -113,6 +113,8 @@ export const en = {
     episodeCount: (n: number) => `${n.toLocaleString("en-CA")} ${n === 1 ? "episode" : "episodes"}`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "Paused",
+    goLive: "Go live",
+    liveEdge: "Live",
     audio: "Audio",
     captions: "Captions",
     captionsOff: "Off",

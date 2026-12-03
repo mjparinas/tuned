@@ -148,6 +148,8 @@ export const pl: Strings = {
     captions: "Napisy",
     captionsOff: "Wył.",
     paused: "Wstrzymano",
+    goLive: "Przejdź na żywo",
+    liveEdge: "Na żywo",
     skipIntro: "Pomiń czołówkę",
     nextEpisode: "Następny odcinek",
     speed: "Prędkość",

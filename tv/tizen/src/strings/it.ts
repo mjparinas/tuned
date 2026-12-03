@@ -140,6 +140,8 @@ export const it: Strings = {
     captions: "Sottotitoli",
     captionsOff: "Disattivati",
     paused: "In pausa",
+    goLive: "Vai al live",
+    liveEdge: "Live",
     skipIntro: "Salta intro",
     nextEpisode: "Prossimo episodio",
     speed: "Velocità",

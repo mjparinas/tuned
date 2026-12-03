@@ -140,6 +140,8 @@ export const de: Strings = {
     captions: "Untertitel",
     captionsOff: "Aus",
     paused: "Pausiert",
+    goLive: "Zur Live-Übertragung",
+    liveEdge: "Live",
     skipIntro: "Intro überspringen",
     nextEpisode: "Nächste Folge",
     speed: "Tempo",

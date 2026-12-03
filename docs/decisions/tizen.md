@@ -58,6 +58,16 @@ The `.wgt` CI builds is unsigned. Samsung's store and a TV in developer mode tak
 - **Never log a login**: everything that reaches an error message goes through Xtream's `redact` from :core, and an M3U link is never shown whole.
 - **No sleep timer and no second video**, as everywhere ([scope](scope.md)).
 
+## Live pause and rewind (2026-12-02)
+
+Android keeps a local copy of the stream it plays (`LiveBuffer` / `LiveTimeshift`) so every live channel can pause and rewind. AVPlay is opaque: the app cannot tee those bytes, and a Tizen web app cannot run Tuned's local segmenter server. The workable subset on the same connection:
+
+- **Pause** always freezes the picture (`avplay.pause()`), free or Premium.
+- **Rewind / Go live** (Premium): only when the provider already keeps past segments. Samsung exposes that window as `getStreamingProperty("GET_LIVE_DURATION")` (`"start|end"` ms). Seek stays inside it; **Go live** seeks to the live edge. Typical Xtream continuous `.ts` live has no window, so rewind stays off.
+- **Catch-up** from the guide (already built) stays the path for past programmes on archive channels.
+
+See [tv-parity](tv-parity.md) › Live pause and rewind.
+
 ## Recording (2026-12-02)
 
 Instant and scheduled live recording ported as far as Tizen allows (`@tuned/shared/recording`, `tv/tizen/src/recording.ts`; [player](player.md) › Recording, [tv-parity](tv-parity.md)):
@@ -69,4 +79,4 @@ Instant and scheduled live recording ported as far as Tizen allows (`@tuned/shar
 
 ## Left out on a TV web app
 
-Downloads, pausing live TV, casting, DLNA, "open in another player", picture-in-picture, widgets and the GitHub self-updater: a Tizen web app has no long-running background, little storage and no sockets for Tuned's segmenter. The playlist and guide refresh when the app opens and every few hours while it's open, instead of in the background. Samsung's store updates the app.
+Downloads, Android-style local live timeshift (device buffer of every channel), casting, DLNA, "open in another player", picture-in-picture, widgets and the GitHub self-updater: a Tizen web app has no long-running background, little storage and no sockets for Tuned's segmenter. Instant and scheduled recording are Partial (see Recording above). Live pause freezes the picture; Premium rewind only inside provider DVR. The playlist and guide refresh when the app opens and every few hours while it's open, instead of in the background. Samsung's store updates the app.

@@ -113,6 +113,8 @@ export const ar: Strings = {
     episodeCount: (n: number) => `الحلقات: ${num(n)}`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "متوقف مؤقتًا",
+    goLive: "البث المباشر",
+    liveEdge: "مباشر",
     audio: "الصوت",
     captions: "الترجمة المصاحبة",
     captionsOff: "إيقاف",

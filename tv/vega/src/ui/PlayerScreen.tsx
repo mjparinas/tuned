@@ -11,6 +11,7 @@ import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SubtitleFailed, type Result, type Search } from "@tuned/shared/opensubtitles";
 import type { AppModel, State } from "../app/model";
+import { hasPremium } from "../app/model";
 import { lineAt, onDemand, problemMessage, resultLabel } from "../app/subtitles";
 import type { Playable } from "../core/models";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
@@ -176,6 +177,8 @@ export const PlayerScreen = React.forwardRef<
         },
     }));
 
+    const canLiveRewind = !vod && hasPremium(state.account) && !!player.liveWindow();
+
     useTVEventHandler((event: HWEvent) => {
         if (shown || event.eventKeyAction === 1 || searchOpen) return;
         const type = event.eventType;
@@ -216,6 +219,22 @@ export const PlayerScreen = React.forwardRef<
         // Android KEYCODE_LAST_CHANNEL / a remote's flip-back; sticks without that key use the on-screen button.
         if (type === "last_channel" || type === "previous_channel" || type === "channel_last") {
             void model.flipBack();
+            return;
+        }
+        if (type === "play_pause" || type === "playpause") {
+            const now = player.togglePause();
+            setPaused(now);
+            showControls();
+            return;
+        }
+        if (canLiveRewind && (type === "left" || type === "rewind")) {
+            player.seekLiveBy(-SKIP_S);
+            showControls();
+            return;
+        }
+        if (canLiveRewind && (type === "right" || type === "fast_forward")) {
+            player.seekLiveBy(SKIP_S);
+            showControls();
             return;
         }
         if (!controls && (type === "up" || type === "channel_up")) return void model.zap(-1);
@@ -440,6 +459,21 @@ export const PlayerScreen = React.forwardRef<
                             {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
                         </Text>
                     ))}
+                    {paused ? <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text> : null}
+                    {canLiveRewind && player.liveBehind() ? (
+                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                            <Button
+                                label={t.goLive}
+                                filled
+                                start
+                                onPress={() => {
+                                    player.goLive();
+                                    setPaused(false);
+                                    showControls();
+                                }}
+                            />
+                        </View>
+                    ) : null}
                     <View style={{ flexDirection: "row", alignItems: "center", gap: dp(12), justifyContent: "flex-end" }}>
                         {canGuide ? (
                             <Button

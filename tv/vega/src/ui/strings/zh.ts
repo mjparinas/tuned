@@ -113,6 +113,8 @@ export const zh: Strings = {
     episodeCount: (n: number) => `${num(n)} 集`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "已暂停",
+    goLive: "回到直播",
+    liveEdge: "直播",
     audio: "音频",
     captions: "字幕",
     captionsOff: "关闭",

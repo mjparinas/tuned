@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, in-band audio / CC, and live reconnect / backup copies; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, in-band audio / CC, and live reconnect / backup copies; Melvin, 2026-12-02).
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -248,6 +248,17 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 **Hard player limit:** Amazon's W3C media player in **URL mode** (what Vega uses for Xtream `.ts` live links and flat MP4/MKV; [vega](vega.md)) does not populate `audioTracks` / `textTracks` on the JS side (Amazon Developer Community, 2026-07-21). Embedded MKV text pads are not linked in that pipeline either. So on today's sticks the pickers stay greyed for URL-mode streams. MSE + Shaka would expose tracks, but stays out until someone needs HLS-only providers (same leave-out as patched hls.js). Out-of-band OpenSubtitles is a separate thread.
 
+## Live pause and rewind
+
+| Behaviour                                                         | Android TV                           | Samsung                                                               | Vega                                                              |
+| ----------------------------------------------------------------- | ------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Local LiveBuffer (tee the playing stream into on-device segments) | Yes (`LiveBuffer` / `LiveTimeshift`) | No — AVPlay is opaque; no local segmenter server                      | No — URL-mode VideoPlayer is opaque; no local segmenter           |
+| Pause freezes the live picture on the same connection             | Yes                                  | Yes (`avplay.pause()`)                                                | Yes (`VideoPlayer.pause()`)                                       |
+| Rewind / Go live (Premium)                                        | Yes, from the local buffer           | Only inside provider DVR (`GET_LIVE_DURATION`) on the same connection | Only when `seekable` reports a window (rare for continuous `.ts`) |
+| Catch-up from the guide for past programmes                       | Yes                                  | Yes                                                                   | Yes                                                               |
+
+**Gap (hard OS limit):** Android copies the bytes of the stream it plays. Tizen and Vega cannot intercept those bytes, and neither port runs Tuned's local HTTP segmenter. Closest subset: pause freeze always; Premium seek/Go live only when the provider already keeps past segments on that same connection; guide catch-up for archived programmes. See [player](player.md), [tizen](tizen.md), [vega](vega.md).
+
 ## Instant and scheduled recording
 
 | Behaviour                                   | Android TV          | Samsung                                                                            | Vega                                                                                                          |
@@ -280,8 +291,8 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 
 ## Related
 
-- [playlist](playlist.md) › Whole-guide search, Grid guide
-- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording, live reconnect and backup copies; mini guide, start on the last channel, channel numbers and flip back
+- [playlist](playlist.md) › Whole-guide search, Grid guide, Live TV list now/next
+- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording, live pause/rewind, live reconnect and backup copies, OpenSubtitles; mini guide, start on the last channel, channel numbers and flip back
 - [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file; Instant switching back
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
