@@ -148,7 +148,7 @@ export const en = {
     gettingDetails: "Getting details…",
     detailsFailed: "Couldn't reach TMDB. Showing the playlist's own details.",
     trailer: "Trailer",
-    trailerBack: "Back closes the trailer",
+    trailerBack: "Back closes the trailer; Down enters the video",
     trailerFailed: "Couldn't play the trailer. Check the stick's internet and try again.",
     cast: "Cast",
     personMovie: "Movie",
