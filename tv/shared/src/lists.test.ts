@@ -210,7 +210,7 @@ test("history op writes 64-bit ids whole and never overwrites a newer watch time
     assert.deepEqual(historyFromBackup(saved)["1"], [{ itemId: big, positionMs: 300000, durationMs: 3600000, watchedAt: 5000 }]);
 });
 
-test("WatchProgress.merge takes newer remote positions and keeps items finished elsewhere as watched", async () => {
+test("WatchProgress.merge takes newer remote positions; finished ones leave Continue Watching but stay watched", async () => {
     const store = new MemoryStore();
     const wp = new WatchProgress(store, "progress.test", () => 2000);
     await wp.save("m1", "m1", 120, 3600); // watchedAt = 2000

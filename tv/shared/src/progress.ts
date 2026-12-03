@@ -1,7 +1,7 @@
 // Where each movie and episode was left, Continue Watching, and watched marks: unfinished stay in the row; finished
-// (played to the end or marked by hand) keep a finished entry so posters and episode rows can show a check, as Android
-// does (docs/decisions/playlist.md). Kept in the app's own store; the account's history merges in, newest wins.
-// `@tuned/shared/progress`.
+// (played to the end, marked by hand, or imported from Trakt/Simkl) keep a finished entry so posters and episode rows
+// can show a check, as Android does (docs/decisions/trakt.md, playlist.md). Kept in the app's own store; the account's
+// history merges in, newest wins. `@tuned/shared/progress`.
 import type { KeyValueStore } from "./platform.ts";
 
 export interface Watched {
@@ -26,11 +26,17 @@ export const WATCHED = 0.92;
 export const DONE = 0.95;
 /** Under this many seconds in, it isn't worth resuming. */
 export const MIN_SECONDS = 5;
-const KEEP = 300;
+/** Unfinished resume spots kept (Continue Watching). */
+const KEEP_RESUME = 300;
+/**
+ * Finished watched marks kept. Larger than resume so a Trakt/Simkl history import can land (Android keeps every
+ * finished history row).
+ */
+const KEEP_WATCHED = 5_000;
 
 export const progressKey = (playlistId: string) => `progress.${playlistId}`;
 
-/** Finished for the watched check: played to 92%, or a hand-marked finished entry (length > 0 and at at the end). */
+/** Finished for the watched check: played to 92%, or a hand-marked / imported finished entry. */
 export function isWatched(entry: Pick<Watched, "at" | "length"> | null | undefined): boolean {
     return !!entry && entry.length > 0 && entry.at >= entry.length * WATCHED;
 }
@@ -121,6 +127,30 @@ export class WatchProgress {
     }
 
     /**
+     * Marks each match watched at the service's time (Trakt/Simkl import). Skips an id that is already finished and
+     * watched more recently than the import says, so a newer play in Tuned isn't pushed back (Android
+     * markWatchedFromTrakt). Uses a finished entry of length 1 when there was no progress yet.
+     */
+    async markFromImport(matches: readonly { id: string; titleId: string; watchedAt: number }[]): Promise<void> {
+        if (!matches.length) return;
+        const byId = new Map<string, { titleId: string; watchedAt: number }>();
+        for (const match of matches) {
+            const was = byId.get(match.id);
+            if (!was || match.watchedAt > was.watchedAt) byId.set(match.id, { titleId: match.titleId, watchedAt: match.watchedAt });
+        }
+        const next = new Map(this.list.map((w) => [w.id, w]));
+        for (const [id, match] of byId) {
+            const existing = next.get(id);
+            if (existing && isWatched(existing) && existing.watchedAt >= match.watchedAt) continue;
+            const length = existing?.length && existing.length > 0 ? Math.round(existing.length) : 1;
+            next.set(id, { id, titleId: match.titleId, at: length, length, watchedAt: match.watchedAt });
+        }
+        this.list = trim([...next.values()].sort((a, b) => b.watchedAt - a.watchedAt));
+        this.tell();
+        await this.store.set(this.key, JSON.stringify(this.list));
+    }
+
+    /**
      * Merges positions from the account's backup into this device's list: for each item, the newer `watchedAt` wins.
      * A finished entry from another device is kept (watched check), and a bare start under 5 seconds removes a stale
      * local entry.
@@ -202,13 +232,11 @@ export class WatchProgress {
     }
 }
 
-/** Unfinished first (newest), then finished (newest), capped so resume stays fast. */
+/** Unfinished first (newest), then finished (newest), each capped so resume stays fast and imports can land. */
 function trim(list: Watched[]): Watched[] {
     const unfinished = list.filter((w) => !isDone(w) && w.at >= MIN_SECONDS).sort((a, b) => b.watchedAt - a.watchedAt);
     const finished = list.filter(isDone).sort((a, b) => b.watchedAt - a.watchedAt);
-    const keepUnfinished = unfinished.slice(0, KEEP);
-    const room = Math.max(0, KEEP - keepUnfinished.length);
-    return [...keepUnfinished, ...finished.slice(0, room)];
+    return [...unfinished.slice(0, KEEP_RESUME), ...finished.slice(0, KEEP_WATCHED)];
 }
 
 function isWatchedRow(x: unknown): x is Watched {

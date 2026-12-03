@@ -80,7 +80,6 @@ test("Continue Watching has the newest unfinished one per title, and finished on
         ["e2"],
     );
     assert.equal(again.watched("m1"), true);
-
     await again.markUnwatched("m1");
     assert.equal(again.watched("m1"), false);
     await again.markWatched("m1", "m1");

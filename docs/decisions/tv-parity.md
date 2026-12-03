@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, watched marks and new-episode badges, episode player controls, whole-guide programme search, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, watched marks and new-episode badges, episode player controls, whole-guide programme search, Trakt/Simkl history import, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Actor filmography and episode artwork (Melvin, 2026-12-02)
 
@@ -73,13 +73,13 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 | New-episode count on show posters         | Yes when episode ids are already on the TV (M3U deferred list or a show opened this session) | Same | Xtream shows with no episodes loaded yet show no count until opened — same limit as lazy loading |
 | New badge on episode rows after a refresh | Yes                                                                                          | Yes  | Cleared when the show is opened and those ids are recorded as seen                               |
 | Per profile / per playlist                | Yes                                                                                          | Yes  | Same key pattern as Continue Watching                                                            |
-| Sync through account history / seen       | Yes (history + seen ops on the backup)                                                       | Yes  | Trakt/Simkl history import still stays on the phone                                              |
+| Sync through account history / seen       | Yes (history + seen ops on the backup)                                                       | Yes  | Trakt/Simkl history import marks finished progress rows on the TV too                            |
 
 ### Hard gaps (closest workable subset)
 
 - **Unwatched sync**: Android deletes the history row. The TV writes a zero-length history entry with a newer `watchedAt` so other devices drop the watched check; there is no dedicated delete-history op on the website change API.
 - **Xtream poster "N new" before first open**: neither TV holds every show's episode list until a show is opened, so the poster count appears once episodes are known (M3U deferred episodes, or after the first open).
-- **Trakt/Simkl import**: still out on TVs per the AGENTS parity table; badges use Tuned progress and seen only.
+- **Trakt/Simkl import**: now on both TVs via `@tuned/shared/history-import` into finished progress rows; badges still use Tuned progress and seen (import marks finished entries the same way).
 
 ## Episode queue, Skip intro and playback speed
 
@@ -92,6 +92,14 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 | Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | No (local on the TV)                         | No                   |
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
+
+## Trakt and Simkl history import (2026-12-02)
+
+Android TV imports watched history from Trakt and Simkl into Room's history (finished rows = watched marks). Both TV apps now do the same from Settings once connected, through `@tuned/shared/history-import` into `@tuned/shared/progress` (finished entries kept as watched marks, same 92% rule as Android's badges work). Matching uses cleaned title and year, films and episodes only; live TV is never imported; nothing is sent back to the service. Named steps, a count and ETA while marking, then how many were marked or Try again.
+
+**Gap:** episode matching only covers episode rows already on the device. Android often has every episode in Room; on the TVs, Xtream episodes load when a show is opened, and M3U keeps deferred episodes until then. Films match the full Movies catalogue. Unmatched titles are counted as nothing matched for that part of the history (logged; the Settings line says when nothing matched at all).
+
+**Watched store:** import writes finished progress entries (and pushes history into the Tuned account backup when signed in) so badges and Continue watching stay coherent with Android's model. Poster/episode badge UI may land in a parallel change; the store is shared.
 
 ## Local M3U playlist file (2026-12-02)
 
@@ -117,5 +125,6 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [onboarding](onboarding.md) › Playlist file
 - [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC
+- [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [tizen](tizen.md), [vega](vega.md)
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android

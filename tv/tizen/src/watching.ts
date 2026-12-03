@@ -36,6 +36,11 @@ let ready = false;
 let seenReady = false;
 let accountQueue: Promise<unknown> = Promise.resolve();
 
+/** The open progress store, for history import marking. */
+export function progressBox(): WatchProgress | null {
+    return ready ? box : null;
+}
+
 function storageKey(): string | null {
     const id = currentId.get();
     if (!id) return null;
@@ -192,6 +197,12 @@ export async function setWatched(item: Item, watched: boolean): Promise<string |
         durationMs: length,
         watchedAt: Date.now(),
     });
+}
+
+/** Marks matches from a Trakt/Simkl history import watched at the service's times. */
+export async function markFromImport(matches: readonly { id: string; titleId: string; watchedAt: number }[]): Promise<void> {
+    if (!box || !matches.length) return;
+    await box.markFromImport(matches);
 }
 
 /** Records that this show was opened with these episodes; pushes Android ids to the account when known. */
