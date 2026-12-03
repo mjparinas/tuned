@@ -309,6 +309,19 @@ Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing
 
 **Why Vega can do less** (details in [Vega OS](vega.md#captions)): Amazon's `VideoPlayer` in URL mode marks `textTracks`, `audioTracks` and `addTextTrack` as `@hidden` (not promised), exposes no captions carried inside a live MPEG-TS stream, documents its own caption renderer only for MSE mode and only with the system's captions setting on, and has no hook to change cues as they're read. Everything on the stick treats "no tracks" as normal, so the settings are kept and nothing breaks when a stream offers none.
 
+## System Watch Next and launcher favourites rows (2026-12-03)
+
+Android TV publishes Watch Next + a Tuned favourites PreviewChannel (`work/TvHome.kt`). Closing the Partial (incomplete) gap means using each vendor's real launcher API — or documenting **Not possible** when there is none.
+
+| Platform          | Status               | What ships                                                                                                                                                                                                                                             | Why anything is left out                                                                                                                                                                                                                        |
+| ----------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Android TV**    | Complete             | System Watch Next (continue) + Tuned favourites PreviewChannel                                                                                                                                                                                         | —                                                                                                                                                                                                                                               |
+| **Fire OS**       | Partial (OS-limited) | One Fire TV recommendation / PreviewChannel row: continue-watching as `TYPE_CLIP`, favourite live channels as `TYPE_CHANNEL` (`TvHome`, feature check `com.amazon.feature.fos7_tv_provider` on pre-O). In-app Continue watching unchanged.             | System Watch Next TvProvider is usually absent on Fire OS. Amazon's shared Continue Watching row needs Content Personalization + catalog integration (partner / `cdf_id` only) — not available for an IPTV playlist. Nothing fake is published. |
+| **Samsung Tizen** | Complete             | Smart Hub Personal Preview: Continue watching + Favourites sections via background service `TunedPlayr.Tuned.service` and `webapis.preview.setPreviewData` (`tv/tizen/src/hub-preview.ts`, `public/service/service.js`). Tile OK resumes into the app. | Samsung's internal ContinueWatchingService is not a public third-party API; Smart Hub Preview is the documented equivalent.                                                                                                                     |
+| **Vega OS**       | Not possible         | In-app Continue watching only                                                                                                                                                                                                                          | Vega Content Personalization Watch Activity requires Amazon catalog content IDs. Tuned never invents catalog entries or a fake home row.                                                                                                        |
+
+One stream connection is unchanged: launcher cards only open play intents; nothing prefetches.
+
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide, Live TV list now/next
@@ -318,6 +331,6 @@ Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels
-- [tizen](tizen.md), [vega](vega.md), [TV](tv.md)
+- [tizen](tizen.md), [vega](vega.md), [TV](tv.md) › Home screen / Fire TV launcher recommendation row
 - [scope](scope.md) — no second video; no offline YouTube scrape into Tuned's player
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
