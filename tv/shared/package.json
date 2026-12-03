@@ -23,6 +23,8 @@
     "./lazy": "./src/lazy.ts",
     "./sort": "./src/sort.ts",
     "./progress": "./src/progress.ts",
+    "./intro": "./src/intro.ts",
+    "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",
     "./events": "./src/events.ts",
     "./failover": "./src/failover.ts",

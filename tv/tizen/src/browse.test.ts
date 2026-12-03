@@ -36,10 +36,15 @@ test("browse settings fall back to the defaults", () => {
         tuneWaitS: 8,
         autoReconnect: true,
         backupCopies: true,
+        skipIntroMs: 85_000,
+        autoPlayNext: true,
     });
     assert.equal(browsePrefs({ tuneWaitS: 3, sortMovies: "nope" as never }).tuneWaitS, 8);
     assert.equal(browsePrefs({ hideAdult: false, hide247: true, sortShows: "title", tuneWaitS: 12 }).sortShows, "title");
     assert.equal(browsePrefs({ autoReconnect: false, backupCopies: false }).autoReconnect, false);
+    assert.equal(browsePrefs({ skipIntroMs: 30_000, autoPlayNext: false }).skipIntroMs, 30_000);
+    assert.equal(browsePrefs({ skipIntroMs: 30_000, autoPlayNext: false }).autoPlayNext, false);
+    assert.equal(browsePrefs({ skipIntroMs: 99 as never }).skipIntroMs, 85_000);
 });
 
 test("adult and 24/7 rows drop when those settings are on, and a kids profile sees kids only", () => {

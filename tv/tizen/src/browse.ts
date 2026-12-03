@@ -2,6 +2,7 @@
 // (`@tuned/shared/filters`, `@tuned/shared/sort`, `@tuned/shared/search`). Pure, so the tests don't need the TV's database.
 import type { Item } from "@tuned/shared";
 import { visible, type Hiding } from "@tuned/shared/filters";
+import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "@tuned/shared/intro";
 import { forKids } from "@tuned/shared/profiles";
 import type { Watched } from "@tuned/shared/progress";
 import { search as searchItems } from "@tuned/shared/search";
@@ -23,6 +24,10 @@ export interface BrowsePrefs {
     autoReconnect: boolean;
     /** Settings › When a channel fails: try another copy of the channel (on by default, as on Android). */
     backupCopies: boolean;
+    /** Settings › Skip intro button length in ms (0 = Off); Android default 85 s. */
+    skipIntroMs: number;
+    /** Settings › Play next episode automatically. */
+    autoPlayNext: boolean;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -33,6 +38,8 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     tuneWaitS: 8,
     autoReconnect: true,
     backupCopies: true,
+    skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    autoPlayNext: true,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -46,6 +53,8 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         tuneWaitS: typeof wait === "number" && (TUNE_WAITS as readonly number[]).includes(wait) ? wait : DEFAULT_BROWSE.tuneWaitS,
         autoReconnect: saved?.autoReconnect !== false,
         backupCopies: saved?.backupCopies !== false,
+        skipIntroMs: isSkipIntroMs(saved?.skipIntroMs) ? saved.skipIntroMs : DEFAULT_BROWSE.skipIntroMs,
+        autoPlayNext: saved?.autoPlayNext !== false,
     };
 }
 

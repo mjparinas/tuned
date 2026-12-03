@@ -6,7 +6,24 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Programme } from "@tuned/shared";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
-import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
+import {
+    bumpSpeed,
+    dial,
+    flipBack,
+    nextEpisodeVisible,
+    playNextEpisode,
+    playback,
+    position,
+    retry,
+    seekBy,
+    selectTrack,
+    skipIntro,
+    skipIntroVisible,
+    step,
+    stop,
+    togglePause,
+    tracks,
+} from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
@@ -157,7 +174,7 @@ export function Player() {
             ) : null}
             {shown && p.state !== "failed" ? (
                 <>
-                    <TopRow />
+                    <TopRow live={item.kind === "live"} speed={p.speed} />
                     <div class="banner">
                         <div class="banner-head">
                             <h2>{item.kind === "live" ? t.channelLine(numbers ? item.number : 0, item.name) : item.name}</h2>
@@ -188,28 +205,41 @@ export function Player() {
                                 ) : null}
                             </>
                         ) : (
-                            <div class="seek">
-                                <span>{clock(at)}</span>
-                                <Bar done={at} total={length} />
-                                <span>{length ? clock(length) : ""}</span>
-                                {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
-                            </div>
+                            <>
+                                {nextEpisodeVisible() ? (
+                                    <div class="buttons" data-row>
+                                        <Button kind="primary" start label={t.nextEpisode} onClick={() => void playNextEpisode()} />
+                                    </div>
+                                ) : null}
+                                <div class="seek">
+                                    <span>{clock(at)}</span>
+                                    <Bar done={at} total={length} />
+                                    <span>{length ? clock(length) : ""}</span>
+                                    {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
+                                </div>
+                            </>
                         )}
                     </div>
                 </>
+            ) : null}
+            {skipIntroVisible() ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
             ) : null}
         </div>
     );
 }
 
-/** Audio and captions as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
-function TopRow() {
+/** Audio, captions and VOD speed as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
+function TopRow(props: { live: boolean; speed: number }) {
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
     const [audioAt, setAudioAt] = useState(0);
     const [textAt, setTextAt] = useState(-1);
-    if (audio.length < 2 && !text.length) return null;
+    const showSpeed = !props.live;
+    if (audio.length < 2 && !text.length && !showSpeed) return null;
     return (
         <div class="top-row" data-row>
             {audio.length > 1 ? (
@@ -232,6 +262,7 @@ function TopRow() {
                     }}
                 />
             ) : null}
+            {showSpeed ? <Button label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
         </div>
     );
 }
