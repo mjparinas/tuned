@@ -41,9 +41,8 @@ import androidx.tvprovider.media.tv.TvContractCompat.PreviewProgramColumns as Co
  * - **Android TV**: films and episodes in progress in the system's Continue watching row (Watch Next), and favourite
  *   channels as Tuned's own PreviewChannel row (`androidx.tvprovider`).
  * - **Fire OS**: the Watch Next TvProvider is usually missing, and Amazon's shared Continue Watching row needs catalog
- *   integration Tuned cannot do. Fire TV's recommendation channel API still works (`PreviewChannel` /
- *   `com.amazon.feature.fos7_tv_provider`): one Tuned row with continue-watching clips (`TYPE_CLIP`) and favourite
- *   live channels (`TYPE_CHANNEL`).
+ *   integration Tuned cannot do. Fire TV's recommendation / PreviewChannel API still works (minSdk 26): one Tuned row
+ *   with continue-watching clips (`TYPE_CLIP`) and favourite live channels (`TYPE_CHANNEL`).
  *
  * Cards open the player through [MainActivity]. Phones have neither path, so nothing runs there. Published program ids
  * are kept so an update changes cards in place and removes ones that no longer belong.
@@ -56,10 +55,6 @@ class TvHome(
     private val fireOs = isFireOs(context)
 
     suspend fun update() {
-        if (!previewProgramsSupported(context) && fireOs) {
-            AppLog.i(TAG) { "Fire OS recommendation channels unavailable; skipping home row update" }
-            return
-        }
         val c = context.container
         val s = c.settings.settings.first()
         val hidden = s.hiddenKeys()
@@ -271,7 +266,6 @@ class TvHome(
         private const val CHANNEL_NAME = "channel_name"
         private const val NAME = "tv-home"
         private const val DELAY_S = 3L
-        private const val AMAZON_PREVIEW_FEATURE = "com.amazon.feature.fos7_tv_provider"
         private const val AMAZON_FIRE_TV = "amazon.hardware.fire_tv"
 
         fun isTv(context: Context): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
@@ -281,16 +275,6 @@ class TvHome(
             val pm = context.packageManager
             if (pm.hasSystemFeature(AMAZON_FIRE_TV)) return true
             return Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
-        }
-
-        /**
-         * Preview / recommendation channels: Android O+, or Amazon's Fire OS backport of the same API.
-         * Watch Next is separate and typically absent on Fire OS.
-         */
-        fun previewProgramsSupported(context: Context): Boolean {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return true
-            val pm = context.packageManager
-            return pm.hasSystemFeature(AMAZON_PREVIEW_FEATURE) && pm.hasSystemFeature(AMAZON_PREVIEW_FEATURE, 1)
         }
 
         /** Brings the cards up to date soon: after playing, after a favourite changes, and when the app opens. */
