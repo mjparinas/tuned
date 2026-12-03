@@ -154,6 +154,13 @@ export const hi: Strings = {
     },
     tmdbNotice: "यह उत्पाद TMDB API का उपयोग करता है, लेकिन TMDB द्वारा समर्थित या प्रमाणित नहीं है।",
     continueWatching: "देखना जारी रखें",
+    watched: "देखा गया",
+    markWatched: "देखा गया मार्क करें",
+    markUnwatched: "नहीं देखा मार्क करें",
+    markSeasonWatched: "सीज़न देखा गया मार्क करें",
+    markSeasonUnwatched: "सीज़न नहीं देखा मार्क करें",
+    episodeNew: "नया",
+    newEpisodes: (n: number) => (n === 1 ? `${num(n)} नया` : `${num(n)} नए`),
     sortButton: (order: string) => `क्रम: ${order}`,
     sortNames: {
         provider: "प्लेलिस्ट का क्रम",
