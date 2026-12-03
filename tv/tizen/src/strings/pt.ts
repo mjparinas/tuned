@@ -229,6 +229,8 @@ export const pt: Strings = {
         "Deixa de fora canais que repetem um programa o dia todo, como “24/7 Friends”, e tudo marcado 24/7 em Filmes, Séries e na busca.",
     gettingDetails: "Buscando detalhes…",
     detailsFailed: "Não foi possível acessar o TMDB. Mostrando os detalhes da própria playlist.",
+    trailer: "Trailer",
+    trailerFailed: "Não foi possível abrir o YouTube. Confirme que o YouTube está instalado nesta TV e tente de novo.",
     cast: "Elenco",
     personMovie: "Filme",
     personShow: "Série",
