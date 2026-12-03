@@ -91,8 +91,14 @@ fun RegionSettingsScreen(
     onBack: () -> Unit,
     vm: RegionViewModel = viewModel(),
 ) {
-    val regions by vm.regions.collectAsStateWithLifecycle()
+    val storedRegions by vm.regions.collectAsStateWithLifecycle()
     val hidden = settings.hiddenRegions
+    val regions =
+        remember(storedRegions, hidden) {
+            // A hidden country still needs a switch after its streams are purged from the database.
+            val storedTags = storedRegions.mapTo(HashSet()) { it.region }
+            storedRegions + (hidden - storedTags).map { RegionCount(it, count = 0) }
+        }
     val languages = remember(regions) { RegionLanguages.group(regions.map { it.region }) }
     val counts = remember(regions) { regions.associate { it.region to it.count } }
     // Streams with no country get their own switch, last, under the countries.
