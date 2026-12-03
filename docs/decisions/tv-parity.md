@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps (Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please"). The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, and whole-guide programme search; Melvin, 2026-12-02), and the player's finer features where the two TV players differ enough that one row can't say it (captions, subtitle timing, replay with captions and remembered tracks). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, whole-guide programme search, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Whole-guide programme-title search (2026-12-02)
 
@@ -46,29 +46,17 @@ Android's Search everything has an **In the guide** section ([playlist](playlist
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
 
-## Captions, subtitle timing, replay with captions and remembered tracks
+## Audio and in-band CC track pickers (2026-12-02)
 
-Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing beside CC, replay with captions and remembered tracks 2026-12-01). Both TV apps take them from `tv/shared/`, so the rules are written once:
+Android TV exposes Media3's Audio and CC buttons; they switch tracks on the same connection and grey out when there is no choice ([player](player.md)). The Samsung app does the same with AVPlay's track list ([tizen](tizen.md)).
 
-- `@tuned/shared/captions`: the caption style and the audio language under Android's keys (`cc_*`, `audio_language`), reading and writing them, Reset caption style, and the CSS for an overlay the app draws.
-- `@tuned/shared/subtitleOffset`: Android's `SubtitleOffset` (0.1 s and 1 s steps, 30 s either way, the "1.5 s later" words), for one video at a time.
-- `@tuned/shared/playbackTracks`: Android's `PlaybackTrackMemory`, matching a remembered track by language, role, label and format, per profile and show, episodes only, on the device only.
-- `@tuned/shared/replayCaptions`: Android's `ReplayCaptions` as plain state; each app turns the track on and off itself.
+Vega's player UI matches that shape: Timing (when captions are on) then Audio then CC in the top row (OpenSubtitles from another thread sits before Timing; playback speed after CC), cycling tracks on the open `VideoPlayer`, greying out when `audioTracks` has fewer than two entries or `textTracks` is empty, with `KeplerCaptionsView` wired for in-band cues. Picks call `model.rememberTrack` / `model.restoreTracks` (from `@tuned/shared/playbackTracks`, same Android key shape) — not a second store — so remembered audio/CC land with caption styling, timing and replay.
 
-| Feature                    | Android                                                            | Samsung (Tizen)                                                                                                                                 | Vega                                                                                                  |
-| -------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Caption settings + preview | Settings › Captions, every option                                  | Yes ([Samsung TVs](tizen.md)): Settings › Captions with preview; Android `cc_*` keys                                                            | Yes, without edge/background/window colours or "ignore the stream's styling" (Tuned always draws)     |
-| Captions drawn in style    | Media3's renderer                                                  | AVPlay's `onsubtitlechange` → app overlay (platform silent while Off)                                                                           | Tuned draws the line from cues Amazon lists; nothing when it lists none (most live MPEG-TS)           |
-| Subtitle timing            | Beside CC while captions are on; cues shifted as Media3 reads them | Timing button before Audio while captions on; positive delay on overlay; earlier may call AVPlay `setSubtitlePosition` (often no-op on in-band) | Down on the controls while captions on; line picked for position − offset (no reload)                 |
-| Replay with captions       | Skip back with captions off, until back at the spot                | Yes on rewind; cancelled by a manual Captions press                                                                                             | Yes (left or rewind); no-op when the player lists no caption track                                    |
-| Remembered tracks          | Per profile and show, episodes only                                | Yes, per profile (or `tv`) and show, episodes only; cleared on sign-out                                                                         | Yes via `model.rememberTrack` / `restoreTracks`; Audio/CC buttons that call them are another thread's |
-| Subtitle search            | OpenSubtitles, with the app's key                                  | No                                                                                                                                              | No: side-loaded files need Amazon's undocumented `addTextTrack` extension                             |
-
-**Why Vega can do less** (details in [Vega OS](vega.md#captions)): Amazon's `VideoPlayer` in URL mode marks `textTracks`, `audioTracks` and `addTextTrack` as `@hidden` (not promised), exposes no captions carried inside a live MPEG-TS stream, documents its own caption renderer only for MSE mode and only with the system's captions setting on, and has no hook to change cues as they're read. Everything on the stick treats "no tracks" as normal, so the settings are kept and nothing breaks when a stream offers none.
+**Hard player limit:** Amazon's W3C media player in **URL mode** (what Vega uses for Xtream `.ts` live links and flat MP4/MKV; [vega](vega.md)) does not populate `audioTracks` / `textTracks` on the JS side (Amazon Developer Community, 2026-07-21). Embedded MKV text pads are not linked in that pipeline either. So on today's sticks the pickers stay greyed for URL-mode streams. MSE + Shaka would expose tracks, but stays out until someone needs HLS-only providers (same leave-out as patched hls.js). Out-of-band OpenSubtitles is a separate thread.
 
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
-- [player](player.md) › Skip intro, Next episode, playback speed, Captions, Subtitle timing, Replay with captions, Remembered tracks
+- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC
 - [tizen](tizen.md), [vega](vega.md)
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
