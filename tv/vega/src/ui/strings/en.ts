@@ -174,6 +174,7 @@ export const en = {
     inGuide: "In the guide",
     guideOnNow: "On now",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `Reading the guide for search: ${done} of ${total}`,
     favourites: "Favourites",
     recent: "Recent",
     channelsAndLists: "Channels and lists",

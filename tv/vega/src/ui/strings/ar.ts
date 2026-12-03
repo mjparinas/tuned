@@ -173,6 +173,7 @@ export const ar: Strings = {
     inGuide: "في الدليل",
     guideOnNow: "يُعرض الآن",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `جارٍ قراءة الدليل للبحث: ${num(done)} من ${num(total)}`,
     favourites: "المفضلة",
     recent: "الأخيرة",
     channelsAndLists: "القنوات والقوائم",
