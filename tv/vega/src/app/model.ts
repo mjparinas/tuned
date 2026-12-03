@@ -52,7 +52,15 @@ import {
     type TuneCandidate,
 } from "@tuned/shared/events";
 import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
-import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, nowNext, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
+import {
+    catchUpLink,
+    keepFrom,
+    MAX_CATCH_UP_DAYS,
+    nowNext,
+    replayable,
+    searchGuideProgrammes,
+    type GuideSearchProgramme,
+} from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
 import { RecordingController } from "../recording";
@@ -278,6 +286,12 @@ export const CAPTION_LANGUAGES = [
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
 export const MAX_EVENT_ROWS = 300;
 
+/**
+ * At most this many Live TV channels' guides are warmed into the session for Search's "In the guide" on Xtream, so a
+ * stick never holds a whole huge playlist's EPG. Already-loaded grid rows and short EPG still search without waiting.
+ */
+export const MAX_SEARCH_GUIDE_ROWS = 500;
+
 /** Auto-tune working through the channels that may show an event, one at a time (docs/decisions/auto-tune.md). */
 export interface Tune {
     title: string;
@@ -386,6 +400,8 @@ export interface State {
     guideFocus: { channelId: string; start: number } | null;
     /** A link's guide downloading, with its progress, and how it ended. */
     gridLoad: Busy;
+    /** Warming Xtream guides into the session for Search's "In the guide", with progress. */
+    searchGuideLoad: Busy;
     /** Programmes to be told about, this playlist's. */
     reminders: readonly Reminder[];
     /** Programmes set to record, this playlist's. */
@@ -525,6 +541,7 @@ export class AppModel {
         grid: {},
         guideFocus: null,
         gridLoad: { busy: false },
+        searchGuideLoad: { busy: false },
         reminders: [],
         scheduledRecordings: [],
         recordings: [],
@@ -949,6 +966,7 @@ export class AppModel {
             grid: {},
             guideFocus: null,
             gridLoad: { busy: false as const },
+            searchGuideLoad: { busy: false as const },
             events: [],
             eventsLoad: { busy: false as const },
             due: null,
@@ -1532,6 +1550,8 @@ export class AppModel {
     async openSearch(): Promise<void> {
         this.go("search");
         await this.readSavedLibrary();
+        // Widen Xtream session guides beyond scrolled grid rows so "In the guide" matches more of the playlist.
+        void this.loadSearchGuide();
     }
 
     /** Search across channels, movies and shows, channels first, as Android's search lists them. */
@@ -1547,9 +1567,17 @@ export class AppModel {
         const channels = searchItems(live, q, (c) => (c.was ? `${c.name} ${c.was}` : c.name), 25);
         const movies = searchItems(this.shownTitles("movies"), q, (t) => t.name, 25);
         const shows = searchItems(this.shownTitles("shows"), q, (t) => t.name, 25);
-        // Whole-guide titles from the guide already on the stick (Xtream: rows loaded so far; a link: its guide file).
-        const programmes = new Map<string, GuideProgramme[]>();
+        // Whole-guide titles from the session guide: full grid rows first, then short EPG for channels not yet warmed.
+        const programmes = new Map<string, readonly GuideSearchProgramme[]>();
         for (const [id, list] of Object.entries(this.state.grid)) programmes.set(id, list);
+        const at = Date.now();
+        for (const [id, list] of Object.entries(this.state.guide)) {
+            if (programmes.has(id)) continue;
+            programmes.set(
+                id,
+                list.filter((p) => p.end > at).map((p) => ({ title: p.title, start: p.start, stop: p.end })),
+            );
+        }
         const guide = searchGuideProgrammes(
             q,
             live.map((c) => ({
@@ -1567,6 +1595,79 @@ export class AppModel {
             ...movies.map((title) => ({ kind: "movie" as const, title })),
             ...shows.map((title) => ({ kind: "show" as const, title })),
         ];
+    }
+
+    /**
+     * Warm guides into the session for Search. An Xtream server's come a channel at a time (`get_simple_data_table`),
+     * two at once, at most [MAX_SEARCH_GUIDE_ROWS] channels still missing from the grid, with progress; a link or media
+     * server uses its one-session guide file. Never opens a stream. Safe to call again while busy (no-op) or after a
+     * failure (Try again).
+     */
+    async loadSearchGuide(): Promise<void> {
+        const login = this.state.login;
+        if (!login || this.state.searchGuideLoad.busy) return;
+        if (login.kind === "media") {
+            await this.loadMediaServerGuide();
+            return;
+        }
+        if (login.kind !== "xtream") {
+            await this.loadLinkGuide();
+            return;
+        }
+        const wanted = this.shownChannels()
+            .filter((c) => c.streamId !== undefined && !(c.id in this.state.grid))
+            .slice(0, MAX_SEARCH_GUIDE_ROWS);
+        if (!wanted.length) {
+            this.set({ searchGuideLoad: { busy: false, result: null } });
+            return;
+        }
+        const generation = this.generation;
+        const total = wanted.length;
+        const startedAt = Date.now();
+        let done = 0;
+        let failed = 0;
+        const show = () =>
+            this.set({
+                searchGuideLoad: {
+                    busy: true,
+                    progress: {
+                        step: 1,
+                        steps: 1,
+                        label: t.searchGuide(done, total),
+                        loaded: done,
+                        total,
+                        eta: eta(done, total, startedAt, Date.now()),
+                    },
+                    result: null,
+                },
+            });
+        show();
+        const queue = [...wanted];
+        const next = async (): Promise<void> => {
+            const channel = queue.shift();
+            if (!channel || generation !== this.generation) return;
+            this.gridAsked.add(channel.id);
+            let programmes: GuideProgramme[] | null = null;
+            try {
+                const answer = await this.services.http.getJson(epgTableUrl(login, channel.streamId!));
+                if (answer.status >= 200 && answer.status < 300) programmes = this.window(parseEpgTable(answer.body), channel);
+            } catch (error) {
+                log.warn("AppModel", "search guide", error);
+            }
+            if (generation !== this.generation) return;
+            done++;
+            if (programmes) this.set({ grid: { ...this.state.grid, [channel.id]: programmes } });
+            else {
+                failed++;
+                this.gridAsked.delete(channel.id);
+            }
+            show();
+            await next();
+        };
+        await Promise.all([next(), next()]);
+        if (generation !== this.generation) return;
+        const ok = failed < total;
+        this.set({ searchGuideLoad: { busy: false, progress: null, result: { ok, text: ok ? t.refreshed : t.guideFailed } } });
     }
 
     /**
@@ -3845,6 +3946,7 @@ export class AppModel {
             grid: {},
             guideFocus: null,
             gridLoad: { busy: false },
+            searchGuideLoad: { busy: false },
             reminders: [],
             scheduledRecordings: [],
             recordings: [],
