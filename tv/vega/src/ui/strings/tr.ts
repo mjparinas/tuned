@@ -155,6 +155,13 @@ export const tr: Strings = {
     },
     tmdbNotice: "Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır.",
     continueWatching: "İzlemeye devam et",
+    watched: "İzlendi",
+    markWatched: "İzlendi olarak işaretle",
+    markUnwatched: "İzlenmedi olarak işaretle",
+    markSeasonWatched: "Sezonu izlendi olarak işaretle",
+    markSeasonUnwatched: "Sezonu izlenmedi olarak işaretle",
+    episodeNew: "Yeni",
+    newEpisodes: (n: number) => `${num(n)} yeni`,
     sortButton: (order: string) => `Sırala: ${order}`,
     sortNames: {
         provider: "Oynatma listesi sırası",

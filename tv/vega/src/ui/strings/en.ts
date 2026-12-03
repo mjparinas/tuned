@@ -154,6 +154,13 @@ export const en = {
     },
     tmdbNotice: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
     continueWatching: "Continue watching",
+    watched: "Watched",
+    markWatched: "Mark as watched",
+    markUnwatched: "Mark as unwatched",
+    markSeasonWatched: "Mark season watched",
+    markSeasonUnwatched: "Mark season unwatched",
+    episodeNew: "New",
+    newEpisodes: (n: number) => `${n.toLocaleString("en-CA")} new`,
     sortButton: (order: string) => `Sort: ${order}`,
     sortNames: {
         provider: "Playlist order",

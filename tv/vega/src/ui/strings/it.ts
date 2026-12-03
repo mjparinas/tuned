@@ -158,6 +158,13 @@ export const it: Strings = {
     },
     tmdbNotice: "Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.",
     continueWatching: "Continua a guardare",
+    watched: "Visto",
+    markWatched: "Segna come visto",
+    markUnwatched: "Segna come non visto",
+    markSeasonWatched: "Segna la stagione come vista",
+    markSeasonUnwatched: "Segna la stagione come non vista",
+    episodeNew: "Nuovo",
+    newEpisodes: (n: number) => `${num(n)} ${n === 1 ? "nuovo" : "nuovi"}`,
     sortButton: (order: string) => `Ordina: ${order}`,
     sortNames: {
         provider: "Ordine della playlist",
