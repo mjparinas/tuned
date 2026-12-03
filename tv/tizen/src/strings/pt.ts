@@ -96,6 +96,8 @@ export const pt: Strings = {
     loadingEpisodes: "Pegando episódios…",
     noEpisodes: "Nenhum episódio encontrado para esta série.",
     searchHint: "Digite para buscar canais, filmes e séries",
+    voiceSearch: "Buscar por voz",
+    voicePrompt: "Diga um canal, filme, série ou evento",
     noResults: "Nada encontrado.",
     inGuide: "No guia",
     guideOnNow: "No ar agora",

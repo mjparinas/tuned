@@ -1,7 +1,8 @@
 // Search across the playlist's channels, movies, shows and programme titles in the guide already on the stick, as on
 // Android (playlist.md › Whole-guide search). Accents and punctuation don't matter, and every word typed must start a
 // word of the name or title. A channel or a programme on now plays; a later programme opens the guide grid on it; a
-// movie or show opens its page.
+// movie or show opens its page. Voice uses the stick's keyboard / Alexa mic while Search is focused — Vega has no
+// app-level SpeechRecognizer (tv-parity › Voice search).
 import * as React from "react";
 import { FlatList, Text, TextInput, View } from "react-native";
 import type { AppModel, Found, State } from "../app/model";
@@ -135,6 +136,7 @@ function ResultRow({ found, onPress, showFocused }: { found: Found; onPress: () 
 export function SearchScreen({ model, state, focusFirst }: { model: AppModel; state: State; focusFirst?: boolean }) {
     const dp = useDp();
     const [typed, setTyped] = React.useState(state.query);
+    const inputRef = React.useRef<TextInput>(null);
     React.useEffect(() => {
         const timer = setTimeout(() => model.setQuery(typed), 250);
         return () => clearTimeout(timer);
@@ -151,33 +153,59 @@ export function SearchScreen({ model, state, focusFirst }: { model: AppModel; st
         if (found.kind === "guide") return void model.openGuideHit(found);
         return void model.openTitle(found.title);
     };
+    // Mic left of the box (Android TV): focuses Search so the stick keyboard / Alexa remote mic can dictate into it.
+    const startVoice = () => {
+        inputRef.current?.focus();
+    };
     return (
         <Screen>
             <TopBar model={model} state={state} tab="search" />
             <View style={{ flex: 1, marginTop: dp(16), gap: dp(14) }}>
-                <TextInput
-                    value={typed}
-                    onChangeText={setTyped}
-                    placeholder={t.searchHint}
-                    placeholderTextColor={colours.muted}
-                    accessibilityLabel={t.search}
-                    autoFocus={!state.query}
-                    hasTVPreferredFocus={!state.query}
-                    onFocus={() => setFocused(true)}
-                    onBlur={() => setFocused(false)}
-                    returnKeyType="search"
-                    style={{
-                        height: dp(48),
-                        borderRadius: dp(12),
-                        paddingHorizontal: dp(16),
-                        backgroundColor: colours.card,
-                        color: colours.text,
-                        fontSize: dp(17),
-                        borderWidth: dp(2),
-                        borderColor: focused ? colours.focus : "transparent",
-                        maxWidth: dp(640),
-                    }}
-                />
+                <View style={{ flexDirection: "row", alignItems: "center", gap: dp(10), maxWidth: dp(640) }}>
+                    <Focusable
+                        start={!state.query}
+                        onPress={startVoice}
+                        accessibilityRole="button"
+                        accessibilityLabel={t.voiceSearch}
+                        accessibilityHint={t.voiceHint}
+                        style={{
+                            width: dp(48),
+                            height: dp(48),
+                            borderRadius: dp(12),
+                            alignItems: "center",
+                            justifyContent: "center",
+                            backgroundColor: colours.card,
+                        }}
+                    >
+                        {() => <Text style={{ color: colours.text, fontSize: dp(22) }}>🎙</Text>}
+                    </Focusable>
+                    <TextInput
+                        ref={inputRef}
+                        value={typed}
+                        onChangeText={setTyped}
+                        placeholder={t.searchHint}
+                        placeholderTextColor={colours.muted}
+                        accessibilityLabel={t.search}
+                        accessibilityHint={t.voiceHint}
+                        autoFocus={false}
+                        hasTVPreferredFocus={false}
+                        onFocus={() => setFocused(true)}
+                        onBlur={() => setFocused(false)}
+                        returnKeyType="search"
+                        style={{
+                            flex: 1,
+                            height: dp(48),
+                            borderRadius: dp(12),
+                            paddingHorizontal: dp(16),
+                            backgroundColor: colours.card,
+                            color: colours.text,
+                            fontSize: dp(17),
+                            borderWidth: dp(2),
+                            borderColor: focused ? colours.focus : "transparent",
+                        }}
+                    />
+                </View>
+                {!typed.trim() ? <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.voiceHint}</Text> : null}
                 {load.busy ? (
                     <View style={{ gap: dp(6) }}>
                         <Spinner line={[load.progress?.label ?? t.gettingGuide, load.progress?.eta].filter(Boolean).join(" · ")} />

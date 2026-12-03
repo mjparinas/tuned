@@ -99,6 +99,8 @@ export const en = {
     loadingEpisodes: "Getting episodes…",
     noEpisodes: "No episodes found for this show.",
     searchHint: "Type to search channels, movies, shows and what's on",
+    voiceSearch: "Search by voice",
+    voicePrompt: "Say a channel, movie, show or event",
     noResults: "Nothing matches.",
     inGuide: "In the guide",
     guideOnNow: "On now",

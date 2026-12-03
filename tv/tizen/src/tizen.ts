@@ -28,6 +28,13 @@ declare global {
         webapis?: {
             avplay?: AvPlay;
             productinfo?: { getRealModel?(): string; getModel?(): string; getFirmware?(): string };
+            /** Samsung Voice Interaction (Bixby / remote mic); Tizen 6.0+. */
+            voiceinteraction?: {
+                getVersion?(): string;
+                setCallback(callback: Record<string, (...args: unknown[]) => unknown>): void;
+                listen(): void;
+                getDataFromSearchTerm?(term: unknown, key: string): string | undefined;
+            };
         };
     }
 }
