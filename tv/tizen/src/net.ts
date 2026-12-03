@@ -22,7 +22,8 @@ function xhr(url: string, init: HttpInit = {}): Promise<HttpResponse> {
                 body: null,
             });
         };
-        request.send(init.body ?? null);
+        // Uint8Array is fine for a gzipped channel-list upload; the DOM typings only list the older forms.
+        request.send((init.body ?? null) as XMLHttpRequestBodyInit | null);
     });
 }
 
