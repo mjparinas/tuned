@@ -132,6 +132,23 @@ export const pl: Strings = {
     trailerBack: "Wstecz zamyka zwiastun",
     trailerFailed: "Nie udało się odtworzyć zwiastuna. Sprawdź internet na sticku i spróbuj ponownie.",
     cast: "Obsada",
+    personMovie: "Film",
+    personShow: "Serial",
+    personUpcoming: "Wkrótce",
+    personAs: (role: string) => `jako ${role}`,
+    personInYourPlaylist: "Na Twojej playliście",
+    personInPlaylist: (n: number) => `${n} na Twojej playliście`,
+    personUnavailable: "Nie udało się wczytać tej strony. Sprawdź połączenie i spróbuj ponownie.",
+    personNoCredits: "TMDB nie podaje jeszcze żadnych filmów ani seriali tej osoby.",
+    personNoneInPlaylist: "Żadnego z nich nie ma na Twojej playliście.",
+    personOpen: (name: string) => `Otwórz filmy i seriale: ${name}`,
+    personEpisodes: (n: number) => {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        const word = n === 1 ? "odcinek" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "odcinki" : "odcinków";
+        return `${n} ${word}`;
+    },
+    detailsSource: "Szczegóły z The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

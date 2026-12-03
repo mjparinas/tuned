@@ -133,6 +133,18 @@ export const it: Strings = {
     trailerBack: "Indietro chiude il trailer",
     trailerFailed: "Impossibile riprodurre il trailer. Controlla la connessione della TV e riprova.",
     cast: "Cast",
+    personMovie: "Film",
+    personShow: "Serie",
+    personUpcoming: "In arrivo",
+    personAs: (role: string) => `nel ruolo di ${role}`,
+    personInYourPlaylist: "Nella tua playlist",
+    personInPlaylist: (n: number) => `${n} nella tua playlist`,
+    personUnavailable: "Impossibile caricare questa pagina. Controlla la connessione e riprova.",
+    personNoCredits: "TMDB non elenca ancora film o serie per questa persona.",
+    personNoneInPlaylist: "Nessuno di questi è nella tua playlist.",
+    personOpen: (name: string) => `Apri i film e le serie di ${name}`,
+    personEpisodes: (n: number) => `${n} ${n === 1 ? "episodio" : "episodi"}`,
+    detailsSource: "Dettagli da The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

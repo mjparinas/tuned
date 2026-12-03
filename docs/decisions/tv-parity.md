@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, whole-guide programme search, local M3U file import, in-band audio / CC, and live pause/rewind; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, local M3U file import, in-band audio / CC, and live pause/rewind; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Whole-guide programme-title search (2026-12-02)
 
@@ -77,6 +77,7 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 ## Related
 
+- [people](people.md) › filmography pages
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [onboarding](onboarding.md) › Playlist file
 - [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, live pause/rewind
