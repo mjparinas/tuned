@@ -19,6 +19,10 @@ export interface BrowsePrefs {
     sortMovies: SortOrder;
     sortShows: SortOrder;
     tuneWaitS: number;
+    /** Settings › When a channel fails: retry a dropped live stream (on by default, as on Android). */
+    autoReconnect: boolean;
+    /** Settings › When a channel fails: try another copy of the channel (on by default, as on Android). */
+    backupCopies: boolean;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -27,6 +31,8 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     sortMovies: "provider",
     sortShows: "provider",
     tuneWaitS: 8,
+    autoReconnect: true,
+    backupCopies: true,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -38,6 +44,8 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         sortMovies: isSortOrder(saved?.sortMovies) ? saved.sortMovies : DEFAULT_BROWSE.sortMovies,
         sortShows: isSortOrder(saved?.sortShows) ? saved.sortShows : DEFAULT_BROWSE.sortShows,
         tuneWaitS: typeof wait === "number" && (TUNE_WAITS as readonly number[]).includes(wait) ? wait : DEFAULT_BROWSE.tuneWaitS,
+        autoReconnect: saved?.autoReconnect !== false,
+        backupCopies: saved?.backupCopies !== false,
     };
 }
 

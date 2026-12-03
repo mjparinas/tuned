@@ -161,6 +161,10 @@ export function Settings(props: { height: number }) {
                     <span class="grow">{t.tuneWait}</span>
                     <span>{t.seconds(s.tuneWaitS)}</span>
                 </button>
+                <Toggle label={t.autoReconnect} on={s.autoReconnect} onChange={(on) => void saveSettings({ autoReconnect: on })} />
+                <p class="muted small">{t.autoReconnectHint}</p>
+                <Toggle label={t.backupCopies} on={s.backupCopies} onChange={(on) => void saveSettings({ backupCopies: on })} />
+                <p class="muted small">{t.backupCopiesHint}</p>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
                 <button type="button" class="row" data-focus onClick={() => open({ name: "log" })}>
                     {t.log}

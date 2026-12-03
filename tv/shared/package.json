@@ -24,6 +24,7 @@
     "./progress": "./src/progress.ts",
     "./reminders": "./src/reminders.ts",
     "./events": "./src/events.ts",
+    "./failover": "./src/failover.ts",
     "./xmltv": "./src/xmltv.ts",
     "./stableid": "./src/stableid.ts",
     "./simkl": "./src/simkl.ts",

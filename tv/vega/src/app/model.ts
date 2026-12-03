@@ -45,6 +45,7 @@ import {
     type LiveEvent,
     type TuneCandidate,
 } from "@tuned/shared/events";
+import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
 import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable } from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import { XmltvReader } from "@tuned/shared/xmltv";
@@ -121,6 +122,10 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Settings › When a channel fails: retry a dropped live stream (on by default, as on Android). */
+    autoReconnect: boolean;
+    /** Settings › When a channel fails: try another copy of the channel (on by default, as on Android). */
+    backupCopies: boolean;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -133,6 +138,8 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    autoReconnect: true,
+    backupCopies: true,
 };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
@@ -232,6 +239,8 @@ export interface State {
     /** Teams, leagues and fighters followed on the phone or the website, from the account's backup. */
     follows: string[];
     tune: Tune | null;
+    /** Reconnecting or trying a backup copy, shown with the spinner until a picture arrives. */
+    playerNote: string | null;
     /** Every playlist on the stick, by name; the open one is `playlistId`. */
     playlists: { id: string; name: string }[];
     playlistId: string;
@@ -331,6 +340,7 @@ export class AppModel {
         eventsLoad: { busy: false },
         follows: [],
         tune: null,
+        playerNote: null,
         profiles: NO_PROFILES,
         profileId: null,
         lists: NO_LISTS,
@@ -358,6 +368,12 @@ export class AppModel {
     private tuneTimer: ReturnType<typeof setTimeout> | null = null;
     /** Bumped on each channel auto-tune tries, so a late answer about an earlier one is ignored. */
     private tuneTry = 0;
+    private liveRetries = 0;
+    private pictured = false;
+    private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    private backups: BackupSearch | null = null;
+    /** Bumped when a reconnect wait is cancelled by a channel change. */
+    private reconnectGen = 0;
     private reminderTimer: ReturnType<typeof setTimeout> | null = null;
     /** Channels whose guide is being read, so a row scrolled past twice is asked for once. */
     private gridAsked = new Set<string>();
@@ -719,6 +735,8 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    autoReconnect: saved.autoReconnect !== false,
+                    backupCopies: saved.backupCopies !== false,
                 },
             });
         } catch (error) {
@@ -1122,9 +1140,17 @@ export class AppModel {
     }
 
     /** Plays a channel: the old stream closes before this one opens. */
-    async play(channel: Channel): Promise<void> {
+    async play(channel: Channel, opts: { keepRetries?: boolean; keepTune?: boolean } = {}): Promise<void> {
         this.scrobbleEnd();
-        this.endTune();
+        if (!opts.keepTune) this.endTune();
+        if (!opts.keepRetries && this.state.channelId !== channel.id) {
+            this.liveRetries = 0;
+            this.pictured = false;
+            this.reconnectGen++;
+            this.clearReconnectTimer();
+            this.backups?.onChannelChanged(channel.id);
+            if (this.state.playerNote) this.set({ playerNote: null });
+        }
         this.set({ channelId: channel.id, vod: null, route: "player" });
         launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
         await this.stream.play(channel.url);
@@ -1157,6 +1183,10 @@ export class AppModel {
         if (vod && where) this.pushHistory(vod, where.at, where.length);
         const tuned = !!this.state.tune;
         this.endTune();
+        this.reconnectGen++;
+        this.clearReconnectTimer();
+        this.backups?.cancel();
+        if (this.state.playerNote) this.set({ playerNote: null });
         await this.stream.stop();
         this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : "live", vod: null });
     }
@@ -1497,19 +1527,123 @@ export class AppModel {
         else launchSafely("play.guide", () => this.loadGuide(channel));
     }
 
-    /** What the player says, for auto-tune: a picture means this channel works; an error, or none in time, moves on. */
+    /**
+     * What the player says: auto-tune may take a failure; otherwise live reconnect and backup copies run, as on Android.
+     * A stick has no ConnectivityManager callback, so there is no "reconnect when online" beyond these retries.
+     */
     playback(state: "idle" | "starting" | "playing" | "buffering" | "failed"): void {
-        if (state === "playing") this.scrobbleStart();
-        const tune = this.state.tune;
-        if (!tune || tune.failed) return;
-        const id = tune.ids[tune.at];
-        if (state === "playing" && !tune.found) {
-            this.clearTuneTimer();
-            this.set({ tune: { ...tune, found: true } });
-            launchSafely("tune.played", () => this.health.played(id));
-        } else if (state === "failed" && id === this.state.channelId) {
-            launchSafely("tune.failed", () => this.tuneFailed(id));
+        if (state === "playing") {
+            this.scrobbleStart();
+            this.pictured = true;
+            this.liveRetries = 0;
+            if (this.backups?.searching) this.backups.pictured();
+            else if (this.state.channelId && !this.state.vod)
+                launchSafely("health.played", () => this.health.played(this.state.channelId!));
+            if (this.state.playerNote) this.set({ playerNote: null });
         }
+        const tune = this.state.tune;
+        if (tune && !tune.failed) {
+            const id = tune.ids[tune.at];
+            if (state === "playing" && !tune.found) {
+                this.clearTuneTimer();
+                this.set({ tune: { ...tune, found: true } });
+                launchSafely("tune.played", () => this.health.played(id));
+            } else if (state === "failed" && id === this.state.channelId && !tune.found) {
+                launchSafely("tune.failed", () => this.tuneFailed(id));
+                return;
+            } else if (state === "failed" && tune.found) {
+                // Auto-tune already landed on a channel: treat a later drop like ordinary live failover.
+            } else if (state !== "failed") {
+                return;
+            }
+        }
+        if (state === "failed" && !this.state.vod) launchSafely("live.drop", () => this.handleLiveDrop());
+    }
+
+    /** A live stream ended or failed: retry with backoff, then backup copies (one connection). */
+    private async handleLiveDrop(): Promise<void> {
+        if (this.state.vod || this.state.route !== "player") return;
+        const channel = this.state.lineup?.channels.find((c) => c.id === this.state.channelId);
+        if (!channel) return;
+        if (this.backups?.searching) {
+            this.backups.failCurrent();
+            return;
+        }
+        const prefs = this.state.prefs;
+        const tries = retryLimit(!this.pictured, prefs.backupCopies);
+        if (prefs.autoReconnect && this.liveRetries < tries) {
+            this.liveRetries++;
+            const attempt = this.liveRetries;
+            const mine = ++this.reconnectGen;
+            this.set({ playerNote: t.reconnectingTry(attempt, tries) });
+            log.warn("AppModel", `reconnecting live (${attempt} of ${tries})`);
+            this.clearReconnectTimer();
+            await new Promise<void>((resolve) => {
+                this.reconnectTimer = setTimeout(resolve, reconnectDelayMs(attempt));
+            });
+            if (mine !== this.reconnectGen || this.state.channelId !== channel.id) return;
+            await this.play(channel, { keepRetries: true, keepTune: true });
+            return;
+        }
+        if (afterRetries(true, prefs.backupCopies) !== "backups") {
+            this.set({ playerNote: null });
+            return;
+        }
+        await this.health.failed(channel.id);
+        const names = new Map(this.state.lineup?.categories.map((c) => [c.id, c.name]) ?? []);
+        const all = (this.state.lineup?.channels ?? []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            group: names.get(c.categoryId) ?? "",
+            region: regionTag(c.name, names.get(c.categoryId) ?? ""),
+        }));
+        const ids = findCopies(
+            {
+                id: channel.id,
+                name: channel.name,
+                group: names.get(channel.categoryId) ?? "",
+                region: regionTag(channel.name, names.get(channel.categoryId) ?? ""),
+            },
+            all,
+            {
+                backupCopies: true,
+                health: (id) => this.health.of(id),
+            },
+        );
+        if (!this.ensureBackups().begin(ids)) this.set({ playerNote: null });
+    }
+
+    private ensureBackups(): BackupSearch {
+        if (this.backups) return this.backups;
+        this.backups = new BackupSearch({
+            swapTo: async (id) => {
+                const copy = this.state.lineup?.channels.find((c) => c.id === id);
+                if (!copy) return;
+                await this.play(copy, { keepTune: true });
+            },
+            onStatus: (at) => this.set({ playerNote: at ? t.tryingCopy(at.at, at.of) : null }),
+            onFound: (id) => {
+                const copy = this.state.lineup?.channels.find((c) => c.id === id);
+                if (copy) this.say({ on: true, name: copy.name, text: t.copyPlaying(copy.name) });
+                launchSafely("health.played", () => this.health.played(id));
+            },
+            onGiveUp: () => {
+                this.say({ on: false, name: "", text: t.noCopyWorks });
+                this.set({ playerNote: null });
+            },
+            onDead: (id) => launchSafely("health.failed", () => this.health.failed(id)),
+            timeoutMs: () => Math.max(5, this.state.prefs.tuneWaitS) * 1000,
+            schedule: (ms, fn) => {
+                const t = setTimeout(fn, ms);
+                return () => clearTimeout(t);
+            },
+        });
+        return this.backups;
+    }
+
+    private clearReconnectTimer(): void {
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
     }
 
     private async tuneFailed(id: string): Promise<void> {
@@ -2155,6 +2289,7 @@ export class AppModel {
             eventsLoad: { busy: false },
             follows: [],
             tune: null,
+            playerNote: null,
             profiles: NO_PROFILES,
             profileId: null,
             lists: NO_LISTS,
@@ -2163,6 +2298,8 @@ export class AppModel {
         });
         this.picked = false;
         this.endTune();
+        this.backups?.cancel();
+        this.clearReconnectTimer();
         this.gridAsked.clear();
         this.linkGuideRead = false;
         if (this.reminderTimer) clearTimeout(this.reminderTimer);

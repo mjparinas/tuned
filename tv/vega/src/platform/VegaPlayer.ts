@@ -51,6 +51,12 @@ export class VegaPlayer implements StreamPlayer {
             }
         });
         video.addEventListener("waiting", () => this.onState("buffering"));
+        video.addEventListener("ended", () => {
+            // A live channel never really ends: the provider dropped it, so the model reconnects.
+            log.warn("VegaPlayer", "stream ended");
+            this.clearStartTimer();
+            this.onState("failed");
+        });
         video.addEventListener("error", () => {
             log.warn("VegaPlayer", `playback error ${String((video as { error?: { code?: number } }).error?.code ?? "")}`);
             this.clearStartTimer();

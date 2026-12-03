@@ -98,6 +98,7 @@ From the app audit, Melvin picked "backup streams per channel". Providers list o
 - **When.** A live channel that dies for good: one that never showed a picture gets one retry (instead of five) so a dead channel is left quickly; one that was playing gets the usual retries. Then the copies are tried best first, ranked like auto-tune (recently dead last, then what played before, then the sharpest), each with the auto-tune wait for a picture. The first that plays takes the channel's spot in the list, so next and previous still flip through the same category. "Not working. Trying a backup copy (1 of 3)…" shows meanwhile, and "Switched to US| ESPN FHD" once one plays. Flipping to another channel stops the search.
 - **One connection.** The old stream is stopped before a copy starts; nothing is fetched ahead.
 - Settings › Player › **Switch to a backup copy**, on by default. Not used for auto-tune (which has its own list), recordings or while casting.
+- **Samsung Tizen and Vega OS** (2026-12-02): the same reconnect and backup-copy rules run through `@tuned/shared/failover` (copy keying, ranking, try-next), with each app's one-connection player. Settings toggles match Android. Neither TV has ConnectivityManager, so there is no separate reconnect-when-online; Vega still ranks copies by name quality only (no picture height). See [tizen](tizen.md) and [vega](vega.md).
 
 ## TV playback (2026-11-17)
 

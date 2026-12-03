@@ -191,6 +191,16 @@ export const ru: Strings = {
     tuneNone: (title: string) => `Ни один канал с «${title}» сейчас не работает`,
     tuneNothing: (title: string) => `Ничего не найдено по запросу «${title}»`,
     tuneWait: "Пробовать следующий канал через",
+    autoReconnect: "Переподключаться автоматически",
+    autoReconnectHint: "Когда поток обрывается, продолжать с того же места.",
+    backupCopies: "Переключаться на резервную копию",
+    backupCopiesHint:
+        "Когда канал перестаёт работать, включать другую его копию из вашего списка, например Lakeshore FHD вместо Lakeshore HD.",
+    reconnecting: "Переподключение…",
+    reconnectingTry: (at: number, of: number) => `Переподключение… (${at} из ${of})`,
+    tryingCopy: (at: number, of: number) => `Не работает. Пробуем резервную копию (${at} из ${of})…`,
+    copyPlaying: (name: string) => `Переключено на ${name}`,
+    noCopyWorks: "Этот канал и его резервные копии сейчас не работают",
     seconds: (n: number) => count(n, "секунда", "секунды", "секунд"),
     failed: {
         wrongLogin: "Сервер не принял это имя пользователя и пароль.",
