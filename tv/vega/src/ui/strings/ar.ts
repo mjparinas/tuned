@@ -152,6 +152,13 @@ export const ar: Strings = {
     },
     tmdbNotice: "يستخدم هذا المنتج واجهة TMDB البرمجية، لكنه غير معتمد أو موثق من TMDB.",
     continueWatching: "متابعة المشاهدة",
+    watched: "تمت المشاهدة",
+    markWatched: "وضع علامة كمُشاهَد",
+    markUnwatched: "وضع علامة كغير مُشاهَد",
+    markSeasonWatched: "وضع علامة على الموسم كمُشاهَد",
+    markSeasonUnwatched: "وضع علامة على الموسم كغير مُشاهَد",
+    episodeNew: "جديد",
+    newEpisodes: (n: number) => `${num(n)} جديدة`,
     sortButton: (order: string) => `ترتيب: ${order}`,
     sortNames: {
         provider: "ترتيب القائمة",

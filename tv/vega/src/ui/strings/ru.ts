@@ -162,6 +162,18 @@ export const ru: Strings = {
     },
     tmdbNotice: "Этот продукт использует API TMDB, но не одобрен и не сертифицирован TMDB.",
     continueWatching: "Продолжить просмотр",
+    watched: "Просмотрено",
+    markWatched: "Отметить как просмотренное",
+    markUnwatched: "Отметить как непросмотренное",
+    markSeasonWatched: "Отметить сезон как просмотренный",
+    markSeasonUnwatched: "Отметить сезон как непросмотренный",
+    episodeNew: "Новое",
+    newEpisodes: (n: number) => {
+        const m = n % 10,
+            t = n % 100;
+        const w = m === 1 && t !== 11 ? "новая" : m >= 2 && m <= 4 && (t < 10 || t >= 20) ? "новые" : "новых";
+        return `${num(n)} ${w}`;
+    },
     sortButton: (order: string) => `Сортировка: ${order}`,
     sortNames: {
         provider: "Порядок плейлиста",

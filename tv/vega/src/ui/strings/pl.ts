@@ -160,6 +160,16 @@ export const pl: Strings = {
     },
     tmdbNotice: "Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB.",
     continueWatching: "Oglądaj dalej",
+    watched: "Obejrzane",
+    markWatched: "Oznacz jako obejrzane",
+    markUnwatched: "Oznacz jako nieobejrzane",
+    markSeasonWatched: "Oznacz sezon jako obejrzany",
+    markSeasonUnwatched: "Oznacz sezon jako nieobejrzany",
+    episodeNew: "Nowy",
+    newEpisodes: (n: number) => {
+        const w = n === 1 ? "nowy" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "nowe" : "nowych";
+        return `${num(n)} ${w}`;
+    },
     sortButton: (order: string) => `Sortuj: ${order}`,
     sortNames: {
         provider: "Kolejność playlisty",

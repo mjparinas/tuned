@@ -218,6 +218,22 @@ export const pl: Strings = {
     importFilmsCount: (n) => (n === 1 ? "1 film" : `${n} filmów`),
     importEpisodesCount: (n) => (n === 1 ? "1 odcinek" : `${n} odcinków`),
     continueWatching: "Oglądaj dalej",
+    watched: "Obejrzane",
+    markWatched: "Oznacz jako obejrzane",
+    markUnwatched: "Oznacz jako nieobejrzane",
+    markSeasonWatched: "Oznacz sezon jako obejrzany",
+    markSeasonUnwatched: "Oznacz sezon jako nieobejrzany",
+    episodeNew: "Nowy",
+    episodeCount: (n) => {
+        const x = n.toLocaleString("pl-PL");
+        const w = n === 1 ? "odcinek" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "odcinki" : "odcinków";
+        return `${x} ${w}`;
+    },
+    newEpisodes: (n) => {
+        const x = n.toLocaleString("pl-PL");
+        const w = n === 1 ? "nowy" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "nowe" : "nowych";
+        return `${x} ${w}`;
+    },
     sortButton: (order) => `Sortuj: ${order}`,
     sortNames: {
         provider: "Kolejność playlisty",

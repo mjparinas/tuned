@@ -156,6 +156,13 @@ export const es: Strings = {
     },
     tmdbNotice: "Este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica.",
     continueWatching: "Seguir viendo",
+    watched: "Visto",
+    markWatched: "Marcar como visto",
+    markUnwatched: "Marcar como no visto",
+    markSeasonWatched: "Marcar temporada como vista",
+    markSeasonUnwatched: "Marcar temporada como no vista",
+    episodeNew: "Nuevo",
+    newEpisodes: (n: number) => `${num(n)} ${n === 1 ? "nuevo" : "nuevos"}`,
     sortButton: (order: string) => `Ordenar: ${order}`,
     sortNames: {
         provider: "Orden de la lista",
