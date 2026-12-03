@@ -54,6 +54,7 @@ import { log, safely } from "./log.ts";
 import { tvFetch } from "./net.ts";
 import { forgetKey, seal, unseal } from "./secret.ts";
 import { store } from "./state.ts";
+import { readPlaylistFile, removePlaylistFile } from "./playlist-files.ts";
 import { deviceName, onTv } from "./tizen.ts";
 
 export interface SavedPlaylist {
@@ -211,7 +212,8 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     libraryVersion.set((v) => v + 1);
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
     const reveal = (before.hideAdult && !now.hideAdult) || (before.hide247 && !now.hide247);
-    if (reveal && current()?.login.kind === "m3u") void refreshNow();
+    const kind = current()?.login.kind;
+    if (reveal && (kind === "m3u" || kind === "file")) void refreshNow();
 }
 
 /** Free: one playlist. More than one is Premium, through the Tuned account (premium.md). */
@@ -245,6 +247,10 @@ export async function removePlaylist(id: string): Promise<void> {
     if (!p) return;
     await safely("Playlists", () => dropGeneration(p.id, p.gen), undefined);
     await safely("Playlists", () => clearGuide(p.id), undefined);
+    if (p.login.kind === "file") {
+        const storageId = p.login.storageId;
+        await safely("Playlists", () => removePlaylistFile(storageId), undefined);
+    }
     await kv.remove(KEYS.favourites(id));
     for (const x of profiles.get().profiles) await kv.remove(KEYS.favourites(id, x.id));
     playlists.set(playlists.get().filter((x) => x.id !== id));
@@ -291,21 +297,26 @@ export async function refreshNow(): Promise<void> {
     refresh.set({ running: true, step: null, startedAt: Date.now(), error: null, finishedAt: 0 });
     try {
         const { hideAdult, hide247 } = settings.get();
-        const result = await loadPlaylist(tvFetch, p.login, {
-            onStep: (step) => refresh.set((r) => ({ ...r, step })),
-            onItems: (items) => putItems(p.id, gen, items),
-            onDeferred: (items) => {
-                const groups = new Map<string, Item[]>();
-                for (const item of items) {
-                    const key = core.showKey(episodeShowName(item.showName, item.name));
-                    const rows = groups.get(key) ?? [];
-                    rows.push(item);
-                    groups.set(key, rows);
-                }
-                return Promise.all([...groups].map(([key, rows]) => putDeferred(p.id, gen, key, rows))).then(() => undefined);
+        const result = await loadPlaylist(
+            tvFetch,
+            p.login,
+            {
+                onStep: (step) => refresh.set((r) => ({ ...r, step })),
+                onItems: (items) => putItems(p.id, gen, items),
+                onDeferred: (items) => {
+                    const groups = new Map<string, Item[]>();
+                    for (const item of items) {
+                        const key = core.showKey(episodeShowName(item.showName, item.name));
+                        const rows = groups.get(key) ?? [];
+                        rows.push(item);
+                        groups.set(key, rows);
+                    }
+                    return Promise.all([...groups].map(([key, rows]) => putDeferred(p.id, gen, key, rows))).then(() => undefined);
+                },
+                hiding: { hideAdult, hide247 },
             },
-            hiding: { hideAdult, hide247 },
-        });
+            { readLocal: readPlaylistFile },
+        );
         const updated: SavedPlaylist = { ...p, gen, guideUrl: result.guideUrl, refreshedAt: Date.now(), timezone: result.timezone ?? null };
         playlists.set(playlists.get().map((x) => (x.id === p.id ? updated : x)));
         await savePlaylists();
