@@ -197,9 +197,6 @@ export function storage(store: Store) {
         loadPlaylistId: () => store.get(KEYS.playlist),
         savePlaylistId: (id: string) => store.set(KEYS.playlist, id),
 
-        loadLastChannel: (playlistId: string = FIRST_PLAYLIST) => store.get(KEYS.lastChannel(playlistId)),
-        saveLastChannel: (channelId: string, playlistId: string = FIRST_PLAYLIST) => store.set(KEYS.lastChannel(playlistId), channelId),
-
         /** Drops one playlist's channels, movies, deferred episodes and last channel (remove, or prune). */
         async forgetCatalogue(playlistId: string): Promise<void> {
             const gone = await catalogueKeys(store, playlistId);
@@ -224,6 +221,10 @@ export function storage(store: Store) {
         async touchCatalogue(playlistId: string): Promise<void> {
             await touchCatalogue(store, playlistId);
         },
+
+        /** @deprecated Prefer LastChannels in AppModel; kept for older tests that write the legacy key. */
+        loadLastChannel: () => store.get(`${PREFIX}lastChannel`),
+        saveLastChannel: (id: string) => store.set(`${PREFIX}lastChannel`, id),
 
         /** Back to how it was installed: everything Tuned kept. */
         async reset(): Promise<void> {

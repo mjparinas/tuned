@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (instant playlist switching, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (instant playlist switching, mini guide, start-on-last-channel, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
 
 ## Instant playlist switching (Melvin, 2026-12-02)
 
@@ -35,6 +35,26 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 | Instant multi-playlist cache switching                                   | Separate thread                                                                                                                           | Backup restore leaves one open playlist coherent; switching caches is not this change                                    |
 
 Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, settings, catalogue fallback and Back up now.
+
+## In-player mini guide and start on the last channel (2026-12-02)
+
+Ported from Android TV's `MiniGuide` and Settings › Start on the last channel ([player](player.md), [tv](tv.md)).
+
+| Behaviour                           | Android TV                                       | Samsung Tizen                                                    | Vega OS                                                                                                    |
+| ----------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Open mini guide while live TV plays | Guide or Menu; Channels tool                     | Guide key (`458`); Channels in the top row                       | Menu key (Fire remotes have no Guide or Info); Channels when controls show                                 |
+| Overlay                             | Category queue, logos, now from Room             | Current play list, logos, now from cached XMLTV                  | Visible category list, logos, now from session guide cache                                                 |
+| OK / Back                           | OK tunes (one connection); Back dismisses        | Same                                                             | Same                                                                                                       |
+| Start on last channel               | Setting off by default; waits for Who's watching | Same; `@tuned/shared/last-channel` keyed by playlist and profile | Same; migrates the older global `tuned:lastChannel` once into the keyed slot                               |
+| Flip back (previous channel)        | Last-channel remote key / tool                   | Samsung `previousChannel` key (session `previous` on the player) | Session `ChannelTrail` in the model (no dedicated Fire remote key; trail is ready for a later key or tool) |
+
+**Hard gaps**
+
+- **Fire / Vega remotes have no Guide key.** Menu opens the mini guide on live TV (same choice as Android's Fire TV build in [tv](tv.md#fire-tv)). Info still shows the controls only.
+- **No picture-in-picture or mini player outside the overlay** on either TV port (ruled out or platform-limited; [scope](scope.md)).
+- **Guide titles in the overlay never block on the network.** Samsung reads programmes already on the TV; Vega uses what the session has already fetched for the playing category. Empty "now" lines are fine until a later guide fill.
+
+Persistence helpers live in `@tuned/shared/last-channel` (`LastChannels`, `ChannelTrail`, `resolveStartChannel`, `startsOnLastChannel`) so playlist and profile switches stay coherent and channel-numbers / previous-channel work does not fork a second store.
 
 ## Whole-show Favourites (Melvin, 2026-12-02)
 
@@ -201,7 +221,7 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
-- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording
+- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording; mini guide and start on the last channel
 - [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file; Instant switching back
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
