@@ -185,6 +185,11 @@ export const fr: Strings = {
         title: "A à Z",
     },
     contentTitle: "Contenu",
+    channelNumbers: "Numéros de chaîne",
+    channelNumbersHint:
+        "Affiche un numéro à côté de chaque chaîne en direct. Tapez-le sur la télécommande pendant la lecture pour changer de chaîne, et appuyez sur Dernière chaîne pour revenir.",
+    noChannel: (n: number) => `Pas de chaîne ${n}`,
+    flipBack: "Dernière chaîne",
     startOnLastChannel: "Démarrer sur la dernière chaîne",
     startOnLastChannelHint: "Ouvrir Tuned lance la dernière chaîne en direct regardée, comme un décodeur.",
     channelList: "Chaînes",

@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (media servers, mini guide, start-on-last-channel, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (media servers, mini guide, start-on-last-channel, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, channel numbers / flip back, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
 
 ## Account backup, settings sync and shared-catalogue fallback (2026-12-02)
 
@@ -9,7 +9,7 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 **Built on Tizen and Vega** (shared in `@tuned/shared`: `backup-sync`, `copy-merge`, `cloud-sync`, `settings-sync`, `account-channels`):
 
 - **Full backup round-trip** for TV-supported data: pull and join the account backup, push local changes with If-Match retries. Playlists the port can open from the account (Xtream and M3U links) are merged; kinds that stay off the backup (local files, MAC portals, media servers) are **kept in place** on the remote and never dropped by a TV push — local file playlists remain device-only, as on Android.
-- **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen; Vega keeps channel numbers on and does not expose a switch), `tune_timeout_ms`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
+- **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen and Vega Settings › Channel numbers; on by default), `tune_timeout_ms`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
 - **Shared-catalogue fallback**: when the first playlist download fails (or the cold-start refresh has never succeeded), Live TV is filled from `GET /api/account/channels` when a copy exists, with feedback and a later provider retry. No second stream is opened.
 - **Back up now** in Settings, with a spinner and how it ended (as Android's "Backing up…").
 
@@ -59,7 +59,7 @@ Ported from Android TV's `MiniGuide` and Settings › Start on the last channel 
 | Overlay                             | Category queue, logos, now from Room             | Current play list, logos, now from cached XMLTV                  | Visible category list, logos, now from session guide cache                                                 |
 | OK / Back                           | OK tunes (one connection); Back dismisses        | Same                                                             | Same                                                                                                       |
 | Start on last channel               | Setting off by default; waits for Who's watching | Same; `@tuned/shared/last-channel` keyed by playlist and profile | Same; migrates the older global `tuned:lastChannel` once into the keyed slot                               |
-| Flip back (previous channel)        | Last-channel remote key / tool                   | Samsung `previousChannel` key (session `previous` on the player) | Session `ChannelTrail` in the model (no dedicated Fire remote key; trail is ready for a later key or tool) |
+| Flip back (previous channel)        | Last-channel remote key / tool                   | Samsung `previousChannel` key (session `previous` on the player) | On-screen **Last channel** + `ChannelTrail`; optional `last_channel` remote names when the stick maps them |
 
 **Hard gaps**
 
@@ -126,6 +126,21 @@ Android's Search everything has an **In the guide** section ([playlist](playlist
 | Drag-and-drop                                       | Phone only        | Never (remote arrows only)                       | Never |
 
 **Gap:** none material for the remote.
+
+## Channel numbers and previous channel on Vega (2026-12-02)
+
+**Decided** (from the TV parity audit): Vega matches Android TV's channel numbers and flip back ([TV](tv.md#channel-numbers-and-flip-back-2026-11-17-from-the-app-audit)).
+
+- **Settings › Channel numbers** (on by default): numbers show beside Live TV rows and on the guide grid's channel column; the player banner shows the number when the setting is on.
+- **Digit jump**: number keys (`num_0`…`num_9` from Kepler) gather up to five digits and jump 1.5 seconds after the last digit (`@tuned/shared/channel-dial`, matching Android's `RemoteKeys` / `ChannelDial`). The jump uses the filtered live list (kids, hide adult, hide 24/7), so a hidden channel can't be opened by number. Out of range flashes "No channel N". Digits still work when the setting is off; the setting only controls display.
+- **Flip back**: session trail is `@tuned/shared/last-channel`'s `ChannelTrail` (same store as start-on-last-channel; not a second flip-back store). The player's **Last channel** button (when controls are up) and any remote event named `last_channel` / `previous_channel` / `channel_last` flip through the one connection.
+
+### Remote / OS gaps on Vega sticks
+
+- Many Fire TV / Vega stick remotes have **no number pad**. Digit jump works when Kepler delivers `num_*` (a remote with digits, or the browser preview's number keys). There is no on-screen number pad for channel entry (the PIN pad stays for profiles only).
+- Many stick remotes also have **no dedicated last-channel key**. Flip back is always available as the on-screen **Last channel** control while live controls show; if the OS maps Android's `KEYCODE_LAST_CHANNEL` (229) into a Kepler event, those names above are handled too.
+
+Samsung already had channel numbers and flip back; this change is Vega-only plus the shared dial helpers.
 
 ## Watched marks and new-episode badges
 

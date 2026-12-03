@@ -185,6 +185,11 @@ export const it: Strings = {
         title: "Dalla A alla Z",
     },
     contentTitle: "Contenuti",
+    channelNumbers: "Numeri dei canali",
+    channelNumbersHint:
+        "Mostra un numero accanto a ogni canale in diretta. Digitalo sul telecomando mentre guardi per cambiare canale, e premi Ultimo canale per tornare indietro.",
+    noChannel: (n: number) => `Nessun canale ${n}`,
+    flipBack: "Ultimo canale",
     startOnLastChannel: "Parti dall'ultimo canale",
     startOnLastChannelHint: "Aprendo Tuned riproduce l'ultimo canale live visto, come un decoder.",
     channelList: "Canali",

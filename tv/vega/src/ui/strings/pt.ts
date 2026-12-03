@@ -184,6 +184,11 @@ export const pt: Strings = {
         title: "A–Z",
     },
     contentTitle: "Conteúdo",
+    channelNumbers: "Números dos canais",
+    channelNumbersHint:
+        "Mostra um número ao lado de cada canal ao vivo. Digite no controle enquanto assiste para trocar de canal, e aperte Último canal para voltar.",
+    noChannel: (n: number) => `Não há canal ${n}`,
+    flipBack: "Último canal",
     startOnLastChannel: "Começar no último canal",
     startOnLastChannelHint: "Abrir o Tuned reproduz o último canal ao vivo visto, como uma box.",
     channelList: "Canais",

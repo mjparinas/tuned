@@ -43,6 +43,7 @@
     "./simkl": "./src/simkl.ts",
     "./trakt": "./src/trakt.ts",
     "./live-window": "./src/live-window.ts",
+    "./channel-dial": "./src/channel-dial.ts",
     "./opensubtitles": "./src/opensubtitles.ts"
   },
   "scripts": {
