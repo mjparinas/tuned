@@ -58,7 +58,8 @@ import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/
 import { search as searchItems } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
-import { Tmdb, type Details, type EpisodeInfo } from "@tuned/shared/tmdb";
+import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
+import { search } from "@tuned/shared/search";
 import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
@@ -103,12 +104,16 @@ export type Route =
     | "shows"
     | "search"
     | "title"
+    | "person"
     | "trailer"
     | "player"
     | "settings"
     | "account"
     | "favourite-order"
     | "profiles";
+
+/** Where a credit is in the playlist, to open it from the actor's page. */
+export type InPlaylist = { kind: "movie" | "show"; title: Title };
 
 /** The category that holds what the person starred, first after All in Live TV, Movies and Shows. */
 export const FAVOURITES = "__favourites";
@@ -219,6 +224,12 @@ export interface State {
     showCategory: string | null;
     /** The movie or show whose page is open. */
     title: Title | null;
+    /** The cast member whose filmography is open. */
+    person: { id: number; name: string } | null;
+    personPage: PersonPage | null;
+    personLoad: { busy: boolean; failed: boolean };
+    /** Credits found in the playlist, keyed by creditKey. */
+    personPlayable: Record<string, InPlaylist>;
     /** Xtream shows' episodes, read when a show is opened and kept for the session. */
     episodes: Record<string, Episode[]>;
     episodesLoad: { id: string | null; busy: boolean; failed: boolean };
@@ -339,6 +350,10 @@ export class AppModel {
         movieCategory: null,
         showCategory: null,
         title: null,
+        person: null,
+        personPage: null,
+        personLoad: { busy: false, failed: false },
+        personPlayable: {},
         episodes: {},
         episodesLoad: { id: null, busy: false, failed: false },
         vod: null,
@@ -1077,7 +1092,7 @@ export class AppModel {
      * show each season's episode names. The playlist's own details show meanwhile, and stay if TMDB can't be reached.
      */
     async loadDetails(title: Title): Promise<void> {
-        if (!this.tmdb.enabled || title.id in this.state.details) return this.loadSeasons(title);
+        if (!this.tmdb.enabled || title.id in this.state.details) return;
         this.set({ detailsLoad: { id: title.id, busy: true, failed: false } });
         try {
             const details = await this.tmdb.details(title.kind, title.name, title.year);
@@ -1088,49 +1103,135 @@ export class AppModel {
         } catch (error) {
             log.warn("AppModel", "details", error);
             this.set({ detailsLoad: { id: title.id, busy: false, failed: true } });
-            return;
         }
-        await this.loadSeasons(title);
     }
 
-    /** TMDB's names for the seasons a show's episodes are in. */
-    private async loadSeasons(title: Title): Promise<void> {
+    /**
+     * TMDB's names and stills for one season on screen (Android only fetches the season showing). Cached under
+     * `tmdb.season.*` on the stick.
+     */
+    async loadSeason(title: Title, season: number): Promise<void> {
         const details = this.state.details[title.id];
-        const episodes = this.episodesOf(title);
-        if (title.kind !== "show" || !details || !episodes) return;
-        for (const season of [...new Set(episodes.map((e) => e.season))]) {
-            const key = `${details.tmdbId}:${season}`;
-            if (this.state.seasons[key]) continue;
-            try {
-                const list = await this.tmdb.season(details.tmdbId, season);
-                this.set({ seasons: { ...this.state.seasons, [key]: list } });
-            } catch (error) {
-                log.warn("AppModel", "season names", error);
-            }
+        if (title.kind !== "show" || !details || !this.tmdb.enabled) return;
+        const key = `${details.tmdbId}:${season}`;
+        if (this.state.seasons[key]) return;
+        try {
+            const list = await this.tmdb.season(details.tmdbId, season);
+            this.set({ seasons: { ...this.state.seasons, [key]: list } });
+        } catch (error) {
+            log.warn("AppModel", "season names", error);
         }
     }
 
     /** An episode's name: TMDB's where it has one, else the provider's, else null (the screen says "Episode 2"). */
     episodeName(title: Title, episode: Episode): string | null {
+        return this.episodeInfo(title, episode)?.name ?? episode.name;
+    }
+
+    /** TMDB's season row for an episode, when that season has been loaded. */
+    episodeInfo(title: Title, episode: Episode): EpisodeInfo | undefined {
         const details = this.state.details[title.id];
-        const tmdb = details
-            ? this.state.seasons[`${details.tmdbId}:${episode.season}`]?.find((e) => e.episode === episode.episode)
-            : undefined;
-        return tmdb?.name ?? episode.name;
+        return details ? this.state.seasons[`${details.tmdbId}:${episode.season}`]?.find((e) => e.episode === episode.episode) : undefined;
     }
 
     /** A movie's or show's page; an Xtream show reads its episodes as it opens (one small request). */
     async openTitle(title: Title): Promise<void> {
-        if (this.state.route !== "title" && this.state.route !== "player") this.titleFrom = this.state.route;
-        this.set({ title, route: "title" });
+        if (this.state.route !== "title" && this.state.route !== "player" && this.state.route !== "person") {
+            this.titleFrom = this.state.route;
+        }
+        // Opening a credit from a person page keeps that page underneath so Back returns to it.
+        const fromPerson = this.state.route === "person";
+        this.set({
+            title,
+            route: "title",
+            ...(fromPerson ? {} : { person: null, personPage: null, personPlayable: {}, personLoad: { busy: false, failed: false } }),
+        });
         launchSafely("title.details", () => this.loadDetails(title));
         if (title.kind === "show" && !title.episodes && !this.state.episodes[title.id]) await this.loadEpisodes(title);
-        if (title.kind === "show") await this.loadSeasons(title);
     }
 
     closeTitle(): void {
+        if (this.state.person) {
+            this.set({ route: "person" });
+            return;
+        }
         const kind = this.state.title?.kind === "show" ? "shows" : "movies";
         this.go(this.titleFrom === "search" ? "search" : kind);
+    }
+
+    /** Cast OK: open that person's filmography (oldest first, playlist titles marked). */
+    openPerson(id: number, name: string): void {
+        this.set({
+            person: { id, name },
+            personPage: null,
+            personLoad: { busy: true, failed: false },
+            personPlayable: {},
+            route: "person",
+        });
+        launchSafely(
+            "person.load",
+            () => this.loadPerson(id, name),
+            () => this.set({ personLoad: { busy: false, failed: true } }),
+        );
+    }
+
+    closePerson(): void {
+        this.set({
+            person: null,
+            personPage: null,
+            personPlayable: {},
+            personLoad: { busy: false, failed: false },
+            route: this.state.title ? "title" : "movies",
+        });
+    }
+
+    private async loadPerson(id: number, name: string): Promise<void> {
+        if (!this.tmdb.enabled) {
+            this.set({ personLoad: { busy: false, failed: true } });
+            return;
+        }
+        const personId = id > 0 ? id : ((await this.tmdb.searchPerson(name)) ?? 0);
+        if (!personId) {
+            this.set({ personLoad: { busy: false, failed: true } });
+            return;
+        }
+        const page = await this.tmdb.person(personId);
+        if (!page) {
+            this.set({ personLoad: { busy: false, failed: true } });
+            return;
+        }
+        this.set({ personPage: page, personLoad: { busy: false, failed: false } });
+        this.set({ personPlayable: this.matchCredits(page.credits) });
+    }
+
+    private matchCredits(credits: readonly Credit[]): Record<string, InPlaylist> {
+        const movies = this.visibleLibrary("movie");
+        const shows = this.visibleLibrary("show");
+        const found: Record<string, InPlaylist> = {};
+        for (const credit of credits) {
+            if (credit.tv) {
+                const narrowed = search(shows, credit.title, (t) => t.name, 50);
+                const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : shows, (t) => t.name);
+                if (hit) found[creditKey(credit)] = { kind: "show", title: hit };
+            } else {
+                const narrowed = search(movies, credit.title, (t) => t.name, 50);
+                const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : movies, (t) => t.name);
+                if (hit) found[creditKey(credit)] = { kind: "movie", title: hit };
+            }
+        }
+        return found;
+    }
+
+    private visibleLibrary(kind: "movie" | "show"): Title[] {
+        const lib = this.state.library;
+        if (!lib) return [];
+        const list = kind === "movie" ? lib.movies : lib.shows;
+        return visible(
+            list,
+            this.state.prefs,
+            (t) => t.name,
+            (t) => lib[kind === "movie" ? "movieCategories" : "showCategories"].find((c) => c.id === t.categoryId)?.name ?? "",
+        );
     }
 
     /**
@@ -2544,6 +2645,10 @@ export class AppModel {
             detailsLoad: { id: null, busy: false, failed: false },
             trailer: null,
             seasons: {},
+            person: null,
+            personPage: null,
+            personLoad: { busy: false, failed: false },
+            personPlayable: {},
             query: "",
             adding: false,
             grid: {},
