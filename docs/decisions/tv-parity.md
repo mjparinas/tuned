@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (instant playlist switching, Recent channels, Favourites order, episode player controls, whole-guide programme search, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (instant playlist switching, filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Instant playlist switching (Melvin, 2026-12-02)
 
@@ -13,6 +13,23 @@ Melvin's rule: "Opening the app shows channels from the cache at once; nothing w
 **Vega OS**: the stick previously kept only the open playlist's lineup and library, so Use always re-downloaded. Now each playlist keeps its own catalogue under its id (the first playlist's id `current` keeps the unscoped keys older sticks already had). Switching loads that catalogue at once, paints Live TV, and refreshes in the background with the existing progress UI; a miss still uses the first-download screen. The newest **3** catalogues are kept (`@tuned/shared/playlist-switch`, same count as Android's `PlaylistCache.KEEP`) because a Fire TV stick's storage is small; switching back to a pruned playlist downloads again. Removing a playlist drops its catalogue; signing out clears all.
 
 Shared plan only: `playlistOpenPlan` / `copiesToKeep` in `@tuned/shared/playlist-switch`. Each app owns its storage.
+
+## Actor filmography and episode artwork (Melvin, 2026-12-02)
+
+Android TV: cast on title pages → person route; filmography oldest first with playlist marking; show episode rows use TMDB 16:9 stills (`tmdb_seasons`, season on screen only). See [people](people.md) and [player](player.md) / [tv](tv.md) for the show page.
+
+| Behaviour                                 | Android TV                     | Samsung (Tizen)                                                   | Vega                                                              |
+| ----------------------------------------- | ------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cast OK → person page                     | Yes                            | Yes                                                               | Yes                                                               |
+| Credits oldest first; talk/news left out  | Yes (`Filmography`)            | Yes (`@tuned/shared/tmdb` `orderCredits`)                         | Same shared helpers                                               |
+| Playlist titles marked and openable       | Yes (Room FTS + match)         | Yes (in-memory search + `creditMatches`)                          | Yes                                                               |
+| "In your playlist" chip                   | Yes                            | Yes                                                               | Yes                                                               |
+| Person cache 30 days                      | Yes (`person\|id` in metadata) | Yes (`tmdb.person.*` store)                                       | Yes                                                               |
+| Episode 16:9 still, season on screen only | Yes                            | Yes                                                               | Yes                                                               |
+| Provider image under TMDB still           | Yes (`episode.logo`)           | Yes (`Item.logo`)                                                 | Yes when Xtream sends `movie_image` / cover; otherwise plain tile |
+| Hidden countries / groups on filmography  | Yes                            | Visible-playlist filter (adult / 24/7); no per-country hide on TV | Same as Tizen                                                     |
+
+**Hard gaps:** neither TV app has Android's full hidden-country filters on the person page (TV Settings hide adult and 24/7 only). Vega M3U deferred episodes rarely carry a provider still, so the plain tile is common until TMDB answers. Trailers stay as before (Vega WebView; Tizen none) and do not block filmography or artwork.
 
 ## Whole-guide programme-title search (2026-12-02)
 
@@ -78,6 +95,7 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 ## Related
 
+- [people](people.md) › filmography pages
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [onboarding](onboarding.md) › Playlist file
 - [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC
