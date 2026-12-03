@@ -34,6 +34,8 @@ import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
+import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
+import { applyAppearance, calibrationOf } from "./appearance.ts";
 import {
     NO_HISTORY,
     NO_LISTS,
@@ -97,6 +99,16 @@ export interface Settings extends BrowsePrefs, CaptionPrefs {
     readonly guideGrid: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     readonly startOnLastChannel: boolean;
+    /** Settings › Appearance › Accent colour (Android `Accent` name). */
+    readonly accent: Accent;
+    /** Settings › Appearance › Pure black, for OLED. */
+    readonly pureBlack: boolean;
+    /** Settings › Appearance › Calibrate screen: horizontal shift in dp (device-local). */
+    readonly tvOffsetX: number;
+    /** Settings › Appearance › Calibrate screen: vertical shift in dp (device-local). */
+    readonly tvOffsetY: number;
+    /** Settings › Appearance › Calibrate screen: stretch/shrink (device-local). */
+    readonly tvZoom: number;
 }
 
 /** Captions are kept under Android's own keys (`cc_*`, `audio_language`), the rest as they always were. */
@@ -116,6 +128,11 @@ export const settings = store<Settings>({
     channelNumbers: true,
     guideGrid: false,
     startOnLastChannel: false,
+    accent: "VIOLET",
+    pureBlack: false,
+    tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
+    tvOffsetY: DEFAULT_TV_CALIBRATION.offsetY,
+    tvZoom: DEFAULT_TV_CALIBRATION.zoom,
     ...browsePrefs(null),
     ...DEFAULT_CAPTION_PREFS,
 });
@@ -200,14 +217,29 @@ export async function start(): Promise<void> {
             const s = await kv.get(KEYS.settings);
             if (s) {
                 const parsed = JSON.parse(s) as Partial<Settings> & Record<string, unknown>;
+                const cal = normalizeCalibration({
+                    offsetX: typeof parsed.tvOffsetX === "number" ? parsed.tvOffsetX : DEFAULT_TV_CALIBRATION.offsetX,
+                    offsetY: typeof parsed.tvOffsetY === "number" ? parsed.tvOffsetY : DEFAULT_TV_CALIBRATION.offsetY,
+                    zoom: typeof parsed.tvZoom === "number" ? parsed.tvZoom : DEFAULT_TV_CALIBRATION.zoom,
+                });
                 settings.set({
                     channelNumbers: parsed.channelNumbers !== false,
                     guideGrid: parsed.guideGrid === true,
                     startOnLastChannel: parsed.startOnLastChannel === true,
+                    accent: isAccent(parsed.accent) ? parsed.accent : "VIOLET",
+                    pureBlack: parsed.pureBlack === true,
+                    tvOffsetX: cal.offsetX,
+                    tvOffsetY: cal.offsetY,
+                    tvZoom: cal.zoom,
                     ...browsePrefs(parsed),
                     ...parseCaptionPrefs(parsed),
                 });
             }
+            applyAppearance({
+                accent: settings.get().accent,
+                pureBlack: settings.get().pureBlack,
+                calibration: calibrationOf(settings.get()),
+            });
             const followed = JSON.parse((await kv.get(KEYS.follows)) ?? "[]") as unknown;
             if (Array.isArray(followed)) follows.set(followed.filter((name): name is string => typeof name === "string"));
             const kept = JSON.parse((await unseal(await kv.get(KEYS.profiles))) ?? "null") as AccountProfiles | null;
@@ -256,7 +288,12 @@ const REFRESH_EVERY = 6 * 3_600_000;
 
 export async function saveSettings(next: Partial<Settings>): Promise<void> {
     const before = settings.get();
-    const now = { ...before, ...next };
+    let now = { ...before, ...next };
+    if ("tvOffsetX" in next || "tvOffsetY" in next || "tvZoom" in next) {
+        const cal = normalizeCalibration({ offsetX: now.tvOffsetX, offsetY: now.tvOffsetY, zoom: now.tvZoom });
+        now = { ...now, tvOffsetX: cal.offsetX, tvOffsetY: cal.offsetY, tvZoom: cal.zoom };
+    }
+    if ("accent" in next && !isAccent(now.accent)) now = { ...now, accent: "VIOLET" };
     settings.set(now);
     if ("hide247" in next) settingsChanged.add("hide_247");
     if ("sortMovies" in next) settingsChanged.add("movie_sort");
@@ -270,6 +307,9 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("autoPlayNext" in next) settingsChanged.add("auto_play_next");
     if ("skipIntroMs" in next) settingsChanged.add("skip_intro_ms");
     if ("autoSubtitles" in next) settingsChanged.add("auto_subtitles");
+    if ("accent" in next) settingsChanged.add("accent");
+    if ("pureBlack" in next) settingsChanged.add("pure_black");
+    applyAppearance({ accent: now.accent, pureBlack: now.pureBlack, calibration: calibrationOf(now) });
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
     if ("hideDeadChannels" in next) {
@@ -507,6 +547,7 @@ export async function runBackupSync(): Promise<boolean> {
     settingsChanged.clear();
     if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
         settings.set(next);
+        applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
         await kv.set(KEYS.settings, JSON.stringify(storedSettings(next)));
         libraryVersion.set((v) => v + 1);
     }
@@ -909,6 +950,7 @@ export async function takeBackup(text: string): Promise<void> {
         const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
         if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
             settings.set(next);
+            applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
             await kv.set(KEYS.settings, JSON.stringify(next));
         }
         const { introsFromCopy } = await import("@tuned/shared/backup-sync");
