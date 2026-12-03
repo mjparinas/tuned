@@ -1,8 +1,8 @@
 // Tuned-account backup round-trip, settings sync and shared-catalogue fallback for Tizen (docs/decisions/accounts.md,
 // playlist.md). Shared logic lives in `@tuned/shared`; this file maps the TV's settings and Item shapes.
-import { fillFromAccountChannels, readChannelShare, shareIdForLogin, type SharedChannelsCopy } from "@tuned/shared/account-channels";
-import { forgetBackupSync, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
+import type { SharedChannelsCopy } from "@tuned/shared/account-channels";
 import { ACCOUNT_BASE, type TunedAccount } from "@tuned/shared/account";
+import { forgetBackupSync, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
 import { hashText, type Item, type Programme } from "@tuned/shared";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
@@ -18,6 +18,12 @@ export interface SyncSettings {
     tuneWaitS: number;
     pinnedGroups: string;
     hiddenGroups: readonly string[];
+    startOnLastChannel: boolean;
+    autoReconnect: boolean;
+    backupCopies: boolean;
+    autoPlayNext: boolean;
+    skipIntroMs: number;
+    autoSubtitles: boolean;
 }
 
 export function settingsToTv(s: SyncSettings): TvSettings {
@@ -30,6 +36,12 @@ export function settingsToTv(s: SyncSettings): TvSettings {
         tuneWaitS: s.tuneWaitS,
         pinnedGroups: s.pinnedGroups,
         hiddenGroups: s.hiddenGroups,
+        startOnLastChannel: s.startOnLastChannel,
+        autoReconnect: s.autoReconnect,
+        backupCopies: s.backupCopies,
+        autoPlayNext: s.autoPlayNext,
+        skipIntroMs: s.skipIntroMs,
+        autoSubtitles: s.autoSubtitles,
     };
 }
 
@@ -49,6 +61,12 @@ export function applyTvToSettings<T extends SyncSettings>(
         tuneWaitS: joined.tuneWaitS,
         pinnedGroups: joined.pinnedGroups,
         hiddenGroups: [...joined.hiddenGroups],
+        startOnLastChannel: joined.startOnLastChannel,
+        autoReconnect: joined.autoReconnect,
+        backupCopies: joined.backupCopies,
+        autoPlayNext: joined.autoPlayNext,
+        skipIntroMs: joined.skipIntroMs,
+        autoSubtitles: joined.autoSubtitles,
     };
 }
 
@@ -123,6 +141,8 @@ export async function fillItemsFromAccount(deps: {
 }): Promise<{ items: Item[]; programmes: Programme[] } | null> {
     // Local files, MAC portals and media servers never join the account catalogue; fallback is for Xtream and M3U links only.
     if (deps.login.kind === "file" || deps.login.kind === "stalker" || deps.login.kind === "media") return null;
+    // Lazy: keep SharedChannels parse/upload helpers out of the first-paint chunk (check-build.mjs).
+    const { fillFromAccountChannels, readChannelShare, shareIdForLogin } = await import("@tuned/shared/account-channels");
     const shareLogin =
         deps.login.kind === "xtream"
             ? { kind: "xtream" as const, server: deps.login.server, username: deps.login.username, password: deps.login.password }

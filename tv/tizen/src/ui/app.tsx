@@ -13,7 +13,8 @@ import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
 import { LazyEventsScreen } from "./lazy-events.tsx";
 import { LazyFavouriteOrderScreen } from "./lazy-favourite-order.tsx";
-import { LazyLogScreen } from "./lazy-log.tsx";
+import { LazyHealth } from "./lazy-health.tsx";
+import { LazyLog } from "./lazy-log.tsx";
 import { routes, type Route } from "./nav.ts";
 import { PersonPageScreen } from "./person.tsx";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -36,7 +37,9 @@ function screenFor(route: Route) {
         case "manual":
             return <Manual />;
         case "log":
-            return <LazyLogScreen />;
+            return <LazyLog />;
+        case "health":
+            return <LazyHealth />;
         case "favourite-order":
             return <LazyFavouriteOrderScreen />;
         case "profiles":

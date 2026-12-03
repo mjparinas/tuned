@@ -46,3 +46,7 @@ The scan never looks at a channel while the player is open or a download runs. A
 ## Empty event channels
 
 Melvin, 2026-11-17: "Can you hide all these no event streaming links somehow". Providers keep hundreds of pay-per-view and event slots in the playlist between events, named like "- NO EVENT STREAMING - | 8K EXCLUSIVE | SE: PLAY+ PPV 43". A switch in Channel health, **Hide empty event channels** (on by default), leaves out live channels whose name says "no event" or "no live event" (`core/Placeholders.kt`, the same rule in SQL in `ItemDao`) from Live TV, search and the scan. Auto-tune still looks at them (below). It goes by the name alone, so a slot shows again as soon as a playlist refresh brings it under a real event's name. No scan is needed and nothing is stored.
+
+## Tizen and Vega (2026-12-03)
+
+The same rules run on Samsung and Vega through `@tuned/shared/channel-scan` (classify, ScanEngine, records, placeholders, blame-on-play). Each app probes with fetch while the player is idle, stores results on the device, and exposes Settings › Channel health with the three hide switches and the report. Sports, PPV and event channels stay exempt. App log › Send to Tuned covers the TV diagnostics path that Android uses instead of typed Report a problem ([diagnostics](diagnostics.md), [tv-parity](tv-parity.md)).

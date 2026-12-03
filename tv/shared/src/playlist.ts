@@ -21,7 +21,7 @@ export type { Hiding } from "./lazy.ts";
 export { headerGuide, looksLikeM3u, newPlaylistFileId, fileBaseName, M3U_PEEK } from "./file-playlist.ts";
 
 /** The steps, for the screen to name in its own language. */
-export type StepId = "login" | "live" | "movies" | "shows" | "playlist" | "guide";
+export type StepId = "login" | "live" | "movies" | "shows" | "playlist" | "guide" | "share";
 
 export interface Step {
     readonly id: StepId;

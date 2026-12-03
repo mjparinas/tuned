@@ -39,6 +39,12 @@ export interface BrowsePrefs {
     pinnedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
+    /** Settings › Channel health › Hide channels that keep failing (on by default). */
+    hideDeadChannels: boolean;
+    /** Settings › Channel health › Hide channels that won't play (on by default). */
+    hideFailedOnPlay: boolean;
+    /** Settings › Channel health › Hide empty event channels (on by default). */
+    hidePlaceholders: boolean;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -55,6 +61,9 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
+    hideDeadChannels: true,
+    hideFailedOnPlay: true,
+    hidePlaceholders: true,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -77,6 +86,9 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         autoPlayNext: saved?.autoPlayNext !== false,
         pinnedGroups: typeof saved?.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_BROWSE.pinnedGroups,
         hiddenGroups: hidden,
+        hideDeadChannels: saved?.hideDeadChannels !== false,
+        hideFailedOnPlay: saved?.hideFailedOnPlay !== false,
+        hidePlaceholders: saved?.hidePlaceholders !== false,
     };
 }
 

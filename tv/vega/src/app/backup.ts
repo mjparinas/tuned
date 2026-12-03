@@ -1,13 +1,29 @@
 // Tuned-account backup round-trip, settings sync and shared-catalogue fallback for Vega (docs/decisions/accounts.md,
 // playlist.md). Uses `@tuned/shared/backup-sync` and `@tuned/shared/account-channels`; this file only maps the stick's
 // prefs and lineup shapes.
-import { fillFromAccountChannels, readChannelShare, type SharedChannelsCopy, type SharedProgramme } from "@tuned/shared/account-channels";
-import { forgetBackupSync, lastBackupSyncAt, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
+import {
+    canShareChannels,
+    fillFromAccountChannels,
+    hideLogin,
+    readChannelShare,
+    uploadSharedChannels,
+    type ShareChannelsResult,
+    type SharedChannelsCopy,
+    type SharedProgramme,
+} from "@tuned/shared/account-channels";
 import { ACCOUNT_BASE, type TunedAccount } from "@tuned/shared/account";
+import {
+    canShareCatalog,
+    uploadSharedCatalog,
+    type CatalogMovie,
+    type CatalogShow,
+    type ShareCatalogResult,
+} from "@tuned/shared/catalog-share";
+import { forgetBackupSync, lastBackupSyncAt, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
 import type { PlaylistLogin } from "@tuned/shared/login";
-import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
+import type { CryptoLike, Fetch, Gunzip, Gzip, KeyValueStore, Log } from "@tuned/shared/platform";
 import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
-import type { Category, Channel, GuideProgramme, Lineup, Login } from "../core/models";
+import type { Category, Channel, GuideProgramme, Library, Lineup, Login, Title } from "../core/models";
 import type { SortOrder } from "@tuned/shared/sort";
 
 /** The prefs slice backup sync cares about (avoids importing the whole AppModel). */
@@ -20,6 +36,12 @@ export interface SyncPrefs {
     tuneWaitS: number;
     pinnedGroups: string;
     hiddenGroups: readonly string[];
+    startOnLastChannel: boolean;
+    autoReconnect: boolean;
+    backupCopies: boolean;
+    autoPlayNext: boolean;
+    skipIntroMs: number;
+    autoSubtitles: boolean;
 }
 
 export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
@@ -32,6 +54,12 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         tuneWaitS: prefs.tuneWaitS,
         pinnedGroups: prefs.pinnedGroups,
         hiddenGroups: prefs.hiddenGroups,
+        startOnLastChannel: prefs.startOnLastChannel,
+        autoReconnect: prefs.autoReconnect,
+        backupCopies: prefs.backupCopies,
+        autoPlayNext: prefs.autoPlayNext,
+        skipIntroMs: prefs.skipIntroMs,
+        autoSubtitles: prefs.autoSubtitles,
     };
 }
 
@@ -47,6 +75,12 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         tuneWaitS: joined.tuneWaitS,
         pinnedGroups: joined.pinnedGroups,
         hiddenGroups: [...joined.hiddenGroups],
+        startOnLastChannel: joined.startOnLastChannel,
+        autoReconnect: joined.autoReconnect,
+        backupCopies: joined.backupCopies,
+        autoPlayNext: joined.autoPlayNext,
+        skipIntroMs: joined.skipIntroMs,
+        autoSubtitles: joined.autoSubtitles,
     };
 }
 
@@ -105,6 +139,143 @@ export async function syncAccountBackup(deps: {
 }
 
 export { forgetBackupSync, lastBackupSyncAt };
+
+function shareLoginOf(login: Login) {
+    if (login.kind === "xtream") {
+        return { kind: "xtream" as const, server: login.server, username: login.username, password: login.password };
+    }
+    if (login.kind === "link") {
+        return { kind: "link" as const, url: login.playlistUrl };
+    }
+    return null;
+}
+
+/** Live channels after a successful refresh (guide from in-memory cache when present). */
+export async function shareLiveFromLineup(deps: {
+    account: TunedAccount;
+    fetch: Fetch;
+    crypto: CryptoLike;
+    gzip: Gzip;
+    store: KeyValueStore;
+    login: Login;
+    lineup: Lineup;
+    /** In-memory guide: Vega's list rows use `end`, the grid uses `stop`. */
+    guide?: Record<string, readonly { start: number; stop?: number; end?: number; title: string }[]>;
+    site?: string;
+    force?: boolean;
+    log?: Log;
+}): Promise<ShareChannelsResult> {
+    if (!canShareChannels(deps.login.kind === "link" ? "link" : deps.login.kind)) return "skipped";
+    const shareLogin = shareLoginOf(deps.login);
+    if (!shareLogin) return "skipped";
+    const username = deps.login.kind === "xtream" ? deps.login.username : "";
+    const password = deps.login.kind === "xtream" ? deps.login.password : "";
+    const categories = new Map(deps.lineup.categories.map((c) => [c.id, c.name]));
+    const guideRows = [];
+    for (const channel of deps.lineup.channels) {
+        const guideId = channel.guideId ?? channel.id;
+        for (const p of deps.guide?.[channel.id] ?? []) {
+            const stop = p.stop ?? p.end;
+            if (stop == null) continue;
+            guideRows.push({ channelId: guideId, start: p.start, stop, title: p.title, genre: 0 });
+        }
+    }
+    return uploadSharedChannels({
+        access: {
+            fetch: deps.fetch,
+            base: deps.site ?? ACCOUNT_BASE,
+            token: () => deps.account.token(),
+            log: deps.log,
+        },
+        crypto: deps.crypto,
+        gzip: deps.gzip,
+        store: deps.store,
+        login: shareLogin,
+        channels: deps.lineup.channels.map((c) => ({
+            name: c.name,
+            group: categories.get(c.categoryId) ?? c.categoryId,
+            logo: c.logo ?? null,
+            tvgId: c.guideId ?? null,
+            number: c.number,
+            url: hideLogin(c.url, username, password),
+            region: null,
+            adult: false,
+            androidId: /^-?\d+$/.test(c.id) ? c.id : "0",
+        })),
+        guide: guideRows,
+        force: deps.force,
+    });
+}
+
+function titleMovies(library: Library | null | undefined, login: Login): CatalogMovie[] {
+    if (!library) return [];
+    const username = login.kind === "xtream" ? login.username : "";
+    const password = login.kind === "xtream" ? login.password : "";
+    const categories = new Map(library.movieCategories.map((c) => [c.id, c.name]));
+    return library.movies.map((m: Title) => ({
+        name: m.name,
+        group: categories.get(m.categoryId) ?? m.categoryId,
+        logo: m.poster,
+        url: hideLogin(m.url ?? "", username, password),
+        region: null,
+        adult: false,
+        androidId: /^-?\d+$/.test(m.id.replace(/^m/, "")) ? m.id.replace(/^m/, "") : "0",
+        year: m.year,
+        added: m.added ?? 0,
+        rating: m.rating,
+    }));
+}
+
+function titleShows(library: Library | null | undefined): CatalogShow[] {
+    if (!library) return [];
+    const categories = new Map(library.showCategories.map((c) => [c.id, c.name]));
+    return library.shows.map((s: Title) => ({
+        name: s.name,
+        group: categories.get(s.categoryId) ?? s.categoryId,
+        cover: s.poster,
+        region: null,
+        adult: false,
+        androidId: /^-?\d+$/.test(s.id.replace(/^s/, "")) ? s.id.replace(/^s/, "") : "0",
+        year: s.year,
+        added: s.added ?? 0,
+        rating: s.rating,
+        episodeHint: s.episodes?.length ?? library.deferredEpisodes?.[s.id]?.length ?? 0,
+    }));
+}
+
+/** Movies and show cards with the backup run. */
+export async function shareCatalogFromLibrary(deps: {
+    account: TunedAccount;
+    fetch: Fetch;
+    crypto: CryptoLike;
+    gzip: Gzip;
+    store: KeyValueStore;
+    login: Login;
+    library: Library | null | undefined;
+    site?: string;
+    force?: boolean;
+    log?: Log;
+}): Promise<ShareCatalogResult> {
+    const kind = deps.login.kind === "link" ? "link" : deps.login.kind;
+    if (!canShareCatalog(kind)) return "skipped";
+    const shareLogin = shareLoginOf(deps.login);
+    if (!shareLogin) return "skipped";
+    return uploadSharedCatalog({
+        access: {
+            fetch: deps.fetch,
+            base: deps.site ?? ACCOUNT_BASE,
+            token: () => deps.account.token(),
+            log: deps.log,
+        },
+        crypto: deps.crypto,
+        gzip: deps.gzip,
+        store: deps.store,
+        login: shareLogin,
+        movies: titleMovies(deps.library, deps.login),
+        shows: titleShows(deps.library),
+        force: deps.force,
+    });
+}
 
 /** Live TV from the account's shared catalogue as a Vega lineup. */
 export function lineupFromShared(copy: SharedChannelsCopy): Lineup {
