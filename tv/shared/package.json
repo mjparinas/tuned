@@ -33,6 +33,7 @@
     "./intro": "./src/intro.ts",
     "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",
+    "./recording": "./src/recording.ts",
     "./events": "./src/events.ts",
     "./xmltv": "./src/xmltv.ts",
     "./stableid": "./src/stableid.ts",
