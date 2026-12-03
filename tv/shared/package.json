@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./account": "./src/account.ts",
     "./account-channels": "./src/account-channels.ts",
+    "./catalog-share": "./src/catalog-share.ts",
     "./backup-sync": "./src/backup-sync.ts",
     "./bytes": "./src/bytes.ts",
     "./cloud-sync": "./src/cloud-sync.ts",
