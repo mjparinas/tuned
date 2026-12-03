@@ -95,6 +95,8 @@ export const ar: Strings = {
     loadingEpisodes: "جارٍ جلب الحلقات…",
     noEpisodes: "لم يتم العثور على حلقات لهذا المسلسل.",
     searchHint: "اكتب للبحث في القنوات والأفلام والمسلسلات",
+    voiceSearch: "البحث الصوتي",
+    voicePrompt: "قل اسم قناة أو فيلم أو مسلسل أو حدث",
     noResults: "لا توجد نتائج.",
     inGuide: "في الدليل",
     guideOnNow: "يُعرض الآن",

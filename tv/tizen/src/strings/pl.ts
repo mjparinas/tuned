@@ -103,6 +103,8 @@ export const pl: Strings = {
     loadingEpisodes: "Pobieramy odcinki…",
     noEpisodes: "Nie znaleziono odcinków tego serialu.",
     searchHint: "Pisz, aby szukać kanałów, filmów i seriali",
+    voiceSearch: "Szukaj głosowo",
+    voicePrompt: "Powiedz nazwę kanału, filmu, serialu lub wydarzenia",
     noResults: "Brak wyników.",
     inGuide: "W przewodniku",
     guideOnNow: "Teraz na antenie",

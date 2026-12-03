@@ -95,6 +95,8 @@ export const de: Strings = {
     loadingEpisodes: "Folgen werden geladen…",
     noEpisodes: "Keine Folgen für diese Serie gefunden.",
     searchHint: "Tippe, um Sender, Filme und Serien zu suchen",
+    voiceSearch: "Sprachsuche",
+    voicePrompt: "Sag einen Sender, Film, eine Serie oder ein Event",
     noResults: "Keine Treffer.",
     inGuide: "Im Programm",
     guideOnNow: "Läuft gerade",

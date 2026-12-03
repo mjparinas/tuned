@@ -95,6 +95,8 @@ export const tr: Strings = {
     loadingEpisodes: "Bölümler alınıyor…",
     noEpisodes: "Bu dizi için bölüm bulunamadı.",
     searchHint: "Kanal, film ve dizi aramak için yaz",
+    voiceSearch: "Sesle ara",
+    voicePrompt: "Bir kanal, film, dizi veya etkinlik söyle",
     noResults: "Eşleşen bir şey yok.",
     inGuide: "Rehberde",
     guideOnNow: "Şimdi yayında",

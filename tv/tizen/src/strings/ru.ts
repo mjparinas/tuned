@@ -99,6 +99,8 @@ export const ru: Strings = {
     loadingEpisodes: "Загружаем серии…",
     noEpisodes: "Для этого сериала не найдено серий.",
     searchHint: "Начните вводить, чтобы искать каналы, фильмы и сериалы",
+    voiceSearch: "Голосовой поиск",
+    voicePrompt: "Назовите канал, фильм, сериал или событие",
     noResults: "Ничего не найдено.",
     inGuide: "В телегиде",
     guideOnNow: "Сейчас в эфире",

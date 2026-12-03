@@ -95,6 +95,8 @@ export const zh: Strings = {
     loadingEpisodes: "正在获取剧集…",
     noEpisodes: "未找到这部剧的剧集。",
     searchHint: "输入以搜索频道、电影和剧集",
+    voiceSearch: "语音搜索",
+    voicePrompt: "说出频道、电影、剧集或赛事名称",
     noResults: "没有匹配的内容。",
     inGuide: "节目单中",
     guideOnNow: "正在播出",

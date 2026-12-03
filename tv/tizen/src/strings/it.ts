@@ -95,6 +95,8 @@ export const it: Strings = {
     loadingEpisodes: "Recupero degli episodi…",
     noEpisodes: "Nessun episodio trovato per questa serie.",
     searchHint: "Scrivi per cercare canali, film e serie",
+    voiceSearch: "Cerca con la voce",
+    voicePrompt: "Di' un canale, un film, una serie o un evento",
     noResults: "Nessun risultato.",
     inGuide: "Nella guida",
     guideOnNow: "In onda ora",

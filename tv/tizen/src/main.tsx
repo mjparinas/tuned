@@ -14,6 +14,7 @@ import { VideoPlayer } from "./player/html5.ts";
 import { exitApp, onTv, registerKeys } from "./tizen.ts";
 import { App } from "./ui/app.tsx";
 import { back, handleKey } from "./ui/nav.ts";
+import { startVoiceInteraction } from "./voice.ts";
 import "./styles.css";
 
 // The picture: on a TV, Samsung's AVPlay draws on its own plane behind the page, where this <object> sits; in a
@@ -35,6 +36,7 @@ if (onTv() && av) {
 }
 
 registerKeys();
+startVoiceInteraction();
 
 // What plays goes to Trakt and Simkl when they're connected (docs/decisions/trakt.md).
 onWatch((event, item, at, length) => void scrobble(event, item, at, length));

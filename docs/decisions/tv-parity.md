@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, in-band audio / CC, caption style, subtitle timing, replay with captions and remembered tracks, and live reconnect / backup copies; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, voice search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, in-band audio / CC, caption style, subtitle timing, replay with captions and remembered tracks, and live reconnect / backup copies; Melvin, 2026-12-02, voice search 2026-12-03).
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -121,6 +121,19 @@ Android's Search everything has an **In the guide** section ([playlist](playlist
 **Built on both TV apps** (Melvin, 2026-11-27: feature complete with Android). Search uses `@tuned/shared/guide`'s `searchGuideProgrammes` over the guide already on the device — nothing waits on the network for the query. Matching is the same word-start rules as `@tuned/shared/search`. Results sit in an **In the guide** section under channels; on now plays through the one connection, a later hit opens Live TV as the guide grid focused on that programme (All channels), where the reminder bell and catch-up already are. Strings are in every TV language in the same pull request.
 
 **Gap on Vega with an Xtream login.** Android indexes the whole guide in Room. Vega's Xtream guide is read a channel at a time for rows on screen ([vega](vega.md)), so Search only finds programmes already loaded into the grid (and a link's full guide file once it has been read). That is the closest workable subset: same matching and navigation, over whatever guide the stick already holds. Tizen keeps the full guide in IndexedDB, so its search window matches Android's.
+
+## Voice search (2026-12-03)
+
+Android and Fire OS fill Search from the device's speech recogniser when one exists, and hide the mic when none does ([TV](tv.md) › Search boxes and the remote). Matching is the same as typed search (and guide search where that section appears).
+
+| Behaviour                                         | Android / Fire OS                 | Samsung (Tizen)                                                                                                                                                  | Vega                                                                                                                                                          |
+| ------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mic beside Search; focus lands on it when present | Yes (`VoiceSearch`, inline on TV) | Yes (`src/voice.ts`); SpeechRecognition when the TV has it, else the TV keyboard's dictation mic                                                                 | Yes — mic focuses the search field so the stick keyboard / Alexa remote mic can dictate into it (`com.amazon.inputmethod.service` already in `manifest.toml`) |
+| Remote / assistant mic while the app is open      | System recogniser                 | Yes on Tizen 6.0+ via `webapis.voiceinteraction` (`onsearch` → Search with `SEARCH_TERM_UTTERANCE`); privilege `voicecontrol`; older TVs degrade without the API | Hold the Alexa / mic button with Search focused; words go into the TextInput through the system IME                                                           |
+| Hide / degrade when the OS has no recogniser      | Mic hidden                        | Mic still opens the TV keyboard where SpeechRecognition is missing; VoiceInteraction is a no-op off-TV and on 2020 sets without the plugin                       | No app-level `SpeechRecognizer` (Amazon confirmed for Vega OS); no fake listening spinner — the supported path is keyboard / Alexa STT only                   |
+| Same catalogue + guide matching as text search    | Yes                               | Yes                                                                                                                                                              | Yes (guide coverage still as above for Xtream)                                                                                                                |
+
+**Hard gap on Vega:** there is no app-controlled speech-to-text API equivalent to Android's `SpeechRecognizer`. Closing the Partial gap means wiring the OS-supported path (focused TextInput + IME / Alexa), not inventing an in-app recogniser.
 
 ## Recent channels
 
@@ -318,6 +331,7 @@ Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels
-- [tizen](tizen.md), [vega](vega.md), [TV](tv.md)
+- [TV](tv.md) › Search boxes and the remote (Android / Fire voice search)
+- [tizen](tizen.md), [vega](vega.md)
 - [scope](scope.md) — no second video; no offline YouTube scrape into Tuned's player
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android

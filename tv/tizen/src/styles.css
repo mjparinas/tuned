@@ -323,6 +323,38 @@ p {
     background: var(--card);
 }
 
+/* Search: mic on the left of the box, as on Android TV (docs/decisions/tv.md). */
+.search-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 960px;
+}
+
+.search-bar .field {
+    flex: 1;
+    min-width: 0;
+}
+
+.search-mic {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    border: 2px solid var(--card-high);
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--text);
+    font-size: 28px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+}
+
+.search-mic:focus {
+    border-color: var(--ring);
+    background: var(--card-high);
+}
+
 .field-row {
     display: grid;
     grid-template-columns: 320px 1fr;
