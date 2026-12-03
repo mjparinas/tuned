@@ -6,7 +6,7 @@
     <content src="index.html"/>
     <name>Tuned</name>
     <icon src="icon-512.png"/>
-    <description>Tuned is an IPTV player for your own playlist (Xtream login or M3U link). It includes no content.</description>
+    <description>Tuned is an IPTV player for your own playlist (Xtream login, M3U link or playlist file). It includes no content.</description>
     <author href="https://www.tunedplayer.com">Tuned</author>
     <feature name="http://tizen.org/feature/screen.size.normal.1080.1920"/>
     <!-- Streams and guides come from the person's own provider, at any address, over http or https. -->

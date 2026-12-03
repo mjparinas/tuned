@@ -851,6 +851,36 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
     });
 });
 
+describe("local M3U file playlists on Vega", () => {
+    it("stores a copy, loads channels from it, and refreshes without the network", async () => {
+        const m3u =
+            '#EXTM3U url-tvg="http://guide.example/epg.xml"\n#EXTINF:-1 tvg-id="news" group-title="News",News\nhttp://tv.example/live/1.ts\n';
+        const store = memoryStore();
+        const model = new AppModel(
+            services(
+                http({
+                    "/api/auth/token": () => ({ status: 200, body: { status: "ok", token: "tok", email: "" } }),
+                    "/api/account/seat": () => ({ status: 200, body: { seat: "none" } }),
+                    "/api/backup": () => ({ status: 404, body: null }),
+                }),
+                store,
+            ),
+        );
+        await model.usePlaylistFile(m3u, "", "Home file");
+        expect(model.state.login).toMatchObject({ kind: "file", name: "Home file" });
+        expect(model.state.lineup?.channels).toEqual([expect.objectContaining({ name: "News", url: "http://tv.example/live/1.ts" })]);
+        expect(model.state.lineup?.guideUrl).toBe("http://guide.example/epg.xml");
+        const id = model.state.login && model.state.login.kind === "file" ? model.state.login.storageId : "";
+        expect(await store.get(`tuned:playlist-file:${id}`)).toContain("#EXTM3U");
+
+        await expect(model.usePlaylistFile("not a playlist")).rejects.toThrow(/bad playlist file/i);
+
+        await model.refreshNow();
+        expect(model.state.lineup?.channels[0]?.name).toBe("News");
+        expect(model.state.refresh).toMatchObject({ busy: false, result: { ok: true } });
+    });
+});
+
 describe("live events and auto-tune on Vega", () => {
     const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
     const b64 = (s: string) => Buffer.from(s).toString("base64");
