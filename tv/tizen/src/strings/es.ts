@@ -225,6 +225,8 @@ export const es: Strings = {
         "Deja fuera los canales que repiten un programa todo el día, como «24/7 Friends», y todo lo marcado 24/7 en Películas, Series y la búsqueda.",
     gettingDetails: "Obteniendo detalles…",
     detailsFailed: "No se pudo conectar con TMDB. Se muestran los detalles de la lista.",
+    trailer: "Tráiler",
+    trailerFailed: "No se pudo abrir YouTube. Comprueba que YouTube esté instalado en este televisor e inténtalo de nuevo.",
     cast: "Reparto",
     personMovie: "Película",
     personShow: "Serie",

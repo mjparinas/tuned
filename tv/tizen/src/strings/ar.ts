@@ -223,6 +223,8 @@ export const ar: Strings = {
     hide247Hint: "يستبعد القنوات التي تعيد برنامجًا واحدًا طوال اليوم، مثل «24/7 Friends»، وكل ما عليه 24/7 في الأفلام والمسلسلات والبحث.",
     gettingDetails: "جارٍ جلب التفاصيل…",
     detailsFailed: "تعذّر الوصول إلى TMDB. تُعرض تفاصيل القائمة نفسها.",
+    trailer: "الإعلان",
+    trailerFailed: "تعذّر فتح YouTube. تحقق من تثبيت YouTube على هذا التلفاز ثم حاول مرة أخرى.",
     cast: "طاقم التمثيل",
     personMovie: "فيلم",
     personShow: "مسلسل",

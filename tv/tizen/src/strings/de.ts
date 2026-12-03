@@ -224,6 +224,8 @@ export const de: Strings = {
         "Blendet Sender aus, die den ganzen Tag dasselbe zeigen, etwa „24/7 Friends“, und alles mit 24/7 in Filmen, Serien und der Suche.",
     gettingDetails: "Details werden geladen…",
     detailsFailed: "TMDB ist nicht erreichbar. Es werden die Angaben der Playlist gezeigt.",
+    trailer: "Trailer",
+    trailerFailed: "YouTube konnte nicht geöffnet werden. Prüfe, ob YouTube auf diesem Fernseher installiert ist, und versuche es erneut.",
     cast: "Besetzung",
     personMovie: "Film",
     personShow: "Serie",
