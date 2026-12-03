@@ -565,6 +565,42 @@ describe("more than one playlist on Vega", () => {
         expect(model.state.playlists.map((p) => p.name)).toEqual(["one.example"]);
     });
 
+    it("paints a cached playlist before the network answers, and keeps it when refresh fails", async () => {
+        let release: (() => void) | null = null;
+        let holdRefresh = false;
+        const slow = both(true);
+        const text = slow.text;
+        slow.text = async (url, options) => {
+            if (holdRefresh && url.includes("get_live_streams")) {
+                await new Promise<void>((r) => {
+                    release = r;
+                });
+                throw new Error("offline");
+            }
+            return text(url, options);
+        };
+        const store = memoryStore();
+        const model = new AppModel(services(slow, store));
+        await model.boot();
+        await model.useLogin(one);
+        await model.accountLinked("link");
+        await model.useLogin(two);
+        expect(model.visibleChannels().map((c) => c.name)).toEqual(["Two Kids"]);
+
+        holdRefresh = true;
+        await model.switchPlaylist("current");
+        expect(model.state.route).toBe("live");
+        expect(model.visibleChannels().map((c) => c.name)).toEqual(["One News"]);
+        expect(model.state.refresh.busy).toBe(true);
+        for (let i = 0; i < 40 && !release; i++) await new Promise((r) => setTimeout(r, 5));
+        expect(release).toBeTruthy();
+        release!();
+        for (let i = 0; i < 40 && model.state.refresh.busy; i++) await new Promise((r) => setTimeout(r, 5));
+        expect(model.state.refresh.busy).toBe(false);
+        expect(model.state.refresh.result?.ok).toBe(false);
+        expect(model.visibleChannels().map((c) => c.name)).toEqual(["One News"]);
+    });
+
     it("keeps only the playlist picked without Premium, and the same login reopens rather than adding", async () => {
         const model = new AppModel(services(both(false)));
         await model.boot();

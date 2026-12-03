@@ -6,6 +6,7 @@ export * from "./catalog.ts";
 export * from "./http.ts";
 export * from "./login.ts";
 export * from "./playlist.ts";
+export * from "./playlist-switch.ts";
 export * from "./xmltv.ts";
 export * from "./handoff.ts";
 export * from "./account.ts";

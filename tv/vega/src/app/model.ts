@@ -59,9 +59,10 @@ import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
+import { playlistOpenPlan } from "@tuned/shared/playlist-switch";
 import { downloadLibrary, downloadLineup, failureText, isStale } from "../core/playlist";
 import { eta, type StepProgress } from "../core/progress";
-import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
+import { FIRST_PLAYLIST, PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
 import { t } from "../ui/strings";
 import { backupLogins, playlistName, sameLogin } from "./logins";
@@ -108,7 +109,7 @@ export type Route =
 export const FAVOURITES = "__favourites";
 
 /** The first playlist's id, which favourites and Continue watching were kept under before there could be several. */
-const FIRST = "current";
+const FIRST = FIRST_PLAYLIST;
 
 /** The category of movies and shows started and not finished, first in Movies and Shows when there are any. */
 export const CONTINUE = "__continue";
@@ -448,16 +449,19 @@ export class AppModel {
 
     /** Opening the app: the saved channels at once, then a refresh once the screen is up if they're old. */
     async boot(): Promise<void> {
-        const [login, lineup, account, last] = await Promise.all([
+        const [login, account] = await Promise.all([
             this.saved.loadLogin().catch(() => null),
-            this.saved.loadLineup().catch(() => null),
             this.account.state().then(accountView, () => null),
-            this.saved.loadLastChannel().catch(() => null),
         ]);
         rememberSecrets(login);
         if (account) await this.readProfiles();
         this.keepFor(this.state.playlistId);
         await this.readPlaylists(login);
+        const playlistId = this.state.playlistId;
+        const [lineup, last] = await Promise.all([
+            this.saved.loadLineup(playlistId).catch(() => null),
+            this.saved.loadLastChannel(playlistId).catch(() => null),
+        ]);
         await Promise.all([this.loadKept(), this.loadPrefs(), this.readTrackers()]);
         if (!login) return this.set({ route: "signin", account });
         if (!lineup) {
@@ -526,7 +530,7 @@ export class AppModel {
         await this.open(id, login);
     }
 
-    /** Settings › Playlists: another one on the stick. Its channels download as on the first sign-in. */
+    /** Settings › Playlists: another one on the stick. A saved catalogue opens at once; otherwise it downloads. */
     async switchPlaylist(id: string): Promise<void> {
         const target = this.saved_playlists.find((p) => p.id === id);
         if (!target || (id === this.state.playlistId && this.state.lineup)) return;
@@ -538,7 +542,6 @@ export class AppModel {
         await this.stream.stop();
         if (switching) {
             this.generation++;
-            await this.saved.clearDownloads().catch((e) => log.warn("AppModel", "clear downloads", e));
             this.keepFor(id);
             this.libraryRead = false;
         }
@@ -549,27 +552,54 @@ export class AppModel {
         this.gridAsked.clear();
         this.linkGuideRead = false;
         this.endTune();
-        this.set({
+        const [lineup, library, last] = await Promise.all([
+            this.saved.loadLineup(id).catch(() => null),
+            this.saved.loadLibrary(id).catch(() => null),
+            this.saved.loadLastChannel(id).catch(() => null),
+        ]);
+        const plan = playlistOpenPlan(!!lineup);
+        await this.saved.touchCatalogue(id).catch((e) => log.warn("AppModel", "touch catalogue", e));
+        const cleared = {
             grid: {},
-            gridLoad: { busy: false },
+            gridLoad: { busy: false as const },
             events: [],
-            eventsLoad: { busy: false },
+            eventsLoad: { busy: false as const },
             due: null,
             login,
-            lineup: null,
-            library: null,
             episodes: {},
             guide: {},
-            channelId: null,
             category: null,
             movieCategory: null,
             showCategory: null,
             title: null,
             vod: null,
             query: "",
-            refresh: { busy: false },
-            libraryLoad: { busy: false },
+            libraryLoad: { busy: false as const },
             adding: false,
+        };
+        if (plan.mode === "instant" && lineup) {
+            this.libraryRead = !!library;
+            const channelId = last && lineup.channels.some((c) => c.id === last) ? last : (lineup.channels[0]?.id ?? null);
+            this.set({
+                ...cleared,
+                lineup,
+                library,
+                channelId,
+                refresh: { busy: false },
+                route: this.home(),
+            });
+            launchSafely("switch.refresh", async () => {
+                await this.refreshNow();
+                if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
+            });
+            return;
+        }
+        this.set({
+            ...cleared,
+            lineup: null,
+            library: null,
+            channelId: null,
+            refresh: { busy: false },
             route: "loading",
         });
         await this.firstDownload();
@@ -584,14 +614,16 @@ export class AppModel {
         this.set({ adding: false, route: this.state.login ? (this.state.lineup ? "settings" : "loading") : "signin" });
     }
 
-    /** Takes a playlist off the stick (never the open one), with its favourites and Continue watching. */
+    /** Takes a playlist off the stick (never the open one), with its favourites, Continue watching and catalogue. */
     async removePlaylist(id: string): Promise<void> {
         if (id === this.state.playlistId || !this.saved_playlists.some((p) => p.id === id)) return;
         this.saved_playlists = this.saved_playlists.filter((p) => p.id !== id);
         await this.saved.savePlaylists(this.saved_playlists);
-        await Promise.all([this.shared.remove(favouritesKey(id)), this.shared.remove(progressKey(id))]).catch((e) =>
-            log.warn("AppModel", "remove playlist", e),
-        );
+        await Promise.all([
+            this.shared.remove(favouritesKey(id)),
+            this.shared.remove(progressKey(id)),
+            this.saved.forgetCatalogue(id),
+        ]).catch((e) => log.warn("AppModel", "remove playlist", e));
         this.showPlaylists(this.state.playlistId);
     }
 
@@ -611,7 +643,7 @@ export class AppModel {
                 this.importHiding(),
             );
             if (generation !== this.generation) return;
-            await this.saved.saveLineup(lineup);
+            await this.saved.saveLineup(lineup, this.state.playlistId);
             if (library) await this.keepLibrary(library);
             this.libraryRead = true;
             this.set({
@@ -646,13 +678,19 @@ export class AppModel {
                 Date.now,
                 this.importHiding(),
             );
-            if (generation !== this.generation) return;
-            await this.saved.saveLineup(lineup);
+            if (generation !== this.generation) {
+                this.set({ refresh: { busy: false } });
+                return;
+            }
+            await this.saved.saveLineup(lineup, this.state.playlistId);
             if (library) await this.keepLibrary(library);
             this.set({ lineup, refresh: { busy: false, result: { ok: true, text: t.refreshed } } });
         } catch (error) {
             log.warn("AppModel", "refresh", error);
-            if (generation !== this.generation) return;
+            if (generation !== this.generation) {
+                this.set({ refresh: { busy: false } });
+                return;
+            }
             this.set({ refresh: { busy: false, result: { ok: false, text: failureText(error) } } });
             return;
         }
@@ -673,8 +711,8 @@ export class AppModel {
             shows: library.shows.map((show) => (show.episodes ? { ...show, episodes: undefined } : show)),
             savedAt: library.savedAt,
         };
-        await this.saved.saveLibrary(browse);
-        if (deferred) await this.saved.saveDeferred(deferred);
+        await this.saved.saveLibrary(browse, this.state.playlistId);
+        if (deferred) await this.saved.saveDeferred(deferred, this.state.playlistId);
         this.set({
             library: browse,
             ...(deferred ? { episodes: {} } : {}),
@@ -687,7 +725,7 @@ export class AppModel {
     private async readSavedLibrary(): Promise<void> {
         if (this.libraryRead) return;
         this.libraryRead = true;
-        const library = await this.saved.loadLibrary().catch(() => null);
+        const library = await this.saved.loadLibrary(this.state.playlistId).catch(() => null);
         this.set({ library: this.state.library ?? library });
         await this.seedFavourites();
         await this.syncProgressFromAccount();
@@ -1052,7 +1090,7 @@ export class AppModel {
         if (!login || login.kind !== "xtream" || title.seriesId === undefined) {
             this.set({ episodesLoad: { id: title.id, busy: true, failed: false } });
             try {
-                const episodes = await this.saved.loadDeferred(title.id);
+                const episodes = await this.saved.loadDeferred(title.id, this.state.playlistId);
                 this.set({
                     episodes: { ...this.state.episodes, [title.id]: episodes },
                     episodesLoad: { id: title.id, busy: false, failed: false },
@@ -1126,7 +1164,7 @@ export class AppModel {
         this.scrobbleEnd();
         this.endTune();
         this.set({ channelId: channel.id, vod: null, route: "player" });
-        launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
+        launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id, this.state.playlistId));
         await this.stream.play(channel.url);
         launchSafely("play.guide", () => this.loadGuide(channel));
     }
