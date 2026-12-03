@@ -326,7 +326,7 @@ describe("search, favourites and TMDB details on Vega", () => {
                   : u.pathname === "/3/tv/44"
                     ? { id: 44, name: "Harbour Street" }
                     : u.pathname === "/3/tv/44/season/1"
-                      ? { episodes: [{ episode_number: 1, name: "A Ship Comes In" }] }
+                      ? { episodes: [{ episode_number: 1, name: "A Ship Comes In", still_path: "/still.jpg" }] }
                       : null;
         return {
             ok: tmdbUp && body !== null,
@@ -426,10 +426,13 @@ describe("search, favourites and TMDB details on Vega", () => {
 
         const show = model.visibleTitles("shows")[0];
         await model.openTitle(show);
+        await until(() => !model.state.detailsLoad.busy && show.id in model.state.details);
+        await model.loadSeason(show, 1);
         await until(() => Object.keys(model.state.seasons).length > 0);
         const [episode] = model.episodesOf(show)!;
         expect(episode.name).toBeNull();
         expect(model.episodeName(show, episode)).toBe("A Ship Comes In");
+        expect(model.episodeInfo(show, episode)?.still).toBe("https://image.tmdb.org/t/p/w300/still.jpg");
 
         // A stick that can't reach TMDB says so and keeps the playlist's own details.
         const asked = tmdbAsked.length;

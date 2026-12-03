@@ -14,7 +14,29 @@ import { MemoryStore } from "./platform.ts";
 import { matcher, search, searchText } from "./search.ts";
 import { fnv64, idToHex } from "./stableid.ts";
 import { fakeFetch } from "./test-fetch.ts";
-import { runtimeText, Tmdb, tmdbQuery, trailer } from "./tmdb.ts";
+import {
+    creditMatches,
+    episodeArt,
+    episodeStill,
+    findCreditInPlaylist,
+    orderCredits,
+    runtimeText,
+    Tmdb,
+    tmdbQuery,
+    trailer,
+    type Credit,
+} from "./tmdb.ts";
+
+const film = (id: number, title: string, date: string | null): Credit => ({
+    tmdbId: id,
+    tv: false,
+    title,
+    date,
+    character: null,
+    poster: null,
+    episodes: null,
+    genreIds: [],
+});
 
 test("search takes off accents and punctuation, and every typed word must start a word", () => {
     assert.equal(searchText("Télé-Québec HD"), "tele quebec hd");
@@ -202,4 +224,156 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
     assert.equal(tokenFetch.calls[0].init.headers?.Authorization, "Bearer eyJabc");
     assert.doesNotMatch(tokenFetch.calls[0].url, /api_key/);
     assert.equal(await new Tmdb(tokenFetch, new MemoryStore(), "").details("movie", "X"), null);
+});
+
+test("filmography is oldest first, merges parts, leaves talk shows out, and matches playlist names", () => {
+    assert.deepEqual(
+        orderCredits([
+            film(1, "Heat", "1995-12-15"),
+            film(2, "Upcoming", null),
+            film(3, "Mean Streets", "1973-10-02"),
+            film(4, "Casino", "1995-11-22"),
+        ]).map((c) => c.title),
+        ["Mean Streets", "Casino", "Heat", "Upcoming"],
+    );
+
+    const parts = orderCredits([
+        {
+            tmdbId: 7,
+            tv: true,
+            title: "The Show",
+            date: "2010-01-01",
+            character: "Ann",
+            poster: "/a.jpg",
+            episodes: 10,
+            genreIds: [],
+        },
+        {
+            tmdbId: 7,
+            tv: true,
+            title: "The Show",
+            date: "2008-05-01",
+            character: "Ann (voice)",
+            poster: null,
+            episodes: 2,
+            genreIds: [],
+        },
+    ]);
+    assert.equal(parts.length, 1);
+    assert.equal(parts[0]!.date, "2008-05-01");
+    assert.equal(parts[0]!.character, "Ann / Ann (voice)");
+    assert.equal(parts[0]!.episodes, 12);
+    assert.equal(parts[0]!.poster, "/a.jpg");
+
+    assert.deepEqual(
+        orderCredits([
+            film(1, "Heat", "1995-12-15"),
+            {
+                tmdbId: 9,
+                tv: true,
+                title: "Late Night",
+                date: "2014-02-17",
+                character: "Self",
+                poster: null,
+                episodes: 3,
+                genreIds: [10767],
+            },
+            {
+                tmdbId: 10,
+                tv: true,
+                title: "Evening News",
+                date: "2001-01-01",
+                character: "Self",
+                poster: null,
+                episodes: 1,
+                genreIds: [10763],
+            },
+        ]).map((c) => c.title),
+        ["Heat"],
+    );
+
+    const heat = film(1, "Heat", "1995-12-15");
+    assert.equal(creditMatches("EN - Heat (1995) 4K", heat), true);
+    assert.equal(creditMatches("|EN| Heat", heat), true);
+    assert.equal(creditMatches("Heat (2013)", heat), false);
+    assert.equal(creditMatches("Heat Wave", heat), false);
+    assert.equal(creditMatches("Spider-Man: No Way Home", film(2, "Spider-Man: No Way Home", "2021-12-15")), true);
+
+    const hit = findCreditInPlaylist(heat, [{ name: "EN - Heat (1995) 4K" }, { name: "Casino" }], (x) => x.name);
+    assert.equal(hit?.name, "EN - Heat (1995) 4K");
+    assert.equal(
+        findCreditInPlaylist(heat, [{ name: "Heat Wave" }], (x) => x.name),
+        null,
+    );
+});
+
+test("episode artwork prefers TMDB's still, then the provider's image", () => {
+    const list = [
+        { season: 1, episode: 1, name: "Pilot", overview: null, still: "https://image.tmdb.org/t/p/w300/a.jpg", runtime: 22 },
+        { season: 1, episode: 2, name: null, overview: null, still: null, runtime: null },
+    ];
+    assert.equal(episodeStill(list, 1), "https://image.tmdb.org/t/p/w300/a.jpg");
+    assert.equal(episodeArt(list, 1, "http://provider/e1.jpg"), "https://image.tmdb.org/t/p/w300/a.jpg");
+    assert.equal(episodeArt(list, 2, "http://provider/e2.jpg"), "http://provider/e2.jpg");
+    assert.equal(episodeArt(list, 2, null), null);
+    assert.equal(episodeArt(undefined, 1, "http://provider/e1.jpg"), "http://provider/e1.jpg");
+});
+
+test("a person's page is one request, ordered, and cached", async () => {
+    const fetch = fakeFetch((url) => {
+        if (url.pathname === "/3/person/42")
+            return {
+                body: {
+                    id: 42,
+                    name: "Ada Lake",
+                    biography: "An actor.",
+                    profile_path: "/p.jpg",
+                    combined_credits: {
+                        cast: [
+                            {
+                                id: 1,
+                                media_type: "movie",
+                                title: "Heat",
+                                release_date: "1995-12-15",
+                                character: "Val",
+                                poster_path: "/h.jpg",
+                                genre_ids: [],
+                            },
+                            {
+                                id: 2,
+                                media_type: "movie",
+                                title: "Mean Streets",
+                                release_date: "1973-10-02",
+                                character: "Johnny",
+                                poster_path: null,
+                                genre_ids: [],
+                            },
+                            {
+                                id: 9,
+                                media_type: "tv",
+                                name: "Late Night",
+                                first_air_date: "2014-02-17",
+                                character: "Self",
+                                episode_count: 2,
+                                genre_ids: [10767],
+                            },
+                        ],
+                    },
+                },
+            };
+        if (url.pathname === "/3/search/person") return { body: { results: [{ id: 42 }] } };
+        return undefined;
+    });
+    const tmdb = new Tmdb(fetch, new MemoryStore(), "k3y");
+    const page = await tmdb.person(42);
+    assert.equal(page?.name, "Ada Lake");
+    assert.equal(page?.photo, "https://image.tmdb.org/t/p/w185/p.jpg");
+    assert.deepEqual(
+        page?.credits.map((c) => c.title),
+        ["Mean Streets", "Heat"],
+    );
+    const asked = fetch.calls.length;
+    await tmdb.person(42);
+    assert.equal(fetch.calls.length, asked);
+    assert.equal(await tmdb.searchPerson("Ada Lake"), 42);
 });
