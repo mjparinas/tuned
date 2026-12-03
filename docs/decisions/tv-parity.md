@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
 
 ## Account backup, settings sync and shared-catalogue fallback (2026-12-02)
 
@@ -124,6 +124,12 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
 
+## Now and next on the Live TV list (2026-12-02)
+
+Android TV shows the programme on now under each channel row (with a progress bar) and Now / Next with descriptions in the side pane for the focused channel ([TV](tv.md)). The Samsung app keeps Now / Next in that side pane from the device guide. Vega has no side pane: both Now and Next sit under the channel name on each list row, from `get_short_epg` (Xtream) or the link's XMLTV for visible rows only ([Vega](vega.md)). Selection is shared (`@tuned/shared/guide` `nowNext`).
+
+**Gap:** no progress bar on the Vega list row, no programme description beside the list, and no full Room-backed guide join like Android's `NOW_JOIN` (Vega never holds a whole Xtream guide on the stick).
+
 ## Trakt and Simkl history import (2026-12-02)
 
 Android TV imports watched history from Trakt and Simkl into Room's history (finished rows = watched marks). Both TV apps now do the same from Settings once connected, through `@tuned/shared/history-import` into `@tuned/shared/progress` (finished entries kept as watched marks, same 92% rule as Android's badges work). Matching uses cleaned title and year, films and episodes only; live TV is never imported; nothing is sent back to the service. Named steps, a count and ETA while marking, then how many were marked or Try again.
@@ -183,13 +189,12 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
-- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC
+- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file
-- [trakt](trakt.md), [simkl](simkl.md) › Watched history import
+- [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels
-- [tizen](tizen.md), [vega](vega.md)
+- [tizen](tizen.md), [vega](vega.md), [TV](tv.md)
 - [scope](scope.md) — no second video; no offline YouTube scrape into Tuned's player
-- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android

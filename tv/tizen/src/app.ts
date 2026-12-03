@@ -24,7 +24,7 @@ import {
     SIGNED_OUT,
 } from "@tuned/shared";
 import { followsFromBackup } from "@tuned/shared/events";
-import { keepFrom } from "@tuned/shared/guide";
+import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
 import {
@@ -779,10 +779,7 @@ function guideFor(listId: string): Promise<Map<string, Programme[]>> {
 export async function nowNext(item: Item, now = Date.now()): Promise<{ now: Programme | null; next: Programme | null }> {
     const id = currentId.get();
     if (!id || !item.tvgId) return { now: null, next: null };
-    const list = (await guideFor(id)).get(item.tvgId) ?? [];
-    const at = list.findIndex((p) => p.stop > now);
-    if (at < 0) return { now: null, next: null };
-    return list[at].start <= now ? { now: list[at], next: list[at + 1] ?? null } : { now: null, next: list[at] };
+    return pickNowNext((await guideFor(id)).get(item.tvgId) ?? [], now);
 }
 
 /** Every channel's programmes by guide id, sorted, for the grid guide to read without waiting row by row. */

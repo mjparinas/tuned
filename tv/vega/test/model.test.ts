@@ -734,6 +734,60 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         expect(model.state.prefs.liveGrid).toBe(true);
     });
 
+    it("loads short EPG for visible Live TV list rows and picks now and next", async () => {
+        const short: Http = {
+            async getJson(url) {
+                const u = new URL(url);
+                const action = u.searchParams.get("action") ?? "account";
+                asked.push(action === "get_short_epg" ? `short:${u.searchParams.get("stream_id")}` : action);
+                if (action === "get_short_epg") {
+                    if (u.searchParams.get("stream_id") === "5") {
+                        return {
+                            status: 200,
+                            body: {
+                                epg_listings: [
+                                    { title: b64("Now"), start_timestamp: sec(now - hour / 2), stop_timestamp: sec(now + hour / 2) },
+                                    { title: b64("Later"), start_timestamp: sec(now + hour), stop_timestamp: sec(now + 2 * hour) },
+                                ],
+                            },
+                        };
+                    }
+                    return { status: 200, body: { epg_listings: [] } };
+                }
+                return { status: 200, body: answers[action] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const model = new AppModel(services(short));
+        await model.useLogin(login);
+        const [news, quiet] = model.visibleChannels();
+        asked.length = 0;
+        expect(model.listNowNext(news.id, now)).toEqual({ now: null, next: null, known: false });
+        await model.loadListRows([news]);
+        await model.loadListRows([news, quiet]);
+        expect(asked).toEqual(["short:5", "short:6"]);
+        expect(model.listNowNext(news.id, now)).toEqual({ now: "Now", next: "Later", known: true });
+        expect(model.listNowNext(quiet.id, now)).toEqual({ now: null, next: null, known: true });
+        // After the current programme ends, next becomes now without another request.
+        expect(model.listNowNext(news.id, now + hour + 1)).toEqual({ now: "Later", next: null, known: true });
+    });
+
+    it("seeds the list's now and next from the grid when short EPG was not needed", async () => {
+        const model = new AppModel(services(xtream));
+        await model.useLogin(login);
+        const [news] = model.visibleChannels();
+        await model.loadGridRows([news]);
+        asked.length = 0;
+        await model.loadListRows([news]);
+        expect(asked).toEqual([]);
+        expect(model.listNowNext(news.id, now)).toEqual({ now: "Now", next: "Later", known: true });
+    });
+
     it("finds a programme by title in the guide already on the stick, and opens the grid on a later one", async () => {
         const model = new AppModel(services(xtream));
         await model.useLogin(login);
