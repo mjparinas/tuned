@@ -14,6 +14,11 @@ let box: WatchProgress | null = null;
 let openKey = "";
 let ready = false;
 
+/** The open progress store, for history import marking. */
+export function progressBox(): WatchProgress | null {
+    return ready ? box : null;
+}
+
 function storageKey(): string | null {
     const id = currentId.get();
     if (!id) return null;
@@ -78,12 +83,18 @@ export async function syncFromAccount(): Promise<void> {
     if (mapped.length) await box.merge(mapped);
 }
 
-/** Keeps where a movie or episode is. Near the end it leaves Continue watching. */
+/** Keeps where a movie or episode is. Near the end it leaves Continue watching but keeps the watched check. */
 export async function remember(item: Item, atMs: number, lengthMs: number): Promise<void> {
     if (!box || item.kind === "live" || item.id.startsWith("r")) return;
     const series = item.kind === "series" ? await kindItems("series") : [];
     const titleId = item.kind === "series" ? showTitleId(item, series, (name) => core.showKey(name)) : item.id;
     await box.save(item.id, titleId, atMs / 1000, lengthMs / 1000);
+}
+
+/** Marks matches from a Trakt/Simkl history import watched at the service's times. */
+export async function markFromImport(matches: readonly { id: string; titleId: string; watchedAt: number }[]): Promise<void> {
+    if (!box || !matches.length) return;
+    await box.markFromImport(matches);
 }
 
 currentId.subscribe(() => void reloadWatching());

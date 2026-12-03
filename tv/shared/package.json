@@ -25,6 +25,7 @@
     "./lazy": "./src/lazy.ts",
     "./sort": "./src/sort.ts",
     "./progress": "./src/progress.ts",
+    "./history-import": "./src/history-import.ts",
     "./intro": "./src/intro.ts",
     "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",
