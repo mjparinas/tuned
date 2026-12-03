@@ -96,6 +96,13 @@ export function Settings(props: { height: number }) {
                 </section>
             ) : null}
             <ManageLists />
+            <section>
+                <h2>{t.channelsAndLists}</h2>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "favourite-order" })}>
+                    <span class="grow">{t.orderFavourites}</span>
+                    <span class="muted">{t.orderFavouritesSummary}</span>
+                </button>
+            </section>
             <Services />
             <section>
                 <h2>{t.playlists}</h2>

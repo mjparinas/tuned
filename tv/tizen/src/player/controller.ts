@@ -8,6 +8,7 @@ import { log } from "../log.ts";
 import { store } from "../state.ts";
 import { accountHistoryEntry, accountProfile, current, rememberLastChannel, redactor } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
+import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
 
 export interface TvPlayer extends StreamPlayer {
@@ -187,6 +188,8 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
         if (mine !== ticket) return;
         playback.set((p) => ({ ...p, state: "playing" }));
         tell("start", item, startAt);
+        // Live channels go into Recent locally, as Android's rememberChannel does (no cloud sync on each zap).
+        if (item.kind === "live") void rememberRecentChannel(item);
         clearInterval(saveTimer);
         saveTimer = setInterval(savePosition, 10_000);
     } catch (error) {

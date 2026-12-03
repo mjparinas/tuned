@@ -12,6 +12,7 @@ import { FilmPage, ShowPage } from "./details.tsx";
 import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
+import { FavouriteOrderScreen } from "./favourite-order.tsx";
 import { LogScreen } from "./log.tsx";
 import { routes, type Route } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -33,6 +34,8 @@ function screenFor(route: Route) {
             return <Manual />;
         case "log":
             return <LogScreen />;
+        case "favourite-order":
+            return <FavouriteOrderScreen />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":

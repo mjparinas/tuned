@@ -21,3 +21,27 @@ Ported from Android TV's `MiniGuide` and Settings › Start on the last channel 
 - **Guide titles in the overlay never block on the network.** Samsung reads programmes already on the TV; Vega uses what the session has already fetched for the playing category. Empty "now" lines are fine until a later guide fill.
 
 Persistence helpers live in `@tuned/shared/last-channel` (`LastChannels`, `ChannelTrail`, `resolveStartChannel`, `startsOnLastChannel`) so playlist and profile switches stay coherent and channel-numbers / previous-channel work does not fork a second store.
+
+## Recent channels
+
+| Behaviour                                           | Android TV                                    | Samsung                                                               | Vega            |
+| --------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------- | --------------- |
+| Live TV chip after Favourites / lists, newest first | Yes (`history`, `rememberChannel`)            | Yes (`@tuned/shared/recent`)                                          | Yes             |
+| Per playlist / profile                              | Yes                                           | Yes                                                                   | Yes             |
+| Kids / adult / hidden filters                       | Yes (query filters)                           | Yes (visible items only)                                              | Yes             |
+| Cap                                                 | Unbounded (paged)                             | 200 kept                                                              | 200 kept        |
+| Sync each zap to the account                        | No (local; history syncs with other progress) | No (local; merges live history rows with no duration from the backup) | Same as Samsung |
+
+**Gap:** the TVs keep a hard cap of 200 recent live channels so a huge history never fills the stick; Android pages an unbounded `history` join. Merging from the account only picks up live rows that already have `durationMs === 0` in the backup (as Android writes them); a phone that never synced live history will not seed Recent on the TV.
+
+## Order favourites
+
+| Behaviour                                           | Android TV        | Samsung                                          | Vega  |
+| --------------------------------------------------- | ----------------- | ------------------------------------------------ | ----- |
+| Settings › Order favourites, up/down for the remote | Yes               | Yes                                              | Yes   |
+| Favourites chip uses that order                     | Yes               | Yes                                              | Yes   |
+| Channels only in the order screen                   | Yes               | Yes                                              | Yes   |
+| Sync via account `position`                         | Yes (ProfileSync) | Yes (`favourite_order` in `@tuned/shared/lists`) | Yes   |
+| Drag-and-drop                                       | Phone only        | Never (remote arrows only)                       | Never |
+
+**Gap:** none material for the remote. Whole-show favourites still stay on the TV until Android's whole-show sync is fully mirrored; order for those ids stays local, as before.
