@@ -59,6 +59,10 @@ export const ru: Strings = {
     accountSignOut: "Выйти из аккаунта",
     playlistTitle: "Плейлист",
     refreshNow: "Обновить каналы, фильмы и сериалы",
+    refreshEvery: "Обновлять каждые",
+    refreshEveryValue: (hours: number) => (hours <= 0 ? "Выкл." : hours === 1 ? "1 час" : `${hours} ч`),
+    refreshEveryHint:
+        "Пока Tuned открыт, и в фоне на Vega OS 2.0, когда Amazon это разрешает. Просмотр важнее: обновление никогда не открывает поток.",
     signOut: "Выйти и сбросить этот телевизор",
     signOutHint: "Удаляет плейлист, аккаунт и всё, что Tuned сохранил на этом телевизоре.",
     about: (version: string) => `Tuned для Fire TV ${version}`,

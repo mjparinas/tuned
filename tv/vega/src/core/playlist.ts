@@ -133,5 +133,8 @@ export function failureText(error: unknown): string {
     }
 }
 
-/** Refreshes are due after 12 hours, as on Android's default. */
+/**
+ * Refreshes are due after 12 hours, as on Android's default. Prefer
+ * `isDue(savedAt, prefs.playlistRefreshHours)` from `work/refreshPolicy` when Settings are known.
+ */
 export const isStale = (saved: { savedAt: number }, now = Date.now()) => now - saved.savedAt > 12 * 3600 * 1000;

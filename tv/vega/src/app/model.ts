@@ -59,13 +59,28 @@ import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
-import { downloadLibrary, downloadLineup, failureText, isStale } from "../core/playlist";
+import { downloadLibrary, downloadLineup, failureText } from "../core/playlist";
 import { eta, type StepProgress } from "../core/progress";
 import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
+import { getPeriodicTasks } from "../platform/periodicTasks";
 import { t } from "../ui/strings";
+import { cancelOsRefreshSchedule, syncOsRefreshSchedule } from "../work/osSchedule";
+import { startForegroundRefresh } from "../work/foregroundRefresh";
+import { headlessStore } from "../work/headlessStore";
+import {
+    DEFAULT_PLAYLIST_REFRESH_HOURS,
+    isDue,
+    isRefreshHours,
+    nextRefreshHours,
+    REFRESH_HOURS,
+    type RefreshHours,
+} from "../work/refreshPolicy";
 import { backupLogins, playlistName, sameLogin } from "./logins";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
+
+export { nextRefreshHours, REFRESH_HOURS };
+export type { RefreshHours };
 
 /** The Tuned account as the screens show it; null when the stick isn't signed in. */
 export interface AccountState {
@@ -121,6 +136,11 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /**
+     * Settings › Refresh every: hours between playlist refreshes (0 = off). Matches Android's
+     * playlistRefreshHours; also drives Vega Task Manager when OS 2.0 is available.
+     */
+    playlistRefreshHours: RefreshHours;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -133,6 +153,7 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
 };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
@@ -372,6 +393,8 @@ export class AppModel {
     private titleFrom: Route = "movies";
     /** Whether the saved movies and shows have been read yet (after the first screen, so Live TV comes first). */
     private libraryRead = false;
+    /** Stops the in-process refresh poll started after the first screen. */
+    private stopForegroundRefresh: (() => void) | null = null;
     readonly account: TunedAccount;
     readonly stream: OneStream;
     private listeners = new Set<() => void>();
@@ -448,6 +471,7 @@ export class AppModel {
 
     /** Opening the app: the saved channels at once, then a refresh once the screen is up if they're old. */
     async boot(): Promise<void> {
+        await this.adoptHeadlessCache();
         const [login, lineup, account, last] = await Promise.all([
             this.saved.loadLogin().catch(() => null),
             this.saved.loadLineup().catch(() => null),
@@ -470,10 +494,66 @@ export class AppModel {
             await this.services.quietStart?.();
             await this.readSavedLibrary();
             if (account) await this.refreshProfiles();
-            if (isStale(lineup)) await this.refreshNow();
-            else if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
+            const hours = this.state.prefs.playlistRefreshHours;
+            if (isDue(lineup.savedAt, hours)) await this.refreshNow();
+            else if (!this.state.library || isDue(this.state.library.savedAt, hours)) await this.refreshLibrary();
             if (account) await this.checkAccount();
+            this.startPeriodicRefresh();
         });
+    }
+
+    /**
+     * If Task Manager refreshed the cache while the UI was closed, take that newer copy into
+     * AsyncStorage before the first screen reads it.
+     */
+    private async adoptHeadlessCache(): Promise<void> {
+        const api = getPeriodicTasks();
+        if (!api) return;
+        try {
+            const remote = storage(headlessStore(api));
+            const [headlessLineup, localLineup] = await Promise.all([remote.loadLineup(), this.saved.loadLineup()]);
+            if (headlessLineup && (!localLineup || headlessLineup.savedAt > localLineup.savedAt)) {
+                await this.saved.saveLineup(headlessLineup);
+            }
+            const [headlessLibrary, localLibrary] = await Promise.all([remote.loadLibrary(), this.saved.loadLibrary()]);
+            if (headlessLibrary && (!localLibrary || headlessLibrary.savedAt > localLibrary.savedAt)) {
+                await this.saved.saveLibrary(headlessLibrary);
+            }
+        } catch (error) {
+            log.warn("AppModel", "adopt headless cache", error);
+        }
+    }
+
+    /** Foreground poll + OS Task Manager schedule (Amazon's supported background path on OS 2.0). */
+    startPeriodicRefresh(): void {
+        this.stopPeriodicRefresh();
+        if (!this.state.login) return;
+        this.stopForegroundRefresh = startForegroundRefresh({
+            lineupSavedAt: () => this.state.lineup?.savedAt ?? null,
+            playlistRefreshHours: () => this.state.prefs.playlistRefreshHours,
+            refreshBusy: () => this.state.refresh.busy,
+            refreshNow: () => this.refreshNow(),
+        });
+        launchSafely("refresh.schedule", () => syncOsRefreshSchedule(this.state.prefs.playlistRefreshHours));
+    }
+
+    stopPeriodicRefresh(): void {
+        this.stopForegroundRefresh?.();
+        this.stopForegroundRefresh = null;
+    }
+
+    /** Amazon media requirement: true while a VideoPlayer (or trailer WebView) may hold the decoder. */
+    holdingMedia(): boolean {
+        return this.state.route === "player" || this.state.route === "trailer";
+    }
+
+    /** Release the decoder and keep resume context (detail page / Live TV). */
+    async releaseMediaForBackground(): Promise<void> {
+        if (this.state.route === "trailer") {
+            this.closeTrailer();
+            return;
+        }
+        if (this.state.route === "player") await this.stopPlaying();
     }
 
     /** Favourites, Continue watching, reminders and channel health for the playlist and profile in use. */
@@ -719,6 +799,9 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    playlistRefreshHours: isRefreshHours(saved.playlistRefreshHours)
+                        ? saved.playlistRefreshHours
+                        : DEFAULT_PREFS.playlistRefreshHours,
                 },
             });
         } catch (error) {
@@ -744,6 +827,14 @@ export class AppModel {
         // An M3U import left hidden rows out. Turning a filter off refreshes so they can load.
         const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
         if (reveal && this.state.login?.kind === "link") void this.refreshNow();
+        if (before.playlistRefreshHours !== prefs.playlistRefreshHours) {
+            this.startPeriodicRefresh();
+        }
+    }
+
+    /** Settings › Refresh every: step through Android's hour choices (including Off). */
+    async cycleRefreshHours(): Promise<void> {
+        await this.setPrefs({ playlistRefreshHours: nextRefreshHours(this.state.prefs.playlistRefreshHours) });
     }
 
     /** The tab's Sort button: the next order (Playlist order, Recently added, Newest, Top rated, A to Z). */
@@ -2113,6 +2204,8 @@ export class AppModel {
     /** Sign out: back to how the stick was installed (AGENTS.md), the account signed out too. */
     async signOut(): Promise<void> {
         this.scrobbleEnd();
+        this.stopPeriodicRefresh();
+        cancelOsRefreshSchedule();
         await this.stream.stop();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
         if (this.state.account) await this.account.signOut();

@@ -2,7 +2,7 @@
 // as Amazon expects). Nothing here waits on the network: boot reads what the stick saved and draws it.
 import { useKeplerBackHandler } from "@amazon-devices/react-native-kepler";
 import * as React from "react";
-import { Text, View } from "react-native";
+import { AppState, Text, View, type AppStateStatus as RnAppStateStatus } from "react-native";
 import { AppModel, type Services, type State } from "./app/model";
 import { launchSafely, log } from "./core/log";
 import { BrowseScreen } from "./ui/BrowseScreen";
@@ -22,6 +22,7 @@ import { SignInScreen } from "./ui/SignInScreen";
 import { TitleScreen } from "./ui/TitleScreen";
 import { TrailerScreen } from "./ui/TrailerScreen";
 import type { VegaPlayer } from "./platform/VegaPlayer";
+import { bindMediaReleaseOnBackground, type AppStateStatus } from "./work/mediaLifecycle";
 
 export function useModelState(model: AppModel): State {
     return React.useSyncExternalStore(model.subscribe, model.getState, model.getState);
@@ -78,6 +79,23 @@ export function ReminderBanner({ model, state }: { model: AppModel; state: State
 
 export function Shell({ model, player }: { model: AppModel; player: VegaPlayer }) {
     const state = useModelState(model);
+
+    // Amazon: release the video decoder when backgrounded — no playback-while-hidden on Vega.
+    React.useEffect(() => {
+        return bindMediaReleaseOnBackground(
+            (listener) => {
+                const sub = AppState.addEventListener("change", (next: RnAppStateStatus) => listener(next as AppStateStatus));
+                return () => sub.remove();
+            },
+            {
+                holdingMedia: () => model.holdingMedia(),
+                releaseMedia: () => model.releaseMediaForBackground(),
+            },
+        );
+    }, [model]);
+
+    React.useEffect(() => () => model.stopPeriodicRefresh(), [model]);
+
     return (
         <View style={{ flex: 1 }}>
             <Screens model={model} player={player} state={state} />

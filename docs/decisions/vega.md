@@ -75,13 +75,18 @@
   - Import watched history is left out: the stick keeps where things were left, not which ones were finished, so there is nothing to mark. It stays on the phone.
 - **One stream connection, ever**: `core/oneStream.ts` closes and de-initializes the old `VideoPlayer` before the next one opens, so two streams never overlap; nothing prefetches and there is no preview tile.
 
+### Background refresh and media when hidden (2026-12-02)
+
+Android's WorkManager / QuietStart is the reference. Settings › Refresh every uses Android's hours (Off, 3, 6, 12, 24, 48; default 12). While Tuned is open, a 15-minute poll refreshes when the cache is due (same idea as the Samsung app's timer — Tizen cannot refresh when closed either). On Vega OS 2.0, Amazon's Task Manager also runs a headless JS task on that schedule after the app exits (`tv/vega/turbo-module/`, from Amazon's periodic-task sample; `task.js` + `[[components.task]]` in `manifest.toml`). The headless run shares login and cache through `/data/tuned` files (AsyncStorage is unavailable in the RN 0.83 headless runtime), has about 4.5 minutes before Task Manager's 5-minute cap, never opens a stream, and never rejects `doTask` (a reject stays RUNNING). OS versions before 2.0 simply lack the Turbo Module; in-process refresh still runs. **Playback while hidden is not allowed**: Amazon's media-app rules require releasing the decoder when backgrounded (`AppState` → `releaseMediaForBackground` → `VideoPlayer.deinitialize` via OneStream); there is no phone-style background play, PiP or mini player on Vega. Samsung's suspended-web-app behaviour is a different OS limit and is not claimed here.
+
 - **Words**: every string is in `src/ui/strings/en.ts`, including the download steps, the failures and the account lines that used to sit in `core/` and `app/model.ts`. They say "movies", never "films" (Melvin, 2026-11-27: "instead of films can you call them movies", as on Android and the Samsung app). Each of the Android app's other 11 languages has its own file beside it (Melvin, 2026-11-27: "translate both apps into the 10 languages"), and `main.tsx` picks one from the stick's language (`platform/language.ts`: React Native's `I18nManager` locale, then `Intl`) before the first screen draws, with no picker ([languages](languages.md#the-tv-apps-melvin-2026-11-27)). `test/strings.test.ts` fails when a language lacks a line, and `npm run screenshots` also draws Live TV, Movies, a show and Settings in German, Arabic and Chinese. Mirroring Arabic on a real stick is left to Vega OS and hasn't been checked on one.
 
 ## Left out, and why
 
-- **Downloads, recording, live rewind, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long downloads, no local server for Tuned's segmenter, and the Appstore updates the app.
+- **Downloads, recording, live rewind, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long offline downloads or Tuned's segmenter, and the Appstore updates the app. Periodic playlist/guide refresh while closed uses Task Manager on OS 2.0 (above), not a long-running download service.
 - **Amazon's patched hls.js** (Melvin, 2026-11-29: leave it out until we get requests for it): Xtream live channels are `.ts` links and stay on URL mode (the stick's GStreamer pipeline). Amazon only promises adaptive `.m3u8` through a JavaScript MSE player, and their patched hls.js is a tarball (not npm) that would be a second open/close path beside URL mode. Until someone asks for an HLS-only provider, leave it out; then add it gated to `.m3u8` only so existing `.ts` / `.mp4` playback stays on URL mode.
 - **No sleep timer, no second video** ([scope](scope.md)).
+- **Playback while the app is hidden**: ruled out by Amazon's media-player requirements (release the decoder on background); not a Tuned setting.
 
 ## Building, testing and shipping
 

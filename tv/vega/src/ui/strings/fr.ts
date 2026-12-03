@@ -59,6 +59,10 @@ export const fr: Strings = {
     accountSignOut: "Se déconnecter du compte",
     playlistTitle: "Playlist",
     refreshNow: "Actualiser les chaînes, films et séries",
+    refreshEvery: "Actualiser toutes les",
+    refreshEveryValue: (hours: number) => (hours <= 0 ? "Désactivé" : hours === 1 ? "1 heure" : `${hours} heures`),
+    refreshEveryHint:
+        "Pendant que Tuned est ouvert, et en arrière-plan sur Vega OS 2.0 lorsque Amazon le permet. Regarder vient d'abord : l'actualisation n'ouvre jamais un flux.",
     signOut: "Se déconnecter et réinitialiser ce téléviseur",
     signOutHint: "Retire la playlist, le compte et tout ce que Tuned a enregistré sur ce téléviseur.",
     about: (version: string) => `Tuned pour Fire TV ${version}`,

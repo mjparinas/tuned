@@ -56,6 +56,10 @@ export const en = {
     accountSignOut: "Sign out of the account",
     playlistTitle: "Playlist",
     refreshNow: "Refresh channels, movies and shows",
+    refreshEvery: "Refresh every",
+    refreshEveryValue: (hours: number) => (hours <= 0 ? "Off" : hours === 1 ? "1 hour" : `${hours} hours`),
+    refreshEveryHint:
+        "While Tuned is open, and in the background on Vega OS 2.0 when Amazon allows it. Watching still comes first: refresh never opens a stream.",
     signOut: "Sign out and reset this TV",
     signOutHint: "Removes the playlist, the account and everything Tuned saved on this TV.",
     about: (version: string) => `Tuned for Fire TV ${version}`,
