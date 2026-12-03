@@ -1,8 +1,9 @@
 // Live TV: the tabs along the top, categories down the left, channels beside them, both windowed lists so only the
-// rows on screen exist (speed first). The remote starts on the channel last watched, or the first one; OK plays it. A refresh shows its
-// step in the corner while the saved channels stay usable.
+// rows on screen exist (speed first). Each channel row shows what's on now and next from the short EPG / guide cache
+// for visible rows only, as Android TV does. The remote starts on the channel last watched, or the first one; OK plays
+// it. A refresh shows its step in the corner while the saved channels stay usable.
 import * as React from "react";
-import { FlatList, Image, Text, View } from "react-native";
+import { FlatList, Image, Text, View, type ViewToken } from "react-native";
 import { FAVOURITES, LIST, type AppModel, type State } from "../app/model";
 import type { Category, Channel } from "../core/models";
 import { GuideGrid } from "./GuideGrid";
@@ -11,7 +12,8 @@ import { TopBar } from "./TopBar";
 import { t } from "./strings";
 import { colours, useDp } from "./theme";
 
-const ROW = 52;
+/** Tall enough for the channel name plus Now and Next lines (Android TV's list row). */
+const ROW = 72;
 
 export function CategoryRow({
     name,
@@ -65,6 +67,8 @@ export function CategoryRow({
 function ChannelRow({
     channel,
     now,
+    next,
+    pending,
     onPress,
     onLongPress,
     favourite,
@@ -72,7 +76,9 @@ function ChannelRow({
     showFocused,
 }: {
     channel: Channel;
-    now?: string;
+    now: string | null;
+    next: string | null;
+    pending: boolean;
     onPress: () => void;
     onLongPress: () => void;
     favourite: boolean;
@@ -80,6 +86,8 @@ function ChannelRow({
     showFocused?: boolean;
 }) {
     const dp = useDp();
+    const guideBits = [now ? `${t.now} ${now}` : pending ? "…" : null, next ? `${t.next} ${next}` : null].filter(Boolean).join(", ");
+    const label = [channel.number, channel.name, favourite ? t.favourites : null, guideBits || null].filter(Boolean).join(", ");
     return (
         <Focusable
             start={start}
@@ -87,7 +95,7 @@ function ChannelRow({
             onPress={onPress}
             onLongPress={onLongPress}
             accessibilityRole="button"
-            accessibilityLabel={favourite ? `${channel.number} ${channel.name}, ${t.favourites}` : `${channel.number} ${channel.name}`}
+            accessibilityLabel={label}
             style={{
                 height: dp(ROW - 4),
                 marginBottom: dp(4),
@@ -122,13 +130,18 @@ function ChannelRow({
                             </Text>
                         )}
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, justifyContent: "center", minHeight: dp(44) }}>
                         <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(16), fontWeight: "500" }}>
                             {channel.name}
                         </Text>
-                        {now ? (
+                        {now || pending ? (
                             <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(12) }}>
-                                {now}
+                                {now ? `${t.now} · ${now}` : "…"}
+                            </Text>
+                        ) : null}
+                        {next ? (
+                            <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(12) }}>
+                                {`${t.next} · ${next}`}
                             </Text>
                         ) : null}
                     </View>
@@ -190,9 +203,34 @@ export function LiveScreen({
               : state.category
                 ? (lineup?.categories.find((c) => c.id === state.category)?.name ?? "")
                 : t.allChannels;
-    const nowTitle = (c: Channel) => state.guide[c.id]?.[0]?.title;
     // Live events first, as Android's chip is, when the playlist has sports or pay-per-view channels.
     const hasSports = React.useMemo(() => model.sportsChannels().length > 0, [model, shown]);
+
+    // Tick so Now and Next move on when a programme ends, without waiting on another fetch.
+    const [now, setNow] = React.useState(() => fixedNow ?? Date.now());
+    React.useEffect(() => {
+        if (fixedNow !== undefined) {
+            setNow(fixedNow);
+            return;
+        }
+        const timer = setInterval(() => setNow(Date.now()), 30_000);
+        return () => clearInterval(timer);
+    }, [fixedNow]);
+
+    // The rows on screen, and a few either side, get their short EPG / guide (same window as the grid).
+    const channelsRef = React.useRef(channels);
+    channelsRef.current = channels;
+    const onViewable = React.useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+        const indexes = viewableItems.map((v) => v.index ?? 0);
+        if (!indexes.length) return;
+        const from = Math.max(0, Math.min(...indexes) - 4);
+        const to = Math.max(...indexes) + 5;
+        void model.loadListRows(channelsRef.current.slice(from, to));
+    }).current;
+    React.useEffect(() => {
+        if (state.prefs.liveGrid) return;
+        void model.loadListRows(channels.slice(0, 12));
+    }, [model, channels, state.prefs.liveGrid]);
 
     return (
         <Screen>
@@ -271,21 +309,29 @@ export function LiveScreen({
                             maxToRenderPerBatch={12}
                             windowSize={5}
                             removeClippedSubviews
-                            renderItem={({ item }) => (
-                                <ChannelRow
-                                    channel={item}
-                                    now={nowTitle(item)}
-                                    start={item.id === startId}
-                                    showFocused={item.id === focusChannel}
-                                    favourite={state.favourites.has(item.id)}
-                                    onPress={() => void model.play(item)}
-                                    onLongPress={() =>
-                                        model.canUseLists()
-                                            ? model.openAddToList(item.id, item.name)
-                                            : void model.toggleFavourite(item.id, item.name)
-                                    }
-                                />
-                            )}
+                            onViewableItemsChanged={onViewable}
+                            viewabilityConfig={{ itemVisiblePercentThreshold: 10 }}
+                            extraData={{ guide: state.guide, now }}
+                            renderItem={({ item }) => {
+                                const on = model.listNowNext(item.id, now);
+                                return (
+                                    <ChannelRow
+                                        channel={item}
+                                        now={on.now}
+                                        next={on.next}
+                                        pending={!on.known}
+                                        start={item.id === startId}
+                                        showFocused={item.id === focusChannel}
+                                        favourite={state.favourites.has(item.id)}
+                                        onPress={() => void model.play(item)}
+                                        onLongPress={() =>
+                                            model.canUseLists()
+                                                ? model.openAddToList(item.id, item.name)
+                                                : void model.toggleFavourite(item.id, item.name)
+                                        }
+                                    />
+                                );
+                            }}
                         />
                     ) : (
                         <Text style={{ color: colours.muted, fontSize: dp(15) }}>{t.noChannels}</Text>
