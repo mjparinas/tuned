@@ -24,7 +24,7 @@ import { useStore } from "../state.ts";
 import { t, timeOfDay } from "../strings.ts";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { LazyAddToList } from "./lazy-add-to-list.tsx";
-import { LazyGuideGrid } from "./lazy-guide-grid.tsx";
+import { LazyGuideGrid, preloadGuideGrid } from "./lazy-guide-grid.tsx";
 import { useItems } from "./library.ts";
 import { px, VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
@@ -72,6 +72,10 @@ export function LiveTv(props: { height: number }) {
     useEffect(() => {
         if (jump) pick(ALL);
     }, [jump]);
+    // Warm the guide chunk after first paint so Green does not wait on the download.
+    useEffect(() => {
+        preloadGuideGrid();
+    }, []);
     const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length]);
     const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
     const shown = useMemo(

@@ -93,4 +93,6 @@ document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
 const root = document.getElementById("app") as HTMLElement;
 render(<App />, root);
 keepFocus(root);
+// Lazy: keeps Smart Hub preview out of the first-paint `index-*` chunk (2020 TV budget).
+void import("./hub-preview.ts").then((m) => m.startHubPreview());
 void start();

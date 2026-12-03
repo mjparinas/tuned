@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.graphics.drawable.toBitmap
@@ -24,6 +25,7 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.data.db.FavouriteRow
 import com.tunedplayer.app.data.hiddenKeys
+import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.logFailures
 import com.tunedplayer.app.ui.ACTION_PLAY
@@ -34,16 +36,23 @@ import java.util.concurrent.TimeUnit
 import androidx.tvprovider.media.tv.TvContractCompat.PreviewProgramColumns as Columns
 
 /**
- * The Android TV home screen (from the app audit): films and episodes in progress in the system's "Continue watching"
- * row (Watch Next), and favourite channels as Tuned's own row. Each card opens the player through [MainActivity].
- * Phones have neither, so nothing runs there. The ids Android gave each card are kept, so an update changes the cards
- * in place and takes away the ones no longer in progress.
+ * TV home / launcher rows.
+ *
+ * - **Android TV**: films and episodes in progress in the system's Continue watching row (Watch Next), and favourite
+ *   channels as Tuned's own PreviewChannel row (`androidx.tvprovider`).
+ * - **Fire OS**: the Watch Next TvProvider is usually missing, and Amazon's shared Continue Watching row needs catalog
+ *   integration Tuned cannot do. Fire TV's recommendation / PreviewChannel API still works (minSdk 26): one Tuned row
+ *   with continue-watching clips (`TYPE_CLIP`) and favourite live channels (`TYPE_CHANNEL`).
+ *
+ * Cards open the player through [MainActivity]. Phones have neither path, so nothing runs there. Published program ids
+ * are kept so an update changes cards in place and removes ones that no longer belong.
  */
 class TvHome(
     private val context: Context,
 ) {
     private val helper = PreviewChannelHelper(context)
     private val prefs = context.getSharedPreferences("tv_home", Context.MODE_PRIVATE)
+    private val fireOs = isFireOs(context)
 
     suspend fun update() {
         val c = context.container
@@ -55,9 +64,22 @@ class TvHome(
                 items.continueWatching(ContentKind.MOVIE.code, hidden, s.showAdult).first() +
                     items.continueWatching(ContentKind.SERIES.code, hidden, s.showAdult).first()
             ).take(MAX_CARDS)
-        updateWatchNext(inProgress)
-        val favourites = c.db.library().favouriteChannels()
-        updateFavourites(favourites.first().filter { it.allowed(s) }.take(MAX_CARDS))
+        val favourites =
+            c.db
+                .library()
+                .favouriteChannels()
+                .first()
+                .filter { it.allowed(s) }
+                .take(MAX_CARDS)
+        if (fireOs) {
+            // Fire OS: one recommendation channel only; Watch Next is not available without Amazon catalog.
+            ids(WATCH_NEXT).values.forEach(::deleteWatchNext)
+            save(WATCH_NEXT, emptyMap())
+            updateFireRecommendationRow(inProgress, favourites)
+        } else {
+            updateWatchNext(inProgress)
+            updateFavourites(favourites)
+        }
     }
 
     /** Signing out: every card points at channels and films that are gone. */
@@ -100,7 +122,7 @@ class TvHome(
 
     @SuppressLint("RestrictedApi") // the same false positive as updateWatchNext
     private fun updateFavourites(rows: List<FavouriteRow>) {
-        val channel = channelId() ?: return
+        val channel = channelId(context.getString(R.string.tv_home_favourites)) ?: return
         ids(PROGRAMS).values.forEach { attempt(TAG, "Couldn't remove a home screen card") { helper.deletePreviewProgram(it) } }
         val kept = HashMap<Long, Long>()
         rows.forEachIndexed { i, row ->
@@ -110,6 +132,7 @@ class TvHome(
                     .setChannelId(channel)
                     .setType(Columns.TYPE_CHANNEL)
                     .setTitle(row.name)
+                    .setDescription(row.name)
                     .setPosterArtUri(row.logo?.toUri())
                     .setPosterArtAspectRatio(Columns.ASPECT_RATIO_16_9)
                     .setLive(true)
@@ -122,20 +145,87 @@ class TvHome(
         save(PROGRAMS, kept)
     }
 
-    /** Tuned's own row on the home screen, made once. */
-    private fun channelId(): Long? {
+    /**
+     * Fire TV recommendation channel (Events Integration / PreviewChannel): continue-watching as `TYPE_CLIP`, favourite
+     * live channels as `TYPE_CHANNEL`. One channel only; display name matches the app.
+     */
+    @SuppressLint("RestrictedApi")
+    private fun updateFireRecommendationRow(
+        continueRows: List<ContinueRow>,
+        favouriteRows: List<FavouriteRow>,
+    ) {
+        val channel = channelId(context.getString(R.string.app_name)) ?: return
+        ids(PROGRAMS).values.forEach { attempt(TAG, "Couldn't remove a home screen card") { helper.deletePreviewProgram(it) } }
+        // Keys are only ordinals: every update deletes all programs first; clear() needs the program ids.
+        val kept = HashMap<Long, Long>()
+        var ordinal = 0L
+        var weight = continueRows.size + favouriteRows.size
+        continueRows.forEach { row ->
+            val title = row.showName ?: row.name
+            val program =
+                PreviewProgram
+                    .Builder()
+                    .setChannelId(channel)
+                    .setType(Columns.TYPE_CLIP)
+                    .setLive(false)
+                    .setStartTimeUtcMillis(Long.MIN_VALUE)
+                    .setEndTimeUtcMillis(Long.MAX_VALUE)
+                    .setTitle(title)
+                    .setEpisodeTitle(if (row.showName != null) row.name else null)
+                    .setDescription(title)
+                    .setDurationMillis(row.durationMs.toInt().coerceAtLeast(0))
+                    .setLastPlaybackPositionMillis(row.positionMs.toInt().coerceAtLeast(0))
+                    .setPosterArtUri(row.logo?.toUri())
+                    .setPosterArtAspectRatio(Columns.ASPECT_RATIO_16_9)
+                    .setIntentUri(playUri(row.id))
+                    .setInternalProviderId("cw:${row.id}")
+                    .setWeight(weight--)
+                    .build()
+            kept[ordinal++] = helper.publishPreviewProgram(program)
+        }
+        favouriteRows.forEach { row ->
+            val program =
+                PreviewProgram
+                    .Builder()
+                    .setChannelId(channel)
+                    .setType(Columns.TYPE_CHANNEL)
+                    .setTitle(row.name)
+                    .setDescription(row.name)
+                    .setPosterArtUri(row.logo?.toUri())
+                    .setPosterArtAspectRatio(Columns.ASPECT_RATIO_16_9)
+                    .setLive(true)
+                    .setIntentUri(playUri(row.id))
+                    .setInternalProviderId("fav:${row.id}")
+                    .setWeight(weight--)
+                    .build()
+            kept[ordinal++] = helper.publishPreviewProgram(program)
+        }
+        save(PROGRAMS, kept)
+    }
+
+    /** Tuned's own row on the home screen, made once (or remade when the saved display name changes). */
+    private fun channelId(displayName: String): Long? {
         val saved = prefs.getLong(CHANNEL, -1)
-        if (saved >= 0 && helper.getPreviewChannel(saved) != null) return saved
+        val savedName = prefs.getString(CHANNEL_NAME, null)
+        if (saved >= 0 && savedName == displayName && helper.getPreviewChannel(saved) != null) return saved
+        if (saved >= 0) {
+            attempt(TAG, "Couldn't remove the old home row") { helper.deletePreviewChannel(saved) }
+        }
         val logo = ContextCompat.getDrawable(context, R.mipmap.ic_launcher)?.toBitmap() ?: return null
         val channel =
             PreviewChannel
                 .Builder()
-                .setDisplayName(context.getString(R.string.tv_home_favourites))
+                .setDisplayName(displayName)
                 .setAppLinkIntentUri(Intent(context, MainActivity::class.java).toUri(Intent.URI_INTENT_SCHEME).toUri())
                 .setLogo(logo)
                 .build()
-        val id = helper.publishDefaultChannel(channel)
-        prefs.edit { putLong(CHANNEL, id) }
+        val id =
+            attempt(TAG, "Couldn't publish the home row") { helper.publishDefaultChannel(channel) }.getOrNull()
+                ?: return null
+        prefs.edit {
+            putLong(CHANNEL, id)
+            putString(CHANNEL_NAME, displayName)
+        }
         return id
     }
 
@@ -173,10 +263,19 @@ class TvHome(
         private const val WATCH_NEXT = "watch_next"
         private const val PROGRAMS = "programs"
         private const val CHANNEL = "channel"
+        private const val CHANNEL_NAME = "channel_name"
         private const val NAME = "tv-home"
         private const val DELAY_S = 3L
+        private const val AMAZON_FIRE_TV = "amazon.hardware.fire_tv"
 
         fun isTv(context: Context): Boolean = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+
+        /** Fire TV / Fire OS (the `amazon` build and sideloads on a stick). */
+        fun isFireOs(context: Context): Boolean {
+            val pm = context.packageManager
+            if (pm.hasSystemFeature(AMAZON_FIRE_TV)) return true
+            return Build.MANUFACTURER.equals("Amazon", ignoreCase = true)
+        }
 
         /** Brings the cards up to date soon: after playing, after a favourite changes, and when the app opens. */
         fun schedule(context: Context) {
