@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, whole-guide programme search, and live reconnect / backup copies; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, whole-guide programme search, in-band audio / CC, and live reconnect / backup copies; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Whole-guide programme-title search (2026-12-02)
 
@@ -59,9 +59,17 @@ Android's Search everything has an **In the guide** section ([playlist](playlist
 
 **Gap:** neither TV has ConnectivityManager, so there is no separate reconnect-when-online beyond the retry loop. Vega still has no picture height for ranking, so copy order uses the channel's name quality, as auto-tune already does.
 
+## Audio and in-band CC track pickers (2026-12-02)
+
+Android TV exposes Media3's Audio and CC buttons; they switch tracks on the same connection and grey out when there is no choice ([player](player.md)). The Samsung app does the same with AVPlay's track list ([tizen](tizen.md)).
+
+Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles and subtitle timing from other threads sit before Audio; playback speed after CC), cycling tracks on the open `VideoPlayer`, greying out when `audioTracks` has fewer than two entries or `textTracks` is empty, with `KeplerCaptionsView` wired for in-band cues. Selection is session-only here; remembered choices use Android's `${trackType}|${profileId}|${showKey}` key in `playback_tracks` via the hook in `tv/vega/src/platform/rememberedTracks.ts` — SavedPlaybackTrack match/save and caption styling / timing / replay land in the caption-styling thread's `@tuned/shared` helpers, not a second Settings › Captions page.
+
+**Hard player limit:** Amazon's W3C media player in **URL mode** (what Vega uses for Xtream `.ts` live links and flat MP4/MKV; [vega](vega.md)) does not populate `audioTracks` / `textTracks` on the JS side (Amazon Developer Community, 2026-07-21). Embedded MKV text pads are not linked in that pipeline either. So on today's sticks the pickers stay greyed for URL-mode streams. MSE + Shaka would expose tracks, but stays out until someone needs HLS-only providers (same leave-out as patched hls.js). Out-of-band OpenSubtitles is a separate thread.
+
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
-- [player](player.md) › Skip intro, Next episode, playback speed, live reconnect and backup copies
+- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, live reconnect and backup copies
 - [tizen](tizen.md), [vega](vega.md)
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
