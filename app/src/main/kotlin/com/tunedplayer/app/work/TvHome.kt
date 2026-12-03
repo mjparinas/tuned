@@ -57,7 +57,7 @@ class TvHome(
 
     suspend fun update() {
         if (!previewProgramsSupported(context) && fireOs) {
-            AppLog.i(TAG, "Fire OS recommendation channels unavailable; skipping home row update")
+            AppLog.i(TAG) { "Fire OS recommendation channels unavailable; skipping home row update" }
             return
         }
         val c = context.container
@@ -137,7 +137,7 @@ class TvHome(
                     .setChannelId(channel)
                     .setType(Columns.TYPE_CHANNEL)
                     .setTitle(row.name)
-                    .setShortDescription(row.name)
+                    .setDescription(row.name)
                     .setPosterArtUri(row.logo?.toUri())
                     .setPosterArtAspectRatio(Columns.ASPECT_RATIO_16_9)
                     .setLive(true)
@@ -177,7 +177,7 @@ class TvHome(
                     .setEndTimeUtcMillis(Long.MAX_VALUE)
                     .setTitle(title)
                     .setEpisodeTitle(if (row.showName != null) row.name else null)
-                    .setShortDescription(title)
+                    .setDescription(title)
                     .setDurationMillis(row.durationMs.toInt().coerceAtLeast(0))
                     .setLastPlaybackPositionMillis(row.positionMs.toInt().coerceAtLeast(0))
                     .setPosterArtUri(row.logo?.toUri())
@@ -195,7 +195,7 @@ class TvHome(
                     .setChannelId(channel)
                     .setType(Columns.TYPE_CHANNEL)
                     .setTitle(row.name)
-                    .setShortDescription(row.name)
+                    .setDescription(row.name)
                     .setPosterArtUri(row.logo?.toUri())
                     .setPosterArtAspectRatio(Columns.ASPECT_RATIO_16_9)
                     .setLive(true)
