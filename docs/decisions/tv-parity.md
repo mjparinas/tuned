@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, MAC portals, whole-guide programme search, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, episode player controls, MAC portals, whole-guide programme search, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -13,6 +13,23 @@ Android already signs in to a MAC portal ([onboarding](onboarding.md)). Both TV 
 - **Shows**: stand-ins (`stalker-show:…`) open seasons from the portal when the person opens the show (Tizen via `loadEpisodes`; Vega loads the library after Live TV).
 
 **Gaps vs Android (honest):** media servers stay out of scope on TV until separately decided. Portal catch-up / live pause-and-rewind is not on either TV. Vega's Live-first loader keeps its own Stalker download path that calls the same shared portal client.
+
+## Actor filmography and episode artwork (Melvin, 2026-12-02)
+
+Android TV: cast on title pages → person route; filmography oldest first with playlist marking; show episode rows use TMDB 16:9 stills (`tmdb_seasons`, season on screen only). See [people](people.md) and [player](player.md) / [tv](tv.md) for the show page.
+
+| Behaviour                                 | Android TV                     | Samsung (Tizen)                                                   | Vega                                                              |
+| ----------------------------------------- | ------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cast OK → person page                     | Yes                            | Yes                                                               | Yes                                                               |
+| Credits oldest first; talk/news left out  | Yes (`Filmography`)            | Yes (`@tuned/shared/tmdb` `orderCredits`)                         | Same shared helpers                                               |
+| Playlist titles marked and openable       | Yes (Room FTS + match)         | Yes (in-memory search + `creditMatches`)                          | Yes                                                               |
+| "In your playlist" chip                   | Yes                            | Yes                                                               | Yes                                                               |
+| Person cache 30 days                      | Yes (`person\|id` in metadata) | Yes (`tmdb.person.*` store)                                       | Yes                                                               |
+| Episode 16:9 still, season on screen only | Yes                            | Yes                                                               | Yes                                                               |
+| Provider image under TMDB still           | Yes (`episode.logo`)           | Yes (`Item.logo`)                                                 | Yes when Xtream sends `movie_image` / cover; otherwise plain tile |
+| Hidden countries / groups on filmography  | Yes                            | Visible-playlist filter (adult / 24/7); no per-country hide on TV | Same as Tizen                                                     |
+
+**Hard gaps:** neither TV app has Android's full hidden-country filters on the person page (TV Settings hide adult and 24/7 only). Vega M3U deferred episodes rarely carry a provider still, so the plain tile is common until TMDB answers. Trailers stay as before (Vega WebView; Tizen none) and do not block filmography or artwork.
 
 ## Whole-guide programme-title search (2026-12-02)
 
@@ -78,6 +95,7 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 ## Related
 
+- [people](people.md) › filmography pages
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [onboarding](onboarding.md) › Playlist file
 - [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC

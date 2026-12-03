@@ -87,6 +87,8 @@ export interface Episode {
     rawName?: string;
     url: string;
     plot?: string;
+    /** Provider episode still, used under TMDB's 16:9 screenshot when TMDB has none. */
+    logo?: string | null;
 }
 
 export interface Library {
