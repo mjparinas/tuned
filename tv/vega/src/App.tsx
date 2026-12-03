@@ -161,7 +161,7 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
         case "profiles":
             return <ProfilesScreen model={model} state={state} />;
         case "live":
-            return <LiveScreen model={model} state={state} />;
+            return <LiveScreen model={model} state={state} focusProgramme={state.guideFocus ?? undefined} />;
         case "events":
             return <EventsScreen model={model} state={state} />;
         case "movies":
