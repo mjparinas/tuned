@@ -152,7 +152,7 @@ export const tr: Strings = {
     gettingDetails: "Ayrıntılar alınıyor…",
     detailsFailed: "TMDB'ye ulaşılamadı. Oynatma listesinin kendi ayrıntıları gösteriliyor.",
     trailer: "Fragman",
-    trailerBack: "Geri fragmanı kapatır",
+    trailerBack: "Geri fragmanı kapatır; Aşağı videoya girer",
     trailerFailed: "Fragman oynatılamadı. Stick'in internetini kontrol edip yeniden deneyin.",
     cast: "Oyuncular",
     personMovie: "Film",
