@@ -36,6 +36,7 @@ import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
+import { h as healthCopy } from "./channel-health-copy.ts";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
@@ -220,6 +221,10 @@ export function Settings(props: { height: number }) {
                     <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
                 </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
+                <button type="button" class="row" data-focus onClick={() => open({ name: "health" })}>
+                    <span class="grow">{healthCopy.healthTitle}</span>
+                    <span class="muted">{healthCopy.healthSummary}</span>
+                </button>
                 <button type="button" class="row" data-focus onClick={() => open({ name: "log" })}>
                     {t.log}
                 </button>

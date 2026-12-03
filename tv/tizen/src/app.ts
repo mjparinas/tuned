@@ -51,6 +51,7 @@ import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
+import { deadIds, filterHealth } from "./channel-health-filter.ts";
 import {
     clearEverything,
     clearGuide,
@@ -214,6 +215,9 @@ export async function start(): Promise<void> {
             account.set(await tunedAccount.state());
             quiet = false;
             await loadFavourites();
+            const { refreshDeadIds, loadScanSummary } = await import("./channel-health.ts");
+            await refreshDeadIds();
+            await loadScanSummary();
         },
         undefined,
     );
@@ -254,6 +258,9 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
+    if ("hideDeadChannels" in next) {
+        void import("./channel-health.ts").then((m) => m.refreshDeadIds());
+    }
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
     const reveal = (before.hideAdult && !now.hideAdult) || (before.hide247 && !now.hide247);
     const kind = current()?.login.kind;
@@ -326,6 +333,14 @@ export async function signOutEverything(): Promise<void> {
     );
     await safely("SignOut", () => tunedAccount.signOut(), SIGNED_OUT);
     await safely("SignOut", () => forgetBackupSync(kv), undefined);
+    await safely(
+        "SignOut",
+        async () => {
+            const { forgetScanOnSignOut } = await import("./channel-health.ts");
+            await forgetScanOnSignOut();
+        },
+        undefined,
+    );
     settingsChanged.clear();
     backup.set({ busy: false, result: null });
     await safely("SignOut", clearEverything, undefined);
@@ -622,8 +637,9 @@ export function groupsOf(items: Item[], recentCount = 0): Group[] {
 }
 
 export function visibleItems(items: Item[]): Item[] {
-    const { hideAdult, hide247 } = settings.get();
-    return applyHiding(items, { hideAdult, hide247 }, !!currentProfile()?.kids);
+    const { hideAdult, hide247, hidePlaceholders } = settings.get();
+    const base = applyHiding(items, { hideAdult, hide247 }, !!currentProfile()?.kids);
+    return filterHealth(base, deadIds.get(), hidePlaceholders !== false);
 }
 
 export function inGroup(items: Item[], group: string, recentIds: readonly string[] = []): Item[] {

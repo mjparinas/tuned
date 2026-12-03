@@ -601,6 +601,10 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     </View>
                     <Line text={t.signOutHint} />
                 </Section>
+                <Section title={t.troubleshooting}>
+                    <Choice label={t.healthTitle} value={t.healthSummary} onPress={() => model.go("health")} />
+                    <Choice label={t.log} value="" onPress={() => model.go("log")} />
+                </Section>
                 <Line text={t.about(VERSION)} />
                 {model.tmdb.enabled ? <Line text={t.tmdbNotice} /> : null}
                 <Line text={t.noContent} />
