@@ -18,7 +18,7 @@ import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { accountHistoryEntry, accountProfile, current, redactor, settings } from "../app.ts";
+import { accountHistoryEntry, accountProfile, current, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
@@ -256,6 +256,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     learnedIntro = await loadLearned(showKey);
     if (mine !== ticket) return;
     playback.set({ item, list, state: "opening", buffering: false, paused: false, dial: "", previous, speed: 1 });
+    rememberLastChannel(item);
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
     try {
