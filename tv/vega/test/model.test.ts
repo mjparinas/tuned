@@ -217,6 +217,45 @@ describe("Movies and Shows on Vega", () => {
         expect(model.state.positions[episode.id]).toBeUndefined();
     });
 
+    it("queues the next episode and skips the intro with Settings' length", async () => {
+        const open: string[] = [];
+        let at = 10;
+        const length = 600;
+        const player = {
+            open: async (url: string) => void open.push(url),
+            close: async () => {},
+            position: () => ({ at, length }),
+            seekTo: (seconds: number) => {
+                at = seconds;
+            },
+            setPlaybackRate: () => true,
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            { id: "e42", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/42.mp4" },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        expect(model.nextEpisodeVisible(540, 600)).toBe(true);
+        expect(model.skipIntroVisible(5, 600, false)).toBe(true);
+        model.skipIntro();
+        expect(at).toBe(85);
+        await model.playNextEpisode();
+        expect(model.state.vod?.id).toBe(queue[1].id);
+        expect(open.at(-1)).toBe(queue[1].url);
+        expect(model.stream.open).toBe(1);
+        await model.setPrefs({ skipIntroMs: 0, autoPlayNext: false });
+        expect(model.state.prefs.skipIntroMs).toBe(0);
+        expect(model.skipIntroVisible(5, 600, false)).toBe(false);
+        model.bumpSpeed();
+        expect(model.state.vodSpeed).toBe(1.25);
+    });
+
     it("says when a show's episodes couldn't be read, with Try again", async () => {
         const broken = xtream();
         const model = new AppModel({ ...services(broken), player: { open: async () => {}, close: async () => {} } });
