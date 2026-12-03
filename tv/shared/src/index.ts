@@ -12,5 +12,6 @@ export * from "./handoff.ts";
 export * from "./account.ts";
 export * from "./player.ts";
 export * from "./live-window.ts";
+export * from "./last-channel.ts";
 export * from "./guide.ts";
 export * from "./i18n.ts";

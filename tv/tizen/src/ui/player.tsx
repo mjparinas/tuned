@@ -1,7 +1,8 @@
 // The player: only the picture until a key is pressed (player.md › get out of the way). OK or Info shows the banner
 // (channel, what's on now and next, the time) and the top row's buttons; they hide again after a few seconds. Live:
-// up and down or channel up and down change channel, number keys type one, the flip-back key returns to the last.
-// Movies: left and right skip 10 seconds, play/pause pauses. Back hides the controls, then stops and closes the stream.
+// up and down or channel up and down change channel, number keys type one, the flip-back key returns to the last,
+// Guide opens the mini guide overlay. Movies: left and right skip 10 seconds, play/pause pauses. Back hides the
+// controls or the mini guide, then stops and closes the stream.
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Programme } from "@tuned/shared";
 import { SubtitleFailed, type Result, type Search } from "@tuned/shared/opensubtitles";
@@ -44,6 +45,7 @@ import {
     subtitleSearchOn,
 } from "../subtitles.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
+import { MiniGuide } from "./mini-guide.tsx";
 import { useKeys } from "./nav.ts";
 import { Bar, Button, Screen, Spinner } from "./parts.tsx";
 
@@ -54,6 +56,7 @@ export function Player() {
     const session = useStore(tune);
     const numbers = useStore(settings).channelNumbers;
     const [shown, setShown] = useState(true);
+    const [guideOpen, setGuideOpen] = useState(false);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
     const [, tick] = useState(0);
@@ -67,8 +70,16 @@ export function Player() {
         clearTimeout(hideTimer.current);
         hideTimer.current = setTimeout(() => setShown(false), HIDE_AFTER);
     };
+    const closeGuide = () => setGuideOpen(false);
+    const toggleGuide = () => {
+        if (p.item?.kind !== "live" || p.list.length < 2) return;
+        setGuideOpen((open) => !open);
+        setShown(false);
+        clearTimeout(hideTimer.current);
+    };
     useEffect(() => {
         show();
+        setGuideOpen(false);
         return () => clearTimeout(hideTimer.current);
     }, [p.item?.id]);
     useEffect(() => {
@@ -88,6 +99,7 @@ export function Player() {
         if (p.state === "failed") {
             clearTimeout(hideTimer.current);
             setShown(true);
+            setGuideOpen(false);
             requestAnimationFrame(() => focus(root.current?.querySelector<HTMLElement>("[data-start]")));
         }
     }, [p.state]);
@@ -116,6 +128,14 @@ export function Player() {
 
     useKeys((press) => {
         const live = p.item?.kind === "live";
+        if (guideOpen) {
+            if (press.action === "back" || press.action === "guide") {
+                closeGuide();
+                return true;
+            }
+            // Arrows move the mini guide's list; everything else stays with it.
+            return false;
+        }
         if (press.digit !== null) {
             if (live) void kindItems("live").then((all) => dial(press.digit as number, visibleItems(all)));
             show();
@@ -138,6 +158,13 @@ export function Player() {
                 return true;
             case "previousChannel":
                 flipBack();
+                return true;
+            case "guide":
+                if (live && p.list.length > 1) {
+                    toggleGuide();
+                    return true;
+                }
+                show();
                 return true;
             case "info":
                 if (shown) setShown(false);
@@ -192,7 +219,7 @@ export function Player() {
     const busy = p.state === "opening" || p.buffering;
     const length = position().length;
     return (
-        <div ref={root} class={shown ? "player shown" : "player"} data-layer>
+        <div ref={root} class={shown || guideOpen ? "player shown" : "player"} data-layer>
             {rec ? (
                 <div class="rec-mark" role="status" aria-live="polite">
                     REC · {rec.title}
@@ -228,9 +255,16 @@ export function Player() {
                     </div>
                 </div>
             ) : null}
-            {shown && p.state !== "failed" && (item || rec) ? (
+            {guideOpen && item?.kind === "live" ? <MiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
+            {shown && !guideOpen && p.state !== "failed" && (item || rec) ? (
                 <>
-                    <TopRow item={item} onBusy={show} live={item?.kind === "live" || !!rec} speed={p.speed} />
+                    <TopRow
+                        item={item}
+                        onBusy={show}
+                        live={item?.kind === "live" || !!rec}
+                        speed={p.speed}
+                        onChannels={item?.kind === "live" && p.list.length > 1 ? toggleGuide : undefined}
+                    />
                     <div class="banner">
                         <div class="banner-head">
                             <h2>
@@ -304,10 +338,10 @@ export function Player() {
 }
 
 /**
- * Player tools: OpenSubtitles search first (when the key is built in), then Record on live, then Audio, Captions and
- * VOD speed. Subtitle timing lands between search and Audio in the Captions thread.
+ * Player tools: OpenSubtitles search first (when the key is built in), then Channels / Record on live, then Audio,
+ * Captions and VOD speed. Subtitle timing lands between search and Audio in the Captions thread.
  */
-function TopRow(props: { item: Item | null; onBusy: () => void; live: boolean; speed: number }) {
+function TopRow(props: { item: Item | null; onBusy: () => void; live: boolean; speed: number; onChannels?: () => void }) {
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
@@ -317,11 +351,12 @@ function TopRow(props: { item: Item | null; onBusy: () => void; live: boolean; s
     const recording = isRecordingInstant();
     const showSearch = !!props.item && subtitleSearchOn() && onDemand(props.item);
     const showSpeed = !props.live && !recording;
-    if (audio.length < 2 && !text.length && !showSearch && !props.live && !recording && !showSpeed) return null;
+    if (!props.onChannels && audio.length < 2 && !text.length && !showSearch && !props.live && !recording && !showSpeed) return null;
     return (
         <>
             <div class="top-row" data-row>
                 {showSearch ? <Button start label={t.subtitleSearch} onClick={() => setSearchOpen(true)} /> : null}
+                {props.onChannels ? <Button label={t.channels} onClick={props.onChannels} /> : null}
                 {props.live || recording ? (
                     <Button label={recording ? t.stopRecording : t.record} onClick={() => void toggleInstantRecord()} />
                 ) : null}
