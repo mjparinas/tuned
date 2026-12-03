@@ -194,7 +194,7 @@ export const it: Strings = {
     gettingDetails: "Recupero dei dettagli…",
     detailsFailed: "Impossibile raggiungere TMDB. Vengono mostrati i dettagli della playlist.",
     trailer: "Trailer",
-    trailerBack: "Indietro chiude il trailer",
+    trailerBack: "Indietro chiude il trailer; Giù entra nel video",
     trailerFailed: "Impossibile riprodurre il trailer. Controlla la connessione della TV e riprova.",
     cast: "Cast",
     personMovie: "Film",

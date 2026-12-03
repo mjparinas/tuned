@@ -194,7 +194,7 @@ export const de: Strings = {
     gettingDetails: "Details werden geladen…",
     detailsFailed: "TMDB ist nicht erreichbar. Es werden die Angaben der Playlist gezeigt.",
     trailer: "Trailer",
-    trailerBack: "Zurück schließt den Trailer",
+    trailerBack: "Zurück schließt den Trailer; Unten wechselt zum Video",
     trailerFailed: "Der Trailer konnte nicht abgespielt werden. Prüfe die Internetverbindung des Sticks und versuche es erneut.",
     cast: "Besetzung",
     personMovie: "Film",

@@ -192,7 +192,7 @@ export const pt: Strings = {
     gettingDetails: "Buscando detalhes…",
     detailsFailed: "Não foi possível acessar o TMDB. Mostrando os detalhes da própria playlist.",
     trailer: "Trailer",
-    trailerBack: "Voltar fecha o trailer",
+    trailerBack: "Voltar fecha o trailer; Baixo entra no vídeo",
     trailerFailed: "Não foi possível reproduzir o trailer. Verifique a internet da TV e tente de novo.",
     cast: "Elenco",
     personMovie: "Filme",
