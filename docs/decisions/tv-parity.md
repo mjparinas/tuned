@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, Live TV list now/next, Trakt/Simkl history import, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, Live TV list now/next, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and recording; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Actor filmography and episode artwork (Melvin, 2026-12-02)
 
@@ -95,12 +95,23 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 **Hard player limit:** Amazon's W3C media player in **URL mode** (what Vega uses for Xtream `.ts` live links and flat MP4/MKV; [vega](vega.md)) does not populate `audioTracks` / `textTracks` on the JS side (Amazon Developer Community, 2026-07-21). Embedded MKV text pads are not linked in that pipeline either. So on today's sticks the pickers stay greyed for URL-mode streams. MSE + Shaka would expose tracks, but stays out until someone needs HLS-only providers (same leave-out as patched hls.js). Out-of-band OpenSubtitles is a separate thread.
 
+## Instant and scheduled recording
+
+| Behaviour                                   | Android TV          | Samsung                                                                            | Vega                                                                                                          |
+| ------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Instant record of the live stream (MPEG-TS) | Yes (Media3 tee)    | Partial (`@tuned/shared/recording`); takes the one connection (picture stops)      | Same as Samsung                                                                                               |
+| Scheduled recording while the app is open   | Yes                 | Yes                                                                                | Yes                                                                                                           |
+| Unattended / while hidden                   | Yes (OS scheduling) | Alarm relaunch into the foreground only; no capture while the web app stays hidden | Optional short headless chunks (~5 min) when a Task Manager module is wired; continuous unattended is Partial |
+| Premium gate                                | Yes                 | Yes                                                                                | Yes                                                                                                           |
+
+**Gap:** native AVPlay and W3C Media do not expose stream bytes for a tee, so instant capture on the ports takes the one connection and stops the picture. Samsung suspends hidden consumer TV web apps; the Alarm API can relaunch Tuned for a due window but cannot record while the app stays hidden. Vega 2.0 periodic tasks can append short background chunks when wired; they are not continuous unattended capture. [Samsung Alarm API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/alarm-api.html), [Vega 2.0 release notes](https://developer.amazon.com/docs/vega/2.0/vega-release-notes).
+
 ## Related
 
 - [people](people.md) › filmography pages
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [onboarding](onboarding.md) › Playlist file
-- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC
+- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [tizen](tizen.md), [vega](vega.md), [TV](tv.md), [Lists](lists.md)
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
