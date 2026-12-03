@@ -9,6 +9,7 @@ import { HttpError, readJson, readText, type Progress } from "./http.ts";
 import { DEFAULT_IMPORT_HIDING, episodeShowName, hiddenAtImport, isM3uEpisodeUrl, m3uShowKey, m3uShowUrl, type Hiding } from "./lazy.ts";
 import { headerGuide } from "./file-playlist.ts";
 import type { PlaylistLogin } from "./login.ts";
+import { isMediaShow, loadMediaEpisodes, loadMediaPlaylist, redactMedia, resolveMediaUrl } from "./mediaserver.ts";
 import type { AbortSignalLike, Fetch, ReadLocalPlaylist } from "./platform.ts";
 import { fnv64 } from "./stableid.ts";
 
@@ -83,9 +84,16 @@ export function redactor(login: PlaylistLogin): (t: string) => string {
         const x = new Xtream(login.server, login.username, login.password);
         return (t) => x.redact(t);
     }
+    if (login.kind === "media") return (t) => redactMedia(t, login);
     if (login.kind === "file") return (t) => t;
     // An M3U link's query often holds the login; keep only the host.
     return (t) => t.split(login.url).join("[playlist link]");
+}
+
+/** Resolves a media-server deferred link at play time; every other URL passes through. */
+export async function resolvePlayUrl(fetch: Fetch, login: PlaylistLogin | null | undefined, url: string): Promise<string> {
+    if (!login || login.kind !== "media") return url;
+    return resolveMediaUrl(fetch, login, url);
 }
 
 export interface LoadPlaylistOptions {
@@ -108,6 +116,17 @@ export async function loadPlaylist(
             ? { signal: signalOrOptions }
             : ((signalOrOptions as LoadPlaylistOptions | undefined) ?? {});
     if (login.kind === "xtream") return loadXtream(fetch, login, events, options.signal);
+    if (login.kind === "media") {
+        try {
+            return await loadMediaPlaylist(fetch, login, events, options.signal);
+        } catch (error) {
+            const reason = (error as { reason?: LoadError["reason"] })?.reason;
+            if (reason === "login" || reason === "empty") throw new LoadError(reason, (error as Error).message);
+            if (error instanceof HttpError && (error.status === 401 || error.status === 403)) throw new LoadError("login", error.message);
+            if (error instanceof HttpError && error.status) throw new LoadError("server", error.message);
+            throw new LoadError("unreachable", (error as Error)?.message ?? String(error));
+        }
+    }
     if (login.kind === "file") {
         if (!options.readLocal) throw new LoadError("unreachable", "The playlist file is missing from this TV");
         let text: string;
@@ -383,6 +402,7 @@ export const m3uStandInKey = m3uShowKey;
 
 /** A show's episodes from `get_series_info`, in season and episode order. */
 export async function loadEpisodes(fetch: Fetch, login: PlaylistLogin, show: Item): Promise<Item[]> {
+    if (login.kind === "media" && isMediaShow(show.url)) return loadMediaEpisodes(fetch, login, show);
     const seriesId = standInId(show.url);
     if (login.kind !== "xtream" || !seriesId) return [];
     const x = new Xtream(login.server, login.username, login.password);

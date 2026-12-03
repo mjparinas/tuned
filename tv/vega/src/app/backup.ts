@@ -142,8 +142,8 @@ export async function fillLineupFromAccount(deps: {
     site?: string;
     log?: Log;
 }): Promise<{ lineup: Lineup; guide: Record<string, GuideProgramme[]>; fromAccount: true } | null> {
-    // A local file has no share id on the account; catalogue fallback is for network playlists only.
-    if (deps.login.kind === "file") return null;
+    // A local file or media server has no share id on the account; catalogue fallback is for Xtream / M3U link only.
+    if (deps.login.kind === "file" || deps.login.kind === "media") return null;
     const shareLogin =
         deps.login.kind === "xtream"
             ? { kind: "xtream" as const, server: deps.login.server, username: deps.login.username, password: deps.login.password }
