@@ -51,7 +51,7 @@ import {
     type TuneCandidate,
 } from "@tuned/shared/events";
 import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
-import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
+import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, nowNext, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
 import { RecordingController } from "../recording";
@@ -522,6 +522,8 @@ export class AppModel {
     private reminderTimer: ReturnType<typeof setTimeout> | null = null;
     /** Channels whose guide is being read, so a row scrolled past twice is asked for once. */
     private gridAsked = new Set<string>();
+    /** Channels whose short EPG was asked for the Live TV list, same spirit as [gridAsked]. */
+    private listAsked = new Set<string>();
     private linkGuideRead = false;
     /** Every playlist with its login; only the open one's channels and movies are kept. */
     private saved_playlists: SavedPlaylist[] = [];
@@ -826,6 +828,7 @@ export class AppModel {
         this.showPlaylists(id);
         await this.loadKept();
         this.gridAsked.clear();
+        this.listAsked.clear();
         this.linkGuideRead = false;
         this.endTune();
         this.set({
@@ -1829,14 +1832,89 @@ export class AppModel {
         this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : "live", vod: null });
     }
 
-    /** Now and next for Xtream channels: one small request, kept for the session. */
+    /** Now and next for a channel that just started playing: the same short EPG the list uses. */
     private async loadGuide(channel: Channel): Promise<void> {
+        await this.loadListRows([channel]);
+    }
+
+    /**
+     * Now and next for the Live TV list rows on screen (+ a small buffer). An Xtream server's comes from
+     * `get_short_epg` (not a stream), two at once; a link's from the XMLTV already kept for the grid. A row still
+     * loading stays out of [state.guide] so the list can show "…"; a failure is asked again when it comes back on
+     * screen. Never blocks opening Live TV and never opens a stream.
+     */
+    async loadListRows(channels: readonly Channel[]): Promise<void> {
+        this.seedListGuideFromGrid(channels);
         const login = this.state.login;
-        if (!login || login.kind !== "xtream" || channel.streamId === undefined || this.state.guide[channel.id]) return;
-        const answer = await this.services.http.getJson(shortEpgUrl(login, channel.streamId));
-        const now = Date.now();
-        const programmes = parseShortEpg(answer.body).filter((p) => p.end > now);
-        this.set({ guide: { ...this.state.guide, [channel.id]: programmes } });
+        if (!login) return;
+        if (login.kind !== "xtream") {
+            await this.loadLinkGuide();
+            this.seedListGuideFromGrid(channels);
+            // No XMLTV (or none named): leave the list blank rather than "…" forever.
+            if (!(login.guideUrl ?? this.state.lineup?.guideUrl)) this.markListGuideEmpty(channels);
+            return;
+        }
+        this.markListGuideEmpty(channels.filter((c) => c.streamId === undefined));
+        const wanted = channels.filter((c) => c.streamId !== undefined && !this.listAsked.has(c.id) && !(c.id in this.state.guide));
+        for (const c of wanted) this.listAsked.add(c.id);
+        const generation = this.generation;
+        const next = async (): Promise<void> => {
+            const channel = wanted.shift();
+            if (!channel || generation !== this.generation) return;
+            let programmes: Programme[] | null = null;
+            try {
+                const answer = await this.services.http.getJson(shortEpgUrl(login, channel.streamId!));
+                if (answer.status >= 200 && answer.status < 300) {
+                    const at = Date.now();
+                    programmes = parseShortEpg(answer.body).filter((p) => p.end > at);
+                }
+            } catch (error) {
+                log.warn("AppModel", "list guide", error);
+            }
+            if (generation !== this.generation) return;
+            if (programmes) this.set({ guide: { ...this.state.guide, [channel.id]: programmes } });
+            else this.listAsked.delete(channel.id);
+            await next();
+        };
+        await Promise.all([next(), next()]);
+    }
+
+    /** Prefer the grid's programmes when the list opens after the grid, or a link's XMLTV has landed. */
+    private seedListGuideFromGrid(channels: readonly Channel[]): void {
+        const patch: Record<string, Programme[]> = {};
+        const at = Date.now();
+        for (const c of channels) {
+            if (c.id in this.state.guide) continue;
+            const grid = this.state.grid[c.id];
+            if (!grid) continue;
+            patch[c.id] = grid.filter((p) => p.stop > at).map((p) => ({ title: p.title, start: p.start, end: p.stop }));
+            this.listAsked.add(c.id);
+        }
+        if (Object.keys(patch).length) this.set({ guide: { ...this.state.guide, ...patch } });
+    }
+
+    private markListGuideEmpty(channels: readonly Channel[]): void {
+        const patch: Record<string, Programme[]> = {};
+        for (const c of channels) {
+            if (c.id in this.state.guide) continue;
+            patch[c.id] = [];
+            this.listAsked.add(c.id);
+        }
+        if (Object.keys(patch).length) this.set({ guide: { ...this.state.guide, ...patch } });
+    }
+
+    /**
+     * What's on now and next for a channel from [state.guide], updating as time passes without another request.
+     * Null titles when the channel has no guide yet (the list may show "…") or nothing current.
+     */
+    listNowNext(channelId: string, now = Date.now()): { now: string | null; next: string | null; known: boolean } {
+        const list = this.state.guide[channelId];
+        if (list === undefined) return { now: null, next: null, known: false };
+        const picked = nowNext(
+            list.map((p) => ({ title: p.title, start: p.start, stop: p.end })),
+            now,
+        );
+        return { now: picked.now?.title ?? null, next: picked.next?.title ?? null, known: true };
     }
 
     // ---- The grid guide, catch-up and reminders (docs/decisions/vega.md) ----
@@ -3255,6 +3333,7 @@ export class AppModel {
         this.backups?.cancel();
         this.clearReconnectTimer();
         this.gridAsked.clear();
+        this.listAsked.clear();
         this.linkGuideRead = false;
         if (this.reminderTimer) clearTimeout(this.reminderTimer);
         this.generation++;

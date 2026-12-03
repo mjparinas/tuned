@@ -65,6 +65,17 @@ export function at<T extends { start: number; stop: number }>(list: readonly T[]
     return null;
 }
 
+/**
+ * What's on now and next from a channel's programmes sorted by start, as Android's Live TV list and the
+ * Samsung app's channel pane do. A programme that has not started yet is next with nothing on now; an empty
+ * list, or one wholly in the past, is neither.
+ */
+export function nowNext<T extends { start: number; stop: number }>(list: readonly T[], now: number): { now: T | null; next: T | null } {
+    const i = list.findIndex((p) => p.stop > now);
+    if (i < 0) return { now: null, next: null };
+    return list[i].start <= now ? { now: list[i], next: list[i + 1] ?? null } : { now: null, next: list[i] };
+}
+
 // ---- Catch-up ----
 
 /** How a channel's recordings are reached: Xtream's timeshift (`xc`), or a playlist's `catchup` attributes. */
