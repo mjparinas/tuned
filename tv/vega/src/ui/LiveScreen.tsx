@@ -74,6 +74,7 @@ function ChannelRow({
     favourite,
     start,
     showFocused,
+    showNumber,
 }: {
     channel: Channel;
     now: string | null;
@@ -84,10 +85,13 @@ function ChannelRow({
     favourite: boolean;
     start?: boolean;
     showFocused?: boolean;
+    showNumber: boolean;
 }) {
     const dp = useDp();
     const guideBits = [now ? `${t.now} ${now}` : pending ? "…" : null, next ? `${t.next} ${next}` : null].filter(Boolean).join(", ");
-    const label = [channel.number, channel.name, favourite ? t.favourites : null, guideBits || null].filter(Boolean).join(", ");
+    const label = [showNumber ? String(channel.number) : null, channel.name, favourite ? t.favourites : null, guideBits || null]
+        .filter(Boolean)
+        .join(", ");
     return (
         <Focusable
             start={start}
@@ -108,9 +112,11 @@ function ChannelRow({
         >
             {() => (
                 <>
-                    <Text style={{ width: dp(44), color: colours.muted, fontSize: dp(14), fontVariant: ["tabular-nums"] }}>
-                        {channel.number}
-                    </Text>
+                    {showNumber ? (
+                        <Text style={{ width: dp(44), color: colours.muted, fontSize: dp(14), fontVariant: ["tabular-nums"] }}>
+                            {channel.number}
+                        </Text>
+                    ) : null}
                     <View
                         style={{
                             width: dp(56),
@@ -338,6 +344,7 @@ export function LiveScreen({
                                         start={item.id === startId}
                                         showFocused={item.id === focusChannel}
                                         favourite={state.favourites.has(item.id)}
+                                        showNumber={state.prefs.channelNumbers}
                                         onPress={() => void model.play(item)}
                                         onLongPress={() =>
                                             model.canUseLists()

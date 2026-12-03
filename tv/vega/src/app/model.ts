@@ -31,6 +31,7 @@ import {
     type ListProblem,
     type UserList,
 } from "@tuned/shared/lists";
+import { dialNumber, findByNumber } from "@tuned/shared/channel-dial";
 import { SeenEpisodes, seenKey, showKey, type SeenEpisode } from "@tuned/shared/seen";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import {
@@ -177,6 +178,8 @@ export interface Prefs extends Hiding {
     autoReconnect: boolean;
     /** Settings › When a channel fails: try another copy of the channel (on by default, as on Android). */
     backupCopies: boolean;
+    /** Settings › Channel numbers: show playlist numbers on Live TV rows; on by default, as on Android. */
+    channelNumbers: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     startOnLastChannel: boolean;
     /** Preferred language for OpenSubtitles search (blank = English). Caption styling is another thread. */
@@ -206,6 +209,7 @@ export const DEFAULT_PREFS: Prefs = {
     tuneWaitS: 8,
     autoReconnect: true,
     backupCopies: true,
+    channelNumbers: true,
     startOnLastChannel: false,
     captionLanguage: "",
     autoSubtitles: true,
@@ -867,6 +871,7 @@ export class AppModel {
         await this.stream.stop();
         if (switching) {
             this.generation++;
+            this.trail.clear();
             await this.saved.clearDownloads().catch((e) => log.warn("AppModel", "clear downloads", e));
             this.keepFor(id);
             this.libraryRead = false;
@@ -1128,6 +1133,7 @@ export class AppModel {
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
                     autoReconnect: saved.autoReconnect !== false,
                     backupCopies: saved.backupCopies !== false,
+                    channelNumbers: typeof saved.channelNumbers === "boolean" ? saved.channelNumbers : DEFAULT_PREFS.channelNumbers,
                     startOnLastChannel:
                         typeof saved.startOnLastChannel === "boolean" ? saved.startOnLastChannel : DEFAULT_PREFS.startOnLastChannel,
                     captionLanguage: typeof saved.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_PREFS.captionLanguage,
@@ -1156,6 +1162,7 @@ export class AppModel {
         if ("sortMovies" in patch) this.settingsChanged.add("movie_sort");
         if ("sortShows" in patch) this.settingsChanged.add("show_sort");
         if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
+        if ("channelNumbers" in patch) this.settingsChanged.add("channel_numbers");
         if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
@@ -1949,12 +1956,34 @@ export class AppModel {
         launchSafely("play.guide", () => this.loadGuide(channel));
     }
 
+    /** The remote's last-channel / flip-back: the distinct live channel before this one. */
+    canFlipBack(): boolean {
+        return !!this.trail.previousId;
+    }
+
     /** Flip back to the channel watched immediately before this one (session trail; one connection). */
-    async flipBack(): Promise<void> {
+    async flipBack(): Promise<boolean> {
         const id = this.trail.previousId;
-        if (!id || this.state.vod) return;
-        const channel = this.shownChannels().find((c) => c.id === id) ?? this.state.lineup?.channels.find((c) => c.id === id);
-        if (channel) await this.play(channel);
+        if (!id || this.state.vod) return false;
+        // Kids and hidden filters: only a channel still shown can come back, as the list the person can reach.
+        const channel = this.shownChannels().find((c) => c.id === id);
+        if (!channel) return false;
+        await this.play(channel);
+        return true;
+    }
+
+    /**
+     * A settled channel-number dial: jump to that playlist number among the filtered live list (kids, adult, 24/7).
+     * Returns whether it jumped, found nothing, or stayed (same channel / empty / zero).
+     */
+    async jumpToNumber(typed: string): Promise<"jumped" | "missing" | "same" | "none"> {
+        const number = dialNumber(typed);
+        if (number == null) return "none";
+        const channel = findByNumber(this.shownChannels(), number);
+        if (!channel) return "missing";
+        if (channel.id === this.state.channelId && !this.state.vod) return "same";
+        await this.play(channel);
+        return "jumped";
     }
 
     /** Up and down in the player: the next or previous channel in the list being shown, wrapping round. */
@@ -3547,6 +3576,7 @@ export class AppModel {
         this.stopPeriodicRefresh();
         cancelOsRefreshSchedule();
         await this.stream.stop();
+        this.trail.clear();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
         await this.opensubtitles.forgetAccount().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
         if (this.state.account) await this.account.signOut();
