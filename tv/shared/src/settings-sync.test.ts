@@ -20,6 +20,8 @@ test("reads TV settings from Android's wire form", () => {
             live_grid: { b: true },
             channel_numbers: { b: false },
             tune_timeout_ms: { i: 12_000 },
+            pinned_groups: { s: "g:0:UK Sports\ng:1:Action" },
+            hidden_groups: { set: ["g:0:Adult", "g:2:24/7"] },
             start_on_last_channel: { b: true },
             auto_reconnect: { b: false },
             backup_copies: { b: false },
@@ -37,6 +39,8 @@ test("reads TV settings from Android's wire form", () => {
             liveGrid: true,
             channelNumbers: false,
             tuneWaitS: 12,
+            pinnedGroups: "g:0:UK Sports\ng:1:Action",
+            hiddenGroups: ["g:0:Adult", "g:2:24/7"],
             startOnLastChannel: true,
             autoReconnect: false,
             backupCopies: false,
@@ -55,22 +59,35 @@ test("ignores missing and unreadable keys so the device's own stay", () => {
 });
 
 test("encodes TV settings back with stable Android key names", () => {
-    assert.deepEqual(encodeTvSettings({ ...DEFAULT_TV_SETTINGS, hide247: true, sortMovies: "year", tuneWaitS: 5, accent: "BLUE" }), {
-        hide_247: { b: true },
-        movie_sort: { s: "YEAR" },
-        show_sort: { s: "PROVIDER" },
-        live_grid: { b: false },
-        channel_numbers: { b: true },
-        tune_timeout_ms: { i: 5000 },
-        start_on_last_channel: { b: false },
-        auto_reconnect: { b: true },
-        backup_copies: { b: true },
-        auto_play_next: { b: true },
-        skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
-        auto_subtitles: { b: true },
-        accent: { s: "BLUE" },
-        pure_black: { b: false },
-    });
+    assert.deepEqual(
+        encodeTvSettings({
+            ...DEFAULT_TV_SETTINGS,
+            hide247: true,
+            sortMovies: "year",
+            tuneWaitS: 5,
+            pinnedGroups: "g:0:News",
+            hiddenGroups: ["g:0:XXX"],
+            accent: "BLUE",
+        }),
+        {
+            hide_247: { b: true },
+            movie_sort: { s: "YEAR" },
+            show_sort: { s: "PROVIDER" },
+            live_grid: { b: false },
+            channel_numbers: { b: true },
+            tune_timeout_ms: { i: 5000 },
+            pinned_groups: { s: "g:0:News" },
+            hidden_groups: { set: ["g:0:XXX"] },
+            start_on_last_channel: { b: false },
+            auto_reconnect: { b: true },
+            backup_copies: { b: true },
+            auto_play_next: { b: true },
+            skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
+            auto_subtitles: { b: true },
+            accent: { s: "BLUE" },
+            pure_black: { b: false },
+        },
+    );
     for (const key of TV_SETTING_KEYS) assert.ok(key in encodeTvSettings(DEFAULT_TV_SETTINGS));
 });
 

@@ -573,6 +573,24 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         on={state.prefs.hide247}
                         onChange={(hide247) => void model.setPrefs({ hide247 })}
                     />
+                    <Line
+                        text={
+                            state.prefs.hiddenGroups.filter((k) => k.startsWith("g:")).length
+                                ? t.settingsHiddenGroups
+                                : t.settingsHiddenGroupsNone
+                        }
+                    />
+                    <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.hiddenGroupsHelp}</Text>
+                    {state.prefs.hiddenGroups
+                        .filter((k) => k.startsWith("g:"))
+                        .map((key) => (
+                            <Choice
+                                key={key}
+                                label={key.replace(/^g:\d+:/, "")}
+                                value={t.groupHiddenUndo}
+                                onPress={() => void model.setPrefs({ hiddenGroups: state.prefs.hiddenGroups.filter((k) => k !== key) })}
+                            />
+                        ))}
                 </Section>
                 <Section title={t.captionsTitle}>
                     <CaptionsSection model={model} state={state} />

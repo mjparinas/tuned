@@ -40,6 +40,8 @@ test("browse settings fall back to the defaults", () => {
         autoSubtitles: true,
         skipIntroMs: 85_000,
         autoPlayNext: true,
+        pinnedGroups: "",
+        hiddenGroups: [],
         hideDeadChannels: true,
         hideFailedOnPlay: true,
         hidePlaceholders: true,

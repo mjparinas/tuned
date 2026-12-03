@@ -27,6 +27,8 @@
     "./recent": "./src/recent.ts",
     "./tmdb": "./src/tmdb.ts",
     "./filters": "./src/filters.ts",
+    "./live-filters": "./src/live-filters.ts",
+    "./pinned-groups": "./src/pinned-groups.ts",
     "./lazy": "./src/lazy.ts",
     "./playlist-switch": "./src/playlist-switch.ts",
     "./settings-sync": "./src/settings-sync.ts",

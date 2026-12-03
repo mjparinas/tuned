@@ -33,7 +33,19 @@ import {
 } from "@tuned/shared/lists";
 import { dialNumber, findByNumber } from "@tuned/shared/channel-dial";
 import { SeenEpisodes, seenKey, showKey, type SeenEpisode } from "@tuned/shared/seen";
-import { visible, type Hiding } from "@tuned/shared/filters";
+import { isAdult, visible, type Hiding } from "@tuned/shared/filters";
+import {
+    browseFiltersKey,
+    decodeSavedFilters,
+    encodeSavedFilters,
+    filterLiveQuick,
+    liveQuickEmpty,
+    programmeGenreOf,
+    type LiveFilterItem,
+    type LiveQuick,
+    type SavedBrowseFilters,
+} from "@tuned/shared/live-filters";
+import { hideGroup, isPinned, KIND, orderPinned, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import {
     ChannelHealth,
     EVENTS_AHEAD_MS,
@@ -252,6 +264,10 @@ export interface Prefs extends Hiding {
     skipIntroMs: number;
     /** Settings › Play next episode automatically. */
     autoPlayNext: boolean;
+    /** Pinned category chips (`g:<kind>:<group>` keys, one per line), synced with the account. */
+    pinnedGroups: string;
+    /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
+    hiddenGroups: string[];
     /** Settings › Appearance › Accent colour (Android `Accent` name). */
     accent: Accent;
     /** Settings › Appearance › Pure black, for OLED. */
@@ -289,6 +305,8 @@ export const DEFAULT_PREFS: Prefs = {
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
+    pinnedGroups: "",
+    hiddenGroups: [],
     accent: "VIOLET",
     pureBlack: false,
     tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
@@ -383,6 +401,8 @@ export interface State {
     /** Sharing SharedChannels / SharedCatalog with the Tuned account: progress, then how it ended. */
     share: Busy;
     category: string | null;
+    /** Live TV's quick filters for this profile (device-only; Adult is never kept). */
+    liveQuick: LiveQuick;
     channelId: string | null;
     guide: Record<string, Programme[]>;
     /** Movies and shows; null until read from the stick or downloaded. */
@@ -545,6 +565,7 @@ export class AppModel {
         backup: { busy: false },
         share: { busy: false },
         category: null,
+        liveQuick: {},
         channelId: null,
         guide: {},
         library: null,
@@ -819,6 +840,7 @@ export class AppModel {
             return this.firstDownload();
         }
         this.set({ login, lineup, account });
+        await this.loadBrowseFilters();
         const last = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
         const start = resolveStartChannel(last, this.shownChannels()) ?? lineup.channels[0] ?? null;
         this.set({ channelId: start?.id ?? null, route: this.home() });
@@ -1324,6 +1346,10 @@ export class AppModel {
                         : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
                     autoPlayNext: saved.autoPlayNext !== false,
+                    pinnedGroups: typeof saved.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_PREFS.pinnedGroups,
+                    hiddenGroups: Array.isArray(saved.hiddenGroups)
+                        ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
+                        : DEFAULT_PREFS.hiddenGroups,
                     accent: isAccent(saved.accent) ? saved.accent : DEFAULT_PREFS.accent,
                     pureBlack: saved.pureBlack === true,
                     ...(() => {
@@ -1429,6 +1455,8 @@ export class AppModel {
         if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
         if ("channelNumbers" in patch) this.settingsChanged.add("channel_numbers");
         if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
+        if ("pinnedGroups" in patch) this.settingsChanged.add("pinned_groups");
+        if ("hiddenGroups" in patch) this.settingsChanged.add("hidden_groups");
         if ("startOnLastChannel" in patch) this.settingsChanged.add("start_on_last_channel");
         if ("autoReconnect" in patch) this.settingsChanged.add("auto_reconnect");
         if ("backupCopies" in patch) this.settingsChanged.add("backup_copies");
@@ -1469,7 +1497,7 @@ export class AppModel {
         await this.setPrefs({ [key]: nextSort(this.state.prefs[key]) });
     }
 
-    /** A tab's categories without the hidden ones (adult, 24/7). */
+    /** A tab's categories without the hidden ones (adult, 24/7, and person-hidden groups); pinned first. */
     shownCategories(kind: "live" | "movies" | "shows"): Category[] {
         const list =
             kind === "live"
@@ -1483,11 +1511,14 @@ export class AppModel {
             (c) => c.name,
             () => "",
         );
-        if (!this.kids()) return shown;
+        const kindCode = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
+        const visibleGroups = withoutHiddenGroups(shown, kindCode, this.state.prefs.hiddenGroups, (c) => c.name);
+        const ordered = orderPinned(visibleGroups, this.state.prefs.pinnedGroups, kindCode, (c) => c.name);
+        if (!this.kids()) return ordered;
         // On a kids profile, only the categories something it may watch is in.
         const items = kind === "live" ? this.shownChannels() : this.shownTitles(kind);
         const used = new Set(items.map((x) => x.categoryId));
-        return shown.filter((c) => used.has(c.id));
+        return ordered.filter((c) => used.has(c.id));
     }
 
     /** Channels, movies or shows without the hidden ones, by their category's name or their own. */
@@ -2280,11 +2311,72 @@ export class AppModel {
 
     pickCategory(id: string | null): void {
         this.set({ category: id });
+        void this.persistBrowseFilters();
+    }
+
+    /** Live TV Filters sheet: apply at once; Adult is dropped when saving. */
+    setLiveQuick(live: LiveQuick): void {
+        this.set({ liveQuick: live });
+        void this.persistBrowseFilters();
+    }
+
+    clearLiveQuick(): void {
+        this.setLiveQuick({});
+    }
+
+    categoryPinned(categoryName: string, kind: "live" | "movies" | "shows" = "live"): boolean {
+        const code = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
+        return isPinned(this.state.prefs.pinnedGroups, code, categoryName);
+    }
+
+    async toggleCategoryPin(categoryName: string, kind: "live" | "movies" | "shows" = "live"): Promise<void> {
+        const code = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
+        await this.setPrefs({ pinnedGroups: togglePin(this.state.prefs.pinnedGroups, code, categoryName) });
+    }
+
+    async hideCategory(categoryName: string, kind: "live" | "movies" | "shows" = "live"): Promise<void> {
+        const code = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
+        const hiddenGroups = hideGroup(this.state.prefs.hiddenGroups, code, categoryName);
+        await this.setPrefs({ hiddenGroups });
+        if (kind === "live") this.set({ category: null });
+        else this.pickBrowseCategory(kind, null);
+    }
+
+    async unhideCategory(categoryName: string, kind: "live" | "movies" | "shows" = "live"): Promise<void> {
+        const code = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
+        await this.setPrefs({ hiddenGroups: unhideGroup(this.state.prefs.hiddenGroups, code, categoryName) });
+    }
+
+    private liveFilterInfo(channel: Channel): LiveFilterItem {
+        const categories = this.state.lineup?.categories ?? [];
+        const group = categories.find((c) => c.id === channel.categoryId)?.name ?? "";
+        const region = regionTag(channel.name, group);
+        const recentIds = new Set(this.state.recent.map((w) => w.id));
+        const now = Date.now();
+        const grid = this.state.grid[channel.id] ?? [];
+        const guide = this.state.guide[channel.id] ?? [];
+        const currentGrid = grid.find((p) => p.start <= now && p.stop > now);
+        const currentGuide = guide.find((p) => p.start <= now && p.end > now);
+        const title = currentGrid?.title ?? currentGuide?.title ?? "";
+        const onNowGenre = title ? programmeGenreOf([], title) : null;
+        return {
+            name: channel.name,
+            group,
+            region,
+            adult: isAdult(group, channel.name),
+            hasGuide: !!(channel.guideId || grid.length || guide.length),
+            hasCatchUp: !!channel.catchUp,
+            recentlyWatched: recentIds.has(channel.id),
+            onNowGenre,
+        };
     }
 
     visibleChannels(): Channel[] {
-        const { category } = this.state;
-        const all = this.shownChannels();
+        const { category, liveQuick } = this.state;
+        let all = this.shownChannels();
+        if (!liveQuickEmpty(liveQuick)) {
+            all = filterLiveQuick(all, liveQuick, (c) => this.liveFilterInfo(c));
+        }
         if (category === FAVOURITES) return favouritesInOrder(all, [...this.state.favourites]);
         if (category === RECENT) {
             const visible = new Set(all.map((c) => c.id));
@@ -2296,6 +2388,48 @@ export class AppModel {
             return list ? this.inList(list, all) : [];
         }
         return category ? all.filter((c) => c.categoryId === category) : all;
+    }
+
+    private async persistBrowseFilters(): Promise<void> {
+        const key = browseFiltersKey(this.state.profileId);
+        const chip =
+            this.state.category == null
+                ? "all"
+                : this.state.category === FAVOURITES
+                  ? "fav"
+                  : this.state.category === RECENT
+                    ? "recent"
+                    : this.state.category.startsWith(LIST)
+                      ? `l:${this.state.category.slice(LIST.length)}`
+                      : `g:${this.state.lineup?.categories.find((c) => c.id === this.state.category)?.name ?? this.state.category}`;
+        const saved: SavedBrowseFilters = {
+            chips: { live: chip },
+            live: this.state.liveQuick,
+        };
+        await this.shared.set(key, encodeSavedFilters(saved)).catch((e) => log.warn("AppModel", "browse filters", e));
+    }
+
+    async loadBrowseFilters(): Promise<void> {
+        try {
+            const raw = await this.shared.get(browseFiltersKey(this.state.profileId));
+            const saved = decodeSavedFilters(raw);
+            this.set({ liveQuick: saved.live });
+            const chip = saved.chips.live;
+            if (!chip || chip === "all") {
+                this.set({ category: null });
+                return;
+            }
+            if (chip === "fav") this.set({ category: FAVOURITES });
+            else if (chip === "recent") this.set({ category: RECENT });
+            else if (chip.startsWith("l:")) this.set({ category: LIST + chip.slice(2) });
+            else if (chip.startsWith("g:")) {
+                const name = chip.slice(2);
+                const id = this.state.lineup?.categories.find((c) => c.name === name)?.id ?? null;
+                this.set({ category: id });
+            }
+        } catch (error) {
+            log.warn("AppModel", "browse filters", error);
+        }
     }
 
     /** Plays a channel: the old stream closes before this one opens. */
@@ -3397,12 +3531,13 @@ export class AppModel {
     }
 
     private async switchProfile(id: string | null): Promise<void> {
-        this.set({ profileId: id, category: null, movieCategory: null, showCategory: null });
+        this.set({ profileId: id, category: null, movieCategory: null, showCategory: null, liveQuick: {} });
         this.memo.clear();
         this.keepFor(this.state.playlistId);
         await this.loadKept();
         await this.syncProgressFromAccount();
         await this.syncSeenFromAccount();
+        await this.loadBrowseFilters();
     }
 
     private accountHistory: AccountHistory = NO_HISTORY;

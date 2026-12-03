@@ -21,8 +21,9 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith(".js"))) {
     }
     const kb = Math.round(code.length / 1024);
     console.log(`${name}: ${kb} KB`);
-    // First-paint chunk (`index-*`) may include CI-injected API keys (a few KB). Settings, Find subtitles,
-    // Timing and the mini guide are separate chunks so 2020 TVs still start light; keep a little headroom.
+    // First-paint chunk (`index-*`) may include CI-injected API keys (a few KB) plus small sync helpers that stay
+    // on the critical path. Settings, Live Filters, the guide grid, channel health, SharedChannels upload, Find
+    // subtitles, Timing, recording and the mini guide are separate chunks so 2020 TVs still start light; keep headroom.
     const limit = name.startsWith("index-") ? 620 : 600;
     if (kb > limit) problems.push(`${name} is ${kb} KB; the budget is ${limit} KB`);
 }
