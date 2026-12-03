@@ -18,7 +18,7 @@ import { isLink as isStalkerLink, requestHeaders } from "@tuned/shared/stalker";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
-import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
+import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, type Intro } from "@tuned/shared/intro";
 import {
     PlaybackTrackMemory,
     TRACK_TYPE_AUDIO,
@@ -205,7 +205,6 @@ export const playerEvents = {
 };
 
 const positionKey = (item: Item) => `position.${current()?.id ?? ""}.${item.id}`;
-const introKey = (key: string) => `intro.${key}`;
 
 function showKeyOf(item: Item): string | null {
     if (item.kind !== "series") return null;
@@ -215,7 +214,7 @@ function showKeyOf(item: Item): string | null {
 async function loadLearned(key: string | null): Promise<Intro | null> {
     if (!key) return null;
     try {
-        return decodeIntro(await kv.get(introKey(key)));
+        return await getLearnedIntro(kv, key);
     } catch {
         return null;
     }
@@ -223,8 +222,7 @@ async function loadLearned(key: string | null): Promise<Intro | null> {
 
 function saveLearned(key: string | null, offer: Intro | null): void {
     if (!key) return;
-    if (offer) void kv.set(introKey(key), encodeIntro(offer)).catch(() => undefined);
-    else void kv.remove(introKey(key)).catch(() => undefined);
+    void setLearnedIntro(kv, key, offer).catch(() => undefined);
 }
 
 function nextEpisodeItem(): Item | null {

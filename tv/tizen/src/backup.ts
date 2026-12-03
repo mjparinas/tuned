@@ -58,6 +58,7 @@ export async function syncAccountBackup(deps: {
     crypto: CryptoLike;
     settings: SyncSettings;
     playlists: PlaylistLogin[];
+    intros?: () => Record<string, string> | Promise<Record<string, string>>;
     changedSince?: ReadonlySet<string>;
     log?: Log;
 }): Promise<BackupRunResult> {
@@ -67,6 +68,7 @@ export async function syncAccountBackup(deps: {
         crypto: deps.crypto,
         settings: () => settingsToTv(deps.settings),
         playlists: () => playlistRows(deps.playlists),
+        intros: deps.intros,
         changedSince: () => deps.changedSince ?? new Set(),
         log: deps.log,
     });
