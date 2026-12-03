@@ -47,7 +47,7 @@ import {
     type TuneCandidate,
 } from "@tuned/shared/events";
 import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
-import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable } from "@tuned/shared/guide";
+import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
@@ -184,8 +184,11 @@ const HISTORY_KEY = "history.account";
 /** A list's category in Live TV and Movies: this and the list's Android id. */
 export const LIST = "__list:";
 
-/** One search result: a channel, a movie or a show. */
-export type Found = { kind: "live"; channel: Channel } | { kind: "movie" | "show"; title: Title };
+/** One search result: a channel, a guide programme, a movie or a show. */
+export type Found =
+    | { kind: "live"; channel: Channel }
+    | { kind: "guide"; title: string; start: number; stop: number; channel: Channel }
+    | { kind: "movie" | "show"; title: Title };
 
 export interface Busy {
     busy: boolean;
@@ -243,6 +246,8 @@ export interface State {
     query: string;
     /** The grid guide per channel id, read as rows come on screen (Xtream) or from the link's guide. */
     grid: Record<string, GuideProgramme[]>;
+    /** Search's "In the guide": open Live TV's grid on this channel and programme start. */
+    guideFocus: { channelId: string; start: number } | null;
     /** A link's guide downloading, with its progress, and how it ended. */
     gridLoad: Busy;
     /** Programmes to be told about, this playlist's. */
@@ -352,6 +357,7 @@ export class AppModel {
         playlistId: FIRST,
         adding: false,
         grid: {},
+        guideFocus: null,
         gridLoad: { busy: false },
         reminders: [],
         due: null,
@@ -602,6 +608,7 @@ export class AppModel {
         this.endTune();
         this.set({
             grid: {},
+            guideFocus: null,
             gridLoad: { busy: false },
             events: [],
             eventsLoad: { busy: false },
@@ -1000,14 +1007,48 @@ export class AppModel {
         const q = this.state.query;
         if (!q.trim()) return [];
         // Hidden channels, movies and shows stay out of search too, as on Android.
-        const channels = searchItems(this.shownChannels(), q, (c) => (c.was ? `${c.name} ${c.was}` : c.name), 200);
-        const movies = searchItems(this.shownTitles("movies"), q, (t) => t.name, 200);
-        const shows = searchItems(this.shownTitles("shows"), q, (t) => t.name, 200);
+        const live = this.shownChannels();
+        const channels = searchItems(live, q, (c) => (c.was ? `${c.name} ${c.was}` : c.name), 25);
+        const movies = searchItems(this.shownTitles("movies"), q, (t) => t.name, 25);
+        const shows = searchItems(this.shownTitles("shows"), q, (t) => t.name, 25);
+        // Whole-guide titles from the guide already on the stick (Xtream: rows loaded so far; a link: its guide file).
+        const programmes = new Map<string, GuideProgramme[]>();
+        for (const [id, list] of Object.entries(this.state.grid)) programmes.set(id, list);
+        const guide = searchGuideProgrammes(
+            q,
+            live.map((c) => ({
+                channel: c,
+                guideId: c.id,
+                favourite: this.state.favourites.has(c.id),
+                order: c.number,
+            })),
+            programmes,
+            Date.now(),
+        );
         return [
             ...channels.map((channel) => ({ kind: "live" as const, channel })),
+            ...guide.map((hit) => ({ kind: "guide" as const, title: hit.title, start: hit.start, stop: hit.stop, channel: hit.channel })),
             ...movies.map((title) => ({ kind: "movie" as const, title })),
             ...shows.map((title) => ({ kind: "show" as const, title })),
         ];
+    }
+
+    /**
+     * A later guide search hit: open Live TV as the guide grid on All channels, focused on that programme. One on now
+     * plays through [play] instead.
+     */
+    async openGuideHit(hit: Extract<Found, { kind: "guide" }>): Promise<void> {
+        const now = Date.now();
+        if (hit.start <= now && hit.stop > now) return void this.play(hit.channel);
+        await this.setPrefs({ liveGrid: true });
+        this.pickCategory(null);
+        this.set({ guideFocus: { channelId: hit.channel.id, start: hit.start } });
+        this.go("live");
+        void this.loadGridRows([hit.channel]);
+    }
+
+    clearGuideFocus(): void {
+        if (this.state.guideFocus) this.set({ guideFocus: null });
     }
 
     /**
@@ -2485,6 +2526,7 @@ export class AppModel {
             query: "",
             adding: false,
             grid: {},
+            guideFocus: null,
             gridLoad: { busy: false },
             reminders: [],
             due: null,
