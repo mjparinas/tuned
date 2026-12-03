@@ -432,6 +432,7 @@ try {
         await page.keyboard.type(`${base}/get.m3u`);
         await key("ArrowDown");
         await page.keyboard.type(`${base}/guide.xml`);
+        await key("ArrowDown"); // optional name
         await key("ArrowDown");
         await key("Enter");
         await page.getByText("Who's watching?").waitFor({ timeout: 20_000 });
