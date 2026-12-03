@@ -76,4 +76,7 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 ## Related
 
-- [playlist](playlist.md) › Whole-guide search, Grid guide- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC; mini guide and start on the last channel
+- [playlist](playlist.md) › Whole-guide search, Grid guide
+- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC; mini guide and start on the last channel
+- [tizen](tizen.md), [vega](vega.md)
+- [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
