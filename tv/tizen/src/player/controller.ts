@@ -3,13 +3,14 @@
 // Premium + a provider DVR window (AVPlay GET_LIVE_DURATION) allows rewind and Go live on the same connection.
 // Every open goes through OneConnection, so there is never a second stream (scope.md), and a failed open leaves
 // nothing open and says so on screen with Try again.
-import { OneConnection, core, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
+import { OneConnection, core, resolvePlayUrl, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
+import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
 import { account, accountHistoryEntry, accountProfile, current, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
@@ -250,8 +251,9 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
     try {
-        const headers = Object.fromEntries(core.headers(item.url).map(([k, v]) => [k, v]));
-        await guard.play(core.address(item.url), { headers, startAt });
+        const resolved = await resolvePlayUrl(tvFetch, login ?? null, item.url);
+        const headers = Object.fromEntries(core.headers(resolved).map(([k, v]) => [k, v]));
+        await guard.play(core.address(resolved), { headers, startAt });
         if (mine !== ticket) return;
         playback.set((p) => ({ ...p, state: "playing" }));
         tell("start", item, startAt);
