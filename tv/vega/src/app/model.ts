@@ -63,6 +63,7 @@ import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
 import { downloadLibrary, downloadLineup, failureText, isStale } from "../core/playlist";
+import { removePlaylistFile, storePlaylistFile } from "../core/playlist-files";
 import { eta, type StepProgress } from "../core/progress";
 import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
@@ -545,6 +546,17 @@ export class AppModel {
      * A login from the phone, the form or the account's backup: one already on the stick opens, a new one is added and
      * opens (with any others sent alongside added too), then its first download. The first ever is "current".
      */
+    /** A local M3U already validated: copy into stick storage, then open it like any other login. */
+    async usePlaylistFile(text: string, guideUrl = "", name = ""): Promise<void> {
+        const storageId = await storePlaylistFile(this.services.store, text);
+        await this.useLogin({
+            kind: "file",
+            storageId,
+            guideUrl: guideUrl.trim() || undefined,
+            name: name.trim() || undefined,
+        });
+    }
+
     async useLogin(login: Login, others: Login[] = []): Promise<void> {
         rememberSecrets(login);
         for (const o of others) rememberSecrets(o);
@@ -628,9 +640,15 @@ export class AppModel {
 
     /** Takes a playlist off the stick (never the open one), with its favourites and Continue watching. */
     async removePlaylist(id: string): Promise<void> {
-        if (id === this.state.playlistId || !this.saved_playlists.some((p) => p.id === id)) return;
+        const gone = this.saved_playlists.find((p) => p.id === id);
+        if (id === this.state.playlistId || !gone) return;
         this.saved_playlists = this.saved_playlists.filter((p) => p.id !== id);
         await this.saved.savePlaylists(this.saved_playlists);
+        if (gone.login.kind === "file") {
+            await removePlaylistFile(this.services.store, gone.login.storageId).catch((e) =>
+                log.warn("AppModel", "remove playlist file", e),
+            );
+        }
         await Promise.all([this.shared.remove(favouritesKey(id)), this.shared.remove(progressKey(id))]).catch((e) =>
             log.warn("AppModel", "remove playlist", e),
         );
@@ -651,6 +669,7 @@ export class AppModel {
                 },
                 Date.now,
                 this.importHiding(),
+                this.services.store,
             );
             if (generation !== this.generation) return;
             await this.saved.saveLineup(lineup);
@@ -687,6 +706,7 @@ export class AppModel {
                 },
                 Date.now,
                 this.importHiding(),
+                this.services.store,
             );
             if (generation !== this.generation) return;
             await this.saved.saveLineup(lineup);
@@ -787,7 +807,8 @@ export class AppModel {
         await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
         // An M3U import left hidden rows out. Turning a filter off refreshes so they can load.
         const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
-        if (reveal && this.state.login?.kind === "link") void this.refreshNow();
+        const kind = this.state.login?.kind;
+        if (reveal && (kind === "link" || kind === "file")) void this.refreshNow();
     }
 
     /** The tab's Sort button: the next order (Playlist order, Recently added, Newest, Top rated, A to Z). */
@@ -2436,7 +2457,7 @@ function rememberSecrets(login: Login | null): void {
     if (login.kind === "xtream") {
         addSecret(login.username);
         addSecret(login.password);
-    } else {
+    } else if (login.kind === "link") {
         addSecret(login.playlistUrl);
     }
 }
