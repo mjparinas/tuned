@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./account": "./src/account.ts",
     "./account-channels": "./src/account-channels.ts",
+    "./catalog-share": "./src/catalog-share.ts",
     "./backup-sync": "./src/backup-sync.ts",
     "./bytes": "./src/bytes.ts",
     "./cloud-sync": "./src/cloud-sync.ts",
@@ -52,7 +53,9 @@
     "./stalker": "./src/stalker.ts",
     "./stalker-portal": "./src/stalker-portal.ts",
     "./channel-dial": "./src/channel-dial.ts",
-    "./opensubtitles": "./src/opensubtitles.ts"
+    "./opensubtitles": "./src/opensubtitles.ts",
+    "./channel-scan": "./src/channel-scan.ts",
+    "./diagnostics-report": "./src/diagnostics-report.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts",

@@ -57,6 +57,7 @@ export const tr: Strings = {
         shows: "Diziler indiriliyor",
         playlist: "Liste indiriliyor",
         guide: "TV rehberi indiriliyor",
+        share: "Tuned hesabınla paylaşılıyor",
     },
     stepOf: (n: number, count: number) => `Adım ${n} / ${count}`,
     loadFailed: {
@@ -121,6 +122,9 @@ export const tr: Strings = {
     backingUp: "Yedekleniyor…",
     backedUp: "Az önce yedeklendi",
     backupFailed: "Yedeklenemedi. Bağlantını kontrol edip yeniden dene.",
+    sharing: "Tuned hesabınla paylaşılıyor…",
+    sharedOk: "Tuned hesabınla paylaşıldı",
+    shareFailed: "Tuned hesabınla paylaşılamadı. Bağlantını kontrol edip yeniden dene.",
     fromAccountCopy: "Kanallar Tuned hesabından gösteriliyor. Sağlayıcıdan yenilemeyi yapabildiğimizde yapacağız.",
     channelNumbers: "Kanal numaraları",
     startOnLastChannel: "Son kanalda başla",

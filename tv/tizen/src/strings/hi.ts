@@ -56,6 +56,7 @@ export const hi: Strings = {
         shows: "शो डाउनलोड हो रहे हैं",
         playlist: "प्लेलिस्ट डाउनलोड हो रही है",
         guide: "टीवी गाइड डाउनलोड हो रही है",
+        share: "आपके Tuned खाते से साझा हो रहा है",
     },
     stepOf: (n: number, count: number) => `चरण ${n} / ${count}`,
     loadFailed: {
@@ -120,6 +121,9 @@ export const hi: Strings = {
     backingUp: "बैक अप हो रहा है…",
     backedUp: "अभी बैक अप हो गया",
     backupFailed: "बैक अप नहीं हो सका। कनेक्शन जाँचें और फिर कोशिश करें।",
+    sharing: "आपके Tuned खाते से साझा हो रहा है…",
+    sharedOk: "आपके Tuned खाते से साझा हो गया",
+    shareFailed: "Tuned खाते से साझा नहीं हो सका। कनेक्शन जाँचें और फिर कोशिश करें।",
     fromAccountCopy: "आपके Tuned खाते के चैनल दिख रहे हैं। जब हो सकेगा, हम प्रदाता से ताज़ा करेंगे।",
     channelNumbers: "चैनल नंबर",
     startOnLastChannel: "पिछले चैनल पर शुरू करें",

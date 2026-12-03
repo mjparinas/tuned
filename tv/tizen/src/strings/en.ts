@@ -60,6 +60,7 @@ export const en = {
         shows: "Downloading shows",
         playlist: "Reading the playlist",
         guide: "Downloading the TV guide",
+        share: "Sharing with your Tuned account",
     } as Record<string, string>,
     stepOf: (n: number, count: number) => `Step ${n} of ${count}`,
     loadFailed: {
@@ -124,6 +125,9 @@ export const en = {
     backingUp: "Backing up…",
     backedUp: "Backed up just now",
     backupFailed: "Couldn't back up. Check your connection and try again.",
+    sharing: "Sharing with your Tuned account…",
+    sharedOk: "Shared with your Tuned account",
+    shareFailed: "Couldn't share with your Tuned account. Check your connection and try again.",
     fromAccountCopy: "Showing channels from your Tuned account. We'll refresh from the provider when we can.",
     channelNumbers: "Channel numbers",
     startOnLastChannel: "Start on the last channel",

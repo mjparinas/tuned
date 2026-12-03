@@ -18,6 +18,8 @@ import { t } from "./ui/strings";
 import { colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
+import { HealthScreen } from "./ui/HealthScreen";
+import { LogScreen } from "./ui/LogScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { SignInScreen } from "./ui/SignInScreen";
 import { PersonScreen } from "./ui/PersonScreen";
@@ -122,9 +124,17 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                     if (!playerRef.current?.back()) launchSafely("back.player", () => model.stopPlaying());
                     return true;
                 case "settings":
+                case "health":
+                case "log":
                 case "account":
                 case "favourite-order":
-                    if (model.state.route === "account" || model.state.route === "favourite-order") model.go("settings");
+                    if (
+                        model.state.route === "account" ||
+                        model.state.route === "favourite-order" ||
+                        model.state.route === "health" ||
+                        model.state.route === "log"
+                    )
+                        model.go("settings");
                     else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
                     return true;
                 case "signin":
@@ -203,6 +213,10 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <PlayerScreen ref={playerRef} model={model} state={state} player={player} />;
         case "settings":
             return <SettingsScreen model={model} state={state} />;
+        case "health":
+            return <HealthScreen model={model} state={state} />;
+        case "log":
+            return <LogScreen model={model} state={state} />;
         case "favourite-order":
             return <FavouriteOrderScreen model={model} state={state} />;
     }

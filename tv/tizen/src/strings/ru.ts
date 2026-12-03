@@ -61,6 +61,7 @@ export const ru: Strings = {
         shows: "Загрузка сериалов",
         playlist: "Загрузка плейлиста",
         guide: "Загрузка телегида",
+        share: "Отправка в аккаунт Tuned",
     },
     stepOf: (n: number, count: number) => `Шаг ${n} из ${count}`,
     loadFailed: {
@@ -125,6 +126,9 @@ export const ru: Strings = {
     backingUp: "Создание копии…",
     backedUp: "Копия только что создана",
     backupFailed: "Не удалось создать копию. Проверьте соединение и попробуйте снова.",
+    sharing: "Отправка в аккаунт Tuned…",
+    sharedOk: "Отправлено в аккаунт Tuned",
+    shareFailed: "Не удалось отправить в аккаунт Tuned. Проверьте соединение и попробуйте снова.",
     fromAccountCopy: "Показаны каналы из аккаунта Tuned. Обновим их с провайдера, когда сможем.",
     channelNumbers: "Номера каналов",
     startOnLastChannel: "Начинать с последнего канала",

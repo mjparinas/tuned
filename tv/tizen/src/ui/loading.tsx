@@ -3,7 +3,7 @@
 // A failure says why in words, with Try again and Change login.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { core, type Step } from "@tuned/shared";
-import { current, refresh, refreshNow, removePlaylist } from "../app.ts";
+import { current, refresh, refreshNow, removePlaylist, retryShare } from "../app.ts";
 import { useStore } from "../state.ts";
 import { bytes, t } from "../strings.ts";
 import { Bar, Brand, Button, Screen, Spinner } from "./parts.tsx";
@@ -44,16 +44,23 @@ export function FirstLoad() {
             <h1>{t.loadingTitle}</h1>
             {r.error ? (
                 <>
-                    <p class="error">{t.loadFailed[r.error] ?? t.loadFailed.unreachable}</p>
+                    <p class="error">{r.error === "share" ? t.shareFailed : (t.loadFailed[r.error] ?? t.loadFailed.unreachable)}</p>
                     <div class="buttons" data-row>
-                        <Button start kind="primary" label={t.tryAgain} onClick={() => void refreshNow()} />
                         <Button
-                            label={t.changeLogin}
-                            onClick={() => {
-                                const p = current();
-                                if (p) void removePlaylist(p.id);
-                            }}
+                            start
+                            kind="primary"
+                            label={t.tryAgain}
+                            onClick={() => void (r.error === "share" ? retryShare() : refreshNow())}
                         />
+                        {r.error === "share" ? null : (
+                            <Button
+                                label={t.changeLogin}
+                                onClick={() => {
+                                    const p = current();
+                                    if (p) void removePlaylist(p.id);
+                                }}
+                            />
+                        )}
                     </div>
                 </>
             ) : r.step ? (
