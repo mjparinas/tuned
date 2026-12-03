@@ -1,9 +1,11 @@
-// A playlist login on a TV: an Xtream server, or an M3U link with its guide. Never logged, never shown whole: the
-// password stays in the app's own storage and every message about a link goes through `redact` (security.md).
+// A playlist login on a TV: an Xtream server, an M3U link with its guide, or a local M3U file kept on the device.
+// Never logged, never shown whole: the password stays in the app's own storage and every message about a link goes
+// through `redact` (security.md). File playlists stay on this TV and are never sent in a handoff or account backup.
 
 export type PlaylistLogin =
     | { readonly kind: "xtream"; readonly server: string; readonly username: string; readonly password: string; readonly name: string }
-    | { readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string };
+    | { readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string }
+    | { readonly kind: "file"; readonly storageId: string; readonly guideUrl: string; readonly name: string };
 
 const withScheme = (value: string): string => (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
 
@@ -18,7 +20,21 @@ export function xtreamLogin(server: string, username: string, password: string, 
 export function m3uLogin(url: string, guideUrl = "", name = ""): PlaylistLogin | null {
     const link = url.trim();
     if (!link) return null;
+    // A local file URI belongs on this device only; handoff and paste never invent a file playlist this way.
+    if (/^file:/i.test(link)) return null;
     return { kind: "m3u", url: withScheme(link), guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "", name: name.trim() };
+}
+
+/** A playlist file already copied into the app's storage (`storageId`), like Android's `file:` copy under `files/playlists/`. */
+export function fileLogin(storageId: string, guideUrl = "", name = ""): PlaylistLogin | null {
+    const id = storageId.trim();
+    if (!id) return null;
+    return {
+        kind: "file",
+        storageId: id,
+        guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "",
+        name: name.trim(),
+    };
 }
 
 /**
@@ -54,25 +70,27 @@ function decode(value: string): string {
     }
 }
 
-/** The name a playlist shows under: its own, or the server's host. */
+/** The name a playlist shows under: its own, or the server's host, or "Playlist" for a nameless file. */
 export function playlistName(login: PlaylistLogin): string {
     if (login.name) return login.name;
+    if (login.kind === "file") return "Playlist";
     const link = login.kind === "xtream" ? login.server : login.url;
     const host = /^[a-z][a-z0-9+.-]*:\/\/([^/?#:]+)/i.exec(link)?.[1];
     return host ?? "Playlist";
 }
 
-/** The same playlist, whatever its name: same server and user, or same link. */
+/** The same playlist, whatever its name: same server and user, same link, or the same stored file copy. */
 export function samePlaylist(a: PlaylistLogin, b: PlaylistLogin): boolean {
     if (a.kind === "xtream" && b.kind === "xtream") return a.server.toLowerCase() === b.server.toLowerCase() && a.username === b.username;
     if (a.kind === "m3u" && b.kind === "m3u") return a.url === b.url;
+    if (a.kind === "file" && b.kind === "file") return a.storageId === b.storageId;
     return false;
 }
 
 /**
  * The playlists in what a phone sealed for the TV: the phone page's `{ version, playlists }` or the app's whole sync
  * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Files and MAC portals can't
- * be sent, so they're left out.
+ * be sent, so they're left out (a `file:` playlistUrl is refused too).
  */
 export function fromHandoff(json: string): PlaylistLogin[] {
     let root: unknown;
@@ -87,6 +105,7 @@ export function fromHandoff(json: string): PlaylistLogin[] {
     for (const item of list) {
         const p = item as Record<string, unknown>;
         const str = (key: string) => (typeof p?.[key] === "string" ? (p[key] as string) : "");
+        if (!str("server") && /^file:/i.test(str("playlistUrl"))) continue;
         const login = str("server")
             ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
             : m3uLogin(str("playlistUrl"), str("guideUrl"), str("name"));
