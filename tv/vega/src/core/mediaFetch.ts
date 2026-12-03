@@ -8,10 +8,12 @@ export function asFetch(http: Http): Fetch {
         const method = (init.method ?? "GET").toUpperCase();
         if (method === "POST") {
             let body: unknown = null;
+            const raw =
+                typeof init.body === "string" ? init.body : init.body instanceof Uint8Array ? new TextDecoder().decode(init.body) : "";
             try {
-                body = init.body ? JSON.parse(init.body) : null;
+                body = raw ? JSON.parse(raw) : null;
             } catch {
-                body = init.body ?? null;
+                body = raw || null;
             }
             const answer = await http.postJson(url, body, init.headers);
             const text = typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body ?? null);

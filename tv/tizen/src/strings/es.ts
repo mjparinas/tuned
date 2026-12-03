@@ -112,6 +112,11 @@ export const es: Strings = {
     accountSignedOut:
         "No has iniciado sesión. Premium viene con una cuenta de Tuned: cómpralo en tunedplayer.com y luego inicia sesión aquí.",
     accountSignIn: "Inicia sesión con tu móvil",
+    backUpNow: "Hacer copia ahora",
+    backingUp: "Haciendo copia…",
+    backedUp: "Copia hecha ahora mismo",
+    backupFailed: "No se pudo hacer la copia. Comprueba la conexión e inténtalo de nuevo.",
+    fromAccountCopy: "Mostrando canales de tu cuenta de Tuned. Los actualizaremos desde el proveedor cuando podamos.",
     channelNumbers: "Números de canal",
     hideAdult: "Ocultar grupos para adultos",
     on: "Activado",

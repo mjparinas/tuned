@@ -86,6 +86,11 @@ import { PREFIX, storage, type SavedPlaylist, type Storage, type Store } from ".
 import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
 import { getPeriodicTasks } from "../platform/periodicTasks";
 import { t } from "../ui/strings";
+import { shareIdForLogin } from "@tuned/shared/account-channels";
+import { parseKeepingIds } from "@tuned/shared/lists";
+import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { applyTvSettings, fillLineupFromAccount, forgetBackupSync, lineupFromChannelText, syncAccountBackup } from "./backup";
 import { cancelOsRefreshSchedule, syncOsRefreshSchedule } from "../work/osSchedule";
 import { startForegroundRefresh } from "../work/foregroundRefresh";
 import { headlessStore } from "../work/headlessStore";
@@ -271,6 +276,8 @@ export interface State {
     refresh: Busy;
     account: AccountState | null;
     accountCheck: Busy;
+    /** Settings › Back up now: spinner while it runs, then how it ended. */
+    backup: Busy;
     category: string | null;
     channelId: string | null;
     guide: Record<string, Programme[]>;
@@ -425,6 +432,7 @@ export class AppModel {
         refresh: { busy: false },
         account: null,
         accountCheck: { busy: false },
+        backup: { busy: false },
         category: null,
         channelId: null,
         guide: {},
@@ -521,6 +529,8 @@ export class AppModel {
     private titleFrom: Route = "movies";
     /** Whether the saved movies and shows have been read yet (after the first screen, so Live TV comes first). */
     private libraryRead = false;
+    /** Settings keys changed since the last backup run took its snapshot (skip restoring those). */
+    private settingsChanged = new Set<string>();
     /** Stops the in-process refresh poll started after the first screen. */
     private stopForegroundRefresh: (() => void) | null = null;
     /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
@@ -659,7 +669,10 @@ export class AppModel {
         launchSafely("boot.background", async () => {
             await this.services.quietStart?.();
             await this.readSavedLibrary();
-            if (account) await this.refreshProfiles();
+            if (account) {
+                await this.refreshProfiles();
+                await this.runBackupSync();
+            }
             const hours = this.state.prefs.playlistRefreshHours;
             if (isDue(lineup.savedAt, hours)) await this.refreshNow();
             else if (!this.state.library || isDue(this.state.library.savedAt, hours)) await this.refreshLibrary();
@@ -899,10 +912,68 @@ export class AppModel {
             });
             launchSafely("first.favourites", () => this.seedFavourites());
             if (login.kind === "xtream" || login.kind === "media") launchSafely("first.library", () => this.refreshLibrary());
+            if (this.state.account) launchSafely("first.backup", () => this.runBackupSync());
         } catch (error) {
             log.warn("AppModel", "first download", error);
             if (generation !== this.generation) return;
+            // Prefer the account's shared catalogue when the provider fails (playlist.md › AccountChannels).
+            if (this.state.account && (await this.fillFromAccountCatalogue(login, generation))) return;
             this.set({ loading: { progress: null, error: failureText(error) } });
+        }
+    }
+
+    /**
+     * Fills Live TV from the Tuned account's shared channel copy when the provider download failed. Shows progress,
+     * then Live TV with a note; never opens a stream.
+     */
+    private async fillFromAccountCatalogue(login: Login, generation: number): Promise<boolean> {
+        this.set({ loading: { progress: null, error: null } });
+        try {
+            const filled = await fillLineupFromAccount({
+                account: this.account,
+                fetch: this.services.fetch,
+                crypto: nobleCrypto(this.services.random),
+                gunzip,
+                login,
+                site: this.site,
+                log: (tag, message) => log.info(tag, message),
+            });
+            // Direct account.channelList path when the shared helper needs the share id for this login.
+            const viaAccount =
+                filled ??
+                (await (async () => {
+                    if (login.kind === "file" || login.kind === "media") return null;
+                    const id = await shareIdForLogin(
+                        nobleCrypto(this.services.random),
+                        login.kind === "xtream"
+                            ? { kind: "xtream", server: login.server, username: login.username, password: login.password }
+                            : { kind: "link", url: login.playlistUrl },
+                    );
+                    const text = await this.account.channelList(id);
+                    return text ? lineupFromChannelText(text, login) : null;
+                })());
+            if (generation !== this.generation || !viaAccount) return false;
+            const { lineup, guide } = viaAccount;
+            await this.saved.saveLineup(lineup);
+            this.set({
+                lineup,
+                grid: guide,
+                route: this.home(),
+                category: null,
+                channelId: lineup.channels[0]?.id ?? null,
+                loading: { progress: null, error: null },
+            });
+            this.say({ on: true, name: "", text: t.fromAccountCopy });
+            launchSafely("first.favourites", () => this.seedFavourites());
+            // Still try the real provider shortly after, as Android does.
+            launchSafely("account.fill.retry", async () => {
+                await new Promise((r) => setTimeout(r, 15_000));
+                if (this.generation === generation) await this.refreshNow();
+            });
+            return true;
+        } catch (error) {
+            log.warn("AppModel", "account channels", error);
+            return false;
         }
     }
 
@@ -1027,6 +1098,12 @@ export class AppModel {
         const prefs = { ...before, ...patch };
         const category = (kind: "movies" | "shows") => (kind === "movies" ? this.state.movieCategory : this.state.showCategory);
         this.set({ prefs });
+        // Track Android backup keys so a sync that started before this tap doesn't put the old value back.
+        if ("hide247" in patch) this.settingsChanged.add("hide_247");
+        if ("sortMovies" in patch) this.settingsChanged.add("movie_sort");
+        if ("sortShows" in patch) this.settingsChanged.add("show_sort");
+        if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
+        if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
         for (const kind of ["movies", "shows"] as const) {
@@ -1040,6 +1117,7 @@ export class AppModel {
         const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
         const kind = this.state.login?.kind;
         if (reveal && (kind === "link" || kind === "file")) void this.refreshNow();
+        // Backup sync runs on open, Check again and Back up now — not on every prefs tap (Android batches it).
         if (before.playlistRefreshHours !== prefs.playlistRefreshHours) {
             this.startPeriodicRefresh();
         }
@@ -2411,6 +2489,7 @@ export class AppModel {
             const [first, ...others] = backupLogins(await this.backup());
             if (first) await this.useLogin(first, others);
         }
+        // Full join/push waits for QuietStart / Back up now so a sign-in that only reads profiles doesn't race list edits.
     }
 
     /** The website's one-time link: this stick's own token, then Premium. */
@@ -2454,14 +2533,57 @@ export class AppModel {
         } else {
             this.set({ account: next, accountCheck: { busy: false, result: { ok: next.premium, text: premiumText(next) } } });
             await this.refreshProfiles();
+            launchSafely("account.backup", () => this.runBackupSync());
         }
+    }
+
+    /**
+     * One Tuned-account backup round-trip: join settings and compatible playlists, pull or push as Android does.
+     * Quiet when run in the background; Settings › Back up now uses [backupNow] for feedback.
+     */
+    async runBackupSync(): Promise<boolean> {
+        if (!this.state.account) return false;
+        const result = await syncAccountBackup({
+            account: this.account,
+            store: this.shared,
+            crypto: nobleCrypto(this.services.random),
+            prefs: this.state.prefs,
+            playlists: this.saved_playlists.map((p) => p.login),
+            changedSince: this.settingsChanged,
+            log: (tag, message) => log.info(tag, message),
+        });
+        if (!result.ok) return false;
+        // Keys touched while the run was in flight keep the device's newer choice.
+        const prefs = applyTvSettings(this.state.prefs, result.settings, this.settingsChanged);
+        this.settingsChanged.clear();
+        if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
+            this.set({ prefs });
+            await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+        }
+        if (result.copyText) await this.takeBackup(result.copyText, false);
+        if (result.refreshAt > 0) launchSafely("backup.refresh", () => this.refreshNow());
+        return true;
+    }
+
+    /** Settings › Back up now: a spinner, then how it ended. */
+    async backupNow(): Promise<void> {
+        if (!this.state.account || this.state.backup.busy) return;
+        this.set({ backup: { busy: true, result: null } });
+        const ok = await this.runBackupSync();
+        this.set({
+            backup: {
+                busy: false,
+                result: { ok, text: ok ? t.backedUp : t.backupFailed },
+            },
+        });
     }
 
     async signOutOfAccount(): Promise<void> {
         if (!this.state.account) return;
         await this.account.signOut();
         await this.forgetProfiles();
-        this.set({ account: null, accountCheck: { busy: false, result: null } });
+        await forgetBackupSync(this.shared).catch((e) => log.warn("AppModel", "forget backup", e));
+        this.set({ account: null, accountCheck: { busy: false, result: null }, backup: { busy: false } });
     }
 
     // ---- Profiles (docs/decisions/profiles.md) ----
@@ -2530,7 +2652,23 @@ export class AppModel {
         const before = this.state.profileId;
         const first = this.state.profiles.profiles[0]?.id;
         const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(this.state.lists.edits);
-        this.set({ profiles: read, follows, lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits } });
+        // Join TV settings from the backup without a push (push waits for Back up now / QuietStart sync).
+        let prefs = this.state.prefs;
+        try {
+            const copy = syncCopyOf(parseKeepingIds(text));
+            prefs = applyTvSettings(this.state.prefs, tvSettingsFromBackup(copy?.settings), this.settingsChanged);
+            if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
+                await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+            }
+        } catch (error) {
+            log.warn("AppModel", "settings from backup", error);
+        }
+        this.set({
+            profiles: read,
+            follows,
+            lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits },
+            prefs,
+        });
         const still = read.profiles.length > 1 && read.profiles.some((p) => p.id === before) ? before : null;
         if (still !== before || first !== read.profiles[0]?.id) await this.switchProfile(still);
         else {
@@ -3224,8 +3362,10 @@ export class AppModel {
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
         await this.opensubtitles.forgetAccount().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
         if (this.state.account) await this.account.signOut();
+        await forgetBackupSync(this.shared).catch((e) => log.warn("AppModel", "forget backup", e));
         await this.saved.reset();
         clearSecrets();
+        this.settingsChanged.clear();
         this.set({
             route: "signin",
             login: null,
@@ -3236,6 +3376,7 @@ export class AppModel {
             category: null,
             refresh: { busy: false },
             accountCheck: { busy: false },
+            backup: { busy: false },
             library: null,
             libraryLoad: { busy: false },
             movieCategory: null,
