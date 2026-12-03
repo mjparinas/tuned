@@ -242,7 +242,7 @@ export function ShowPage(props: { item: Item }) {
                             height={seasons.length > 1 ? 520 : 600}
                             resetKey={`${season}:${[...done].join(",")}`}
                             start
-                            onPick={(item) => void savedPosition(item).then((at) => play(item, inSeason, at))}
+                            onPick={(item) => void savedPosition(item).then((at) => play(item, episodes ?? inSeason, at))}
                             row={(e) => (
                                 <div class="episode">
                                     {done.has(e.id) ? (
