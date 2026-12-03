@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and live pause/rewind; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, Trakt/Simkl history import, local M3U file import, in-band audio / CC, recording, and live pause/rewind; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Actor filmography and episode artwork (Melvin, 2026-12-02)
 
@@ -100,12 +100,23 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 
 **Gap (hard OS limit):** Android copies the bytes of the stream it plays. Tizen and Vega cannot intercept those bytes, and neither port runs Tuned's local HTTP segmenter. Closest subset: pause freeze always; Premium seek/Go live only when the provider already keeps past segments on that same connection; guide catch-up for archived programmes. See [player](player.md), [tizen](tizen.md), [vega](vega.md).
 
+## Instant and scheduled recording
+
+| Behaviour                                   | Android TV          | Samsung                                                                            | Vega                                                                                                          |
+| ------------------------------------------- | ------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Instant record of the live stream (MPEG-TS) | Yes (Media3 tee)    | Partial (`@tuned/shared/recording`); takes the one connection (picture stops)      | Same as Samsung                                                                                               |
+| Scheduled recording while the app is open   | Yes                 | Yes                                                                                | Yes                                                                                                           |
+| Unattended / while hidden                   | Yes (OS scheduling) | Alarm relaunch into the foreground only; no capture while the web app stays hidden | Optional short headless chunks (~5 min) when a Task Manager module is wired; continuous unattended is Partial |
+| Premium gate                                | Yes                 | Yes                                                                                | Yes                                                                                                           |
+
+**Gap:** native AVPlay and W3C Media do not expose stream bytes for a tee, so instant capture on the ports takes the one connection and stops the picture. Samsung suspends hidden consumer TV web apps; the Alarm API can relaunch Tuned for a due window but cannot record while the app stays hidden. Vega 2.0 periodic tasks can append short background chunks when wired; they are not continuous unattended capture. [Samsung Alarm API](https://developer.samsung.com/smarttv/develop/api-references/tizen-web-device-api-references/alarm-api.html), [Vega 2.0 release notes](https://developer.amazon.com/docs/vega/2.0/vega-release-notes).
+
 ## Related
 
 - [people](people.md) › filmography pages
 - [playlist](playlist.md) › Whole-guide search, Grid guide
 - [onboarding](onboarding.md) › Playlist file
-- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, live pause/rewind
+- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, Recording, live pause/rewind
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [tizen](tizen.md), [vega](vega.md)
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android

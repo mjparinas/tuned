@@ -275,6 +275,25 @@ export const PlayerScreen = React.forwardRef<
                     </View>
                 </View>
             ) : null}
+            {state.recordingBusy ? (
+                <Text
+                    style={{
+                        position: "absolute",
+                        top: dp(SAFE.top + 12),
+                        left: dp(SAFE.side + 24),
+                        color: "#fff",
+                        backgroundColor: "#c62828",
+                        paddingHorizontal: dp(10),
+                        paddingVertical: dp(4),
+                        borderRadius: dp(4),
+                        fontSize: dp(14),
+                        fontWeight: "700",
+                        overflow: "hidden",
+                    }}
+                >
+                    {`REC · ${state.recordingBusy.title}`}
+                </Text>
+            ) : null}
             {digits ? (
                 <Text
                     style={{
@@ -363,15 +382,18 @@ export const PlayerScreen = React.forwardRef<
                             />
                         </View>
                     ) : null}
-                    {tune && tune.found ? (
-                        // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14), justifyContent: "flex-end" }}>
-                            <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(14), flexShrink: 1 }}>
-                                {`${t.autoTune}: ${tune.title} · ${tune.at + 1}/${tune.ids.length}`}
-                            </Text>
-                            <Button label={t.nextStream} filled start onPress={() => void model.nextStream()} />
-                        </View>
-                    ) : null}
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: dp(12), justifyContent: "flex-end" }}>
+                        <Button label={state.recordingBusy ? t.stopRecording : t.record} onPress={() => void model.toggleInstantRecord()} />
+                        {tune && tune.found ? (
+                            // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
+                            <>
+                                <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(14), flexShrink: 1 }}>
+                                    {`${t.autoTune}: ${tune.title} · ${tune.at + 1}/${tune.ids.length}`}
+                                </Text>
+                                <Button label={t.nextStream} filled start onPress={() => void model.nextStream()} />
+                            </>
+                        ) : null}
+                    </View>
                 </View>
             ) : null}
             {controls && vod ? (
