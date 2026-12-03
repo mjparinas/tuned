@@ -1,6 +1,8 @@
 // Settings the TV apps join with the Tuned account backup (docs/decisions/accounts.md), as Android/`SettingFields` do:
 // stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
+// Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { isAccent, type Accent } from "./tv-calibrate.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
@@ -21,6 +23,10 @@ export interface TvSettings {
     readonly autoPlayNext: boolean;
     readonly skipIntroMs: number;
     readonly autoSubtitles: boolean;
+    /** Settings › Appearance › Accent colour; Android stores the enum name (`VIOLET`…). */
+    readonly accent: Accent;
+    /** Settings › Appearance › Pure black, for OLED. */
+    readonly pureBlack: boolean;
 }
 
 export const DEFAULT_TV_SETTINGS: TvSettings = {
@@ -36,6 +42,8 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoSubtitles: true,
+    accent: "VIOLET",
+    pureBlack: false,
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -74,6 +82,8 @@ export const TV_SETTING_KEYS = [
     "auto_play_next",
     "skip_intro_ms",
     "auto_subtitles",
+    "accent",
+    "pure_black",
 ] as const;
 
 /**
@@ -83,8 +93,6 @@ export const TV_SETTING_KEYS = [
 export const DEVICE_ONLY_SETTING_KEYS = [
     "theme",
     "dynamic_colour",
-    "pure_black",
-    "accent",
     "lighter_mode",
     "warm_next_screens",
     "picture_in_picture",
@@ -188,6 +196,10 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (typeof skipIntro === "number" && isSkipIntroMs(skipIntro)) out.skipIntroMs = skipIntro;
     const autoSubtitles = decode(map.auto_subtitles);
     if (typeof autoSubtitles === "boolean") out.autoSubtitles = autoSubtitles;
+    const accent = decode(map.accent);
+    if (isAccent(accent)) out.accent = accent;
+    const pureBlack = decode(map.pure_black);
+    if (typeof pureBlack === "boolean") out.pureBlack = pureBlack;
     return out;
 }
 
@@ -206,6 +218,8 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         auto_play_next: { b: prefs.autoPlayNext },
         skip_intro_ms: { l: prefs.skipIntroMs },
         auto_subtitles: { b: prefs.autoSubtitles },
+        accent: { s: prefs.accent },
+        pure_black: { b: prefs.pureBlack },
     };
 }
 
@@ -236,6 +250,8 @@ export function joinTvSettings(
         autoPlayNext: pick("autoPlayNext", "auto_play_next"),
         skipIntroMs: pick("skipIntroMs", "skip_intro_ms"),
         autoSubtitles: pick("autoSubtitles", "auto_subtitles"),
+        accent: pick("accent", "accent"),
+        pureBlack: pick("pureBlack", "pure_black"),
     };
 }
 

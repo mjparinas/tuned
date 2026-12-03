@@ -1,9 +1,8 @@
-// Movie and show pages open from a poster tap, so TMDB details stay out of the first-paint Live TV chunk
-// (scripts/check-build.mjs).
+// Film and show pages open from a poster, so they stay out of the first-paint Live TV chunk (scripts/check-build.mjs).
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
-import { Screen, Spinner } from "./parts.tsx";
+import { Spinner } from "./parts.tsx";
 
 type PageProps = { item: Item };
 
@@ -18,13 +17,7 @@ export function LazyFilmPage(props: PageProps) {
             live = false;
         };
     }, []);
-    if (!Page) {
-        return (
-            <Screen class="details" aria-busy="true">
-                <Spinner />
-            </Screen>
-        );
-    }
+    if (!Page) return <Spinner />;
     return <Page {...props} />;
 }
 
@@ -39,12 +32,6 @@ export function LazyShowPage(props: PageProps) {
             live = false;
         };
     }, []);
-    if (!Page) {
-        return (
-            <Screen class="details" aria-busy="true">
-                <Spinner />
-            </Screen>
-        );
-    }
+    if (!Page) return <Spinner />;
     return <Page {...props} />;
 }

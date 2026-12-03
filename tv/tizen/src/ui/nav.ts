@@ -19,6 +19,7 @@ export type Route =
     | { readonly name: "log" }
     | { readonly name: "health" }
     | { readonly name: "favourite-order" }
+    | { readonly name: "calibrate" }
     | { readonly name: "events" };
 
 export const routes = store<Route[]>([{ name: "home", tab: "live" }]);

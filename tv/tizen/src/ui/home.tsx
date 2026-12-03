@@ -20,8 +20,8 @@ const TABS: { tab: Tab; label: string; icon: string }[] = [
     { tab: "settings", label: t.settings, icon: "⚙" },
 ];
 
-/** The content's height inside the overscan margin. */
-const HEIGHT = 1080 - 2 * 48;
+/** The content's height inside the default overscan margin (16 dp × 2 px = 32 px top and bottom). */
+const HEIGHT = 1080 - 2 * 32;
 
 export function Home(props: { tab: Tab }) {
     useStore(profileId);

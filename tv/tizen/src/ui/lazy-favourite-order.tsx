@@ -2,25 +2,19 @@
 // (scripts/check-build.mjs).
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Screen, Spinner } from "./parts.tsx";
+import { Spinner } from "./parts.tsx";
 
-export function LazyFavouriteOrder() {
-    const [Order, setOrder] = useState<ComponentType | null>(null);
+export function LazyFavouriteOrderScreen() {
+    const [Screen, setScreen] = useState<ComponentType | null>(null);
     useEffect(() => {
         let live = true;
         void import("./favourite-order.tsx").then((mod) => {
-            if (live) setOrder(() => mod.FavouriteOrderScreen);
+            if (live) setScreen(() => mod.FavouriteOrderScreen);
         });
         return () => {
             live = false;
         };
     }, []);
-    if (!Order) {
-        return (
-            <Screen class="settings" aria-busy="true">
-                <Spinner />
-            </Screen>
-        );
-    }
-    return <Order />;
+    if (!Screen) return <Spinner />;
+    return <Screen />;
 }
