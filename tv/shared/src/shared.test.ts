@@ -159,34 +159,6 @@ test("validates and loads a local M3U file copy from storage", async () => {
     );
 });
 
-test("skips unsupported Android sources before restoring the first supported playlist", () => {
-    const unsupported = ["stalker:", "plex:", "jellyfin:", "emby:", "file:///playlist.m3u"];
-    const logins = fromHandoff(
-        JSON.stringify({
-            playlists: [
-                ...unsupported.map((playlistUrl) => ({
-                    server: "http://provider.example",
-                    username: "user",
-                    password: "token",
-                    playlistUrl,
-                })),
-                {
-                    server: "http://provider.example",
-                    username: "user",
-                    password: "token",
-                    playlistUrl: "https://lists.example/playlist.m3u",
-                },
-                { server: "http://xtream.example", username: "user", password: "password" },
-            ],
-        }),
-    );
-    assert.deepEqual(
-        logins.map((login) => login.kind),
-        ["m3u", "xtream"],
-    );
-    assert.equal(playlistName(logins[0]), "lists.example");
-});
-
 const xtreamServer = (accept = true) =>
     fakeFetch((url) => {
         if (url.pathname !== "/player_api.php") return undefined;

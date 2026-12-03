@@ -37,7 +37,7 @@ export interface TuneSession {
 
 export const tune = store<TuneSession | null>(null);
 export const liveEvents = store<LiveEvent[]>([]);
-export const reminders = store<readonly Reminder[]>([]);
+export const eventReminders = store<readonly Reminder[]>([]);
 export const dueReminder = store<Reminder | null>(null);
 
 let health: ChannelHealth | null = null;
@@ -48,21 +48,14 @@ let waitTimer: ReturnType<typeof setTimeout> | undefined;
 let reminderTimer: ReturnType<typeof setTimeout> | undefined;
 
 export async function bindPlaylist(id: string | null): Promise<void> {
-    if ((id ?? "") === bound) return;
-    bound = id ?? "";
-    clearTimeout(reminderTimer);
-    reminders.set([]);
-    dueReminder.set(null);
-    health = id ? new ChannelHealth(kv, healthKey(id)) : null;
-    const box = id ? new Reminders(kv, remindersKey(id)) : null;
-    reminderBox = box;
-    if (!box) return;
-    void health?.load().catch((error: unknown) => log("Events", String(error)));
-    await box.load();
-    if (reminderBox === box) {
-        reminders.set(box.all);
-        scheduleReminders();
-    }
+    if (!id || id === bound) return;
+    bound = id;
+    health = new ChannelHealth(kv, healthKey(id));
+    reminderBox = new Reminders(kv, remindersKey(id));
+    await health.load().catch((error: unknown) => log("Events", String(error)));
+    const list = await reminderBox.load().catch(() => []);
+    eventReminders.set(list);
+    scheduleReminders();
 }
 
 /** The sports and pay-per-view channels that aren't hidden. */
@@ -207,7 +200,7 @@ export function cancelTune(): void {
 }
 
 export function reminderOn(channelId: string, start: number): boolean {
-    return reminders.get().some((reminder) => reminder.channelId === channelId && reminder.start === start);
+    return eventReminders.get().some((reminder) => reminder.channelId === channelId && reminder.start === start);
 }
 
 export async function toggleEventReminder(event: LiveEvent): Promise<void> {
@@ -215,8 +208,7 @@ export async function toggleEventReminder(event: LiveEvent): Promise<void> {
     const channelId = event.channels[0];
     if (!box || !channelId || !event.timeKnown) return;
     const channel = (await kindItems("live")).find((item) => item.id === channelId);
-    if (reminderBox !== box) return;
-    await toggleReminder({
+    const on = await box.toggle({
         channelId,
         channelName: channel?.name ?? "",
         title: event.title,
@@ -224,48 +216,23 @@ export async function toggleEventReminder(event: LiveEvent): Promise<void> {
         stop: event.stop,
         tune: true,
     });
-}
-
-export async function toggleReminder(reminder: Reminder): Promise<void> {
-    const box = reminderBox;
-    if (!box || reminder.start <= Date.now()) return;
-    try {
-        const on = await box.toggle(reminder);
-        if (reminderBox !== box) return;
-        reminders.set(box.all);
-        notice.set(on ? t.reminderAdded(reminder.title) : t.reminderRemoved(reminder.title));
-        scheduleReminders();
-    } catch (error) {
-        log("Reminders", String(error));
-        if (reminderBox === box) {
-            await box.load();
-            if (reminderBox !== box) return;
-            reminders.set(box.all);
-            notice.set(t.tryAgain);
-            scheduleReminders();
-        }
-    }
+    eventReminders.set([...box.all]);
+    notice.set(on ? t.reminderAdded(event.title) : t.reminderRemoved(event.title));
+    scheduleReminders();
 }
 
 function scheduleReminders(): void {
     clearTimeout(reminderTimer);
-    const box = reminderBox;
-    const next = box?.next() ?? null;
-    if (!box || next === null) return;
+    const next = reminderBox?.next() ?? null;
+    if (next === null) return;
     const wait = Math.max(1000, Math.min(next - Date.now(), 3600_000));
     reminderTimer = setTimeout(() => {
         void (async () => {
-            try {
-                const due = await box.due();
-                if (reminderBox !== box) return;
-                reminders.set(box.all);
-                const last = due[due.length - 1];
-                if (last) dueReminder.set(last);
-            } catch (error) {
-                log("Reminders", String(error));
-            } finally {
-                if (reminderBox === box) scheduleReminders();
-            }
+            const due = (await reminderBox?.due()) ?? [];
+            eventReminders.set([...(reminderBox?.all ?? [])]);
+            const last = due[due.length - 1];
+            if (last) dueReminder.set(last);
+            scheduleReminders();
         })();
     }, wait);
 }
@@ -273,14 +240,13 @@ function scheduleReminders(): void {
 export async function watchDue(): Promise<void> {
     const due = dueReminder.get();
     dueReminder.set(null);
-    if (!due || due.stop <= Date.now()) return;
+    if (!due) return;
     if (due.tune) {
         await tuneEvent(due.title, [due.channelId]);
         return;
     }
-    const channels = visibleItems(await kindItems("live"));
-    const channel = channels.find((item) => item.id === due.channelId);
-    if (channel) await play(channel, channels);
+    const channel = (await kindItems("live")).find((item) => item.id === due.channelId);
+    if (channel) await play(channel, [channel]);
 }
 
 export function dismissDue(): void {

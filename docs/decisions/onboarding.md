@@ -39,8 +39,6 @@
 
 ## Sign in on a TV with your phone
 
-**Tizen and Vega** (2026-12-02 TV parity audit) receive Xtream and M3U links. They skip local file, Stalker and media server entries in the Android handoff or backup and keep the compatible playlists in the order the phone sent.
-
 Melvin, 2026-11-19: "if i install this on an android tv, entering in the url to the iptv stream, username and password is very much a pain when you use the remote". From the plan he picked the TV code and QR, sending from the phone app, and the website form ("do a, b, d"), on the existing Vercel project ("use the vercel one"), sending everything from the app ("i want it to sync everything if possible"), free, and no playlist files ("leave out").
 
 - **On the TV** the welcome screen (and Add a playlist) starts with a "Sign in with your phone" card, the first thing focused, which opens a QR code and an eight-character code (`K7QF-29MD`, `ui/onboarding/TvSignInScreen`) that lasts 10 minutes and then makes a new one by itself. The ways to type a playlist are still under the card, and "Type it on the TV instead" goes back to them. Phones don't show the card.

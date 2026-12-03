@@ -39,13 +39,4 @@ export function useKeplerBackHandler() {
     };
 }
 
-const lifecycle = {
-    addEventListener(_: string, handler: (phase: string) => void) {
-        const listener = () => handler(document.hidden ? "background" : "active");
-        document.addEventListener("visibilitychange", listener);
-        return { remove: () => document.removeEventListener("visibilitychange", listener) };
-    },
-};
-export const useKeplerAppStateManager = () => lifecycle;
-
 export const TVFocusGuideView = View;

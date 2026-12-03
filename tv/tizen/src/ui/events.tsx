@@ -6,7 +6,7 @@ import { follows } from "../app.ts";
 import { eventSections, tunable } from "../events-list.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
-import { buildEvents, liveEvents, reminderOn, reminders, toggleEventReminder, tuneEvent } from "../tune.ts";
+import { buildEvents, eventReminders, liveEvents, reminderOn, toggleEventReminder, tuneEvent } from "../tune.ts";
 import { Screen, Spinner } from "./parts.tsx";
 
 function dayName(ms: number): string {
@@ -29,7 +29,7 @@ function clockOf(ms: number): string {
 export function EventsScreen() {
     const events = useStore(liveEvents);
     const followed = useStore(follows);
-    useStore(reminders);
+    useStore(eventReminders);
     const [now, setNow] = useState(Date.now());
     const [loading, setLoading] = useState(true);
     useEffect(() => {

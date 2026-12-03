@@ -85,11 +85,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     if (loading) return <Spinner />;
     if (!all.length) return <p class="empty">{t.nothingHere}</p>;
     const sort =
-        groupId === CONTINUE ? (
-            <button type="button" class="chip" data-focus onClick={() => open({ name: "continue", titles: all })}>
-                {t.continueEdit}
-            </button>
-        ) : (
+        groupId === CONTINUE ? null : (
             <button
                 type="button"
                 class="chip"
