@@ -1,7 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-<<<<<<< HEAD
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (instant playlist switching, whole-show Favourites, filmography and episode artwork, Recent channels, Favourites order, episode player controls, whole-guide programme search, trailers, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and recording; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (instant playlist switching, whole-show Favourites, filmography and episode artwork, Recent channels, Favourites order, watched marks and new-episode badges, episode player controls, whole-guide programme search, trailers, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and recording; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Instant playlist switching (Melvin, 2026-12-02)
 
@@ -14,11 +13,6 @@ Melvin's rule: "Opening the app shows channels from the cache at once; nothing w
 **Vega OS**: the stick previously kept only the open playlist's lineup and library, so Use always re-downloaded. Now each playlist keeps its own catalogue under its id (the first playlist's id `current` keeps the unscoped keys older sticks already had). Switching loads that catalogue at once, paints Live TV, and refreshes in the background with the existing progress UI; a miss still uses the first-download screen. The newest **3** catalogues are kept (`@tuned/shared/playlist-switch`, same count as Android's `PlaylistCache.KEEP`) because a Fire TV stick's storage is small; switching back to a pruned playlist downloads again. Removing a playlist drops its catalogue; signing out clears all.
 
 Shared plan only: `playlistOpenPlan` / `copiesToKeep` in `@tuned/shared/playlist-switch`. Each app owns its storage.
-=======
-
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (whole-show Favourites, filmography and episode artwork, Recent channels, Favourites order, watched marks and new-episode badges, episode player controls, whole-guide programme search, trailers, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and recording; Melvin, 2026-12-02). Update both in the same pull request.
-
-> > > > > > > origin/staging
 
 ## Whole-show Favourites (Melvin, 2026-12-02)
 
@@ -178,12 +172,14 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 
 ## Related
 
-- [people](people.md) › Actor filmography and episode artwork
 - [playlist](playlist.md) › Whole-guide search, Grid guide
+- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC
+- [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file; Instant switching back
-- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [trakt](trakt.md), [simkl](simkl.md) › Watched history import
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels
 - [tizen](tizen.md), [vega](vega.md)
+- [scope](scope.md) — no second video; no offline YouTube scrape into Tuned's player
+- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
