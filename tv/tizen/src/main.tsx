@@ -35,6 +35,8 @@ if (onTv() && av) {
 }
 
 registerKeys();
+// VoiceInteraction / SpeechRecognition stay out of the first-paint chunk (Chromium 69 budget).
+void import("./voice.ts").then((voice) => voice.startVoiceInteraction());
 
 // What plays goes to Trakt and Simkl when they're connected (docs/decisions/trakt.md).
 onWatch((event, item, at, length) => void scrobble(event, item, at, length));
@@ -91,4 +93,6 @@ document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
 const root = document.getElementById("app") as HTMLElement;
 render(<App />, root);
 keepFocus(root);
+// Lazy: keeps Smart Hub preview out of the first-paint `index-*` chunk (2020 TV budget).
+void import("./hub-preview.ts").then((m) => m.startHubPreview());
 void start();

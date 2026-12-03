@@ -96,6 +96,8 @@ export const fr: Strings = {
     loadingEpisodes: "Récupération des épisodes…",
     noEpisodes: "Aucun épisode trouvé pour cette série.",
     searchHint: "Tapez pour chercher des chaînes, des films et des séries",
+    voiceSearch: "Recherche vocale",
+    voicePrompt: "Dites une chaîne, un film, une série ou un événement",
     noResults: "Aucun résultat.",
     inGuide: "Dans le guide",
     guideOnNow: "En ce moment",

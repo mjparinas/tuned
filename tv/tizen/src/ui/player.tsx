@@ -31,8 +31,7 @@ import {
     togglePause,
     tracks,
 } from "../player/controller.ts";
-import { isRecordingInstant, recordingBusy, recordingMessage, toggleInstantRecord } from "../recording.ts";
-import { useStore } from "../state.ts";
+import { store, useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
 import { clearExternal, externalLine, externalSubs, loadSaved, maybeAutoFind, onDemand, subtitleSearchOn } from "../subtitles.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
@@ -41,6 +40,27 @@ import { useKeys } from "./nav.ts";
 import { Bar, Button, Spinner } from "./parts.tsx";
 
 const HIDE_AFTER = 5000;
+
+type RecordingApi = typeof import("../recording.ts");
+
+// Placeholders until the recording chunk loads (keeps `@tuned/shared/recording` out of first paint).
+const idleRecordingBusy = store<{ kind: "instant" | "scheduled"; title: string } | null>(null);
+const idleRecordingMessage = store<string | null>(null);
+
+/** Recording (and `@tuned/shared/recording`) stay out of the first-paint `index-*` chunk. */
+function useRecordingApi(): RecordingApi | null {
+    const [api, setApi] = useState<RecordingApi | null>(null);
+    useEffect(() => {
+        let live = true;
+        void import("../recording.ts").then((mod) => {
+            if (live) setApi(mod);
+        });
+        return () => {
+            live = false;
+        };
+    }, []);
+    return api;
+}
 
 export function Player() {
     const p = useStore(playback);
@@ -214,8 +234,9 @@ export function Player() {
         }
     });
 
-    const rec = useStore(recordingBusy);
-    const recNote = useStore(recordingMessage);
+    const recordingApi = useRecordingApi();
+    const rec = useStore(recordingApi?.recordingBusy ?? idleRecordingBusy);
+    const recNote = useStore(recordingApi?.recordingMessage ?? idleRecordingMessage);
     if (!p.item && !rec) return null;
     const item = p.item;
     const busy = p.state === "opening" || p.buffering;
@@ -407,7 +428,8 @@ function TopRow(props: {
         onClose: () => void;
         onBusy: () => void;
     }> | null>(null);
-    const recording = isRecordingInstant();
+    const recordingApi = useRecordingApi();
+    const recording = recordingApi?.isRecordingInstant() ?? false;
     const showSearch = !!props.item && subtitleSearchOn() && onDemand(props.item);
     const showSpeed = !props.live && !recording;
     useEffect(() => {
@@ -433,7 +455,11 @@ function TopRow(props: {
                 {textAt >= 0 ? <Button key="timing" label={t.subtitleTiming} onClick={props.onTiming} /> : null}
                 {props.onChannels ? <Button key="channels" label={t.channels} onClick={props.onChannels} /> : null}
                 {props.live || recording ? (
-                    <Button key="record" label={recording ? t.stopRecording : t.record} onClick={() => void toggleInstantRecord()} />
+                    <Button
+                        key="record"
+                        label={recording ? t.stopRecording : t.record}
+                        onClick={() => void recordingApi?.toggleInstantRecord()}
+                    />
                 ) : null}
                 {audio.length > 1 ? (
                     <Button

@@ -11,11 +11,12 @@ import { dismissDue, dueReminder, watchDue } from "../tune.ts";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
 import { LazyFilmPage, LazyShowPage } from "./lazy-details.tsx";
-import { LazyEventsScreen } from "./lazy-events.tsx";
-import { LazyFavouriteOrderScreen } from "./lazy-favourite-order.tsx";
+import { LazyEvents } from "./lazy-events.tsx";
+import { LazyCalibrateScreen } from "./lazy-calibrate.tsx";
+import { LazyFavouriteOrder } from "./lazy-favourite-order.tsx";
 import { LazyHealth } from "./lazy-health.tsx";
 import { LazyLog } from "./lazy-log.tsx";
-import { LazyPersonPageScreen } from "./lazy-person.tsx";
+import { LazyPerson } from "./lazy-person.tsx";
 import { routes, type Route } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
@@ -31,7 +32,7 @@ function screenFor(route: Route) {
         case "show":
             return <LazyShowPage item={route.item} />;
         case "person":
-            return <LazyPersonPageScreen personId={route.personId} name={route.personName} />;
+            return <LazyPerson personId={route.personId} name={route.personName} />;
         case "signin":
             return <SignIn purpose={route.purpose} />;
         case "manual":
@@ -41,11 +42,13 @@ function screenFor(route: Route) {
         case "health":
             return <LazyHealth />;
         case "favourite-order":
-            return <LazyFavouriteOrderScreen />;
+            return <LazyFavouriteOrder />;
+        case "calibrate":
+            return <LazyCalibrateScreen />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":
-            return <LazyEventsScreen />;
+            return <LazyEvents />;
     }
 }
 

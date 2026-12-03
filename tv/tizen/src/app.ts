@@ -385,6 +385,8 @@ export async function signOutEverything(): Promise<void> {
         async () => {
             const { clearRecordingSchedule } = await import("./recording.ts");
             await clearRecordingSchedule();
+            const { clearHubPreview } = await import("./hub-preview.ts");
+            clearHubPreview();
         },
         undefined,
     );
