@@ -25,6 +25,7 @@ import {
     togglePause,
     tracks,
 } from "../player/controller.ts";
+import { isRecordingInstant, recordingBusy, recordingMessage, toggleInstantRecord } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
@@ -169,12 +170,24 @@ export function Player() {
         }
     });
 
-    if (!p.item) return null;
+    const rec = useStore(recordingBusy);
+    const recNote = useStore(recordingMessage);
+    if (!p.item && !rec) return null;
     const item = p.item;
     const busy = p.state === "opening" || p.buffering;
     const { at, length } = position();
     return (
         <div ref={root} class={shown || guideOpen ? "player shown" : "player"} data-layer>
+            {rec ? (
+                <div class="rec-mark" role="status" aria-live="polite">
+                    REC · {rec.title}
+                </div>
+            ) : null}
+            {recNote ? (
+                <div class="tune-line" role="status">
+                    {recNote}
+                </div>
+            ) : null}
             {session && !session.found ? (
                 <div class="tune-line" role="status">
                     {t.tuning(session.at + 1, session.ids.length)}
@@ -195,25 +208,32 @@ export function Player() {
                     </div>
                 </div>
             ) : null}
-            {guideOpen && item.kind === "live" ? <MiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
-            {shown && !guideOpen && p.state !== "failed" ? (
+            {guideOpen && item?.kind === "live" ? <MiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
+            {shown && !guideOpen && p.state !== "failed" && (item || rec) ? (
                 <>
                     <TopRow
-                        live={item.kind === "live"}
+                        live={item?.kind === "live" || !!rec}
                         speed={p.speed}
-                        onChannels={item.kind === "live" && p.list.length > 1 ? toggleGuide : undefined}
+                        onChannels={item?.kind === "live" && p.list.length > 1 ? toggleGuide : undefined}
                     />
                     <div class="banner">
                         <div class="banner-head">
-                            <h2>{item.kind === "live" ? t.channelLine(numbers ? item.number : 0, item.name) : item.name}</h2>
+                            <h2>
+                                {rec
+                                    ? `${t.recording} · ${rec.title}`
+                                    : item!.kind === "live"
+                                      ? t.channelLine(numbers ? item!.number : 0, item!.name)
+                                      : item!.name}
+                            </h2>
                             <span class="time">{timeOfDay(Date.now())}</span>
                         </div>
+                        {rec ? <p class="muted">{t.recordingInstantNote}</p> : null}
                         {session?.found ? (
                             <div class="buttons" data-row>
                                 <Button label={t.nextStream} onClick={() => skipTune()} />
                             </div>
                         ) : null}
-                        {item.kind === "live" ? (
+                        {item?.kind === "live" ? (
                             <>
                                 {on.now ? (
                                     <div class="programme">
@@ -232,7 +252,7 @@ export function Player() {
                                     </div>
                                 ) : null}
                             </>
-                        ) : (
+                        ) : item ? (
                             <>
                                 {nextEpisodeVisible() ? (
                                     <div class="buttons" data-row>
@@ -246,7 +266,7 @@ export function Player() {
                                     {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
                                 </div>
                             </>
-                        )}
+                        ) : null}
                     </div>
                 </>
             ) : null}
@@ -259,18 +279,22 @@ export function Player() {
     );
 }
 
-/** Audio, captions, Channels and VOD speed as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
+/** Audio, captions, Channels, Record and VOD speed as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
 function TopRow(props: { live: boolean; speed: number; onChannels?: () => void }) {
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
     const [audioAt, setAudioAt] = useState(0);
     const [textAt, setTextAt] = useState(-1);
-    const showSpeed = !props.live;
-    if (!props.onChannels && audio.length < 2 && !text.length && !showSpeed) return null;
+    const recording = isRecordingInstant();
+    const showSpeed = !props.live && !recording;
+    if (!props.onChannels && audio.length < 2 && !text.length && !props.live && !recording && !showSpeed) return null;
     return (
         <div class="top-row" data-row>
             {props.onChannels ? <Button label={t.channels} onClick={props.onChannels} /> : null}
+            {props.live || recording ? (
+                <Button label={recording ? t.stopRecording : t.record} onClick={() => void toggleInstantRecord()} />
+            ) : null}
             {audio.length > 1 ? (
                 <Button
                     label={`${t.audio}: ${audio[audioAt]?.label || t.track(audioAt)}`}
