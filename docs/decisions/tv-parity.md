@@ -152,5 +152,4 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 - [lists](lists.md) — Order favourites and Recent channels
 - [tizen](tizen.md), [vega](vega.md)
 - [scope](scope.md) — no second video; no offline YouTube scrape into Tuned's player
-- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
