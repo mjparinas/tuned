@@ -62,13 +62,39 @@ test("reads logins from the phone and from pasted links", () => {
                     name: "Free",
                 },
                 { server: "tv.example:8080", username: "u", password: "p" },
+                {
+                    server: "http://192.168.1.20:8096",
+                    username: "ada",
+                    password: "secret",
+                    playlistUrl: "jellyfin:",
+                    name: "Home JF",
+                },
+                { server: "http://portal.example", username: "00:11:22:33:44:55", password: "", playlistUrl: "stalker:" },
+                {
+                    server: "http://plex.local:32400",
+                    username: "",
+                    password: "plex-token",
+                    playlistUrl: "plex:",
+                    name: "Plex",
+                },
             ],
         }),
     );
-    assert.equal(logins.length, 2);
+    assert.equal(logins.length, 4);
     assert.deepEqual(logins[0], { kind: "xtream", server: "http://tv.example:8080", username: "u", password: "p", name: "" });
     assert.equal(playlistName(logins[0]), "tv.example");
     assert.equal(logins[1].kind, "m3u");
+    assert.deepEqual(logins[2], {
+        kind: "media",
+        product: "jellyfin",
+        server: "http://192.168.1.20:8096",
+        username: "ada",
+        password: "secret",
+        guideUrl: "",
+        name: "Home JF",
+    });
+    assert.equal(logins[3].kind, "media");
+    assert.equal(logins[3].kind === "media" && logins[3].product, "plex");
     assert.deepEqual(fromLink("http://tv.example:8080/get.php?username=me&password=p%20w&type=m3u_plus"), {
         kind: "xtream",
         server: "http://tv.example:8080",

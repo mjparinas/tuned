@@ -6,6 +6,17 @@ export function toLogin(login: PlaylistLogin | null | undefined): Login | null {
     if (!login) return null;
     const name = login.name || undefined;
     if (login.kind === "xtream") return { kind: "xtream", server: login.server, username: login.username, password: login.password, name };
+    if (login.kind === "media") {
+        return {
+            kind: "media",
+            product: login.product,
+            server: login.server,
+            username: login.username,
+            password: login.password,
+            guideUrl: login.guideUrl || undefined,
+            name,
+        };
+    }
     return { kind: "link", playlistUrl: login.url, guideUrl: login.guideUrl || undefined, name };
 }
 
@@ -20,13 +31,15 @@ export const backupLogin = (backup: unknown): Login | null => backupLogins(backu
 export function sameLogin(a: Login, b: Login): boolean {
     if (a.kind === "xtream" && b.kind === "xtream")
         return a.server.replace(/\/+$/, "") === b.server.replace(/\/+$/, "") && a.username === b.username;
+    if (a.kind === "media" && b.kind === "media")
+        return a.product === b.product && a.server.replace(/\/+$/, "") === b.server.replace(/\/+$/, "") && a.username === b.username;
     return a.kind === "link" && b.kind === "link" && a.playlistUrl === b.playlistUrl;
 }
 
 /** What a playlist is called on screen: its own name, else its server's or link's host. Never the username or password. */
 export function playlistName(login: Login): string {
     if (login.name) return login.name;
-    const address = login.kind === "xtream" ? login.server : login.playlistUrl;
+    const address = login.kind === "link" ? login.playlistUrl : login.server;
     try {
         return new URL(address).host || address;
     } catch {

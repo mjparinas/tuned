@@ -1,9 +1,31 @@
-// A playlist login on a TV: an Xtream server, or an M3U link with its guide. Never logged, never shown whole: the
-// password stays in the app's own storage and every message about a link goes through `redact` (security.md).
+// A playlist login on a TV: an Xtream server, an M3U link with its guide, or a Plex / Jellyfin / Emby media server.
+// Never logged, never shown whole: the password stays in the app's own storage and every message about a link goes
+// through `redact` (security.md).
+
+export type MediaProduct = "plex" | "jellyfin" | "emby";
+
+export type MediaServerLogin = {
+    readonly kind: "media";
+    readonly product: MediaProduct;
+    readonly server: string;
+    /** Jellyfin / Emby username; blank for Plex (token in [password]). */
+    readonly username: string;
+    /** Jellyfin / Emby password, or a Plex X-Plex-Token. */
+    readonly password: string;
+    readonly guideUrl: string;
+    readonly name: string;
+};
 
 export type PlaylistLogin =
     | { readonly kind: "xtream"; readonly server: string; readonly username: string; readonly password: string; readonly name: string }
-    | { readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string };
+    | { readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string }
+    | MediaServerLogin;
+
+const MEDIA_MARKERS: Record<string, MediaProduct> = {
+    "plex:": "plex",
+    "jellyfin:": "jellyfin",
+    "emby:": "emby",
+};
 
 const withScheme = (value: string): string => (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
 
@@ -19,6 +41,29 @@ export function m3uLogin(url: string, guideUrl = "", name = ""): PlaylistLogin |
     const link = url.trim();
     if (!link) return null;
     return { kind: "m3u", url: withScheme(link), guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "", name: name.trim() };
+}
+
+/** A Plex, Jellyfin or Emby server. Plex keeps its token in [password] and leaves [username] blank. */
+export function mediaLogin(
+    product: MediaProduct,
+    server: string,
+    username: string,
+    password: string,
+    guideUrl = "",
+    name = "",
+): MediaServerLogin | null {
+    const s = server.trim().replace(/\/+$/, "");
+    if (!s || !password) return null;
+    if (product !== "plex" && !username.trim()) return null;
+    return {
+        kind: "media",
+        product,
+        server: withScheme(s),
+        username: product === "plex" ? "" : username.trim(),
+        password,
+        guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "",
+        name: name.trim(),
+    };
 }
 
 /**
@@ -57,22 +102,25 @@ function decode(value: string): string {
 /** The name a playlist shows under: its own, or the server's host. */
 export function playlistName(login: PlaylistLogin): string {
     if (login.name) return login.name;
-    const link = login.kind === "xtream" ? login.server : login.url;
+    const link = login.kind === "m3u" ? login.url : login.server;
     const host = /^[a-z][a-z0-9+.-]*:\/\/([^/?#:]+)/i.exec(link)?.[1];
     return host ?? "Playlist";
 }
 
-/** The same playlist, whatever its name: same server and user, or same link. */
+/** The same playlist, whatever its name: same server and user, or same link / media marker. */
 export function samePlaylist(a: PlaylistLogin, b: PlaylistLogin): boolean {
     if (a.kind === "xtream" && b.kind === "xtream") return a.server.toLowerCase() === b.server.toLowerCase() && a.username === b.username;
     if (a.kind === "m3u" && b.kind === "m3u") return a.url === b.url;
+    if (a.kind === "media" && b.kind === "media") {
+        return a.product === b.product && a.server.toLowerCase() === b.server.toLowerCase() && a.username === b.username;
+    }
     return false;
 }
 
 /**
  * The playlists in what a phone sealed for the TV: the phone page's `{ version, playlists }` or the app's whole sync
  * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Files and MAC portals can't
- * be sent, so they're left out.
+ * be sent, so they're left out; media servers (Plex / Jellyfin / Emby) are accepted once the TV supports them.
  */
 export function fromHandoff(json: string): PlaylistLogin[] {
     let root: unknown;
@@ -87,9 +135,17 @@ export function fromHandoff(json: string): PlaylistLogin[] {
     for (const item of list) {
         const p = item as Record<string, unknown>;
         const str = (key: string) => (typeof p?.[key] === "string" ? (p[key] as string) : "");
-        const login = str("server")
-            ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
-            : m3uLogin(str("playlistUrl"), str("guideUrl"), str("name"));
+        const playlistUrl = str("playlistUrl");
+        const marker = MEDIA_MARKERS[playlistUrl];
+        // Files and MAC portals can't run on a TV web / Vega app; media servers can once the TV reaches the LAN.
+        if (playlistUrl === "stalker:" || playlistUrl.startsWith("file:")) continue;
+        const login = marker
+            ? mediaLogin(marker, str("server"), str("username"), str("password"), str("guideUrl"), str("name"))
+            : str("server") && !playlistUrl
+              ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
+              : playlistUrl
+                ? m3uLogin(playlistUrl, str("guideUrl"), str("name"))
+                : null;
         if (login && !out.some((o) => samePlaylist(o, login))) out.push(login);
     }
     return out;
@@ -103,4 +159,9 @@ export function handoffAccountLink(json: string): string | null {
     } catch {
         return null;
     }
+}
+
+/** Android's playlistUrl marker for a media-server login (`plex:` / `jellyfin:` / `emby:`). */
+export function mediaMarker(product: MediaProduct): string {
+    return `${product}:`;
 }

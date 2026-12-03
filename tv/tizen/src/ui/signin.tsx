@@ -2,9 +2,19 @@
 // sends the login (sealed so only this TV can open it) or signs the TV in (onboarding.md › TV sign-in). Typing a login
 // with the remote is the other way in. Free is one playlist; more is Premium through the account (premium.md).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { fromLink, m3uLogin, xtreamLogin, type SignInCode } from "@tuned/shared";
+import {
+    checkMediaLogin,
+    fromLink,
+    m3uLogin,
+    mediaLogin,
+    xtreamLogin,
+    type MediaProduct,
+    type PlaylistLogin,
+    type SignInCode,
+} from "@tuned/shared";
 import { account, addPlaylist, canAddPlaylist, playlists, tunedAccount } from "../app.ts";
 import { log } from "../log.ts";
+import { tvFetch } from "../net.ts";
 import { t } from "../strings.ts";
 import { back, open } from "./nav.ts";
 import { Brand, Button, Qr, Screen, Spinner } from "./parts.tsx";
@@ -114,9 +124,12 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
     );
 }
 
-/** Typing an Xtream login or a playlist link with the remote and the TV's keyboard. */
+type ManualKind = "xtream" | "link" | "media";
+
+/** Typing an Xtream login, a playlist link, or a media server with the remote and the TV's keyboard. */
 export function Manual() {
-    const [kind, setKind] = useState<"xtream" | "link">("xtream");
+    const [kind, setKind] = useState<ManualKind>("xtream");
+    const [product, setProduct] = useState<MediaProduct>("jellyfin");
     const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "" });
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
@@ -136,12 +149,12 @@ export function Manual() {
         </label>
     );
     const submit = () => {
-        const login =
-            kind === "xtream"
-                ? xtreamLogin(fields.server, fields.username, fields.password)
-                : (fromLink(fields.url, fields.guide) ?? m3uLogin(fields.url, fields.guide));
+        let login: PlaylistLogin | null = null;
+        if (kind === "xtream") login = xtreamLogin(fields.server, fields.username, fields.password);
+        else if (kind === "link") login = fromLink(fields.url, fields.guide) ?? m3uLogin(fields.url, fields.guide);
+        else login = mediaLogin(product, fields.server, fields.username, fields.password, fields.guide);
         if (!login) {
-            setProblem(kind === "xtream" ? t.fillXtream : t.fillLink);
+            setProblem(kind === "xtream" ? t.fillXtream : kind === "link" ? t.fillLink : product === "plex" ? t.fillPlex : t.fillMedia);
             return;
         }
         if (!canAddPlaylist()) {
@@ -149,23 +162,33 @@ export function Manual() {
             return;
         }
         setBusy(true);
-        void addPlaylist(login)
-            .then(() => {
-                // Back to where adding started: Settings, or the first screen, which now shows the download.
-                back();
-                if (playlists.get().length > 1) back();
-            })
-            .catch((error: unknown) => {
-                log("Manual", String((error as Error)?.message ?? error));
-                setBusy(false);
-            });
+        setProblem(null);
+        const run = async () => {
+            if (login.kind === "media") {
+                const ok = await checkMediaLogin(tvFetch, login);
+                if (!ok) {
+                    setProblem(t.mediaRefused);
+                    setBusy(false);
+                    return;
+                }
+            }
+            await addPlaylist(login);
+            // Back to where adding started: Settings, or the first screen, which now shows the download.
+            back();
+            if (playlists.get().length > 1) back();
+        };
+        void run().catch((error: unknown) => {
+            log("Manual", String((error as Error)?.message ?? error));
+            setProblem(t.loadFailed.unreachable);
+            setBusy(false);
+        });
     };
     return (
         <Screen class="manual">
             <Brand />
             <h1>{t.typeInstead}</h1>
             <div class="groups" data-row role="tablist">
-                {(["xtream", "link"] as const).map((k) => (
+                {(["xtream", "link", "media"] as const).map((k) => (
                     <button
                         key={k}
                         type="button"
@@ -176,19 +199,43 @@ export function Manual() {
                         data-start={k === "xtream" ? "" : undefined}
                         onClick={() => setKind(k)}
                     >
-                        {k === "xtream" ? t.xtream : t.link}
+                        {k === "xtream" ? t.xtream : k === "link" ? t.link : t.mediaServer}
                     </button>
                 ))}
             </div>
+            {kind === "media" ? (
+                <div class="groups" data-row role="tablist">
+                    {(["plex", "jellyfin", "emby"] as const).map((p) => (
+                        <button
+                            key={p}
+                            type="button"
+                            role="tab"
+                            aria-selected={product === p}
+                            class={product === p ? "chip picked" : "chip"}
+                            data-focus
+                            onClick={() => setProduct(p)}
+                        >
+                            {p === "plex" ? t.plex : p === "jellyfin" ? t.jellyfin : t.emby}
+                        </button>
+                    ))}
+                </div>
+            ) : null}
             {kind === "xtream" ? (
                 <>
                     {field("server", t.server, "url")}
                     {field("username", t.username)}
                     {field("password", t.password, "password")}
                 </>
-            ) : (
+            ) : kind === "link" ? (
                 <>
                     {field("url", t.playlistUrl, "url")}
+                    {field("guide", t.guideUrl, "url")}
+                </>
+            ) : (
+                <>
+                    {field("server", t.server, "url")}
+                    {product !== "plex" ? field("username", t.username) : null}
+                    {field("password", product === "plex" ? t.plexToken : t.password, "password")}
                     {field("guide", t.guideUrl, "url")}
                 </>
             )}

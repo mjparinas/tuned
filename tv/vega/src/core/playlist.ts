@@ -4,9 +4,11 @@
 // letting the screen draw between them so the stick never freezes, and gives its movies and shows in the same read.
 import type { Hiding } from "@tuned/shared/filters";
 import { DEFAULT_IMPORT_HIDING } from "@tuned/shared/lazy";
+import { MediaClient, mediaEpisodeItem, mediaLink, parseMediaShow, showStandInUrl, type MediaServerLogin } from "@tuned/shared/mediaserver";
 import { HttpError, type Http } from "./http";
+import { asFetch } from "./mediaFetch";
 import { M3uReader } from "./m3u";
-import type { Library, Lineup, Login } from "./models";
+import type { Category, Channel, Episode, Library, Lineup, Login, Title } from "./models";
 import { t } from "../ui/strings";
 import { eta, type StepProgress } from "./progress";
 import { accountUrl, readAccount, parseCategories, parseLiveStreams, parseMovies, parseShows } from "./xtream";
@@ -40,6 +42,18 @@ function downloader(http: Http, onProgress: OnProgress, now: () => number) {
     };
 }
 
+function asMediaLogin(login: Extract<Login, { kind: "media" }>): MediaServerLogin {
+    return {
+        kind: "media",
+        product: login.product,
+        server: login.server,
+        username: login.username,
+        password: login.password,
+        guideUrl: login.guideUrl ?? "",
+        name: login.name ?? "",
+    };
+}
+
 /** Live TV; a link's movies and shows come with it, read from the same file. */
 export async function downloadLineup(
     http: Http,
@@ -59,6 +73,17 @@ export async function downloadLineup(
         if (!channels.length) throw new PlaylistError("empty");
         const used = new Set(channels.map((c) => c.categoryId));
         return { categories: categories.filter((c) => used.has(c.id)), channels, timezone, savedAt: now() };
+    }
+
+    if (login.kind === "media") {
+        onProgress({ step: 1, steps: 2, label: t.checkingLogin });
+        const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
+        if (!client) throw new PlaylistError("wrong login");
+        onProgress({ step: 2, steps: 2, label: t.downloadingChannels });
+        const channels = await mediaChannels(client, login.product);
+        if (!channels.length) throw new PlaylistError("empty");
+        const categories = categoriesFrom(channels);
+        return { categories, channels, savedAt: now() };
     }
 
     const text = await download(login.playlistUrl, 1, 2, t.downloadingPlaylist);
@@ -82,13 +107,32 @@ export async function downloadLineup(
     };
 }
 
-/** An Xtream server's movies and shows, after Live TV: four numbered steps, each a JSON answer from player_api.php. */
+/** An Xtream or media server's movies and shows, after Live TV. */
 export async function downloadLibrary(
     http: Http,
-    login: Extract<Login, { kind: "xtream" }>,
+    login: Extract<Login, { kind: "xtream" | "media" }>,
     onProgress: OnProgress,
     now: () => number = Date.now,
 ): Promise<Library> {
+    if (login.kind === "media") {
+        onProgress({ step: 1, steps: 3, label: t.checkingLogin });
+        const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
+        if (!client) throw new PlaylistError("wrong login");
+        onProgress({ step: 2, steps: 3, label: t.downloadingMovies });
+        const movies = await mediaMovies(client, login.product);
+        onProgress({ step: 3, steps: 3, label: t.downloadingShows });
+        const shows = await mediaShows(client, login.product);
+        const used = (titles: { categoryId: string }[]) => new Set(titles.map((row) => row.categoryId));
+        const usedMovies = used(movies);
+        const usedShows = used(shows);
+        return {
+            movieCategories: categoriesFrom(movies).filter((c) => usedMovies.has(c.id)),
+            showCategories: categoriesFrom(shows).filter((c) => usedShows.has(c.id)),
+            movies,
+            shows,
+            savedAt: now(),
+        };
+    }
     const download = downloader(http, onProgress, now);
     const base = accountUrl(login.server, login.username, login.password);
     const get = async (action: string, step: number, label: string) => safeJson(await download(`${base}&action=${action}`, step, 4, label));
@@ -96,7 +140,7 @@ export async function downloadLibrary(
     const movies = parseMovies(await get("get_vod_streams", 2, t.downloadingMovies), login);
     const showCategories = parseCategories(await get("get_series_categories", 3, t.downloadingShowCategories));
     const shows = parseShows(await get("get_series", 4, t.downloadingShows));
-    const used = (titles: { categoryId: string }[]) => new Set(titles.map((t) => t.categoryId));
+    const used = (titles: { categoryId: string }[]) => new Set(titles.map((row) => row.categoryId));
     const usedMovies = used(movies);
     const usedShows = used(shows);
     return {
@@ -106,6 +150,75 @@ export async function downloadLibrary(
         shows,
         savedAt: now(),
     };
+}
+
+async function mediaChannels(client: MediaClient, product: MediaServerLogin["product"]): Promise<Channel[]> {
+    const rows = await client.channels();
+    return rows.map((channel, index) => ({
+        id: `c${product}-${channel.id}`,
+        name: channel.name,
+        number: channel.number ?? index + 1,
+        categoryId: channel.group.trim() || "Live TV",
+        logo: channel.logo,
+        url: mediaLink(product, channel.id),
+        guideId: channel.guideId ?? channel.id,
+    }));
+}
+
+async function mediaMovies(client: MediaClient, product: MediaServerLogin["product"]): Promise<Title[]> {
+    const rows = await client.movies();
+    return rows.map((item) => ({
+        id: `m${product}-${item.id}`,
+        kind: "movie" as const,
+        name: item.name,
+        categoryId: item.group.trim() || "Movie",
+        poster: item.logo,
+        year: item.year,
+        rating: null,
+        url: mediaLink(product, item.id),
+    }));
+}
+
+async function mediaShows(client: MediaClient, product: MediaServerLogin["product"]): Promise<Title[]> {
+    const rows = await client.shows();
+    return rows.map((item) => ({
+        id: `s${product}-${item.id}`,
+        kind: "show" as const,
+        name: item.name,
+        categoryId: item.group.trim() || "Series",
+        poster: item.logo,
+        year: item.year,
+        rating: null,
+        // Stand-in until the show is opened; episodes load through MediaClient.
+        url: showStandInUrl(product, item.id),
+    }));
+}
+
+function categoriesFrom(rows: { categoryId: string }[]): Category[] {
+    const seen = new Map<string, Category>();
+    for (const row of rows) {
+        if (!seen.has(row.categoryId)) seen.set(row.categoryId, { id: row.categoryId, name: row.categoryId });
+    }
+    return [...seen.values()];
+}
+
+/** Episodes for a media-server show stand-in. */
+export async function mediaEpisodes(http: Http, login: Extract<Login, { kind: "media" }>, title: Title): Promise<Episode[]> {
+    const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
+    if (!client || !title.url) return [];
+    const standIn = parseMediaShow(title.url);
+    if (!standIn || standIn.product !== login.product) return [];
+    const episodes = await client.episodes(standIn.id);
+    return episodes.map((ep, order) => {
+        const item = mediaEpisodeItem(login.product, title.name, title.categoryId, title.poster, ep, order);
+        return {
+            id: item.id,
+            season: item.season,
+            episode: item.episode,
+            name: item.name,
+            url: item.url,
+        };
+    });
 }
 
 function safeJson(text: string): unknown {
