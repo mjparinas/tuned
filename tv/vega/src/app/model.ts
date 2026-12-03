@@ -3,7 +3,7 @@
 // every refresh, sign-in and account check reports progress and how it ended. Movies and shows load after Live TV,
 // in the background, so they never hold up the channels.
 import { ACCOUNT_BASE, TunedAccount, type AccountState as SharedAccount } from "@tuned/shared/account";
-import { Favourites, favouritesInOrder, favouritesKey, moveFavourite } from "@tuned/shared/favourites";
+import { Favourites, favouritesInOrder, favouritesKey, moveFavourite, showFavouriteId, showFavouriteIdHex } from "@tuned/shared/favourites";
 import { RecentChannels, recentKey, type RecentWatch } from "@tuned/shared/recent";
 import {
     isKids,
@@ -58,7 +58,7 @@ import { importWatchedHistory, localEpisode, localFilm, type ImportMatch, type I
 import { decodeIntro, DEFAULT_SKIP_INTRO_MS, encodeIntro, intro, isSkipIntroMs, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
-import { search as searchItems } from "@tuned/shared/search";
+import { search as searchItems, searchText } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
 import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
@@ -1128,7 +1128,7 @@ export class AppModel {
     /** Stars or unstars a channel, movie or show, and says which for a few seconds. */
     async toggleFavourite(id: string, name: string): Promise<void> {
         const profile = this.currentProfile();
-        const android = profile && this.state.account ? this.androidIdOf(id) : null;
+        const android = profile && this.state.account ? this.favouriteAndroidIdOf(id) : null;
         if (!profile || !android) {
             const on = await this.favourites.toggle(id);
             return this.say({ on, name });
@@ -2363,27 +2363,42 @@ export class AppModel {
 
     // ---- Account Favourites and your own lists (docs/decisions/lists.md) ----
 
-    /** Account favourites matched on this stick (channels and movies), in Favourites order; shows stay on the stick. */
+    /** Account favourites matched on this stick (channels, movies and whole shows), in Favourites order. */
     private accountFavs: string[] = [];
     private index: { lineup: unknown; library: unknown; byHex: Map<string, string> } | null = null;
 
-    /** This playlist's channels, movies and Xtream shows by Android's id (as hex), built once per download. */
+    /**
+     * This playlist's channels, movies and whole shows by Android's id (as hex), built once per download. Shows use
+     * `StableId.show` (`showFavouriteId`), not a stream id, so they match the phone and Android TV.
+     */
     private androidIndex(): Map<string, string> {
         const { lineup, library } = this.state;
         if (this.index && this.index.lineup === lineup && this.index.library === library) return this.index.byHex;
         const byHex = new Map<string, string>();
         for (const c of lineup?.channels ?? []) byHex.set(androidIdHex("live", c.url, c.name), c.id);
         for (const m of library?.movies ?? []) if (m.url) byHex.set(androidIdHex("movie", m.url, m.name), m.id);
+        for (const s of library?.shows ?? []) byHex.set(showFavouriteIdHex(searchText(s.name)), s.id);
         this.index = { lineup, library, byHex };
         return byHex;
     }
 
-    /** Android's id for a channel or a movie on this stick; null for a show, which Android doesn't favourite or list. */
+    /**
+     * Android's stream id for a channel or movie on this stick (for your own lists). Null for a show: lists hold only
+     * channels and movies (lists.md); whole-show Favourites use [favouriteAndroidIdOf] instead.
+     */
     androidIdOf(id: string): string | null {
         const channel = this.state.lineup?.channels.find((c) => c.id === id);
         if (channel) return hexToId(androidIdHex("live", channel.url, channel.name));
         const movie = this.state.library?.movies.find((m) => m.id === id);
         return movie?.url ? hexToId(androidIdHex("movie", movie.url, movie.name)) : null;
+    }
+
+    /** Android's backup id for Favourites: a whole show's `showFavouriteId`, else the stream's id. */
+    favouriteAndroidIdOf(id: string): string | null {
+        const stream = this.androidIdOf(id);
+        if (stream) return stream;
+        const show = this.state.library?.shows.find((s) => s.id === id);
+        return show ? showFavouriteId(searchText(show.name)) : null;
     }
 
     /** The stick's ids for Android ids, in their order, leaving out what this playlist doesn't have. */
@@ -2397,16 +2412,16 @@ export class AppModel {
     }
 
     /**
-     * Favourites as shown: signed in to an account with profiles, the account's for channels and movies (as the phone
-     * and website keep them) and the stick's own for shows; otherwise the stick's own, per playlist and profile.
+     * Favourites as shown: signed in to an account with profiles, the account's (channels, movies and whole shows, as
+     * the phone and website keep them); otherwise the stick's own, per playlist and profile.
      */
     private showFavourites(fromAccount = true): void {
         const profile = this.state.account ? this.currentProfile() : null;
         const local = this.favourites?.ordered ?? [...(this.favourites?.all ?? [])];
         if (!profile) return this.set({ favourites: new Set(local) });
         if (fromAccount) this.accountFavs = this.onStick(profile.favourites);
-        const shows = new Set((this.state.library?.shows ?? []).map((x) => x.id));
-        this.set({ favourites: new Set([...this.accountFavs, ...local.filter((x) => shows.has(x))]) });
+        // Whole shows come from onStick via showFavouriteIdHex; account order is kept.
+        this.set({ favourites: new Set(this.accountFavs) });
     }
 
     /** Live watches from the account (Android's rememberChannel: no duration) join the Recent chip. */
@@ -2447,7 +2462,8 @@ export class AppModel {
             return;
         }
         const accountBefore = this.accountFavs;
-        this.accountFavs = ordered.filter((id) => accountBefore.includes(id) || live.has(id));
+        // Keep movies and whole shows after the reordered channels.
+        this.accountFavs = [...ordered, ...accountBefore.filter((id) => !live.has(id))];
         this.showFavourites(false);
         const androidIds = ordered.flatMap((id) => {
             const android = this.androidIdOf(id);
