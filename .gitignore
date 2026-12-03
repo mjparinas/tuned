@@ -22,3 +22,4 @@ app/libs/*.aar
 aarch64-release/
 armv7-release/
 x86_64-release/
+kotlin-js-store/

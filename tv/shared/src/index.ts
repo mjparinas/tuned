@@ -8,6 +8,7 @@ export * from "./login.ts";
 export * from "./file-playlist.ts";
 export * from "./mediaserver.ts";
 export * from "./playlist.ts";
+export * from "./playlist-switch.ts";
 export * from "./xmltv.ts";
 export * from "./handoff.ts";
 export * from "./account.ts";

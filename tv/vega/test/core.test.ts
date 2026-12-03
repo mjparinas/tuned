@@ -318,6 +318,25 @@ describe("storage", () => {
         expect(await store.keys()).toEqual(["other"]);
     });
 
+    it("keeps each playlist's catalogue under its own keys and prunes older copies", async () => {
+        const store = memoryStore();
+        const s = storage(store);
+        const channels = (name: string) => [{ id: "1", name, number: 1, categoryId: "1", logo: null, url: "u" }];
+        const head = { categories: [{ id: "1", name: "All" }], savedAt: 1 };
+        await s.saveLineup({ ...head, channels: channels("One") }, "current");
+        await s.saveLineup({ ...head, channels: channels("Two"), savedAt: 2 }, "p2");
+        await s.saveLineup({ ...head, channels: channels("Three"), savedAt: 3 }, "p3");
+        await s.saveLineup({ ...head, channels: channels("Four"), savedAt: 4 }, "p4");
+        // Newest three catalogues stay; the oldest ("current") is pruned.
+        expect(await s.loadLineup("current")).toBeNull();
+        expect((await s.loadLineup("p2"))?.channels[0]?.name).toBe("Two");
+        expect((await s.loadLineup("p3"))?.channels[0]?.name).toBe("Three");
+        expect((await s.loadLineup("p4"))?.channels[0]?.name).toBe("Four");
+        expect((await s.listCatalogueIds()).sort()).toEqual(["p2", "p3", "p4"]);
+        await s.forgetCatalogue("p4");
+        expect(await s.loadLineup("p4")).toBeNull();
+    });
+
     it("keeps movies and shows in chunks beside the lineup, and where each was left, newest kept", async () => {
         const store = memoryStore();
         const s = storage(store);
