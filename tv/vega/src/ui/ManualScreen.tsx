@@ -1,8 +1,9 @@
-// Typing a login with the remote, for someone without a phone: an Xtream login (a pasted get.php link fills all
-// three boxes, as on Android), an M3U link, a Plex / Jellyfin / Emby media server, or a local M3U file. Vega's sandbox
-// has no system file picker, so the file tab pastes the playlist text; Tuned keeps its own copy on the stick.
+// Typing a login with the remote, for someone without a phone: an Xtream login (a pasted get.php link fills all three
+// boxes, as on Android), an M3U link, a MAC portal, a Plex / Jellyfin / Emby media server, or a local M3U file. Vega's
+// sandbox has no system file picker, so the file tab pastes the playlist text; Tuned keeps its own copy on the stick.
 import * as React from "react";
 import { Text, TextInput, View } from "react-native";
+import { stalkerLogin } from "@tuned/shared/login";
 import { checkMediaLogin, mediaLogin, type MediaProduct } from "@tuned/shared/mediaserver";
 import type { AppModel } from "../app/model";
 import type { Login } from "../core/models";
@@ -61,7 +62,7 @@ function Field({
     );
 }
 
-type Kind = "xtream" | "link" | "media" | "file";
+type Kind = "xtream" | "link" | "stalker" | "media" | "file";
 
 export function ManualScreen({ model }: { model: AppModel }) {
     const dp = useDp();
@@ -72,6 +73,8 @@ export function ManualScreen({ model }: { model: AppModel }) {
     const [password, setPassword] = React.useState("");
     const [playlist, setPlaylist] = React.useState("");
     const [guide, setGuide] = React.useState("");
+    const [portal, setPortal] = React.useState("");
+    const [mac, setMac] = React.useState("");
     const [name, setName] = React.useState("");
     const [fileText, setFileText] = React.useState("");
     const [problem, setProblem] = React.useState<string | null>(null);
@@ -109,6 +112,17 @@ export function ManualScreen({ model }: { model: AppModel }) {
                 name: name.trim() || undefined,
             };
         }
+        if (kind === "stalker") {
+            const made = stalkerLogin(portal, mac, guide, name);
+            if (made?.kind === "stalker")
+                login = {
+                    kind: "stalker",
+                    portal: made.portal,
+                    mac: made.mac,
+                    guideUrl: made.guideUrl || undefined,
+                    name: made.name || undefined,
+                };
+        }
         if (kind === "media") {
             const media = mediaLogin(product, server, username, password, guide);
             if (media)
@@ -124,7 +138,15 @@ export function ManualScreen({ model }: { model: AppModel }) {
         }
         if (!login) {
             return setProblem(
-                kind === "xtream" ? t.fillXtream : kind === "link" ? t.fillLink : product === "plex" ? t.fillPlex : t.fillMedia,
+                kind === "xtream"
+                    ? t.fillXtream
+                    : kind === "stalker"
+                      ? t.fillStalker
+                      : kind === "link"
+                        ? t.fillLink
+                        : product === "plex"
+                          ? t.fillPlex
+                          : t.fillMedia,
             );
         }
         setProblem(null);
@@ -160,6 +182,7 @@ export function ManualScreen({ model }: { model: AppModel }) {
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: dp(10) }}>
                     <Button label={t.xtream} filled={kind === "xtream"} onPress={() => setKind("xtream")} />
                     <Button label={t.link} filled={kind === "link"} onPress={() => setKind("link")} />
+                    <Button label={t.stalker} filled={kind === "stalker"} onPress={() => setKind("stalker")} />
                     <Button label={t.mediaServer} filled={kind === "media"} onPress={() => setKind("media")} />
                     <Button label={t.file} filled={kind === "file"} onPress={() => setKind("file")} />
                 </View>
@@ -175,11 +198,20 @@ export function ManualScreen({ model }: { model: AppModel }) {
                         <Field label={t.server} value={server} onChange={typedServer} start />
                         <Field label={t.username} value={username} onChange={setUsername} />
                         <Field label={t.password} value={password} onChange={setPassword} secret />
+                        <Field label={t.playlistName} value={name} onChange={setName} />
+                    </>
+                ) : kind === "stalker" ? (
+                    <>
+                        <Field label={t.portal} value={portal} onChange={setPortal} start />
+                        <Field label={t.mac} value={mac} onChange={setMac} />
+                        <Field label={t.guideUrl} value={guide} onChange={setGuide} />
+                        <Field label={t.playlistName} value={name} onChange={setName} />
                     </>
                 ) : kind === "link" ? (
                     <>
                         <Field label={t.playlistUrl} value={playlist} onChange={setPlaylist} start />
                         <Field label={t.guideUrl} value={guide} onChange={setGuide} />
+                        <Field label={t.playlistName} value={name} onChange={setName} />
                     </>
                 ) : kind === "media" ? (
                     <>

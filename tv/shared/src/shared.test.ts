@@ -81,7 +81,7 @@ test("reads logins from the phone and from pasted links", () => {
             ],
         }),
     );
-    assert.equal(logins.length, 4);
+    assert.equal(logins.length, 5);
     assert.deepEqual(logins[0], { kind: "xtream", server: "http://tv.example:8080", username: "u", password: "p", name: "" });
     assert.equal(playlistName(logins[0]), "tv.example");
     assert.equal(logins[1].kind, "m3u");
@@ -94,8 +94,9 @@ test("reads logins from the phone and from pasted links", () => {
         guideUrl: "",
         name: "Home JF",
     });
-    assert.equal(logins[3].kind, "media");
-    assert.equal(logins[3].kind === "media" && logins[3].product, "plex");
+    assert.equal(logins[3].kind, "stalker");
+    assert.equal(logins[4].kind, "media");
+    assert.equal(logins[4].kind === "media" && logins[4].product, "plex");
     assert.deepEqual(fromLink("http://tv.example:8080/get.php?username=me&password=p%20w&type=m3u_plus"), {
         kind: "xtream",
         server: "http://tv.example:8080",

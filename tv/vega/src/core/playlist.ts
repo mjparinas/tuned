@@ -2,9 +2,22 @@
 // answer player_api.php in JSON, which is smaller and quicker to read than their M3U: Live TV first, so the channels
 // show as soon as they can, then movies and shows on their own (`downloadLibrary`). A link is read as M3U in slices,
 // letting the screen draw between them so the stick never freezes, and gives its movies and shows in the same read.
+// A MAC portal is read through `@tuned/shared/stalker-portal`, Live TV first, then films and shows.
 import type { Hiding } from "@tuned/shared/filters";
+import { isAdult } from "@tuned/shared/filters";
 import { DEFAULT_IMPORT_HIDING } from "@tuned/shared/lazy";
-import { MediaClient, mediaEpisodeItem, mediaLink, parseMediaShow, showStandInUrl, type MediaServerLogin } from "@tuned/shared/mediaserver";
+import {
+    MediaClient,
+    mediaEpisodeItem,
+    mediaLink,
+    parseMediaShow,
+    showStandInUrl as mediaShowStandInUrl,
+    type MediaServerLogin,
+} from "@tuned/shared/mediaserver";
+import { StalkerError, StalkerPortal } from "@tuned/shared/stalker-portal";
+import { LIVE, SERIES, VOD, guideId, link as stalkerLink, showStandInUrl as stalkerShowStandInUrl } from "@tuned/shared/stalker";
+import { androidId } from "@tuned/shared/stableid";
+import { sha256 } from "@noble/hashes/sha2";
 import { HttpError, type Http } from "./http";
 import { asFetch } from "./mediaFetch";
 import { M3uReader } from "./m3u";
@@ -14,6 +27,20 @@ import { readPlaylistFile } from "./playlist-files";
 import { t } from "../ui/strings";
 import { eta, type StepProgress } from "./progress";
 import { accountUrl, readAccount, parseCategories, parseLiveStreams, parseMovies, parseShows } from "./xtream";
+
+const stalkerDigest = async (data: Uint8Array) => sha256(data).buffer as ArrayBuffer;
+
+function asMediaLogin(login: Extract<Login, { kind: "media" }>): MediaServerLogin {
+    return {
+        kind: "media",
+        product: login.product,
+        server: login.server,
+        username: login.username,
+        password: login.password,
+        guideUrl: login.guideUrl ?? "",
+        name: login.name ?? "",
+    };
+}
 
 export class PlaylistError extends Error {
     constructor(public readonly reason: "wrong login" | "expired" | "unreachable" | "empty" | "not a playlist") {
@@ -44,18 +71,6 @@ function downloader(http: Http, onProgress: OnProgress, now: () => number) {
     };
 }
 
-function asMediaLogin(login: Extract<Login, { kind: "media" }>): MediaServerLogin {
-    return {
-        kind: "media",
-        product: login.product,
-        server: login.server,
-        username: login.username,
-        password: login.password,
-        guideUrl: login.guideUrl ?? "",
-        name: login.name ?? "",
-    };
-}
-
 /** Live TV; a link or file's movies and shows come with it, read from the same M3U. */
 export async function downloadLineup(
     http: Http,
@@ -77,6 +92,8 @@ export async function downloadLineup(
         const used = new Set(channels.map((c) => c.categoryId));
         return { categories: categories.filter((c) => used.has(c.id)), channels, timezone, savedAt: now() };
     }
+
+    if (login.kind === "stalker") return downloadStalkerLineup(http, login, onProgress, now, hiding);
 
     if (login.kind === "media") {
         onProgress({ step: 1, steps: 2, label: t.checkingLogin });
@@ -123,13 +140,14 @@ export async function downloadLineup(
     };
 }
 
-/** An Xtream or media server's movies and shows, after Live TV. */
+/** An Xtream, MAC portal or media server's movies and shows, after Live TV. */
 export async function downloadLibrary(
     http: Http,
-    login: Extract<Login, { kind: "xtream" | "media" }>,
+    login: Extract<Login, { kind: "xtream" } | { kind: "stalker" } | { kind: "media" }>,
     onProgress: OnProgress,
     now: () => number = Date.now,
 ): Promise<Library> {
+    if (login.kind === "stalker") return downloadStalkerLibrary(http, login, onProgress, now);
     if (login.kind === "media") {
         onProgress({ step: 1, steps: 3, label: t.checkingLogin });
         const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
@@ -156,9 +174,129 @@ export async function downloadLibrary(
     const movies = parseMovies(await get("get_vod_streams", 2, t.downloadingMovies), login);
     const showCategories = parseCategories(await get("get_series_categories", 3, t.downloadingShowCategories));
     const shows = parseShows(await get("get_series", 4, t.downloadingShows));
-    const used = (titles: { categoryId: string }[]) => new Set(titles.map((row) => row.categoryId));
+    const used = (titles: { categoryId: string }[]) => new Set(titles.map((t) => t.categoryId));
     const usedMovies = used(movies);
     const usedShows = used(shows);
+    return {
+        movieCategories: movieCategories.filter((c) => usedMovies.has(c.id)),
+        showCategories: showCategories.filter((c) => usedShows.has(c.id)),
+        movies,
+        shows,
+        savedAt: now(),
+    };
+}
+
+async function downloadStalkerLineup(
+    http: Http,
+    login: Extract<Login, { kind: "stalker" }>,
+    onProgress: OnProgress,
+    now: () => number,
+    hiding: Hiding,
+): Promise<Lineup & { library?: Library }> {
+    onProgress({ step: 1, steps: 3, label: t.checkingLogin });
+    const portal = new StalkerPortal(asFetch(http), login.portal, login.mac, stalkerDigest);
+    let ok = false;
+    try {
+        ok = await portal.signIn();
+    } catch (error) {
+        if (error instanceof StalkerError && error.reason === "unreachable") throw new PlaylistError("unreachable");
+        throw new PlaylistError("unreachable");
+    }
+    if (!ok) throw new PlaylistError("wrong login");
+    onProgress({ step: 2, steps: 3, label: t.downloadingCategories });
+    onProgress({ step: 3, steps: 3, label: t.downloadingChannels });
+    const raw = await portal.channels();
+    const categories: Category[] = [];
+    const seen = new Map<string, string>();
+    const channels: Channel[] = [];
+    let number = 1;
+    for (const c of raw) {
+        if (hiding.hideAdult && (c.adult || isAdult(c.genre, c.name))) continue;
+        let categoryId = seen.get(c.genre);
+        if (!categoryId) {
+            categoryId = `g${seen.size + 1}`;
+            seen.set(c.genre, categoryId);
+            categories.push({ id: categoryId, name: c.genre || "Uncategorized" });
+        }
+        const url = stalkerLink(LIVE, c.id, c.cmd);
+        channels.push({
+            id: androidId("live", url, c.name),
+            name: c.name,
+            number: number++,
+            categoryId,
+            logo: c.logo,
+            url,
+            guideId: guideId(c),
+        });
+    }
+    if (!channels.length) throw new PlaylistError("empty");
+    return { categories, channels, savedAt: now(), ...(login.guideUrl ? { guideUrl: login.guideUrl } : {}) };
+}
+
+async function downloadStalkerLibrary(
+    http: Http,
+    login: Extract<Login, { kind: "stalker" }>,
+    onProgress: OnProgress,
+    now: () => number,
+): Promise<Library> {
+    const portal = new StalkerPortal(asFetch(http), login.portal, login.mac, stalkerDigest);
+    if (!(await portal.signIn())) throw new PlaylistError("wrong login");
+    onProgress({ step: 1, steps: 4, label: t.downloadingMovieCategories });
+    const movieCategories: Category[] = [];
+    const movies: Title[] = [];
+    const showCategories: Category[] = [];
+    const shows: Title[] = [];
+    for (const cat of await portal.categories(VOD)) {
+        movieCategories.push({ id: cat.id, name: cat.title || "Uncategorized" });
+        onProgress({ step: 2, steps: 4, label: t.downloadingMovies });
+        await portal.library(VOD, cat.id, (v) => {
+            if (v.isSeries) {
+                const url = stalkerShowStandInUrl(VOD, v.id, v.cmd, v.episodes);
+                shows.push({
+                    id: androidId("show", url, v.name),
+                    kind: "show",
+                    name: v.name,
+                    categoryId: cat.id,
+                    poster: v.logo,
+                    year: null,
+                    rating: null,
+                    url,
+                });
+            } else {
+                const url = stalkerLink(VOD, v.id, v.cmd);
+                movies.push({
+                    id: androidId("movie", url, v.name),
+                    kind: "movie",
+                    name: v.name,
+                    categoryId: cat.id,
+                    poster: v.logo,
+                    year: null,
+                    rating: null,
+                    url,
+                });
+            }
+        });
+    }
+    onProgress({ step: 3, steps: 4, label: t.downloadingShowCategories });
+    for (const cat of await portal.categories(SERIES)) {
+        showCategories.push({ id: cat.id, name: cat.title || "Uncategorized" });
+        onProgress({ step: 4, steps: 4, label: t.downloadingShows });
+        await portal.library(SERIES, cat.id, (v) => {
+            const url = stalkerShowStandInUrl(SERIES, v.id, v.cmd, v.episodes);
+            shows.push({
+                id: androidId("show", url, v.name),
+                kind: "show",
+                name: v.name,
+                categoryId: cat.id,
+                poster: v.logo,
+                year: null,
+                rating: null,
+                url,
+            });
+        });
+    }
+    const usedMovies = new Set(movies.map((m) => m.categoryId));
+    const usedShows = new Set(shows.map((s) => s.categoryId));
     return {
         movieCategories: movieCategories.filter((c) => usedMovies.has(c.id)),
         showCategories: showCategories.filter((c) => usedShows.has(c.id)),
@@ -205,8 +343,7 @@ async function mediaShows(client: MediaClient, product: MediaServerLogin["produc
         poster: item.logo,
         year: item.year,
         rating: null,
-        // Stand-in until the show is opened; episodes load through MediaClient.
-        url: showStandInUrl(product, item.id),
+        url: mediaShowStandInUrl(product, item.id),
     }));
 }
 

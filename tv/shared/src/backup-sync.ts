@@ -1,10 +1,10 @@
 // One Tuned-account backup round-trip for the TV apps (docs/decisions/accounts.md): pull and apply the backup, join
 // settings and compatible playlists with what is on the device, and push local changes the same way Android's
 // CloudSyncRepository does. Profiles, lists and history already flow through `@tuned/shared/lists`; this module covers
-// the full copy join, TV settings, and playlist keep/skip for source types the port cannot open.
+// the full copy join, TV settings, and playlist keep/skip for source types that stay device-only (local files).
 import { backupVersion, decide, fingerprint, type SyncStep } from "./cloud-sync.ts";
 import { mergeCopy, PARTIAL, sameCopy } from "./copy-merge.ts";
-import { fromHandoff, type PlaylistLogin } from "./login.ts";
+import { fromHandoff, mediaMarker, type PlaylistLogin } from "./login.ts";
 import { parseKeepingIds, stringifyKeepingIds, type BackupAccess } from "./lists.ts";
 import type { CryptoLike, KeyValueStore, Log } from "./platform.ts";
 import {
@@ -63,7 +63,7 @@ export function syncCopyOf(parsed: unknown): Obj | null {
     return copy ?? root;
 }
 
-/** Playlists a TV can open from a backup: Xtream and M3U links only; files, MAC portals and media servers are skipped. */
+/** Playlists a TV can open from a backup: Xtream, M3U links, MAC portals and media servers; local files are skipped. */
 export function compatiblePlaylists(copy: Obj | null | undefined): PlaylistLogin[] {
     if (!copy) return [];
     return fromHandoff(JSON.stringify({ playlists: copy.playlists ?? [] }));
@@ -80,8 +80,8 @@ export function playlistKey(p: Obj): string {
 }
 
 /**
- * Joins this TV's openable playlists onto the backup's list without dropping phone-only kinds (files, MAC portals,
- * media servers) the port cannot open yet — a mixed backup keeps those entries in order.
+ * Joins this TV's openable playlists onto the backup's list without dropping local file playlists a TV did not send —
+ * a mixed backup keeps those entries in order.
  */
 export function keepMixedPlaylists(local: Obj[], remote: unknown): Obj[] {
     const remoteList = Array.isArray(remote) ? remote.filter((p): p is Obj => !!p && typeof p === "object" && !Array.isArray(p)) : [];
@@ -100,6 +100,30 @@ export function playlistRows(logins: PlaylistLogin[]): Obj[] {
         }
         if (l.kind === "m3u") {
             return [{ server: "", username: "", password: "", playlistUrl: l.url, guideUrl: l.guideUrl, name: l.name }];
+        }
+        if (l.kind === "stalker") {
+            return [
+                {
+                    server: l.portal,
+                    username: l.mac,
+                    password: "",
+                    playlistUrl: "stalker:",
+                    guideUrl: l.guideUrl,
+                    name: l.name,
+                },
+            ];
+        }
+        if (l.kind === "media") {
+            return [
+                {
+                    server: l.server,
+                    username: l.username,
+                    password: l.password,
+                    playlistUrl: mediaMarker(l.product),
+                    guideUrl: l.guideUrl,
+                    name: l.name,
+                },
+            ];
         }
         return [];
     });

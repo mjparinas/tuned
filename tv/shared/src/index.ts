@@ -16,3 +16,5 @@ export * from "./player.ts";
 export * from "./last-channel.ts";
 export * from "./guide.ts";
 export * from "./i18n.ts";
+export * from "./stalker-portal.ts";
+// Stalker helpers (`showStandInUrl` and MAC links) live on the subpath; the barrel keeps the media-server `showStandInUrl`.

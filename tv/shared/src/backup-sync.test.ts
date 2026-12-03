@@ -32,14 +32,15 @@ const portal = {
     name: "Portal",
 };
 
-test("compatible playlists keep Xtream and M3U and skip MAC portals", () => {
+test("compatible playlists keep Xtream, M3U and MAC portals", () => {
     const list = compatiblePlaylists({ playlists: [xtream, portal, { playlistUrl: "http://b.example/list.m3u", name: "B" }] });
-    assert.equal(list.length, 2);
+    assert.equal(list.length, 3);
     assert.equal(list[0].kind, "xtream");
-    assert.equal(list[1].kind, "m3u");
+    assert.equal(list[1].kind, "stalker");
+    assert.equal(list[2].kind, "m3u");
 });
 
-test("a mixed backup keeps phone-only playlists when the TV pushes", () => {
+test("a mixed backup keeps remote-only playlists when the TV pushes", () => {
     const local = [{ server: "http://a.example", username: "me", password: "two", playlistUrl: "" }];
     const merged = keepMixedPlaylists(local, [xtream, portal]);
     assert.equal(merged.length, 2);
@@ -76,7 +77,9 @@ test("restore takes openable playlists and TV settings from the backup", async (
     const result = await restoreFromBackup({ account, store, crypto });
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    assert.equal(result.playlists.length, 1);
+    assert.equal(result.playlists.length, 2);
+    assert.equal(result.playlists[0].kind, "xtream");
+    assert.equal(result.playlists[1].kind, "stalker");
     assert.equal(result.settings.hide247, true);
     assert.equal(result.settings.sortMovies, "year");
     assert.equal(result.settings.liveGrid, true);

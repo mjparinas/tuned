@@ -342,6 +342,8 @@ export async function refreshNow(): Promise<void> {
     refresh.set({ running: true, step: null, startedAt: Date.now(), error: null, finishedAt: 0 });
     try {
         const { hideAdult, hide247 } = settings.get();
+        let portalGuide = false;
+        let guideCleared = false;
         const result = await loadPlaylist(
             tvFetch,
             p.login,
@@ -358,6 +360,14 @@ export async function refreshNow(): Promise<void> {
                     }
                     return Promise.all([...groups].map(([key, rows]) => putDeferred(p.id, gen, key, rows))).then(() => undefined);
                 },
+                onProgrammes: async (programmes) => {
+                    if (!guideCleared) {
+                        await clearGuide(p.id);
+                        guideCleared = true;
+                    }
+                    portalGuide = true;
+                    await putProgrammes(p.id, programmes);
+                },
                 hiding: { hideAdult, hide247 },
             },
             { readLocal: readPlaylistFile },
@@ -370,7 +380,7 @@ export async function refreshNow(): Promise<void> {
         await loadFavourites();
         libraryVersion.set((v) => v + 1);
         log("Refresh", `${result.live} channels, ${result.movies} movies, ${result.shows} shows`);
-        await refreshGuide(updated);
+        if (!portalGuide) await refreshGuide(updated);
         refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
         if (account.get().signedIn) void safely("Backup", runBackupSync, undefined);
     } catch (error) {
