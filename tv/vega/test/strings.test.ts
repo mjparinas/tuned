@@ -28,6 +28,13 @@ describe("the stick's languages", () => {
                 s.resume("12:34"),
                 s.rating(7.4),
                 s.about("1.0.0"),
+                s.percent(60),
+                s.timingEarlier("1.5"),
+                s.timingLater("0.1"),
+                s.timingOpen(s.timingInSync),
+                ...Object.values(s.captionFonts),
+                ...Object.values(s.captionEdges),
+                ...Object.values(s.captionColours),
                 ...Object.values(s.failed),
             ];
             for (const line of lines) expect(line).not.toMatch(/undefined|NaN|\$\{|^\s*$/);

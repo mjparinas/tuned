@@ -2,24 +2,46 @@
 // (channel, what's on now and next, the time) and the top row's buttons; they hide again after a few seconds. Live:
 // up and down or channel up and down change channel, number keys type one, the flip-back key returns to the last.
 // Movies: left and right skip 10 seconds, play/pause pauses. Back hides the controls, then stops and closes the stream.
+import type { CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Programme } from "@tuned/shared";
+import { captionOverlayStyle } from "@tuned/shared/captions";
+import { BIG_STEP_MS, SMALL_STEP_MS, timingLabel } from "@tuned/shared/subtitleOffset";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
-import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
+import {
+    chooseTrack,
+    cue,
+    dial,
+    flipBack,
+    playback,
+    position,
+    retry,
+    seekBy,
+    shiftCaptions,
+    step,
+    stop,
+    togglePause,
+    tracks,
+} from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
 import { useKeys } from "./nav.ts";
-import { Bar, Button, Spinner } from "./parts.tsx";
+import { Bar, Button, Screen, Spinner } from "./parts.tsx";
 
 const HIDE_AFTER = 5000;
 
 export function Player() {
     const p = useStore(playback);
     const session = useStore(tune);
-    const numbers = useStore(settings).channelNumbers;
+    const s = useStore(settings);
+    const numbers = s.channelNumbers;
+    const caption = useStore(cue);
     const [shown, setShown] = useState(true);
+    const [timing, setTiming] = useState(false);
+    const timingOpen = useRef(false);
+    timingOpen.current = timing && p.text >= 0;
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
     const [, tick] = useState(0);
@@ -28,8 +50,12 @@ export function Player() {
     const show = () => {
         setShown(true);
         clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => setShown(false), HIDE_AFTER);
+        // The controls stay up while Subtitle timing is open, so the remote never lands on nothing.
+        hideTimer.current = setTimeout(() => !timingOpen.current && setShown(false), HIDE_AFTER);
     };
+    useEffect(() => {
+        if (p.text < 0) setTiming(false);
+    }, [p.text]);
     useEffect(() => {
         show();
         return () => clearTimeout(hideTimer.current);
@@ -131,6 +157,13 @@ export function Player() {
     const { at, length } = position();
     return (
         <div ref={root} class={shown ? "player shown" : "player"} data-layer>
+            {caption ? (
+                <div class="caption-layer" aria-live="polite">
+                    <span class="caption-overlay" style={captionOverlayStyle(s.captions) as CSSProperties}>
+                        {caption}
+                    </span>
+                </div>
+            ) : null}
             {session && !session.found ? (
                 <div class="tune-line" role="status">
                     {t.tuning(session.at + 1, session.ids.length)}
@@ -153,7 +186,12 @@ export function Player() {
             ) : null}
             {shown && p.state !== "failed" ? (
                 <>
-                    <TopRow />
+                    <TopRow
+                        onTiming={() => {
+                            setTiming(true);
+                            show();
+                        }}
+                    />
                     <div class="banner">
                         <div class="banner-head">
                             <h2>{item.kind === "live" ? t.channelLine(numbers ? item.number : 0, item.name) : item.name}</h2>
@@ -194,40 +232,77 @@ export function Player() {
                     </div>
                 </>
             ) : null}
+            {timingOpen.current ? (
+                <TimingPanel
+                    offsetMs={p.offsetMs}
+                    onClose={() => {
+                        setTiming(false);
+                        show();
+                    }}
+                />
+            ) : null}
         </div>
     );
 }
 
-/** Audio and captions as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
-function TopRow() {
+/**
+ * Audio and captions as buttons in the top row, never behind a menu (Melvin, 2026-11-19), with Subtitle timing first
+ * while captions are on. Keyed, so the remote stays on Captions when Subtitle timing appears beside it.
+ */
+function TopRow(props: { onTiming: () => void }) {
+    const p = useStore(playback);
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
-    const [audioAt, setAudioAt] = useState(0);
-    const [textAt, setTextAt] = useState(-1);
     if (audio.length < 2 && !text.length) return null;
+    const audioAt = Math.max(
+        0,
+        audio.findIndex((x) => x.index === p.audio),
+    );
+    const textAt = text.findIndex((x) => x.index === p.text);
     return (
         <div class="top-row" data-row>
+            {textAt >= 0 ? <Button key="timing" label={t.subtitleTiming} onClick={props.onTiming} /> : null}
             {audio.length > 1 ? (
                 <Button
+                    key="audio"
                     label={`${t.audio}: ${audio[audioAt]?.label || t.track(audioAt)}`}
-                    onClick={() => {
-                        const next = (audioAt + 1) % audio.length;
-                        setAudioAt(next);
-                        selectTrack("AUDIO", audio[next].index);
-                    }}
+                    onClick={() => chooseTrack("AUDIO", audio[(audioAt + 1) % audio.length].index)}
                 />
             ) : null}
             {text.length ? (
                 <Button
+                    key="captions"
                     label={`${t.captions}: ${textAt < 0 ? t.captionsOff : text[textAt]?.label || t.track(textAt)}`}
-                    onClick={() => {
-                        const next = textAt + 1 >= text.length ? -1 : textAt + 1;
-                        setTextAt(next);
-                        selectTrack("TEXT", next >= 0 ? text[next].index : -1);
-                    }}
+                    onClick={() => chooseTrack("TEXT", textAt + 1 >= text.length ? -1 : text[textAt + 1].index)}
                 />
             ) : null}
         </div>
+    );
+}
+
+/** Subtitle timing for this stream only: it goes back in sync when the stream stops (player.md). */
+function TimingPanel(props: { offsetMs: number; onClose: () => void }) {
+    useKeys((press) => {
+        if (press.action !== "back") return false;
+        props.onClose();
+        return true;
+    });
+    const label = timingLabel(props.offsetMs, { inSync: t.timingInSync, earlier: t.timingEarlier, later: t.timingLater });
+    return (
+        <Screen class="timing-panel" layer>
+            <h2>{t.subtitleTiming}</h2>
+            <p role="status">{label}</p>
+            <div class="buttons" data-row>
+                <Button label={t.timingSteps.backBig} onClick={() => shiftCaptions(-BIG_STEP_MS)} />
+                <Button label={t.timingSteps.backSmall} onClick={() => shiftCaptions(-SMALL_STEP_MS)} />
+                <Button start label={t.timingSteps.onSmall} onClick={() => shiftCaptions(SMALL_STEP_MS)} />
+                <Button label={t.timingSteps.onBig} onClick={() => shiftCaptions(BIG_STEP_MS)} />
+            </div>
+            <div class="buttons" data-row>
+                <Button label={t.timingReset} onClick={() => shiftCaptions(null)} />
+                <Button kind="primary" label={t.done} onClick={props.onClose} />
+            </div>
+        </Screen>
     );
 }

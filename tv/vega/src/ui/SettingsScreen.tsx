@@ -1,9 +1,12 @@
 // Settings: the Tuned account and Premium (Premium comes only with the account on Fire TV; no prices, no buy
 // buttons, no store links), refreshing the channels and signing out. Every button answers at once with a spinner and
 // then says how it ended (docs/decisions/settings.md#every-button-says-it-did-something-melvin-2026-11-21).
+import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
+import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextColour, nextLanguage, nextNear } from "../app/captions";
 import { hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
 import { ManageLists } from "./AddToList";
@@ -184,6 +187,72 @@ function TrackerSection({ model, state, name }: { model: AppModel; state: State;
     );
 }
 
+/**
+ * Settings › Captions (Android's caption page, [player](player.md)): on or off, the caption and audio languages,
+ * replay with captions, and the look, with a preview between the languages and the look so it stays in view while
+ * the look changes. Each row saves at once.
+ */
+function CaptionsSection({ model, state }: { model: AppModel; state: State }) {
+    const dp = useDp();
+    const prefs = state.captions;
+    const style = prefs.captions;
+    const set = (patch: Partial<CaptionStyle>) => void model.setCaptions({ ...prefs, captions: { ...style, ...patch } });
+    const percent = (share: number) => t.percent(Math.round(share * 100));
+    const colour = colourName(style.textColor);
+    return (
+        <>
+            <Toggle label={t.captionsShow} hint={t.captionsShowHint} on={style.enabled} onChange={(enabled) => set({ enabled })} />
+            <Toggle label={t.captionsReplay} hint={t.captionsReplayHint} on={style.replay} onChange={(replay) => set({ replay })} />
+            <Choice
+                label={t.captionLanguage}
+                value={languageName(style.language)}
+                onPress={() => set({ language: nextLanguage(style.language) })}
+            />
+            <Choice
+                label={t.audioLanguage}
+                value={languageName(prefs.audioLanguage)}
+                onPress={() => void model.setCaptions({ ...prefs, audioLanguage: nextLanguage(prefs.audioLanguage) })}
+            />
+            <CaptionPreview style={style} />
+            <Choice
+                label={t.captionSize}
+                value={percent(style.textScale)}
+                onPress={() => set({ textScale: nextNear(CAPTION_SCALES, style.textScale) })}
+            />
+            <Choice
+                label={t.captionFont}
+                value={t.captionFonts[style.font]}
+                onPress={() => set({ font: nextChoice(CAPTION_FONTS, style.font) })}
+            />
+            <Toggle label={t.captionBold} hint={t.captionBoldHint} on={style.bold} onChange={(bold) => set({ bold })} />
+            <Choice
+                label={t.captionColour}
+                value={colour ? t.captionColours[colour] : t.captionColours.custom}
+                onPress={() => set({ textColor: nextColour(style.textColor) })}
+            />
+            <Choice
+                label={t.captionEdge}
+                value={t.captionEdges[style.edge]}
+                onPress={() => set({ edge: nextChoice(CAPTION_EDGES, style.edge) })}
+            />
+            <Choice
+                label={t.captionBackground}
+                value={percent(style.backgroundOpacity)}
+                onPress={() => set({ backgroundOpacity: nextNear(CAPTION_OPACITIES, style.backgroundOpacity) })}
+            />
+            <Choice
+                label={t.captionPosition}
+                value={percent(style.bottomPadding)}
+                onPress={() => set({ bottomPadding: nextNear(CAPTION_BOTTOMS, style.bottomPadding) })}
+            />
+            <View style={{ flexDirection: "row", marginTop: dp(4) }}>
+                <Button label={t.captionReset} onPress={() => void model.setCaptions({ ...prefs, captions: resetCaptionStyle(style) })} />
+            </View>
+            <Line text={t.captionsNote} />
+        </>
+    );
+}
+
 export function SettingsScreen({ model, state }: { model: AppModel; state: State }) {
     const dp = useDp();
     const account = state.account;
@@ -296,6 +365,9 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         on={state.prefs.hide247}
                         onChange={(hide247) => void model.setPrefs({ hide247 })}
                     />
+                </Section>
+                <Section title={t.captionsTitle}>
+                    <CaptionsSection model={model} state={state} />
                 </Section>
                 <Section title={t.autoTune}>
                     <Choice

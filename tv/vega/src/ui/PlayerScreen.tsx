@@ -2,13 +2,16 @@
 // themselves after a few seconds; up and down change channel while they're hidden; number keys jump to a channel;
 // Back hides them, then closes the player. A movie or episode shows its name and where it is instead: OK pauses and
 // plays, left and right skip 10 seconds back and forward, and where it was left is kept. A stream that won't start
-// says so in words, with Try again.
+// says so in words, with Try again. With captions on, down on the controls opens subtitle timing; Skip back can show
+// captions for the replay (docs/decisions/vega.md#captions).
 import { KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
+import { BIG_STEP_MS, SMALL_STEP_MS, step } from "@tuned/shared/subtitleOffset";
 import * as React from "react";
 import { Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
+import { CaptionLine, TimingPanel, timingWords, type TimingRow } from "./Captions";
 import { Button, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
@@ -18,6 +21,7 @@ const HIDE_MS = 5000;
 const DIGITS_MS = 1500;
 const SKIP_S = 10;
 const KEEP_MS = 15_000;
+const CAPTION_TICK_MS = 250;
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
@@ -32,7 +36,15 @@ export const PlayerScreen = React.forwardRef<
         model: AppModel;
         state: State;
         player: VegaPlayer;
-        shown?: { controls?: boolean; playback?: PlaybackState; position?: { at: number; length: number }; paused?: boolean };
+        shown?: {
+            controls?: boolean;
+            playback?: PlaybackState;
+            position?: { at: number; length: number };
+            paused?: boolean;
+            /** A caption line on screen; the timing panel open at this offset. */
+            caption?: string;
+            timing?: number;
+        };
     }
 >(function PlayerScreen({ model, state, player, shown }, ref) {
     const dp = useDp();
@@ -47,6 +59,38 @@ export const PlayerScreen = React.forwardRef<
     const [position, setPosition] = React.useState(shown?.position ?? { at: 0, length: 0 });
     const [paused, setPaused] = React.useState(!!shown?.paused);
     const tune = vod ? null : state.tune;
+    const [cue, setCue] = React.useState(shown?.caption ?? "");
+    const [captionsOn, setCaptionsOn] = React.useState(!!shown?.caption);
+    const [offsetMs, setOffsetMs] = React.useState(shown?.timing ?? 0);
+    const offset = React.useRef(offsetMs);
+    offset.current = offsetMs;
+    const [timing, setTiming] = React.useState(shown?.timing !== undefined);
+    const [timingRow, setTimingRow] = React.useState<TimingRow>(0);
+    const itemKey = vod?.id ?? state.channelId;
+
+    // Subtitle timing belongs to one video (Android keeps it until the player closes), so another starts in sync.
+    React.useEffect(() => {
+        if (shown) return;
+        setOffsetMs(0);
+        setTiming(false);
+    }, [itemKey, shown]);
+
+    // The caption line, the show's remembered tracks once the stream lists them, and the end of a replay.
+    React.useEffect(() => {
+        if (shown) return;
+        const tracks = player.tracks;
+        let listed = "";
+        const tick = setInterval(() => {
+            const on = tracks.textIndex() >= 0;
+            setCaptionsOn(on);
+            setCue(on ? tracks.cueAt(offset.current) : "");
+            const counts = `${tracks.audio().length}/${tracks.text().length}`;
+            if (counts !== listed && counts !== "0/0") void model.restoreTracks();
+            listed = counts;
+            if (vod) model.tickCaptions(player.position().at);
+        }, CAPTION_TICK_MS);
+        return () => clearInterval(tick);
+    }, [player, model, shown, itemKey, vod]);
 
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
@@ -90,8 +134,19 @@ export const PlayerScreen = React.forwardRef<
         if (found && !shown) showControls();
     }, [found, shown, showControls]);
 
+    const openTiming = () => {
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+        setControls(false);
+        setTimingRow(0);
+        setTiming(true);
+    };
+
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (timing) {
+                setTiming(false);
+                return true;
+            }
             if (!controls) return false;
             setControls(false);
             return true;
@@ -101,6 +156,18 @@ export const PlayerScreen = React.forwardRef<
     useTVEventHandler((event: HWEvent) => {
         if (shown || event.eventKeyAction === 1) return;
         const type = event.eventType;
+        if (timing) {
+            if (type === "up") setTimingRow((r) => (r > 0 ? ((r - 1) as TimingRow) : r));
+            else if (type === "down") setTimingRow((r) => (r < 2 ? ((r + 1) as TimingRow) : r));
+            else if ((type === "left" || type === "right") && timingRow < 2) {
+                setOffsetMs((now) => step(now, (type === "left" ? -1 : 1) * (timingRow === 0 ? SMALL_STEP_MS : BIG_STEP_MS)));
+            } else if (type === "select") {
+                if (timingRow === 2) setOffsetMs(0);
+                else setTiming(false);
+            }
+            return;
+        }
+        if (controls && captionsOn && type === "down") return openTiming();
         if (vod) {
             if (type === "select" || type === "play_pause" || type === "playpause") {
                 if (controls || type !== "select") {
@@ -110,6 +177,8 @@ export const PlayerScreen = React.forwardRef<
                 }
                 showControls();
             } else if (type === "left" || type === "rewind") {
+                const where = player.position();
+                model.skipBackCaptions(where.at, where.length);
                 player.seekBy(-SKIP_S);
                 showControls();
             } else if (type === "right" || type === "fast_forward") {
@@ -140,6 +209,15 @@ export const PlayerScreen = React.forwardRef<
                 style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
                 onSurfaceViewCreated={(handle: string) => player.setSurface(handle)}
                 onSurfaceViewDestroyed={() => player.setSurface(null)}
+            />
+            <CaptionLine
+                style={
+                    controls
+                        ? { ...state.captions.captions, bottomPadding: Math.max(state.captions.captions.bottomPadding, 0.34) }
+                        : state.captions.captions
+                }
+                text={cue}
+                size={dp(26)}
             />
             {playback === "starting" || playback === "buffering" ? (
                 <View
@@ -235,6 +313,7 @@ export const PlayerScreen = React.forwardRef<
                             {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
                         </Text>
                     ))}
+                    {captionsOn ? <TimingHint offsetMs={offsetMs} /> : null}
                     {tune && tune.found ? (
                         // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14), justifyContent: "flex-end" }}>
@@ -284,8 +363,20 @@ export const PlayerScreen = React.forwardRef<
                             </Text>
                         </View>
                     ) : null}
+                    {captionsOn ? <TimingHint offsetMs={offsetMs} /> : null}
                 </View>
             ) : null}
+            {timing ? <TimingPanel offsetMs={offsetMs} row={timingRow} /> : null}
         </View>
     );
 });
+
+/** Shown with the controls only while captions are on, as Android shows Subtitle timing (Melvin, 2026-12-01). */
+function TimingHint({ offsetMs }: { offsetMs: number }) {
+    const dp = useDp();
+    return (
+        <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(14) }}>
+            {t.timingOpen(timingWords(offsetMs))}
+        </Text>
+    );
+}

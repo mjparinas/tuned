@@ -4,6 +4,7 @@
 import { VideoPlayer } from "@amazon-devices/react-native-w3cmedia";
 import { log } from "../core/log";
 import type { StreamPlayer } from "../core/oneStream";
+import { VegaTracks } from "./vegaTracks";
 
 export type PlaybackState = "idle" | "starting" | "playing" | "buffering" | "failed";
 
@@ -15,6 +16,7 @@ export class VegaPlayer implements StreamPlayer {
     private surface: string | null = null;
     private startTimer: ReturnType<typeof setTimeout> | null = null;
     private lastTime = -1;
+    readonly tracks = new VegaTracks(() => this.video);
     onState: (state: PlaybackState) => void = () => {};
 
     /** From `KeplerVideoSurfaceView`'s onSurfaceViewCreated, or null when it goes away. */

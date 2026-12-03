@@ -34,6 +34,7 @@ export interface AvPlay {
     getTotalTrackInfo?(): { index: number; type: string; extra_info: string }[];
     setSelectTrack?(type: string, index: number): void;
     setSilentSubtitle?(silent: boolean): void;
+    setSubtitlePosition?(ms: number): void;
 }
 
 export const onTv = (): boolean => typeof window !== "undefined" && Boolean(window.tizen);

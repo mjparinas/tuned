@@ -1,7 +1,7 @@
 // The browser harness's player (desktop Chromium, for development and CI): a <video>. Not used on a TV. close() drops
 // the source and waits until the element has emptied, which ends the browser's connection before the next one opens.
 import type { StreamPlayer } from "@tuned/shared";
-import type { PlayerEvents } from "./avplay.ts";
+import type { PlayerEvents, PlayerTrack } from "./avplay.ts";
 
 const OPEN_TIMEOUT = 15_000;
 
@@ -79,7 +79,7 @@ export class VideoPlayer implements StreamPlayer {
         return Number.isFinite(this.video.duration) ? this.video.duration * 1000 : 0;
     }
 
-    tracks(): { index: number; type: string; label: string }[] {
+    tracks(): PlayerTrack[] {
         return [];
     }
 
