@@ -219,6 +219,8 @@ export const hi: Strings = {
     hide247Hint: 'ऐसे चैनल हटा देता है जो पूरे दिन एक ही शो दोहराते हैं, जैसे "24/7 Friends", और फ़िल्मों, शो और खोज में 24/7 वाली हर चीज़।',
     gettingDetails: "जानकारी ला रहे हैं…",
     detailsFailed: "TMDB तक नहीं पहुँच सके। प्लेलिस्ट की अपनी जानकारी दिखा रहे हैं।",
+    trailer: "ट्रेलर",
+    trailerFailed: "YouTube नहीं खुल सका। जाँचें कि इस टीवी पर YouTube इंस्टॉल है, फिर फिर कोशिश करें।",
     cast: "कलाकार",
     personMovie: "फ़िल्म",
     personShow: "शो",
