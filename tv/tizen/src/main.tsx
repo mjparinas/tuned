@@ -35,6 +35,8 @@ if (onTv() && av) {
 }
 
 registerKeys();
+// VoiceInteraction / SpeechRecognition stay out of the first-paint chunk (Chromium 69 budget).
+void import("./voice.ts").then((voice) => voice.startVoiceInteraction());
 
 // What plays goes to Trakt and Simkl when they're connected (docs/decisions/trakt.md).
 onWatch((event, item, at, length) => void scrobble(event, item, at, length));

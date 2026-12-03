@@ -1,6 +1,8 @@
 // Search across channels, movies, shows and programme titles in the guide already on the TV (playlist.md › Whole-guide
 // search). Matching uses `@tuned/shared/search` and `@tuned/shared/guide`'s searchGuideProgrammes: every word typed must
 // start a word of the name or title. A programme on now plays its channel; a later one opens the guide grid on it.
+// Voice fills the same box (tv-parity › Voice search): the remote mic through VoiceInteraction, or the mic beside the
+// box through SpeechRecognition / the TV keyboard.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
 import { searchGuideProgrammes, type GuideSearchHit } from "@tuned/shared/guide";
@@ -20,6 +22,8 @@ import {
 import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { language, t, timeOfDay } from "../strings.ts";
+import { voiceQuery } from "../voice-state.ts";
+import { Spinner } from "./parts.tsx";
 import { Logo } from "./live.tsx";
 import { px } from "./lists.tsx";
 import { open, setTab } from "./nav.ts";
@@ -59,11 +63,15 @@ export function Search(props: { height: number }) {
     const version = useStore(libraryVersion);
     const gVersion = useStore(guideVersion);
     const favs = useStore(favourites);
+    const spoken = useStore(voiceQuery);
     const [all, setAll] = useState<Item[]>([]);
     const [guide, setGuide] = useState<Map<string, Programme[]>>(new Map());
     const [query, setQuery] = useState("");
     const [typed, setTyped] = useState("");
     const [now, setNow] = useState(Date.now());
+    const [listening, setListening] = useState(false);
+    // Mic shows once the voice chunk confirms a path (VoiceInteraction, SpeechRecognition, or TV keyboard).
+    const [mic, setMic] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -82,6 +90,22 @@ export function Search(props: { height: number }) {
         };
     }, [gVersion]);
     useEffect(() => {
+        // Dictate / availability load with the voice chunk so SpeechRecognition stays out of first paint.
+        let live = true;
+        void import("../voice.ts").then((voice) => {
+            if (live) setMic(voice.voiceSearchAvailable());
+        });
+        return () => {
+            live = false;
+        };
+    }, []);
+    useEffect(() => {
+        if (!spoken.trim()) return;
+        setTyped(spoken);
+        setQuery(spoken);
+        voiceQuery.set("");
+    }, [spoken]);
+    useEffect(() => {
         const id = setTimeout(() => setQuery(typed), 250);
         return () => clearTimeout(id);
     }, [typed]);
@@ -89,6 +113,21 @@ export function Search(props: { height: number }) {
         const timer = setInterval(() => setNow(Date.now()), 60_000);
         return () => clearInterval(timer);
     }, []);
+
+    const applyVoice = (text: string) => {
+        const said = text.trim();
+        if (!said) return;
+        setTyped(said);
+        setQuery(said);
+    };
+
+    const startDictate = () => {
+        if (listening) return;
+        setListening(true);
+        void import("../voice.ts").then((voice) => {
+            voice.dictate(applyVoice, () => setListening(false));
+        });
+    };
 
     const rows = useMemo(() => {
         if (!query.trim()) return [] as Row[];
@@ -136,16 +175,32 @@ export function Search(props: { height: number }) {
 
     return (
         <div class="search">
-            <input
-                class="field"
-                data-focus
-                data-start
-                type="search"
-                value={typed}
-                placeholder={t.searchHint}
-                aria-label={t.search}
-                onInput={(e) => setTyped((e.currentTarget as HTMLInputElement).value)}
-            />
+            <div class="search-bar">
+                {mic ? (
+                    <button
+                        type="button"
+                        class="search-mic"
+                        data-focus
+                        data-start
+                        aria-label={t.voiceSearch}
+                        aria-busy={listening ? "true" : undefined}
+                        title={t.voicePrompt}
+                        onClick={startDictate}
+                    >
+                        {listening ? <Spinner small /> : <span aria-hidden="true">🎙</span>}
+                    </button>
+                ) : null}
+                <input
+                    class="field"
+                    data-focus
+                    data-start={mic ? undefined : ""}
+                    type="search"
+                    value={typed}
+                    placeholder={t.searchHint}
+                    aria-label={t.search}
+                    onInput={(e) => setTyped((e.currentTarget as HTMLInputElement).value)}
+                />
+            </div>
             {query && !found ? <p class="empty">{t.noResults}</p> : null}
             <div class="search-results" style={{ height: px(listHeight), overflow: "auto" }}>
                 {rows.map((row, index) => {

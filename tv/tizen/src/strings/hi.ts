@@ -95,6 +95,8 @@ export const hi: Strings = {
     loadingEpisodes: "एपिसोड लाए जा रहे हैं…",
     noEpisodes: "इस शो के कोई एपिसोड नहीं मिले।",
     searchHint: "चैनल, फ़िल्में और शो खोजने के लिए टाइप करें",
+    voiceSearch: "आवाज़ से खोजें",
+    voicePrompt: "कोई चैनल, फ़िल्म, शो या इवेंट बोलें",
     noResults: "कुछ नहीं मिला।",
     inGuide: "गाइड में",
     guideOnNow: "अभी चल रहा है",
