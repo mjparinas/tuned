@@ -1,7 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_SKIP_INTRO_MS, decodeIntro, encodeIntro, intro, learn, Lesson, showButton, SKIP_INTRO_MS } from "./intro.ts";
+import {
+    DEFAULT_SKIP_INTRO_MS,
+    decodeIntro,
+    encodeIntro,
+    getLearnedIntro,
+    intro,
+    introLegacyKey,
+    learn,
+    Lesson,
+    loadIntros,
+    replaceIntros,
+    setLearnedIntro,
+    showButton,
+    SKIP_INTRO_MS,
+} from "./intro.ts";
 import { hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "./episode-queue.ts";
+import { MemoryStore } from "./platform.ts";
 
 test("offers the default length until a show is learned", () => {
     assert.deepEqual(intro(null, 85_000), { startMs: 0, endMs: 85_000 });
@@ -75,6 +90,23 @@ test("a seek back or in the middle teaches nothing", () => {
 test("skip intro settings match Android", () => {
     assert.deepEqual([...SKIP_INTRO_MS], [0, 30_000, 60_000, 85_000, 90_000, 120_000]);
     assert.equal(DEFAULT_SKIP_INTRO_MS, 85_000);
+});
+
+test("learned intros persist as Android's backup map and promote a legacy key", async () => {
+    const store = new MemoryStore();
+    await setLearnedIntro(store, "harbour street", { startMs: 10_000, endMs: 70_000 });
+    assert.deepEqual(await loadIntros(store), { "harbour street": "10000:70000" });
+    assert.deepEqual(await getLearnedIntro(store, "harbour street"), { startMs: 10_000, endMs: 70_000 });
+
+    await store.set(introLegacyKey("wire"), "5000:45000");
+    assert.deepEqual(await getLearnedIntro(store, "wire"), { startMs: 5_000, endMs: 45_000 });
+    assert.equal(await store.get(introLegacyKey("wire")), null);
+    assert.equal((await loadIntros(store)).wire, "5000:45000");
+
+    await replaceIntros(store, { "breaking bad": "0:85000" });
+    assert.deepEqual(await loadIntros(store), { "breaking bad": "0:85000" });
+    await setLearnedIntro(store, "breaking bad", null);
+    assert.deepEqual(await loadIntros(store), {});
 });
 
 test("near episode end is the last 10 percent capped at 90 seconds", () => {

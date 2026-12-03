@@ -142,6 +142,24 @@ export async function readDeferred(list: string, gen: number, showKey: string): 
         .map(({ key: _key, list: _list, gen: _gen, showKey: _show, ...item }) => item);
 }
 
+/** Every deferred episode for a playlist generation (history import before a show is opened). */
+export async function readAllDeferred(list: string, gen: number): Promise<Item[]> {
+    const db = await open();
+    let rows: StoredDeferred[];
+    if (!db) rows = [...memory.deferred.values()].filter((r) => r.list === list && r.gen === gen);
+    else
+        rows = (await result(
+            db
+                .transaction("deferred")
+                .objectStore("deferred")
+                .index("byGen")
+                .getAll(IDBKeyRange.only([list, gen])),
+        )) as StoredDeferred[];
+    return rows
+        .sort((a, b) => a.showKey.localeCompare(b.showKey) || a.season - b.season || a.episode - b.episode || a.order - b.order)
+        .map(({ key: _key, list: _list, gen: _gen, showKey: _show, ...item }) => item);
+}
+
 export async function readKind(list: string, gen: number, kind: Item["kind"]): Promise<Item[]> {
     const db = await open();
     let rows: Stored[];

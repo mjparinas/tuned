@@ -197,11 +197,11 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 | ------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
 | Sibling episode queue; Next episode in last 10% (≤90 s) | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
 | Auto-play next episode (Settings)                       | Yes                              | Yes                                          | Yes                  |
-| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`, KV on the TV)    | Yes                  |
+| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`)                  | Yes                  |
 | VOD playback speed 0.25×–2×; not live                   | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
-| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | No (local on the TV)                         | No                   |
+| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | Yes (`copy.intros` via backup-sync)          | Yes                  |
 
-**Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
+**Gap:** Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`). Learned intros use Android's showKey map (`startMs:endMs`) in `copy.intros` on both TVs.
 
 ## Live reconnect and backup copies
 
@@ -226,7 +226,7 @@ Android TV shows the programme on now under each channel row (with a progress ba
 
 Android TV imports watched history from Trakt and Simkl into Room's history (finished rows = watched marks). Both TV apps now do the same from Settings once connected, through `@tuned/shared/history-import` into `@tuned/shared/progress` (finished entries kept as watched marks, same 92% rule as Android's badges work). Matching uses cleaned title and year, films and episodes only; live TV is never imported; nothing is sent back to the service. Named steps, a count and ETA while marking, then how many were marked or Try again.
 
-**Gap:** episode matching only covers episode rows already on the device. Android often has every episode in Room; on the TVs, Xtream episodes load when a show is opened, and M3U keeps deferred episodes until then. Films match the full Movies catalogue. Unmatched titles are counted as nothing matched for that part of the history (logged; the Settings line says when nothing matched at all).
+Episode matching includes deferred M3U rows already on the device, and resolves Xtream / portal / media stand-ins with metadata-only loads (`get_series_info` and the like — never a stream). History episodes that still have no playlist row are kept pending (`import.pending.<playlist>`) and marked when the show's episodes later appear. Films match the full Movies catalogue. Titles with no show in the playlist at all are still counted as nothing matched for that part of the history (logged).
 
 **Watched store:** import writes finished progress entries (and pushes history into the Tuned account backup when signed in) so badges and Continue watching stay coherent with Android's model. Poster/episode badge UI may land in a parallel change; the store is shared.
 

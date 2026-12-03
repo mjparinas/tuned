@@ -2,11 +2,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+    applyPendingImports,
     importWatchedHistory,
     localEpisode,
     localFilm,
+    localShow,
     matchEpisodes,
     matchFilms,
+    matchPending,
+    savePendingImports,
     type ImportMatch,
     type ImportProgress,
     type LocalEpisode,
@@ -130,4 +134,81 @@ test("importWatchedHistory reports nothing matched", async () => {
         },
     );
     assert.deepEqual(ended, { kind: "done", films: 0, episodes: 0 });
+});
+
+test("import resolves Xtream stand-in episodes without a prior open", async () => {
+    const marked: ImportMatch[] = [];
+    const ended = await importWatchedHistory(
+        {
+            signedIn: true,
+            watchedHistory: async () => [{ title: "Harbour Street", year: 2024, season: 1, episode: 2, watchedAt: 9 }],
+        },
+        {
+            films: async () => [],
+            episodes: async () => [],
+            unresolvedShows: async () => [localShow("show1", "Harbour Street", 2024)],
+            resolveEpisodes: async (show) => [
+                localEpisode("e1", show.id, "Harbour Street", 2024, 1, 1),
+                localEpisode("e2", show.id, "Harbour Street", 2024, 1, 2),
+            ],
+            mark: async (chunk) => {
+                marked.push(...chunk);
+            },
+            onProgress: () => undefined,
+        },
+    );
+    assert.equal(ended.kind, "done");
+    if (ended.kind === "done") assert.equal(ended.episodes, 1);
+    assert.deepEqual(
+        marked.map((m) => m.id),
+        ["e2"],
+    );
+});
+
+test("import keeps pending rows and applyPendingImports marks them when episodes appear", async () => {
+    const store = new MemoryStore();
+    const pending: { show: string; season: number; episode: number }[] = [];
+    const ended = await importWatchedHistory(
+        {
+            signedIn: true,
+            watchedHistory: async () => [{ title: "Wire", year: 2002, season: 1, episode: 3, watchedAt: 40 }],
+        },
+        {
+            films: async () => [],
+            episodes: async () => [],
+            unresolvedShows: async () => [localShow("wire", "Wire", 2002)],
+            resolveEpisodes: async () => [],
+            savePending: async (rows) => {
+                pending.push(...rows.map((r) => ({ show: r.show, season: r.season, episode: r.episode })));
+                await savePendingImports(store, "p1", rows);
+            },
+            mark: async () => undefined,
+            onProgress: () => undefined,
+        },
+    );
+    assert.deepEqual(ended, { kind: "done", films: 0, episodes: 0 });
+    assert.deepEqual(pending, [{ show: "wire", season: 1, episode: 3 }]);
+
+    const matches = await applyPendingImports(store, "p1", [
+        localEpisode("ep3", "wire", "Wire", 2002, 1, 3),
+        localEpisode("ep4", "wire", "Wire", 2002, 1, 4),
+    ]);
+    assert.deepEqual(
+        matches.map((m) => m.id),
+        ["ep3"],
+    );
+    assert.deepEqual(await applyPendingImports(store, "p1", [localEpisode("ep3", "wire", "Wire", 2002, 1, 3)]), []);
+});
+
+test("matchPending keeps unmatched seasons for a later open", () => {
+    const { matches, remaining } = matchPending(
+        [localEpisode("a", "s", "Show", 2020, 1, 1)],
+        [
+            { show: "show", year: 2020, season: 1, episode: 1, watchedAt: 1 },
+            { show: "show", year: 2020, season: 2, episode: 1, watchedAt: 2 },
+        ],
+    );
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].id, "a");
+    assert.deepEqual(remaining, [{ show: "show", year: 2020, season: 2, episode: 1, watchedAt: 2 }]);
 });

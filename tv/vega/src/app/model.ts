@@ -59,8 +59,28 @@ import { RecordingController } from "../recording";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
-import { importWatchedHistory, localEpisode, localFilm, type ImportMatch, type ImportProgress } from "@tuned/shared/history-import";
-import { decodeIntro, DEFAULT_SKIP_INTRO_MS, encodeIntro, intro, isSkipIntroMs, Lesson, showButton, type Intro } from "@tuned/shared/intro";
+import {
+    applyPendingImports,
+    importWatchedHistory,
+    localEpisode,
+    localFilm,
+    localShow,
+    savePendingImports,
+    type ImportMatch,
+    type ImportProgress,
+} from "@tuned/shared/history-import";
+import {
+    DEFAULT_SKIP_INTRO_MS,
+    getLearnedIntro,
+    intro,
+    isSkipIntroMs,
+    Lesson,
+    loadIntros,
+    replaceIntros,
+    setLearnedIntro,
+    showButton,
+    type Intro,
+} from "@tuned/shared/intro";
 import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
@@ -580,6 +600,8 @@ export class AppModel {
     private introLesson = new Lesson();
     private learnedIntro: Intro | null = null;
     private skippingIntro = false;
+    /** Android/core showKey for the episode playing (backup map key). */
+    private introShowKey: string | null = null;
     readonly account: TunedAccount;
     readonly stream: OneStream;
     /** Audio and caption choices per profile and show, on the stick only; signing out clears them with the rest. */
@@ -1746,6 +1768,7 @@ export class AppModel {
                 episodesLoad: { id: title.id, busy: false, failed: false },
             });
             await this.noteShowOpened(title, title.episodes);
+            await this.applyPendingImportFor(title, title.episodes);
             return;
         }
         const login = this.state.login;
@@ -1758,6 +1781,7 @@ export class AppModel {
                     episodesLoad: { id: title.id, busy: false, failed: false },
                 });
                 await this.syncProgressFromAccount();
+                await this.applyPendingImportFor(title, episodes);
             } catch (error) {
                 log.warn("AppModel", "episodes", error);
                 this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
@@ -1774,6 +1798,7 @@ export class AppModel {
                 });
                 await this.syncProgressFromAccount();
                 await this.noteShowOpened(title, episodes);
+                await this.applyPendingImportFor(title, episodes);
             } catch (error) {
                 log.warn("AppModel", "episodes", error);
                 this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
@@ -1791,6 +1816,7 @@ export class AppModel {
             });
             await this.syncProgressFromAccount();
             await this.noteShowOpened(title, episodes);
+            await this.applyPendingImportFor(title, episodes);
         } catch (error) {
             log.warn("AppModel", "episodes", error);
             this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
@@ -1841,7 +1867,8 @@ export class AppModel {
         this.endTune();
         this.introLesson = new Lesson();
         this.skippingIntro = false;
-        this.learnedIntro = item.titleId ? await this.loadLearnedIntro(item.titleId) : null;
+        this.introShowKey = this.introKeyFor(item);
+        this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
         const url = await this.resolveUrl(item.url);
         await this.stream.play(url, from > 0 ? from : undefined);
@@ -1939,23 +1966,11 @@ export class AppModel {
         await this.readOpensubtitlesUser();
     }
 
-    private introStoreKey(titleId: string): string {
-        return `intro.${titleId}`;
-    }
-
-    private async loadLearnedIntro(titleId: string): Promise<Intro | null> {
-        try {
-            return decodeIntro(await this.shared.get(this.introStoreKey(titleId)));
-        } catch {
-            return null;
-        }
-    }
-
-    private saveLearnedIntro(titleId: string | undefined, offer: Intro | null): void {
-        if (!titleId) return;
-        const key = this.introStoreKey(titleId);
-        if (offer) void this.shared.set(key, encodeIntro(offer)).catch(() => undefined);
-        else void this.shared.remove(key).catch(() => undefined);
+    /** Android IntroStore key: normalized show name, so phone and TV share the same backup map. */
+    private introKeyFor(item: Playable): string | null {
+        if (!item.titleId || item.replay) return null;
+        const show = this.state.library?.shows.find((s) => s.id === item.titleId);
+        return show?.name ? showKey(show.name) : null;
     }
 
     private nextEpisodePlayable(): Playable | null {
@@ -2009,7 +2024,13 @@ export class AppModel {
             return;
         }
         if (this.introLesson.seek(fromSec * 1000, toSec * 1000)) {
-            this.saveLearnedIntro(vod.titleId, this.introLesson.spoiled ? null : this.introLesson.intro);
+            const key = this.introShowKey;
+            if (!key) return;
+            void setLearnedIntro(this.shared, key, this.introLesson.spoiled ? null : this.introLesson.intro)
+                .then(() => {
+                    if (this.state.account) launchSafely("intro.backup", () => this.runBackupSync());
+                })
+                .catch(() => undefined);
         }
     }
 
@@ -2900,6 +2921,7 @@ export class AppModel {
             crypto: nobleCrypto(this.services.random),
             prefs: this.state.prefs,
             playlists: this.saved_playlists.map((p) => p.login),
+            intros: () => loadIntros(this.shared),
             changedSince: this.settingsChanged,
             log: (tag, message) => log.info(tag, message),
         });
@@ -2911,6 +2933,7 @@ export class AppModel {
             this.set({ prefs });
             await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
         }
+        await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
         if (result.copyText) await this.takeBackup(result.copyText, false);
         if (result.refreshAt > 0) launchSafely("backup.refresh", () => this.refreshNow());
         return true;
@@ -3012,6 +3035,8 @@ export class AppModel {
             if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
                 await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
             }
+            const { introsFromCopy } = await import("@tuned/shared/backup-sync");
+            await replaceIntros(this.shared, introsFromCopy(copy)).catch((e) => log.warn("AppModel", "intros from backup", e));
         } catch (error) {
             log.warn("AppModel", "settings from backup", error);
         }
@@ -3613,6 +3638,9 @@ export class AppModel {
                         return [localFilm(m.id, m.id, m.name, m.year ?? null, hexToId(androidIdHex("movie", m.url, m.name)))];
                     }),
                 episodes: async () => this.playlistEpisodesForImport(),
+                unresolvedShows: async () => this.unresolvedShowsForImport(),
+                resolveEpisodes: (show) => this.resolveShowEpisodesForImport(show.id),
+                savePending: (pending) => savePendingImports(this.shared, this.state.playlistId, pending),
                 mark: (matches) => this.markImported(matches),
                 onProgress: (progress) => this.setTracker(name, { import: progress }),
                 log: (message) => log.info(name === "trakt" ? "Trakt" : "Simkl", message),
@@ -3643,6 +3671,59 @@ export class AppModel {
             }
         }
         return out;
+    }
+
+    /** Stand-ins with no episode rows on the stick yet (Xtream / portal / media), for history-import resolve. */
+    private unresolvedShowsForImport() {
+        const library = this.state.library;
+        if (!library) return [];
+        return library.shows.flatMap((show) => {
+            const loaded = this.state.episodes[show.id] ?? show.episodes ?? library.deferredEpisodes?.[show.id];
+            if (loaded?.length) return [];
+            return [localShow(show.id, show.name, show.year ?? null)];
+        });
+    }
+
+    /** Metadata-only episode load for one show during import (never a stream). */
+    private async resolveShowEpisodesForImport(showId: string) {
+        const show = this.state.library?.shows.find((s) => s.id === showId);
+        if (!show) return [];
+        await this.loadEpisodes(show);
+        const episodes = this.state.episodes[show.id] ?? show.episodes ?? this.state.library?.deferredEpisodes?.[show.id] ?? [];
+        return episodes.flatMap((ep) => {
+            if (!(ep.season > 0 && ep.episode > 0)) return [];
+            return [
+                localEpisode(
+                    ep.id,
+                    show.id,
+                    show.name,
+                    show.year ?? null,
+                    ep.season,
+                    ep.episode,
+                    hexToId(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? "")),
+                ),
+            ];
+        });
+    }
+
+    /** Applies Trakt/Simkl marks kept until this show's episodes landed. */
+    private async applyPendingImportFor(title: Title, episodes: readonly Episode[]): Promise<void> {
+        const rows = episodes.flatMap((ep) => {
+            if (!(ep.season > 0 && ep.episode > 0)) return [];
+            return [
+                localEpisode(
+                    ep.id,
+                    title.id,
+                    title.name,
+                    title.year ?? null,
+                    ep.season,
+                    ep.episode,
+                    hexToId(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? "")),
+                ),
+            ];
+        });
+        const matches = await applyPendingImports(this.shared, this.state.playlistId, rows);
+        if (matches.length) await this.markImported(matches);
     }
 
     private async markImported(matches: readonly ImportMatch[]): Promise<void> {

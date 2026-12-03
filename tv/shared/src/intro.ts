@@ -1,6 +1,8 @@
 // Skip intro rules, the TypeScript twin of Android's `core/IntroSkip` (docs/decisions/player.md › Skip intro).
 // IPTV servers don't mark intros, so Tuned offers a button near the start that jumps by Settings' length, and learns
 // each show's real intro from a skip forward by hand near the start. Used by the Samsung and Vega players.
+// Learned offsets sync through the Tuned account backup as Android's `IntroStore` map (`copy.intros`).
+import type { KeyValueStore } from "./platform.ts";
 
 export const LEARN_BEFORE_MS = 4 * 60_000;
 export const LEARN_UNTIL_MS = 6 * 60_000;
@@ -97,4 +99,68 @@ export function decodeIntro(text: string | null | undefined): Intro | null {
 
 export function isSkipIntroMs(value: unknown): value is (typeof SKIP_INTRO_MS)[number] {
     return typeof value === "number" && (SKIP_INTRO_MS as readonly number[]).includes(value);
+}
+
+/** Android's sync-copy key for every learned intro (`SyncCopyRepository` / `IntroStore.all`). */
+export const INTROS_KEY = "intros";
+
+/** Older per-show key (`intro.<showKey>`); promoted into [INTROS_KEY] when read. */
+export const introLegacyKey = (showKey: string): string => `intro.${showKey}`;
+
+/** Show key → encoded `startMs:endMs`, matching Android's backup map. */
+export type IntroMap = Record<string, string>;
+
+function asIntroMap(raw: string | null): IntroMap {
+    if (!raw) return {};
+    try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+        const out: IntroMap = {};
+        for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof value === "string" && decodeIntro(value)) out[key] = value;
+        }
+        return out;
+    } catch {
+        return {};
+    }
+}
+
+/** Every learned intro on this device, for the Tuned account backup. */
+export async function loadIntros(store: KeyValueStore): Promise<IntroMap> {
+    return asIntroMap(await store.get(INTROS_KEY));
+}
+
+/** Puts another device's intros in place of this one's (Android `IntroStore.replaceAll`). */
+export async function replaceIntros(store: KeyValueStore, intros: IntroMap): Promise<void> {
+    const cleaned: IntroMap = {};
+    for (const [key, value] of Object.entries(intros)) {
+        if (decodeIntro(value)) cleaned[key] = value;
+    }
+    if (Object.keys(cleaned).length) await store.set(INTROS_KEY, JSON.stringify(cleaned));
+    else await store.remove(INTROS_KEY);
+}
+
+/** One show's learned intro, by Android/core showKey. */
+export async function getLearnedIntro(store: KeyValueStore, showKey: string): Promise<Intro | null> {
+    if (!showKey) return null;
+    const map = await loadIntros(store);
+    const fromMap = decodeIntro(map[showKey]);
+    if (fromMap) return fromMap;
+    // Promote a legacy per-show row written before intros joined the backup map.
+    const legacy = decodeIntro(await store.get(introLegacyKey(showKey)));
+    if (!legacy) return null;
+    map[showKey] = encodeIntro(legacy);
+    await store.set(INTROS_KEY, JSON.stringify(map));
+    await store.remove(introLegacyKey(showKey)).catch(() => undefined);
+    return legacy;
+}
+
+/** Saves or forgets one show's learned intro. */
+export async function setLearnedIntro(store: KeyValueStore, showKey: string, offer: Intro | null): Promise<void> {
+    if (!showKey) return;
+    const map = await loadIntros(store);
+    if (offer) map[showKey] = encodeIntro(offer);
+    else delete map[showKey];
+    await replaceIntros(store, map);
+    await store.remove(introLegacyKey(showKey)).catch(() => undefined);
 }
