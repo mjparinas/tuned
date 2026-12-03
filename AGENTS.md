@@ -145,7 +145,6 @@ One file per topic in `docs/decisions/`, A to Z. Add a line when you add a topic
 - [Live events](docs/decisions/events.md): today's games and fights from the guide, or from a pay-per-view slot's name when its guide is empty (`core/ChannelEvents`), Tune, following and alerts.
 - [Offline downloads](docs/decisions/offline.md): saving films and episodes, one connection at a time.
 - [Onboarding and playlists](docs/decisions/onboarding.md): the welcome screen, one form per playlist kind (Xtream, link, file, MAC portal), Settings › Playlists.
-- [TV parity](docs/decisions/tv-parity.md): longer notes for features that land on both Samsung and Vega beside Android (MAC portals, and gaps called out honestly).
 - [People](docs/decisions/people.md): actor filmography pages, oldest first, with what is in the playlist marked.
 - [Playlist and guide](docs/decisions/playlist.md): Xtream URLs, how streams are sorted, sorting Movies and Shows (newest, year, rating as the poster shows it, A to Z), countries and adult categories across providers, refresh.
 - [Player](docs/decisions/player.md): Media3 setup, controls, captions, audio, cast, backup copies, TMDB details.
@@ -161,7 +160,7 @@ One file per topic in `docs/decisions/`, A to Z. Add a line when you add a topic
 - [Sync](docs/decisions/sync.md): removed. Google Drive sync, replaced by the backup in the Tuned account (2026-11-19).
 - [Trakt](docs/decisions/trakt.md): signing in with a code, scrobbling films and episodes, the app's keys.
 - [TV](docs/decisions/tv.md): Android TV launcher, focus outlines, remote keys in the player, and Fire TV (the `amazon` build).
-- [TV parity](docs/decisions/tv-parity.md): where Tizen and Vega match Android TV (guide programme search, Recent, Order favourites, episode controls, Audio/CC), and hard OS or guide-data gaps.
+- [TV parity](docs/decisions/tv-parity.md): where Tizen and Vega match Android TV (MAC portals, guide programme search, Recent, Order favourites, episode controls, Audio/CC), and hard OS or guide-data gaps.
 - [Updates](docs/decisions/updates.md): GitHub Releases updater now, Play in-app updates later, semver tags, the application id and moving from `app.tuned`.
 - [Web player](docs/decisions/web.md): paused (2026-11-19). Premium playback in a browser with no relaying, and the provider check at `/check` behind a flag: signed in, it checks a saved playlist, and a failed check can still try playing one channel.
 - [Vega OS](docs/decisions/vega.md): Tuned for Fire TV sticks on Vega OS (`tv/vega/`): React Native for Vega and Amazon's player, what it shares with the Samsung app, Premium from the Tuned account, what's left out, CI and the Appstore.
