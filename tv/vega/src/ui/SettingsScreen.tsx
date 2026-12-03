@@ -417,6 +417,12 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             ].join(", ")}
                         />
                     ) : null}
+                    <Choice
+                        label={t.refreshEvery}
+                        value={t.refreshEveryValue(state.prefs.playlistRefreshHours)}
+                        onPress={() => void model.cycleRefreshHours()}
+                    />
+                    <Line text={t.refreshEveryHint} />
                     {refresh.busy ? <ProgressLines progress={refresh.progress ?? null} /> : null}
                     {!refresh.busy && refresh.result ? <Line text={refresh.result.text} tone={refresh.result.ok ? "ok" : "bad"} /> : null}
                     {library.busy ? <ProgressLines progress={library.progress ?? null} /> : null}

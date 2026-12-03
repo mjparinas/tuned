@@ -65,6 +65,10 @@ export const tr: Strings = {
     accountSignOut: "Hesaptan çıkış yap",
     playlistTitle: "Liste",
     refreshNow: "Kanalları, filmleri ve dizileri yenile",
+    refreshEvery: "Yenileme sıklığı",
+    refreshEveryValue: (hours: number) => (hours <= 0 ? "Kapalı" : hours === 1 ? "1 saat" : `${hours} saat`),
+    refreshEveryHint:
+        "Tuned açıkken ve Amazon izin verdiğinde Vega OS 2.0'da arka planda. İzlemek önce gelir: yenileme asla bir yayın açmaz.",
     signOut: "Çıkış yap ve bu TV'yi sıfırla",
     signOutHint: "Listeyi, hesabı ve Tuned'ın bu TV'ye kaydettiği her şeyi kaldırır.",
     about: (version: string) => `Fire TV için Tuned ${version}`,
