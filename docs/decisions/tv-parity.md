@@ -1,6 +1,6 @@
 # TV parity (Android TV ↔ Samsung ↔ Vega)
 
-Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps match Android TV, and where a hard OS or platform gap forces a smaller subset. The feature table in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27) is the overview; this file records gaps and shared rules that need more than a Yes/No.
+Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps match Android TV, and where a hard OS or platform gap forces a smaller subset. The feature table in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27) is the overview; this file records gaps and shared rules that need more than a Yes/No (instant playlist switching, Recent channels, Favourites order, and episode player controls; Melvin, 2026-12-02).
 
 ## Instant playlist switching (Melvin, 2026-12-02)
 
@@ -37,3 +37,15 @@ Shared plan only: `playlistOpenPlan` / `copiesToKeep` in `@tuned/shared/playlist
 | Drag-and-drop                                       | Phone only        | Never (remote arrows only)                       | Never |
 
 **Gap:** none material for the remote. Whole-show favourites still stay on the TV until Android's whole-show sync is fully mirrored; order for those ids stays local, as before.
+
+## Episode queue, Skip intro and playback speed
+
+| Behaviour                                               | Android TV                       | Samsung                                      | Vega                 |
+| ------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
+| Sibling episode queue; Next episode in last 10% (≤90 s) | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
+| Auto-play next episode (Settings)                       | Yes                              | Yes                                          | Yes                  |
+| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`, KV on the TV)    | Yes                  |
+| VOD playback speed 0.25×–2×; not live                   | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
+| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | No (local on the TV)                         | No                   |
+
+**Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
