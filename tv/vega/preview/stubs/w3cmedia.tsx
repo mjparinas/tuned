@@ -7,13 +7,20 @@ export class VideoPlayer {
     autoplay = false;
     src = "";
     currentTime = 0;
+    duration = NaN;
+    seekable = { length: 0, start: () => 0, end: () => 0 };
+    paused = false;
     async initialize() {}
     async deinitialize() {}
     setSurfaceHandle() {}
     clearSurfaceHandle() {}
     addEventListener() {}
-    pause() {}
-    play() {}
+    pause() {
+        this.paused = true;
+    }
+    play() {
+        this.paused = false;
+    }
 }
 
 export function KeplerVideoSurfaceView(props: { style?: object }) {

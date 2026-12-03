@@ -27,7 +27,8 @@
     "./xmltv": "./src/xmltv.ts",
     "./stableid": "./src/stableid.ts",
     "./simkl": "./src/simkl.ts",
-    "./trakt": "./src/trakt.ts"
+    "./trakt": "./src/trakt.ts",
+    "./live-window": "./src/live-window.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts",

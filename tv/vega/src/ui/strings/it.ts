@@ -87,6 +87,8 @@ export const it: Strings = {
     episodeCount: (n: number) => count(n, "episodio", "episodi"),
     rating: (r: number) => `★ ${r.toFixed(1).replace(".", ",")}`,
     paused: "In pausa",
+    goLive: "Vai al live",
+    liveEdge: "Live",
     search: "Cerca",
     searchHint: "Scrivi un canale, un film o una serie",
     noResults: (q: string) => `Nessun risultato per “${q}”.`,

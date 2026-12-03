@@ -1,7 +1,9 @@
 // Samsung's hardware player. It draws the picture on its own plane behind the page (an <object> of type
 // application/avplayer marks where), so starting a channel and its formats (live TS, HLS, MKV and MP4 movies) are the
 // TV's own. One AVPlay at a time, which suits the one-connection rule: close() finishes before the next open().
+// Live pause/rewind uses the provider's DVR window (GET_LIVE_DURATION) when one exists — not Android's local LiveBuffer.
 import type { StreamPlayer } from "@tuned/shared";
+import { parseLiveDuration, type LiveWindow } from "@tuned/shared/live-window";
 import type { AvPlay } from "../tizen.ts";
 
 export interface PlayerEvents {
@@ -113,6 +115,18 @@ export class AvPlayPlayer implements StreamPlayer {
             if (type === "TEXT") this.av.setSilentSubtitle?.(false);
         } catch {
             // The stream refused the track; the old one keeps playing.
+        }
+    }
+
+    /**
+     * Provider live DVR window on the same connection, or null for raw MPEG-TS / no archive segments.
+     * Samsung: seek must stay inside this range (Multimedia Streaming Q&A Q7).
+     */
+    liveWindow(): LiveWindow | null {
+        try {
+            return parseLiveDuration(this.av.getStreamingProperty?.("GET_LIVE_DURATION"));
+        } catch {
+            return null;
         }
     }
 }

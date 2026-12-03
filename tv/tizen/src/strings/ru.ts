@@ -102,6 +102,8 @@ export const ru: Strings = {
     captions: "Субтитры",
     captionsOff: "Выкл.",
     paused: "Пауза",
+    goLive: "К прямому эфиру",
+    liveEdge: "Эфир",
     loading: "Загрузка",
     track: (i: number) => `Дорожка ${i + 1}`,
     justNow: "только что",

@@ -100,6 +100,8 @@ export const en = {
     captions: "Captions",
     captionsOff: "Off",
     paused: "Paused",
+    goLive: "Go live",
+    liveEdge: "Live",
     loading: "Loading",
     track: (i: number) => `Track ${i + 1}`,
     justNow: "just now",

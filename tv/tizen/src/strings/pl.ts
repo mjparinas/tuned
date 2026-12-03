@@ -106,6 +106,8 @@ export const pl: Strings = {
     captions: "Napisy",
     captionsOff: "Wył.",
     paused: "Wstrzymano",
+    goLive: "Przejdź na żywo",
+    liveEdge: "Na żywo",
     loading: "Ładowanie",
     track: (i: number) => `Ścieżka ${i + 1}`,
     justNow: "przed chwilą",

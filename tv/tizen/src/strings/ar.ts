@@ -99,6 +99,8 @@ export const ar: Strings = {
     captions: "الترجمة المصاحبة",
     captionsOff: "إيقاف",
     paused: "متوقف مؤقتًا",
+    goLive: "البث المباشر",
+    liveEdge: "مباشر",
     loading: "جارٍ التحميل",
     track: (i: number) => `المسار ${i + 1}`,
     justNow: "الآن",

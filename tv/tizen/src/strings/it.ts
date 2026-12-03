@@ -98,6 +98,8 @@ export const it: Strings = {
     captions: "Sottotitoli",
     captionsOff: "Disattivati",
     paused: "In pausa",
+    goLive: "Vai al live",
+    liveEdge: "Live",
     loading: "Caricamento",
     track: (i: number) => `Traccia ${i + 1}`,
     justNow: "proprio ora",

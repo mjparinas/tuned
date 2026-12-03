@@ -87,6 +87,8 @@ export const ru: Strings = {
     episodeCount: (n: number) => count(n, "серия", "серии", "серий"),
     rating: (r: number) => `★ ${r.toFixed(1).replace(".", ",")}`,
     paused: "Пауза",
+    goLive: "К прямому эфиру",
+    liveEdge: "Эфир",
     search: "Поиск",
     searchHint: "Введите канал, фильм или сериал",
     noResults: (q: string) => `Ничего не найдено по запросу «${q}».`,

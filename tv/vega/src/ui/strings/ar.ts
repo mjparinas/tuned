@@ -85,6 +85,8 @@ export const ar: Strings = {
     episodeCount: (n: number) => `الحلقات: ${num(n)}`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "متوقف مؤقتًا",
+    goLive: "البث المباشر",
+    liveEdge: "مباشر",
     search: "بحث",
     searchHint: "اكتب قناة أو فيلمًا أو مسلسلًا",
     noResults: (q: string) => `لا توجد نتائج لـ "${q}".`,

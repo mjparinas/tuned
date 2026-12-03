@@ -98,6 +98,8 @@ export const fr: Strings = {
     captions: "Sous-titres",
     captionsOff: "Désactivés",
     paused: "En pause",
+    goLive: "Passer au direct",
+    liveEdge: "Direct",
     loading: "Chargement",
     track: (i: number) => `Piste ${i + 1}`,
     justNow: "à l'instant",

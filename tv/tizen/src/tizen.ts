@@ -30,6 +30,8 @@ export interface AvPlay {
     setDisplayRect(x: number, y: number, width: number, height: number): void;
     setDisplayMethod?(method: string): void;
     setStreamingProperty?(name: string, value: string): void;
+    /** Live DVR window as `"startMs|endMs"` when the provider keeps past segments (Samsung GET_LIVE_DURATION). */
+    getStreamingProperty?(name: string): string;
     setListener(listener: Record<string, (...args: unknown[]) => void>): void;
     getTotalTrackInfo?(): { index: number; type: string; extra_info: string }[];
     setSelectTrack?(type: string, index: number): void;

@@ -98,6 +98,8 @@ export const hi: Strings = {
     captions: "कैप्शन",
     captionsOff: "बंद",
     paused: "रुका हुआ",
+    goLive: "लाइव पर जाएँ",
+    liveEdge: "लाइव",
     loading: "लोड हो रहा है",
     track: (i: number) => `ट्रैक ${i + 1}`,
     justNow: "अभी-अभी",

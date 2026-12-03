@@ -84,6 +84,8 @@ export const hi: Strings = {
     episodeCount: (n: number) => `${num(n)} एपिसोड`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "रुका हुआ",
+    goLive: "लाइव पर जाएँ",
+    liveEdge: "लाइव",
     search: "खोजें",
     searchHint: "कोई चैनल, फ़िल्म या शो लिखें",
     noResults: (q: string) => `“${q}” से कुछ नहीं मिला।`,

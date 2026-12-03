@@ -84,6 +84,8 @@ export const tr: Strings = {
     episodeCount: (n: number) => `${num(n)} bölüm`,
     rating: (r: number) => `★ ${r.toFixed(1).replace(".", ",")}`,
     paused: "Duraklatıldı",
+    goLive: "Canlıya dön",
+    liveEdge: "Canlı",
     search: "Ara",
     searchHint: "Bir kanal, film veya dizi yazın",
     noResults: (q: string) => `“${q}” ile eşleşen bir şey yok.`,

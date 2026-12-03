@@ -85,6 +85,8 @@ export const zh: Strings = {
     episodeCount: (n: number) => `${num(n)} 集`,
     rating: (r: number) => `★ ${r.toFixed(1)}`,
     paused: "已暂停",
+    goLive: "回到直播",
+    liveEdge: "直播",
     search: "搜索",
     searchHint: "输入频道、电影或剧集",
     noResults: (q: string) => `没有与“${q}”匹配的内容。`,

@@ -6,7 +6,21 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Programme } from "@tuned/shared";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
-import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
+import {
+    dial,
+    flipBack,
+    goLive,
+    liveBehind,
+    playback,
+    position,
+    retry,
+    seekBy,
+    selectTrack,
+    step,
+    stop,
+    togglePause,
+    tracks,
+} from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
@@ -106,7 +120,8 @@ export function Player() {
                 return false;
             case "left":
             case "right":
-                if (!shown && !live) {
+                // Movies always; live only when Premium and the provider keeps a DVR window.
+                if (!shown && (!live || position().length > 0)) {
                     seekBy(press.action === "right" ? 10_000 : -10_000);
                     show();
                     return true;
@@ -180,6 +195,15 @@ export function Player() {
                                 {on.next ? (
                                     <div class="programme muted">
                                         {t.nextOn} · {timeOfDay(on.next.start)} {on.next.title}
+                                    </div>
+                                ) : null}
+                                {p.paused ? <p class="muted">{t.paused}</p> : null}
+                                {length > 0 ? (
+                                    <div class="seek">
+                                        <span>{clock(at)}</span>
+                                        <Bar done={at} total={length} />
+                                        <span>{t.liveEdge}</span>
+                                        {liveBehind() ? <Button kind="primary" label={t.goLive} onClick={() => goLive()} /> : null}
                                     </div>
                                 ) : null}
                             </>

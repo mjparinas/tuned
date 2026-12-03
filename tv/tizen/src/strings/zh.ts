@@ -99,6 +99,8 @@ export const zh: Strings = {
     captions: "字幕",
     captionsOff: "关闭",
     paused: "已暂停",
+    goLive: "回到直播",
+    liveEdge: "直播",
     loading: "正在加载",
     track: (i: number) => `音轨 ${i + 1}`,
     justNow: "刚刚",

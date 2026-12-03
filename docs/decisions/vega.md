@@ -79,7 +79,7 @@
 
 ## Left out, and why
 
-- **Downloads, recording, live rewind, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long downloads, no local server for Tuned's segmenter, and the Appstore updates the app.
+- **Downloads, recording, Android-style local live timeshift, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long downloads, no local server for Tuned's segmenter, and the Appstore updates the app. **Live pause** freezes the picture on the same connection. **Rewind / Go live** (Premium) only when the player reports a seekable/DVR window on that stream (rare for continuous Xtream `.ts` in URL mode); otherwise guide **catch-up** is the path for past programmes. See [tv-parity](tv-parity.md) › Local live timeshift.
 - **Amazon's patched hls.js** (Melvin, 2026-11-29: leave it out until we get requests for it): Xtream live channels are `.ts` links and stay on URL mode (the stick's GStreamer pipeline). Amazon only promises adaptive `.m3u8` through a JavaScript MSE player, and their patched hls.js is a tarball (not npm) that would be a second open/close path beside URL mode. Until someone asks for an HLS-only provider, leave it out; then add it gated to `.m3u8` only so existing `.ts` / `.mp4` playback stays on URL mode.
 - **No sleep timer, no second video** ([scope](scope.md)).
 

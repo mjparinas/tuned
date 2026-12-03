@@ -98,6 +98,8 @@ export const tr: Strings = {
     captions: "Altyazılar",
     captionsOff: "Kapalı",
     paused: "Duraklatıldı",
+    goLive: "Canlıya dön",
+    liveEdge: "Canlı",
     loading: "Yükleniyor",
     track: (i: number) => `Parça ${i + 1}`,
     justNow: "az önce",

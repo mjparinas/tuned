@@ -8,6 +8,7 @@ import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-ke
 import * as React from "react";
 import { Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
+import { hasPremium } from "../app/model";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
 import { Button, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
@@ -98,6 +99,8 @@ export const PlayerScreen = React.forwardRef<
         },
     }));
 
+    const canLiveRewind = !vod && hasPremium(state.account) && !!player.liveWindow();
+
     useTVEventHandler((event: HWEvent) => {
         if (shown || event.eventKeyAction === 1) return;
         const type = event.eventType;
@@ -127,6 +130,22 @@ export const PlayerScreen = React.forwardRef<
                 const found = state.lineup?.channels.find((c) => c.number === Number(next));
                 if (found) void model.play(found);
             }, DIGITS_MS);
+            return;
+        }
+        if (type === "play_pause" || type === "playpause") {
+            const now = player.togglePause();
+            setPaused(now);
+            showControls();
+            return;
+        }
+        if (canLiveRewind && (type === "left" || type === "rewind")) {
+            player.seekLiveBy(-SKIP_S);
+            showControls();
+            return;
+        }
+        if (canLiveRewind && (type === "right" || type === "fast_forward")) {
+            player.seekLiveBy(SKIP_S);
+            showControls();
             return;
         }
         if (!controls && (type === "up" || type === "channel_up")) return void model.zap(-1);
@@ -235,6 +254,21 @@ export const PlayerScreen = React.forwardRef<
                             {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
                         </Text>
                     ))}
+                    {paused ? <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text> : null}
+                    {canLiveRewind && player.liveBehind() ? (
+                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                            <Button
+                                label={t.goLive}
+                                filled
+                                start
+                                onPress={() => {
+                                    player.goLive();
+                                    setPaused(false);
+                                    showControls();
+                                }}
+                            />
+                        </View>
+                    ) : null}
                     {tune && tune.found ? (
                         // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14), justifyContent: "flex-end" }}>
