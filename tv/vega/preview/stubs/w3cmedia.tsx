@@ -9,6 +9,7 @@ export class VideoPlayer {
     currentTime = 0;
     duration = NaN;
     seekable = { length: 0, start: () => 0, end: () => 0 };
+    playbackRate = 1;
     paused = false;
     async initialize() {}
     async deinitialize() {}
