@@ -3,6 +3,7 @@
 // cancels an older one that is still waiting. The interface is the one agreed for @tuned/shared, which each TV app
 // backs with its own player (AVPlay on Samsung, Amazon's VideoPlayer here).
 import { log } from "./log";
+import type { PlayerTracks } from "./tracks";
 
 export interface StreamPlayer {
     /** Opens `url` and starts playing, from `startAt` seconds for a movie or episode. Resolves once it's asked for. */
@@ -11,6 +12,8 @@ export interface StreamPlayer {
     close(): Promise<void>;
     /** Where a movie or episode is, in seconds, so it can pick up there next time. */
     position?(): { at: number; length: number };
+    /** The stream's audio and caption tracks, when the player can list them. */
+    readonly tracks?: PlayerTracks;
     seekTo?(seconds: number): void;
     seekBy?(seconds: number): void;
     setPlaybackRate?(rate: number): boolean;

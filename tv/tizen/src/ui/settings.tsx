@@ -1,6 +1,16 @@
-// Settings on the TV: the Tuned account (Premium), Trakt and Simkl, playlists, Refresh now with its progress and how it ended, channel
-// numbers, adult groups, the app log and signing out of everything. Every button answers at once (settings.md).
+// Settings on the TV: the Tuned account (Premium), Trakt and Simkl, playlists, Refresh now with its progress and how it ended, captions
+// and the preferred audio language, OpenSubtitles, recordings, channel numbers, adult groups, the app log and signing out of everything.
+// Every button answers at once (settings.md).
+import type { CSSProperties } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import {
+    CAPTION_EDGES,
+    CAPTION_FONTS,
+    captionOverlayStyle,
+    nextChoice,
+    resetCaptionStyle,
+    type CaptionStyle,
+} from "@tuned/shared/captions";
 import {
     account,
     backup,
@@ -156,6 +166,7 @@ export function Settings(props: { height: number }) {
                     <p class="muted">{t.premiumForMore}</p>
                 )}
             </section>
+            <Captions />
             <section>
                 <h2>{t.settings}</h2>
                 <Toggle label={t.channelNumbers} on={s.channelNumbers} onChange={(on) => void saveSettings({ channelNumbers: on })} />
@@ -233,6 +244,84 @@ export function Settings(props: { height: number }) {
                 />
             ) : null}
         </div>
+    );
+}
+
+/** A row that steps through its choices with OK, showing the one in use at its end. */
+function Choice(props: { label: string; value: string; onClick: () => void }) {
+    return (
+        <button type="button" class="row" data-focus onClick={props.onClick}>
+            <span class="grow">{props.label}</span>
+            <span>{props.value}</span>
+        </button>
+    );
+}
+
+const SIZES = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const BOTTOMS = [0, 0.04, 0.08, 0.12, 0.16, 0.24, 0.32, 0.4];
+/** The Android app's languages, each in its own words, after the stream's own choice (""). */
+const AUDIO_LANGUAGES: readonly (readonly [string, string])[] = [
+    ["en", "English"],
+    ["es", "Español"],
+    ["pt", "Português"],
+    ["fr", "Français"],
+    ["de", "Deutsch"],
+    ["it", "Italiano"],
+    ["tr", "Türkçe"],
+    ["ru", "Русский"],
+    ["pl", "Polski"],
+    ["ar", "العربية"],
+    ["hi", "हिन्दी"],
+    ["zh", "中文"],
+];
+
+/** The next step up from `value`, wrapping round; a value set elsewhere (the phone's slider) goes to the next one above. */
+const nextStep = (steps: readonly number[], value: number) => steps.find((x) => x > value + 0.001) ?? steps[0];
+const percent = (value: number) => `${Math.round(value * 100)}%`;
+
+/** Settings › Captions: how captions look, matching the Android app's (player.md › Captions), with a preview. */
+function Captions() {
+    const s = useStore(settings);
+    const c = s.captions;
+    const save = (next: Partial<CaptionStyle>) => void saveSettings({ captions: { ...settings.get().captions, ...next } });
+    const audioAt = AUDIO_LANGUAGES.findIndex(([code]) => code === s.audioLanguage);
+    return (
+        <section>
+            <h2>{t.captions}</h2>
+            <Toggle label={t.captionsShow} on={c.enabled} onChange={(on) => save({ enabled: on })} />
+            <Toggle label={t.captionsReplay} on={c.replay} onChange={(on) => save({ replay: on })} />
+            <p class="muted small">{t.captionsReplayHint}</p>
+            <Choice label={t.captionsSize} value={percent(c.textScale)} onClick={() => save({ textScale: nextStep(SIZES, c.textScale) })} />
+            <Choice
+                label={t.captionsFont}
+                value={t.captionFonts[c.font]}
+                onClick={() => save({ font: nextChoice(CAPTION_FONTS, c.font) })}
+            />
+            <Toggle label={t.captionsBold} on={c.bold} onChange={(on) => save({ bold: on })} />
+            <Choice
+                label={t.captionsEdge}
+                value={t.captionEdges[c.edge]}
+                onClick={() => save({ edge: nextChoice(CAPTION_EDGES, c.edge) })}
+            />
+            <Choice
+                label={t.captionsBottom}
+                value={percent(c.bottomPadding)}
+                onClick={() => save({ bottomPadding: nextStep(BOTTOMS, c.bottomPadding) })}
+            />
+            <div class="caption-preview" aria-hidden="true">
+                <span class="caption-overlay" style={captionOverlayStyle(c) as CSSProperties}>
+                    {t.captionsPreview}
+                </span>
+            </div>
+            <div class="buttons" data-row>
+                <Button label={t.captionsReset} onClick={() => save(resetCaptionStyle(c))} />
+            </div>
+            <Choice
+                label={t.audioLanguage}
+                value={audioAt < 0 ? t.languageDefault : AUDIO_LANGUAGES[audioAt][1]}
+                onClick={() => void saveSettings({ audioLanguage: AUDIO_LANGUAGES[audioAt + 1]?.[0] ?? "" })}
+            />
+        </section>
     );
 }
 

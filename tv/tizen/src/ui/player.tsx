@@ -3,14 +3,17 @@
 // up and down or channel up and down change channel, number keys type one, the flip-back key returns to the last,
 // Guide opens the mini guide overlay. Movies: left and right skip 10 seconds, play/pause pauses. Back hides the
 // controls or the mini guide, then stops and closes the stream.
+import type { CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Programme } from "@tuned/shared";
-import { SubtitleFailed, type Result, type Search } from "@tuned/shared/opensubtitles";
-import type { Item } from "@tuned/shared";
+import type { Item, Programme } from "@tuned/shared";
+import type { ComponentType } from "preact";
+import { captionOverlayStyle } from "@tuned/shared/captions";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
 import {
     bumpSpeed,
+    chooseTrack,
+    cue,
     dial,
     flipBack,
     goLive,
@@ -21,7 +24,6 @@ import {
     position,
     retry,
     seekBy,
-    selectTrack,
     skipIntro,
     skipIntroVisible,
     step,
@@ -32,30 +34,26 @@ import {
 import { isRecordingInstant, recordingBusy, recordingMessage, toggleInstantRecord } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
-import {
-    applyResult,
-    clearExternal,
-    externalLine,
-    externalSubs,
-    loadSaved,
-    maybeAutoFind,
-    onDemand,
-    problemMessage,
-    searchFor,
-    subtitleSearchOn,
-} from "../subtitles.ts";
+import { clearExternal, externalLine, externalSubs, loadSaved, maybeAutoFind, onDemand, subtitleSearchOn } from "../subtitles.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
-import { MiniGuide } from "./mini-guide.tsx";
+import { LazyMiniGuide } from "./lazy-mini-guide.tsx";
 import { useKeys } from "./nav.ts";
-import { Bar, Button, Screen, Spinner } from "./parts.tsx";
+import { Bar, Button, Spinner } from "./parts.tsx";
 
 const HIDE_AFTER = 5000;
 
 export function Player() {
     const p = useStore(playback);
     const session = useStore(tune);
-    const numbers = useStore(settings).channelNumbers;
+    const s = useStore(settings);
+    const numbers = s.channelNumbers;
+    const caption = useStore(cue);
     const [shown, setShown] = useState(true);
+    const [timing, setTiming] = useState(false);
+    const timingOpen = useRef(false);
+    timingOpen.current = timing && p.text >= 0;
+    const [TimingPanel, setTimingPanel] = useState<ComponentType<{ offsetMs: number; onClose: () => void }> | null>(null);
+    useTimingPanel(timingOpen.current, setTimingPanel);
     const [guideOpen, setGuideOpen] = useState(false);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
@@ -68,7 +66,8 @@ export function Player() {
     const show = () => {
         setShown(true);
         clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => setShown(false), HIDE_AFTER);
+        // The controls stay up while Subtitle timing is open, so the remote never lands on nothing.
+        hideTimer.current = setTimeout(() => !timingOpen.current && setShown(false), HIDE_AFTER);
     };
     const closeGuide = () => setGuideOpen(false);
     const toggleGuide = () => {
@@ -77,6 +76,9 @@ export function Player() {
         setShown(false);
         clearTimeout(hideTimer.current);
     };
+    useEffect(() => {
+        if (p.text < 0) setTiming(false);
+    }, [p.text]);
     useEffect(() => {
         show();
         setGuideOpen(false);
@@ -220,6 +222,13 @@ export function Player() {
     const length = position().length;
     return (
         <div ref={root} class={shown || guideOpen ? "player shown" : "player"} data-layer>
+            {caption ? (
+                <div class="caption-layer" aria-live="polite">
+                    <span class="caption-overlay" style={captionOverlayStyle(s.captions) as CSSProperties}>
+                        {caption}
+                    </span>
+                </div>
+            ) : null}
             {rec ? (
                 <div class="rec-mark" role="status" aria-live="polite">
                     REC · {rec.title}
@@ -259,7 +268,7 @@ export function Player() {
                     </div>
                 </div>
             ) : null}
-            {guideOpen && item?.kind === "live" ? <MiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
+            {guideOpen && item?.kind === "live" ? <LazyMiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
             {shown && !guideOpen && p.state !== "failed" && (item || rec) ? (
                 <>
                     <TopRow
@@ -268,6 +277,10 @@ export function Player() {
                         live={item?.kind === "live" || !!rec}
                         speed={p.speed}
                         onChannels={item?.kind === "live" && p.list.length > 1 ? toggleGuide : undefined}
+                        onTiming={() => {
+                            setTiming(true);
+                            show();
+                        }}
                     />
                     <div class="banner">
                         <div class="banner-head">
@@ -332,183 +345,115 @@ export function Player() {
                     </div>
                 </>
             ) : null}
-            {skipIntroVisible() ? (
+            {skipIntroVisible() && !timingOpen.current ? (
                 <div class="skip-intro">
                     <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
                 </div>
             ) : null}
+            {timingOpen.current && TimingPanel ? (
+                <TimingPanel
+                    offsetMs={p.offsetMs}
+                    onClose={() => {
+                        setTiming(false);
+                        show();
+                    }}
+                />
+            ) : null}
         </div>
     );
 }
 
+/** Timing panel loads when the button is pressed (same budget pattern as Settings / Find subtitles). */
+function useTimingPanel(
+    open: boolean,
+    setPanel: (
+        update: (
+            prev: ComponentType<{ offsetMs: number; onClose: () => void }> | null,
+        ) => ComponentType<{ offsetMs: number; onClose: () => void }> | null,
+    ) => void,
+) {
+    useEffect(() => {
+        if (!open) return;
+        let live = true;
+        void import("./timing-panel.tsx").then((mod) => {
+            if (live) setPanel(() => mod.TimingPanel);
+        });
+        return () => {
+            live = false;
+        };
+    }, [open, setPanel]);
+}
+
 /**
- * Player tools: OpenSubtitles search first (when the key is built in), then Channels / Record on live, then Audio,
- * Captions and VOD speed. Subtitle timing lands between search and Audio in the Captions thread.
+ * Player tools as buttons in the top row, never behind a menu (Melvin, 2026-11-19): OpenSubtitles search first (when the
+ * key is built in), Subtitle timing while captions are on, Channels / Record on live, then Audio, Captions and VOD speed.
+ * Keyed, so the remote stays on Captions when Subtitle timing appears beside it.
  */
-function TopRow(props: { item: Item | null; onBusy: () => void; live: boolean; speed: number; onChannels?: () => void }) {
+function TopRow(props: {
+    item: Item | null;
+    onBusy: () => void;
+    live: boolean;
+    speed: number;
+    onChannels?: () => void;
+    onTiming: () => void;
+}) {
+    const p = useStore(playback);
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
-    const [audioAt, setAudioAt] = useState(0);
-    const [textAt, setTextAt] = useState(-1);
     const [searchOpen, setSearchOpen] = useState(false);
+    const [SearchDialog, setSearchDialog] = useState<ComponentType<{
+        item: Item;
+        onClose: () => void;
+        onBusy: () => void;
+    }> | null>(null);
     const recording = isRecordingInstant();
     const showSearch = !!props.item && subtitleSearchOn() && onDemand(props.item);
     const showSpeed = !props.live && !recording;
+    useEffect(() => {
+        if (!searchOpen || SearchDialog) return;
+        let live = true;
+        void import("./subtitle-search.tsx").then((mod) => {
+            if (live) setSearchDialog(() => mod.SubtitleSearchDialog);
+        });
+        return () => {
+            live = false;
+        };
+    }, [searchOpen, SearchDialog]);
     if (!props.onChannels && audio.length < 2 && !text.length && !showSearch && !props.live && !recording && !showSpeed) return null;
+    const audioAt = Math.max(
+        0,
+        audio.findIndex((x) => x.index === p.audio),
+    );
+    const textAt = text.findIndex((x) => x.index === p.text);
     return (
         <>
             <div class="top-row" data-row>
-                {showSearch ? <Button start label={t.subtitleSearch} onClick={() => setSearchOpen(true)} /> : null}
-                {props.onChannels ? <Button label={t.channels} onClick={props.onChannels} /> : null}
+                {showSearch ? <Button key="search" start label={t.subtitleSearch} onClick={() => setSearchOpen(true)} /> : null}
+                {textAt >= 0 ? <Button key="timing" label={t.subtitleTiming} onClick={props.onTiming} /> : null}
+                {props.onChannels ? <Button key="channels" label={t.channels} onClick={props.onChannels} /> : null}
                 {props.live || recording ? (
-                    <Button label={recording ? t.stopRecording : t.record} onClick={() => void toggleInstantRecord()} />
+                    <Button key="record" label={recording ? t.stopRecording : t.record} onClick={() => void toggleInstantRecord()} />
                 ) : null}
                 {audio.length > 1 ? (
                     <Button
+                        key="audio"
                         label={`${t.audio}: ${audio[audioAt]?.label || t.track(audioAt)}`}
-                        onClick={() => {
-                            const next = (audioAt + 1) % audio.length;
-                            setAudioAt(next);
-                            selectTrack("AUDIO", audio[next]!.index);
-                        }}
+                        onClick={() => chooseTrack("AUDIO", audio[(audioAt + 1) % audio.length].index)}
                     />
                 ) : null}
                 {text.length ? (
                     <Button
+                        key="captions"
                         label={`${t.captions}: ${textAt < 0 ? t.captionsOff : text[textAt]?.label || t.track(textAt)}`}
-                        onClick={() => {
-                            const next = textAt + 1 >= text.length ? -1 : textAt + 1;
-                            setTextAt(next);
-                            selectTrack("TEXT", next >= 0 ? text[next]!.index : -1);
-                        }}
+                        onClick={() => chooseTrack("TEXT", textAt + 1 >= text.length ? -1 : text[textAt + 1].index)}
                     />
                 ) : null}
-                {showSpeed ? <Button label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
+                {showSpeed ? <Button key="speed" label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
             </div>
-            {searchOpen && props.item ? (
-                <SubtitleSearchDialog item={props.item} onClose={() => setSearchOpen(false)} onBusy={props.onBusy} />
+            {searchOpen && props.item && SearchDialog ? (
+                <SearchDialog item={props.item} onClose={() => setSearchOpen(false)} onBusy={props.onBusy} />
             ) : null}
         </>
-    );
-}
-
-type SearchStage =
-    | { kind: "searching" }
-    | { kind: "results"; search: Search; results: Result[] }
-    | { kind: "downloading"; search: Search; result: Result }
-    | { kind: "failed"; message: string; retry: () => void }
-    | { kind: "none" };
-
-function SubtitleSearchDialog(props: { item: Item; onClose: () => void; onBusy: () => void }) {
-    const [stage, setStage] = useState<SearchStage>({ kind: "searching" });
-    const run = useRef(0);
-
-    const startSearch = () => {
-        const mine = ++run.current;
-        setStage({ kind: "searching" });
-        props.onBusy();
-        void (async () => {
-            try {
-                const { search, results } = await searchFor(props.item, settings.get().captionLanguage);
-                if (mine !== run.current) return;
-                if (!results.length) setStage({ kind: "none" });
-                else setStage({ kind: "results", search, results });
-            } catch (error) {
-                if (mine !== run.current) return;
-                const problem = error instanceof SubtitleFailed ? error.problem : "offline";
-                setStage({ kind: "failed", message: problemMessage(problem), retry: startSearch });
-            }
-        })();
-    };
-
-    useEffect(() => {
-        startSearch();
-        return () => {
-            run.current++;
-        };
-    }, [props.item.id]);
-
-    const pick = (search: Search, result: Result) => {
-        const mine = ++run.current;
-        setStage({ kind: "downloading", search, result });
-        props.onBusy();
-        void (async () => {
-            try {
-                await applyResult(props.item, search, result);
-                if (mine !== run.current) return;
-                props.onClose();
-            } catch (error) {
-                if (mine !== run.current) return;
-                const problem = error instanceof SubtitleFailed ? error.problem : "offline";
-                setStage({
-                    kind: "failed",
-                    message: problemMessage(problem),
-                    retry: () => pick(search, result),
-                });
-            }
-        })();
-    };
-
-    const label = (r: Result) => {
-        const parts = [
-            r.language || "?",
-            t.subtitleSearchDownloads(r.downloads),
-            r.hearingImpaired ? t.subtitleSearchHearingImpaired : null,
-            r.machine ? t.subtitleSearchMachine : null,
-        ].filter(Boolean);
-        return `${r.release || t.subtitleSearch}\n${parts.join(" · ")}`;
-    };
-
-    return (
-        <div class="dialog-backdrop">
-            <Screen class="dialog subtitle-search" layer>
-                <h2>{t.subtitleSearch}</h2>
-                {stage.kind === "searching" ? (
-                    <p class="muted">
-                        <Spinner small /> {t.subtitleSearchSearching}
-                    </p>
-                ) : null}
-                {stage.kind === "downloading" ? (
-                    <p class="muted">
-                        <Spinner small /> {t.subtitleSearchDownloading}
-                    </p>
-                ) : null}
-                {stage.kind === "none" ? <p>{t.subtitleSearchNone}</p> : null}
-                {stage.kind === "failed" ? (
-                    <>
-                        <p class="error">{stage.message}</p>
-                        <div class="buttons" data-row>
-                            <Button start kind="primary" label={t.tryAgain} onClick={stage.retry} />
-                            <Button label={t.cancel} onClick={props.onClose} />
-                        </div>
-                    </>
-                ) : null}
-                {stage.kind === "results" ? (
-                    <div class="subtitle-results" data-col>
-                        {stage.results.map((r) => (
-                            <button
-                                type="button"
-                                key={r.fileId}
-                                class="row subtitle-result"
-                                data-focus
-                                data-start={r === stage.results[0] ? "" : undefined}
-                                onClick={() => pick(stage.search, r)}
-                            >
-                                <span class="grow pre">{label(r)}</span>
-                            </button>
-                        ))}
-                        <div class="buttons" data-row>
-                            <Button label={t.cancel} onClick={props.onClose} />
-                        </div>
-                    </div>
-                ) : null}
-                {stage.kind === "searching" || stage.kind === "downloading" || stage.kind === "none" ? (
-                    <div class="buttons" data-row>
-                        <Button start label={t.cancel} onClick={props.onClose} />
-                    </div>
-                ) : null}
-            </Screen>
-        </div>
     );
 }

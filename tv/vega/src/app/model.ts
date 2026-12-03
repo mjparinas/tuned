@@ -107,6 +107,18 @@ import {
     type RefreshHours,
 } from "../work/refreshPolicy";
 import { backupLogins, playlistName, sameLogin } from "./logins";
+import type { CaptionPrefs } from "@tuned/shared/captions";
+import { PlaybackTrackMemory, TRACK_TYPE_AUDIO, TRACK_TYPE_TEXT, type OfferedTrack } from "@tuned/shared/playbackTracks";
+import {
+    captionsFromBackup,
+    DEFAULT_CAPTION_PREFS,
+    loadCaptionPrefs,
+    rememberTrack,
+    ReplayCaptions,
+    restoreTracks,
+    saveCaptionPrefs,
+    trackScope,
+} from "./captions";
 import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
 import { StalkerLinks } from "@tuned/shared/stalker-portal";
@@ -332,6 +344,8 @@ export interface State {
     /** Episode ids that were new when a show was opened this session (New badges on the page). */
     freshEpisodes: ReadonlySet<string>;
     prefs: Prefs;
+    /** Settings › Captions and the audio language, kept on the stick (docs/decisions/vega.md#captions). */
+    captions: CaptionPrefs;
     /** The ids starred, channels, movies and shows alike (insertion order is Favourites order). */
     favourites: ReadonlySet<string>;
     /** Live channels watched lately, newest first, for the Recent chip. */
@@ -476,6 +490,7 @@ export class AppModel {
         seen: [],
         freshEpisodes: new Set(),
         prefs: DEFAULT_PREFS,
+        captions: DEFAULT_CAPTION_PREFS,
         favourites: new Set(),
         recent: [],
         notice: null,
@@ -567,6 +582,9 @@ export class AppModel {
     private skippingIntro = false;
     readonly account: TunedAccount;
     readonly stream: OneStream;
+    /** Audio and caption choices per profile and show, on the stick only; signing out clears them with the rest. */
+    readonly trackMemory: PlaybackTrackMemory;
+    readonly replay = new ReplayCaptions(() => this.services.player.tracks);
     private readonly stalker: StalkerLinks;
     /** Last live channel per playlist and profile; migrates Vega's old global `tuned:lastChannel`. */
     readonly lastChannels: LastChannels;
@@ -607,6 +625,7 @@ export class AppModel {
             log: (tag, message) => log.info(tag, message),
         });
         this.shared = shared;
+        this.trackMemory = new PlaybackTrackMemory(shared);
         const say = (tag: string, message: string) => log.info(tag, message);
         this.trackers = {
             trakt: new Trakt({ fetch: services.fetch, store: shared, clientId: services.traktId ?? "", log: say }),
@@ -1197,7 +1216,73 @@ export class AppModel {
         } catch (error) {
             log.warn("AppModel", "settings", error);
         }
+        const captions = await loadCaptionPrefs(this.shared).catch((e) => void log.warn("AppModel", "captions", e));
+        this.set({ captions: captions ?? DEFAULT_CAPTION_PREFS });
         await this.readOpensubtitlesUser();
+    }
+
+    // ---- Captions, remembered tracks and replay with captions (docs/decisions/vega.md#captions) ----
+
+    /** Settings › Captions: on screen at once, then kept. */
+    async setCaptions(captions: CaptionPrefs): Promise<void> {
+        this.set({ captions });
+        if (!captions.captions.replay) this.replay.cancel();
+        await saveCaptionPrefs(this.shared, captions).catch((e) => log.warn("AppModel", "save captions", e));
+    }
+
+    /** The phone's caption settings, taken only while the stick has none of its own. */
+    private async adoptCaptions(backup: string): Promise<void> {
+        const theirs = captionsFromBackup(backup);
+        if (!theirs || (await loadCaptionPrefs(this.shared).catch(() => null))) return;
+        await this.setCaptions(theirs);
+    }
+
+    private trackScope() {
+        return trackScope(this.state.profileId, this.state.playlistId, this.state.vod);
+    }
+
+    /**
+     * An audio or caption track the person picked in the player: kept for the show's next episodes. Null is Auto for
+     * audio and Off for captions. A pick ends a replay with captions.
+     */
+    async rememberTrack(kind: "audio" | "text", chosen: OfferedTrack | null): Promise<void> {
+        if (kind === "text") this.replay.cancel();
+        await rememberTrack(this.trackMemory, this.trackScope(), kind === "audio" ? TRACK_TYPE_AUDIO : TRACK_TYPE_TEXT, chosen).catch((e) =>
+            log.warn("AppModel", "remember track", e),
+        );
+    }
+
+    /** Once the stream lists its tracks: the show's remembered ones, else Settings' languages. */
+    async restoreTracks(): Promise<void> {
+        const tracks = this.services.player.tracks;
+        if (!tracks) return;
+        await restoreTracks(this.trackMemory, this.trackScope(), tracks, this.state.captions).catch((e) =>
+            log.warn("AppModel", "restore tracks", e),
+        );
+    }
+
+    /** Skip back in a movie or episode, from `at` seconds: captions for the replay when Settings asks for them. */
+    skipBackCaptions(at: number, length: number): boolean {
+        const vod = this.state.vod;
+        if (!vod) return false;
+        const captions = this.state.captions.captions;
+        return this.replay.skipBack({
+            allowed: captions.replay,
+            itemId: vod.id,
+            positionMs: Math.round(at * 1000),
+            seekable: length > 0,
+            language: captions.language,
+        });
+    }
+
+    /** A few times a second while a movie or episode plays: a replay ends once it's back where it started. */
+    tickCaptions(at: number): void {
+        const vod = this.state.vod;
+        this.replay.tick({
+            allowed: !!vod && this.state.captions.captions.replay,
+            itemId: vod?.id ?? "",
+            positionMs: Math.round(at * 1000),
+        });
     }
 
     /** Settings › Content and the tabs' Sort: on screen at once, then kept. */
@@ -2908,6 +2993,7 @@ export class AppModel {
         this.accountHistory = history;
         this.accountSeen = seen;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
+        launchSafely("captions.adopt", () => this.adoptCaptions(text));
         launchSafely("opensubtitles.adopt", () => this.adoptSubtitles(text));
         await Promise.all([
             this.shared.set(PROFILES_KEY, JSON.stringify(read)),
@@ -3663,6 +3749,7 @@ export class AppModel {
             seen: [],
             freshEpisodes: new Set(),
             prefs: DEFAULT_PREFS,
+            captions: DEFAULT_CAPTION_PREFS,
             favourites: new Set(),
             details: {},
             detailsLoad: { id: null, busy: false, failed: false },

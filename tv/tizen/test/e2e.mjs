@@ -373,6 +373,10 @@ try {
         await page.getByText("Channel numbers").waitFor();
         await page.waitForTimeout(300);
         await shot("7-settings");
+        // Settings › Captions with its preview, drawn in the caption style.
+        await page.locator(".caption-preview .caption-overlay").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(200);
+        await shot("7b-captions");
     });
     // The same TV in other languages (docs/decisions/languages.md): German for long words, Arabic drawn right to left,
     // Chinese for another script. Each adds the playlist by its link, as above, then shows Live TV and Settings.

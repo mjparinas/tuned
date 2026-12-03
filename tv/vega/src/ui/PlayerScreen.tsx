@@ -2,11 +2,14 @@
 // themselves after a few seconds; up and down change channel while they're hidden; number keys jump to a channel;
 // Last channel flips back; Back hides them, then closes the player. A movie or episode shows its name and where it is
 // instead: OK pauses and plays, left and right skip 10 seconds back and forward, and where it was left is kept. A
-// stream that won't start says so in words, with Try again. Top-row tools: OpenSubtitles (when built in) → timing
-// (other) → Audio → CC → speed. Caption styling, subtitle timing and remembered-track match/save are other threads.
-import { KeplerCaptionsView, KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
+// stream that won't start says so in words, with Try again. Top-row tools: OpenSubtitles (when built in) → Timing (when
+// captions are on) → Audio → CC → speed; Skip back can show captions for the replay. Remembered picks go through
+// model.rememberTrack / restoreTracks (docs/decisions/vega.md#captions) — no second store.
+import { KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
 import { NUMBER_WAIT_MS, typeDigit } from "@tuned/shared/channel-dial";
+import type { OfferedTrack } from "@tuned/shared/playbackTracks";
+import { BIG_STEP_MS, SMALL_STEP_MS, step } from "@tuned/shared/subtitleOffset";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SubtitleFailed, type Result, type Search } from "@tuned/shared/opensubtitles";
@@ -15,25 +18,19 @@ import { hasPremium } from "../app/model";
 import { lineAt, onDemand, problemMessage, resultLabel } from "../app/subtitles";
 import type { Playable } from "../core/models";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
-import {
-    hasAudioChoice,
-    hasTextChoice,
-    nextAudioIndex,
-    nextTextIndex,
-    selectedAudioIndex,
-    selectedTextIndex,
-    trackDisplayName,
-    type PlaybackTrack,
-} from "../platform/playbackTracks";
+import { CaptionLine, TimingPanel, type TimingRow } from "./Captions";
 import { MiniGuide } from "./MiniGuide";
 import { Button, Focusable, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
 import { clockTime } from "../core/progress";
 
+const trackName = (track: OfferedTrack | undefined, index: number) => track?.label?.trim() || track?.language?.trim() || t.track(index);
+
 const HIDE_MS = 5000;
 const SKIP_S = 10;
 const KEEP_MS = 15_000;
+const CAPTION_TICK_MS = 250;
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
@@ -53,8 +50,11 @@ export const PlayerScreen = React.forwardRef<
             playback?: PlaybackState;
             position?: { at: number; length: number };
             paused?: boolean;
-            /** Preview / tests: seed the track lists (URL mode usually leaves them empty). */
-            tracks?: { audio: PlaybackTrack[]; text: PlaybackTrack[] };
+            /** A caption line on screen; the timing panel open at this offset. */
+            caption?: string;
+            timing?: number;
+            /** Preview: seed Audio / CC lists (URL mode often leaves them empty). */
+            tracks?: { audio: OfferedTrack[]; text: OfferedTrack[] };
         };
     }
 >(function PlayerScreen({ model, state, player, shown }, ref) {
@@ -72,11 +72,74 @@ export const PlayerScreen = React.forwardRef<
     const guide = channel ? (state.guide[channel.id] ?? []) : [];
     const [position, setPosition] = React.useState(shown?.position ?? { at: 0, length: 0 });
     const [paused, setPaused] = React.useState(!!shown?.paused);
-    const [tracks, setTracks] = React.useState<{ audio: PlaybackTrack[]; text: PlaybackTrack[] }>(shown?.tracks ?? { audio: [], text: [] });
-    const [audioAt, setAudioAt] = React.useState(() => selectedAudioIndex(shown?.tracks?.audio ?? []));
-    const [textAt, setTextAt] = React.useState(() => selectedTextIndex(shown?.tracks?.text ?? []));
     const [searchOpen, setSearchOpen] = React.useState(false);
     const tune = vod ? null : state.tune;
+    const [cue, setCue] = React.useState(shown?.caption ?? "");
+    const [captionsOn, setCaptionsOn] = React.useState(!!shown?.caption);
+    const [offsetMs, setOffsetMs] = React.useState(shown?.timing ?? 0);
+    const offset = React.useRef(offsetMs);
+    offset.current = offsetMs;
+    const [timing, setTiming] = React.useState(shown?.timing !== undefined);
+    const [timingRow, setTimingRow] = React.useState<TimingRow>(0);
+    const [audioTracks, setAudioTracks] = React.useState<OfferedTrack[]>(shown?.tracks?.audio ?? []);
+    const [textTracks, setTextTracks] = React.useState<OfferedTrack[]>(shown?.tracks?.text ?? []);
+    const [audioAt, setAudioAt] = React.useState(() => Math.max(0, shown?.tracks?.audio?.findIndex((x) => x.selected) ?? 0));
+    const [textAt, setTextAt] = React.useState(() => shown?.tracks?.text?.findIndex((x) => x.selected) ?? -1);
+    const itemKey = vod?.id ?? state.channelId;
+
+    const syncTrackButtons = React.useCallback(() => {
+        if (shown?.tracks) {
+            setAudioTracks(shown.tracks.audio);
+            setTextTracks(shown.tracks.text);
+            setAudioAt(
+                Math.max(
+                    0,
+                    shown.tracks.audio.findIndex((x) => x.selected),
+                ),
+            );
+            setTextAt(shown.tracks.text.findIndex((x) => x.selected));
+            return;
+        }
+        const audio = player.tracks.audio();
+        const text = player.tracks.text();
+        setAudioTracks(audio);
+        setTextTracks(text);
+        setAudioAt(
+            Math.max(
+                0,
+                audio.findIndex((x) => x.selected),
+            ),
+        );
+        setTextAt(player.tracks.textIndex());
+    }, [player, shown]);
+
+    // Subtitle timing belongs to one video (Android keeps it until the player closes), so another starts in sync.
+    React.useEffect(() => {
+        if (shown) return;
+        setOffsetMs(0);
+        setTiming(false);
+    }, [itemKey, shown]);
+
+    // The caption line, the show's remembered tracks once the stream lists them, and the end of a replay.
+    React.useEffect(() => {
+        if (shown) return;
+        const tracks = player.tracks;
+        let listed = "";
+        const tick = setInterval(() => {
+            const on = tracks.textIndex() >= 0;
+            setCaptionsOn(on);
+            setCue(on ? tracks.cueAt(offset.current) : "");
+            const counts = `${tracks.audio().length}/${tracks.text().length}`;
+            if (counts !== listed && counts !== "0/0") {
+                void model.restoreTracks().then(() => syncTrackButtons());
+            } else {
+                syncTrackButtons();
+            }
+            listed = counts;
+            if (vod) model.tickCaptions(player.position().at);
+        }, CAPTION_TICK_MS);
+        return () => clearInterval(tick);
+    }, [player, model, shown, itemKey, vod, syncTrackButtons]);
     const showNumbers = state.prefs.channelNumbers;
     const canFlip = !vod && model.canFlipBack();
 
@@ -123,19 +186,11 @@ export const PlayerScreen = React.forwardRef<
             setPlayback(next);
             model.playback(next);
         };
-        player.onTracks = () => {
-            const next = player.tracks();
-            setTracks(next);
-            setAudioAt(selectedAudioIndex(next.audio));
-            setTextAt(selectedTextIndex(next.text));
-        };
         player.onEnded = () => {
             void model.streamEnded();
         };
-        player.onTracks();
         return () => {
             player.onState = () => {};
-            player.onTracks = () => {};
             player.onEnded = () => {};
         };
     }, [player, model, shown]);
@@ -161,8 +216,48 @@ export const PlayerScreen = React.forwardRef<
         if (found && !shown) showControls();
     }, [found, shown, showControls]);
 
+    const openTiming = () => {
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+        setControls(false);
+        setTimingRow(0);
+        setTiming(true);
+    };
+
+    const cycleAudio = () => {
+        if (audioTracks.length < 2) return;
+        const at = Math.max(0, audioAt);
+        const next = (at + 1) % audioTracks.length;
+        const chosen = audioTracks[next];
+        if (!shown) {
+            player.tracks.selectAudio(next);
+            void model.rememberTrack("audio", chosen ? { ...chosen, index: next, selected: true } : null);
+        }
+        setAudioAt(next);
+        showControls();
+    };
+
+    const cycleText = () => {
+        if (!textTracks.length) return;
+        const next = textAt < 0 ? 0 : textAt + 1 >= textTracks.length ? -1 : textAt + 1;
+        if (!shown) {
+            player.tracks.selectText(next);
+            void model.rememberTrack("text", next < 0 ? null : { ...textTracks[next]!, index: next, selected: true });
+        }
+        setTextAt(next);
+        setCaptionsOn(next >= 0);
+        showControls();
+    };
+
+    const audioLabel = audioTracks.length >= 2 ? `${t.audio}: ${trackName(audioTracks[audioAt] ?? audioTracks[0], audioAt)}` : t.audio;
+    const textLabel =
+        textTracks.length >= 1 ? `${t.captions}: ${textAt < 0 ? t.captionsOff : trackName(textTracks[textAt], textAt)}` : t.captions;
+
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (timing) {
+                setTiming(false);
+                return true;
+            }
             if (guideOpen) {
                 setGuideOpen(false);
                 return true;
@@ -182,10 +277,22 @@ export const PlayerScreen = React.forwardRef<
     useTVEventHandler((event: HWEvent) => {
         if (shown || event.eventKeyAction === 1 || searchOpen) return;
         const type = event.eventType;
+        if (timing) {
+            if (type === "up") setTimingRow((r) => (r > 0 ? ((r - 1) as TimingRow) : r));
+            else if (type === "down") setTimingRow((r) => (r < 2 ? ((r + 1) as TimingRow) : r));
+            else if ((type === "left" || type === "right") && timingRow < 2) {
+                setOffsetMs((now) => step(now, (type === "left" ? -1 : 1) * (timingRow === 0 ? SMALL_STEP_MS : BIG_STEP_MS)));
+            } else if (type === "select") {
+                if (timingRow === 2) setOffsetMs(0);
+                else setTiming(false);
+            }
+            return;
+        }
         if (guideOpen) {
             if (type === "menu") setGuideOpen(false);
             return;
         }
+        if (controls && captionsOn && type === "down") return openTiming();
         if (vod) {
             if (type === "select" || type === "play_pause" || type === "playpause") {
                 if (controls || type !== "select") {
@@ -195,7 +302,9 @@ export const PlayerScreen = React.forwardRef<
                 }
                 showControls();
             } else if (type === "left" || type === "rewind") {
-                const from = player.position().at;
+                const where = player.position();
+                model.skipBackCaptions(where.at, where.length);
+                const from = where.at;
                 player.seekBy(-SKIP_S);
                 model.noteSeek(from, player.position().at);
                 showControls();
@@ -248,29 +357,6 @@ export const PlayerScreen = React.forwardRef<
         if (type === "select" || type === "menu" || type === "info" || type === "left" || type === "right") showControls();
     });
 
-    const cycleAudio = () => {
-        if (!hasAudioChoice(tracks.audio)) return;
-        const next = nextAudioIndex(tracks.audio, audioAt);
-        setAudioAt(next);
-        if (!shown) player.selectAudio(next);
-        showControls();
-    };
-
-    const cycleText = () => {
-        if (!hasTextChoice(tracks.text)) return;
-        const next = nextTextIndex(tracks.text, textAt);
-        setTextAt(next);
-        if (!shown) player.selectText(next);
-        showControls();
-    };
-
-    const audioLabel = hasAudioChoice(tracks.audio)
-        ? `${t.audio}: ${trackDisplayName(tracks.audio[audioAt] ?? tracks.audio[0]!, audioAt, t.track)}`
-        : t.audio;
-    const textLabel = hasTextChoice(tracks.text)
-        ? `${t.captions}: ${textAt < 0 ? t.captionsOff : trackDisplayName(tracks.text[textAt]!, textAt, t.track)}`
-        : t.captions;
-
     return (
         <View style={{ flex: 1, backgroundColor: "#000" }}>
             <KeplerVideoSurfaceView
@@ -278,10 +364,14 @@ export const PlayerScreen = React.forwardRef<
                 onSurfaceViewCreated={(handle: string) => player.setSurface(handle)}
                 onSurfaceViewDestroyed={() => player.setSurface(null)}
             />
-            <KeplerCaptionsView
-                show
-                style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-                onCaptionViewCreated={(handle: string) => player.setCaptions(handle)}
+            <CaptionLine
+                style={
+                    controls
+                        ? { ...state.captions.captions, bottomPadding: Math.max(state.captions.captions.bottomPadding, 0.34) }
+                        : state.captions.captions
+                }
+                text={cue}
+                size={dp(26)}
             />
             {playback === "starting" || playback === "buffering" ? (
                 <View
@@ -399,7 +489,7 @@ export const PlayerScreen = React.forwardRef<
             ) : null}
             {searchOpen && vod ? <SubtitleSearchPanel model={model} vod={vod} onClose={() => setSearchOpen(false)} /> : null}
             {controls && !guideOpen && !searchOpen ? (
-                // Top row: OpenSubtitles first, then timing (other thread), Audio, CC, speed.
+                // Top row: OpenSubtitles → Timing (when captions are on) → Audio → CC → speed.
                 <View
                     style={{
                         position: "absolute",
@@ -415,8 +505,9 @@ export const PlayerScreen = React.forwardRef<
                     }}
                 >
                     {canSearch ? <Button label={t.subtitleSearch} start filled onPress={() => setSearchOpen(true)} /> : null}
-                    <Button label={audioLabel} disabled={!hasAudioChoice(tracks.audio)} onPress={cycleAudio} />
-                    <Button label={textLabel} disabled={!hasTextChoice(tracks.text)} onPress={cycleText} />
+                    {captionsOn ? <Button label={t.subtitleTiming} onPress={openTiming} /> : null}
+                    <Button label={audioLabel} disabled={audioTracks.length < 2} onPress={cycleAudio} />
+                    <Button label={textLabel} disabled={textTracks.length < 1} onPress={cycleText} />
                     {vod ? (
                         <Button
                             label={`${t.speed}: ${t.speedLabel(state.vodSpeed)}`}
@@ -551,7 +642,7 @@ export const PlayerScreen = React.forwardRef<
                     ) : null}
                 </View>
             ) : null}
-            {vod && model.skipIntroVisible(position.at, position.length, paused) ? (
+            {vod && !timing && model.skipIntroVisible(position.at, position.length, paused) ? (
                 <View
                     style={{
                         position: "absolute",
@@ -562,6 +653,7 @@ export const PlayerScreen = React.forwardRef<
                     <Button label={t.skipIntro} filled onPress={() => model.skipIntro()} />
                 </View>
             ) : null}
+            {timing ? <TimingPanel offsetMs={offsetMs} row={timingRow} /> : null}
         </View>
     );
 });

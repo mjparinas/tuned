@@ -790,6 +790,51 @@ button.row:focus {
     gap: 20px;
 }
 
+/* Captions painted by the app in Tuned's style; the cue's own style sets its colours, size and distance from bottom. */
+.caption-layer {
+    position: absolute;
+    inset: 0;
+    font-size: 48px;
+    pointer-events: none;
+}
+
+/* With the controls up, captions sit above the banner rather than under it. */
+.player.shown .caption-layer {
+    bottom: 260px;
+}
+
+.caption-overlay {
+    position: absolute;
+    left: 50%;
+    max-width: 80%;
+    transform: translateX(-50%);
+    border-radius: 6px;
+    line-height: 1.3;
+    text-align: center;
+    white-space: pre-line;
+}
+
+.caption-preview {
+    position: relative;
+    height: 220px;
+    margin: 20px 0;
+    border-radius: 16px;
+    overflow: hidden;
+    font-size: 36px;
+    background: linear-gradient(135deg, #3a3150, #14111d);
+}
+
+.screen.timing-panel {
+    inset: auto;
+    top: var(--safe-y);
+    left: 50%;
+    width: 1100px;
+    transform: translateX(-50%);
+    padding: 32px 40px;
+    border-radius: 28px;
+    background: rgba(30, 26, 43, 0.95);
+}
+
 .mini-guide {
     position: absolute;
     top: var(--safe-y);

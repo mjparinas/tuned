@@ -1,6 +1,7 @@
 // The Samsung TV app's words in English, the language every translation beside this file follows
 // (docs/decisions/languages.md). A new or changed line here gets its translation in every other file in this folder in
 // the same pull request; strings.test.ts fails otherwise. "Tuned" and Premium are never translated.
+import type { CaptionEdge, CaptionFont } from "@tuned/shared/captions";
 import type { ListProblem } from "@tuned/shared/lists";
 
 export const en = {
@@ -153,6 +154,38 @@ export const en = {
     skipIntroOff: "Off",
     loading: "Loading",
     track: (i: number) => `Track ${i + 1}`,
+    captionsShow: "Show captions",
+    captionsReplay: "Replay with captions",
+    captionsReplayHint: "When you skip back, show captions until you catch up.",
+    captionsSize: "Size",
+    captionsFont: "Font",
+    captionsBold: "Bold",
+    captionsEdge: "Edge",
+    captionsBottom: "Distance from bottom",
+    captionsReset: "Reset caption style",
+    captionsPreview: "Captions look like this",
+    captionFonts: {
+        DEFAULT: "Default",
+        SANS: "Sans serif",
+        SERIF: "Serif",
+        MONO: "Monospace",
+        CASUAL: "Casual",
+    } as Record<CaptionFont, string>,
+    captionEdges: {
+        NONE: "None",
+        OUTLINE: "Outline",
+        DROP_SHADOW: "Drop shadow",
+        RAISED: "Raised",
+        DEPRESSED: "Depressed",
+    } as Record<CaptionEdge, string>,
+    audioLanguage: "Preferred audio language",
+    languageDefault: "Stream default",
+    subtitleTiming: "Subtitle timing",
+    timingLater: (s: string) => `Subtitles ${s} s later`,
+    timingEarlier: (s: string) => `Subtitles ${s} s earlier`,
+    timingInSync: "No change",
+    timingReset: "Reset",
+    timingSteps: { backBig: "−1 s", backSmall: "−0.1 s", onSmall: "+0.1 s", onBig: "+1 s" },
     justNow: "just now",
     minutesAgo: (m: number) => `${m} min ago`,
     hoursAgo: (h: number) => `${h} h ago`,

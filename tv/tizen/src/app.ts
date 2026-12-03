@@ -29,6 +29,7 @@ import {
     type Step,
     SIGNED_OUT,
 } from "@tuned/shared";
+import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type CaptionPrefs } from "@tuned/shared/captions";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
@@ -89,12 +90,18 @@ export interface Refresh {
     readonly finishedAt: number;
 }
 
-export interface Settings extends BrowsePrefs {
+export interface Settings extends BrowsePrefs, CaptionPrefs {
     readonly channelNumbers: boolean;
     /** Live TV as a grid guide instead of a list (playlist.md › Grid guide); the list stays the default, as on Android. */
     readonly guideGrid: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     readonly startOnLastChannel: boolean;
+}
+
+/** Captions are kept under Android's own keys (`cc_*`, `audio_language`), the rest as they always were. */
+function storedSettings(s: Settings): Record<string, unknown> {
+    const { captions, audioLanguage, ...rest } = s;
+    return { ...rest, ...captionPrefsToSettings({ captions, audioLanguage }) };
 }
 
 /** Days of guide kept ahead, and how far the grid scrolls. */
@@ -104,7 +111,13 @@ export const playlists = store<SavedPlaylist[]>([]);
 export const currentId = store<string | null>(null);
 export const refresh = store<Refresh>({ running: false, step: null, startedAt: 0, error: null, finishedAt: 0 });
 export const account = store<AccountState>(SIGNED_OUT);
-export const settings = store<Settings>({ channelNumbers: true, guideGrid: false, startOnLastChannel: false, ...browsePrefs(null) });
+export const settings = store<Settings>({
+    channelNumbers: true,
+    guideGrid: false,
+    startOnLastChannel: false,
+    ...browsePrefs(null),
+    ...DEFAULT_CAPTION_PREFS,
+});
 /** Last live channel per playlist and profile (`@tuned/shared/last-channel`). */
 export const lastChannels = new LastChannels(kv);
 /** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
@@ -177,12 +190,13 @@ export async function start(): Promise<void> {
             currentId.set(playlists.get().some((p) => p.id === id) ? id : (playlists.get()[0]?.id ?? null));
             const s = await kv.get(KEYS.settings);
             if (s) {
-                const parsed = JSON.parse(s) as Partial<Settings>;
+                const parsed = JSON.parse(s) as Partial<Settings> & Record<string, unknown>;
                 settings.set({
                     channelNumbers: parsed.channelNumbers !== false,
                     guideGrid: parsed.guideGrid === true,
                     startOnLastChannel: parsed.startOnLastChannel === true,
                     ...browsePrefs(parsed),
+                    ...parseCaptionPrefs(parsed),
                 });
             }
             const followed = JSON.parse((await kv.get(KEYS.follows)) ?? "[]") as unknown;
@@ -238,7 +252,7 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("guideGrid" in next) settingsChanged.add("live_grid");
     if ("channelNumbers" in next) settingsChanged.add("channel_numbers");
     if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
-    await kv.set(KEYS.settings, JSON.stringify(now));
+    await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
     const reveal = (before.hideAdult && !now.hideAdult) || (before.hide247 && !now.hide247);

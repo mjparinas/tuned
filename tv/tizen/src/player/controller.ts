@@ -3,20 +3,44 @@
 // Premium + a provider DVR window (AVPlay GET_LIVE_DURATION) allows rewind and Go live on the same connection.
 // Every open goes through OneConnection, so there is never a second stream (scope.md), and a failed open leaves
 // nothing open and says so on screen with Try again.
-import { OneConnection, StalkerLinks, core, resolvePlayUrl, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
+import {
+    OneConnection,
+    StalkerLinks,
+    core,
+    episodeShowName,
+    m3uShowKey,
+    resolvePlayUrl,
+    type Item,
+    type Programme,
+    type StreamPlayer,
+} from "@tuned/shared";
 import { isLink as isStalkerLink, requestHeaders } from "@tuned/shared/stalker";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
+import {
+    PlaybackTrackMemory,
+    TRACK_TYPE_AUDIO,
+    TRACK_TYPE_TEXT,
+    compatibleLanguage,
+    matchSavedTrack,
+    pickReplayTrack,
+    savedFromOffered,
+    type OfferedTrack,
+    type SavedPlaybackTrack,
+} from "@tuned/shared/playbackTracks";
+import { beginReplay, tickReplay, type ReplayCaptionsState } from "@tuned/shared/replayCaptions";
+import { step as stepOffset } from "@tuned/shared/subtitleOffset";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { account, accountHistoryEntry, accountProfile, current, rememberLastChannel, redactor, settings } from "../app.ts";
+import { account, accountHistoryEntry, accountProfile, current, currentProfile, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
+import type { PlayerTrack } from "./avplay.ts";
 import { backupSearching, bindReconnect, handleLiveDrop, pictureShown, releaseReconnect, resetReconnect } from "./reconnect.ts";
 
 const stalker = new StalkerLinks(tvFetch, () => {
@@ -30,8 +54,10 @@ export interface TvPlayer extends StreamPlayer {
     seek(ms: number): void;
     position(): number;
     duration(): number;
-    tracks(): { index: number; type: string; label: string }[];
+    tracks(): PlayerTrack[];
     selectTrack(type: string, index: number): void;
+    /** Moves cues earlier (negative ms) or back to 0; false when the player can't. */
+    shiftSubtitles?(ms: number): boolean;
     /** Provider live DVR window when the stream keeps past segments; null for raw live TS. */
     liveWindow?(): LiveWindow | null;
     /** VOD only; false when the platform refused the rate (AVPlay integer limits). */
@@ -49,6 +75,12 @@ export interface Playback {
     readonly dial: string;
     /** The channel before this one, for the remote's flip-back key. */
     readonly previous: Item | null;
+    /** The audio track chosen (the player's index), or -1 for the stream's own. */
+    readonly audio: number;
+    /** The caption track shown (the player's index), or -1 when captions are off. */
+    readonly text: number;
+    /** Subtitle timing for this stream only (player.md); positive shows captions later. */
+    readonly offsetMs: number;
     /** Reconnecting or trying a backup copy: shown with the spinner until a picture arrives. */
     readonly note: string | null;
     /** VOD playback rate (1 = Normal); ignored for live. */
@@ -63,10 +95,15 @@ const IDLE: Playback = {
     paused: false,
     dial: "",
     previous: null,
+    audio: -1,
+    text: -1,
+    offsetMs: 0,
     note: null,
     speed: 1,
 };
 export const playback = store<Playback>(IDLE);
+/** The caption on screen now, painted by the player in Tuned's style; "" for none. */
+export const cue = store("");
 
 bindReconnect({
     play: (item, list) => play(item, list),
@@ -164,7 +201,7 @@ export const playerEvents = {
         }
         playback.set((x) => ({ ...x, state: "failed", note: null, buffering: false }));
     },
-    onSubtitle: () => undefined,
+    onSubtitle: (text: string, durationMs: number) => paintCue(text, durationMs),
 };
 
 const positionKey = (item: Item) => `position.${current()?.id ?? ""}.${item.id}`;
@@ -273,6 +310,8 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     // What played before stops where it got to, before the next one opens.
     if (before.item && before.state === "playing") tell("stop", before.item);
     const mine = ++ticket;
+    endReplay();
+    clearCue();
     const note = before.note && before.item?.id === item.id ? before.note : null;
     resetReconnect(item, before.item?.id ?? null);
     showKey = showKeyOf(item);
@@ -280,7 +319,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     skippingIntro = false;
     learnedIntro = await loadLearned(showKey);
     if (mine !== ticket) return;
-    playback.set({ item, list, state: "opening", buffering: false, paused: false, dial: "", previous, note, speed: 1 });
+    playback.set({ ...IDLE, item, list, state: "opening", previous, note });
     rememberLastChannel(item);
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
@@ -298,6 +337,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
         playback.set((p) => ({ ...p, state: "playing", note: null }));
         pictureShown(item);
         tell("start", item, startAt);
+        void chooseStartTracks(item, mine);
         // Live channels go into Recent locally, as Android's rememberChannel does (no cloud sync on each zap).
         if (item.kind === "live") void rememberRecentChannel(item);
         clearInterval(saveTimer);
@@ -360,6 +400,8 @@ async function finish(sync = true): Promise<void> {
     if (sync) savePosition(true);
     clearInterval(saveTimer);
     clearTimeout(dialTimer);
+    endReplay();
+    clearCue();
     releaseReconnect();
     ticket++;
     const previous = playback.get().previous;
@@ -425,8 +467,10 @@ export function seekBy(ms: number): void {
     }
     const length = player.duration();
     const from = player.position();
+    if (ms < 0) startReplay(p.item, from, length);
     const to = Math.max(0, from + ms);
     const clamped = length > 0 ? Math.min(to, length - 1000) : to;
+    clearCue();
     player.seek(clamped);
     if (skippingIntro) {
         skippingIntro = false;
@@ -456,6 +500,7 @@ export function skipIntro(): void {
     const offer = intro(learnedIntro, settings.get().skipIntroMs);
     if (!offer || !showButton(player.position(), offer)) return;
     skippingIntro = true;
+    clearCue();
     player.seek(offer.endMs);
 }
 
@@ -516,5 +561,172 @@ export const position = (): { at: number; length: number } => {
     }
     return { at: player?.position() ?? 0, length: player?.duration() ?? 0 };
 };
-export const tracks = () => player?.tracks() ?? [];
-export const selectTrack = (type: string, index: number) => player?.selectTrack(type, index);
+export const tracks = (): PlayerTrack[] => player?.tracks() ?? [];
+
+const offered = (type: "AUDIO" | "TEXT"): OfferedTrack[] =>
+    tracks()
+        .filter((t) => t.type === type)
+        .map((t) => ({ index: t.index, language: t.language, label: t.label || null }));
+
+// ---- Captions painted by the app (player.md › Captions) ----
+
+const cueTimers = new Set<ReturnType<typeof setTimeout>>();
+let cueSeq = 0;
+
+function later(ms: number, fn: () => void): void {
+    if (ms <= 0) return fn();
+    const id = setTimeout(() => {
+        cueTimers.delete(id);
+        fn();
+    }, ms);
+    cueTimers.add(id);
+}
+
+function clearCue(): void {
+    for (const id of cueTimers) clearTimeout(id);
+    cueTimers.clear();
+    cueSeq++;
+    cue.set("");
+}
+
+/**
+ * Shows a cue AVPlay sent, held back by a positive timing offset. AVPlay sends each cue at its stream time, so the
+ * overlay can only show it later; an earlier offset goes to the player's own shift (setSubtitlePosition), if any.
+ */
+function paintCue(text: string, durationMs: number): void {
+    const p = playback.get();
+    if (p.text < 0 || p.state !== "playing") return;
+    // Text tracks can carry markup (<i>, <font>); the overlay shows words only, never markup.
+    const words = text
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<[^>]*>/g, "")
+        .trim();
+    later(Math.max(0, p.offsetMs), () => {
+        const mine = ++cueSeq;
+        cue.set(words);
+        if (words && durationMs > 0) later(durationMs, () => mine === cueSeq && cue.set(""));
+    });
+}
+
+/** Subtitle timing: moves captions by `byMs` (subtitleOffset.ts), or back in sync with null. Session only. */
+export function shiftCaptions(byMs: number | null): void {
+    const p = playback.get();
+    if (!player || p.text < 0) return;
+    let next = byMs === null ? 0 : stepOffset(p.offsetMs, byMs);
+    // Earlier needs the player's own shift; without one, the offset stops at in sync rather than claim to move.
+    if (!player.shiftSubtitles?.(Math.min(0, next)) && next < 0) next = 0;
+    clearCue();
+    playback.set((x) => ({ ...x, offsetMs: next }));
+}
+
+function resetOffset(): void {
+    if (playback.get().offsetMs < 0) player?.shiftSubtitles?.(0);
+    playback.set((x) => (x.offsetMs ? { ...x, offsetMs: 0 } : x));
+}
+
+// ---- Remembered tracks: per profile and show, episodes only (player.md › Remembered tracks) ----
+
+const memory = new PlaybackTrackMemory(kv);
+
+function showOf(item: Item): { profile: string; show: string } | null {
+    if (item.kind !== "series" || isReplay(item)) return null;
+    const show = m3uShowKey(item.url) ?? core.showKey(episodeShowName(item.showName, item.name));
+    return show ? { profile: currentProfile()?.id ?? "tv", show } : null;
+}
+
+async function loadSaved(type: number, item: Item): Promise<SavedPlaybackTrack | null> {
+    const scope = showOf(item);
+    return scope ? memory.load(type, scope.profile, scope.show).catch(() => null) : null;
+}
+
+/** When a stream opens: the show's remembered tracks first, then Settings › Captions and the preferred audio language. */
+async function chooseStartTracks(item: Item, mine: number): Promise<void> {
+    const [savedAudio, savedText] = await Promise.all([loadSaved(TRACK_TYPE_AUDIO, item), loadSaved(TRACK_TYPE_TEXT, item)]);
+    if (mine !== ticket || !player) return;
+    const { captions, audioLanguage } = settings.get();
+    const audios = offered("AUDIO");
+    const texts = offered("TEXT");
+    const audio =
+        (savedAudio && matchSavedTrack(savedAudio, audios)) ??
+        (audioLanguage ? audios.find((t) => compatibleLanguage(audioLanguage, t.language ?? "")) : undefined) ??
+        null;
+    let text: OfferedTrack | null = null;
+    if (savedText?.off) text = null;
+    else if (savedText) text = matchSavedTrack(savedText, texts);
+    if (!text && !savedText?.off && captions.enabled) text = pickReplayTrack(texts, captions.language, audio?.language ?? audioLanguage);
+    if (audio) player.selectTrack("AUDIO", audio.index);
+    if (text) player.selectTrack("TEXT", text.index);
+    playback.set((p) => ({ ...p, audio: audio?.index ?? -1, text: text?.index ?? -1 }));
+}
+
+/** The Audio or Captions button: plays that track (-1 turns captions off) and remembers it for the show. */
+export function chooseTrack(type: "AUDIO" | "TEXT", index: number): void {
+    const p = playback.get();
+    if (!player || !p.item) return;
+    if (type === "TEXT") {
+        endReplay();
+        resetOffset();
+        clearCue();
+    }
+    player.selectTrack(type, index);
+    playback.set((x) => (type === "AUDIO" ? { ...x, audio: index } : { ...x, text: index }));
+    const scope = showOf(p.item);
+    if (!scope) return;
+    const kind = type === "AUDIO" ? TRACK_TYPE_AUDIO : TRACK_TYPE_TEXT;
+    const track = offered(type).find((t) => t.index === index);
+    const saved: SavedPlaybackTrack | null = index < 0 ? { off: true } : track ? savedFromOffered(track) : null;
+    // A track with neither a language nor a name can't be found again in the next episode.
+    if (saved) void memory.save(kind, scope.profile, scope.show, saved).catch(() => undefined);
+}
+
+// ---- Replay with captions: skip back shows captions until the old spot (player.md) ----
+
+let replay: ReplayCaptionsState | null = null;
+let replayTimer: ReturnType<typeof setInterval> | undefined;
+let replayFrom = 0;
+/** AVPlay still reports the old time just after seekTo, which would end the replay before it began. */
+const REPLAY_SETTLE_MS = 600;
+
+function startReplay(item: Item, from: number, length: number): void {
+    const p = playback.get();
+    const { captions, audioLanguage } = settings.get();
+    const state = beginReplay({
+        allowed: captions.replay,
+        active: replay !== null,
+        seekable: length > 0,
+        positionMs: from,
+        itemId: item.id,
+        textIndex: p.text,
+        textTracks: offered("TEXT"),
+        preferredTextLanguage: captions.language,
+        activeAudioLanguage: offered("AUDIO").find((t) => t.index === p.audio)?.language ?? audioLanguage,
+    });
+    if (!state || !player) return;
+    replay = state;
+    replayFrom = Date.now();
+    player.selectTrack("TEXT", state.temporaryTextIndex);
+    playback.set((x) => ({ ...x, text: state.temporaryTextIndex }));
+    replayTimer = setInterval(pollReplay, 100);
+}
+
+function pollReplay(): void {
+    if (!replay || Date.now() - replayFrom < REPLAY_SETTLE_MS) return;
+    const p = playback.get();
+    const tick = tickReplay(replay, {
+        allowed: settings.get().captions.replay && p.state === "playing",
+        itemId: p.item?.id ?? "",
+        positionMs: player?.position() ?? 0,
+        textIndex: p.text,
+    });
+    if (tick.action === "keep") return;
+    endReplay();
+    if (tick.action !== "finish" || p.state !== "playing") return;
+    player?.selectTrack("TEXT", tick.restoreTextIndex);
+    clearCue();
+    playback.set((x) => ({ ...x, text: tick.restoreTextIndex }));
+}
+
+function endReplay(): void {
+    clearInterval(replayTimer);
+    replay = null;
+}

@@ -1,5 +1,6 @@
 // The preview's scenes: each of the stick's screens with made-up sample data (no real provider, channel or brand,
 // as store screenshots require), picked by ?scene=. preview/shoot.mjs draws every one at 1920 × 1080.
+import { DEFAULT_CAPTION_PREFS } from "@tuned/shared/captions";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { View } from "react-native";
@@ -197,6 +198,10 @@ const hour = 3600_000;
 const at = (h: number, m: number) => new Date(2026, 10, 27, h, m).getTime();
 const lineup = sampleLineup();
 const account = { email: "you@example.com", premium: true, seat: "active" as const, checkedAt: Date.now() };
+const previewCaptions = {
+    audioLanguage: "",
+    captions: { ...DEFAULT_CAPTION_PREFS.captions, enabled: true, replay: true, language: "en", textColor: 0xffffff00, textScale: 1.25 },
+};
 
 const PROFILES = {
     profiles: [
@@ -696,14 +701,43 @@ function Scene({ name }: { name: string }) {
                         // Sample tracks so the Audio / CC top-row pickers show enabled; live URL mode often greys them.
                         tracks: {
                             audio: [
-                                { id: "a0", kind: "audio", language: "en", label: "English", selected: true },
-                                { id: "a1", kind: "audio", language: "fr", label: "Français", selected: false },
+                                { index: 0, language: "en", label: "English", selected: true },
+                                { index: 1, language: "fr", label: "Français", selected: false },
                             ],
                             text: [
-                                { id: "t0", kind: "text", language: "en", label: "English", selected: false },
-                                { id: "t1", kind: "text", language: "es", label: "Español", selected: true },
+                                { index: 0, language: "en", label: "English", selected: false },
+                                { index: 1, language: "es", label: "Español", selected: true },
                             ],
                         },
+                    }}
+                />
+            );
+        }
+        case "settings-captions": {
+            const m = model({ route: "settings", lineup, account, captions: previewCaptions });
+            return <SettingsScreen model={m} state={m.state} />;
+        }
+        case "movie-player-captions":
+        case "movie-player-timing": {
+            const m = model({
+                route: "player",
+                lineup,
+                library,
+                captions: previewCaptions,
+                vod: { id: "e13", title: "Harbour Street", subtitle: "Season 1, episode 3: Low Tide", url: "x" },
+            });
+            const timing = name === "movie-player-timing";
+            return (
+                <PlayerScreen
+                    model={m}
+                    state={m.state}
+                    player={player}
+                    shown={{
+                        controls: !timing,
+                        playback: "playing",
+                        position: { at: 1262, length: 2880 },
+                        caption: "The tide's turning. We leave at first light.",
+                        timing: timing ? 1500 : undefined,
                     }}
                 />
             );

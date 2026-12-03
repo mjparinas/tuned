@@ -53,6 +53,7 @@ export interface AvPlay {
     getTotalTrackInfo?(): { index: number; type: string; extra_info: string }[];
     setSelectTrack?(type: string, index: number): void;
     setSilentSubtitle?(silent: boolean): void;
+    setSubtitlePosition?(ms: number): void;
     /** Playback rate multiplier for VOD (1, 2, …); live streams leave this alone. */
     setSpeed?(playbackSpeed: number): void;
 }
