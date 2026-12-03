@@ -1,9 +1,11 @@
 // Settings: the Tuned account and Premium (Premium comes only with the account on Fire TV; no prices, no buy
 // buttons, no store links), refreshing the channels and signing out. Every button answers at once with a spinner and
 // then says how it ended (docs/decisions/settings.md#every-button-says-it-did-something-melvin-2026-11-21).
+import type { ImportProgress } from "@tuned/shared/history-import";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { eta } from "../core/progress";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
 import { ManageLists } from "./AddToList";
@@ -104,6 +106,82 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
     );
 }
 
+function importBusy(progress: ImportProgress | null): boolean {
+    return !!progress && progress.kind !== "done" && progress.kind !== "failed";
+}
+
+function importSummary(service: string, progress: ImportProgress | null): string {
+    if (!progress) return t.importSummary;
+    switch (progress.kind) {
+        case "starting":
+        case "reading":
+            return t.importReading;
+        case "films":
+            return t.importFilms(service);
+        case "shows":
+            return t.importShows(service);
+        case "marking": {
+            const line = t.importMarking(progress.done, progress.total);
+            const left = eta(progress.done, progress.total, progress.startedAt, Date.now());
+            return left ? `${line}, ${left}` : line;
+        }
+        case "done":
+            return progress.films === 0 && progress.episodes === 0
+                ? t.importNone(service)
+                : t.importDone(t.importFilmsCount(progress.films), t.importEpisodesCount(progress.episodes));
+        case "failed":
+            return t.importFailed(service);
+    }
+}
+
+/** Settings › Import watched history: spinner and named steps from the tap, then how many were marked or Try again. */
+function ImportHistoryRow({
+    model,
+    name,
+    progress,
+    service,
+}: {
+    model: AppModel;
+    name: Tracker;
+    progress: ImportProgress | null;
+    service: string;
+}) {
+    const dp = useDp();
+    const busy = importBusy(progress);
+    return (
+        <Focusable
+            onPress={() => {
+                if (busy) return;
+                model.clearTrackerImport(name);
+                void model.importTrackerHistory(name);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t.importHistory}
+            accessibilityState={{ busy }}
+            style={{
+                minHeight: dp(48),
+                borderRadius: dp(14),
+                paddingHorizontal: dp(14),
+                paddingVertical: dp(10),
+                backgroundColor: colours.card2,
+            }}
+            focusedStyle={{ backgroundColor: colours.line }}
+        >
+            {() => (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
+                    <View style={{ flex: 1, gap: dp(4) }}>
+                        <Text style={{ color: colours.text, fontSize: dp(15), fontWeight: "600" }}>{t.importHistory}</Text>
+                        <Text style={{ color: colours.muted, fontSize: dp(13), lineHeight: dp(19) }}>
+                            {importSummary(service, progress)}
+                        </Text>
+                    </View>
+                    {busy ? <Spinner /> : null}
+                </View>
+            )}
+        </Focusable>
+    );
+}
+
 /** Each service's words: its name and the lines that say it, the rest shared. */
 const TRACKER_WORDS = {
     trakt: () => ({
@@ -171,6 +249,7 @@ function TrackerSection({ model, state, name }: { model: AppModel; state: State;
                         on={view.scrobble}
                         onChange={(on) => void model.setTrackerScrobble(name, on)}
                     />
+                    <ImportHistoryRow model={model} name={name} progress={view.import} service={words.name} />
                     <View style={{ flexDirection: "row" }}>
                         <Button label={t.trackerDisconnect} busy={view.busy} onPress={() => void model.disconnectTracker(name)} />
                     </View>
@@ -346,6 +425,12 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             ].join(", ")}
                         />
                     ) : null}
+                    <Choice
+                        label={t.refreshEvery}
+                        value={t.refreshEveryValue(state.prefs.playlistRefreshHours)}
+                        onPress={() => void model.cycleRefreshHours()}
+                    />
+                    <Line text={t.refreshEveryHint} />
                     {refresh.busy ? <ProgressLines progress={refresh.progress ?? null} /> : null}
                     {!refresh.busy && refresh.result ? <Line text={refresh.result.text} tone={refresh.result.ok ? "ok" : "bad"} /> : null}
                     {library.busy ? <ProgressLines progress={library.progress ?? null} /> : null}
