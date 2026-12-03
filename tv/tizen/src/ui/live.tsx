@@ -6,6 +6,7 @@ import { sportyChannel } from "@tuned/shared/events";
 import { currentId, favourites, groupsOf, guideVersion, inGroup, nowNext, refresh, refreshNow, saveSettings, settings } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play } from "../player/controller.ts";
+import { recentWatches } from "../recent.ts";
 import { useStore } from "../state.ts";
 import { t, timeOfDay } from "../strings.ts";
 import { AddToList } from "./add-to-list.tsx";
@@ -47,12 +48,17 @@ export function LiveTv(props: { height: number }) {
     const { channelNumbers: numbers, guideGrid } = useStore(settings);
     const favs = useStore(favourites);
     const r = useStore(refresh);
+    const recent = useStore(recentWatches);
+    const recentIds = useMemo(() => {
+        const visible = new Set(items.map((i) => i.id));
+        return recent.map((w) => w.id).filter((id) => visible.has(id));
+    }, [items, recent]);
     const [picked, pick] = usePickedGroup("live", listId);
-    const groups = useMemo(() => groupsOf(items), [items, favs]);
+    const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length]);
     const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
     const shown = useMemo(
-        () => inGroup(items, groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? "")),
-        [items, picked, groups],
+        () => inGroup(items, groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? ""), recentIds),
+        [items, picked, groups, recentIds],
     );
     const [focused, setFocused] = useState<Item | null>(null);
     const [adding, setAdding] = useState<Item | null>(null);
