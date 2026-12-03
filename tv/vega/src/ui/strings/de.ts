@@ -187,6 +187,11 @@ export const de: Strings = {
         title: "A bis Z",
     },
     contentTitle: "Inhalte",
+    channelNumbers: "Sendernummern",
+    channelNumbersHint:
+        "Neben jedem Live-Sender eine Nummer anzeigen. Gib sie beim Schauen auf der Fernbedienung ein, um umzuschalten, und drücke Letzter Sender, um zurückzuspringen.",
+    noChannel: (n: number) => `Kein Sender ${n}`,
+    flipBack: "Letzter Sender",
     startOnLastChannel: "Mit letztem Sender starten",
     startOnLastChannelHint: "Beim Öffnen von Tuned wird der zuletzt gesehene Live-Sender abgespielt, wie bei einer Set-Top-Box.",
     channelList: "Sender",

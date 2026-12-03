@@ -184,6 +184,11 @@ export const tr: Strings = {
         title: "A'dan Z'ye",
     },
     contentTitle: "İçerik",
+    channelNumbers: "Kanal numaraları",
+    channelNumbersHint:
+        "Her canlı kanalın yanında bir numara göster. İzlerken kumandada yazarak kanal değiştir, geri dönmek için Son kanal düğmesine bas.",
+    noChannel: (n: number) => `${n} numaralı kanal yok`,
+    flipBack: "Son kanal",
     startOnLastChannel: "Son kanalda başla",
     startOnLastChannelHint: "Tuned açıldığında son izlenen canlı kanal oynar; kablo kutusu gibi.",
     channelList: "Kanallar",

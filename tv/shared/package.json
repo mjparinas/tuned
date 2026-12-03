@@ -44,6 +44,7 @@
     "./trakt": "./src/trakt.ts",
     "./stalker": "./src/stalker.ts",
     "./stalker-portal": "./src/stalker-portal.ts",
+    "./channel-dial": "./src/channel-dial.ts",
     "./opensubtitles": "./src/opensubtitles.ts"
   },
   "scripts": {

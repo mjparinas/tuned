@@ -183,6 +183,11 @@ export const en = {
         title: "A to Z",
     },
     contentTitle: "Content",
+    channelNumbers: "Channel numbers",
+    channelNumbersHint:
+        "Show a number beside each live channel. Type it on the remote while watching to change channel, and press Last channel to flip back.",
+    noChannel: (n: number) => `No channel ${n}`,
+    flipBack: "Last channel",
     startOnLastChannel: "Start on the last channel",
     startOnLastChannelHint: "Opening Tuned plays the live channel watched last, like a cable box.",
     channelList: "Channels",
