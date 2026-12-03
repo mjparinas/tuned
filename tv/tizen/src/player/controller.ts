@@ -1,16 +1,8 @@
 // What plays, and the remote's moves while it does: channel up and down, typing a number, flipping back to the last
 // channel, pausing and seeking a movie, next episode, skip intro and VOD speed. Every open goes through OneConnection,
 // so there is never a second stream (scope.md), and a failed open leaves nothing open and says so on screen with Try again.
-import {
-    OneConnection,
-    StalkerLinks,
-    core,
-    isLink as isStalkerLink,
-    requestHeaders,
-    type Item,
-    type Programme,
-    type StreamPlayer,
-} from "@tuned/shared";
+import { OneConnection, StalkerLinks, core, resolvePlayUrl, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
+import { isLink as isStalkerLink, requestHeaders } from "@tuned/shared/stalker";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
@@ -260,12 +252,14 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
     try {
-        const login = current()?.login;
-        const url = isStalkerLink(item.url) ? await stalker.resolve(item.url) : core.address(item.url);
+        let resolved = item.url;
+        if (isStalkerLink(item.url)) resolved = await stalker.resolve(item.url);
+        else resolved = await resolvePlayUrl(tvFetch, login ?? null, item.url);
+        const url = core.address(resolved);
         const headers =
             isStalkerLink(item.url) && login?.kind === "stalker"
                 ? requestHeaders(login.portal, login.mac)
-                : Object.fromEntries(core.headers(item.url).map(([k, v]) => [k, v]));
+                : Object.fromEntries(core.headers(resolved).map(([k, v]) => [k, v]));
         await guard.play(url, { headers, startAt });
         if (mine !== ticket) return;
         playback.set((p) => ({ ...p, state: "playing" }));

@@ -1,11 +1,20 @@
 import type { ScrobbleMedia } from "@tuned/shared/simkl";
 import type { CatchUp } from "@tuned/shared/guide";
 
-/** A playlist the stick signs in to: an Xtream login, an M3U link, a MAC portal, or a local M3U file kept on the stick. */
+/** A playlist the stick signs in to: Xtream, M3U link, MAC portal, home media server, or a local M3U file kept on the stick. */
 export type Login =
     | { kind: "xtream"; server: string; username: string; password: string; name?: string }
     | { kind: "link"; playlistUrl: string; guideUrl?: string; name?: string }
     | { kind: "stalker"; portal: string; mac: string; guideUrl?: string; name?: string }
+    | {
+          kind: "media";
+          product: "plex" | "jellyfin" | "emby";
+          server: string;
+          username: string;
+          password: string;
+          guideUrl?: string;
+          name?: string;
+      }
     | { kind: "file"; storageId: string; guideUrl?: string; name?: string };
 
 export interface Category {

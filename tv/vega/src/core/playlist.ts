@@ -6,14 +6,22 @@
 import type { Hiding } from "@tuned/shared/filters";
 import { isAdult } from "@tuned/shared/filters";
 import { DEFAULT_IMPORT_HIDING } from "@tuned/shared/lazy";
-import type { Fetch } from "@tuned/shared/platform";
+import {
+    MediaClient,
+    mediaEpisodeItem,
+    mediaLink,
+    parseMediaShow,
+    showStandInUrl as mediaShowStandInUrl,
+    type MediaServerLogin,
+} from "@tuned/shared/mediaserver";
 import { StalkerError, StalkerPortal } from "@tuned/shared/stalker-portal";
-import { LIVE, SERIES, VOD, guideId, link as stalkerLink, showStandInUrl } from "@tuned/shared/stalker";
+import { LIVE, SERIES, VOD, guideId, link as stalkerLink, showStandInUrl as stalkerShowStandInUrl } from "@tuned/shared/stalker";
 import { androidId } from "@tuned/shared/stableid";
 import { sha256 } from "@noble/hashes/sha2";
-import { HttpError, NetworkError, type Http } from "./http";
+import { HttpError, type Http } from "./http";
+import { asFetch } from "./mediaFetch";
 import { M3uReader } from "./m3u";
-import type { Category, Channel, Library, Lineup, Login, Title } from "./models";
+import type { Category, Channel, Episode, Library, Lineup, Login, Title } from "./models";
 import type { Store } from "./storage";
 import { readPlaylistFile } from "./playlist-files";
 import { t } from "../ui/strings";
@@ -22,31 +30,15 @@ import { accountUrl, readAccount, parseCategories, parseLiveStreams, parseMovies
 
 const stalkerDigest = async (data: Uint8Array) => sha256(data).buffer as ArrayBuffer;
 
-function asFetch(http: Http): Fetch {
-    return async (url, init) => {
-        try {
-            const text = await http.text(url, { headers: init?.headers, timeoutMs: 60_000 });
-            return {
-                ok: true,
-                status: 200,
-                headers: { get: () => null },
-                text: async () => text,
-                json: async () => JSON.parse(text),
-                body: null,
-            };
-        } catch (error) {
-            if (error instanceof HttpError) {
-                return {
-                    ok: false,
-                    status: error.status,
-                    headers: { get: () => null },
-                    text: async () => "",
-                    json: async () => null,
-                    body: null,
-                };
-            }
-            throw error instanceof NetworkError ? error : new NetworkError();
-        }
+function asMediaLogin(login: Extract<Login, { kind: "media" }>): MediaServerLogin {
+    return {
+        kind: "media",
+        product: login.product,
+        server: login.server,
+        username: login.username,
+        password: login.password,
+        guideUrl: login.guideUrl ?? "",
+        name: login.name ?? "",
     };
 }
 
@@ -103,6 +95,17 @@ export async function downloadLineup(
 
     if (login.kind === "stalker") return downloadStalkerLineup(http, login, onProgress, now, hiding);
 
+    if (login.kind === "media") {
+        onProgress({ step: 1, steps: 2, label: t.checkingLogin });
+        const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
+        if (!client) throw new PlaylistError("wrong login");
+        onProgress({ step: 2, steps: 2, label: t.downloadingChannels });
+        const channels = await mediaChannels(client, login.product);
+        if (!channels.length) throw new PlaylistError("empty");
+        const categories = categoriesFrom(channels);
+        return { categories, channels, savedAt: now() };
+    }
+
     let text: string;
     if (login.kind === "file") {
         if (!store) throw new PlaylistError("unreachable");
@@ -137,14 +140,33 @@ export async function downloadLineup(
     };
 }
 
-/** An Xtream server's movies and shows, after Live TV: four numbered steps, each a JSON answer from player_api.php. */
+/** An Xtream, MAC portal or media server's movies and shows, after Live TV. */
 export async function downloadLibrary(
     http: Http,
-    login: Extract<Login, { kind: "xtream" } | { kind: "stalker" }>,
+    login: Extract<Login, { kind: "xtream" } | { kind: "stalker" } | { kind: "media" }>,
     onProgress: OnProgress,
     now: () => number = Date.now,
 ): Promise<Library> {
     if (login.kind === "stalker") return downloadStalkerLibrary(http, login, onProgress, now);
+    if (login.kind === "media") {
+        onProgress({ step: 1, steps: 3, label: t.checkingLogin });
+        const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
+        if (!client) throw new PlaylistError("wrong login");
+        onProgress({ step: 2, steps: 3, label: t.downloadingMovies });
+        const movies = await mediaMovies(client, login.product);
+        onProgress({ step: 3, steps: 3, label: t.downloadingShows });
+        const shows = await mediaShows(client, login.product);
+        const used = (titles: { categoryId: string }[]) => new Set(titles.map((row) => row.categoryId));
+        const usedMovies = used(movies);
+        const usedShows = used(shows);
+        return {
+            movieCategories: categoriesFrom(movies).filter((c) => usedMovies.has(c.id)),
+            showCategories: categoriesFrom(shows).filter((c) => usedShows.has(c.id)),
+            movies,
+            shows,
+            savedAt: now(),
+        };
+    }
     const download = downloader(http, onProgress, now);
     const base = accountUrl(login.server, login.username, login.password);
     const get = async (action: string, step: number, label: string) => safeJson(await download(`${base}&action=${action}`, step, 4, label));
@@ -229,7 +251,7 @@ async function downloadStalkerLibrary(
         onProgress({ step: 2, steps: 4, label: t.downloadingMovies });
         await portal.library(VOD, cat.id, (v) => {
             if (v.isSeries) {
-                const url = showStandInUrl(VOD, v.id, v.cmd, v.episodes);
+                const url = stalkerShowStandInUrl(VOD, v.id, v.cmd, v.episodes);
                 shows.push({
                     id: androidId("show", url, v.name),
                     kind: "show",
@@ -260,7 +282,7 @@ async function downloadStalkerLibrary(
         showCategories.push({ id: cat.id, name: cat.title || "Uncategorized" });
         onProgress({ step: 4, steps: 4, label: t.downloadingShows });
         await portal.library(SERIES, cat.id, (v) => {
-            const url = showStandInUrl(SERIES, v.id, v.cmd, v.episodes);
+            const url = stalkerShowStandInUrl(SERIES, v.id, v.cmd, v.episodes);
             shows.push({
                 id: androidId("show", url, v.name),
                 kind: "show",
@@ -282,6 +304,74 @@ async function downloadStalkerLibrary(
         shows,
         savedAt: now(),
     };
+}
+
+async function mediaChannels(client: MediaClient, product: MediaServerLogin["product"]): Promise<Channel[]> {
+    const rows = await client.channels();
+    return rows.map((channel, index) => ({
+        id: `c${product}-${channel.id}`,
+        name: channel.name,
+        number: channel.number ?? index + 1,
+        categoryId: channel.group.trim() || "Live TV",
+        logo: channel.logo,
+        url: mediaLink(product, channel.id),
+        guideId: channel.guideId ?? channel.id,
+    }));
+}
+
+async function mediaMovies(client: MediaClient, product: MediaServerLogin["product"]): Promise<Title[]> {
+    const rows = await client.movies();
+    return rows.map((item) => ({
+        id: `m${product}-${item.id}`,
+        kind: "movie" as const,
+        name: item.name,
+        categoryId: item.group.trim() || "Movie",
+        poster: item.logo,
+        year: item.year,
+        rating: null,
+        url: mediaLink(product, item.id),
+    }));
+}
+
+async function mediaShows(client: MediaClient, product: MediaServerLogin["product"]): Promise<Title[]> {
+    const rows = await client.shows();
+    return rows.map((item) => ({
+        id: `s${product}-${item.id}`,
+        kind: "show" as const,
+        name: item.name,
+        categoryId: item.group.trim() || "Series",
+        poster: item.logo,
+        year: item.year,
+        rating: null,
+        url: mediaShowStandInUrl(product, item.id),
+    }));
+}
+
+function categoriesFrom(rows: { categoryId: string }[]): Category[] {
+    const seen = new Map<string, Category>();
+    for (const row of rows) {
+        if (!seen.has(row.categoryId)) seen.set(row.categoryId, { id: row.categoryId, name: row.categoryId });
+    }
+    return [...seen.values()];
+}
+
+/** Episodes for a media-server show stand-in. */
+export async function mediaEpisodes(http: Http, login: Extract<Login, { kind: "media" }>, title: Title): Promise<Episode[]> {
+    const client = await MediaClient.open(asFetch(http), asMediaLogin(login));
+    if (!client || !title.url) return [];
+    const standIn = parseMediaShow(title.url);
+    if (!standIn || standIn.product !== login.product) return [];
+    const episodes = await client.episodes(standIn.id);
+    return episodes.map((ep, order) => {
+        const item = mediaEpisodeItem(login.product, title.name, title.categoryId, title.poster, ep, order);
+        return {
+            id: item.id,
+            season: item.season,
+            episode: item.episode,
+            name: item.name,
+            url: item.url,
+        };
+    });
 }
 
 function safeJson(text: string): unknown {

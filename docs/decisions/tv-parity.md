@@ -1,18 +1,18 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, mini guide, start-on-last-channel, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, mini guide, start-on-last-channel, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
 Android already signs in to a MAC portal ([onboarding](onboarding.md)). Both TV apps now do too:
 
 - **Shared client** in `@tuned/shared/stalker` (addresses, MAC, `stalker://` links) and `/stalker-portal` (handshake, profile, channels, library, `create_link`, portal guide), plain TypeScript with the app's `fetch` and a SHA-256 digester handed in (WebCrypto on Tizen, noble on Vega).
-- **Welcome / Add playlist**: each app's typed-login form has a **MAC portal** kind beside Xtream, playlist link, and local playlist file: portal address, MAC (any punctuation), optional guide link. Progress while contacting the portal; Try again on failure. Phone handoff and the account backup accept `playlistUrl: "stalker:"` instead of skipping those rows.
+- **Welcome / Add playlist**: each app's typed-login form has a **MAC portal** kind beside Xtream, playlist link, media server, and local playlist file: portal address, MAC (any punctuation), optional guide link. Progress while contacting the portal; Try again on failure. Phone handoff and the account backup accept `playlistUrl: "stalker:"` instead of skipping those rows.
 - **Live TV** first, then films and shows (as on Android). Channels are stored as `stalker://…` and resolved with `create_link` just before play, still under the one-connection rule. Portal API calls are not stream connections.
 - **Guide**: the portal's `get_epg_info` fills the guide when no XMLTV link was given (Tizen writes it during refresh). An optional guide link still uses the shared XMLTV path. Catch-up from a Stalker portal is not offered (Android's live rewind for portal streams stays Android-only).
 - **Shows**: stand-ins (`stalker-show:…`) open seasons from the portal when the person opens the show (Tizen via `loadEpisodes`; Vega loads the library after Live TV).
 
-**Gaps vs Android (honest):** media servers stay out of scope on TV until separately decided. Portal catch-up / live pause-and-rewind is not on either TV. Vega's Live-first loader keeps its own Stalker download path that calls the same shared portal client.
+**Gaps vs Android (honest):** portal catch-up / live pause-and-rewind is not on either TV. Vega's Live-first loader keeps its own Stalker download path that calls the same shared portal client.
 
 ## Account backup, settings sync and shared-catalogue fallback (2026-12-02)
 
@@ -20,7 +20,7 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 
 **Built on Tizen and Vega** (shared in `@tuned/shared`: `backup-sync`, `copy-merge`, `cloud-sync`, `settings-sync`, `account-channels`):
 
-- **Full backup round-trip** for TV-supported data: pull and join the account backup, push local changes with If-Match retries. Playlists the port can open from the account (Xtream, M3U links and MAC portals) are merged; kinds that stay off the backup (local files, media servers) are **kept in place** on the remote and never dropped by a TV push — local file playlists remain device-only, as on Android.
+- **Full backup round-trip** for TV-supported data: pull and join the account backup, push local changes with If-Match retries. Playlists the port can open from the account (Xtream, M3U links, MAC portals and media servers) are merged; local **file** playlists stay off the backup and are **kept in place** on the remote when a phone sent them — they remain device-only, as on Android.
 - **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen; Vega keeps channel numbers on and does not expose a switch), `tune_timeout_ms`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
 - **Shared-catalogue fallback**: when the first playlist download fails (or the cold-start refresh has never succeeded), Live TV is filled from `GET /api/account/channels` when a copy exists, with feedback and a later provider retry. No second stream is opened.
 - **Back up now** in Settings, with a spinner and how it ended (as Android's "Backing up…").
@@ -35,6 +35,31 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 | Instant multi-playlist cache switching                                   | Separate thread                                                                                                                           | Backup restore leaves one open playlist coherent; switching caches is not this change                                    |
 
 Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, settings, catalogue fallback and Back up now.
+
+## Media servers (Plex, Jellyfin, Emby) — Melvin 2026-12-02
+
+Android TV already treats a home media server as a playlist ([onboarding](onboarding.md) › Media servers). Samsung and Vega now do the same:
+
+- **Welcome / Add playlist**: a **Media server** chip beside Xtream and Playlist link opens Plex, Jellyfin or Emby; fields match Android (server address; Jellyfin/Emby username + password via `AuthenticateByName`; Plex X-Plex-Token). Sign-in is checked before the playlist is saved. Phone handoff and the Tuned account backup accept `plex:` / `jellyfin:` / `emby:` markers instead of skipping them.
+- **Shared client**: `@tuned/shared/mediaserver` holds markers, deferred `plex://` / `jellyfin://` / `emby://` links, auth, Live TV / library listing, episodes, the server's guide, and stream resolution. Each app's screens stay their own.
+- **Live TV first**, then films and show stand-ins (`plex-show:` / `jellyfin-show:` / `emby-show:`), resolved when a show opens. Streams are resolved at play time so the token stays in sealed login storage. One connection still holds.
+- **Guide**: when no separate XMLTV link is given, the server's Live TV guide API fills the grid (same idea as Android). An optional guide link on the form still works on Tizen (XMLTV download); Vega uses the server API for media servers (a typed XMLTV link on a media login is kept for later — the stick's link-guide path is still M3U-login shaped).
+
+### LAN reachability and platform quirks
+
+A home server is usually at a private address (`http://192.168.x.x`). The TV must be on the same network, as Android TV must.
+
+| Platform          | Cleartext HTTP                                                                                                                                                                                               | TLS / certificates                             | CORS / other                                                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Android TV**    | Allowed for user-typed servers (`usesCleartextTraffic`)                                                                                                                                                      | System trust store                             | No CORS (OkHttp)                                                                                                                                                                                                   |
+| **Samsung Tizen** | Privilege `http://tizen.org/privilege/internet`; cleartext to LAN hosts works on Tizen 5.5+ for a signed app with network access. Self-signed HTTPS often fails unless the person installs the CA on the TV. | TV's trust store                               | Browser `fetch` from the app origin; same-origin rules don't block LAN IPs the way a public website would, but a server that answers only with CORS headers for browsers is fine — Tuned isn't a third-party site. |
+| **Vega OS**       | XHR from the React Native app reaches LAN HTTP the same way Android does.                                                                                                                                    | Stick trust store; self-signed HTTPS may fail. | No browser CORS.                                                                                                                                                                                                   |
+
+Documented honestly: neither TV app can invent a tunnel to a server that isn't reachable on the TV's network. Signing in with a phone that can see the server does **not** relay streams (no relaying, [web](web.md)); the TV still talks to the server itself.
+
+## Other playlist kinds still apart from Android
+
+- **MAC / Stalker portals**: Android signs in as a MAG box. Still out on both TVs (separate work); phone handoff continues to skip `stalker:` markers.
 
 ## In-player mini guide and start on the last channel (2026-12-02)
 
@@ -178,7 +203,7 @@ Android and Fire OS: Welcome / Add playlist › **Playlist file** picks an `.m3u
 
 **Vega OS** (React Native for Vega): Amazon's app sandbox only exposes `/pkg`, `/data`, `/tmp` and `/proc/self` — there is **no system document picker and no USB browse API** for third-party apps (`@amazon-devices/kepler-file-system`). The closest workable import is pasting the `.m3u` contents on the **Playlist file** tab; Tuned validates and stores a copy under `tuned:playlist-file:<id>`, and refresh re-reads that copy. Prefer a playlist **link** when the provider gives one; phone handoff still omits file playlists, as on Android.
 
-Media servers (Plex / Jellyfin / Emby) remain out of scope on both TV apps until separately decided. MAC portals and local M3U file import coexist on both apps.
+MAC portals, media servers (Plex / Jellyfin / Emby) and local M3U file import all coexist on both TV apps.
 
 ## Audio and in-band CC track pickers (2026-12-02)
 

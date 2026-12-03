@@ -1,11 +1,13 @@
-// Typing a login with the remote, for someone without a phone: an Xtream login (a pasted get.php link fills all
-// three boxes, as on Android), an M3U link, a MAC portal, or a local M3U file. Vega's sandbox has no system file
-// picker, so the file tab pastes the playlist text; Tuned keeps its own copy on the stick (docs/decisions/tv-parity.md).
+// Typing a login with the remote, for someone without a phone: an Xtream login (a pasted get.php link fills all three
+// boxes, as on Android), an M3U link, a MAC portal, a Plex / Jellyfin / Emby media server, or a local M3U file. Vega's
+// sandbox has no system file picker, so the file tab pastes the playlist text; Tuned keeps its own copy on the stick.
 import * as React from "react";
 import { Text, TextInput, View } from "react-native";
 import { stalkerLogin } from "@tuned/shared/login";
+import { checkMediaLogin, mediaLogin, type MediaProduct } from "@tuned/shared/mediaserver";
 import type { AppModel } from "../app/model";
 import type { Login } from "../core/models";
+import { asFetch } from "../core/mediaFetch";
 import { BadPlaylistFile } from "../core/playlist-files";
 import { fromLink } from "../core/xtream";
 import { Brand, Button, Screen } from "./parts";
@@ -60,9 +62,12 @@ function Field({
     );
 }
 
+type Kind = "xtream" | "link" | "stalker" | "media" | "file";
+
 export function ManualScreen({ model }: { model: AppModel }) {
     const dp = useDp();
-    const [kind, setKind] = React.useState<"xtream" | "link" | "stalker" | "file">("xtream");
+    const [kind, setKind] = React.useState<Kind>("xtream");
+    const [product, setProduct] = React.useState<MediaProduct>("jellyfin");
     const [server, setServer] = React.useState("");
     const [username, setUsername] = React.useState("");
     const [password, setPassword] = React.useState("");
@@ -118,9 +123,56 @@ export function ManualScreen({ model }: { model: AppModel }) {
                     name: made.name || undefined,
                 };
         }
-        if (!login) return setProblem(kind === "xtream" ? t.fillXtream : kind === "stalker" ? t.fillStalker : t.fillLink);
+        if (kind === "media") {
+            const media = mediaLogin(product, server, username, password, guide);
+            if (media)
+                login = {
+                    kind: "media",
+                    product: media.product,
+                    server: media.server,
+                    username: media.username,
+                    password: media.password,
+                    guideUrl: media.guideUrl || undefined,
+                    name: media.name || undefined,
+                };
+        }
+        if (!login) {
+            return setProblem(
+                kind === "xtream"
+                    ? t.fillXtream
+                    : kind === "stalker"
+                      ? t.fillStalker
+                      : kind === "link"
+                        ? t.fillLink
+                        : product === "plex"
+                          ? t.fillPlex
+                          : t.fillMedia,
+            );
+        }
         setProblem(null);
-        void model.useLogin(login);
+        setBusy(true);
+        void (async () => {
+            if (login.kind === "media") {
+                const ok = await checkMediaLogin(asFetch(model.services.http), {
+                    kind: "media",
+                    product: login.product,
+                    server: login.server,
+                    username: login.username,
+                    password: login.password,
+                    guideUrl: login.guideUrl ?? "",
+                    name: login.name ?? "",
+                });
+                if (!ok) {
+                    setProblem(t.mediaRefused);
+                    setBusy(false);
+                    return;
+                }
+            }
+            await model.useLogin(login);
+        })().catch(() => {
+            setProblem(t.failed.unreachable);
+            setBusy(false);
+        });
     };
 
     return (
@@ -131,8 +183,16 @@ export function ManualScreen({ model }: { model: AppModel }) {
                     <Button label={t.xtream} filled={kind === "xtream"} onPress={() => setKind("xtream")} />
                     <Button label={t.link} filled={kind === "link"} onPress={() => setKind("link")} />
                     <Button label={t.stalker} filled={kind === "stalker"} onPress={() => setKind("stalker")} />
+                    <Button label={t.mediaServer} filled={kind === "media"} onPress={() => setKind("media")} />
                     <Button label={t.file} filled={kind === "file"} onPress={() => setKind("file")} />
                 </View>
+                {kind === "media" ? (
+                    <View style={{ flexDirection: "row", gap: dp(10) }}>
+                        <Button label={t.plex} filled={product === "plex"} onPress={() => setProduct("plex")} />
+                        <Button label={t.jellyfin} filled={product === "jellyfin"} onPress={() => setProduct("jellyfin")} />
+                        <Button label={t.emby} filled={product === "emby"} onPress={() => setProduct("emby")} />
+                    </View>
+                ) : null}
                 {kind === "xtream" ? (
                     <>
                         <Field label={t.server} value={server} onChange={typedServer} start />
@@ -153,6 +213,13 @@ export function ManualScreen({ model }: { model: AppModel }) {
                         <Field label={t.guideUrl} value={guide} onChange={setGuide} />
                         <Field label={t.playlistName} value={name} onChange={setName} />
                     </>
+                ) : kind === "media" ? (
+                    <>
+                        <Field label={t.server} value={server} onChange={setServer} start />
+                        {product !== "plex" ? <Field label={t.username} value={username} onChange={setUsername} /> : null}
+                        <Field label={product === "plex" ? t.plexToken : t.password} value={password} onChange={setPassword} secret />
+                        <Field label={t.guideUrl} value={guide} onChange={setGuide} />
+                    </>
                 ) : (
                     <>
                         <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.fileHint}</Text>
@@ -163,7 +230,7 @@ export function ManualScreen({ model }: { model: AppModel }) {
                 )}
                 {problem ? <Text style={{ color: colours.danger, fontSize: dp(14) }}>{problem}</Text> : null}
                 <View style={{ flexDirection: "row", gap: dp(12), marginTop: dp(4) }}>
-                    <Button label={t.signIn} filled busy={busy} onPress={submit} />
+                    <Button label={busy ? t.checkingLogin : t.signIn} filled busy={busy} onPress={submit} />
                     <Button label={t.back} onPress={() => model.go("signin")} />
                 </View>
             </View>
