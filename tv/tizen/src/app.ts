@@ -45,18 +45,11 @@ import {
     type AccountLists,
     type HistoryEntry,
 } from "@tuned/shared/lists";
-import { gzipSync, gunzipSync } from "fflate";
+import { gunzipSync } from "fflate";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
-import {
-    applyTvToSettings,
-    fillItemsFromAccount,
-    forgetBackupSync,
-    shareCatalogFromItems,
-    shareLiveFromItems,
-    syncAccountBackup,
-} from "./backup.ts";
+import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import {
     clearEverything,
@@ -154,7 +147,10 @@ export const share = store<{ busy: boolean; result: { ok: boolean; text: string 
 /** Settings keys changed since the last backup run took its snapshot. */
 const settingsChanged = new Set<string>();
 
-const gzipBytes = async (bytes: Uint8Array) => gzipSync(bytes);
+/** Lazy: share helpers stay out of the cold-start index (Chromium 69 budget). */
+async function loadShare() {
+    return import("./share-upload.ts");
+}
 const accountBase = () => (onTv() ? undefined : location.origin);
 
 export const tunedAccount = new TunedAccount({
@@ -513,6 +509,7 @@ export async function shareChannelsNow(force = false): Promise<"shared" | "skipp
         async () => {
             const channels = await kindItems("live");
             const programmes = await readGuide(p.id);
+            const { gzipBytes, shareLiveFromItems } = await loadShare();
             return shareLiveFromItems({
                 account: tunedAccount,
                 fetch: tvFetch,
@@ -545,6 +542,7 @@ export async function shareCatalogNow(force = false): Promise<"shared" | "skippe
         async () => {
             const movies = await kindItems("movie");
             const series = shows(await kindItems("series"));
+            const { gzipBytes, shareCatalogFromItems } = await loadShare();
             return shareCatalogFromItems({
                 account: tunedAccount,
                 fetch: tvFetch,
