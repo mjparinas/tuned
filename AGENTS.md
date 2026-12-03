@@ -157,7 +157,7 @@ One file per topic in `docs/decisions/`, A to Z. Add a line when you add a topic
 - [Sync](docs/decisions/sync.md): removed. Google Drive sync, replaced by the backup in the Tuned account (2026-11-19).
 - [Trakt](docs/decisions/trakt.md): signing in with a code, scrobbling films and episodes, the app's keys.
 - [TV](docs/decisions/tv.md): Android TV launcher, focus outlines, remote keys in the player, and Fire TV (the `amazon` build).
-- [TV parity](docs/decisions/tv-parity.md): where Samsung and Vega match Android TV for Recent channels and Order favourites, and hard OS gaps.
+- [TV parity](docs/decisions/tv-parity.md): where Samsung and Vega match Android TV for Recent channels, Order favourites and live reconnect / backup copies, and hard OS gaps.
 - [Updates](docs/decisions/updates.md): GitHub Releases updater now, Play in-app updates later, semver tags, the application id and moving from `app.tuned`.
 - [Web player](docs/decisions/web.md): paused (2026-11-19). Premium playback in a browser with no relaying, and the provider check at `/check` behind a flag: signed in, it checks a saved playlist, and a failed check can still try playing one channel.
 - [Vega OS](docs/decisions/vega.md): Tuned for Fire TV sticks on Vega OS (`tv/vega/`): React Native for Vega and Amazon's player, what it shares with the Samsung app, Premium from the Tuned account, what's left out, CI and the Appstore.
