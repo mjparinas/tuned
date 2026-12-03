@@ -136,6 +136,7 @@ export const pl: Strings = {
     inGuide: "W przewodniku",
     guideOnNow: "Teraz na antenie",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `Czytamy przewodnik do wyszukiwania: ${num(done)} z ${num(total)}`,
     favourites: "Ulubione",
     recent: "Ostatnie",
     channelsAndLists: "Kanały i listy",

@@ -133,6 +133,7 @@ export const zh: Strings = {
     inGuide: "节目单中",
     guideOnNow: "正在播出",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `正在读取搜索用节目单：${num(done)} / ${num(total)}`,
     favourites: "收藏",
     recent: "最近",
     channelsAndLists: "频道和列表",

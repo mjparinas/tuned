@@ -137,6 +137,7 @@ export const de: Strings = {
     inGuide: "Im Programm",
     guideOnNow: "Läuft gerade",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `Programm für die Suche wird gelesen: ${num(done)} von ${num(total)}`,
     favourites: "Favoriten",
     recent: "Zuletzt",
     channelsAndLists: "Sender und Listen",
