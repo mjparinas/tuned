@@ -2322,7 +2322,9 @@ export class AppModel {
         this.tuneTimer = setTimeout(() => {
             if (mine === this.tuneTry) launchSafely("tune.wait", () => this.tuneFailed(channel.id));
         }, this.state.prefs.tuneWaitS * 1000);
-        const opened = await this.stream.play(channel.url);
+        const url = await this.resolveUrl(channel.url);
+        if (mine !== this.tuneTry) return;
+        const opened = await this.stream.play(url);
         if (mine !== this.tuneTry) return;
         if (!opened) await this.tuneFailed(channel.id);
         else launchSafely("play.guide", () => this.loadGuide(channel));
