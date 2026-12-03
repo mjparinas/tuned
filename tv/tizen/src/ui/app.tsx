@@ -1,10 +1,10 @@
 // The app's screens: the welcome (sign in with a phone) until there's a playlist, its first download, then Home.
 // Screens opened from there stack above it and keep their place underneath; the player sits on top of everything.
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { currentId, playlists, profilePicked, ready } from "../app.ts";
+import { currentId, maybeStartLastChannel, playlists, profilePicked, ready } from "../app.ts";
 import { focus } from "../focus.ts";
 import { notice } from "../my-lists.ts";
-import { playback } from "../player/controller.ts";
+import { play, playback } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { dismissDue, dueReminder, watchDue } from "../tune.ts";
@@ -55,6 +55,12 @@ export function App() {
     const playing = p.state !== "idle";
     const using = lists.find((x) => x.id === id);
     const picked = useStore(profilePicked);
+
+    // Settings › Start on the last channel: once Who's watching is answered, open the player like a cable box.
+    useEffect(() => {
+        if (!isReady || !picked || !using?.gen) return;
+        void maybeStartLastChannel(play);
+    }, [isReady, picked, using?.id, using?.gen]);
 
     const base = !lists.length ? (
         <SignIn purpose="playlist" welcome />
