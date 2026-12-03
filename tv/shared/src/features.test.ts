@@ -1,9 +1,10 @@
 // The shared search, favourites and TMDB details (docs/decisions/vega.md, tizen.md).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Favourites, favouritesKey } from "./favourites.ts";
+import { Favourites, favouritesKey, showFavouriteId, showFavouriteIdHex, showFavouritesOnTv } from "./favourites.ts";
 import { MemoryStore } from "./platform.ts";
 import { matcher, search, searchText } from "./search.ts";
+import { fnv64, idToHex } from "./stableid.ts";
 import { fakeFetch } from "./test-fetch.ts";
 import { runtimeText, Tmdb, tmdbQuery, trailer } from "./tmdb.ts";
 
@@ -40,6 +41,27 @@ test("favourites are kept per playlist and survive a restart", async () => {
     assert.equal((await new Favourites(store, favouritesKey("p2")).load()).size, 0);
     await store.set("favourites.p3", "not json");
     assert.equal((await new Favourites(store, favouritesKey("p3")).load()).size, 0);
+});
+
+test("a whole show's favourite id matches Android's StableId.show, and maps backup ids onto this TV's shows", () => {
+    // core/StableIdTest: StableId.show("breaking bad") is pinned so every device agrees.
+    assert.equal(showFavouriteId("breaking bad"), "-8280274774364748610");
+    assert.equal(showFavouriteId(searchText("Breaking Bad")), showFavouriteId("breaking bad"));
+    assert.notEqual(showFavouriteId("breaking bad"), fnv64("breaking bad"));
+    assert.equal(showFavouriteIdHex("breaking bad"), idToHex("-8280274774364748610"));
+    const harbour = showFavouriteId("harbour town");
+    const other = showFavouriteId("paper boats");
+    assert.deepEqual(
+        showFavouritesOnTv(
+            [other, harbour, "999"],
+            [
+                { id: "s1", showKey: "harbour town" },
+                { id: "s2", showKey: "coast guard" },
+            ],
+        ),
+        ["s1"],
+    );
+    assert.deepEqual(showFavouritesOnTv([], [{ id: "s1", showKey: "harbour town" }]), []);
 });
 
 test("TMDB cleans the provider's name, finds the title once and keeps it", async () => {

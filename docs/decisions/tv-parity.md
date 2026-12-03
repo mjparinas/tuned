@@ -1,0 +1,11 @@
+# TV parity (Samsung and Vega beside Android)
+
+Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside Android TV, and any hard gaps. The living table is in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file holds the notes that don't fit a single cell.
+
+## Whole-show Favourites (Melvin, 2026-12-02)
+
+Android favourites a whole show under `StableId.show(showKey)` (FNV-1a 64 of `show|` + the show's normalized name), not under an episode's or stand-in's stream id ([lists](lists.md)). Samsung and Vega now write and read that same id through the Tuned account backup (`@tuned/shared/favourites` `showFavouriteId` / `showFavouritesOnTv`), so a show starred on the phone or Android TV appears on Shows › Favourites on both TVs, and a star on the TV reaches the phone.
+
+- **Xtream and M3U both sync.** The id is only the normalized show name, so an M3U show and an Xtream show with the same name share one favourite across devices. There is no separate "M3U stays local-only" path for whole-show Favourites (an older note that M3U shows had no Android row to match applied to matching stream-level stand-in ids, not to `StableId.show`).
+- **Your own lists still exclude shows**, as on Android.
+- **Signed out / no profiles:** Favourites stay on the TV, as before.

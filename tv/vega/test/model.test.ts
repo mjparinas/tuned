@@ -1,5 +1,7 @@
 import type { Fetch } from "@tuned/shared/platform";
 import { pbkdf2Sync } from "node:crypto";
+import { showFavouriteId } from "@tuned/shared/favourites";
+import { searchText } from "@tuned/shared/search";
 import { fnv64 } from "@tuned/shared/stableid";
 import { AppModel, CONTINUE, FAVOURITES, hasPremium } from "../src/app/model";
 import type { Http } from "../src/core/http";
@@ -1022,8 +1024,8 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
             { stream_id: 7, name: "Paper Boats", category_id: "3" },
             { stream_id: 8, name: "Quiet Orchard", category_id: "3" },
         ],
-        get_series_categories: [],
-        get_series: [],
+        get_series_categories: [{ category_id: "4", category_name: "Shows" }],
+        get_series: [{ series_id: 9, name: "Harbour Town", category_id: "4" }],
     };
     const xtream: Http = {
         async getJson(url) {
@@ -1040,8 +1042,9 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
     const weather = fnv64("0|6|Puffin Weather");
     const boats = fnv64("1|7|Paper Boats");
     const orchard = fnv64("1|8|Quiet Orchard");
+    const harbourShow = showFavouriteId(searchText("Harbour Town"));
     const start = `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
-        "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[{"itemId":${orchard},"position":0}],
+        "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[{"itemId":${orchard},"position":0},{"itemId":${harbourShow},"position":1}],
             "lists":[{"id":7340000000000000099,"name":"Weekend","position":0,"createdAt":1,"items":[
                 {"itemId":${weather},"addedAt":2,"position":1},{"itemId":${news},"addedAt":1,"position":0},{"itemId":${boats},"addedAt":3,"position":2}]}]}],
         "channelEdits":[{"itemId":${news},"name":"Harbour 24","logo":"https://logos.example/h.png"}],
@@ -1086,7 +1089,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
     it("shows the account's lists after Favourites, a renamed channel under its new name, and finds it by either", async () => {
         const { model } = await ready();
         expect(model.canUseLists()).toBe(true);
-        expect([...model.state.favourites]).toEqual(["m8"]);
+        expect([...model.state.favourites].sort()).toEqual(["m8", "s9"]);
         expect(model.shownChannels().map((c) => c.name)).toEqual(["Harbour 24", "Puffin Weather"]);
         expect(model.shownChannels()[0].logo).toBe("https://logos.example/h.png");
         // Channels in the order they were added; movies in the playlist's.
@@ -1122,9 +1125,27 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
         expect(model.myLists().map((l) => l.name)).toEqual(["Weekend"]);
 
         await model.toggleFavourite("5", "Harbour 24");
-        expect([...model.state.favourites].sort()).toEqual(["5", "m8"]);
+        expect([...model.state.favourites].sort()).toEqual(["5", "m8", "s9"]);
         expect(s.text).toContain(`"itemId":${news}`);
         expect(s.puts).toBe(4);
+    });
+
+    it("stars a whole show into the account with Android's showFavouriteId, and clears it again", async () => {
+        const { model, s } = await ready();
+        expect(model.state.favourites.has("s9")).toBe(true);
+        model.pickBrowseCategory("shows", FAVOURITES);
+        expect(model.visibleTitles("shows").map((t) => t.id)).toEqual(["s9"]);
+
+        await model.toggleFavourite("s9", "Harbour Town");
+        expect(model.state.favourites.has("s9")).toBe(false);
+        expect(s.text).not.toContain(`"itemId":${harbourShow}`);
+        expect(s.puts).toBe(1);
+
+        await model.toggleFavourite("s9", "Harbour Town");
+        expect(model.state.favourites.has("s9")).toBe(true);
+        expect(s.text).toContain(`"itemId":${harbourShow}`);
+        expect(model.favouriteAndroidIdOf("s9")).toBe(harbourShow);
+        expect(model.androidIdOf("s9")).toBeNull();
     });
 
     it("puts a star back and says why when the account didn't take it", async () => {

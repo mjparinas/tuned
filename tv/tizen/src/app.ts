@@ -24,6 +24,7 @@ import {
 } from "@tuned/shared";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom } from "@tuned/shared/guide";
+import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
 import {
     NO_HISTORY,
@@ -473,8 +474,8 @@ export function search(items: Item[], query: string): Item[] {
 
 /**
  * The playlist's favourites for the profile in use. Signed in to an account with profiles, Favourites are the
- * account's, as the phone and website keep them, matched to this playlist's items by Android's id; a show, which
- * Android doesn't favourite, stays on the TV. Otherwise they're kept on the TV for each playlist.
+ * account's, as the phone and website keep them: channels and movies by Android's stream id, whole shows by
+ * `StableId.show` (`showFavouriteId`). Otherwise they're kept on the TV for each playlist.
  */
 export async function loadFavourites(): Promise<void> {
     const id = currentId.get();
@@ -483,8 +484,9 @@ export async function loadFavourites(): Promise<void> {
     const profile = accountProfile();
     if (!profile || !current()?.gen) return void favourites.set(new Set(kept));
     const items = [...(await kindItems("live")), ...(await kindItems("movie"))];
-    const shows = new Set((await kindItems("series")).map((i) => i.id));
-    favourites.set(new Set([...favouritesOnTv(profile, items), ...kept.filter((x) => shows.has(x))]));
+    const series = shows(await kindItems("series"));
+    const showRows = series.map((i) => ({ id: i.id, showKey: String(core.showKey(i.showName ?? i.name)) }));
+    favourites.set(new Set([...favouritesOnTv(profile, items), ...showFavouritesOnTv(profile.favourites, showRows)]));
 }
 
 function safelyParse(raw: string | null): string[] {
@@ -496,7 +498,7 @@ function safelyParse(raw: string | null): string[] {
     }
 }
 
-/** Stars or unstars one of the favourites kept on the TV (a show's, or every one when Favourites aren't the account's). */
+/** Stars or unstars a favourite kept on the TV when Favourites aren't the account's (signed out, or no profiles yet). */
 export async function keepFavourite(itemId: string, on: boolean): Promise<void> {
     const id = currentId.get();
     if (!id) return;
