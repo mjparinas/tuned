@@ -11,7 +11,6 @@ import { connections, onWatch, playback, playerEvents, usePlayer } from "./playe
 import { scrobble } from "./services.ts";
 import { attachTune } from "./tune.ts";
 import { VideoPlayer } from "./player/html5.ts";
-import { startHubPreview } from "./hub-preview.ts";
 import { exitApp, onTv, registerKeys } from "./tizen.ts";
 import { App } from "./ui/app.tsx";
 import { back, handleKey } from "./ui/nav.ts";
@@ -92,5 +91,6 @@ document.documentElement.dir = rightToLeft ? "rtl" : "ltr";
 const root = document.getElementById("app") as HTMLElement;
 render(<App />, root);
 keepFocus(root);
-startHubPreview();
+// Lazy: keeps Smart Hub preview out of the first-paint `index-*` chunk (2020 TV budget).
+void import("./hub-preview.ts").then((m) => m.startHubPreview());
 void start();
