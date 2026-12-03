@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (whole-show Favourites, filmography and episode artwork, Recent channels, Favourites order, watched marks and new-episode badges, episode player controls, whole-guide programme search, trailers, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and recording; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (whole-show Favourites, filmography and episode artwork, Recent channels, Favourites order, watched marks and new-episode badges, episode player controls, whole-guide programme search, Live TV list now/next, trailers, Trakt/Simkl history import, local M3U file import, in-band audio / CC, and recording; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Whole-show Favourites (Melvin, 2026-12-02)
 
@@ -102,6 +102,12 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
 
+## Now and next on the Live TV list (2026-12-02)
+
+Android TV shows the programme on now under each channel row (with a progress bar) and Now / Next with descriptions in the side pane for the focused channel ([TV](tv.md)). The Samsung app keeps Now / Next in that side pane from the device guide. Vega has no side pane: both Now and Next sit under the channel name on each list row, from `get_short_epg` (Xtream) or the link's XMLTV for visible rows only ([Vega](vega.md)). Selection is shared (`@tuned/shared/guide` `nowNext`).
+
+**Gap:** no progress bar on the Vega list row, no programme description beside the list, and no full Room-backed guide join like Android's `NOW_JOIN` (Vega never holds a whole Xtream guide on the stick).
+
 ## Trakt and Simkl history import (2026-12-02)
 
 Android TV imports watched history from Trakt and Simkl into Room's history (finished rows = watched marks). Both TV apps now do the same from Settings once connected, through `@tuned/shared/history-import` into `@tuned/shared/progress` (finished entries kept as watched marks, same 92% rule as Android's badges work). Matching uses cleaned title and year, films and episodes only; live TV is never imported; nothing is sent back to the service. Named steps, a count and ETA while marking, then how many were marked or Try again.
@@ -161,13 +167,12 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
-- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC
+- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file
-- [trakt](trakt.md), [simkl](simkl.md) › Watched history import
+- [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels
-- [tizen](tizen.md), [vega](vega.md)
+- [tizen](tizen.md), [vega](vega.md), [TV](tv.md)
 - [scope](scope.md) — no second video; no offline YouTube scrape into Tuned's player
-- [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC, Recording
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
