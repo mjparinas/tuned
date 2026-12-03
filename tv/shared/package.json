@@ -36,7 +36,8 @@
     "./simkl": "./src/simkl.ts",
     "./trakt": "./src/trakt.ts",
     "./stalker": "./src/stalker.ts",
-    "./stalker-portal": "./src/stalker-portal.ts"
+    "./stalker-portal": "./src/stalker-portal.ts",
+    "./opensubtitles": "./src/opensubtitles.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts",
