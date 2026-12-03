@@ -1,5 +1,6 @@
 // Settings the TV apps join with the Tuned account backup (docs/decisions/accounts.md), as Android/`SettingFields` do:
 // stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
+import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
@@ -14,6 +15,12 @@ export interface TvSettings {
     readonly channelNumbers: boolean;
     /** Auto-tune's wait in seconds (5/8/12/20); Android stores `tune_timeout_ms`. */
     readonly tuneWaitS: number;
+    readonly startOnLastChannel: boolean;
+    readonly autoReconnect: boolean;
+    readonly backupCopies: boolean;
+    readonly autoPlayNext: boolean;
+    readonly skipIntroMs: number;
+    readonly autoSubtitles: boolean;
 }
 
 export const DEFAULT_TV_SETTINGS: TvSettings = {
@@ -23,6 +30,12 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     liveGrid: false,
     channelNumbers: true,
     tuneWaitS: 8,
+    startOnLastChannel: false,
+    autoReconnect: true,
+    backupCopies: true,
+    autoPlayNext: true,
+    skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    autoSubtitles: true,
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -44,8 +57,64 @@ const TO_ANDROID_SORT: Record<SortOrder, string> = {
     title: "TITLE",
 };
 
-/** Keys the TV reads from and writes into `copy.settings`. */
-export const TV_SETTING_KEYS = ["hide_247", "movie_sort", "show_sort", "live_grid", "channel_numbers", "tune_timeout_ms"] as const;
+/**
+ * Keys the TV reads from and writes into `copy.settings`. Captions (`cc_*`, `audio_language`) stay on the captions
+ * path. Phone-only / device-only SettingFields keys are listed in docs/decisions/tv-parity.md and left alone.
+ */
+export const TV_SETTING_KEYS = [
+    "hide_247",
+    "movie_sort",
+    "show_sort",
+    "live_grid",
+    "channel_numbers",
+    "tune_timeout_ms",
+    "start_on_last_channel",
+    "auto_reconnect",
+    "backup_copies",
+    "auto_play_next",
+    "skip_intro_ms",
+    "auto_subtitles",
+] as const;
+
+/**
+ * Android SettingFields that stay off the TV settings join: phone chrome (theme, PiP, mini player, gestures),
+ * device-only hardware choices, and sync bookkeeping. Captions sync separately via `@tuned/shared/captions`.
+ */
+export const DEVICE_ONLY_SETTING_KEYS = [
+    "theme",
+    "dynamic_colour",
+    "pure_black",
+    "accent",
+    "lighter_mode",
+    "warm_next_screens",
+    "picture_in_picture",
+    "mini_player",
+    "background_play",
+    "media_buttons",
+    "player_gestures",
+    "landscape_playback",
+    "pull_to_refresh",
+    "app_shortcuts",
+    "always_show_scrollbar",
+    "unmetered_only",
+    "check_updates",
+    "usage_stats",
+    "auto_report",
+    "audio_delay_ms",
+    "tunneled_playback",
+    "load_episodes_on_open",
+    "skip_hidden_at_import",
+    "last_tab",
+    "seen_regions",
+    "last_playlist_sync",
+    "last_guide_sync",
+    "last_sync_error",
+    "server_timezone",
+    "profile_id",
+    "kids_profile",
+    "profile_count",
+    "profiles_seen",
+] as const;
 
 function decode(wire: unknown): unknown {
     if (!wire || typeof wire !== "object" || Array.isArray(wire)) return null;
@@ -107,6 +176,18 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (typeof channelNumbers === "boolean") out.channelNumbers = channelNumbers;
     const tune = tuneFromMs(decode(map.tune_timeout_ms));
     if (tune != null) out.tuneWaitS = tune;
+    const startOnLast = decode(map.start_on_last_channel);
+    if (typeof startOnLast === "boolean") out.startOnLastChannel = startOnLast;
+    const autoReconnect = decode(map.auto_reconnect);
+    if (typeof autoReconnect === "boolean") out.autoReconnect = autoReconnect;
+    const backupCopies = decode(map.backup_copies);
+    if (typeof backupCopies === "boolean") out.backupCopies = backupCopies;
+    const autoPlayNext = decode(map.auto_play_next);
+    if (typeof autoPlayNext === "boolean") out.autoPlayNext = autoPlayNext;
+    const skipIntro = decode(map.skip_intro_ms);
+    if (typeof skipIntro === "number" && isSkipIntroMs(skipIntro)) out.skipIntroMs = skipIntro;
+    const autoSubtitles = decode(map.auto_subtitles);
+    if (typeof autoSubtitles === "boolean") out.autoSubtitles = autoSubtitles;
     return out;
 }
 
@@ -119,6 +200,12 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         live_grid: { b: prefs.liveGrid },
         channel_numbers: { b: prefs.channelNumbers },
         tune_timeout_ms: { i: prefs.tuneWaitS * 1000 },
+        start_on_last_channel: { b: prefs.startOnLastChannel },
+        auto_reconnect: { b: prefs.autoReconnect },
+        backup_copies: { b: prefs.backupCopies },
+        auto_play_next: { b: prefs.autoPlayNext },
+        skip_intro_ms: { l: prefs.skipIntroMs },
+        auto_subtitles: { b: prefs.autoSubtitles },
     };
 }
 
@@ -143,6 +230,12 @@ export function joinTvSettings(
         liveGrid: pick("liveGrid", "live_grid"),
         channelNumbers: pick("channelNumbers", "channel_numbers"),
         tuneWaitS: pick("tuneWaitS", "tune_timeout_ms"),
+        startOnLastChannel: pick("startOnLastChannel", "start_on_last_channel"),
+        autoReconnect: pick("autoReconnect", "auto_reconnect"),
+        backupCopies: pick("backupCopies", "backup_copies"),
+        autoPlayNext: pick("autoPlayNext", "auto_play_next"),
+        skipIntroMs: pick("skipIntroMs", "skip_intro_ms"),
+        autoSubtitles: pick("autoSubtitles", "auto_subtitles"),
     };
 }
 

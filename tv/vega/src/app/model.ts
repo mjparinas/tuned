@@ -87,14 +87,22 @@ import { downloadLibrary, downloadLineup, failureText, isStale, mediaEpisodes } 
 import { removePlaylistFile, storePlaylistFile } from "../core/playlist-files";
 import { eta, type StepProgress } from "../core/progress";
 import { FIRST_PLAYLIST, PREFIX, storage, type SavedPlaylist, type Storage, type Store } from "../core/storage";
-import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
+import { gunzip, gzipBytes, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
 import { getPeriodicTasks } from "../platform/periodicTasks";
 import { t } from "../ui/strings";
 import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
-import { applyTvSettings, fillLineupFromAccount, forgetBackupSync, lineupFromChannelText, syncAccountBackup } from "./backup";
+import {
+    applyTvSettings,
+    fillLineupFromAccount,
+    forgetBackupSync,
+    lineupFromChannelText,
+    shareCatalogFromLibrary,
+    shareLiveFromLineup,
+    syncAccountBackup,
+} from "./backup";
 import { cancelOsRefreshSchedule, syncOsRefreshSchedule } from "../work/osSchedule";
 import { startForegroundRefresh } from "../work/foregroundRefresh";
 import { headlessStore } from "../work/headlessStore";
@@ -309,6 +317,8 @@ export interface State {
     accountCheck: Busy;
     /** Settings › Back up now: spinner while it runs, then how it ended. */
     backup: Busy;
+    /** Sharing SharedChannels / SharedCatalog with the Tuned account: progress, then how it ended. */
+    share: Busy;
     category: string | null;
     channelId: string | null;
     guide: Record<string, Programme[]>;
@@ -468,6 +478,7 @@ export class AppModel {
         account: null,
         accountCheck: { busy: false },
         backup: { busy: false },
+        share: { busy: false },
         category: null,
         channelId: null,
         guide: {},
@@ -1116,7 +1127,28 @@ export class AppModel {
             }
             await this.saved.saveLineup(lineup, this.state.playlistId);
             if (library) await this.keepLibrary(library);
-            this.set({ lineup, refresh: { busy: false, result: { ok: true, text: t.refreshed } } });
+            this.set({ lineup });
+            if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media") await this.refreshLibrary();
+            if (this.state.account) {
+                this.set({
+                    refresh: { busy: true, progress: { step: 1, steps: 1, label: t.sharing }, result: null },
+                    share: { busy: true, result: null },
+                });
+                const shared = await this.shareChannelsNow(false);
+                if (shared === "failed") {
+                    this.set({
+                        refresh: { busy: false, result: { ok: false, text: t.shareFailed } },
+                        share: { busy: false, result: { ok: false, text: t.shareFailed } },
+                    });
+                    return;
+                }
+                launchSafely("refresh.backup", () => this.runBackupSync());
+            }
+            if (generation !== this.generation) {
+                this.set({ refresh: { busy: false } });
+                return;
+            }
+            this.set({ refresh: { busy: false, result: { ok: true, text: t.refreshed } } });
         } catch (error) {
             log.warn("AppModel", "refresh", error);
             if (generation !== this.generation) {
@@ -1126,7 +1158,6 @@ export class AppModel {
             this.set({ refresh: { busy: false, result: { ok: false, text: failureText(error) } } });
             return;
         }
-        if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media") await this.refreshLibrary();
     }
 
     /** Adult and 24/7 as Settings has them now. A kids profile still hides adult on screen without dropping those rows. */
@@ -1298,6 +1329,12 @@ export class AppModel {
         if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
         if ("channelNumbers" in patch) this.settingsChanged.add("channel_numbers");
         if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
+        if ("startOnLastChannel" in patch) this.settingsChanged.add("start_on_last_channel");
+        if ("autoReconnect" in patch) this.settingsChanged.add("auto_reconnect");
+        if ("backupCopies" in patch) this.settingsChanged.add("backup_copies");
+        if ("autoPlayNext" in patch) this.settingsChanged.add("auto_play_next");
+        if ("skipIntroMs" in patch) this.settingsChanged.add("skip_intro_ms");
+        if ("autoSubtitles" in patch) this.settingsChanged.add("auto_subtitles");
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
         for (const kind of ["movies", "shows"] as const) {
@@ -2912,20 +2949,88 @@ export class AppModel {
             await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
         }
         if (result.copyText) await this.takeBackup(result.copyText, false);
+        // With the backup run, keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
+        await this.shareChannelsNow(true);
+        await this.shareCatalogNow(true);
         if (result.refreshAt > 0) launchSafely("backup.refresh", () => this.refreshNow());
         return true;
+    }
+
+    /** Uploads SharedChannels for the playlist in use. */
+    async shareChannelsNow(force = false): Promise<"shared" | "skipped" | "too_big" | "failed"> {
+        const login = this.state.login;
+        const lineup = this.state.lineup;
+        if (!login || !lineup || !this.state.account) return "skipped";
+        this.set({ share: { busy: true, result: null } });
+        try {
+            const result = await shareLiveFromLineup({
+                account: this.account,
+                fetch: this.services.fetch,
+                crypto: nobleCrypto(this.services.random),
+                gzip: gzipBytes,
+                store: this.shared,
+                login,
+                lineup,
+                guide: { ...this.state.guide, ...this.state.grid },
+                force,
+                log: (tag, message) => log.info(tag, message),
+            });
+            if (result === "failed") this.set({ share: { busy: false, result: { ok: false, text: t.shareFailed } } });
+            else if (result === "shared") this.set({ share: { busy: false, result: { ok: true, text: t.sharedOk } } });
+            else this.set({ share: { busy: false } });
+            return result;
+        } catch (error) {
+            log.warn("AppModel", "share channels", error);
+            this.set({ share: { busy: false, result: { ok: false, text: t.shareFailed } } });
+            return "failed";
+        }
+    }
+
+    /** Uploads SharedCatalog (movies + show cards) for the playlist in use. */
+    async shareCatalogNow(force = false): Promise<"shared" | "skipped" | "too_big" | "failed"> {
+        const login = this.state.login;
+        if (!login || !this.state.account) return "skipped";
+        try {
+            return await shareCatalogFromLibrary({
+                account: this.account,
+                fetch: this.services.fetch,
+                crypto: nobleCrypto(this.services.random),
+                gzip: gzipBytes,
+                store: this.shared,
+                login,
+                library: this.state.library,
+                force,
+                log: (tag, message) => log.info(tag, message),
+            });
+        } catch (error) {
+            log.warn("AppModel", "share catalog", error);
+            return "failed";
+        }
+    }
+
+    /** Try again after a share failure. */
+    async retryShare(): Promise<void> {
+        this.set({ share: { busy: true, result: null }, refresh: { ...this.state.refresh, busy: true, result: null } });
+        const channels = await this.shareChannelsNow(true);
+        const catalog = await this.shareCatalogNow(true);
+        const ok = channels !== "failed" && catalog !== "failed";
+        this.set({
+            share: { busy: false, result: { ok, text: ok ? t.sharedOk : t.shareFailed } },
+            refresh: { busy: false, result: { ok, text: ok ? t.refreshed : t.shareFailed } },
+        });
     }
 
     /** Settings › Back up now: a spinner, then how it ended. */
     async backupNow(): Promise<void> {
         if (!this.state.account || this.state.backup.busy) return;
-        this.set({ backup: { busy: true, result: null } });
+        this.set({ backup: { busy: true, result: null }, share: { busy: true, result: null } });
         const ok = await this.runBackupSync();
         this.set({
             backup: {
                 busy: false,
                 result: { ok, text: ok ? t.backedUp : t.backupFailed },
             },
+            share: { busy: false, result: ok ? { ok: true, text: t.sharedOk } : { ok: false, text: t.shareFailed } },
         });
     }
 
@@ -2934,7 +3039,7 @@ export class AppModel {
         await this.account.signOut();
         await this.forgetProfiles();
         await forgetBackupSync(this.shared).catch((e) => log.warn("AppModel", "forget backup", e));
-        this.set({ account: null, accountCheck: { busy: false, result: null }, backup: { busy: false } });
+        this.set({ account: null, accountCheck: { busy: false, result: null }, backup: { busy: false }, share: { busy: false } });
     }
 
     // ---- Profiles (docs/decisions/profiles.md) ----
@@ -3734,6 +3839,7 @@ export class AppModel {
             refresh: { busy: false },
             accountCheck: { busy: false },
             backup: { busy: false },
+            share: { busy: false },
             library: null,
             libraryLoad: { busy: false },
             movieCategory: null,

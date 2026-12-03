@@ -25,8 +25,10 @@ import {
     refresh,
     refreshNow,
     removePlaylist,
+    retryShare,
     saveSettings,
     settings,
+    share,
     signOutEverything,
     switchPlaylist,
     tunedAccount,
@@ -64,6 +66,7 @@ export function Settings(props: { height: number }) {
     const [askingPin, setAskingPin] = useState(false);
     const accountProfiles = useStore(profiles);
     const backupState = useStore(backup);
+    const shareState = useStore(share);
     useStore(profileId);
     const who = currentProfile();
     const usingList = lists.find((p) => p.id === using);
@@ -142,9 +145,26 @@ export function Settings(props: { height: number }) {
                 </div>
                 {r.running && r.step ? <StepLine step={r.step} /> : null}
                 {!r.running && r.error ? (
-                    <p class="error">
-                        {t.refreshFailed} {t.loadFailed[r.error] ?? ""}
-                    </p>
+                    <p class="error">{r.error === "share" ? t.shareFailed : `${t.refreshFailed} ${t.loadFailed[r.error] ?? ""}`}</p>
+                ) : null}
+                {!r.running && r.error === "share" ? (
+                    <div class="buttons" data-row>
+                        <Button
+                            start
+                            kind="primary"
+                            label={shareState.busy ? t.sharing : t.tryAgain}
+                            busy={shareState.busy}
+                            onClick={() => void retryShare()}
+                        />
+                    </div>
+                ) : null}
+                {shareState.result && !shareState.busy && r.error !== "share" ? (
+                    <p class={shareState.result.ok ? "ok" : "error"}>{shareState.result.text}</p>
+                ) : null}
+                {shareState.result && !shareState.result.ok && !shareState.busy && r.error !== "share" ? (
+                    <div class="buttons" data-row>
+                        <Button label={t.tryAgain} onClick={() => void retryShare()} />
+                    </div>
                 ) : null}
                 {!r.running && !r.error && usingList?.refreshedAt ? <p class="muted">{t.upToDate(ago(usingList.refreshedAt))}</p> : null}
                 {lists.map((p) => (

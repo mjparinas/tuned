@@ -45,11 +45,18 @@ import {
     type AccountLists,
     type HistoryEntry,
 } from "@tuned/shared/lists";
-import { gunzipSync } from "fflate";
+import { gzipSync, gunzipSync } from "fflate";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
-import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
+import {
+    applyTvToSettings,
+    fillItemsFromAccount,
+    forgetBackupSync,
+    shareCatalogFromItems,
+    shareLiveFromItems,
+    syncAccountBackup,
+} from "./backup.ts";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import {
     clearEverything,
@@ -142,8 +149,13 @@ export const guideFocus = store<{ channelId: string; start: number } | null>(nul
 export const ready = store(false);
 /** Settings › Back up now: busy while it runs, then how it ended. */
 export const backup = store<{ busy: boolean; result: { ok: boolean; text: string } | null }>({ busy: false, result: null });
+/** Sharing the channel list / VOD catalog with the Tuned account: progress, then how it ended (Try again on failure). */
+export const share = store<{ busy: boolean; result: { ok: boolean; text: string } | null }>({ busy: false, result: null });
 /** Settings keys changed since the last backup run took its snapshot. */
 const settingsChanged = new Set<string>();
+
+const gzipBytes = async (bytes: Uint8Array) => gzipSync(bytes);
+const accountBase = () => (onTv() ? undefined : location.origin);
 
 export const tunedAccount = new TunedAccount({
     fetch: tvFetch,
@@ -252,6 +264,12 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("guideGrid" in next) settingsChanged.add("live_grid");
     if ("channelNumbers" in next) settingsChanged.add("channel_numbers");
     if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
+    if ("startOnLastChannel" in next) settingsChanged.add("start_on_last_channel");
+    if ("autoReconnect" in next) settingsChanged.add("auto_reconnect");
+    if ("backupCopies" in next) settingsChanged.add("backup_copies");
+    if ("autoPlayNext" in next) settingsChanged.add("auto_play_next");
+    if ("skipIntroMs" in next) settingsChanged.add("skip_intro_ms");
+    if ("autoSubtitles" in next) settingsChanged.add("auto_subtitles");
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
@@ -395,8 +413,18 @@ export async function refreshNow(): Promise<void> {
         libraryVersion.set((v) => v + 1);
         log("Refresh", `${result.live} channels, ${result.movies} movies, ${result.shows} shows`);
         if (!portalGuide) await refreshGuide(updated);
+        if (account.get().signedIn) {
+            refresh.set((r) => ({ ...r, step: { id: "share", number: 1, count: 1, progress: null } }));
+            const shared = await shareChannelsNow(false);
+            if (shared === "failed") {
+                const { t } = await import("./strings.ts");
+                refresh.set({ running: false, step: null, startedAt: 0, error: "share", finishedAt: 0 });
+                share.set({ busy: false, result: { ok: false, text: t.shareFailed } });
+                return;
+            }
+            void safely("Backup", runBackupSync, undefined);
+        }
         refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
-        if (account.get().signedIn) void safely("Backup", runBackupSync, undefined);
     } catch (error) {
         await safely("Refresh", () => dropGeneration(p.id, gen), undefined);
         const reason = error instanceof LoadError ? error.reason : "unreachable";
@@ -464,21 +492,100 @@ export async function runBackupSync(): Promise<boolean> {
     settingsChanged.clear();
     if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
         settings.set(next);
-        await kv.set(KEYS.settings, JSON.stringify(next));
+        await kv.set(KEYS.settings, JSON.stringify(storedSettings(next)));
         libraryVersion.set((v) => v + 1);
     }
     if (result.copyText) await takeBackup(result.copyText);
+    // With the backup run, also keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
+    await shareChannelsNow(true);
+    await shareCatalogNow(true);
     if (result.refreshAt > 0) void refreshNow();
     return true;
+}
+
+/** Uploads SharedChannels for the playlist in use. Returns the shared helper's result. */
+export async function shareChannelsNow(force = false): Promise<"shared" | "skipped" | "too_big" | "failed"> {
+    const p = current();
+    if (!p || !account.get().signedIn) return "skipped";
+    share.set({ busy: true, result: null });
+    const result = await safely(
+        "SharedChannels",
+        async () => {
+            const channels = await kindItems("live");
+            const programmes = await readGuide(p.id);
+            return shareLiveFromItems({
+                account: tunedAccount,
+                fetch: tvFetch,
+                crypto: crypto as never,
+                gzip: gzipBytes,
+                store: kv,
+                login: p.login,
+                channels,
+                programmes,
+                base: accountBase(),
+                force,
+                log,
+            });
+        },
+        "failed" as const,
+    );
+    const { t } = await import("./strings.ts");
+    if (result === "failed") share.set({ busy: false, result: { ok: false, text: t.shareFailed } });
+    else if (result === "shared") share.set({ busy: false, result: { ok: true, text: t.sharedOk } });
+    else share.set({ busy: false, result: null });
+    return result;
+}
+
+/** Uploads SharedCatalog (movies + show cards) for the playlist in use. */
+export async function shareCatalogNow(force = false): Promise<"shared" | "skipped" | "too_big" | "failed"> {
+    const p = current();
+    if (!p || !account.get().signedIn) return "skipped";
+    return safely(
+        "SharedCatalog",
+        async () => {
+            const movies = await kindItems("movie");
+            const series = shows(await kindItems("series"));
+            return shareCatalogFromItems({
+                account: tunedAccount,
+                fetch: tvFetch,
+                crypto: crypto as never,
+                gzip: gzipBytes,
+                store: kv,
+                login: p.login,
+                movies,
+                shows: series,
+                base: accountBase(),
+                force,
+                log,
+            });
+        },
+        "failed" as const,
+    );
+}
+
+/** Try again after a share failure (refresh or Settings). */
+export async function retryShare(): Promise<void> {
+    const { t } = await import("./strings.ts");
+    share.set({ busy: true, result: null });
+    const channels = await shareChannelsNow(true);
+    const catalog = await shareCatalogNow(true);
+    const ok = channels !== "failed" && catalog !== "failed";
+    share.set({ busy: false, result: { ok, text: ok ? t.sharedOk : t.shareFailed } });
+    if (ok && refresh.get().error === "share") {
+        refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
+    }
 }
 
 /** Settings › Back up now: spinner, then how it ended. */
 export async function backupNow(): Promise<void> {
     if (!account.get().signedIn || backup.get().busy) return;
     backup.set({ busy: true, result: null });
+    share.set({ busy: true, result: null });
     const { t } = await import("./strings.ts");
     const ok = await safely("Backup", runBackupSync, false);
     backup.set({ busy: false, result: { ok: !!ok, text: ok ? t.backedUp : t.backupFailed } });
+    if (!ok) share.set({ busy: false, result: { ok: false, text: t.shareFailed } });
+    else if (share.get().busy) share.set({ busy: false, result: { ok: true, text: t.sharedOk } });
 }
 
 async function refreshGuide(p: SavedPlaylist): Promise<void> {

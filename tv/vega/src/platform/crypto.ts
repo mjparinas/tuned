@@ -6,8 +6,8 @@ import { p256 } from "@noble/curves/nist";
 import { hmac } from "@noble/hashes/hmac";
 import { pbkdf2Async } from "@noble/hashes/pbkdf2";
 import { sha256 } from "@noble/hashes/sha2";
-import { ungzip } from "pako";
-import type { CryptoKeyLike, CryptoLike, Gunzip, SubtleLike } from "@tuned/shared/platform";
+import { gzip, ungzip } from "pako";
+import type { CryptoKeyLike, CryptoLike, Gunzip, Gzip, SubtleLike } from "@tuned/shared/platform";
 import type { Pbkdf2 } from "@tuned/shared/profiles";
 
 type Key = { readonly use: "public" | "private" | "hmac" | "aes"; readonly bytes: Uint8Array };
@@ -64,6 +64,8 @@ export function nobleCrypto(random: (n: number) => Uint8Array): CryptoLike {
 }
 
 export const gunzip: Gunzip = async (bytes) => ungzip(bytes);
+
+export const gzipBytes: Gzip = async (bytes) => gzip(bytes);
 
 /**
  * A profile's PIN check (`@tuned/shared/profiles`): PBKDF2-SHA256 as Android hashes PINs, 120,000 rounds, given back

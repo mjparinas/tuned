@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
     DEFAULT_TV_SETTINGS,
+    DEVICE_ONLY_SETTING_KEYS,
     encodeTvSettings,
     joinTvSettings,
     mergeSettingsIntoCopy,
     refreshRequestedAt,
+    TV_SETTING_KEYS,
     tvSettingsFromBackup,
 } from "./settings-sync.ts";
 
@@ -18,9 +20,28 @@ test("reads TV settings from Android's wire form", () => {
             live_grid: { b: true },
             channel_numbers: { b: false },
             tune_timeout_ms: { i: 12_000 },
+            start_on_last_channel: { b: true },
+            auto_reconnect: { b: false },
+            backup_copies: { b: false },
+            auto_play_next: { b: false },
+            skip_intro_ms: { l: 0 },
+            auto_subtitles: { b: false },
             theme: { s: "DARK" },
         }),
-        { hide247: true, sortMovies: "rating", sortShows: "title", liveGrid: true, channelNumbers: false, tuneWaitS: 12 },
+        {
+            hide247: true,
+            sortMovies: "rating",
+            sortShows: "title",
+            liveGrid: true,
+            channelNumbers: false,
+            tuneWaitS: 12,
+            startOnLastChannel: true,
+            autoReconnect: false,
+            backupCopies: false,
+            autoPlayNext: false,
+            skipIntroMs: 0,
+            autoSubtitles: false,
+        },
     );
 });
 
@@ -37,17 +58,25 @@ test("encodes TV settings back with stable Android key names", () => {
         live_grid: { b: false },
         channel_numbers: { b: true },
         tune_timeout_ms: { i: 5000 },
+        start_on_last_channel: { b: false },
+        auto_reconnect: { b: true },
+        backup_copies: { b: true },
+        auto_play_next: { b: true },
+        skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
+        auto_subtitles: { b: true },
     });
+    for (const key of TV_SETTING_KEYS) assert.ok(key in encodeTvSettings(DEFAULT_TV_SETTINGS));
 });
 
 test("joining keeps keys changed during a sync run", () => {
-    const local = { ...DEFAULT_TV_SETTINGS, sortMovies: "title" as const, hide247: false };
-    const fromBackup = { sortMovies: "rating" as const, hide247: true, liveGrid: true };
+    const local = { ...DEFAULT_TV_SETTINGS, sortMovies: "title" as const, hide247: false, startOnLastChannel: true };
+    const fromBackup = { sortMovies: "rating" as const, hide247: true, liveGrid: true, startOnLastChannel: false };
     assert.deepEqual(joinTvSettings(local, fromBackup, new Set(["movie_sort"])), {
         ...DEFAULT_TV_SETTINGS,
         sortMovies: "title",
         hide247: true,
         liveGrid: true,
+        startOnLastChannel: false,
     });
 });
 
@@ -55,6 +84,8 @@ test("merging into a copy keeps phone-only settings", () => {
     const merged = mergeSettingsIntoCopy({ theme: { s: "DARK" }, hide_247: { b: false } }, { ...DEFAULT_TV_SETTINGS, hide247: true });
     assert.equal((merged.theme as { s: string }).s, "DARK");
     assert.equal((merged.hide_247 as { b: boolean }).b, true);
+    assert.ok(DEVICE_ONLY_SETTING_KEYS.includes("theme"));
+    assert.ok(DEVICE_ONLY_SETTING_KEYS.includes("picture_in_picture"));
 });
 
 test("refresh_requested_at is read for Refresh on my devices", () => {

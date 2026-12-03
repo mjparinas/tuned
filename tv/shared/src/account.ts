@@ -262,6 +262,30 @@ export class TunedAccount {
     }
 
     /**
+     * Saves a playlist's movies and show cards (gzipped CatalogShare JSON) in the account. Returns whether it stuck.
+     */
+    async shareCatalog(gzipped: Uint8Array): Promise<boolean> {
+        const token = await this.token();
+        if (!token) return false;
+        try {
+            const response = await this.deps.fetch(`${this.base}/api/account/catalog`, {
+                method: "PUT",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/gzip",
+                    "Content-Length": String(gzipped.byteLength),
+                },
+                body: gzipped,
+            });
+            if (!response.ok) this.log(`Sharing catalog answered ${response.status}`);
+            return response.ok;
+        } catch (error) {
+            this.log(`Couldn't share catalog: ${String((error as Error)?.message ?? error)}`);
+            return false;
+        }
+    }
+
+    /**
      * The account's backup, Android's sync copy as JSON text (`GET /api/backup`), for its profiles; null when signed
      * out, when there's none yet, or when the server can't be reached (the TV keeps what it read last).
      */
