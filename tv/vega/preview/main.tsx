@@ -688,7 +688,22 @@ function Scene({ name }: { name: string }) {
                     model={m}
                     state={m.state}
                     player={player}
-                    shown={{ controls: true, playback: "playing", position: { at: 1262, length: 2880 } }}
+                    shown={{
+                        controls: true,
+                        playback: "playing",
+                        position: { at: 1262, length: 2880 },
+                        // Sample tracks so the Audio / CC top-row pickers show enabled; live URL mode often greys them.
+                        tracks: {
+                            audio: [
+                                { index: 0, language: "en", label: "English", selected: true },
+                                { index: 1, language: "fr", label: "Français", selected: false },
+                            ],
+                            text: [
+                                { index: 0, language: "en", label: "English", selected: false },
+                                { index: 1, language: "es", label: "Español", selected: true },
+                            ],
+                        },
+                    }}
                 />
             );
         }
