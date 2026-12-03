@@ -100,6 +100,18 @@ export const zh: Strings = {
     trailerBack: "返回可关闭预告片",
     trailerFailed: "无法播放预告片。请检查设备的网络连接后重试。",
     cast: "演员",
+    personMovie: "电影",
+    personShow: "剧集",
+    personUpcoming: "即将上映",
+    personAs: (role: string) => `饰 ${role}`,
+    personInYourPlaylist: "在你的播放列表中",
+    personInPlaylist: (n: number) => `${n} 部在你的播放列表中`,
+    personUnavailable: "无法加载此页面。请检查网络连接后重试。",
+    personNoCredits: "TMDB 尚未列出此人的电影或剧集。",
+    personNoneInPlaylist: "这些都不在你的播放列表中。",
+    personOpen: (name: string) => `打开 ${name} 的电影和剧集`,
+    personEpisodes: (n: number) => `${n} 集`,
+    detailsSource: "详情来自 The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

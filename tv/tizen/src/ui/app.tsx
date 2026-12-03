@@ -14,6 +14,7 @@ import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
 import { LogScreen } from "./log.tsx";
 import { routes, type Route } from "./nav.ts";
+import { PersonPageScreen } from "./person.tsx";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
 import { WhoIsWatching } from "./profiles.tsx";
@@ -27,6 +28,8 @@ function screenFor(route: Route) {
             return <FilmPage item={route.item} />;
         case "show":
             return <ShowPage item={route.item} />;
+        case "person":
+            return <PersonPageScreen personId={route.personId} name={route.personName} />;
         case "signin":
             return <SignIn purpose={route.purpose} />;
         case "manual":

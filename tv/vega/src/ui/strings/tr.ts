@@ -99,6 +99,18 @@ export const tr: Strings = {
     trailerBack: "Geri fragmanı kapatır",
     trailerFailed: "Fragman oynatılamadı. Stick'in internetini kontrol edip yeniden deneyin.",
     cast: "Oyuncular",
+    personMovie: "Film",
+    personShow: "Dizi",
+    personUpcoming: "Yakında",
+    personAs: (role: string) => `${role} rolünde`,
+    personInYourPlaylist: "Listende",
+    personInPlaylist: (n: number) => `Listende ${n} tane`,
+    personUnavailable: "Bu sayfa yüklenemedi. Bağlantını kontrol edip tekrar dene.",
+    personNoCredits: "TMDB bu kişi için henüz film veya dizi listelemiyor.",
+    personNoneInPlaylist: "Bunların hiçbiri listende yok.",
+    personOpen: (name: string) => `${name} filmlerini ve dizilerini aç`,
+    personEpisodes: (n: number) => `${n} bölüm`,
+    detailsSource: "The Movie Database (TMDB) ayrıntıları",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

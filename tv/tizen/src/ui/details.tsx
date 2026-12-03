@@ -3,8 +3,8 @@
 // backdrop and cast fill in once TMDB answers; the playlist's own details stay up meanwhile (player.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
-import type { Details, EpisodeInfo } from "@tuned/shared/tmdb";
-import { runtimeText } from "@tuned/shared/tmdb";
+import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
+import { episodeArt, runtimeText } from "@tuned/shared/tmdb";
 import { episodesOf, favourites } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
@@ -13,6 +13,7 @@ import { clock, t } from "../strings.ts";
 import { keepRating, tmdb } from "../tmdb-client.ts";
 import { AddToList } from "./add-to-list.tsx";
 import { VirtualList } from "./lists.tsx";
+import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Poster } from "./posters.tsx";
 
@@ -78,15 +79,23 @@ function DetailsStatus(props: { busy: boolean; failed: boolean }) {
 function Cast(props: { details: Details | null }) {
     const cast = (props.details?.cast ?? []).slice(0, 8);
     if (!cast.length) return null;
+    const openPerson = (person: Person) => open({ name: "person", personId: person.id, personName: person.name });
     return (
         <div class="cast" aria-label={`${t.cast}: ${cast.map((person) => person.name).join(", ")}`}>
             <div class="cast-label">{t.cast}</div>
             <div class="cast-row" data-row>
                 {cast.map((person) => (
-                    <div class="cast-person" key={person.id}>
+                    <button
+                        type="button"
+                        class="cast-person"
+                        key={person.id}
+                        data-focus
+                        aria-label={t.personOpen(person.name)}
+                        onClick={() => openPerson(person)}
+                    >
                         {person.photo ? <img src={person.photo} alt="" /> : <div class="cast-photo">{person.name.slice(0, 1)}</div>}
                         <span>{person.name}</span>
-                    </div>
+                    </button>
                 ))}
             </div>
         </div>
@@ -157,26 +166,26 @@ export function ShowPage(props: { item: Item }) {
             live = false;
         };
     }, [props.item.id]);
+    // Only the season on screen is asked of TMDB (Android's tmdb_seasons behaviour); others wait until picked.
+    // `tmdb.season` itself is cached on the device, so re-entering a season is cheap.
     useEffect(() => {
-        if (!details || !episodes?.length) return;
+        if (!details || !episodes?.length || !episodes.some((e) => e.season === season)) return;
         let live = true;
-        const seasons = [...new Set(episodes.map((episode) => episode.season))];
-        for (const number of seasons) {
-            void tmdb
-                .season(details.tmdbId, number)
-                .then((list) => {
-                    if (live) setTmdbEpisodes((prev) => ({ ...prev, [number]: list }));
-                })
-                .catch(() => undefined);
-        }
+        void tmdb
+            .season(details.tmdbId, season)
+            .then((list) => {
+                if (live) setTmdbEpisodes((prev) => (prev[season] ? prev : { ...prev, [season]: list }));
+            })
+            .catch(() => undefined);
         return () => {
             live = false;
         };
-    }, [details, episodes]);
+    }, [details, episodes, season]);
     const seasons = useMemo(() => [...new Set((episodes ?? []).map((e) => e.season))].sort((a, b) => a - b), [episodes]);
     const inSeason = useMemo(() => (episodes ?? []).filter((e) => e.season === season), [episodes, season]);
     const name = props.item.showName ?? props.item.name;
-    const tmdbName = (episode: Item) => tmdbEpisodes[episode.season]?.find((info) => info.episode === episode.episode)?.name ?? null;
+    const seasonInfo = tmdbEpisodes[season];
+    const tmdbName = (episode: Item) => seasonInfo?.find((info) => info.episode === episode.episode)?.name ?? null;
     return (
         <Screen class="detail show">
             <Backdrop url={details?.backdrop ?? null} />
@@ -215,17 +224,23 @@ export function ShowPage(props: { item: Item }) {
                         ) : null}
                         <VirtualList
                             items={inSeason}
-                            rowHeight={84}
+                            rowHeight={120}
                             height={seasons.length > 1 ? 560 : 640}
                             resetKey={String(season)}
                             start
                             onPick={(item) => void savedPosition(item).then((at) => play(item, inSeason, at))}
-                            row={(e) => (
-                                <div class="episode">
-                                    <span class="number">{t.episode(e.season, e.episode)}</span>
-                                    <span class="name">{episodeTitle(e, name, tmdbName(e))}</span>
-                                </div>
-                            )}
+                            row={(e) => {
+                                const still = episodeArt(seasonInfo, e.episode, e.logo);
+                                return (
+                                    <div class="episode">
+                                        <div class={`episode-still${still ? "" : " empty"}`}>
+                                            {still ? <img src={still} alt="" /> : <span aria-hidden="true">▶</span>}
+                                        </div>
+                                        <span class="number">{t.episode(e.season, e.episode)}</span>
+                                        <span class="name">{episodeTitle(e, name, tmdbName(e))}</span>
+                                    </div>
+                                );
+                            }}
                         />
                     </>
                 )}
