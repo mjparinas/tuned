@@ -2,6 +2,7 @@
 // (`@tuned/shared/filters`, `@tuned/shared/sort`, `@tuned/shared/search`). Pure, so the tests don't need the TV's database.
 import type { Item } from "@tuned/shared";
 import { visible, type Hiding } from "@tuned/shared/filters";
+import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "@tuned/shared/intro";
 import { forKids } from "@tuned/shared/profiles";
 import type { Watched } from "@tuned/shared/progress";
 import { search as searchItems } from "@tuned/shared/search";
@@ -19,6 +20,10 @@ export interface BrowsePrefs {
     sortMovies: SortOrder;
     sortShows: SortOrder;
     tuneWaitS: number;
+    /** Settings › Skip intro button length in ms (0 = Off); Android default 85 s. */
+    skipIntroMs: number;
+    /** Settings › Play next episode automatically. */
+    autoPlayNext: boolean;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -27,6 +32,8 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     sortMovies: "provider",
     sortShows: "provider",
     tuneWaitS: 8,
+    skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    autoPlayNext: true,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -38,6 +45,8 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         sortMovies: isSortOrder(saved?.sortMovies) ? saved.sortMovies : DEFAULT_BROWSE.sortMovies,
         sortShows: isSortOrder(saved?.sortShows) ? saved.sortShows : DEFAULT_BROWSE.sortShows,
         tuneWaitS: typeof wait === "number" && (TUNE_WAITS as readonly number[]).includes(wait) ? wait : DEFAULT_BROWSE.tuneWaitS,
+        skipIntroMs: isSkipIntroMs(saved?.skipIntroMs) ? saved.skipIntroMs : DEFAULT_BROWSE.skipIntroMs,
+        autoPlayNext: saved?.autoPlayNext !== false,
     };
 }
 

@@ -11,6 +11,9 @@ export interface StreamPlayer {
     close(): Promise<void>;
     /** Where a movie or episode is, in seconds, so it can pick up there next time. */
     position?(): { at: number; length: number };
+    seekTo?(seconds: number): void;
+    seekBy?(seconds: number): void;
+    setPlaybackRate?(rate: number): boolean;
 }
 
 export class OneStream {
