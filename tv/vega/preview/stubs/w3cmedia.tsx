@@ -9,21 +9,29 @@ export class VideoPlayer {
     currentTime = 0;
     duration = 0;
     playbackRate = 1;
-    paused = false;
+    paused = true;
+    audioTracks = { length: 0 } as { length: number };
+    textTracks = { length: 0 } as { length: number };
     async initialize() {}
     async deinitialize() {}
     setSurfaceHandle() {}
     clearSurfaceHandle() {}
+    setCaptionViewHandle() {}
+    clearCaptionViewHandle() {}
     addEventListener() {}
     pause() {
         this.paused = true;
     }
     play() {
         this.paused = false;
+        return Promise.resolve();
     }
 }
 
-export function KeplerVideoSurfaceView(props: { style?: object }) {
+export function KeplerVideoSurfaceView(props: { style?: object; onSurfaceViewCreated?: (handle: string) => void }) {
+    React.useEffect(() => {
+        props.onSurfaceViewCreated?.("preview-surface");
+    }, [props.onSurfaceViewCreated]);
     return (
         <View
             style={[
@@ -35,6 +43,13 @@ export function KeplerVideoSurfaceView(props: { style?: object }) {
             ]}
         />
     );
+}
+
+export function KeplerCaptionsView(props: { style?: object; show?: boolean; onCaptionViewCreated?: (handle: string) => void }) {
+    React.useEffect(() => {
+        props.onCaptionViewCreated?.("preview-captions");
+    }, [props.onCaptionViewCreated]);
+    return <View pointerEvents="none" style={props.style} />;
 }
 
 export const TextDecoder = globalThis.TextDecoder;

@@ -103,6 +103,7 @@ export function Button({
     filled,
     start,
     busy,
+    disabled,
     showFocused,
 }: {
     label: string;
@@ -110,17 +111,20 @@ export function Button({
     filled?: boolean;
     start?: boolean;
     busy?: boolean;
+    /** Greyed out and not pressable (Android's usable(false) on Audio / CC with no choice). */
+    disabled?: boolean;
     showFocused?: boolean;
 }) {
     const dp = useDp();
+    const off = !!disabled || !!busy;
     return (
         <Focusable
             start={start}
             showFocused={showFocused}
-            onPress={busy ? undefined : onPress}
+            onPress={off ? undefined : onPress}
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{ busy: !!busy }}
+            accessibilityState={{ busy: !!busy, disabled: !!disabled }}
             style={{
                 minHeight: dp(44),
                 paddingHorizontal: dp(22),
@@ -130,13 +134,22 @@ export function Button({
                 flexDirection: "row",
                 gap: dp(10),
                 backgroundColor: filled ? colours.primary : colours.card2,
+                opacity: disabled ? 0.45 : 1,
             }}
             focusedStyle={{ backgroundColor: filled ? "#ffffff" : colours.line }}
         >
             {() => (
                 <>
                     {busy ? <ActivityIndicator size="small" color={filled ? colours.onPrimary : colours.primary} /> : null}
-                    <Text style={{ color: filled ? colours.onPrimary : colours.text, fontSize: dp(15), fontWeight: "600" }}>{label}</Text>
+                    <Text
+                        style={{
+                            color: disabled ? colours.muted : filled ? colours.onPrimary : colours.text,
+                            fontSize: dp(15),
+                            fontWeight: "600",
+                        }}
+                    >
+                        {label}
+                    </Text>
                 </>
             )}
         </Focusable>
