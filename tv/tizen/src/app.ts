@@ -16,6 +16,7 @@ import {
     materializeShow,
     m3uShowKey,
     playlistName,
+    playlistOpenPlan,
     redactor,
     resolveStartChannel,
     samePlaylist,
@@ -263,13 +264,23 @@ export async function addPlaylist(login: PlaylistLogin): Promise<SavedPlaylist> 
 }
 
 export async function switchPlaylist(id: string): Promise<void> {
+    if (!id || id === currentId.get()) return;
+    const target = playlists.get().find((p) => p.id === id);
+    if (!target) return;
     currentId.set(id);
     await savePlaylists();
+    // Drop only this screen's in-memory lists; IndexedDB already holds each playlist under its own id.
     cache.clear();
-    guide.clear();
     await loadFavourites();
+    const plan = playlistOpenPlan(target.gen > 0);
+    if (plan.mode === "instant") {
+        // Warm from IndexedDB before screens re-query, so the first paint has this playlist's channels.
+        await Promise.all([kindItems("live"), kindItems("movie"), kindItems("series"), guideFor(id)]);
+    }
     libraryVersion.set((v) => v + 1);
     guideVersion.set((v) => v + 1);
+    // Background refresh after an instant open; FirstLoad starts the first download when gen is still 0.
+    if (plan.refresh === "background") void refreshNow();
 }
 
 export async function removePlaylist(id: string): Promise<void> {

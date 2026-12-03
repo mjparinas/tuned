@@ -3,7 +3,20 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
 import { sportyChannel } from "@tuned/shared/events";
-import { ALL, currentId, favourites, groupsOf, guideFocus, guideVersion, inGroup, nowNext, saveSettings, settings } from "../app.ts";
+import {
+    ALL,
+    currentId,
+    favourites,
+    groupsOf,
+    guideFocus,
+    guideVersion,
+    inGroup,
+    nowNext,
+    refresh,
+    refreshNow,
+    saveSettings,
+    settings,
+} from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play } from "../player/controller.ts";
 import { recentWatches } from "../recent.ts";
@@ -15,7 +28,7 @@ import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
 import { px, VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
-import { Spinner } from "./parts.tsx";
+import { Button, Spinner } from "./parts.tsx";
 
 export function Logo(props: { item: Item; size: number }) {
     const [failed, setFailed] = useState(false);
@@ -47,6 +60,7 @@ export function LiveTv(props: { height: number }) {
     const listId = useStore(currentId);
     const { channelNumbers: numbers, guideGrid } = useStore(settings);
     const favs = useStore(favourites);
+    const r = useStore(refresh);
     const recent = useStore(recentWatches);
     const recentIds = useMemo(() => {
         const visible = new Set(items.map((i) => i.id));
@@ -66,6 +80,21 @@ export function LiveTv(props: { height: number }) {
     );
     const [focused, setFocused] = useState<Item | null>(null);
     const [adding, setAdding] = useState<Item | null>(null);
+    const refreshLine =
+        r.running || r.error ? (
+            <div class="live-refresh" role="status">
+                {r.running ? (
+                    <>
+                        <Spinner small /> {t.refreshing}
+                    </>
+                ) : (
+                    <>
+                        <span class="error">{t.loadFailed[r.error ?? ""] ?? t.loadFailed.unreachable}</span>
+                        <Button label={t.tryAgain} onClick={() => void refreshNow()} />
+                    </>
+                )}
+            </div>
+        ) : null;
 
     // Yellow on a channel: add to or take from Favourites, as the Android TV app's long press does; blue: Add to list.
     useKeys((press) => {
@@ -86,16 +115,18 @@ export function LiveTv(props: { height: number }) {
 
     if (loading) return <Spinner />;
     if (!items.length) return <p class="empty">{t.nothingHere}</p>;
-    const listHeight = props.height - 96;
+    const listHeight = props.height - 96 - (refreshLine ? 40 : 0);
     if (guideGrid)
         return (
             <div class="live">
+                {refreshLine}
                 <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
                 <GuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />
             </div>
         );
     return (
         <div class="live">
+            {refreshLine}
             <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
             <div class="live-body">
                 <VirtualList
