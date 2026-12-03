@@ -263,6 +263,14 @@ export async function removePlaylist(id: string): Promise<void> {
 
 /** Sign out: every playlist, the lists, the guide, the account and the key, as installed (onboarding.md). */
 export async function signOutEverything(): Promise<void> {
+    await safely(
+        "SignOut",
+        async () => {
+            const { clearRecordingSchedule } = await import("./recording.ts");
+            await clearRecordingSchedule();
+        },
+        undefined,
+    );
     await safely("SignOut", () => tunedAccount.signOut(), SIGNED_OUT);
     await safely("SignOut", clearEverything, undefined);
     await safely("SignOut", forgetServices, undefined);
