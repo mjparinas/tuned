@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega beside Android)
 
-**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, whole-guide programme search, Trakt/Simkl history import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (Recent channels, Favourites order, episode player controls, whole-guide programme search, Trakt/Simkl history import, local M3U file import, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Whole-guide programme-title search (2026-12-02)
 
@@ -54,6 +54,16 @@ Android TV imports watched history from Trakt and Simkl into Room's history (fin
 
 **Watched store:** import writes finished progress entries (and pushes history into the Tuned account backup when signed in) so badges and Continue watching stay coherent with Android's model. Poster/episode badge UI may land in a parallel change; the store is shared.
 
+## Local M3U playlist file (2026-12-02)
+
+Android and Fire OS: Welcome / Add playlist › **Playlist file** picks an `.m3u` / `.m3u8`, copies it into `files/playlists/`, refuses text that doesn't look like M3U (`#EXTM3U` or `#EXTINF`), refreshes from that copy, and never syncs file playlists to other devices ([onboarding](onboarding.md)).
+
+**Samsung Tizen** (Chromium 69 web app): the same option on the manual sign-in form. The OS file picker is HTML `<input type="file">` (Samsung documents this for TV apps; USB and other storages the TV exposes appear there). Tuned reads the pick, validates it, and stores the text under a stable kv id so a later refresh never needs the USB path. Shared rules live in `@tuned/shared` (`fileLogin`, `looksLikeM3u`, `loadPlaylist` with `readLocal`).
+
+**Vega OS** (React Native for Vega): Amazon's app sandbox only exposes `/pkg`, `/data`, `/tmp` and `/proc/self` — there is **no system document picker and no USB browse API** for third-party apps (`@amazon-devices/kepler-file-system`). The closest workable import is pasting the `.m3u` contents on the **Playlist file** tab; Tuned validates and stores a copy under `tuned:playlist-file:<id>`, and refresh re-reads that copy. Prefer a playlist **link** when the provider gives one; phone handoff still omits file playlists, as on Android.
+
+MAC portal and media-server (Plex / Jellyfin / Emby) remain out of scope on both TV apps until separately decided.
+
 ## Audio and in-band CC track pickers (2026-12-02)
 
 Android TV exposes Media3's Audio and CC buttons; they switch tracks on the same connection and grey out when there is no choice ([player](player.md)). The Samsung app does the same with AVPlay's track list ([tizen](tizen.md)).
@@ -65,6 +75,7 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
+- [onboarding](onboarding.md) › Playlist file
 - [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [tizen](tizen.md), [vega](vega.md)
