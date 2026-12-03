@@ -55,6 +55,15 @@ The `.wgt` CI builds is unsigned. Samsung's store and a TV in developer mode tak
 - **Never log a login**: everything that reaches an error message goes through Xtream's `redact` from :core, and an M3U link is never shown whole.
 - **No sleep timer and no second video**, as everywhere ([scope](scope.md)).
 
+## Recording (2026-12-02)
+
+Instant and scheduled live recording ported as far as Tizen allows (`@tuned/shared/recording`, `tv/tizen/src/recording.ts`; [player](player.md) › Recording, [tv-parity](tv-parity.md)):
+
+- **Instant Record** on live TV takes the one connection: AVPlay does not expose stream bytes for a tee with the picture, so recording stops the picture and captures the channel URL until Stop. Premium, MPEG-TS only (HLS that can't be saved as one file is refused).
+- **Scheduled recordings** from the guide (OK on a future programme) clash like Android, pad two minutes each side by default, and run while Tuned is open when nothing plays. Watching comes first.
+- **Unattended**: Samsung's Alarm API can relaunch Tuned into the foreground when a window starts (`http://tizen.org/privilege/alarm`). A hidden/suspended web app still cannot keep capturing; `background-support` stays disabled (Samsung's rule since 2015).
+- Recordings are listed under Settings › Recordings and play like a film through the same one connection.
+
 ## Left out on a TV web app
 
-Downloads, recording, pausing live TV, casting, DLNA, "open in another player", picture-in-picture, widgets and the GitHub self-updater: a Tizen web app has no background, little storage and no sockets. The playlist and guide refresh when the app opens and every few hours while it's open, instead of in the background. Samsung's store updates the app.
+Downloads, pausing live TV, casting, DLNA, "open in another player", picture-in-picture, widgets and the GitHub self-updater: a Tizen web app has no long-running background, little storage and no sockets for Tuned's segmenter. The playlist and guide refresh when the app opens and every few hours while it's open, instead of in the background. Samsung's store updates the app.
