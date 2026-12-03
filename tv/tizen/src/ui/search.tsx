@@ -1,19 +1,70 @@
-// Search across channels, movies and shows of the playlist in use (`@tuned/shared/search`: each word must start a word
-// of the name). Typing uses the TV's own keyboard.
+// Search across channels, movies, shows and programme titles in the guide already on the TV (playlist.md › Whole-guide
+// search). Matching uses `@tuned/shared/search` and `@tuned/shared/guide`'s searchGuideProgrammes: every word typed must
+// start a word of the name or title. A programme on now plays its channel; a later one opens the guide grid on it.
 import { useEffect, useMemo, useState } from "preact/hooks";
-import type { Item } from "@tuned/shared";
-import { kindItems, libraryVersion, search, shows, visibleItems } from "../app.ts";
+import type { Item, Programme } from "@tuned/shared";
+import { searchGuideProgrammes, type GuideSearchHit } from "@tuned/shared/guide";
+import { search as searchItems } from "@tuned/shared/search";
+import {
+    favourites,
+    guideByChannel,
+    guideFocus,
+    guideVersion,
+    kindItems,
+    libraryVersion,
+    saveSettings,
+    search,
+    shows,
+    visibleItems,
+} from "../app.ts";
 import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
-import { t } from "../strings.ts";
-import { VirtualList } from "./lists.tsx";
+import { language, t, timeOfDay } from "../strings.ts";
 import { Logo } from "./live.tsx";
-import { open } from "./nav.ts";
+import { px } from "./lists.tsx";
+import { open, setTab } from "./nav.ts";
+
+const CHANNEL_LIMIT = 25;
+const MOVIE_LIMIT = 25;
+const SHOW_LIMIT = 25;
+
+type GuideHit = GuideSearchHit<Item>;
+
+type Row =
+    { kind: "header"; label: string } | { kind: "channel"; item: Item } | { kind: "guide"; hit: GuideHit } | { kind: "title"; item: Item };
+
+function guideWhen(hit: GuideHit, now: number): string {
+    const onNow = hit.start <= now && hit.stop > now;
+    if (onNow) return t.guideWhen(t.guideOnNow, hit.channel.name);
+    const start = new Date(hit.start);
+    const today = new Date(now);
+    const at =
+        start.toDateString() === today.toDateString()
+            ? timeOfDay(hit.start)
+            : start.toLocaleString(language, { weekday: "short", hour: "numeric", minute: "2-digit" });
+    return t.guideWhen(at, hit.channel.name);
+}
+
+function openGuideHit(hit: GuideHit, now: number): void {
+    if (hit.start <= now && hit.stop > now) {
+        void play(hit.channel);
+        return;
+    }
+    void saveSettings({ guideGrid: true });
+    guideFocus.set({ channelId: hit.channel.id, start: hit.start });
+    setTab("live");
+}
 
 export function Search(props: { height: number }) {
     const version = useStore(libraryVersion);
+    const gVersion = useStore(guideVersion);
+    const favs = useStore(favourites);
     const [all, setAll] = useState<Item[]>([]);
+    const [guide, setGuide] = useState<Map<string, Programme[]>>(new Map());
     const [query, setQuery] = useState("");
+    const [typed, setTyped] = useState("");
+    const [now, setNow] = useState(Date.now());
+
     useEffect(() => {
         let live = true;
         void Promise.all([kindItems("live"), kindItems("movie"), kindItems("series")]).then(([l, m, s]) => {
@@ -23,13 +74,66 @@ export function Search(props: { height: number }) {
             live = false;
         };
     }, [version]);
-    const [typed, setTyped] = useState("");
+    useEffect(() => {
+        let live = true;
+        void guideByChannel().then((g) => live && setGuide(g));
+        return () => {
+            live = false;
+        };
+    }, [gVersion]);
     useEffect(() => {
         const id = setTimeout(() => setQuery(typed), 250);
         return () => clearTimeout(id);
     }, [typed]);
-    const found = useMemo(() => search(all, query).slice(0, 500), [all, query]);
-    const kindName = (i: Item) => (i.kind === "live" ? t.live : i.kind === "movie" ? t.movies : t.shows);
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 60_000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const rows = useMemo(() => {
+        if (!query.trim()) return [] as Row[];
+        const live = all.filter((i) => i.kind === "live");
+        const movies = all.filter((i) => i.kind === "movie");
+        const series = all.filter((i) => i.kind === "series");
+        const channels = search(live, query).slice(0, CHANNEL_LIMIT);
+        const guideHits = searchGuideProgrammes(
+            query,
+            live
+                .filter((c) => c.tvgId)
+                .map((c) => ({
+                    channel: c,
+                    guideId: c.tvgId!,
+                    favourite: favs.has(c.id),
+                    order: c.order,
+                })),
+            guide,
+            now,
+        );
+        const filmRows = searchItems(movies, query, (i) => i.name, MOVIE_LIMIT);
+        const showRows = searchItems(series, query, (i) => i.showName ?? i.name, SHOW_LIMIT);
+        const out: Row[] = [];
+        if (channels.length) {
+            out.push({ kind: "header", label: t.live });
+            for (const item of channels) out.push({ kind: "channel", item });
+        }
+        if (guideHits.length) {
+            out.push({ kind: "header", label: t.inGuide });
+            for (const hit of guideHits) out.push({ kind: "guide", hit });
+        }
+        if (filmRows.length) {
+            out.push({ kind: "header", label: t.movies });
+            for (const item of filmRows) out.push({ kind: "title", item });
+        }
+        if (showRows.length) {
+            out.push({ kind: "header", label: t.shows });
+            for (const item of showRows) out.push({ kind: "title", item });
+        }
+        return out;
+    }, [all, guide, query, favs, now]);
+
+    const found = rows.some((r) => r.kind !== "header");
+    const listHeight = props.height - 120;
+
     return (
         <div class="search">
             <input
@@ -42,28 +146,58 @@ export function Search(props: { height: number }) {
                 aria-label={t.search}
                 onInput={(e) => setTyped((e.currentTarget as HTMLInputElement).value)}
             />
-            {query && !found.length ? <p class="empty">{t.noResults}</p> : null}
-            <VirtualList
-                items={found}
-                rowHeight={76}
-                height={props.height - 120}
-                resetKey={query}
-                onPick={(item) =>
-                    item.kind === "live"
-                        ? void play(
-                              item,
-                              found.filter((i) => i.kind === "live"),
-                          )
-                        : open(item.kind === "movie" ? { name: "movie", item } : { name: "show", item })
-                }
-                row={(item) => (
-                    <div class="channel">
-                        <Logo item={item} size={52} />
-                        <span class="name">{item.kind === "series" ? (item.showName ?? item.name) : item.name}</span>
-                        <span class="muted">{kindName(item)}</span>
-                    </div>
-                )}
-            />
+            {query && !found ? <p class="empty">{t.noResults}</p> : null}
+            <div class="search-results" style={{ height: px(listHeight), overflow: "auto" }}>
+                {rows.map((row, index) => {
+                    if (row.kind === "header")
+                        return (
+                            <div key={`h:${row.label}:${index}`} class="search-section" aria-hidden="true">
+                                {row.label}
+                            </div>
+                        );
+                    if (row.kind === "guide") {
+                        const { hit } = row;
+                        return (
+                            <button
+                                key={`g:${hit.channel.id}:${hit.start}:${hit.title}`}
+                                type="button"
+                                class="channel"
+                                data-focus
+                                aria-label={`${hit.title}, ${guideWhen(hit, now)}`}
+                                onClick={() => openGuideHit(hit, now)}
+                            >
+                                <Logo item={hit.channel} size={52} />
+                                <span class="name">{hit.title}</span>
+                                <span class="muted">{guideWhen(hit, now)}</span>
+                            </button>
+                        );
+                    }
+                    const item = row.item;
+                    const label = item.kind === "series" ? (item.showName ?? item.name) : item.name;
+                    const kindName = item.kind === "live" ? t.live : item.kind === "movie" ? t.movies : t.shows;
+                    return (
+                        <button
+                            key={item.id}
+                            type="button"
+                            class="channel"
+                            data-focus
+                            aria-label={`${label}, ${kindName}`}
+                            onClick={() =>
+                                item.kind === "live"
+                                    ? void play(
+                                          item,
+                                          all.filter((i) => i.kind === "live"),
+                                      )
+                                    : open(item.kind === "movie" ? { name: "movie", item } : { name: "show", item })
+                            }
+                        >
+                            <Logo item={item} size={52} />
+                            <span class="name">{label}</span>
+                            <span class="muted">{kindName}</span>
+                        </button>
+                    );
+                })}
+            </div>
         </div>
     );
 }

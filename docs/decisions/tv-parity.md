@@ -1,6 +1,6 @@
-# TV parity (Samsung and Vega beside Android)
+# TV parity (Samsung Tizen and Vega beside Android)
 
-Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside Android TV, and any hard gaps. The living table is in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file holds the notes that don't fit a single cell (Recent channels, Favourites order, whole-show Favourites, and episode player controls; Melvin, 2026-12-02).
+**What.** Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps stand beside the Android TV app, and any hard OS or data gaps. The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27); this file records decisions and gaps that don't fit a Yes/No cell (whole-show Favourites, Recent channels, Favourites order, episode player controls, and whole-guide programme search; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Whole-show Favourites (Melvin, 2026-12-02)
 
@@ -10,6 +10,14 @@ Android favourites a whole show under `StableId.show(showKey)` (FNV-1a 64 of `sh
 - **Your own lists still exclude shows**, as on Android.
 - **Signed out / no profiles:** Favourites stay on the TV, as before.
 - **Order favourites** reorders live channels only (as on Android); whole-show and movie favourites keep their places relative to that channel order when positions sync.
+
+## Whole-guide programme-title search (2026-12-02)
+
+Android's Search everything has an **In the guide** section ([playlist](playlist.md) › Whole-guide search): titles on now or in the next 7 days, every typed word by its start, soonest first, up to 40, each on its best channel. A hit on now plays the channel; a later one opens that channel's guide.
+
+**Built on both TV apps** (Melvin, 2026-11-27: feature complete with Android). Search uses `@tuned/shared/guide`'s `searchGuideProgrammes` over the guide already on the device — nothing waits on the network for the query. Matching is the same word-start rules as `@tuned/shared/search`. Results sit in an **In the guide** section under channels; on now plays through the one connection, a later hit opens Live TV as the guide grid focused on that programme (All channels), where the reminder bell and catch-up already are. Strings are in every TV language in the same pull request.
+
+**Gap on Vega with an Xtream login.** Android indexes the whole guide in Room. Vega's Xtream guide is read a channel at a time for rows on screen ([vega](vega.md)), so Search only finds programmes already loaded into the grid (and a link's full guide file once it has been read). That is the closest workable subset: same matching and navigation, over whatever guide the stick already holds. Tizen keeps the full guide in IndexedDB, so its search window matches Android's.
 
 ## Recent channels
 
@@ -46,3 +54,10 @@ Android favourites a whole show under `StableId.show(showKey)` (FNV-1a 64 of `sh
 | Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | No (local on the TV)                         | No                   |
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
+
+## Related
+
+- [playlist](playlist.md) › Whole-guide search, Grid guide
+- [player](player.md) › Skip intro, Next episode, playback speed
+- [tizen](tizen.md), [vega](vega.md)
+- [AGENTS.md](../../AGENTS.md) › The TV apps beside Android
