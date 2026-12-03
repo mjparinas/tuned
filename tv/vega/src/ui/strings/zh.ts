@@ -150,6 +150,13 @@ export const zh: Strings = {
     },
     tmdbNotice: "本产品使用 TMDB API，但未经 TMDB 认可或认证。",
     continueWatching: "继续观看",
+    watched: "已观看",
+    markWatched: "标记为已观看",
+    markUnwatched: "标记为未观看",
+    markSeasonWatched: "将本季标记为已观看",
+    markSeasonUnwatched: "将本季标记为未观看",
+    episodeNew: "新",
+    newEpisodes: (n: number) => `${num(n)} 集新内容`,
     sortButton: (order: string) => `排序：${order}`,
     sortNames: {
         provider: "播放列表顺序",
