@@ -8,6 +8,7 @@ export class VideoPlayer {
     src = "";
     currentTime = 0;
     duration = 0;
+    playbackRate = 1;
     paused = true;
     audioTracks = { length: 0 } as { length: number };
     textTracks = { length: 0 } as { length: number };
@@ -18,7 +19,9 @@ export class VideoPlayer {
     setCaptionViewHandle() {}
     clearCaptionViewHandle() {}
     addEventListener() {}
-    pause() {}
+    pause() {
+        this.paused = true;
+    }
     play() {
         this.paused = false;
         return Promise.resolve();

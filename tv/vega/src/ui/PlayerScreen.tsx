@@ -72,7 +72,7 @@ export const PlayerScreen = React.forwardRef<
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
         if (shown || !vod) return;
-        const tick = setInterval(() => setPosition(player.position()), 1000);
+        const tick = setInterval(() => setPosition(player.position()), 500);
         const keep = setInterval(() => void model.rememberPosition().catch(() => undefined), KEEP_MS);
         return () => {
             clearInterval(tick);
@@ -92,10 +92,14 @@ export const PlayerScreen = React.forwardRef<
             setAudioAt(selectedAudioIndex(next.audio));
             setTextAt(selectedTextIndex(next.text));
         };
+        player.onEnded = () => {
+            void model.vodEnded();
+        };
         player.onTracks();
         return () => {
             player.onState = () => {};
             player.onTracks = () => {};
+            player.onEnded = () => {};
         };
     }, [player, model, shown]);
 
@@ -139,10 +143,14 @@ export const PlayerScreen = React.forwardRef<
                 }
                 showControls();
             } else if (type === "left" || type === "rewind") {
+                const from = player.position().at;
                 player.seekBy(-SKIP_S);
+                model.noteSeek(from, player.position().at);
                 showControls();
             } else if (type === "right" || type === "fast_forward") {
+                const from = player.position().at;
                 player.seekBy(SKIP_S);
+                model.noteSeek(from, player.position().at);
                 showControls();
             } else if (type === "up" || type === "down" || type === "menu" || type === "info") showControls();
             return;
@@ -281,6 +289,15 @@ export const PlayerScreen = React.forwardRef<
                 >
                     <Button label={audioLabel} disabled={!hasAudioChoice(tracks.audio)} onPress={cycleAudio} />
                     <Button label={textLabel} disabled={!hasTextChoice(tracks.text)} onPress={cycleText} />
+                    {vod ? (
+                        <Button
+                            label={`${t.speed}: ${t.speedLabel(state.vodSpeed)}`}
+                            onPress={() => {
+                                model.bumpSpeed();
+                                showControls();
+                            }}
+                        />
+                    ) : null}
                 </View>
             ) : null}
             {controls && channel ? (
@@ -348,6 +365,19 @@ export const PlayerScreen = React.forwardRef<
                             {vod.subtitle}
                         </Text>
                     ) : null}
+                    {model.nextEpisodeVisible(position.at, position.length) ? (
+                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                            <Button
+                                label={t.nextEpisode}
+                                filled
+                                start
+                                onPress={() => {
+                                    void model.playNextEpisode();
+                                    showControls();
+                                }}
+                            />
+                        </View>
+                    ) : null}
                     {position.length > 0 ? (
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
                             <Text style={{ color: colours.text, fontSize: dp(14), fontVariant: ["tabular-nums"] }}>
@@ -361,6 +391,17 @@ export const PlayerScreen = React.forwardRef<
                             </Text>
                         </View>
                     ) : null}
+                </View>
+            ) : null}
+            {vod && model.skipIntroVisible(position.at, position.length, paused) ? (
+                <View
+                    style={{
+                        position: "absolute",
+                        right: dp(SAFE.side + 24),
+                        bottom: dp(SAFE.top + 112),
+                    }}
+                >
+                    <Button label={t.skipIntro} filled onPress={() => model.skipIntro()} />
                 </View>
             ) : null}
         </View>
