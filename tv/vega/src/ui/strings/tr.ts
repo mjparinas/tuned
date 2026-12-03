@@ -134,6 +134,7 @@ export const tr: Strings = {
     inGuide: "Rehberde",
     guideOnNow: "Şimdi yayında",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `Arama için rehber okunuyor: ${num(done)} / ${num(total)}`,
     favourites: "Favoriler",
     recent: "Son izlenenler",
     channelsAndLists: "Kanallar ve listeler",
