@@ -160,6 +160,12 @@ export function Settings(props: { height: number }) {
                 <h2>{t.settings}</h2>
                 <Toggle label={t.channelNumbers} on={s.channelNumbers} onChange={(on) => void saveSettings({ channelNumbers: on })} />
                 <Toggle
+                    label={t.startOnLastChannel}
+                    on={s.startOnLastChannel}
+                    onChange={(on) => void saveSettings({ startOnLastChannel: on })}
+                />
+                <p class="muted small">{t.startOnLastChannelHint}</p>
+                <Toggle
                     label={t.hideAdult}
                     on={s.hideAdult}
                     onChange={(on) => {
