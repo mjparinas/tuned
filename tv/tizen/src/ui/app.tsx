@@ -8,15 +8,15 @@ import { play, playback } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { dismissDue, dueReminder, watchDue } from "../tune.ts";
-import { FilmPage, ShowPage } from "./details.tsx";
-import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
-import { FavouriteOrderScreen } from "./favourite-order.tsx";
+import { LazyFilmPage, LazyShowPage } from "./lazy-details.tsx";
+import { LazyEvents } from "./lazy-events.tsx";
+import { LazyFavouriteOrder } from "./lazy-favourite-order.tsx";
 import { LazyHealth } from "./lazy-health.tsx";
 import { LazyLog } from "./lazy-log.tsx";
+import { LazyPerson } from "./lazy-person.tsx";
 import { routes, type Route } from "./nav.ts";
-import { PersonPageScreen } from "./person.tsx";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
 import { WhoIsWatching } from "./profiles.tsx";
@@ -27,11 +27,11 @@ function screenFor(route: Route) {
         case "home":
             return <Home tab={route.tab} />;
         case "movie":
-            return <FilmPage item={route.item} />;
+            return <LazyFilmPage item={route.item} />;
         case "show":
-            return <ShowPage item={route.item} />;
+            return <LazyShowPage item={route.item} />;
         case "person":
-            return <PersonPageScreen personId={route.personId} name={route.personName} />;
+            return <LazyPerson personId={route.personId} name={route.personName} />;
         case "signin":
             return <SignIn purpose={route.purpose} />;
         case "manual":
@@ -41,11 +41,11 @@ function screenFor(route: Route) {
         case "health":
             return <LazyHealth />;
         case "favourite-order":
-            return <FavouriteOrderScreen />;
+            return <LazyFavouriteOrder />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":
-            return <EventsScreen />;
+            return <LazyEvents />;
     }
 }
 

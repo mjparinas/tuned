@@ -16,7 +16,7 @@ import { openYoutubeTrailer } from "../open-trailer.ts";
 import { youtubeId } from "../trailer.ts";
 import { keepRating, tmdb } from "../tmdb-client.ts";
 import { markShowOpened, setWatched, watchedIds } from "../watching.ts";
-import { AddToList } from "./add-to-list.tsx";
+import { LazyAddToList } from "./lazy-add-to-list.tsx";
 import { VirtualList } from "./lists.tsx";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -186,7 +186,7 @@ export function FilmPage(props: { item: Item }) {
                 </div>
                 <Cast details={details} />
             </div>
-            {adding ? <AddToList item={item} onClose={() => setAdding(false)} /> : null}
+            {adding ? <LazyAddToList item={item} onClose={() => setAdding(false)} /> : null}
         </Screen>
     );
 }

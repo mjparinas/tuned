@@ -73,10 +73,11 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         setTime(Date.now());
         setViewStart(slotStart(Date.now()));
     }, [props.resetKey]);
-    // Opening Live TV with nothing focused yet: the remote lands on the grid, as it would on the list's first row.
+    // Opening Live TV (or finishing a lazy load of this grid): the remote lands on the grid, as it would on the list's
+    // first row. Take focus even when a chip or the rail held it while the spinner stood in.
     useEffect(() => {
-        const active = document.activeElement;
-        if (box.current && props.channels.length && (!active || active === document.body)) box.current.focus({ preventScroll: true });
+        if (!box.current || !props.channels.length) return;
+        box.current.focus({ preventScroll: true });
     }, [props.channels.length > 0]);
 
     const timeline = props.width - CHANNEL_WIDTH;
