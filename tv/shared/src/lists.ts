@@ -322,15 +322,18 @@ export function randomListId(random: (bytes: Uint8Array) => Uint8Array): string 
 }
 
 /**
- * Makes `change` in the account's backup and saves it, trying again on the newer copy when another device saved first.
+ * Makes `change` (or several) in the account's backup and saves it, trying again on the newer copy when another device
+ * saved first. Several changes share one read and one write, so a history import can land many watched rows at once.
  * Returns the backup's new text, to read the profiles and lists from, or why it didn't stick.
  */
 export async function changeBackup(
     account: BackupAccess,
-    change: ListChange,
+    change: ListChange | readonly ListChange[],
     deps: { now?: () => number; random: (bytes: Uint8Array) => Uint8Array },
 ): Promise<{ text: string } | { problem: ListProblem }> {
     const now = deps.now ?? Date.now;
+    const changes: readonly ListChange[] = Array.isArray(change) ? change : [change as ListChange];
+    if (!changes.length) return { problem: "gone" };
     for (let attempt = 0; attempt < 3; attempt++) {
         const found = await account.backupToChange();
         if (found === null) return { problem: "offline" };
@@ -345,8 +348,10 @@ export async function changeBackup(
         }
         // Android keeps `{fingerprint, changedAt, copy}`; a copy on its own is wrapped so the phones read it.
         const copy = whole.copy && typeof whole.copy === "object" ? (whole.copy as Row) : whole;
-        const problem = applyListChange(copy, change, now(), () => randomListId(deps.random));
-        if (problem) return { problem };
+        for (const one of changes) {
+            const problem = applyListChange(copy, one, now(), () => randomListId(deps.random));
+            if (problem) return { problem };
+        }
         const hex = Array.from(deps.random(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
         const text = stringifyKeepingIds({ ...(copy === whole ? {} : whole), fingerprint: `tv-${hex}`, changedAt: now(), copy });
         const saved = await account.saveBackup(text, found.version);

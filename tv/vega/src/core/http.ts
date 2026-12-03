@@ -82,3 +82,63 @@ export function xhrHttp(Xhr: { new (): XMLHttpRequest } = XMLHttpRequest): Http 
         },
     };
 }
+
+/**
+ * An `Http` over `fetch`, for the headless Task Manager runtime (fetch is supported there;
+ * XMLHttpRequest may not be). Progress stays at 0 until the body arrives — fine for background work.
+ */
+export function fetchHttp(fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)): Http {
+    const parse = (text: string) => {
+        try {
+            return JSON.parse(text);
+        } catch {
+            return null;
+        }
+    };
+    return {
+        async text(url, options = {}) {
+            options.onProgress?.({ loaded: 0, total: null });
+            let answer: Response;
+            try {
+                const init: RequestInit = { headers: options.headers };
+                if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+                    init.signal = AbortSignal.timeout(options.timeoutMs ?? 120_000);
+                }
+                answer = await fetchImpl(url, init);
+            } catch {
+                throw new NetworkError();
+            }
+            if (!answer.ok) throw new HttpError(answer.status);
+            const text = await answer.text();
+            options.onProgress?.({ loaded: text.length, total: text.length });
+            return text;
+        },
+        async postJson(url, body, headers = {}) {
+            let answer: Response;
+            try {
+                answer = await fetchImpl(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", ...headers },
+                    body: JSON.stringify(body),
+                });
+            } catch {
+                throw new NetworkError();
+            }
+            return { status: answer.status, body: parse(await answer.text()) };
+        },
+        async getJson(url, headers = {}) {
+            let answer: Response;
+            try {
+                answer = await fetchImpl(url, { headers });
+            } catch {
+                throw new NetworkError();
+            }
+            return { status: answer.status, body: parse(await answer.text()) };
+        },
+    };
+}
+
+/** Prefers XMLHttpRequest when present (progress), otherwise fetch (headless). */
+export function bestHttp(): Http {
+    return typeof XMLHttpRequest !== "undefined" ? xhrHttp() : fetchHttp();
+}
