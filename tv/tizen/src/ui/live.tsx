@@ -22,9 +22,9 @@ import { play } from "../player/controller.ts";
 import { recentWatches } from "../recent.ts";
 import { useStore } from "../state.ts";
 import { t, timeOfDay } from "../strings.ts";
-import { AddToList } from "./add-to-list.tsx";
-import { GuideGrid } from "./guide.tsx";
 import { Groups, usePickedGroup } from "./groups.tsx";
+import { LazyAddToList } from "./lazy-add-to-list.tsx";
+import { LazyGuideGrid, preloadGuideGrid } from "./lazy-guide-grid.tsx";
 import { useItems } from "./library.ts";
 import { px, VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
@@ -72,6 +72,10 @@ export function LiveTv(props: { height: number }) {
     useEffect(() => {
         if (jump) pick(ALL);
     }, [jump]);
+    // Warm the guide chunk after first paint so Green does not wait on the download.
+    useEffect(() => {
+        preloadGuideGrid();
+    }, []);
     const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length]);
     const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
     const shown = useMemo(
@@ -121,7 +125,7 @@ export function LiveTv(props: { height: number }) {
             <div class="live">
                 {refreshLine}
                 <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
-                <GuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />
+                <LazyGuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />
             </div>
         );
     return (
@@ -153,7 +157,7 @@ export function LiveTv(props: { height: number }) {
                 />
                 <ChannelInfo item={focused ?? shown[0] ?? null} />
             </div>
-            {adding ? <AddToList item={adding} onClose={() => setAdding(null)} /> : null}
+            {adding ? <LazyAddToList item={adding} onClose={() => setAdding(null)} /> : null}
         </div>
     );
 }
