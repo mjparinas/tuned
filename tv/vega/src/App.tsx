@@ -20,6 +20,7 @@ import { SearchScreen } from "./ui/SearchScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { SignInScreen } from "./ui/SignInScreen";
+import { PersonScreen } from "./ui/PersonScreen";
 import { TitleScreen } from "./ui/TitleScreen";
 import { TrailerScreen } from "./ui/TrailerScreen";
 import type { VegaPlayer } from "./platform/VegaPlayer";
@@ -131,6 +132,9 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                 case "title":
                     model.closeTitle();
                     return true;
+                case "person":
+                    model.closePerson();
+                    return true;
                 case "trailer":
                     model.closeTrailer();
                     return true;
@@ -173,6 +177,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <SearchScreen model={model} state={state} />;
         case "title":
             return <TitleScreen model={model} state={state} />;
+        case "person":
+            return <PersonScreen model={model} state={state} />;
         case "trailer":
             return <TrailerScreen model={model} state={state} />;
         case "player":

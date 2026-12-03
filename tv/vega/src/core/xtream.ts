@@ -141,6 +141,7 @@ export function parseEpisodes(json: any, login: XtreamLogin, show: string): Epis
             const rawTitle = text(e.title);
             const rawName = rawTitle || `${show} S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
             const plot = text(e.info?.plot);
+            const logo = picture(e.info?.movie_image) ?? picture(e.info?.cover_big) ?? picture(e.movie_image);
             out.push({
                 id: `e${id}`,
                 season,
@@ -149,6 +150,7 @@ export function parseEpisodes(json: any, login: XtreamLogin, show: string): Epis
                 rawName,
                 url: vodUrl(login, "series", id, e.container_extension),
                 ...(plot ? { plot } : {}),
+                ...(logo ? { logo } : {}),
             });
         }
     }
