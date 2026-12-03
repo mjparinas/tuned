@@ -250,6 +250,9 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <ManageLists model={model} state={state} />
                     </Section>
                 ) : null}
+                <Section title={t.channelsAndLists}>
+                    <Choice label={t.orderFavourites} value={t.orderFavouritesSummary} onPress={() => model.go("favourite-order")} />
+                </Section>
                 {TRACKERS.filter((name) => model.trackerAvailable(name)).map((name) => (
                     <Section key={name} title={TRACKER_WORDS[name]().name}>
                         <TrackerSection model={model} state={state} name={name} />
