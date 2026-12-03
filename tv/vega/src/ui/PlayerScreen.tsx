@@ -2,14 +2,17 @@
 // themselves after a few seconds; up and down change channel while they're hidden; number keys jump to a channel;
 // Last channel flips back; Back hides them, then closes the player. A movie or episode shows its name and where it is
 // instead: OK pauses and plays, left and right skip 10 seconds back and forward, and where it was left is kept. A
-// stream that won't start says so in words, with Try again. Audio and in-band CC sit in the top row (Android order:
-// … → Audio → CC → …); caption styling, subtitle timing, OpenSubtitles and remembered-track match/save are other threads.
+// stream that won't start says so in words, with Try again. Top-row tools: OpenSubtitles (when built in) → timing
+// (other) → Audio → CC → speed. Caption styling, subtitle timing and remembered-track match/save are other threads.
 import { KeplerCaptionsView, KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
 import { NUMBER_WAIT_MS, typeDigit } from "@tuned/shared/channel-dial";
 import * as React from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
+import { SubtitleFailed, type Result, type Search } from "@tuned/shared/opensubtitles";
 import type { AppModel, State } from "../app/model";
+import { lineAt, onDemand, problemMessage, resultLabel } from "../app/subtitles";
+import type { Playable } from "../core/models";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
 import {
     hasAudioChoice,
@@ -21,7 +24,7 @@ import {
     trackDisplayName,
     type PlaybackTrack,
 } from "../platform/playbackTracks";
-import { Button, ProgressBar, Spinner } from "./parts";
+import { Button, Focusable, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
 import { clockTime } from "../core/progress";
@@ -69,6 +72,7 @@ export const PlayerScreen = React.forwardRef<
     const [tracks, setTracks] = React.useState<{ audio: PlaybackTrack[]; text: PlaybackTrack[] }>(shown?.tracks ?? { audio: [], text: [] });
     const [audioAt, setAudioAt] = React.useState(() => selectedAudioIndex(shown?.tracks?.audio ?? []));
     const [textAt, setTextAt] = React.useState(() => selectedTextIndex(shown?.tracks?.text ?? []));
+    const [searchOpen, setSearchOpen] = React.useState(false);
     const tune = vod ? null : state.tune;
     const showNumbers = state.prefs.channelNumbers;
     const canFlip = !vod && model.canFlipBack();
@@ -91,6 +95,9 @@ export const PlayerScreen = React.forwardRef<
         },
         [model, flash],
     );
+
+    const canSearch = !!vod && onDemand(vod) && model.subtitleSearchOn();
+    const subtitleLine = lineAt(state.externalSubs, vod?.id, position.at);
 
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
@@ -149,6 +156,10 @@ export const PlayerScreen = React.forwardRef<
 
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (searchOpen) {
+                setSearchOpen(false);
+                return true;
+            }
             if (!controls) return false;
             setControls(false);
             return true;
@@ -156,7 +167,7 @@ export const PlayerScreen = React.forwardRef<
     }));
 
     useTVEventHandler((event: HWEvent) => {
-        if (shown || event.eventKeyAction === 1) return;
+        if (shown || event.eventKeyAction === 1 || searchOpen) return;
         const type = event.eventType;
         if (vod) {
             if (type === "select" || type === "play_pause" || type === "playpause") {
@@ -317,8 +328,29 @@ export const PlayerScreen = React.forwardRef<
                     {digits || dialNote}
                 </Text>
             ) : null}
-            {controls ? (
-                // Top row: OpenSubtitles and subtitle timing (other threads) sit before Audio; speed after CC.
+            {subtitleLine ? (
+                <Text
+                    accessibilityRole="text"
+                    style={{
+                        position: "absolute",
+                        left: "10%",
+                        right: "10%",
+                        bottom: dp(SAFE.top + (controls && vod ? 140 : 48)),
+                        color: "#fff",
+                        fontSize: dp(22),
+                        lineHeight: dp(30),
+                        textAlign: "center",
+                        textShadowColor: "#000",
+                        textShadowOffset: { width: 0, height: 2 },
+                        textShadowRadius: 4,
+                    }}
+                >
+                    {subtitleLine}
+                </Text>
+            ) : null}
+            {searchOpen && vod ? <SubtitleSearchPanel model={model} vod={vod} onClose={() => setSearchOpen(false)} /> : null}
+            {controls && !searchOpen ? (
+                // Top row: OpenSubtitles first, then timing (other thread), Audio, CC, speed.
                 <View
                     style={{
                         position: "absolute",
@@ -333,6 +365,7 @@ export const PlayerScreen = React.forwardRef<
                         paddingTop: dp(SAFE.top + 12),
                     }}
                 >
+                    {canSearch ? <Button label={t.subtitleSearch} start filled onPress={() => setSearchOpen(true)} /> : null}
                     <Button label={audioLabel} disabled={!hasAudioChoice(tracks.audio)} onPress={cycleAudio} />
                     <Button label={textLabel} disabled={!hasTextChoice(tracks.text)} onPress={cycleText} />
                     {vod ? (
@@ -459,3 +492,115 @@ export const PlayerScreen = React.forwardRef<
         </View>
     );
 });
+
+type SearchStage =
+    | { kind: "searching" }
+    | { kind: "results"; search: Search; results: Result[] }
+    | { kind: "downloading" }
+    | { kind: "failed"; message: string; retry: () => void }
+    | { kind: "none" };
+
+function SubtitleSearchPanel({ model, vod, onClose }: { model: AppModel; vod: Playable; onClose: () => void }) {
+    const dp = useDp();
+    const [stage, setStage] = React.useState<SearchStage>({ kind: "searching" });
+    const run = React.useRef(0);
+
+    const startSearch = React.useCallback(() => {
+        const mine = ++run.current;
+        setStage({ kind: "searching" });
+        void (async () => {
+            try {
+                const { search, results } = await model.searchSubtitles(vod);
+                if (mine !== run.current) return;
+                if (!results.length) setStage({ kind: "none" });
+                else setStage({ kind: "results", search, results });
+            } catch (error) {
+                if (mine !== run.current) return;
+                const problem = error instanceof SubtitleFailed ? error.problem : "offline";
+                setStage({ kind: "failed", message: problemMessage(problem), retry: startSearch });
+            }
+        })();
+    }, [model, vod]);
+
+    React.useEffect(() => {
+        startSearch();
+        return () => {
+            run.current++;
+        };
+    }, [startSearch]);
+
+    const pick = (search: Search, result: Result) => {
+        const mine = ++run.current;
+        setStage({ kind: "downloading" });
+        void (async () => {
+            try {
+                await model.applySubtitle(vod, search, result);
+                if (mine !== run.current) return;
+                onClose();
+            } catch (error) {
+                if (mine !== run.current) return;
+                const problem = error instanceof SubtitleFailed ? error.problem : "offline";
+                setStage({ kind: "failed", message: problemMessage(problem), retry: () => pick(search, result) });
+            }
+        })();
+    };
+
+    return (
+        <View
+            style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: 0,
+                backgroundColor: colours.scrim,
+                paddingHorizontal: dp(SAFE.side + 48),
+                paddingVertical: dp(SAFE.top + 32),
+                gap: dp(12),
+            }}
+        >
+            <Text style={{ color: colours.text, fontSize: dp(22), fontWeight: "600" }}>{t.subtitleSearch}</Text>
+            {stage.kind === "searching" || stage.kind === "downloading" ? (
+                <Spinner line={stage.kind === "searching" ? t.subtitleSearchSearching : t.subtitleSearchDownloading} />
+            ) : null}
+            {stage.kind === "none" ? <Text style={{ color: colours.text, fontSize: dp(16) }}>{t.subtitleSearchNone}</Text> : null}
+            {stage.kind === "failed" ? (
+                <View style={{ gap: dp(12) }}>
+                    <Text style={{ color: colours.danger, fontSize: dp(16), lineHeight: dp(24) }}>{stage.message}</Text>
+                    <View style={{ flexDirection: "row", gap: dp(12) }}>
+                        <Button label={t.tryAgain} filled start onPress={stage.retry} />
+                        <Button label={t.back} onPress={onClose} />
+                    </View>
+                </View>
+            ) : null}
+            {stage.kind === "results" ? (
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: dp(8) }}>
+                    {stage.results.map((r, i) => (
+                        <Focusable
+                            key={r.fileId}
+                            start={i === 0}
+                            onPress={() => pick(stage.search, r)}
+                            accessibilityRole="button"
+                            accessibilityLabel={resultLabel(r)}
+                            style={{
+                                minHeight: dp(56),
+                                borderRadius: dp(14),
+                                paddingHorizontal: dp(14),
+                                paddingVertical: dp(10),
+                                backgroundColor: colours.card2,
+                            }}
+                            focusedStyle={{ backgroundColor: colours.line }}
+                        >
+                            {() => <Text style={{ color: colours.text, fontSize: dp(15), lineHeight: dp(22) }}>{resultLabel(r)}</Text>}
+                        </Focusable>
+                    ))}
+                </ScrollView>
+            ) : null}
+            {stage.kind !== "failed" ? (
+                <View style={{ flexDirection: "row" }}>
+                    <Button label={t.back} start={stage.kind !== "results"} onPress={onClose} />
+                </View>
+            ) : null}
+        </View>
+    );
+}

@@ -4,7 +4,7 @@
 import type { ImportProgress } from "@tuned/shared/history-import";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
-import { hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
+import { CAPTION_LANGUAGES, hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
 import { eta } from "../core/progress";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
@@ -366,6 +366,35 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <TrackerSection model={model} state={state} name={name} />
                     </Section>
                 ))}
+                {model.subtitleSearchOn() ? (
+                    <Section title={t.settingsSubtitles}>
+                        <Toggle
+                            label={t.settingsAutoSubtitles}
+                            hint={t.settingsAutoSubtitlesHint}
+                            on={state.prefs.autoSubtitles}
+                            onChange={(autoSubtitles) => void model.setPrefs({ autoSubtitles })}
+                        />
+                        <Choice
+                            label={t.settingsCaptionLanguage}
+                            value={
+                                state.prefs.captionLanguage
+                                    ? (t.languageNames[state.prefs.captionLanguage] ?? state.prefs.captionLanguage)
+                                    : t.settingsCaptionLanguageAny
+                            }
+                            onPress={() => {
+                                const at = CAPTION_LANGUAGES.indexOf(state.prefs.captionLanguage as (typeof CAPTION_LANGUAGES)[number]);
+                                void model.setPrefs({ captionLanguage: CAPTION_LANGUAGES[(at + 1) % CAPTION_LANGUAGES.length] ?? "" });
+                            }}
+                        />
+                        <Line
+                            text={
+                                state.opensubtitlesUser
+                                    ? t.settingsOpensubtitlesAccountSet(state.opensubtitlesUser)
+                                    : t.settingsOpensubtitlesAccountSummary
+                            }
+                        />
+                    </Section>
+                ) : null}
                 <Section title={t.playlists}>
                     {state.playlists.map((p) => (
                         <View key={p.id} style={{ flexDirection: "row", alignItems: "center", gap: dp(12), minHeight: dp(48) }}>
