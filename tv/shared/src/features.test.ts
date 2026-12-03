@@ -1,7 +1,15 @@
 // The shared search, favourites and TMDB details (docs/decisions/vega.md, tizen.md).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Favourites, favouritesKey, showFavouriteId, showFavouriteIdHex, showFavouritesOnTv } from "./favourites.ts";
+import {
+    Favourites,
+    favouritesInOrder,
+    favouritesKey,
+    moveFavourite,
+    showFavouriteId,
+    showFavouriteIdHex,
+    showFavouritesOnTv,
+} from "./favourites.ts";
 import { MemoryStore } from "./platform.ts";
 import { matcher, search, searchText } from "./search.ts";
 import { fnv64, idToHex } from "./stableid.ts";
@@ -62,6 +70,32 @@ test("a whole show's favourite id matches Android's StableId.show, and maps back
         ["s1"],
     );
     assert.deepEqual(showFavouritesOnTv([], [{ id: "s1", showKey: "harbour town" }]), []);
+});
+
+test("favourites keep custom order and reorder persists", async () => {
+    assert.deepEqual(moveFavourite(["a", "b", "c"], 2, -1), ["a", "c", "b"]);
+    assert.deepEqual(moveFavourite(["a", "b", "c"], 0, -1), ["a", "b", "c"]);
+    const items = [
+        { id: "a", name: "A" },
+        { id: "b", name: "B" },
+        { id: "c", name: "C" },
+    ];
+    assert.deepEqual(
+        favouritesInOrder(items, ["c", "a", "gone"]).map((i) => i.id),
+        ["c", "a"],
+    );
+    const store = new MemoryStore();
+    const favs = new Favourites(store, favouritesKey("order"));
+    await favs.load();
+    await favs.toggle("a");
+    await favs.toggle("b");
+    await favs.toggle("c");
+    assert.deepEqual([...favs.ordered], ["a", "b", "c"]);
+    await favs.reorder(["c", "a", "b"]);
+    assert.deepEqual([...favs.ordered], ["c", "a", "b"]);
+    const again = new Favourites(store, favouritesKey("order"));
+    await again.load();
+    assert.deepEqual([...again.ordered], ["c", "a", "b"]);
 });
 
 test("TMDB cleans the provider's name, finds the title once and keeps it", async () => {

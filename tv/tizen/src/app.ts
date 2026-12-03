@@ -390,6 +390,8 @@ export interface Group {
 
 export const ALL = "__all";
 export const FAVOURITES = "__favourites";
+/** Live TV's Recent channels chip (channels watched lately), after Favourites and your lists as on Android. */
+export const RECENT = "__recent";
 const LIST = "__list:";
 
 /** A renamed channel's name in the playlist, so search finds it by either name. */
@@ -412,18 +414,20 @@ export function myLists(): AccountLists["lists"][string] {
 }
 
 /**
- * The groups a kind's items fall in, in playlist order, after All, Favourites and each of your own lists that holds
- * something of that kind (Live TV and Movies; shows aren't added to lists). Adult groups are hidden by default.
+ * The groups a kind's items fall in, in playlist order, after All, Favourites, your own lists and (on Live TV) Recent.
+ * Adult groups are hidden by default.
  */
-export function groupsOf(items: Item[]): Group[] {
+export function groupsOf(items: Item[], recentCount = 0): Group[] {
     const counts = new Map<string, number>();
     for (const i of items) counts.set(i.group, (counts.get(i.group) ?? 0) + 1);
     const favs = items.filter((i) => favourites.get().has(i.id)).length;
     const lists = items[0]?.kind === "series" ? [] : myLists();
+    const live = items[0]?.kind === "live";
     return [
         { id: ALL, name: "All", count: items.length },
         ...(favs ? [{ id: FAVOURITES, name: "Favourites", count: favs }] : []),
         ...lists.map((l) => ({ id: LIST + l.id, name: l.name, count: listOnTv(l, items).length })).filter((g) => g.count > 0),
+        ...(live && recentCount ? [{ id: RECENT, name: "Recent", count: recentCount }] : []),
         ...[...counts].map(([name, count]) => ({ id: name, name, count })),
     ];
 }
@@ -433,9 +437,20 @@ export function visibleItems(items: Item[]): Item[] {
     return applyHiding(items, { hideAdult, hide247 }, !!currentProfile()?.kids);
 }
 
-export function inGroup(items: Item[], group: string): Item[] {
+export function inGroup(items: Item[], group: string, recentIds: readonly string[] = []): Item[] {
     if (group === ALL) return items;
-    if (group === FAVOURITES) return items.filter((i) => favourites.get().has(i.id));
+    if (group === FAVOURITES) {
+        // Favourites keep Settings › Order favourites order (or the account's positions), not playlist order.
+        const order = new Map([...favourites.get()].map((id, at) => [id, at]));
+        return items.filter((i) => order.has(i.id)).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+    }
+    if (group === RECENT) {
+        const byId = new Map(items.map((i) => [i.id, i]));
+        return recentIds.flatMap((id) => {
+            const item = byId.get(id);
+            return item ? [item] : [];
+        });
+    }
     if (group.startsWith(LIST)) {
         const list = myLists().find((l) => LIST + l.id === group);
         return list ? listOnTv(list, items) : [];
@@ -503,10 +518,20 @@ export async function keepFavourite(itemId: string, on: boolean): Promise<void> 
     const id = currentId.get();
     if (!id) return;
     const key = KEYS.favourites(id, currentProfile()?.id);
+    const kept = safelyParse(await kv.get(key));
+    const next = on ? (kept.includes(itemId) ? kept : [...kept, itemId]) : kept.filter((x) => x !== itemId);
+    await kv.set(key, JSON.stringify(next));
+}
+
+/** Saves a new Favourites order on the TV (when Favourites aren't the account's). */
+export async function keepFavouriteOrder(ids: readonly string[]): Promise<void> {
+    const id = currentId.get();
+    if (!id) return;
+    const key = KEYS.favourites(id, currentProfile()?.id);
     const kept = new Set(safelyParse(await kv.get(key)));
-    if (on) kept.add(itemId);
-    else kept.delete(itemId);
-    await kv.set(key, JSON.stringify([...kept]));
+    const next = ids.filter((x) => kept.has(x));
+    for (const x of kept) if (!next.includes(x)) next.push(x);
+    await kv.set(key, JSON.stringify(next));
 }
 
 /**

@@ -86,6 +86,28 @@ test("changes are made as the website makes them", () => {
     );
 });
 
+test("favourite_order writes positions without dropping stars", () => {
+    const opened = parseKeepingIds(backup) as { copy: Record<string, unknown> };
+    assert.equal(
+        applyListChange(opened.copy, { op: "favourite", profileId: "1", itemId: big, on: true }, 50, () => "1"),
+        null,
+    );
+    assert.equal(
+        applyListChange(opened.copy, { op: "favourite_order", profileId: "1", itemIds: [big, other] }, 60, () => "1"),
+        null,
+    );
+    assert.deepEqual(profilesFromBackup(stringifyKeepingIds(opened)).profiles[0].favourites, [big, other]);
+    const profile = (opened.copy.profiles as Record<string, unknown>[])[0];
+    const favs = profile.favourites as { itemId: unknown; position: number }[];
+    assert.deepEqual(
+        favs.map((f) => [idText(f.itemId), f.position]),
+        [
+            [big, 0],
+            [other, 1],
+        ],
+    );
+});
+
 test("a change is saved on top of the version read, and made again when another device saved first", async () => {
     let stored = backup;
     let version = 3;
