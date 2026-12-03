@@ -224,6 +224,8 @@ export const zh: Strings = {
     hide247Hint: "排除全天循环播放同一节目的频道（如“24/7 Friends”），以及电影、剧集和搜索中标有 24/7 的内容。",
     gettingDetails: "正在获取详情…",
     detailsFailed: "无法连接 TMDB，显示播放列表自带的详情。",
+    trailer: "预告片",
+    trailerFailed: "无法打开 YouTube。请确认这台电视已安装 YouTube，然后重试。",
     cast: "演员",
     personMovie: "电影",
     personShow: "剧集",
