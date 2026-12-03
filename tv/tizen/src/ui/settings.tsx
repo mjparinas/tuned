@@ -28,6 +28,7 @@ import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
 import { Avatar, PinPad } from "./profiles.tsx";
+import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
 
@@ -106,6 +107,7 @@ export function Settings(props: { height: number }) {
             </section>
             <Services />
             {subtitleSearchOn() ? <SubtitlesSection s={s} /> : null}
+            <RecordingsSection />
             <section>
                 <h2>{t.playlists}</h2>
                 <div class="buttons" data-row>
@@ -244,6 +246,27 @@ function SubtitlesSection(props: { s: ReturnType<typeof settings.get> }) {
                 <span>{langLabel}</span>
             </button>
             <p class="muted small">{user ? t.settingsOpensubtitlesAccountSet(user) : t.settingsOpensubtitlesAccountSummary}</p>
+        </section>
+    );
+}
+
+function RecordingsSection() {
+    const list = useStore(recordings).filter((r) => !r.writing && r.durationMs > 0);
+    return (
+        <section>
+            <h2>{t.recordings}</h2>
+            <p class="muted small">{t.recordingAlarmNote}</p>
+            {!list.length ? <p class="muted">{t.noRecordings}</p> : null}
+            {list.map((r) => (
+                <div class="row" key={r.id} data-row>
+                    <span class="grow">
+                        {r.title ?? r.channel}
+                        <span class="muted"> · {r.channel}</span>
+                    </span>
+                    <Button label={t.playRecording} onClick={() => void playRecording(r)} />
+                    <Button label={t.deleteRecording} onClick={() => void deleteRecording(r.id)} />
+                </div>
+            ))}
         </section>
     );
 }
