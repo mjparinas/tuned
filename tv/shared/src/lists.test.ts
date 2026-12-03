@@ -1,6 +1,7 @@
 // Lists, Favourites and channel edits read from and written to the account's backup (docs/decisions/lists.md).
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { showFavouriteId } from "./favourites.ts";
 import {
     applyListChange,
     changeBackup,
@@ -62,7 +63,9 @@ test("a profile's lists in the phone's order, channels in the order they were ad
 test("changes are made as the website makes them", () => {
     const opened = parseKeepingIds(backup) as { copy: Record<string, unknown> };
     const change = (c: Parameters<typeof applyListChange>[1]) => applyListChange(opened.copy, c, 100, () => "99");
+    const showId = showFavouriteId("harbour town");
     assert.equal(change({ op: "favourite", profileId: "1", itemId: big, on: true }), null);
+    assert.equal(change({ op: "favourite", profileId: "1", itemId: showId, on: true }), null);
     assert.equal(change({ op: "favourite", profileId: "1", itemId: other, on: false }), null);
     assert.equal(change({ op: "list_add", profileId: "1", name: "  Kids night  ", itemId: big }), null);
     assert.equal(change({ op: "list_item", profileId: "1", listId: "4", itemId: other, on: true }), null);
@@ -71,7 +74,8 @@ test("changes are made as the website makes them", () => {
     assert.equal(change({ op: "list_add", profileId: "1", name: "   " }), "bad name");
     assert.equal(change({ op: "favourite", profileId: "5", itemId: big, on: true }), "gone");
     const text = stringifyKeepingIds(opened);
-    assert.deepEqual(profilesFromBackup(text).profiles[0].favourites, [big]);
+    assert.deepEqual(profilesFromBackup(text).profiles[0].favourites, [big, showId]);
+    assert.equal(text.includes(`"itemId":${showId}`), true);
     const { lists } = listsFromBackup(text);
     assert.deepEqual(
         lists["1"].map((l) => [l.id, l.name, l.items]),
