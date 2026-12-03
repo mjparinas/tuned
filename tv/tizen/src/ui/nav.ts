@@ -12,6 +12,7 @@ export type Route =
     | { readonly name: "home"; readonly tab: Tab }
     | { readonly name: "movie"; readonly item: Item }
     | { readonly name: "show"; readonly item: Item }
+    | { readonly name: "person"; readonly personId: number; readonly personName: string }
     | { readonly name: "signin"; readonly purpose: "playlist" | "account" }
     | { readonly name: "manual" }
     | { readonly name: "profiles" }
