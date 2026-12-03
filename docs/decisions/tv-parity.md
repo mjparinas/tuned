@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android TV)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, and in-band audio / CC; Melvin, 2026-12-02).
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, in-band audio / CC, and live reconnect / backup copies; Melvin, 2026-12-02).
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -203,6 +203,19 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
 
+## Live reconnect and backup copies
+
+| Behaviour                                                        | Android TV                         | Samsung                        | Vega                         |
+| ---------------------------------------------------------------- | ---------------------------------- | ------------------------------ | ---------------------------- |
+| Retry dropped live (up to 5, growing pause; 1 if never pictured) | Yes (`PlayerActivity` / Backups)   | Yes (`@tuned/shared/failover`) | Yes                          |
+| Backup copies of the same channel, ranked like auto-tune         | Yes (`Failover` / `ChannelCopies`) | Yes                            | Yes (quality from name only) |
+| Settings › Reconnect automatically / Switch to a backup copy     | Yes                                | Yes                            | Yes                          |
+| Real note while retrying / trying a copy                         | Yes                                | Yes                            | Yes                          |
+| Reconnect when the network comes back                            | Yes (`ReconnectWhenOnline`)        | No                             | No                           |
+| Auto-tune takes a drop while searching                           | Yes                                | Yes                            | Yes                          |
+
+**Gap:** neither TV has ConnectivityManager, so there is no separate reconnect-when-online beyond the retry loop. Vega still has no picture height for ranking, so copy order uses the channel's name quality, as auto-tune already does.
+
 ## Now and next on the Live TV list (2026-12-02)
 
 Android TV shows the programme on now under each channel row (with a progress bar) and Now / Next with descriptions in the side pane for the focused channel ([TV](tv.md)). The Samsung app keeps Now / Next in that side pane from the device guide. Vega has no side pane: both Now and Next sit under the channel name on each list row, from `get_short_epg` (Xtream) or the link's XMLTV for visible rows only ([Vega](vega.md)). Selection is shared (`@tuned/shared/guide` `nowNext`).
@@ -279,7 +292,7 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide, Live TV list now/next
-- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording, live pause/rewind, OpenSubtitles; mini guide and start on the last channel
+- [player](player.md) › Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording, live pause/rewind, live reconnect and backup copies, OpenSubtitles; mini guide, start on the last channel, channel numbers and flip back
 - [people](people.md) › Actor filmography and episode artwork
 - [onboarding](onboarding.md) › Playlist file; Instant switching back
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history

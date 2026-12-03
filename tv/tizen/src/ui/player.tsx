@@ -234,9 +234,13 @@ export function Player() {
                 <div class="tune-line" role="status">
                     {t.tuning(session.at + 1, session.ids.length)}
                 </div>
+            ) : p.note ? (
+                <div class="tune-line" role="status">
+                    {p.note}
+                </div>
             ) : null}
-            {busy ? (
-                <div class="player-spinner" aria-label={t.opening}>
+            {busy || p.note ? (
+                <div class="player-spinner" aria-label={p.note ?? t.opening}>
                     <Spinner />
                 </div>
             ) : null}

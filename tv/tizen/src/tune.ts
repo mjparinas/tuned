@@ -22,6 +22,7 @@ import { kv } from "./db.ts";
 import { log } from "./log.ts";
 import { notice } from "./my-lists.ts";
 import { onLiveEnded, onStopped, play, playback, stop } from "./player/controller.ts";
+import { backupSearching, useChannelHealth } from "./player/reconnect.ts";
 import { store } from "./state.ts";
 import { t } from "./strings.ts";
 
@@ -254,10 +255,15 @@ export function dismissDue(): void {
 
 /** Hears the player: a picture keeps this channel, an error or a dropped stream tries the next. */
 export function attachTune(): void {
+    useChannelHealth({
+        of: (id) => health?.of(id) ?? { okAt: 0, deadAt: 0 },
+        failed: (id) => void health?.failed(id),
+        played: (id) => void health?.played(id),
+    });
     onStopped(cancelTune);
     onLiveEnded(() => {
         const session = tune.get();
-        if (!session) return false;
+        if (!session || session.found) return false;
         moveOn(session.at, generation);
         return true;
     });
@@ -270,7 +276,7 @@ export function attachTune(): void {
             clearWait();
             tune.set({ ...session, found: true });
             void health?.played(id);
-        } else if (state.state === "failed") {
+        } else if (state.state === "failed" && !backupSearching()) {
             moveOn(session.at, generation);
         }
     });

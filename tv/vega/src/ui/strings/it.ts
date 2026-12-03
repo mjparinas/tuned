@@ -291,6 +291,16 @@ export const it: Strings = {
     tuneNone: (title: string) => `Nessun canale che trasmette “${title}” funziona in questo momento`,
     tuneNothing: (title: string) => `Nessun risultato per “${title}”`,
     tuneWait: "Prova il canale successivo dopo",
+    autoReconnect: "Riconnetti automaticamente",
+    autoReconnectHint: "Quando uno stream si interrompe, riprende da dove era.",
+    backupCopies: "Passa a una copia di riserva",
+    backupCopiesHint:
+        "Quando un canale smette di funzionare, riproduci un'altra sua copia dal tuo elenco, come Lakeshore FHD al posto di Lakeshore HD.",
+    reconnecting: "Riconnessione…",
+    reconnectingTry: (at: number, of: number) => `Riconnessione… (${at} di ${of})`,
+    tryingCopy: (at: number, of: number) => `Non funziona. Provo una copia di riserva (${at} di ${of})…`,
+    copyPlaying: (name: string) => `Passato a ${name}`,
+    noCopyWorks: "Questo canale e le sue copie di riserva non funzionano in questo momento",
     seconds: (n: number) => count(n, "secondo", "secondi"),
     failed: {
         wrongLogin: "Il server non ha accettato questo nome utente e password.",

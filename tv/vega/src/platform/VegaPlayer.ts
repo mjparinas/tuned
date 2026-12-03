@@ -91,6 +91,7 @@ export class VegaPlayer implements StreamPlayer {
         });
         video.addEventListener("waiting", () => this.onState("buffering"));
         video.addEventListener("ended", () => {
+            // VOD: next episode / stop. Live: the model reconnects through streamEnded.
             this.clearStartTimer();
             this.onEnded();
         });
