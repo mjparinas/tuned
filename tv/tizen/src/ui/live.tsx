@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
 import { sportyChannel } from "@tuned/shared/events";
-import { currentId, favourites, groupsOf, inGroup, nowNext, saveSettings, settings, guideVersion } from "../app.ts";
+import { ALL, currentId, favourites, groupsOf, guideFocus, guideVersion, inGroup, nowNext, saveSettings, settings } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play } from "../player/controller.ts";
 import { recentWatches } from "../recent.ts";
@@ -53,6 +53,11 @@ export function LiveTv(props: { height: number }) {
         return recent.map((w) => w.id).filter((id) => visible.has(id));
     }, [items, recent]);
     const [picked, pick] = usePickedGroup("live", listId);
+    const jump = useStore(guideFocus);
+    // Search opens the grid on a match: switch to All so the channel is in the list.
+    useEffect(() => {
+        if (jump) pick(ALL);
+    }, [jump]);
     const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length]);
     const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
     const shown = useMemo(
