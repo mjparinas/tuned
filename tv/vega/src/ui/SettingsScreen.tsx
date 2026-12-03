@@ -434,6 +434,12 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         on={state.prefs.channelNumbers}
                         onChange={(channelNumbers) => void model.setPrefs({ channelNumbers })}
                     />
+                    <Toggle
+                        label={t.startOnLastChannel}
+                        hint={t.startOnLastChannelHint}
+                        on={state.prefs.startOnLastChannel}
+                        onChange={(startOnLastChannel) => void model.setPrefs({ startOnLastChannel })}
+                    />
                     {kids ? null : (
                         <Toggle
                             label={t.hideAdult}

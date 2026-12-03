@@ -24,6 +24,7 @@ import {
     trackDisplayName,
     type PlaybackTrack,
 } from "../platform/playbackTracks";
+import { MiniGuide } from "./MiniGuide";
 import { Button, Focusable, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
@@ -59,6 +60,7 @@ export const PlayerScreen = React.forwardRef<
     const dp = useDp();
     const [playback, setPlayback] = React.useState<PlaybackState>(shown?.playback ?? "starting");
     const [controls, setControls] = React.useState(!!shown?.controls);
+    const [guideOpen, setGuideOpen] = React.useState(false);
     const [digits, setDigits] = React.useState("");
     const [dialNote, setDialNote] = React.useState<string | null>(null);
     const hideTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,9 +97,13 @@ export const PlayerScreen = React.forwardRef<
         },
         [model, flash],
     );
-
+    const canGuide = !!channel && model.visibleChannels().length > 1;
     const canSearch = !!vod && onDemand(vod) && model.subtitleSearchOn();
     const subtitleLine = lineAt(state.externalSubs, vod?.id, position.at);
+
+    React.useEffect(() => {
+        setGuideOpen(false);
+    }, [state.channelId, vod]);
 
     // A movie's time moves while its controls show, and where it is gets kept every few seconds.
     React.useEffect(() => {
@@ -156,6 +162,10 @@ export const PlayerScreen = React.forwardRef<
 
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (guideOpen) {
+                setGuideOpen(false);
+                return true;
+            }
             if (searchOpen) {
                 setSearchOpen(false);
                 return true;
@@ -169,6 +179,10 @@ export const PlayerScreen = React.forwardRef<
     useTVEventHandler((event: HWEvent) => {
         if (shown || event.eventKeyAction === 1 || searchOpen) return;
         const type = event.eventType;
+        if (guideOpen) {
+            if (type === "menu") setGuideOpen(false);
+            return;
+        }
         if (vod) {
             if (type === "select" || type === "play_pause" || type === "playpause") {
                 if (controls || type !== "select") {
@@ -206,6 +220,12 @@ export const PlayerScreen = React.forwardRef<
         }
         if (!controls && (type === "up" || type === "channel_up")) return void model.zap(-1);
         if (!controls && (type === "down" || type === "channel_down")) return void model.zap(1);
+        // Fire TV has no Guide key: Menu opens the mini guide on live, as Android's Fire TV build does.
+        if (type === "menu" && canGuide) {
+            setControls(false);
+            setGuideOpen(true);
+            return;
+        }
         if (type === "select" || type === "menu" || type === "info" || type === "left" || type === "right") showControls();
     });
 
@@ -328,6 +348,7 @@ export const PlayerScreen = React.forwardRef<
                     {digits || dialNote}
                 </Text>
             ) : null}
+            {guideOpen && channel ? <MiniGuide model={model} state={state} channel={channel} onClose={() => setGuideOpen(false)} /> : null}
             {subtitleLine ? (
                 <Text
                     accessibilityRole="text"
@@ -349,7 +370,7 @@ export const PlayerScreen = React.forwardRef<
                 </Text>
             ) : null}
             {searchOpen && vod ? <SubtitleSearchPanel model={model} vod={vod} onClose={() => setSearchOpen(false)} /> : null}
-            {controls && !searchOpen ? (
+            {controls && !guideOpen && !searchOpen ? (
                 // Top row: OpenSubtitles first, then timing (other thread), Audio, CC, speed.
                 <View
                     style={{
@@ -379,7 +400,7 @@ export const PlayerScreen = React.forwardRef<
                     ) : null}
                 </View>
             ) : null}
-            {controls && channel ? (
+            {controls && !guideOpen && channel ? (
                 <View
                     style={{
                         position: "absolute",
@@ -411,6 +432,15 @@ export const PlayerScreen = React.forwardRef<
                         </Text>
                     ))}
                     <View style={{ flexDirection: "row", alignItems: "center", gap: dp(12), justifyContent: "flex-end" }}>
+                        {canGuide ? (
+                            <Button
+                                label={t.channelList}
+                                onPress={() => {
+                                    setControls(false);
+                                    setGuideOpen(true);
+                                }}
+                            />
+                        ) : null}
                         <Button label={state.recordingBusy ? t.stopRecording : t.record} onPress={() => void model.toggleInstantRecord()} />
                         {tune?.found ? (
                             // Auto-tune found a picture; if it's the wrong event, Next stream carries on down the list.

@@ -19,6 +19,8 @@ export function VirtualList<T>(props: {
     onFocusItem?: (item: T, index: number) => void;
     /** Changing this scrolls back to the top (a new group was picked). */
     resetKey?: string;
+    /** When set with resetKey, opens scrolled so this row is in view (the player's mini guide). */
+    scrollIndex?: number;
     start?: boolean;
     label?: string;
 }) {
@@ -32,6 +34,7 @@ export function VirtualList<T>(props: {
             onPick={props.onPick}
             onFocusItem={props.onFocusItem}
             resetKey={props.resetKey}
+            scrollIndex={props.scrollIndex}
             start={props.start}
             label={props.label}
             class="vlist"
@@ -48,6 +51,7 @@ export function VirtualGrid<T>(props: {
     onPick: (item: T, index: number) => void;
     onFocusItem?: (item: T, index: number) => void;
     resetKey?: string;
+    scrollIndex?: number;
     start?: boolean;
     label?: string;
     class?: string;
@@ -56,16 +60,23 @@ export function VirtualGrid<T>(props: {
     const [top, setTop] = useState(0);
     const rows = Math.ceil(props.items.length / props.columns);
     useEffect(() => {
-        if (box.current) box.current.scrollTop = 0;
-        setTop(0);
-    }, [props.resetKey]);
+        const index = Math.max(0, props.scrollIndex ?? 0);
+        const row = Math.floor(index / props.columns);
+        const next = props.scrollIndex == null ? 0 : Math.max(0, (row - 2) * props.cellHeight);
+        if (box.current) box.current.scrollTop = next;
+        setTop(next);
+    }, [props.resetKey, props.scrollIndex, props.cellHeight, props.columns]);
     // Opening a screen: the remote lands on the first item as soon as there is one, unless the person already moved it.
     useEffect(() => {
         if (!props.start || !props.items.length || !box.current) return;
         const active = document.activeElement;
         if (active && active !== document.body && !remotePlacedByApp()) return;
-        box.current.querySelector<HTMLElement>("[data-focus]")?.focus({ preventScroll: true });
-    }, [props.start, props.items.length > 0]);
+        const want =
+            props.scrollIndex != null
+                ? box.current.querySelector<HTMLElement>(`[data-index="${props.scrollIndex}"]`)
+                : box.current.querySelector<HTMLElement>("[data-focus]");
+        (want ?? box.current.querySelector<HTMLElement>("[data-focus]"))?.focus({ preventScroll: true });
+    }, [props.start, props.items.length > 0, props.scrollIndex, top]);
     const firstRow = Math.max(0, Math.floor(top / props.cellHeight) - SPARE);
     const lastRow = Math.min(rows, Math.ceil((top + props.height) / props.cellHeight) + SPARE);
     const cells: ComponentChildren[] = [];
@@ -79,7 +90,8 @@ export function VirtualGrid<T>(props: {
                     key={index}
                     class="cell"
                     data-focus
-                    data-start={props.start && index === 0 ? "" : undefined}
+                    data-index={index}
+                    data-start={props.start && (props.scrollIndex != null ? index === props.scrollIndex : index === 0) ? "" : undefined}
                     tabIndex={-1}
                     role="button"
                     style={{
