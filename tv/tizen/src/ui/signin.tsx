@@ -1,10 +1,12 @@
 // Adding a playlist, and signing in to the Tuned account, with a phone: a code and its QR code on the TV, the phone
 // sends the login (sealed so only this TV can open it) or signs the TV in (onboarding.md › TV sign-in). Typing a login
-// with the remote is the other way in. Free is one playlist; more is Premium through the account (premium.md).
+// with the remote is the other way in, including a MAC portal or a local M3U file from the TV's file picker. Free is
+// one playlist; more is Premium through the account (premium.md).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { fromLink, m3uLogin, stalkerLogin, xtreamLogin, type SignInCode } from "@tuned/shared";
+import { fileBaseName, fileLogin, fromLink, m3uLogin, stalkerLogin, xtreamLogin, type SignInCode } from "@tuned/shared";
 import { account, addPlaylist, canAddPlaylist, playlists, tunedAccount } from "../app.ts";
 import { log } from "../log.ts";
+import { BadPlaylistFile, readPickedFile, storePlaylistFile } from "../playlist-files.ts";
 import { t } from "../strings.ts";
 import { back, open } from "./nav.ts";
 import { Brand, Button, Qr, Screen, Spinner } from "./parts.tsx";
@@ -114,12 +116,15 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
     );
 }
 
-/** Typing an Xtream login, a playlist link or a MAC portal with the remote and the TV's keyboard. */
+/** Typing an Xtream login, a playlist link, a MAC portal, or picking a local M3U file with the remote and the TV's keyboard. */
 export function Manual() {
-    const [kind, setKind] = useState<"xtream" | "link" | "stalker">("xtream");
-    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "", portal: "", mac: "" });
+    const [kind, setKind] = useState<"xtream" | "link" | "stalker" | "file">("xtream");
+    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "", portal: "", mac: "", name: "" });
+    const [picked, setPicked] = useState<{ file: File; label: string } | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const fileInput = useRef<HTMLInputElement>(null);
+
     const field = (name: keyof typeof fields, label: string, type: "text" | "url" | "password" = "text") => (
         <label class="field-row">
             <span>{label}</span>
@@ -135,19 +140,53 @@ export function Manual() {
             />
         </label>
     );
+
+    const onPick = (e: Event) => {
+        const input = e.currentTarget as HTMLInputElement;
+        const file = input.files?.[0] ?? null;
+        input.value = "";
+        if (!file) return;
+        setPicked({ file, label: file.name || t.fileChosen });
+        setProblem(null);
+    };
+
     const submit = () => {
-        const login =
-            kind === "xtream"
-                ? xtreamLogin(fields.server, fields.username, fields.password)
-                : kind === "stalker"
-                  ? stalkerLogin(fields.portal, fields.mac, fields.guide)
-                  : (fromLink(fields.url, fields.guide) ?? m3uLogin(fields.url, fields.guide));
-        if (!login) {
-            setProblem(kind === "xtream" ? t.fillXtream : kind === "stalker" ? t.fillStalker : t.fillLink);
-            return;
-        }
         if (!canAddPlaylist()) {
             setProblem(t.premiumForMore);
+            return;
+        }
+        if (kind === "file") {
+            if (!picked) {
+                setProblem(t.fillFile);
+                return;
+            }
+            setBusy(true);
+            setProblem(null);
+            void (async () => {
+                try {
+                    const text = await readPickedFile(picked.file);
+                    const storageId = await storePlaylistFile(text);
+                    const login = fileLogin(storageId, fields.guide, fields.name.trim() || fileBaseName(picked.label));
+                    if (!login) throw new Error("missing file login");
+                    await addPlaylist(login);
+                    back();
+                    if (playlists.get().length > 1) back();
+                } catch (error) {
+                    log("Manual", String((error as Error)?.message ?? error));
+                    setProblem(error instanceof BadPlaylistFile ? t.badFile : t.fileReadFailed);
+                    setBusy(false);
+                }
+            })();
+            return;
+        }
+        const login =
+            kind === "xtream"
+                ? xtreamLogin(fields.server, fields.username, fields.password, fields.name)
+                : kind === "stalker"
+                  ? stalkerLogin(fields.portal, fields.mac, fields.guide, fields.name)
+                  : (fromLink(fields.url, fields.guide, fields.name) ?? m3uLogin(fields.url, fields.guide, fields.name));
+        if (!login) {
+            setProblem(kind === "xtream" ? t.fillXtream : kind === "stalker" ? t.fillStalker : t.fillLink);
             return;
         }
         setBusy(true);
@@ -162,13 +201,15 @@ export function Manual() {
                 setBusy(false);
             });
     };
-    const kindLabel = (k: typeof kind) => (k === "xtream" ? t.xtream : k === "stalker" ? t.stalker : t.link);
+
+    const kindLabel = (k: typeof kind) => (k === "xtream" ? t.xtream : k === "stalker" ? t.stalker : k === "file" ? t.file : t.link);
+
     return (
         <Screen class="manual">
             <Brand />
             <h1>{t.typeInstead}</h1>
             <div class="groups" data-row role="tablist">
-                {(["xtream", "link", "stalker"] as const).map((k) => (
+                {(["xtream", "link", "stalker", "file"] as const).map((k) => (
                     <button
                         key={k}
                         type="button"
@@ -188,16 +229,38 @@ export function Manual() {
                     {field("server", t.server, "url")}
                     {field("username", t.username)}
                     {field("password", t.password, "password")}
+                    {field("name", t.playlistName)}
                 </>
             ) : kind === "stalker" ? (
                 <>
                     {field("portal", t.portal, "url")}
                     {field("mac", t.mac)}
                     {field("guide", t.guideUrl, "url")}
+                    {field("name", t.playlistName)}
+                </>
+            ) : kind === "link" ? (
+                <>
+                    {field("url", t.playlistUrl, "url")}
+                    {field("guide", t.guideUrl, "url")}
+                    {field("name", t.playlistName)}
                 </>
             ) : (
                 <>
-                    {field("url", t.playlistUrl, "url")}
+                    <p class="muted">{t.fileHint}</p>
+                    <input
+                        ref={fileInput}
+                        type="file"
+                        accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain,*/*"
+                        style={{ position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" }}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        onChange={onPick}
+                    />
+                    <div class="buttons" data-row>
+                        <Button start label={picked ? t.fileReplace : t.chooseFile} onClick={() => fileInput.current?.click()} />
+                    </div>
+                    {picked ? <p class="ok">{picked.label}</p> : null}
+                    {field("name", t.playlistName)}
                     {field("guide", t.guideUrl, "url")}
                 </>
             )}

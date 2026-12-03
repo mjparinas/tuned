@@ -1,6 +1,7 @@
-// A playlist login on a TV: an Xtream server, an M3U link with its guide, or a MAC (Stalker) portal. Never logged,
-// never shown whole: the password / MAC stays in the app's own storage and every message about a link goes through
-// `redact` (security.md).
+// A playlist login on a TV: an Xtream server, an M3U link with its guide, a MAC (Stalker) portal, or a local M3U file
+// kept on the device. Never logged, never shown whole: the password / MAC stays in the app's own storage and every
+// message about a link goes through `redact` (security.md). File playlists stay on this TV and are never sent in a
+// handoff or account backup.
 
 import { MARKER, normalizeMac, normalizePortal, redact as redactStalker } from "./stalker.ts";
 
@@ -13,7 +14,8 @@ export type PlaylistLogin =
           readonly mac: string;
           readonly guideUrl: string;
           readonly name: string;
-      };
+      }
+    | { readonly kind: "file"; readonly storageId: string; readonly guideUrl: string; readonly name: string };
 
 const withScheme = (value: string): string => (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
 
@@ -28,6 +30,8 @@ export function xtreamLogin(server: string, username: string, password: string, 
 export function m3uLogin(url: string, guideUrl = "", name = ""): PlaylistLogin | null {
     const link = url.trim();
     if (!link) return null;
+    // A local file URI belongs on this device only; handoff and paste never invent a file playlist this way.
+    if (/^file:/i.test(link)) return null;
     return { kind: "m3u", url: withScheme(link), guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "", name: name.trim() };
 }
 
@@ -40,6 +44,18 @@ export function stalkerLogin(portal: string, mac: string, guideUrl = "", name = 
         kind: "stalker",
         portal: normalizePortal(address),
         mac: normalized,
+        guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "",
+        name: name.trim(),
+    };
+}
+
+/** A playlist file already copied into the app's storage (`storageId`), like Android's `file:` copy under `files/playlists/`. */
+export function fileLogin(storageId: string, guideUrl = "", name = ""): PlaylistLogin | null {
+    const id = storageId.trim();
+    if (!id) return null;
+    return {
+        kind: "file",
+        storageId: id,
         guideUrl: guideUrl.trim() ? withScheme(guideUrl.trim()) : "",
         name: name.trim(),
     };
@@ -78,27 +94,29 @@ function decode(value: string): string {
     }
 }
 
-/** The name a playlist shows under: its own, or the server's / portal's host. */
+/** The name a playlist shows under: its own, or the server's / portal's host, or "Playlist" for a nameless file. */
 export function playlistName(login: PlaylistLogin): string {
     if (login.name) return login.name;
+    if (login.kind === "file") return "Playlist";
     const link = login.kind === "xtream" ? login.server : login.kind === "stalker" ? login.portal : login.url;
     const host = /^[a-z][a-z0-9+.-]*:\/\/([^/?#:]+)/i.exec(link)?.[1];
     return host ?? "Playlist";
 }
 
-/** The same playlist, whatever its name: same server and user, same portal and MAC, or same link. */
+/** The same playlist, whatever its name: same server and user, same portal and MAC, same link, or the same stored file copy. */
 export function samePlaylist(a: PlaylistLogin, b: PlaylistLogin): boolean {
     if (a.kind === "xtream" && b.kind === "xtream") return a.server.toLowerCase() === b.server.toLowerCase() && a.username === b.username;
     if (a.kind === "m3u" && b.kind === "m3u") return a.url === b.url;
     if (a.kind === "stalker" && b.kind === "stalker")
         return a.portal.toLowerCase() === b.portal.toLowerCase() && a.mac.toUpperCase() === b.mac.toUpperCase();
+    if (a.kind === "file" && b.kind === "file") return a.storageId === b.storageId;
     return false;
 }
 
 /**
  * The playlists in what a phone sealed for the TV: the phone page's `{ version, playlists }` or the app's whole sync
- * copy, whose `playlists` have the same fields. The one in use on the phone comes first. Playlist files stay out
- * (they belong to the phone). MAC portals come through once the phone / backup sent `playlistUrl: "stalker:"`.
+ * copy, whose `playlists` have the same fields. The one in use on the phone comes first. File playlists stay out
+ * (they belong on each device only). MAC portals come through once the phone / backup sent `playlistUrl: "stalker:"`.
  */
 export function fromHandoff(json: string): PlaylistLogin[] {
     let root: unknown;
@@ -144,5 +162,6 @@ export function handoffAccountLink(json: string): string | null {
 export function redactLogin(login: PlaylistLogin, text: string): string {
     if (login.kind === "stalker") return redactStalker(text, login.portal, login.mac);
     if (login.kind === "m3u") return text.split(login.url).join("[playlist link]");
+    if (login.kind === "file") return text;
     return text.split(login.password).join("[password]").split(login.username).join("[user]");
 }
