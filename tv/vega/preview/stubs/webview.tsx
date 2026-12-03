@@ -7,10 +7,14 @@ type Source = { uri: string; headers?: Record<string, string> };
 export function WebView({
     source,
     style,
+    accessibilityLabel,
     onError,
 }: {
     source?: Source;
     style?: object;
+    focusable?: boolean;
+    hasTVPreferredFocus?: boolean;
+    accessibilityLabel?: string;
     javaScriptEnabled?: boolean;
     domStorageEnabled?: boolean;
     mediaPlaybackRequiresUserAction?: boolean;
@@ -20,7 +24,7 @@ export function WebView({
     onHttpError?: (e: { nativeEvent: { isMainFrame: boolean } }) => void;
 }) {
     return (
-        <View style={[{ overflow: "hidden", backgroundColor: "#000" }, style]}>
+        <View accessibilityLabel={accessibilityLabel} style={[{ overflow: "hidden", backgroundColor: "#000" }, style]}>
             {source?.uri ? (
                 <iframe
                     title="trailer"
