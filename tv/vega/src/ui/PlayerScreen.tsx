@@ -2,8 +2,9 @@
 // themselves after a few seconds; up and down change channel while they're hidden; number keys jump to a channel;
 // Back hides them, then closes the player. A movie or episode shows its name and where it is instead: OK pauses and
 // plays, left and right skip 10 seconds back and forward, and where it was left is kept. A stream that won't start
-// says so in words, with Try again.
-import { KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
+// says so in words, with Try again. Top-row tools: OpenSubtitles (this thread) → timing (other) → Audio → CC → speed.
+// Caption styling, subtitle timing and remembered-track match/save are other threads.
+import { KeplerCaptionsView, KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -12,6 +13,16 @@ import type { AppModel, State } from "../app/model";
 import { lineAt, onDemand, problemMessage, resultLabel } from "../app/subtitles";
 import type { Playable } from "../core/models";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
+import {
+    hasAudioChoice,
+    hasTextChoice,
+    nextAudioIndex,
+    nextTextIndex,
+    selectedAudioIndex,
+    selectedTextIndex,
+    trackDisplayName,
+    type PlaybackTrack,
+} from "../platform/playbackTracks";
 import { Button, Focusable, ProgressBar, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
@@ -35,7 +46,14 @@ export const PlayerScreen = React.forwardRef<
         model: AppModel;
         state: State;
         player: VegaPlayer;
-        shown?: { controls?: boolean; playback?: PlaybackState; position?: { at: number; length: number }; paused?: boolean };
+        shown?: {
+            controls?: boolean;
+            playback?: PlaybackState;
+            position?: { at: number; length: number };
+            paused?: boolean;
+            /** Preview / tests: seed the track lists (URL mode usually leaves them empty). */
+            tracks?: { audio: PlaybackTrack[]; text: PlaybackTrack[] };
+        };
     }
 >(function PlayerScreen({ model, state, player, shown }, ref) {
     const dp = useDp();
@@ -49,6 +67,9 @@ export const PlayerScreen = React.forwardRef<
     const guide = channel ? (state.guide[channel.id] ?? []) : [];
     const [position, setPosition] = React.useState(shown?.position ?? { at: 0, length: 0 });
     const [paused, setPaused] = React.useState(!!shown?.paused);
+    const [tracks, setTracks] = React.useState<{ audio: PlaybackTrack[]; text: PlaybackTrack[] }>(shown?.tracks ?? { audio: [], text: [] });
+    const [audioAt, setAudioAt] = React.useState(() => selectedAudioIndex(shown?.tracks?.audio ?? []));
+    const [textAt, setTextAt] = React.useState(() => selectedTextIndex(shown?.tracks?.text ?? []));
     const [searchOpen, setSearchOpen] = React.useState(false);
     const tune = vod ? null : state.tune;
     const canSearch = !!vod && onDemand(vod) && model.subtitleSearchOn();
@@ -71,11 +92,19 @@ export const PlayerScreen = React.forwardRef<
             setPlayback(next);
             model.playback(next);
         };
+        player.onTracks = () => {
+            const next = player.tracks();
+            setTracks(next);
+            setAudioAt(selectedAudioIndex(next.audio));
+            setTextAt(selectedTextIndex(next.text));
+        };
         player.onEnded = () => {
             void model.vodEnded();
         };
+        player.onTracks();
         return () => {
             player.onState = () => {};
+            player.onTracks = () => {};
             player.onEnded = () => {};
         };
     }, [player, model, shown]);
@@ -113,7 +142,7 @@ export const PlayerScreen = React.forwardRef<
     }));
 
     useTVEventHandler((event: HWEvent) => {
-        if (shown || event.eventKeyAction === 1) return;
+        if (shown || event.eventKeyAction === 1 || searchOpen) return;
         const type = event.eventType;
         if (vod) {
             if (type === "select" || type === "play_pause" || type === "playpause") {
@@ -152,12 +181,40 @@ export const PlayerScreen = React.forwardRef<
         if (type === "select" || type === "menu" || type === "info" || type === "left" || type === "right") showControls();
     });
 
+    const cycleAudio = () => {
+        if (!hasAudioChoice(tracks.audio)) return;
+        const next = nextAudioIndex(tracks.audio, audioAt);
+        setAudioAt(next);
+        if (!shown) player.selectAudio(next);
+        showControls();
+    };
+
+    const cycleText = () => {
+        if (!hasTextChoice(tracks.text)) return;
+        const next = nextTextIndex(tracks.text, textAt);
+        setTextAt(next);
+        if (!shown) player.selectText(next);
+        showControls();
+    };
+
+    const audioLabel = hasAudioChoice(tracks.audio)
+        ? `${t.audio}: ${trackDisplayName(tracks.audio[audioAt] ?? tracks.audio[0]!, audioAt, t.track)}`
+        : t.audio;
+    const textLabel = hasTextChoice(tracks.text)
+        ? `${t.captions}: ${textAt < 0 ? t.captionsOff : trackDisplayName(tracks.text[textAt]!, textAt, t.track)}`
+        : t.captions;
+
     return (
         <View style={{ flex: 1, backgroundColor: "#000" }}>
             <KeplerVideoSurfaceView
                 style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
                 onSurfaceViewCreated={(handle: string) => player.setSurface(handle)}
                 onSurfaceViewDestroyed={() => player.setSurface(null)}
+            />
+            <KeplerCaptionsView
+                show
+                style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                onCaptionViewCreated={(handle: string) => player.setCaptions(handle)}
             />
             {playback === "starting" || playback === "buffering" ? (
                 <View
@@ -245,6 +302,36 @@ export const PlayerScreen = React.forwardRef<
                 </Text>
             ) : null}
             {searchOpen && vod ? <SubtitleSearchPanel model={model} vod={vod} onClose={() => setSearchOpen(false)} /> : null}
+            {controls && !searchOpen ? (
+                // Top row: OpenSubtitles first, then timing (other thread), Audio, CC, speed.
+                <View
+                    style={{
+                        position: "absolute",
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        flexDirection: "row",
+                        justifyContent: "flex-end",
+                        alignItems: "center",
+                        gap: dp(10),
+                        paddingHorizontal: dp(SAFE.side + 24),
+                        paddingTop: dp(SAFE.top + 12),
+                    }}
+                >
+                    {canSearch ? <Button label={t.subtitleSearch} start filled onPress={() => setSearchOpen(true)} /> : null}
+                    <Button label={audioLabel} disabled={!hasAudioChoice(tracks.audio)} onPress={cycleAudio} />
+                    <Button label={textLabel} disabled={!hasTextChoice(tracks.text)} onPress={cycleText} />
+                    {vod ? (
+                        <Button
+                            label={`${t.speed}: ${t.speedLabel(state.vodSpeed)}`}
+                            onPress={() => {
+                                model.bumpSpeed();
+                                showControls();
+                            }}
+                        />
+                    ) : null}
+                </View>
+            ) : null}
             {controls && channel ? (
                 <View
                     style={{
@@ -299,27 +386,11 @@ export const PlayerScreen = React.forwardRef<
                         gap: dp(10),
                     }}
                 >
-                    {canSearch ? (
-                        <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-                            <Button label={t.subtitleSearch} start filled onPress={() => setSearchOpen(true)} />
-                        </View>
-                    ) : null}
-                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: dp(14) }}>
-                        <View style={{ flexDirection: "row", alignItems: "baseline", gap: dp(14), flexShrink: 1 }}>
-                            <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1 }}>
-                                {vod.title}
-                            </Text>
-                            {paused ? (
-                                <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text>
-                            ) : null}
-                        </View>
-                        <Button
-                            label={`${t.speed}: ${t.speedLabel(state.vodSpeed)}`}
-                            onPress={() => {
-                                model.bumpSpeed();
-                                showControls();
-                            }}
-                        />
+                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: dp(14) }}>
+                        <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1 }}>
+                            {vod.title}
+                        </Text>
+                        {paused ? <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text> : null}
                     </View>
                     {vod.subtitle ? (
                         <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(15) }}>
