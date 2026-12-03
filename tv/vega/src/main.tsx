@@ -3,11 +3,13 @@ import type { Fetch } from "@tuned/shared/platform";
 import { xhrHttp } from "./core/http";
 import { deviceLanguages } from "./platform/language";
 import { KEYS } from "./platform/keys";
+import { getPeriodicTasks } from "./platform/periodicTasks";
 import { chooseLanguage, locale } from "./ui/strings";
 import { makeApp } from "./App";
 import { random } from "./platform/random";
 import { deviceStore } from "./platform/store";
 import { VegaPlayer } from "./platform/VegaPlayer";
+import { headlessStore, mirrorStore } from "./work/headlessStore";
 
 // Every line in the stick's language, before anything is drawn.
 chooseLanguage(deviceLanguages());
@@ -20,9 +22,13 @@ const fetch: Fetch = (url, init) => globalThis.fetch(url, init as RequestInit);
 /** Background work starts once the first screen has had a few seconds to draw (QuietStart on Android). */
 const quietStart = () => new Promise<void>((resolve) => setTimeout(resolve, 3000));
 
+/** Mirror AsyncStorage into /data/tuned so Task Manager's headless run can refresh while the UI is closed. */
+const tasks = getPeriodicTasks();
+const store = mirrorStore(deviceStore, tasks ? headlessStore(tasks) : null);
+
 export const App = makeApp(
     {
-        store: deviceStore,
+        store,
         http: xhrHttp(),
         fetch,
         random,
