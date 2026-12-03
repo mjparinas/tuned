@@ -5,7 +5,24 @@ declare global {
     interface Window {
         tizen?: {
             tvinputdevice?: { registerKey(name: string): void; getSupportedKeys?(): { name: string; code: number }[] };
-            application?: { getCurrentApplication(): { exit(): void; hide(): void } };
+            application?: {
+                getCurrentApplication(): { exit(): void; hide(): void };
+                launch(id: string, successCallback?: () => void, errorCallback?: (error: unknown) => void): void;
+                launchAppControl(
+                    appControl: unknown,
+                    id?: string | null,
+                    successCallback?: () => void,
+                    errorCallback?: (error: unknown) => void,
+                ): void;
+            };
+            ApplicationControl?: new (
+                operation: string,
+                uri: string | null,
+                mime: string | null,
+                category: string | null,
+                data: unknown[] | null,
+            ) => unknown;
+            ApplicationControlData?: new (key: string, value: string[]) => unknown;
             systeminfo?: unknown;
         };
         webapis?: {
