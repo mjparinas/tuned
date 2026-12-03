@@ -3,6 +3,7 @@
 import type { Item } from "@tuned/shared";
 import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
 import { kindItems, settings, visibleItems } from "../app.ts";
+import { maybeHideAfterPlayFailure, notePicture } from "../channel-health.ts";
 import { log } from "../log.ts";
 import { notice } from "../my-lists.ts";
 import { t } from "../strings.ts";
@@ -106,6 +107,7 @@ export function resetReconnect(item: Item, previousId: string | null = null): vo
 export function pictureShown(item: Item): void {
     pictured = true;
     liveRetries = 0;
+    notePicture();
     if (ensureSearch().searching) ensureSearch().pictured();
     else markPlayed?.(item.id);
     hooks?.set((p) => (p.note ? { ...p, note: null } : p));
@@ -161,6 +163,7 @@ export async function handleLiveDrop(item: Item, list: readonly Item[]): Promise
         );
         if (s.begin(ids)) return true;
     }
+    void maybeHideAfterPlayFailure(item);
     return false;
 }
 

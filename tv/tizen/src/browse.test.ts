@@ -40,6 +40,9 @@ test("browse settings fall back to the defaults", () => {
         autoSubtitles: true,
         skipIntroMs: 85_000,
         autoPlayNext: true,
+        hideDeadChannels: true,
+        hideFailedOnPlay: true,
+        hidePlaceholders: true,
     });
     assert.equal(browsePrefs({ tuneWaitS: 3, sortMovies: "nope" as never }).tuneWaitS, 8);
     assert.equal(browsePrefs({ hideAdult: false, hide247: true, sortShows: "title", tuneWaitS: 12 }).sortShows, "title");

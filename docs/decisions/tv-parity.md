@@ -1,6 +1,136 @@
-# TV parity (Samsung Tizen and Vega OS beside Android TV)
+# Tuned TV feature inventory and parity
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The overview table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records gaps that are hard on a given OS, and what the closest workable subset is (MAC portals, media servers, instant playlist switching, mini guide, start-on-last-channel, channel numbers / flip back, account backup, whole-show Favourites, filmography and episode artwork, watched marks and new-episode badges, guide programme search, list now/next, Recent channels, Favourites order, episode player controls, Trakt/Simkl history import, local M3U file import, background refresh, recording, live pause/rewind, trailers, OpenSubtitles, in-band audio / CC, caption style, subtitle timing, replay with captions and remembered tracks, and live reconnect / backup copies; Melvin, 2026-12-02).
+**Re-audited 2026-12-03** against `origin/staging` at `10e2b997`. Compares Android TV, the Android-based Fire OS `amazon` build, Samsung Tizen and Fire TV on Vega OS. Tuned plays sources supplied by the viewer. Detail for hard OS gaps and closest workable subsets follows the status tables (kept from the merged parity ports). The overview for agents also lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27).
+
+**Reading the table** (status values):
+
+| Status                   | Meaning                                                                                                                                                |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Complete**             | Matches Android TV behaviour for that client (including “with build key” / store-appropriate variants).                                                |
+| **Partial (incomplete)** | Something useful ships, but more app work can still close the gap to Android TV.                                                                       |
+| **Partial (OS-limited)** | Something useful ships, and the remaining Android behaviour cannot be finished on this OS/platform (player API, lifecycle, storage, or SDK privilege). |
+| **Not possible**         | Android’s behaviour cannot be offered on this OS/platform; there is no workable equivalent under Tuned’s rules.                                        |
+
+Other labels used only where they are not the four above: **Off by design** (Tuned product choice, not an OS ban), **Play build** / **Tuned account only** (Premium purchase path). The final column names the restriction or leftover work. Hardware/codec limits that still leave the feature working when the device supports it stay **Complete**, with the limit in the notes.
+
+## Sources and account
+
+| Feature                                                          | Android TV | Fire OS            | Samsung Tizen        | Vega OS              | Gap or restriction                                                                                                                                                           |
+| ---------------------------------------------------------------- | ---------- | ------------------ | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Xtream Codes login                                               | Complete   | Complete           | Complete             | Complete             | Server and credentials are supplied by the viewer.                                                                                                                           |
+| Remote M3U and XMLTV links                                       | Complete   | Complete           | Complete             | Complete             | The guide may be supplied by URL or advertised by the playlist.                                                                                                              |
+| Local M3U file import                                            | Complete   | Complete           | Complete             | Partial (OS-limited) | Tizen: TV file picker / USB. Vega: no system file picker — paste M3U text only. Copies stay on-device; not in handoff/backup.                                                |
+| Stalker / MAC portals                                            | Complete   | Complete           | Complete             | Complete             | Shared `@tuned/shared/stalker`. Portal catch-up / Stalker live rewind are separate player gaps below.                                                                        |
+| Plex, Jellyfin and Emby                                          | Complete   | Complete           | Complete             | Complete             | Shared `@tuned/shared/mediaserver`. LAN / cleartext quirks per device.                                                                                                       |
+| Phone sign-in and playlist handoff                               | Complete   | Complete           | Complete             | Complete             | QR and code; compatible types include MAC and media servers.                                                                                                                 |
+| Multiple playlists                                               | Complete   | Complete           | Complete             | Complete             | Premium.                                                                                                                                                                     |
+| Android-style instant switch to cached playlists                 | Complete   | Complete           | Complete             | Complete             | Vega keeps the newest 3 catalogues (stick storage); a pruned one downloads again — same KEEP count as Android.                                                               |
+| Premium entitlement and account seats                            | Complete   | Complete           | Complete             | Complete             | Fire OS, Tizen and Vega unlock Premium from the Tuned account.                                                                                                               |
+| In-app Premium purchase                                          | Play build | Tuned account only | Tuned account only   | Tuned account only   | Product decision. Amazon IAP unused.                                                                                                                                         |
+| Full account backup, settings sync and shared-catalogue fallback | Complete   | Complete           | Partial (incomplete) | Partial (incomplete) | Openable playlists + TV settings + catalogue **read**/fallback ship; SharedChannels **upload** after refresh and full phone settings keys can still be finished in app work. |
+| Profiles, parental PIN and kids profiles                         | Complete   | Complete           | Complete             | Complete             | Ports read profiles from the account; management stays on phone/web (same TV product choice as Android TV).                                                                  |
+
+## Browse and guide
+
+| Feature                                                    | Android TV | Fire OS  | Samsung Tizen        | Vega OS              | Gap or restriction                                                                                                           |
+| ---------------------------------------------------------- | ---------- | -------- | -------------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Live TV, Movies and Shows                                  | Complete   | Complete | Complete             | Complete             | Cached open when available.                                                                                                  |
+| Text search across the catalogue                           | Complete   | Complete | Complete             | Complete             | Voice covered separately.                                                                                                    |
+| Search programme titles in the guide                       | Complete   | Complete | Complete             | Partial (incomplete) | Vega Xtream searches only programmes already loaded for the grid — more session guide loading can widen it.                  |
+| Movie and show sorting                                     | Complete   | Complete | Complete             | Complete             | Five orders; narrower background TMDB enrichment on the ports.                                                               |
+| Adult and 24/7 filtering                                   | Complete   | Complete | Complete             | Complete             | Adult PIN when set on the account.                                                                                           |
+| Country, language, quick filters, hidden and pinned groups | Complete   | Complete | Partial (incomplete) | Partial (incomplete) | Adult / 24/7 only today. Android LiveFilters, pinned and hidden groups are unported app work.                                |
+| Recent channels and custom favourite order                 | Complete   | Complete | Complete             | Complete             | Recent capped at 200 on the TVs (storage). Order favourites syncs channel positions.                                         |
+| Channel and movie favourites                               | Complete   | Complete | Complete             | Complete             | Account profile when available.                                                                                              |
+| Whole-show favourites                                      | Complete   | Complete | Complete             | Complete             | `StableId.show` / `showFavouriteId` through the backup.                                                                      |
+| Custom lists and synced channel names/logos                | Complete   | Complete | Complete             | Complete             | Rename/logo edits stay on phone/web.                                                                                         |
+| Guide grid and provider catch-up                           | Complete   | Complete | Complete             | Complete             | When the provider supplies recordings / a compatible link.                                                                   |
+| Now and Next in channel lists                              | Complete   | Complete | Complete             | Complete             | Vega puts both lines under each row (no Android/Tizen side pane — layout only).                                              |
+| Guide and live-event reminders                             | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | In-app while open is Complete for that subset. Waking a closed/suspended app for a reminder is not available on these ports. |
+| Live events, following and auto-tune                       | Complete   | Complete | Complete             | Complete             | Android still has richer quality / recovery options.                                                                         |
+| Continue watching, resume and editing                      | Complete   | Complete | Complete             | Complete             | Edit / Clear all; account clears need known item ids.                                                                        |
+| Watched marks and new-episode badges                       | Complete   | Complete | Complete             | Complete             | Synced via `progress` / `seen`. Poster “N new” before first open is narrower on deferred Xtream.                             |
+| TMDB details and episode names                             | Complete   | Complete | Complete             | Complete             | When `TMDB_API_KEY` is built in.                                                                                             |
+| Actor filmographies and episode artwork                    | Complete   | Complete | Complete             | Complete             | Vega often shows a plain tile until TMDB stills load (esp. M3U).                                                             |
+| Trakt and Simkl sign-in and scrobbling                     | Complete   | Complete | Complete             | Complete             | When service ids are built in.                                                                                               |
+| Import watched history from Trakt and Simkl                | Complete   | Complete | Complete             | Complete             | Episodes match only rows already on the TV.                                                                                  |
+
+## Player
+
+| Feature                                                             | Android TV | Fire OS  | Samsung Tizen        | Vega OS              | Gap or restriction                                                                                                                                                        |
+| ------------------------------------------------------------------- | ---------- | -------- | -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Native playback, on-demand pause and seek                           | Complete   | Complete | Complete             | Complete             | Media3 / AVPlay / W3C Media; codecs vary by device.                                                                                                                       |
+| Adaptive HLS                                                        | Complete   | Complete | Complete             | Partial (incomplete) | Tizen: AVPlay when the stream/device supports HLS. Vega: MSE / patched hls.js path is possible per Amazon docs but still deferred product work.                           |
+| Single stream and rapid channel switching                           | Complete   | Complete | Complete             | Complete             | Connection guards on both ports.                                                                                                                                          |
+| Channel numbers and previous channel                                | Complete   | Complete | Complete             | Complete             | Vega: on-screen Last channel; digit keys when the stick has them.                                                                                                         |
+| In-player mini guide and start on last channel                      | Complete   | Complete | Complete             | Complete             | Guide key on Tizen; Menu on Vega (Fire remotes).                                                                                                                          |
+| Automatic live reconnect and backup streams                         | Complete   | Complete | Complete             | Complete             | No ConnectivityManager “reconnect when online” on either TV (no OS network callback).                                                                                     |
+| Audio and in-band subtitle track selection                          | Complete   | Complete | Complete             | Partial (OS-limited) | Vega UI is ready; Amazon URL mode usually lists no `audioTracks` / `textTracks`. MSE might change that later; today’s ceiling is the player API.                          |
+| Caption styling, timing, replay with captions and remembered tracks | Complete   | Complete | Complete             | Partial (OS-limited) | Ships when the player lists caption tracks; live MPEG-TS in-band captions and full style parity are blocked by URL-mode APIs.                                             |
+| OpenSubtitles search                                                | Complete   | Complete | Complete             | Complete             | When `OPENSUBTITLES_API_KEY` is built in; SRT overlay.                                                                                                                    |
+| Episode queue, next episode, skip intro and playback speed          | Complete   | Complete | Complete             | Complete             | Learned intros stay on-device (not in account backup) — small sync leftover, not OS-blocked.                                                                              |
+| Frame-rate matching, tunnelled playback and sound delay             | Complete   | Complete | Not possible         | Not possible         | Media3 / Android display APIs. Vega’s auto frame-rate APIs need a privilege third-party apps do not get.                                                                  |
+| Live pause and rewind                                               | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | Pause freeze + provider DVR/seekable when offered. Android-style local LiveBuffer / segmenter is not available without a second connection or unsupported native capture. |
+| Instant and scheduled recording                                     | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | Capture stops the picture (players do not tee bytes). Unattended while hidden is blocked by Samsung suspend / Vega media-release rules.                                   |
+| YouTube trailers                                                    | Complete   | Complete | Complete             | Partial (incomplete) | Tizen opens Samsung YouTube. Vega official WebView embed ships; stick D-pad inside YouTube chrome still needs device proof / polish.                                      |
+
+## System and store
+
+| Feature                                         | Android TV    | Fire OS              | Samsung Tizen        | Vega OS              | Gap or restriction                                                                                                                                                                                           |
+| ----------------------------------------------- | ------------- | -------------------- | -------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Background refresh or playback while hidden     | Complete      | Complete             | Not possible         | Partial (OS-limited) | Tizen consumer web apps are suspended when hidden — refresh/playback while hidden is not possible. Vega: Task Manager refresh on OS 2.0; playback while hidden is not allowed (must release media).          |
+| Android picture-in-picture and Back mini player | Complete      | Complete             | Not possible         | Not possible         | Android system PiP / mini player do not exist on these ports; the TV is already the screen.                                                                                                                  |
+| DLNA cast sender                                | Complete      | Complete             | Not possible         | Partial (incomplete) | Tizen web app has no SSDP/sockets path Tuned can use. Vega still needs a compatible discovery API evaluation / port.                                                                                         |
+| Google Cast sender from the TV                  | Off by design | Not possible         | Not possible         | Not possible         | Tuned skips Cast on Android TV; Fire OS / Tizen / Vega have no Google Cast SDK path.                                                                                                                         |
+| System Watch Next and favourites rows           | Complete      | Partial (incomplete) | Partial (incomplete) | Partial (incomplete) | Android TvProvider. Fire OS compatibility unverified. Samsung / Amazon launcher row APIs are separate unfinished integrations; in-app Continue watching exists.                                              |
+| Voice search                                    | Complete      | Complete             | Partial (incomplete) | Partial (incomplete) | Android when a speech recognizer exists. Vendor mic / voice integrations on Tizen and Vega are unported app+SDK work.                                                                                        |
+| D-pad focus and translated UI                   | Complete      | Complete             | Complete             | Complete             | Screen readers, real remotes and RTL still need device testing.                                                                                                                                              |
+| Overscan calibration and appearance settings    | Complete      | Complete             | Partial (incomplete) | Partial (incomplete) | Safe-area + dark UI ship; Calibrate screen and richer themes are unported app work.                                                                                                                          |
+| Channel health scans and playback diagnostics   | Complete      | Complete             | Complete             | Complete             | Settings › Channel health (scan, hide dead / won't-play / empty events, report, Show again) and App log › Send to Tuned on both ports; one-connection + watching-first; shared `@tuned/shared/channel-scan`. |
+| App updates                                     | Complete      | Complete             | Complete             | Complete             | Play/GitHub vs Amazon vs Samsung store — each store’s path.                                                                                                                                                  |
+| Android APK installation                        | Complete      | Complete             | Not possible         | Not possible         | Samsung `.wgt` and Vega `.vpkg` only.                                                                                                                                                                        |
+| Offline title downloads and phone widgets       | Off by design | Off by design        | Off by design        | Off by design        | TV product scope (not an OS ban on every form of local file use).                                                                                                                                            |
+| Sleep timer, multiview and live preview         | Off by design | Off by design        | Off by design        | Off by design        | Product / one-connection rule. Multiview and live preview would also need a second provider stream.                                                                                                          |
+
+## Outstanding after this re-audit
+
+### Partial (incomplete) — more app work can still close the gap
+
+1. **Country / language / quick filters, pinned and hidden groups** on Tizen and Vega.
+2. **SharedChannels upload** after a TV refresh, and **full settings sync** for phone-only keys.
+3. **Vega guide programme search** over more than loaded Xtream grid rows.
+4. **Adaptive HLS on Vega** (MSE path deferred, not OS-forbidden).
+5. **Vega YouTube trailer** remote polish / device verification.
+6. **Overscan calibration and richer appearance**.
+7. **Watch Next / launcher favourites rows** (vendor integrations) and **voice search**.
+8. **Vega DLNA** if a discovery API proves usable.
+9. Smaller leftovers: learned intros in backup; Trakt/Simkl import for episodes not yet on device.
+
+### Partial (OS-limited) — closest subset already shipped; Android remainder blocked
+
+1. **Vega local M3U** — paste only (no system file picker).
+2. **Reminders while the app is closed** on both ports.
+3. **Vega Audio / in-band CC and caption pipeline** under Amazon URL mode.
+4. **Live pause/rewind** beyond provider DVR (no local LiveBuffer).
+5. **Recording** that keeps the picture on screen, and capture while the app is hidden.
+6. **Vega background playback while hidden** (refresh via Task Manager can ship; playback cannot).
+
+### Not possible on these ports
+
+1. **Tizen background refresh/playback while hidden** (web app suspended).
+2. **Android PiP / Back mini player** APIs on Tizen and Vega.
+3. **Frame-rate matching, tunnelling, sound delay** as on Media3.
+4. **Tizen DLNA** without socket/SSDP support Tuned can use.
+5. **Google Cast sender** on Fire OS / Tizen / Vega.
+6. **Installing the Android APK** on Tizen or Vega.
+
+### Off by design (not OS)
+
+Sleep timer, multiview, live preview, offline title downloads and phone widgets, Cast-from-TV on Android TV, account-only Premium on non-Play builds.
+
+## Changes since the 2026-12-02 inventory
+
+Closed or moved to Complete / usable Partial on both ports (unless noted): local M3U, MAC portals, media servers, instant playlist switch, account backup/settings/catalogue fallback, guide programme search, Recent + Order favourites, whole-show favourites, Now/Next on Vega, watched marks + new-episode badges, filmography + episode art, Trakt/Simkl history import, Vega channel numbers / flip back, mini guide + start on last channel, live reconnect + backup streams, OpenSubtitles, episode queue / Skip intro / speed, captions/timing/replay/remembered tracks, Tizen trailers, Vega background Task Manager refresh, and OS-limited recording + live pause/rewind.
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -308,6 +438,20 @@ Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing
 | Subtitle search            | OpenSubtitles, with the app's key                                  | Yes when `OPENSUBTITLES_API_KEY` is built in; SRT drawn by the same overlay                                                                     | Yes when the key is built in; SRT drawn as Tuned's overlay (no `addTextTrack`)                    |
 
 **Why Vega can do less** (details in [Vega OS](vega.md#captions)): Amazon's `VideoPlayer` in URL mode marks `textTracks`, `audioTracks` and `addTextTrack` as `@hidden` (not promised), exposes no captions carried inside a live MPEG-TS stream, documents its own caption renderer only for MSE mode and only with the system's captions setting on, and has no hook to change cues as they're read. Everything on the stick treats "no tracks" as normal, so the settings are kept and nothing breaks when a stream offers none.
+
+## Channel health scans and playback diagnostics (2026-12-03)
+
+Ported Android's Settings › Channel health and TV-style Logs › Send to Tuned ([channel-scan](channel-scan.md), [diagnostics](diagnostics.md)).
+
+| Piece                                                                       | Android        | Tizen                              | Vega |
+| --------------------------------------------------------------------------- | -------------- | ---------------------------------- | ---- |
+| Scan every live channel, one at a time, with real progress / ETA            | Yes            | Yes (`@tuned/shared/channel-scan`) | Yes  |
+| Blame rules (internet / server / other channels; two scans six hours apart) | Yes            | Yes                                | Yes  |
+| Hide dead / won't-play / empty event slots; Show again; sports never hidden | Yes            | Yes                                | Yes  |
+| Pauses while watching (one connection)                                      | Yes            | Yes                                | Yes  |
+| App log › Send to Tuned (no typing; scrubbed log + device details)          | Yes on TV Logs | Yes                                | Yes  |
+
+Neither TV has ConnectivityManager: internet checks use a short account or site fetch. Report a problem with a typed message stays phone-only.
 
 ## Related
 

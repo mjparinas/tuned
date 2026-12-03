@@ -13,6 +13,7 @@ import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
 import { FavouriteOrderScreen } from "./favourite-order.tsx";
+import { HealthScreen } from "./health.tsx";
 import { LogScreen } from "./log.tsx";
 import { routes, type Route } from "./nav.ts";
 import { PersonPageScreen } from "./person.tsx";
@@ -37,6 +38,8 @@ function screenFor(route: Route) {
             return <Manual />;
         case "log":
             return <LogScreen />;
+        case "health":
+            return <HealthScreen />;
         case "favourite-order":
             return <FavouriteOrderScreen />;
         case "profiles":

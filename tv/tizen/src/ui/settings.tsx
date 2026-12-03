@@ -220,6 +220,10 @@ export function Settings(props: { height: number }) {
                     <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
                 </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
+                <button type="button" class="row" data-focus onClick={() => open({ name: "health" })}>
+                    <span class="grow">{t.healthTitle}</span>
+                    <span class="muted">{t.healthSummary}</span>
+                </button>
                 <button type="button" class="row" data-focus onClick={() => open({ name: "log" })}>
                     {t.log}
                 </button>
