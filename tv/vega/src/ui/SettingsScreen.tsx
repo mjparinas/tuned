@@ -250,6 +250,35 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <ManageLists model={model} state={state} />
                     </Section>
                 ) : null}
+                <Section title={t.recordings}>
+                    <Line text={t.recordingPeriodicNote} />
+                    {state.recordings.filter((r) => !r.writing && r.durationMs > 0).length === 0 ? (
+                        <Line text={t.noRecordings} />
+                    ) : (
+                        state.recordings
+                            .filter((r) => !r.writing && r.durationMs > 0)
+                            .map((r) => (
+                                <View key={r.id} style={{ flexDirection: "row", alignItems: "center", gap: dp(10) }}>
+                                    <Text style={{ flex: 1, color: colours.text, fontSize: dp(15) }} numberOfLines={1}>
+                                        {r.title ?? r.channel}
+                                    </Text>
+                                    <Button
+                                        label={t.playRecording}
+                                        onPress={() =>
+                                            void model.playVod({
+                                                id: `rec:${r.id}`,
+                                                title: r.title ?? r.channel,
+                                                subtitle: r.channel,
+                                                url: r.uri,
+                                                replay: true,
+                                            })
+                                        }
+                                    />
+                                    <Button label={t.deleteRecording} onPress={() => void model.deleteRecording(r.id)} />
+                                </View>
+                            ))
+                    )}
+                </Section>
                 {TRACKERS.filter((name) => model.trackerAvailable(name)).map((name) => (
                     <Section key={name} title={TRACKER_WORDS[name]().name}>
                         <TrackerSection model={model} state={state} name={name} />

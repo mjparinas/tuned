@@ -1164,6 +1164,18 @@ button.row:focus {
     font-size: 28px;
 }
 
+.rec-mark {
+    position: absolute;
+    top: 48px;
+    left: 48px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    color: #fff;
+    background: #c62828;
+    font-size: 22px;
+    font-weight: 700;
+}
+
 .check {
     display: inline-flex;
     align-items: center;

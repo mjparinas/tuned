@@ -77,9 +77,18 @@
 
 - **Words**: every string is in `src/ui/strings/en.ts`, including the download steps, the failures and the account lines that used to sit in `core/` and `app/model.ts`. They say "movies", never "films" (Melvin, 2026-11-27: "instead of films can you call them movies", as on Android and the Samsung app). Each of the Android app's other 11 languages has its own file beside it (Melvin, 2026-11-27: "translate both apps into the 10 languages"), and `main.tsx` picks one from the stick's language (`platform/language.ts`: React Native's `I18nManager` locale, then `Intl`) before the first screen draws, with no picker ([languages](languages.md#the-tv-apps-melvin-2026-11-27)). `test/strings.test.ts` fails when a language lacks a line, and `npm run screenshots` also draws Live TV, Movies, a show and Settings in German, Arabic and Chinese. Mirroring Arabic on a real stick is left to Vega OS and hasn't been checked on one.
 
+## Recording (2026-12-02)
+
+Instant and scheduled live recording ported as far as Vega allows (`@tuned/shared/recording`, `tv/vega/src/recording.ts`; [player](player.md) › Recording, [tv-parity](tv-parity.md)):
+
+- **Instant Record** on live TV takes the one connection: W3C Media does not expose stream bytes for a tee with the picture, so recording stops the picture and captures the channel URL until Stop. Premium, MPEG-TS only.
+- **Scheduled recordings** from the guide (Record on a future programme) clash like Android and run while Tuned is open when nothing plays. Watching comes first.
+- **Unattended**: Vega 2.0 Task Manager periodic headless tasks can run up to about five minutes each. Tuned treats those as optional chunked capture hooks when a Task Manager Turbo Module is present; continuous multi-hour unattended recording without gaps is Partial. While-open scheduling always works.
+- Recordings are listed under Settings › Recordings.
+
 ## Left out, and why
 
-- **Downloads, recording, live rewind, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long downloads, no local server for Tuned's segmenter, and the Appstore updates the app.
+- **Downloads, live rewind, casting, picture-in-picture, the widget and the self-updater**: a Vega app has no background service for long downloads, no local server for Tuned's segmenter, and the Appstore updates the app.
 - **Amazon's patched hls.js** (Melvin, 2026-11-29: leave it out until we get requests for it): Xtream live channels are `.ts` links and stay on URL mode (the stick's GStreamer pipeline). Amazon only promises adaptive `.m3u8` through a JavaScript MSE player, and their patched hls.js is a tarball (not npm) that would be a second open/close path beside URL mode. Until someone asks for an HLS-only provider, leave it out; then add it gated to `.m3u8` only so existing `.ts` / `.mp4` playback stays on URL mode.
 - **No sleep timer, no second video** ([scope](scope.md)).
 
