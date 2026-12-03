@@ -19,7 +19,7 @@ import {
     slotStart,
     ticks,
 } from "@tuned/shared/guide";
-import { GUIDE_DAYS, guideByChannel, guideVersion } from "../app.ts";
+import { GUIDE_DAYS, guideByChannel, guideFocus, guideVersion } from "../app.ts";
 import { log } from "../log.ts";
 import { play, playReplay } from "../player/controller.ts";
 import { scheduled, toggleScheduledRecording } from "../recording.ts";
@@ -48,6 +48,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
     const box = useRef<HTMLDivElement>(null);
     const version = useStore(guideVersion);
     const recording = useStore(scheduled);
+    const jump = useStore(guideFocus);
     const [guide, setGuide] = useState<Map<string, Programme[]>>(new Map());
     const [now, setNow] = useState(Date.now());
     const [row, setRow] = useState(0);
@@ -105,6 +106,16 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         setMessage(null);
         setViewStart((v) => clampStart(reveal(target.start, target.stop, v, VISIBLE), first, last, VISIBLE));
     };
+
+    // Search's "In the guide": land the remote on the matching programme, then clear so a later open starts at now.
+    useEffect(() => {
+        if (!jump || !props.channels.length) return;
+        const at = props.channels.findIndex((c) => c.id === jump.channelId);
+        if (at < 0) return;
+        moveTo(at, jump.start);
+        box.current?.focus({ preventScroll: true });
+        guideFocus.set(null);
+    }, [jump, props.channels]);
 
     const pick = async () => {
         if (!channel || !cell) return;

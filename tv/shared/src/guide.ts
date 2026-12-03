@@ -1,11 +1,19 @@
 // The grid guide and catch-up for the TV apps (playlist.md › Grid guide, Catch-up): the TypeScript twin of
 // core/GuideGrid.kt, core/CatchUp.kt and core/CatchUpTemplate.kt, with no tuned-core import, so Vega's bundle can take it
-// by subpath. Times are epoch milliseconds; a screen only turns them into pixels.
+// by subpath. Times are epoch milliseconds; a screen only turns them into pixels. Whole-guide programme-title search
+// (playlist.md › Whole-guide search) lives here too, using `@tuned/shared/search`'s word matching over the guide already
+// on the device.
+
+import { matcher } from "./search.ts";
 
 export const MINUTE = 60_000;
 export const SLOT = 30 * MINUTE;
 export const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+/** How far ahead whole-guide search looks, as Android's programmes_fts window. */
+export const GUIDE_SEARCH_DAYS = 7;
+/** Cap on "In the guide" results, matching Android's SearchViewModel.GUIDE_LIMIT. */
+export const GUIDE_SEARCH_LIMIT = 40;
 
 /** No provider keeps more than a week worth having in the guide. */
 export const MAX_CATCH_UP_DAYS = 7;
@@ -330,4 +338,75 @@ function pattern(format: string, d: Parts): string | null {
 
 function clamp(n: number, low: number, high: number): number {
     return Math.min(high, Math.max(low, n));
+}
+
+// ---- Whole-guide programme-title search (Android's GuideSearchIndex.search) ----
+
+/** A channel offered to [searchGuideProgrammes]: which guide id its programmes sit under, and how to pick among copies. */
+export interface GuideSearchChannel<C> {
+    readonly channel: C;
+    /** The key programmes are stored under (tvg-id on Tizen, channel id on Vega). */
+    readonly guideId: string;
+    /** Prefer this channel when several share a guide id (a favourite first, as on Android). */
+    readonly favourite?: boolean;
+    /** Playlist order among non-favourites. */
+    readonly order?: number;
+}
+
+export interface GuideSearchProgramme {
+    readonly title: string;
+    readonly start: number;
+    readonly stop: number;
+}
+
+/** One programme found by title, on the channel it's best watched on. */
+export interface GuideSearchHit<C> {
+    readonly title: string;
+    readonly start: number;
+    readonly stop: number;
+    readonly channel: C;
+}
+
+/**
+ * Programmes on now or in the next [GUIDE_SEARCH_DAYS] days whose titles match every typed word by its start, soonest
+ * first. Each programme shows once, on its best channel (a favourite first, then playlist order). Searches only the
+ * guide already passed in — nothing waits on the network.
+ */
+export function searchGuideProgrammes<C>(
+    query: string,
+    channels: readonly GuideSearchChannel<C>[],
+    programmesByChannel: ReadonlyMap<string, readonly GuideSearchProgramme[]>,
+    now: number,
+    limit = GUIDE_SEARCH_LIMIT,
+): GuideSearchHit<C>[] {
+    const match = matcher(query);
+    if (!match || limit <= 0) return [];
+    const until = now + GUIDE_SEARCH_DAYS * DAY;
+    const best = new Map<string, GuideSearchChannel<C>>();
+    for (const row of channels) {
+        if (!row.guideId) continue;
+        const previous = best.get(row.guideId);
+        if (!previous || betterChannel(row, previous)) best.set(row.guideId, row);
+    }
+    const hits: { hit: GuideSearchHit<C>; order: number }[] = [];
+    for (const [guideId, row] of best) {
+        for (const programme of programmesByChannel.get(guideId) ?? []) {
+            if (programme.stop <= now || programme.start >= until) continue;
+            if (!match(programme.title)) continue;
+            hits.push({
+                hit: { title: programme.title, start: programme.start, stop: programme.stop, channel: row.channel },
+                order: row.order ?? 0,
+            });
+        }
+    }
+    hits.sort((a, b) => (a.hit.start !== b.hit.start ? a.hit.start - b.hit.start : a.order - b.order));
+    return hits.slice(0, limit).map((row) => row.hit);
+}
+
+/** A favourite beats a non-favourite; otherwise lower playlist order wins. */
+function betterChannel<C>(next: GuideSearchChannel<C>, previous: GuideSearchChannel<C>): boolean {
+    const nextFav = next.favourite === true;
+    const prevFav = previous.favourite === true;
+    if (nextFav !== prevFav) return nextFav;
+    return (next.order ?? Number.MAX_SAFE_INTEGER) < (previous.order ?? Number.MAX_SAFE_INTEGER);
 }
