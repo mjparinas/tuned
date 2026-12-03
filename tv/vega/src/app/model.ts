@@ -50,6 +50,8 @@ import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable } from "@tuned/sha
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
+import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
+import { decodeIntro, DEFAULT_SKIP_INTRO_MS, encodeIntro, intro, isSkipIntroMs, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
 import { search as searchItems } from "@tuned/shared/search";
@@ -126,6 +128,10 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Settings › Skip intro button length in ms (0 = Off). */
+    skipIntroMs: number;
+    /** Settings › Play next episode automatically. */
+    autoPlayNext: boolean;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -138,6 +144,8 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    autoPlayNext: true,
 };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
@@ -205,6 +213,8 @@ export interface State {
     episodesLoad: { id: string | null; busy: boolean; failed: boolean };
     /** The movie or episode playing; null for live TV. */
     vod: Playable | null;
+    /** VOD playback rate (1 = Normal); ignored for live. */
+    vodSpeed: number;
     /** Where each movie and episode was left, in seconds. */
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
@@ -317,6 +327,7 @@ export class AppModel {
         episodes: {},
         episodesLoad: { id: null, busy: false, failed: false },
         vod: null,
+        vodSpeed: 1,
         positions: {},
         watching: [],
         prefs: DEFAULT_PREFS,
@@ -381,6 +392,10 @@ export class AppModel {
     private titleFrom: Route = "movies";
     /** Whether the saved movies and shows have been read yet (after the first screen, so Live TV comes first). */
     private libraryRead = false;
+    /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
+    private introLesson = new Lesson();
+    private learnedIntro: Intro | null = null;
+    private skippingIntro = false;
     readonly account: TunedAccount;
     readonly stream: OneStream;
     private listeners = new Set<() => void>();
@@ -739,6 +754,8 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
+                    autoPlayNext: saved.autoPlayNext !== false,
                 },
             });
         } catch (error) {
@@ -1109,8 +1126,108 @@ export class AppModel {
         }
         this.scrobbleEnd();
         this.endTune();
-        this.set({ vod: item, route: "player" });
+        this.introLesson = new Lesson();
+        this.skippingIntro = false;
+        this.learnedIntro = item.titleId ? await this.loadLearnedIntro(item.titleId) : null;
+        this.set({ vod: item, vodSpeed: 1, route: "player" });
         await this.stream.play(item.url, from > 0 ? from : undefined);
+    }
+
+    private introStoreKey(titleId: string): string {
+        return `intro.${titleId}`;
+    }
+
+    private async loadLearnedIntro(titleId: string): Promise<Intro | null> {
+        try {
+            return decodeIntro(await this.shared.get(this.introStoreKey(titleId)));
+        } catch {
+            return null;
+        }
+    }
+
+    private saveLearnedIntro(titleId: string | undefined, offer: Intro | null): void {
+        if (!titleId) return;
+        const key = this.introStoreKey(titleId);
+        if (offer) void this.shared.set(key, encodeIntro(offer)).catch(() => undefined);
+        else void this.shared.remove(key).catch(() => undefined);
+    }
+
+    private nextEpisodePlayable(): Playable | null {
+        const vod = this.state.vod;
+        if (!vod?.queue?.length || !vod.titleId || vod.replay) return null;
+        const next = nextInQueue(vod.queue, vod.id);
+        if (!hasNextEpisode({ kind: "episode", showKey: vod.titleId }, next ? { kind: "episode", showKey: next.titleId ?? null } : null)) {
+            return null;
+        }
+        return next;
+    }
+
+    /** Episode end (or Settings auto-play): start the next of the same show, one connection. */
+    async playNextEpisode(): Promise<void> {
+        const vod = this.state.vod;
+        const next = this.nextEpisodePlayable();
+        if (!next || !vod?.queue) return;
+        const at = vod.queue.findIndex((item) => item.id === next.id);
+        await this.playVod({ ...next, queue: at >= 0 ? vod.queue.slice(at) : vod.queue }, 0);
+    }
+
+    nextEpisodeVisible(atSec: number, lengthSec: number): boolean {
+        return !!this.nextEpisodePlayable() && nearEpisodeEnd(lengthSec * 1000, atSec * 1000);
+    }
+
+    skipIntroVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay || paused || this.introLesson.skipped) return false;
+        if (this.nextEpisodeVisible(atSec, lengthSec)) return false;
+        const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
+        return showButton(atSec * 1000, offer);
+    }
+
+    skipIntro(): void {
+        const vod = this.state.vod;
+        const player = this.services.player;
+        if (!vod?.titleId || !player.seekTo) return;
+        const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const at = player.position?.().at ?? 0;
+        if (!offer || !showButton(at * 1000, offer)) return;
+        this.skippingIntro = true;
+        player.seekTo(offer.endMs / 1000);
+    }
+
+    /** A seek by hand near the start teaches this show's intro for later episodes. */
+    noteSeek(fromSec: number, toSec: number): void {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay) return;
+        if (this.skippingIntro) {
+            this.skippingIntro = false;
+            return;
+        }
+        if (this.introLesson.seek(fromSec * 1000, toSec * 1000)) {
+            this.saveLearnedIntro(vod.titleId, this.introLesson.spoiled ? null : this.introLesson.intro);
+        }
+    }
+
+    bumpSpeed(): void {
+        const vod = this.state.vod;
+        const player = this.services.player;
+        if (!vod || !player.setPlaybackRate) return;
+        const next = cycleSpeed(this.state.vodSpeed, PLAYBACK_SPEEDS);
+        if (player.setPlaybackRate(next) === false) return;
+        this.set({ vodSpeed: next });
+    }
+
+    /** VOD reached its end: auto-play the next episode when Settings says so, else leave the player. */
+    async vodEnded(): Promise<void> {
+        const vod = this.state.vod;
+        if (!vod) return;
+        if (vod.titleId && this.state.prefs.autoPlayNext && this.nextEpisodePlayable()) {
+            const where = this.services.player.position?.();
+            if (where) this.pushHistory(vod, where.length || where.at, where.length);
+            this.scrobbleEnd();
+            await this.playNextEpisode();
+            return;
+        }
+        await this.stopPlaying();
     }
 
     /** Keeps where the movie or episode is; one near its end counts as watched and starts over next time. */

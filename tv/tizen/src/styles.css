@@ -710,6 +710,12 @@ button.row:focus {
     flex: 1;
 }
 
+.skip-intro {
+    position: absolute;
+    right: var(--safe-x);
+    bottom: calc(var(--safe-y) + 112px);
+}
+
 /* ---- The grid guide (playlist.md › Grid guide) ---- */
 
 .guide {
