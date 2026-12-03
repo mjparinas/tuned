@@ -6,7 +6,9 @@ import * as React from "react";
 import { FlatList, Image, Text, View, type ViewToken } from "react-native";
 import { FAVOURITES, LIST, RECENT, type AppModel, type State } from "../app/model";
 import type { Category, Channel } from "../core/models";
+import { liveQuickEmpty } from "@tuned/shared/live-filters";
 import { GuideGrid } from "./GuideGrid";
+import { LiveFiltersPanel, liveQuickChipLabel } from "./LiveFilters";
 import { Button, Focusable, Screen, Spinner } from "./parts";
 import { TopBar } from "./TopBar";
 import { t } from "./strings";
@@ -174,9 +176,14 @@ export function LiveScreen({
 }) {
     const dp = useDp();
     const lineup = state.lineup;
+    const [filtersOpen, setFiltersOpen] = React.useState(false);
+    const [hiddenNotice, setHiddenNotice] = React.useState<string | null>(null);
     // Hidden channels and categories (Settings › Content) are left out everywhere, counts included.
     const shown = React.useMemo(() => model.shownChannels(), [model, lineup, state.prefs]);
-    const shownCategories = React.useMemo(() => model.shownCategories("live"), [model, lineup, state.prefs]);
+    const shownCategories = React.useMemo(
+        () => model.shownCategories("live"),
+        [model, lineup, state.prefs, state.prefs.pinnedGroups, state.prefs.hiddenGroups],
+    );
     const counts = React.useMemo(() => {
         const out = new Map<string, number>();
         for (const c of shown) out.set(c.categoryId, (out.get(c.categoryId) ?? 0) + 1);
@@ -184,7 +191,7 @@ export function LiveScreen({
     }, [shown]);
     const channels = React.useMemo(
         () => model.visibleChannels(),
-        [model, shown, state.category, state.favourites, state.recent, state.lists, state.profileId],
+        [model, shown, state.category, state.favourites, state.recent, state.lists, state.profileId, state.liveQuick],
     );
     const startId = state.channelId && channels.some((c) => c.id === state.channelId) ? state.channelId : channels[0]?.id;
     const startIndex = Math.max(
@@ -218,6 +225,8 @@ export function LiveScreen({
                   : t.allChannels;
     // Live events first, as Android's chip is, when the playlist has sports or pay-per-view channels.
     const hasSports = React.useMemo(() => model.sportsChannels().length > 0, [model, shown]);
+    const selectedCategory = state.category ? shownCategories.find((c) => c.id === state.category) : null;
+    const canManageCategory = !!selectedCategory;
 
     // Tick so Now and Next move on when a programme ends, without waiting on another fetch.
     const [now, setNow] = React.useState(() => fixedNow ?? Date.now());
@@ -244,6 +253,10 @@ export function LiveScreen({
         if (state.prefs.liveGrid) return;
         void model.loadListRows(channels.slice(0, 12));
     }, [model, channels, state.prefs.liveGrid]);
+
+    if (filtersOpen) {
+        return <LiveFiltersPanel model={model} state={state} onClose={() => setFiltersOpen(false)} />;
+    }
 
     return (
         <Screen>
@@ -275,28 +288,70 @@ export function LiveScreen({
             <View style={{ flex: 1, flexDirection: "row", gap: dp(20), marginTop: dp(14) }}>
                 <View style={{ width: dp(230) }}>
                     {hasSports ? <CategoryRow name={t.liveEvents} selected={false} onPress={() => void model.openEvents()} /> : null}
+                    <CategoryRow
+                        name={liveQuickChipLabel(state.liveQuick)}
+                        selected={!liveQuickEmpty(state.liveQuick)}
+                        onPress={() => setFiltersOpen(true)}
+                    />
                     <FlatList
                         data={categories}
                         keyExtractor={(c) => c?.id ?? "all"}
-                        renderItem={({ item }) => (
-                            <CategoryRow
-                                name={item ? item.name : t.allChannels}
-                                count={
-                                    item
-                                        ? item.id === FAVOURITES
-                                            ? favouriteCount
-                                            : item.id === RECENT
-                                              ? recentCount
-                                              : (listCounts.get(item.id) ?? counts.get(item.id))
-                                        : shown.length
-                                }
-                                selected={(item?.id ?? null) === state.category}
-                                onPress={() => model.pickCategory(item?.id ?? null)}
-                            />
-                        )}
+                        renderItem={({ item }) => {
+                            const pinned =
+                                item &&
+                                item.id !== FAVOURITES &&
+                                item.id !== RECENT &&
+                                !item.id.startsWith(LIST) &&
+                                model.categoryPinned(item.name);
+                            return (
+                                <CategoryRow
+                                    name={item ? (pinned ? `📌 ${item.name}` : item.name) : t.allChannels}
+                                    count={
+                                        item
+                                            ? item.id === FAVOURITES
+                                                ? favouriteCount
+                                                : item.id === RECENT
+                                                  ? recentCount
+                                                  : (listCounts.get(item.id) ?? counts.get(item.id))
+                                            : shown.length
+                                    }
+                                    selected={(item?.id ?? null) === state.category}
+                                    onPress={() => model.pickCategory(item?.id ?? null)}
+                                />
+                            );
+                        }}
                         initialNumToRender={14}
                         windowSize={5}
                     />
+                    {canManageCategory ? (
+                        <>
+                            <CategoryRow
+                                name={model.categoryPinned(selectedCategory!.name) ? t.groupUnpin : t.groupPin}
+                                selected={false}
+                                onPress={() => void model.toggleCategoryPin(selectedCategory!.name)}
+                            />
+                            <CategoryRow
+                                name={t.groupHide}
+                                selected={false}
+                                onPress={() => {
+                                    const name = selectedCategory!.name;
+                                    void model.hideCategory(name).then(() => setHiddenNotice(name));
+                                }}
+                            />
+                        </>
+                    ) : null}
+                    {hiddenNotice ? (
+                        <View style={{ marginTop: dp(8), gap: dp(6) }}>
+                            <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.groupHidden(hiddenNotice)}</Text>
+                            <Button
+                                label={t.groupHiddenUndo}
+                                onPress={() => {
+                                    void model.unhideCategory(hiddenNotice);
+                                    setHiddenNotice(null);
+                                }}
+                            />
+                        </View>
+                    ) : null}
                 </View>
                 <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: dp(12), marginBottom: dp(10) }}>
@@ -355,6 +410,11 @@ export function LiveScreen({
                                 );
                             }}
                         />
+                    ) : !liveQuickEmpty(state.liveQuick) ? (
+                        <View style={{ gap: dp(12) }}>
+                            <Text style={{ color: colours.muted, fontSize: dp(15) }}>{t.liveFiltersNone}</Text>
+                            <Button label={t.liveFiltersClear} onPress={() => model.clearLiveQuick()} />
+                        </View>
                     ) : (
                         <Text style={{ color: colours.muted, fontSize: dp(15) }}>{t.noChannels}</Text>
                     )}

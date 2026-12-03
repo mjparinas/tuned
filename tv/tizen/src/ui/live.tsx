@@ -1,8 +1,19 @@
 // Live TV: groups across the top, channels down the left and, beside them, what the channel the remote is on shows
-// now and next from the guide. OK plays it; channel up and down then walk the same group (player.md).
+// now and next from the guide. OK plays it; channel up and down then walk the same group (player.md). Filters, pinned
+// and hidden groups match Android TV (playlist.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
 import { sportyChannel } from "@tuned/shared/events";
+import { isAdult } from "@tuned/shared/filters";
+import {
+    browseFiltersKey,
+    decodeSavedFilters,
+    encodeSavedFilters,
+    filterLiveQuick,
+    liveQuickEmpty,
+    type LiveQuick,
+} from "@tuned/shared/live-filters";
+import { hideGroup, KIND, togglePin } from "@tuned/shared/pinned-groups";
 import {
     ALL,
     currentId,
@@ -12,11 +23,13 @@ import {
     guideVersion,
     inGroup,
     nowNext,
+    profileId,
     refresh,
     refreshNow,
     saveSettings,
     settings,
 } from "../app.ts";
+import { kv } from "../db.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play } from "../player/controller.ts";
 import { recentWatches } from "../recent.ts";
@@ -26,6 +39,7 @@ import { AddToList } from "./add-to-list.tsx";
 import { GuideGrid } from "./guide.tsx";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
+import { LiveFiltersChip, LiveFiltersSheet } from "./live-filters.tsx";
 import { px, VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
 import { Button, Spinner } from "./parts.tsx";
@@ -58,7 +72,9 @@ const WIDTH = 1920 - 2 * 64 - 300 - 40;
 export function LiveTv(props: { height: number }) {
     const { items, loading } = useItems("live");
     const listId = useStore(currentId);
-    const { channelNumbers: numbers, guideGrid } = useStore(settings);
+    const who = useStore(profileId);
+    const s = useStore(settings);
+    const { channelNumbers: numbers, guideGrid } = s;
     const favs = useStore(favourites);
     const r = useStore(refresh);
     const recent = useStore(recentWatches);
@@ -66,20 +82,63 @@ export function LiveTv(props: { height: number }) {
         const visible = new Set(items.map((i) => i.id));
         return recent.map((w) => w.id).filter((id) => visible.has(id));
     }, [items, recent]);
+    const recentSet = useMemo(() => new Set(recentIds), [recentIds]);
     const [picked, pick] = usePickedGroup("live", listId);
+    const [quick, setQuick] = useState<LiveQuick>({});
+    const [filtersOpen, setFiltersOpen] = useState(false);
+    const [hiddenNotice, setHiddenNotice] = useState<string | null>(null);
     const jump = useStore(guideFocus);
+    // Per-profile quick filters (device-only), restored once the profile and playlist are known.
+    useEffect(() => {
+        let live = true;
+        void kv
+            .get(browseFiltersKey(who))
+            .then((raw) => {
+                if (!live) return;
+                setQuick(decodeSavedFilters(raw).live);
+            })
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+    }, [who]);
+    const saveQuick = (next: LiveQuick) => {
+        setQuick(next);
+        void kv
+            .set(browseFiltersKey(who), encodeSavedFilters({ chips: { live: picked === ALL ? "all" : `g:${picked}` }, live: next }))
+            .catch(() => undefined);
+    };
     // Search opens the grid on a match: switch to All so the channel is in the list.
     useEffect(() => {
         if (jump) pick(ALL);
     }, [jump]);
-    const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length]);
+    const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length, s.pinnedGroups, s.hiddenGroups]);
     const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
+    const filtered = useMemo(() => {
+        if (liveQuickEmpty(quick)) return items;
+        return filterLiveQuick(items, quick, (item) => ({
+            name: item.name,
+            group: item.group,
+            region: item.region,
+            adult: item.adult || isAdult(item.group, item.name),
+            hasGuide: !!item.tvgId,
+            hasCatchUp: item.catchUpDays > 0 || !!item.catchUp,
+            recentlyWatched: recentSet.has(item.id),
+            onNowGenre: null,
+        }));
+    }, [items, quick, recentSet]);
     const shown = useMemo(
-        () => inGroup(items, groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? ""), recentIds),
-        [items, picked, groups, recentIds],
+        () => inGroup(filtered, groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? ""), recentIds),
+        [filtered, picked, groups, recentIds],
     );
     const [focused, setFocused] = useState<Item | null>(null);
     const [adding, setAdding] = useState<Item | null>(null);
+    const pinGroup = (name: string) => void saveSettings({ pinnedGroups: togglePin(s.pinnedGroups, KIND.live, name) });
+    const hideThisGroup = (name: string) => {
+        void saveSettings({ hiddenGroups: hideGroup(s.hiddenGroups, KIND.live, name) });
+        pick(ALL);
+        setHiddenNotice(name);
+    };
     const refreshLine =
         r.running || r.error ? (
             <div class="live-refresh" role="status">
@@ -115,45 +174,100 @@ export function LiveTv(props: { height: number }) {
 
     if (loading) return <Spinner />;
     if (!items.length) return <p class="empty">{t.nothingHere}</p>;
-    const listHeight = props.height - 96 - (refreshLine ? 40 : 0);
+    const listHeight = props.height - 96 - (refreshLine ? 40 : 0) - (hiddenNotice ? 36 : 0);
+    const leading = (
+        <>
+            {hasSports ? <EventsChip /> : null}
+            <LiveFiltersChip quick={quick} onOpen={() => setFiltersOpen(true)} onClear={() => saveQuick({})} />
+        </>
+    );
+    const groupRow = (
+        <Groups groups={groups} picked={picked} onPick={pick} kind={KIND.live} onPin={pinGroup} onHide={hideThisGroup} leading={leading} />
+    );
+    const notice = hiddenNotice ? (
+        <div class="live-refresh" role="status">
+            {t.groupHidden(hiddenNotice)}{" "}
+            <Button
+                label={t.groupHiddenUndo}
+                onClick={() => {
+                    void saveSettings({
+                        hiddenGroups: s.hiddenGroups.filter((k) => k !== `g:${KIND.live}:${hiddenNotice}`),
+                    });
+                    pick(hiddenNotice);
+                    setHiddenNotice(null);
+                }}
+            />
+        </div>
+    ) : null;
+    const emptyFilters =
+        !shown.length && !liveQuickEmpty(quick) ? (
+            <div class="empty">
+                <p>{t.liveFiltersNone}</p>
+                <Button label={t.liveFiltersClear} onClick={() => saveQuick({})} />
+            </div>
+        ) : null;
     if (guideGrid)
         return (
             <div class="live">
                 {refreshLine}
-                <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
-                <GuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />
+                {notice}
+                {groupRow}
+                {emptyFilters ?? <GuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />}
+                {filtersOpen ? (
+                    <LiveFiltersSheet
+                        items={items}
+                        quick={quick}
+                        recentIds={recentSet}
+                        nowOf={() => null}
+                        onChange={saveQuick}
+                        onClose={() => setFiltersOpen(false)}
+                    />
+                ) : null}
             </div>
         );
     return (
         <div class="live">
             {refreshLine}
-            <Groups groups={groups} picked={picked} onPick={pick} leading={hasSports ? <EventsChip /> : null} />
-            <div class="live-body">
-                <VirtualList
-                    items={shown}
-                    rowHeight={76}
-                    height={listHeight}
-                    resetKey={picked}
-                    start
-                    label={t.live}
-                    onFocusItem={(item) => setFocused(item)}
-                    onPick={(item) => void play(item, shown)}
-                    row={(item) => (
-                        <div class="channel">
-                            {numbers ? <span class="number">{item.number}</span> : null}
-                            <Logo item={item} size={52} />
-                            <span class="name">{item.name}</span>
-                            {favs.has(item.id) ? (
-                                <span class="star" aria-label={t.favourite}>
-                                    ★
-                                </span>
-                            ) : null}
-                        </div>
-                    )}
-                />
-                <ChannelInfo item={focused ?? shown[0] ?? null} />
-            </div>
+            {notice}
+            {groupRow}
+            {emptyFilters ?? (
+                <div class="live-body">
+                    <VirtualList
+                        items={shown}
+                        rowHeight={76}
+                        height={listHeight}
+                        resetKey={picked}
+                        start
+                        label={t.live}
+                        onFocusItem={(item) => setFocused(item)}
+                        onPick={(item) => void play(item, shown)}
+                        row={(item) => (
+                            <div class="channel">
+                                {numbers ? <span class="number">{item.number}</span> : null}
+                                <Logo item={item} size={52} />
+                                <span class="name">{item.name}</span>
+                                {favs.has(item.id) ? (
+                                    <span class="star" aria-label={t.favourite}>
+                                        ★
+                                    </span>
+                                ) : null}
+                            </div>
+                        )}
+                    />
+                    <ChannelInfo item={focused ?? shown[0] ?? null} />
+                </div>
+            )}
             {adding ? <AddToList item={adding} onClose={() => setAdding(null)} /> : null}
+            {filtersOpen ? (
+                <LiveFiltersSheet
+                    items={items}
+                    quick={quick}
+                    recentIds={recentSet}
+                    nowOf={() => null}
+                    onChange={saveQuick}
+                    onClose={() => setFiltersOpen(false)}
+                />
+            ) : null}
         </div>
     );
 }

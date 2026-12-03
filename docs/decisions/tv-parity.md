@@ -33,7 +33,7 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 **Built on Tizen and Vega** (shared in `@tuned/shared`: `backup-sync`, `copy-merge`, `cloud-sync`, `settings-sync`, `account-channels`):
 
 - **Full backup round-trip** for TV-supported data: pull and join the account backup, push local changes with If-Match retries. Playlists the port can open from the account (Xtream, M3U links, MAC portals and media servers) are merged; local **file** playlists stay off the backup and are **kept in place** on the remote when a phone sent them — they remain device-only, as on Android.
-- **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen and Vega Settings › Channel numbers; on by default), `tune_timeout_ms`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
+- **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen and Vega Settings › Channel numbers; on by default), `tune_timeout_ms`, `pinned_groups`, `hidden_groups`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
 - **Shared-catalogue fallback**: when the first playlist download fails (or the cold-start refresh has never succeeded), Live TV is filled from `GET /api/account/channels` when a copy exists, with feedback and a later provider retry. No second stream is opened.
 - **Back up now** in Settings, with a spinner and how it ended (as Android's "Backing up…").
 
@@ -67,6 +67,20 @@ A home server is usually at a private address (`http://192.168.x.x`). The TV mus
 | **Vega OS**       | XHR from the React Native app reaches LAN HTTP the same way Android does.                                                                                                                                    | Stick trust store; self-signed HTTPS may fail. | No browser CORS.                                                                                                                                                                                                   |
 
 Documented honestly: neither TV app can invent a tunnel to a server that isn't reachable on the TV's network. Signing in with a phone that can see the server does **not** relay streams (no relaying, [web](web.md)); the TV still talks to the server itself.
+
+## Live TV filters, pinned groups and hidden groups (2026-12-03)
+
+Android TV's Live TV Filters sheet (`LiveFilters` / `LiveQuick`), pinned category chips (`PinnedGroups`) and hidden groups (`HiddenGroups`) were Partial (incomplete) on both TV ports — only Settings › Hide adult / Hide 24/7 existed. That gap is closed for app work (not OS-blocked).
+
+| Behaviour                                                                 | Android TV                           | Samsung Tizen                                                                                      | Vega OS                                                                                                   |
+| ------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Country / language / type / quality / on now / guide / catch-up / watched | Yes (`LiveQuick`, Room tags)         | **Complete** — Filters chip + sheet; in-memory match via `@tuned/shared/live-filters`              | **Complete** — Filters row + panel; same shared matchers; region from channel/category name (`regionTag`) |
+| Filters stay until changed, per profile                                   | Yes (`BrowseFilterStore`)            | **Complete** — device-only `browse_filters[.profile]`                                              | **Complete** — same key shape on the stick                                                                |
+| Pin to the front (≤5 per tab) / Hide this group                           | Yes                                  | **Complete** — chips beside the chosen group; Settings › Hidden groups                             | **Complete** — Pin / Hide under the category list; Settings can unhide                                    |
+| Adult quick filter                                                        | Behind parental PIN; never persisted | Same (needs adult unlocked); never persisted                                                       | Same when adult categories are shown                                                                      |
+| Shared modules                                                            | `:core`                              | `@tuned/shared/live-filters`, `/pinned-groups`; `pinned_groups` / `hidden_groups` in settings-sync | Same                                                                                                      |
+
+**Honest leftover:** guide-backed "On now" genre offers are warmer when short EPG rows are already loaded (Vega list rows / Tizen now-and-next); without that, topic / country / language / quality / catch-up / watched / guide still apply. Hidden **countries** (`hidden_regions`) stay phone Settings — not the Live Filters sheet. Filmography's per-country hide stays as documented above.
 
 ## In-player mini guide and start on the last channel (2026-12-02)
 

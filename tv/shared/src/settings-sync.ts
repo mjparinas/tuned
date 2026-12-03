@@ -14,6 +14,10 @@ export interface TvSettings {
     readonly channelNumbers: boolean;
     /** Auto-tune's wait in seconds (5/8/12/20); Android stores `tune_timeout_ms`. */
     readonly tuneWaitS: number;
+    /** Pinned category chips, Android `pinned_groups` (`g:<kind>:<group>` keys, one per line). */
+    readonly pinnedGroups: string;
+    /** Hidden category chips, Android `hidden_groups` (`g:<kind>:<group>` keys). */
+    readonly hiddenGroups: readonly string[];
 }
 
 export const DEFAULT_TV_SETTINGS: TvSettings = {
@@ -23,6 +27,8 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     liveGrid: false,
     channelNumbers: true,
     tuneWaitS: 8,
+    pinnedGroups: "",
+    hiddenGroups: [],
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -45,7 +51,16 @@ const TO_ANDROID_SORT: Record<SortOrder, string> = {
 };
 
 /** Keys the TV reads from and writes into `copy.settings`. */
-export const TV_SETTING_KEYS = ["hide_247", "movie_sort", "show_sort", "live_grid", "channel_numbers", "tune_timeout_ms"] as const;
+export const TV_SETTING_KEYS = [
+    "hide_247",
+    "movie_sort",
+    "show_sort",
+    "live_grid",
+    "channel_numbers",
+    "tune_timeout_ms",
+    "pinned_groups",
+    "hidden_groups",
+] as const;
 
 function decode(wire: unknown): unknown {
     if (!wire || typeof wire !== "object" || Array.isArray(wire)) return null;
@@ -107,6 +122,10 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (typeof channelNumbers === "boolean") out.channelNumbers = channelNumbers;
     const tune = tuneFromMs(decode(map.tune_timeout_ms));
     if (tune != null) out.tuneWaitS = tune;
+    const pinned = decode(map.pinned_groups);
+    if (typeof pinned === "string") out.pinnedGroups = pinned;
+    const hidden = decode(map.hidden_groups);
+    if (Array.isArray(hidden)) out.hiddenGroups = hidden.map(String).filter((k) => k.startsWith("g:"));
     return out;
 }
 
@@ -119,6 +138,8 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         live_grid: { b: prefs.liveGrid },
         channel_numbers: { b: prefs.channelNumbers },
         tune_timeout_ms: { i: prefs.tuneWaitS * 1000 },
+        pinned_groups: { s: prefs.pinnedGroups },
+        hidden_groups: { set: [...prefs.hiddenGroups] },
     };
 }
 
@@ -143,6 +164,8 @@ export function joinTvSettings(
         liveGrid: pick("liveGrid", "live_grid"),
         channelNumbers: pick("channelNumbers", "channel_numbers"),
         tuneWaitS: pick("tuneWaitS", "tune_timeout_ms"),
+        pinnedGroups: pick("pinnedGroups", "pinned_groups"),
+        hiddenGroups: pick("hiddenGroups", "hidden_groups"),
     };
 }
 

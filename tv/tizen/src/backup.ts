@@ -16,6 +16,8 @@ export interface SyncSettings {
     guideGrid: boolean;
     channelNumbers: boolean;
     tuneWaitS: number;
+    pinnedGroups: string;
+    hiddenGroups: readonly string[];
 }
 
 export function settingsToTv(s: SyncSettings): TvSettings {
@@ -26,6 +28,8 @@ export function settingsToTv(s: SyncSettings): TvSettings {
         liveGrid: s.guideGrid,
         channelNumbers: s.channelNumbers,
         tuneWaitS: s.tuneWaitS,
+        pinnedGroups: s.pinnedGroups,
+        hiddenGroups: s.hiddenGroups,
     };
 }
 
@@ -43,6 +47,8 @@ export function applyTvToSettings<T extends SyncSettings>(
         guideGrid: joined.liveGrid,
         channelNumbers: joined.channelNumbers,
         tuneWaitS: joined.tuneWaitS,
+        pinnedGroups: joined.pinnedGroups,
+        hiddenGroups: [...joined.hiddenGroups],
     };
 }
 

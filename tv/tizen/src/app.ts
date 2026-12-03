@@ -50,6 +50,7 @@ import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
+import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import {
     clearEverything,
@@ -252,6 +253,8 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("guideGrid" in next) settingsChanged.add("live_grid");
     if ("channelNumbers" in next) settingsChanged.add("channel_numbers");
     if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
+    if ("pinnedGroups" in next) settingsChanged.add("pinned_groups");
+    if ("hiddenGroups" in next) settingsChanged.add("hidden_groups");
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
     // Hidden rows were left out of the last M3U import. Turning a filter off refreshes so they can load.
@@ -601,7 +604,7 @@ export function myLists(): AccountLists["lists"][string] {
 
 /**
  * The groups a kind's items fall in, in playlist order, after All, Favourites, your own lists and (on Live TV) Recent.
- * Adult groups are hidden by default.
+ * Adult groups are hidden by default. Provider groups the person hid are left out; pinned ones sit first.
  */
 export function groupsOf(items: Item[], recentCount = 0): Group[] {
     const counts = new Map<string, number>();
@@ -609,12 +612,25 @@ export function groupsOf(items: Item[], recentCount = 0): Group[] {
     const favs = items.filter((i) => favourites.get().has(i.id)).length;
     const lists = items[0]?.kind === "series" ? [] : myLists();
     const live = items[0]?.kind === "live";
+    const kind = items[0]?.kind === "movie" ? KIND.movie : items[0]?.kind === "series" ? KIND.series : KIND.live;
+    const { pinnedGroups, hiddenGroups } = settings.get();
+    const provider = orderPinned(
+        withoutHiddenGroups(
+            [...counts].map(([name, count]) => ({ id: name, name, count })),
+            kind,
+            hiddenGroups,
+            (g) => g.name,
+        ),
+        pinnedGroups,
+        kind,
+        (g) => g.name,
+    );
     return [
         { id: ALL, name: "All", count: items.length },
         ...(favs ? [{ id: FAVOURITES, name: "Favourites", count: favs }] : []),
         ...lists.map((l) => ({ id: LIST + l.id, name: l.name, count: listOnTv(l, items).length })).filter((g) => g.count > 0),
         ...(live && recentCount ? [{ id: RECENT, name: "Recent", count: recentCount }] : []),
-        ...[...counts].map(([name, count]) => ({ id: name, name, count })),
+        ...provider,
     ];
 }
 

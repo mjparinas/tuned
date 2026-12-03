@@ -18,6 +18,8 @@ export interface SyncPrefs {
     liveGrid: boolean;
     channelNumbers: boolean;
     tuneWaitS: number;
+    pinnedGroups: string;
+    hiddenGroups: readonly string[];
 }
 
 export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
@@ -28,6 +30,8 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         liveGrid: prefs.liveGrid,
         channelNumbers: prefs.channelNumbers,
         tuneWaitS: prefs.tuneWaitS,
+        pinnedGroups: prefs.pinnedGroups,
+        hiddenGroups: prefs.hiddenGroups,
     };
 }
 
@@ -41,6 +45,8 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         liveGrid: joined.liveGrid,
         channelNumbers: joined.channelNumbers,
         tuneWaitS: joined.tuneWaitS,
+        pinnedGroups: joined.pinnedGroups,
+        hiddenGroups: [...joined.hiddenGroups],
     };
 }
 

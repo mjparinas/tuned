@@ -62,6 +62,7 @@ export function Settings(props: { height: number }) {
     const [confirming, setConfirming] = useState(false);
     const [checking, setChecking] = useState(false);
     const [askingPin, setAskingPin] = useState(false);
+    const [hiddenOpen, setHiddenOpen] = useState(false);
     const accountProfiles = useStore(profiles);
     const backupState = useStore(backup);
     useStore(profileId);
@@ -187,6 +188,14 @@ export function Settings(props: { height: number }) {
                 />
                 <Toggle label={t.hide247} on={s.hide247} onChange={(on) => void saveSettings({ hide247: on })} />
                 <p class="muted small">{t.hide247Hint}</p>
+                <button type="button" class="row" data-focus onClick={() => setHiddenOpen(true)}>
+                    <span class="grow">{t.settingsHiddenGroups}</span>
+                    <span>
+                        {s.hiddenGroups.filter((k) => k.startsWith("g:")).length
+                            ? s.hiddenGroups.filter((k) => k.startsWith("g:")).length
+                            : t.settingsHiddenGroupsNone}
+                    </span>
+                </button>
                 <button
                     type="button"
                     class="row"
@@ -243,6 +252,42 @@ export function Settings(props: { height: number }) {
                     }}
                 />
             ) : null}
+            {hiddenOpen ? <HiddenGroupsDialog onClose={() => setHiddenOpen(false)} /> : null}
+        </div>
+    );
+}
+
+function HiddenGroupsDialog(props: { onClose: () => void }) {
+    const s = useStore(settings);
+    const groups = s.hiddenGroups.filter((k) => k.startsWith("g:"));
+    return (
+        <div class="dialog-backdrop">
+            <Screen class="dialog" layer>
+                <h2>{t.settingsHiddenGroups}</h2>
+                <p class="muted small">{t.hiddenGroupsHelp}</p>
+                {groups.length ? (
+                    groups.map((key) => {
+                        const name = key.replace(/^g:\d+:/, "");
+                        return (
+                            <button
+                                key={key}
+                                type="button"
+                                class="row"
+                                data-focus
+                                onClick={() => void saveSettings({ hiddenGroups: s.hiddenGroups.filter((k) => k !== key) })}
+                            >
+                                <span class="grow">{name}</span>
+                                <span>{t.groupHiddenUndo}</span>
+                            </button>
+                        );
+                    })
+                ) : (
+                    <p class="muted">{t.settingsHiddenGroupsNone}</p>
+                )}
+                <div class="buttons" data-row>
+                    <Button kind="primary" label={t.back} onClick={props.onClose} />
+                </div>
+            </Screen>
         </div>
     );
 }

@@ -35,6 +35,10 @@ export interface BrowsePrefs {
     skipIntroMs: number;
     /** Settings › Play next episode automatically. */
     autoPlayNext: boolean;
+    /** Pinned category chips (`g:<kind>:<group>` keys, one per line), synced with the account. */
+    pinnedGroups: string;
+    /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
+    hiddenGroups: string[];
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -49,11 +53,16 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     autoSubtitles: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
+    pinnedGroups: "",
+    hiddenGroups: [],
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
 export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): BrowsePrefs {
     const wait = saved?.tuneWaitS;
+    const hidden = Array.isArray(saved?.hiddenGroups)
+        ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
+        : DEFAULT_BROWSE.hiddenGroups;
     return {
         hideAdult: saved?.hideAdult !== false,
         hide247: saved?.hide247 === true,
@@ -66,6 +75,8 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         autoSubtitles: saved?.autoSubtitles !== false,
         skipIntroMs: isSkipIntroMs(saved?.skipIntroMs) ? saved.skipIntroMs : DEFAULT_BROWSE.skipIntroMs,
         autoPlayNext: saved?.autoPlayNext !== false,
+        pinnedGroups: typeof saved?.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_BROWSE.pinnedGroups,
+        hiddenGroups: hidden,
     };
 }
 
