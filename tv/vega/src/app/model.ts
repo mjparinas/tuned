@@ -48,6 +48,8 @@ import {
 } from "@tuned/shared/events";
 import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable, searchGuideProgrammes } from "@tuned/shared/guide";
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
+import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
+import { RecordingController } from "../recording";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
@@ -282,6 +284,11 @@ export interface State {
     gridLoad: Busy;
     /** Programmes to be told about, this playlist's. */
     reminders: readonly Reminder[];
+    /** Programmes set to record, this playlist's. */
+    scheduledRecordings: readonly ScheduledRecording[];
+    /** Finished (and in-progress) recordings on this stick. */
+    recordings: readonly RecordingMeta[];
+    recordingBusy: { kind: "instant" | "scheduled"; title: string } | null;
     /** A reminder whose programme just started, shown over any screen with Watch. */
     due: Reminder | null;
     /** Today's games, fights and pay-per-views, live first. */
@@ -402,6 +409,9 @@ export class AppModel {
         guideFocus: null,
         gridLoad: { busy: false },
         reminders: [],
+        scheduledRecordings: [],
+        recordings: [],
+        recordingBusy: null,
         due: null,
         events: [],
         eventsLoad: { busy: false },
@@ -431,6 +441,7 @@ export class AppModel {
     readonly tmdb: Tmdb;
     progress!: WatchProgress;
     reminders!: Reminders;
+    recording!: RecordingController;
     health!: ChannelHealth;
     private tuneTimer: ReturnType<typeof setTimeout> | null = null;
     /** Bumped on each channel auto-tune tries, so a late answer about an earlier one is ignored. */
@@ -516,6 +527,21 @@ export class AppModel {
         this.progressRead = null;
         this.reminders = new Reminders(this.shared, remindersKey(id));
         this.reminders.onChange((reminders) => this.set({ reminders }));
+        this.recording = new RecordingController({
+            store: this.shared,
+            playlistId: () => this.state.playlistId,
+            premium: () => hasPremium(this.state.account),
+            watching: () => !!(this.state.channelId || this.state.vod),
+            stopPlayback: () => this.stopPlaying(),
+            onChange: () =>
+                this.set({
+                    scheduledRecordings: this.recording.scheduled,
+                    recordings: this.recording.list,
+                    recordingBusy: this.recording.busy,
+                    notice: recordingNotice(this.recording.message),
+                }),
+        });
+        void this.recording.bind(id);
         this.health = new ChannelHealth(this.shared, healthKey(id));
     }
 
@@ -1732,6 +1758,33 @@ export class AppModel {
         this.scheduleReminders();
     }
 
+    async toggleInstantRecord(): Promise<void> {
+        const channel = this.state.lineup?.channels.find((c) => c.id === this.state.channelId) ?? null;
+        await this.recording.toggleInstant(channel);
+    }
+
+    async toggleScheduledRecording(channel: Channel, programme: GuideProgramme): Promise<void> {
+        const result = await this.recording.toggleScheduled(channel, programme);
+        const title = programme.title || channel.name;
+        const text =
+            result === "set"
+                ? t.recordingSet(title)
+                : result === "cleared"
+                  ? t.recordingCleared(title)
+                  : result === "clash"
+                    ? t.recordingClash
+                    : result === "premium"
+                      ? t.recordingPremium
+                      : result === "unsupported"
+                        ? t.recordingUnsupported
+                        : t.recordingUnavailable;
+        this.say({ on: result === "set", name: title, text });
+    }
+
+    async deleteRecording(id: number): Promise<void> {
+        await this.recording.delete(id);
+    }
+
     /** Waits for the next reminder (at most an hour at a time), then shows it over whatever is on screen. */
     private scheduleReminders(): void {
         if (this.reminderTimer) clearTimeout(this.reminderTimer);
@@ -2689,6 +2742,7 @@ export class AppModel {
     /** Sign out: back to how the stick was installed (AGENTS.md), the account signed out too. */
     async signOut(): Promise<void> {
         this.scrobbleEnd();
+        await this.recording?.clearSchedule().catch((e) => log.warn("AppModel", "recordings", e));
         this.stopPeriodicRefresh();
         cancelOsRefreshSchedule();
         await this.stream.stop();
@@ -2733,6 +2787,9 @@ export class AppModel {
             guideFocus: null,
             gridLoad: { busy: false },
             reminders: [],
+            scheduledRecordings: [],
+            recordings: [],
+            recordingBusy: null,
             due: null,
             events: [],
             eventsLoad: { busy: false },
@@ -2774,6 +2831,23 @@ export function premiumText(account: AccountState | null): string {
 }
 
 export const hasPremium = (account: AccountState | null) => !!account && account.premium && account.seat !== "full";
+
+function recordingNotice(code: string | null): State["notice"] {
+    if (!code) return null;
+    const text =
+        code === "saved"
+            ? t.recordingSaved
+            : code === "failed"
+              ? t.recordingFailed
+              : code === "premium"
+                ? t.recordingPremium
+                : code === "unsupported"
+                  ? t.recordingUnsupported
+                  : code === "unavailable"
+                    ? t.recordingUnavailable
+                    : null;
+    return text ? { on: code === "saved", name: "", text } : null;
+}
 
 function rememberSecrets(login: Login | null): void {
     if (!login) return;

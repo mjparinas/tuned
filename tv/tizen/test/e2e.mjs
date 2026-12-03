@@ -248,6 +248,7 @@ try {
         await page.keyboard.type(`${base}/get.m3u`);
         await key("ArrowDown");
         await page.keyboard.type(`${base}/guide.xml`);
+        await key("ArrowDown"); // optional name
         await shot("2-type-login");
         await key("ArrowDown");
         if (!(await focused()).includes("Add playlist")) throw new Error(`Focus is on "${await focused()}"`);
