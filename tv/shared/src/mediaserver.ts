@@ -2,7 +2,7 @@
 // Mirrors Android's MediaServer / PlexServer / EmbyServer: markers and deferred stream links with no network, and the
 // JSON clients that sign in, list Live TV / library, load episodes, read the guide, and resolve a stream at play time.
 // Plain TypeScript over Fetch so Tizen and Vega both use it; tokens stay in the login, never in catalogue rows.
-import { hashText, type Item } from "./catalog.ts";
+import { hashText, type Item } from "./item.ts";
 import { HttpError, readJson } from "./http.ts";
 import { mediaLogin, type MediaProduct, type MediaServerLogin } from "./login.ts";
 import type { AbortSignalLike, Fetch } from "./platform.ts";

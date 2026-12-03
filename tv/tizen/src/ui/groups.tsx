@@ -5,11 +5,20 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { kv } from "../db.ts";
 import type { Group } from "../app.ts";
-import { ALL, FAVOURITES } from "../app.ts";
+import { ALL, FAVOURITES, RECENT } from "../app.ts";
 import { CONTINUE } from "../browse.ts";
 import { t } from "../strings.ts";
 
-const nameOf = (g: Group) => (g.id === ALL ? t.all : g.id === FAVOURITES ? t.favourites : g.id === CONTINUE ? t.continueWatching : g.name);
+const nameOf = (g: Group) =>
+    g.id === ALL
+        ? t.all
+        : g.id === FAVOURITES
+          ? t.favourites
+          : g.id === RECENT
+            ? t.recent
+            : g.id === CONTINUE
+              ? t.continueWatching
+              : g.name;
 
 export function Groups(props: {
     groups: Group[];

@@ -1,14 +1,17 @@
 // What plays, and the remote's moves while it does: channel up and down, typing a number, flipping back to the last
-// channel, pausing and seeking a movie. Every open goes through OneConnection, so there is never a second stream
-// (scope.md), and a failed open leaves nothing open and says so on screen with Try again.
+// channel, pausing and seeking a movie, next episode, skip intro and VOD speed. Every open goes through OneConnection,
+// so there is never a second stream (scope.md), and a failed open leaves nothing open and says so on screen with Try again.
 import { OneConnection, core, resolvePlayUrl, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
+import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
+import { decodeIntro, encodeIntro, intro, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { accountHistoryEntry, accountProfile, current, redactor } from "../app.ts";
+import { accountHistoryEntry, accountProfile, current, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
+import { rememberRecentChannel } from "../recent.ts";
 import { remember } from "../watching.ts";
 
 export interface TvPlayer extends StreamPlayer {
@@ -19,11 +22,13 @@ export interface TvPlayer extends StreamPlayer {
     duration(): number;
     tracks(): { index: number; type: string; label: string }[];
     selectTrack(type: string, index: number): void;
+    /** VOD only; false when the platform refused the rate (AVPlay integer limits). */
+    setPlaybackRate?(rate: number): boolean;
 }
 
 export interface Playback {
     readonly item: Item | null;
-    /** The list channel up and down walks through (the group the channel was picked from). */
+    /** Live: channel up/down. Series: the show's episodes for next/prev. */
     readonly list: readonly Item[];
     readonly state: "idle" | "opening" | "playing" | "failed";
     readonly buffering: boolean;
@@ -32,9 +37,20 @@ export interface Playback {
     readonly dial: string;
     /** The channel before this one, for the remote's flip-back key. */
     readonly previous: Item | null;
+    /** VOD playback rate (1 = Normal); ignored for live. */
+    readonly speed: number;
 }
 
-const IDLE: Playback = { item: null, list: [], state: "idle", buffering: false, paused: false, dial: "", previous: null };
+const IDLE: Playback = {
+    item: null,
+    list: [],
+    state: "idle",
+    buffering: false,
+    paused: false,
+    dial: "",
+    previous: null,
+    speed: 1,
+};
 export const playback = store<Playback>(IDLE);
 
 let player: TvPlayer | null = null;
@@ -42,6 +58,11 @@ let guard: OneConnection | null = null;
 let ticket = 0;
 let dialTimer: ReturnType<typeof setTimeout> | undefined;
 let saveTimer: ReturnType<typeof setInterval> | undefined;
+/** Learned intro for the current episode's show, and this episode's manual-skip lesson. */
+let learnedIntro: Intro | null = null;
+let lesson = new Lesson();
+let skippingIntro = false;
+let showKey: string | null = null;
 
 /** Told when a movie or episode starts, pauses or stops, with where it is (Trakt and Simkl, services.ts). */
 export type WatchEvent = "start" | "pause" | "stop";
@@ -95,6 +116,11 @@ export const playerEvents = {
         const length = player?.duration() ?? 0;
         savePosition(true, true);
         tell("stop", p.item, length, length);
+        // Auto-play next episode of the same show when Settings says so (Android's pauseAtEndOfMediaItems).
+        if (p.item.kind === "series" && settings.get().autoPlayNext && nextEpisodeItem()) {
+            void playNextEpisode();
+            return;
+        }
         void finish(false);
     },
     onError: (message: string) => {
@@ -105,6 +131,38 @@ export const playerEvents = {
 };
 
 const positionKey = (item: Item) => `position.${current()?.id ?? ""}.${item.id}`;
+const introKey = (key: string) => `intro.${key}`;
+
+function showKeyOf(item: Item): string | null {
+    if (item.kind !== "series") return null;
+    return String(core.showKey(item.showName ?? item.name));
+}
+
+async function loadLearned(key: string | null): Promise<Intro | null> {
+    if (!key) return null;
+    try {
+        return decodeIntro(await kv.get(introKey(key)));
+    } catch {
+        return null;
+    }
+}
+
+function saveLearned(key: string | null, offer: Intro | null): void {
+    if (!key) return;
+    if (offer) void kv.set(introKey(key), encodeIntro(offer)).catch(() => undefined);
+    else void kv.remove(introKey(key)).catch(() => undefined);
+}
+
+function nextEpisodeItem(): Item | null {
+    const p = playback.get();
+    if (!p.item || p.item.kind !== "series") return null;
+    const next = nextInQueue(p.list, p.item.id);
+    const key = showKeyOf(p.item);
+    if (!hasNextEpisode({ kind: "series", showKey: key }, next ? { kind: next.kind, showKey: showKeyOf(next) } : null)) {
+        return null;
+    }
+    return next;
+}
 
 /** A catch-up recording plays like a movie (pause, skip) but is never resumed: its id starts with "r". */
 const isReplay = (item: Item) => item.id.startsWith("r");
@@ -169,7 +227,7 @@ function savePosition(sync = false, ended = false): void {
     }
 }
 
-/** Plays [item]; channel up and down then walk [list]. */
+/** Plays [item]; channel up and down then walk [list]. For a series, [list] is the show's episodes. */
 export async function play(item: Item, list: readonly Item[] = [item], startAt = 0): Promise<void> {
     if (!guard) return;
     const before = playback.get();
@@ -178,7 +236,12 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     // What played before stops where it got to, before the next one opens.
     if (before.item && before.state === "playing") tell("stop", before.item);
     const mine = ++ticket;
-    playback.set({ item, list, state: "opening", buffering: false, paused: false, dial: "", previous });
+    showKey = showKeyOf(item);
+    lesson = new Lesson();
+    skippingIntro = false;
+    learnedIntro = await loadLearned(showKey);
+    if (mine !== ticket) return;
+    playback.set({ item, list, state: "opening", buffering: false, paused: false, dial: "", previous, speed: 1 });
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
     try {
@@ -188,6 +251,8 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
         if (mine !== ticket) return;
         playback.set((p) => ({ ...p, state: "playing" }));
         tell("start", item, startAt);
+        // Live channels go into Recent locally, as Android's rememberChannel does (no cloud sync on each zap).
+        if (item.kind === "live") void rememberRecentChannel(item);
         clearInterval(saveTimer);
         saveTimer = setInterval(savePosition, 10_000);
     } catch (error) {
@@ -295,8 +360,63 @@ export function seekBy(ms: number): void {
     const p = playback.get();
     if (!player || p.state !== "playing" || !p.item || p.item.kind === "live") return;
     const length = player.duration();
-    const to = Math.max(0, player.position() + ms);
-    player.seek(length > 0 ? Math.min(to, length - 1000) : to);
+    const from = player.position();
+    const to = Math.max(0, from + ms);
+    const clamped = length > 0 ? Math.min(to, length - 1000) : to;
+    player.seek(clamped);
+    if (skippingIntro) {
+        skippingIntro = false;
+        return;
+    }
+    // A skip forward by hand near the start teaches this show's intro for later episodes.
+    if (p.item.kind === "series" && lesson.seek(from, clamped)) {
+        saveLearned(showKey, lesson.spoiled ? null : lesson.intro);
+    }
+}
+
+/** Whether Skip intro should show (series, Settings on, not past the intro by hand, not in the next-episode window). */
+export function skipIntroVisible(): boolean {
+    const p = playback.get();
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || lesson.skipped) return false;
+    const at = player.position();
+    const length = player.duration();
+    if (nextEpisodeItem() && nearEpisodeEnd(length, at)) return false;
+    const offer = intro(learnedIntro, settings.get().skipIntroMs);
+    return showButton(at, offer);
+}
+
+/** Seeks to the end of the offered intro; one connection, same stream. */
+export function skipIntro(): void {
+    const p = playback.get();
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing") return;
+    const offer = intro(learnedIntro, settings.get().skipIntroMs);
+    if (!offer || !showButton(player.position(), offer)) return;
+    skippingIntro = true;
+    player.seek(offer.endMs);
+}
+
+/** Labelled Next episode: same show, last 10% (≤90 s). */
+export function nextEpisodeVisible(): boolean {
+    const p = playback.get();
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing") return false;
+    return !!nextEpisodeItem() && nearEpisodeEnd(player.duration(), player.position());
+}
+
+/** Starts the next episode; the old stream closes first through OneConnection. */
+export async function playNextEpisode(): Promise<void> {
+    const next = nextEpisodeItem();
+    const p = playback.get();
+    if (!next || !p.item) return;
+    await play(next, p.list, 0);
+}
+
+/** Cycles VOD playback speed (not live). AVPlay may refuse fractional rates; then the rate stays put. */
+export function bumpSpeed(): void {
+    const p = playback.get();
+    if (!player || !p.item || p.item.kind === "live" || p.state !== "playing") return;
+    const next = cycleSpeed(p.speed, PLAYBACK_SPEEDS);
+    if (player.setPlaybackRate?.(next) === false) return;
+    playback.set((x) => ({ ...x, speed: next }));
 }
 
 export const position = (): { at: number; length: number } => ({ at: player?.position() ?? 0, length: player?.duration() ?? 0 });
