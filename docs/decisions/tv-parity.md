@@ -1,13 +1,41 @@
-# TV parity: watched marks and new-episode badges
+# TV parity (Android TV ↔ Samsung ↔ Vega)
+
+Where the Samsung (`tv/tizen/`) and Vega (`tv/vega/`) apps match Android TV, and where a hard OS or platform gap forces a smaller subset. The feature table in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27) is the overview; this file records gaps for Recent channels, Favourites order, watched marks and new-episode badges (Melvin, 2026-12-02).
+
+## Recent channels
+
+| Behaviour                                           | Android TV                                    | Samsung                                                               | Vega            |
+| --------------------------------------------------- | --------------------------------------------- | --------------------------------------------------------------------- | --------------- |
+| Live TV chip after Favourites / lists, newest first | Yes (`history`, `rememberChannel`)            | Yes (`@tuned/shared/recent`)                                          | Yes             |
+| Per playlist / profile                              | Yes                                           | Yes                                                                   | Yes             |
+| Kids / adult / hidden filters                       | Yes (query filters)                           | Yes (visible items only)                                              | Yes             |
+| Cap                                                 | Unbounded (paged)                             | 200 kept                                                              | 200 kept        |
+| Sync each zap to the account                        | No (local; history syncs with other progress) | No (local; merges live history rows with no duration from the backup) | Same as Samsung |
+
+**Gap:** the TVs keep a hard cap of 200 recent live channels so a huge history never fills the stick; Android pages an unbounded `history` join. Merging from the account only picks up live rows that already have `durationMs === 0` in the backup (as Android writes them); a phone that never synced live history will not seed Recent on the TV.
+
+## Order favourites
+
+| Behaviour                                           | Android TV        | Samsung                                          | Vega  |
+| --------------------------------------------------- | ----------------- | ------------------------------------------------ | ----- |
+| Settings › Order favourites, up/down for the remote | Yes               | Yes                                              | Yes   |
+| Favourites chip uses that order                     | Yes               | Yes                                              | Yes   |
+| Channels only in the order screen                   | Yes               | Yes                                              | Yes   |
+| Sync via account `position`                         | Yes (ProfileSync) | Yes (`favourite_order` in `@tuned/shared/lists`) | Yes   |
+| Drag-and-drop                                       | Phone only        | Never (remote arrows only)                       | Never |
+
+**Gap:** none material for the remote. Whole-show favourites still stay on the TV until Android's whole-show sync is fully mirrored; order for those ids stays local, as before.
+
+## Watched marks and new-episode badges
 
 Melvin, 2026-12-02: port Android TV's watched marks and new-episode badges to Samsung Tizen and Vega OS so both match Android TV as closely as each OS allows.
 
-## What Android does
+### What Android does
 
 - **Watched marks** ([playlist](playlist.md)): a film or episode counts as watched at **92%** of its length, or when marked by hand. Finished history rows stay in the database so posters and episode rows can show a check; Continue Watching drops a title only past **95%**. On a TV, Mark watched sits on the film page and Mark season watched on the show page (no long-press poster menu).
 - **New episodes**: opening a show records its episode ids in `seen_episodes` for the profile. After a refresh adds more, the show's poster reads "12 episodes · 2 new", and those episodes say New until the show is opened again. A show never opened has nothing new. Seen rows sync with the account backup beside history and favourites ([profiles](profiles.md), [accounts](accounts.md)).
 
-## What the TV apps do
+### What the TV apps do
 
 Shared logic lives in `@tuned/shared/progress` (finished entries kept for the check; Continue Watching still filters unfinished) and `@tuned/shared/seen` (new-episode count and mark-opened), with `seenFromBackup` / a `seen` backup op in `@tuned/shared/lists`. Each app draws the check and New badge on its own posters and episode rows (not colour-only: a check mark and the word "New" / "Watched" for TalkBack).
 
@@ -22,7 +50,7 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 | Per profile / per playlist                | Yes                                                                                          | Yes  | Same key pattern as Continue Watching                                                            |
 | Sync through account history / seen       | Yes (history + seen ops on the backup)                                                       | Yes  | Trakt/Simkl history import still stays on the phone                                              |
 
-## Hard gaps (closest workable subset)
+### Hard gaps (closest workable subset)
 
 - **Unwatched sync**: Android deletes the history row. The TV writes a zero-length history entry with a newer `watchedAt` so other devices drop the watched check; there is no dedicated delete-history op on the website change API.
 - **Xtream poster "N new" before first open**: neither TV holds every show's episode list until a show is opened, so the poster count appears once episodes are known (M3U deferred episodes, or after the first open).
