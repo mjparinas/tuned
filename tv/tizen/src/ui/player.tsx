@@ -6,7 +6,24 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Programme } from "@tuned/shared";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
-import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
+import {
+    bumpSpeed,
+    dial,
+    flipBack,
+    nextEpisodeVisible,
+    playNextEpisode,
+    playback,
+    position,
+    retry,
+    seekBy,
+    selectTrack,
+    skipIntro,
+    skipIntroVisible,
+    step,
+    stop,
+    togglePause,
+    tracks,
+} from "../player/controller.ts";
 import { isRecordingInstant, recordingBusy, recordingMessage, toggleInstantRecord } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
@@ -166,7 +183,7 @@ export function Player() {
             ) : null}
             {shown && p.state !== "failed" && (item || rec) ? (
                 <>
-                    <TopRow live={item?.kind === "live" || !!rec} />
+                    <TopRow live={item?.kind === "live" || !!rec} speed={p.speed} />
                     <div class="banner">
                         <div class="banner-head">
                             <h2>
@@ -204,29 +221,42 @@ export function Player() {
                                 ) : null}
                             </>
                         ) : item ? (
-                            <div class="seek">
-                                <span>{clock(at)}</span>
-                                <Bar done={at} total={length} />
-                                <span>{length ? clock(length) : ""}</span>
-                                {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
-                            </div>
+                            <>
+                                {nextEpisodeVisible() ? (
+                                    <div class="buttons" data-row>
+                                        <Button kind="primary" start label={t.nextEpisode} onClick={() => void playNextEpisode()} />
+                                    </div>
+                                ) : null}
+                                <div class="seek">
+                                    <span>{clock(at)}</span>
+                                    <Bar done={at} total={length} />
+                                    <span>{length ? clock(length) : ""}</span>
+                                    {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
+                                </div>
+                            </>
                         ) : null}
                     </div>
                 </>
+            ) : null}
+            {skipIntroVisible() ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
             ) : null}
         </div>
     );
 }
 
-/** Audio, captions and Record as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
-function TopRow(props: { live: boolean }) {
+/** Audio, captions, Record and VOD speed as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
+function TopRow(props: { live: boolean; speed: number }) {
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
     const [audioAt, setAudioAt] = useState(0);
     const [textAt, setTextAt] = useState(-1);
     const recording = isRecordingInstant();
-    if (audio.length < 2 && !text.length && !props.live && !recording) return null;
+    const showSpeed = !props.live && !recording;
+    if (audio.length < 2 && !text.length && !props.live && !recording && !showSpeed) return null;
     return (
         <div class="top-row" data-row>
             {props.live || recording ? (
@@ -252,6 +282,7 @@ function TopRow(props: { live: boolean }) {
                     }}
                 />
             ) : null}
+            {showSpeed ? <Button label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
         </div>
     );
 }
