@@ -113,8 +113,8 @@ export async function fillItemsFromAccount(deps: {
     base?: string;
     log?: Log;
 }): Promise<{ items: Item[]; programmes: Programme[] } | null> {
-    // Local file and media-server playlists never join the account catalogue; fallback is for Xtream and M3U links only.
-    if (deps.login.kind === "file" || deps.login.kind === "media") return null;
+    // Local files, MAC portals and media servers never join the account catalogue; fallback is for Xtream and M3U links only.
+    if (deps.login.kind === "file" || deps.login.kind === "stalker" || deps.login.kind === "media") return null;
     const shareLogin =
         deps.login.kind === "xtream"
             ? { kind: "xtream" as const, server: deps.login.server, username: deps.login.username, password: deps.login.password }

@@ -6,6 +6,8 @@ export function toLogin(login: PlaylistLogin | null | undefined): Login | null {
     if (!login) return null;
     const name = login.name || undefined;
     if (login.kind === "xtream") return { kind: "xtream", server: login.server, username: login.username, password: login.password, name };
+    if (login.kind === "stalker")
+        return { kind: "stalker", portal: login.portal, mac: login.mac, guideUrl: login.guideUrl || undefined, name };
     if (login.kind === "media") {
         return {
             kind: "media",
@@ -28,10 +30,15 @@ export const backupLogins = (backup: unknown): Login[] =>
 /** The first playlist in an account's backup, as on Android's TV sign-in. */
 export const backupLogin = (backup: unknown): Login | null => backupLogins(backup)[0] ?? null;
 
-/** The same playlist: the same server and username, the same link, the same stored file copy, or the same media server. */
+/** The same playlist: the same server and user, portal and MAC, link, stored file copy, or media server. */
 export function sameLogin(a: Login, b: Login): boolean {
     if (a.kind === "xtream" && b.kind === "xtream")
         return a.server.replace(/\/+$/, "") === b.server.replace(/\/+$/, "") && a.username === b.username;
+    if (a.kind === "stalker" && b.kind === "stalker")
+        return (
+            a.portal.replace(/\/+$/, "").toLowerCase() === b.portal.replace(/\/+$/, "").toLowerCase() &&
+            a.mac.toUpperCase() === b.mac.toUpperCase()
+        );
     if (a.kind === "media" && b.kind === "media")
         return a.product === b.product && a.server.replace(/\/+$/, "") === b.server.replace(/\/+$/, "") && a.username === b.username;
     if (a.kind === "file" && b.kind === "file") return a.storageId === b.storageId;
@@ -42,7 +49,7 @@ export function sameLogin(a: Login, b: Login): boolean {
 export function playlistName(login: Login): string {
     if (login.name) return login.name;
     if (login.kind === "file") return "Playlist";
-    const address = login.kind === "link" ? login.playlistUrl : login.server;
+    const address = login.kind === "link" ? login.playlistUrl : login.kind === "stalker" ? login.portal : login.server;
     try {
         return new URL(address).host || address;
     } catch {

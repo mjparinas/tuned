@@ -109,6 +109,9 @@ import {
 import { backupLogins, playlistName, sameLogin } from "./logins";
 import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
+import { StalkerLinks } from "@tuned/shared/stalker-portal";
+import { isLink as isStalkerLink } from "@tuned/shared/stalker";
+import { sha256 } from "@noble/hashes/sha2";
 
 export { nextRefreshHours, REFRESH_HOURS };
 export type { RefreshHours };
@@ -564,6 +567,7 @@ export class AppModel {
     private skippingIntro = false;
     readonly account: TunedAccount;
     readonly stream: OneStream;
+    private readonly stalker: StalkerLinks;
     /** Last live channel per playlist and profile; migrates Vega's old global `tuned:lastChannel`. */
     readonly lastChannels: LastChannels;
     /** In-session flip-back trail; distinct from lastChannels (start-on-last across launches). */
@@ -584,6 +588,14 @@ export class AppModel {
             log: (tag, message) => log.info(tag, message),
         });
         this.stream = new OneStream(services.player);
+        this.stalker = new StalkerLinks(
+            services.fetch,
+            () => {
+                const login = this.state.login;
+                return login?.kind === "stalker" ? { portal: login.portal, mac: login.mac } : null;
+            },
+            async (data) => sha256(data).buffer as ArrayBuffer,
+        );
         const shared = sharedStore(services.store);
         this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
         this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
@@ -995,7 +1007,8 @@ export class AppModel {
                 loading: { progress: null, error: null },
             });
             launchSafely("first.favourites", () => this.seedFavourites());
-            if (login.kind === "xtream" || login.kind === "media") launchSafely("first.library", () => this.refreshLibrary());
+            if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media")
+                launchSafely("first.library", () => this.refreshLibrary());
             if (this.state.account) launchSafely("first.backup", () => this.runBackupSync());
         } catch (error) {
             log.warn("AppModel", "first download", error);
@@ -1026,7 +1039,7 @@ export class AppModel {
             const viaAccount =
                 filled ??
                 (await (async () => {
-                    if (login.kind === "file" || login.kind === "media") return null;
+                    if (login.kind === "file" || login.kind === "stalker" || login.kind === "media") return null;
                     const id = await shareIdForLogin(
                         nobleCrypto(this.services.random),
                         login.kind === "xtream"
@@ -1094,7 +1107,7 @@ export class AppModel {
             this.set({ refresh: { busy: false, result: { ok: false, text: failureText(error) } } });
             return;
         }
-        if (login.kind === "xtream" || login.kind === "media") await this.refreshLibrary();
+        if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media") await this.refreshLibrary();
     }
 
     /** Adult and 24/7 as Settings has them now. A kids profile still hides adult on screen without dropping those rows. */
@@ -1335,7 +1348,7 @@ export class AppModel {
     async refreshLibrary(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.libraryLoad.busy) return;
-        if (login.kind !== "xtream" && login.kind !== "media") return this.refreshNow();
+        if (login.kind !== "xtream" && login.kind !== "stalker" && login.kind !== "media") return this.refreshNow();
         const generation = this.generation;
         this.set({ libraryLoad: { busy: true, progress: null, result: null } });
         try {
@@ -1699,24 +1712,6 @@ export class AppModel {
         }
     }
 
-    private async resolveUrl(url: string): Promise<string> {
-        const login = this.state.login;
-        if (!login || login.kind !== "media" || !isMediaLink(url)) return url;
-        return resolveMediaUrl(
-            asFetch(this.services.http),
-            {
-                kind: "media",
-                product: login.product,
-                server: login.server,
-                username: login.username,
-                password: login.password,
-                guideUrl: login.guideUrl ?? "",
-                name: login.name ?? "",
-            },
-            url,
-        );
-    }
-
     /** How many episodes are new on a show poster, when their ids are already known on the stick. */
     newEpisodesFor(title: Title): number {
         const ids = this.episodeIdsFor(title);
@@ -1766,6 +1761,28 @@ export class AppModel {
         const url = await this.resolveUrl(item.url);
         await this.stream.play(url, from > 0 ? from : undefined);
         if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
+    }
+
+    /** Stalker and media-server links are resolved just before play; everything else passes through. */
+    private async resolveUrl(url: string): Promise<string> {
+        if (isStalkerLink(url)) return this.stalker.resolve(url);
+        const login = this.state.login;
+        if (login?.kind === "media" && isMediaLink(url)) {
+            return resolveMediaUrl(
+                asFetch(this.services.http),
+                {
+                    kind: "media",
+                    product: login.product,
+                    server: login.server,
+                    username: login.username,
+                    password: login.password,
+                    guideUrl: login.guideUrl ?? "",
+                    name: login.name ?? "",
+                },
+                url,
+            );
+        }
+        return url;
     }
 
     /** Whether this build has OpenSubtitles; the player hides Find subtitles without it. */
@@ -3735,6 +3752,9 @@ function rememberSecrets(login: Login | null): void {
     if (login.kind === "xtream" || login.kind === "media") {
         if (login.username) addSecret(login.username);
         addSecret(login.password);
+    } else if (login.kind === "stalker") {
+        addSecret(login.mac);
+        addSecret(login.portal);
     } else if (login.kind === "link") {
         addSecret(login.playlistUrl);
     }
