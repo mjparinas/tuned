@@ -7,6 +7,7 @@ import { logLines } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { useStore } from "../state.ts";
 import { language, t } from "../strings.ts";
+import { h } from "./channel-health-copy.ts";
 import { useKeys } from "./nav.ts";
 import { Brand, Button, Screen, Spinner } from "./parts.tsx";
 
@@ -59,14 +60,14 @@ export function LogScreen() {
                 <Button
                     start
                     kind="primary"
-                    label={result === "bad" ? t.tryAgain : sending ? t.logSending : t.logSend}
+                    label={result === "bad" ? t.tryAgain : sending ? h.logSending : h.logSend}
                     busy={sending}
                     onClick={() => void send()}
                 />
                 {sending ? <Spinner /> : null}
             </div>
-            {result === "ok" ? <p class="ok">{t.logSent}</p> : null}
-            {result === "bad" ? <p class="error">{t.logSendFailed}</p> : null}
+            {result === "ok" ? <p class="ok">{h.logSent}</p> : null}
+            {result === "bad" ? <p class="error">{h.logSendFailed}</p> : null}
             <pre ref={box} tabIndex={-1} data-focus data-start>
                 {logLines().join("\n") || "—"}
             </pre>

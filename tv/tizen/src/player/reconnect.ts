@@ -3,10 +3,12 @@
 import type { Item } from "@tuned/shared";
 import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
 import { kindItems, settings, visibleItems } from "../app.ts";
-import { maybeHideAfterPlayFailure, notePicture } from "../channel-health.ts";
 import { log } from "../log.ts";
 import { notice } from "../my-lists.ts";
 import { t } from "../strings.ts";
+
+/** Lazy: channel-health (and ScanEngine) must stay out of the first-paint chunk. */
+const health = () => import("../channel-health.ts");
 
 type PlaybackSlice = {
     item: Item | null;
@@ -107,7 +109,7 @@ export function resetReconnect(item: Item, previousId: string | null = null): vo
 export function pictureShown(item: Item): void {
     pictured = true;
     liveRetries = 0;
-    notePicture();
+    void health().then((m) => m.notePicture());
     if (ensureSearch().searching) ensureSearch().pictured();
     else markPlayed?.(item.id);
     hooks?.set((p) => (p.note ? { ...p, note: null } : p));
@@ -163,7 +165,7 @@ export async function handleLiveDrop(item: Item, list: readonly Item[]): Promise
         );
         if (s.begin(ids)) return true;
     }
-    void maybeHideAfterPlayFailure(item);
+    void health().then((m) => m.maybeHideAfterPlayFailure(item));
     return false;
 }
 

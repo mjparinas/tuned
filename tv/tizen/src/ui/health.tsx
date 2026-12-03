@@ -6,25 +6,26 @@ import { kindItems, saveSettings, settings } from "../app.ts";
 import { loadScanSummary, scanProgress, scanStore, scanSummary, showAgain, startScan, stopScan } from "../channel-health.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
+import { h } from "./channel-health-copy.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Brand } from "./parts.tsx";
 
 function reasonText(reason: ScanFailure | null): string {
     switch (reason) {
         case "HTTP":
-            return t.healthReasonHttp;
+            return h.healthReasonHttp;
         case "NO_DATA":
-            return t.healthReasonNoData;
+            return h.healthReasonNoData;
         case "NOT_VIDEO":
-            return t.healthReasonNotVideo;
+            return h.healthReasonNotVideo;
         case "TIMEOUT":
-            return t.healthReasonTimeout;
+            return h.healthReasonTimeout;
         case "CONNECTION":
-            return t.healthReasonConnection;
+            return h.healthReasonConnection;
         case "ACCOUNT":
-            return t.healthReasonAccount;
+            return h.healthReasonAccount;
         case "PLAYBACK":
-            return t.healthReasonPlayback;
+            return h.healthReasonPlayback;
         default:
             return "";
     }
@@ -80,16 +81,16 @@ export function HealthScreen() {
     return (
         <Screen class="settings health">
             <Brand />
-            <h1>{t.healthTitle}</h1>
-            <p class="muted">{t.healthHelp}</p>
+            <h1>{h.healthTitle}</h1>
+            <p class="muted">{h.healthHelp}</p>
             <div class="buttons" data-row>
                 {scanning ? (
-                    <Button start kind="primary" label={t.healthStop} onClick={() => stopScan()} />
+                    <Button start kind="primary" label={h.healthStop} onClick={() => stopScan()} />
                 ) : (
                     <Button
                         start
                         kind="primary"
-                        label={busy ? t.healthStarting : t.healthScanNow}
+                        label={busy ? h.healthStarting : h.healthScanNow}
                         busy={busy}
                         onClick={() => {
                             setBusy(true);
@@ -103,46 +104,46 @@ export function HealthScreen() {
             </div>
             {scanning && progress ? (
                 <p>
-                    {t.healthProgress(progress.done, progress.total)}
+                    {h.healthProgress(progress.done, progress.total)}
                     {etaWords(progress.done, progress.total, progress.startedAt)
                         ? ` · ${etaWords(progress.done, progress.total, progress.startedAt)}`
                         : ""}
                     <Spinner />
                 </p>
             ) : null}
-            {scanning ? <p class="muted small">{t.healthWhileScanning}</p> : null}
+            {scanning ? <p class="muted small">{h.healthWhileScanning}</p> : null}
             {summary && !scanning ? (
                 <>
-                    <p class="muted">{t.healthLastScan(ago(summary.finishedAt))}</p>
+                    <p class="muted">{h.healthLastScan(ago(summary.finishedAt))}</p>
                     <p>
-                        {t.healthWorking(summary.working)} · {t.healthFailed(summary.failed)} · {t.healthUnsure(summary.unsure)}
+                        {h.healthWorking(summary.working)} · {h.healthFailed(summary.failed)} · {h.healthUnsure(summary.unsure)}
                     </p>
-                    {summary.outcome === "NO_INTERNET" ? <p class="error">{t.healthStoppedInternet}</p> : null}
-                    {summary.outcome === "SERVER_DOWN" ? <p class="error">{t.healthStoppedServer}</p> : null}
-                    {summary.outcome === "ACCOUNT_BUSY" ? <p class="error">{t.healthStoppedBusy}</p> : null}
+                    {summary.outcome === "NO_INTERNET" ? <p class="error">{h.healthStoppedInternet}</p> : null}
+                    {summary.outcome === "SERVER_DOWN" ? <p class="error">{h.healthStoppedServer}</p> : null}
+                    {summary.outcome === "ACCOUNT_BUSY" ? <p class="error">{h.healthStoppedBusy}</p> : null}
                 </>
             ) : null}
             <Toggle
-                label={t.healthHideDead}
-                hint={t.healthHideDeadSummary}
+                label={h.healthHideDead}
+                hint={h.healthHideDeadSummary}
                 on={s.hideDeadChannels !== false}
                 onChange={(on) => void saveSettings({ hideDeadChannels: on })}
             />
             <Toggle
-                label={t.healthHideFailedOnPlay}
-                hint={t.healthHideFailedOnPlaySummary}
+                label={h.healthHideFailedOnPlay}
+                hint={h.healthHideFailedOnPlaySummary}
                 on={s.hideFailedOnPlay !== false}
                 onChange={(on) => void saveSettings({ hideFailedOnPlay: on })}
             />
             <Toggle
-                label={t.healthHidePlaceholders}
-                hint={t.healthHidePlaceholdersSummary}
+                label={h.healthHidePlaceholders}
+                hint={h.healthHidePlaceholdersSummary}
                 on={s.hidePlaceholders !== false}
                 onChange={(on) => void saveSettings({ hidePlaceholders: on })}
             />
             {hidden.length > 0 ? (
                 <>
-                    <h2>{t.healthHidden(hidden.length)}</h2>
+                    <h2>{h.healthHidden(hidden.length)}</h2>
                     {hidden.map((row) => (
                         <div class="row" key={`h:${row.itemId}`} data-row>
                             <span class="grow">
@@ -153,7 +154,7 @@ export function HealthScreen() {
                                 </span>
                             </span>
                             <Button
-                                label={t.healthShowAgain}
+                                label={h.healthShowAgain}
                                 onClick={() =>
                                     void showAgain(row.itemId).then(() => {
                                         reload();
@@ -166,7 +167,7 @@ export function HealthScreen() {
             ) : null}
             {once.length > 0 ? (
                 <>
-                    <h2>{t.healthOnce(once.length)}</h2>
+                    <h2>{h.healthOnce(once.length)}</h2>
                     {once.map((row) => (
                         <div class="row" key={`o:${row.itemId}`}>
                             <span class="grow">
