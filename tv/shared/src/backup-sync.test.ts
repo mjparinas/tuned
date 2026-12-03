@@ -60,6 +60,24 @@ test("buildLocalCopy joins TV settings without dropping phone-only keys", () => 
     assert.ok(Array.isArray(copy.profiles));
 });
 
+test("buildLocalCopy prefers local learned intros and keeps the remote map when local is empty", () => {
+    const withLocal = buildLocalCopy({
+        settings: DEFAULT_TV_SETTINGS,
+        playlists: [xtream],
+        remoteCopy: { intros: { phone: "0:85000" }, playlists: [xtream] },
+        intros: { tv: "10000:70000" },
+    });
+    assert.deepEqual(withLocal.intros, { tv: "10000:70000" });
+
+    const fromRemote = buildLocalCopy({
+        settings: DEFAULT_TV_SETTINGS,
+        playlists: [xtream],
+        remoteCopy: { intros: { phone: "0:85000" }, playlists: [xtream] },
+        intros: {},
+    });
+    assert.deepEqual(fromRemote.intros, { phone: "0:85000" });
+});
+
 test("restore takes openable playlists and TV settings from the backup", async () => {
     const backup = JSON.stringify({
         fingerprint: "f",
