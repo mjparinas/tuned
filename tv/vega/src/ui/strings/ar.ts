@@ -136,6 +136,18 @@ export const ar: Strings = {
     trailerBack: "رجوع يغلق الإعلان",
     trailerFailed: "تعذّر تشغيل الإعلان. تحقق من اتصال الجهاز بالإنترنت وحاول مرة أخرى.",
     cast: "طاقم التمثيل",
+    personMovie: "فيلم",
+    personShow: "مسلسل",
+    personUpcoming: "قادم",
+    personAs: (role: string) => `بدور ${role}`,
+    personInYourPlaylist: "في قائمة التشغيل",
+    personInPlaylist: (n: number) => `${n} في قائمة التشغيل`,
+    personUnavailable: "تعذّر تحميل هذه الصفحة. تحقّق من اتصالك وحاول مرة أخرى.",
+    personNoCredits: "لا تسرد TMDB أي أفلام أو مسلسلات لهذا الشخص بعد.",
+    personNoneInPlaylist: "لا شيء من هذه في قائمة التشغيل.",
+    personOpen: (name: string) => `فتح أفلام ومسلسلات ${name}`,
+    personEpisodes: (n: number) => `${n} حلقة`,
+    detailsSource: "التفاصيل من The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

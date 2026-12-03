@@ -135,6 +135,18 @@ export const hi: Strings = {
     trailerBack: "वापस ट्रेलर बंद करता है",
     trailerFailed: "ट्रेलर नहीं चल सका। स्टिक का इंटरनेट जाँचें और फिर कोशिश करें।",
     cast: "कलाकार",
+    personMovie: "फ़िल्म",
+    personShow: "शो",
+    personUpcoming: "आने वाला",
+    personAs: (role: string) => `${role} के रूप में`,
+    personInYourPlaylist: "आपकी प्लेलिस्ट में",
+    personInPlaylist: (n: number) => `${n} आपकी प्लेलिस्ट में`,
+    personUnavailable: "यह पेज लोड नहीं हो सका। अपना कनेक्शन जांचें और फिर से कोशिश करें।",
+    personNoCredits: "TMDB में अभी इस व्यक्ति की कोई फ़िल्म या शो नहीं है।",
+    personNoneInPlaylist: "इनमें से कोई भी आपकी प्लेलिस्ट में नहीं है।",
+    personOpen: (name: string) => `${name} की फ़िल्में और शो खोलें`,
+    personEpisodes: (n: number) => `${n} एपिसोड`,
+    detailsSource: "विवरण The Movie Database (TMDB) से",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
