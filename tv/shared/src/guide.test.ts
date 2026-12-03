@@ -10,6 +10,7 @@ import {
     earliest,
     keepFrom,
     latest,
+    nowNext,
     overlapping,
     partsIn,
     replayable,
@@ -55,6 +56,17 @@ test("keeps only programmes on in the span, in order", () => {
         { start: noon - 2 * HOUR, stop: noon - HOUR },
     ];
     assert.deepEqual(overlapping(all, noon, noon + HOUR), [all[1]]);
+});
+
+test("picks what's on now and next from a channel's sorted programmes", () => {
+    const on = { start: noon - 30 * MINUTE, stop: noon + 30 * MINUTE, title: "Now" };
+    const later = { start: noon + HOUR, stop: noon + 2 * HOUR, title: "Next" };
+    const past = { start: noon - 2 * HOUR, stop: noon - HOUR, title: "Past" };
+    assert.deepEqual(nowNext([past, on, later], noon), { now: on, next: later });
+    assert.deepEqual(nowNext([past, on], noon), { now: on, next: null });
+    assert.deepEqual(nowNext([later], noon), { now: null, next: later });
+    assert.deepEqual(nowNext([past], noon), { now: null, next: null });
+    assert.deepEqual(nowNext([], noon), { now: null, next: null });
 });
 
 test("reveals a programme off either edge, and leaves time alone for one still on", () => {
