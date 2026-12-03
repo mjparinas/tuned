@@ -1,6 +1,6 @@
 # Tuned TV feature inventory and parity
 
-**Re-audited 2026-12-03** against `origin/staging` at `f1d06902`. Compares Android TV, the Android-based Fire OS `amazon` build, Samsung Tizen and Fire TV on Vega OS. Tuned plays sources supplied by the viewer. Detail for hard OS gaps and closest workable subsets follows the status tables (kept from the merged parity ports). The overview for agents also lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27).
+**Re-audited 2026-12-03** against `origin/staging` at `8e6eb97e`. Compares Android TV, the Android-based Fire OS `amazon` build, Samsung Tizen and Fire TV on Vega OS. Tuned plays sources supplied by the viewer. Detail for hard OS gaps and closest workable subsets follows the status tables (kept from the merged parity ports). The overview for agents also lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27).
 
 **Reading the table** (status values):
 
@@ -53,7 +53,7 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 | TMDB details and episode names                             | Complete   | Complete | Complete             | Complete             | When `TMDB_API_KEY` is built in.                                                                                              |
 | Actor filmographies and episode artwork                    | Complete   | Complete | Complete             | Complete             | Vega often shows a plain tile until TMDB stills load (esp. M3U).                                                              |
 | Trakt and Simkl sign-in and scrobbling                     | Complete   | Complete | Complete             | Complete             | When service ids are built in.                                                                                                |
-| Import watched history from Trakt and Simkl                | Complete   | Complete | Complete             | Complete             | Episodes match only rows already on the TV.                                                                                   |
+| Import watched history from Trakt and Simkl                | Complete   | Complete | Complete             | Complete             | Deferred M3U / stand-in episodes resolve with metadata-only loads; unmatched stay pending until the show opens.               |
 
 ## Player
 
@@ -68,7 +68,7 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 | Audio and in-band subtitle track selection                          | Complete   | Complete | Complete             | Partial (OS-limited) | Vega UI is ready; Amazon URL mode usually lists no `audioTracks` / `textTracks`. MSE might change that later; today’s ceiling is the player API.                          |
 | Caption styling, timing, replay with captions and remembered tracks | Complete   | Complete | Complete             | Partial (OS-limited) | Ships when the player lists caption tracks; live MPEG-TS in-band captions and full style parity are blocked by URL-mode APIs.                                             |
 | OpenSubtitles search                                                | Complete   | Complete | Complete             | Complete             | When `OPENSUBTITLES_API_KEY` is built in; SRT overlay.                                                                                                                    |
-| Episode queue, next episode, skip intro and playback speed          | Complete   | Complete | Complete             | Complete             | Learned intros stay on-device (not in account backup) — small sync leftover, not OS-blocked.                                                                              |
+| Episode queue, next episode, skip intro and playback speed          | Complete   | Complete | Complete             | Complete             | Learned intros sync via `copy.intros` in the account backup. AVPlay fractional speed may not stick on a real TV.                                                          |
 | Frame-rate matching, tunnelled playback and sound delay             | Complete   | Complete | Not possible         | Not possible         | Media3 / Android display APIs. Vega’s auto frame-rate APIs need a privilege third-party apps do not get.                                                                  |
 | Live pause and rewind                                               | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | Pause freeze + provider DVR/seekable when offered. Android-style local LiveBuffer / segmenter is not available without a second connection or unsupported native capture. |
 | Instant and scheduled recording                                     | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | Capture stops the picture (players do not tee bytes). Unattended while hidden is blocked by Samsung suspend / Vega media-release rules.                                   |
@@ -103,7 +103,6 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 5. **Overscan calibration and richer appearance**.
 6. **Channel health scans** and fuller playback diagnostics.
 7. **Watch Next / launcher favourites rows** (vendor integrations) and **voice search**.
-8. Smaller leftovers: learned intros in backup; Trakt/Simkl import for episodes not yet on device.
 
 ### Partial (OS-limited) — closest subset already shipped; Android remainder blocked
 
@@ -130,7 +129,7 @@ Sleep timer, multiview, live preview, offline title downloads and phone widgets,
 
 ## Changes since the 2026-12-02 inventory
 
-Closed or moved to Complete / usable Partial on both ports (unless noted): local M3U, MAC portals, media servers, instant playlist switch, account backup/settings/catalogue fallback, guide programme search, Recent + Order favourites, whole-show favourites, Now/Next on Vega, watched marks + new-episode badges, filmography + episode art, Trakt/Simkl history import, Vega channel numbers / flip back, mini guide + start on last channel, live reconnect + backup streams, OpenSubtitles, episode queue / Skip intro / speed, captions/timing/replay/remembered tracks, Tizen trailers, Vega background Task Manager refresh, and OS-limited recording + live pause/rewind.
+Closed or moved to Complete / usable Partial on both ports (unless noted): local M3U, MAC portals, media servers, instant playlist switch, account backup/settings/catalogue fallback, guide programme search (Vega session warm still Partial incomplete vs Android’s full index), Recent + Order favourites, whole-show favourites, Now/Next on Vega, watched marks + new-episode badges, filmography + episode art, Trakt/Simkl history import, Vega channel numbers / flip back, mini guide + start on last channel, live reconnect + backup streams, OpenSubtitles, episode queue / Skip intro / speed, captions/timing/replay/remembered tracks, Tizen trailers, Vega adaptive HLS (`.m3u8` MSE), Vega background Task Manager refresh, and OS-limited recording + live pause/rewind. Vega DLNA moved to Not possible (no UDP/multicast API). Skip-intro offsets and lazy history-import episode matching also closed (#512).
 
 ## MAC portals (Stalker / Ministra) (2026-12-02)
 
@@ -327,11 +326,11 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 | ------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
 | Sibling episode queue; Next episode in last 10% (≤90 s) | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
 | Auto-play next episode (Settings)                       | Yes                              | Yes                                          | Yes                  |
-| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`, KV on the TV)    | Yes                  |
+| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`)                  | Yes                  |
 | VOD playback speed 0.25×–2×; not live                   | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
-| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | No (local on the TV)                         | No                   |
+| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | Yes (`copy.intros` via backup-sync)          | Yes                  |
 
-**Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
+**Gap:** Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`). Learned intros use Android's showKey map (`startMs:endMs`) in `copy.intros` on both TVs.
 
 ## Live reconnect and backup copies
 
@@ -356,7 +355,7 @@ Android TV shows the programme on now under each channel row (with a progress ba
 
 Android TV imports watched history from Trakt and Simkl into Room's history (finished rows = watched marks). Both TV apps now do the same from Settings once connected, through `@tuned/shared/history-import` into `@tuned/shared/progress` (finished entries kept as watched marks, same 92% rule as Android's badges work). Matching uses cleaned title and year, films and episodes only; live TV is never imported; nothing is sent back to the service. Named steps, a count and ETA while marking, then how many were marked or Try again.
 
-**Gap:** episode matching only covers episode rows already on the device. Android often has every episode in Room; on the TVs, Xtream episodes load when a show is opened, and M3U keeps deferred episodes until then. Films match the full Movies catalogue. Unmatched titles are counted as nothing matched for that part of the history (logged; the Settings line says when nothing matched at all).
+Episode matching includes deferred M3U rows already on the device, and resolves Xtream / portal / media stand-ins with metadata-only loads (`get_series_info` and the like — never a stream). History episodes that still have no playlist row are kept pending (`import.pending.<playlist>`) and marked when the show's episodes later appear. Films match the full Movies catalogue. Titles with no show in the playlist at all are still counted as nothing matched for that part of the history (logged).
 
 **Watched store:** import writes finished progress entries (and pushes history into the Tuned account backup when signed in) so badges and Continue watching stay coherent with Android's model. Poster/episode badge UI may land in a parallel change; the store is shared.
 
@@ -456,8 +455,8 @@ Android's rules are in [player](player.md) (captions 2026-11-17; subtitle timing
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide, Live TV list now/next
 - [player](player.md) › Captions, subtitle timing, replay with captions, remembered tracks, Trailer, Skip intro, Next episode, playback speed, Audio and CC, Recording, live pause/rewind, live reconnect and backup copies, OpenSubtitles, Cast / DLNA; mini guide, start on the last channel, channel numbers and flip back
-- [vega](vega.md) › Adaptive HLS via MSE (`.m3u8` gated; URL mode for `.ts` / flat files)- [people](people.md) › Actor filmography and episode artwork
-- [onboarding](onboarding.md) › Playlist file; Instant switching back
+- [vega](vega.md) › Adaptive HLS via MSE (`.m3u8` gated; URL mode for `.ts` / flat files)
+- [people](people.md) › Actor filmography and episode artwork- [onboarding](onboarding.md) › Playlist file; Instant switching back
 - [trakt](trakt.md), [simkl](simkl.md) › Import watched history
 - [offline](offline.md) › Instant and scheduled recording (when documented there)
 - [lists](lists.md) — Order favourites and Recent channels

@@ -1,12 +1,17 @@
 // Import watched history from Trakt or Simkl into Tuned's watched marks, as Android's WatchedHistoryImport and
 // core/Trakt.matchFilms / matchEpisodes do (docs/decisions/trakt.md, simkl.md). Films and episodes only; live TV is
 // never imported. Matching uses cleaned titles (and year when both sides have one), the same way scrobbling cleans
-// names. `@tuned/shared/history-import`.
+// names. Lazy M3U / Xtream stand-ins resolve episode metadata (never a stream) or keep a pending mark until the show
+// opens. `@tuned/shared/history-import`.
+import type { KeyValueStore } from "./platform.ts";
 import type { Watched as HistoryRow } from "./simkl.ts";
 import { tmdbQuery } from "./tmdb.ts";
 
 /** How many matches are marked between progress updates, as Android's MARK_CHUNK. */
 export const MARK_CHUNK = 100;
+
+/** Pending history-import rows kept until a show's episodes land on the device. */
+export const pendingImportKey = (playlistId: string): string => `import.pending.${playlistId}`;
 
 /** A film in the playlist, cleaned the same way scrobbling cleans names. */
 export interface LocalFilm {
@@ -28,6 +33,26 @@ export interface LocalEpisode {
     readonly androidId?: string;
 }
 
+/**
+ * A show stand-in whose episode rows are not loaded yet (Xtream / portal / media-server, or an unopened M3U show).
+ * Used to resolve or defer-load episodes during a history import without opening a stream.
+ */
+export interface LocalShow {
+    readonly id: string;
+    readonly title: string;
+    readonly year: number | null;
+    readonly androidId?: string;
+}
+
+/** A history episode that matched a show title but had no episode row yet — applied when episodes load. */
+export interface PendingImport {
+    readonly show: string;
+    readonly year: number | null;
+    readonly season: number;
+    readonly episode: number;
+    readonly watchedAt: number;
+}
+
 /** A playlist item id and when the service last counted it watched. */
 export interface ImportMatch {
     readonly id: string;
@@ -35,6 +60,10 @@ export interface ImportMatch {
     readonly watchedAt: number;
     readonly androidId?: string;
     readonly kind: "film" | "episode";
+    /** Cleaned show title, season and number for episode matches (pending / resolve bookkeeping). */
+    readonly show?: string;
+    readonly season?: number;
+    readonly number?: number;
 }
 
 /** Where the import is, for the Settings row. */
@@ -56,13 +85,36 @@ export interface ImportSource {
 export interface ImportDeps {
     /** Films in the playlist as matching rows. */
     films(): Promise<readonly LocalFilm[]>;
-    /** Episodes with a show name, season and number. */
+    /** Episodes with a show name, season and number (including deferred M3U rows already on the device). */
     episodes(): Promise<readonly LocalEpisode[]>;
+    /**
+     * Show stand-ins that still need episode rows (Xtream `get_series_info`, portal seasons, media-server children).
+     * Called only for titles that appear in the import history and did not match an already-loaded episode.
+     */
+    unresolvedShows?(): Promise<readonly LocalShow[]>;
+    /**
+     * Loads episode metadata for a stand-in (JSON / portal / deferred store — never a stream connection).
+     * Return what is on the device after the load so the import can mark them.
+     */
+    resolveEpisodes?(show: LocalShow): Promise<readonly LocalEpisode[]>;
+    /** Keeps unmatched history episodes until their show is opened (or a later import resolves them). */
+    savePending?(pending: readonly PendingImport[]): Promise<void>;
     /** Marks a chunk of matches watched (local store, and optionally the account). */
     mark(matches: readonly ImportMatch[]): Promise<void>;
     onProgress(progress: ImportProgress): void;
     log?: (message: string) => void;
     now?: () => number;
+}
+
+/** A show stand-in row, cleaned like [localFilm] / [localEpisode]. */
+export function localShow(id: string, name: string, year: number | null, androidId?: string): LocalShow {
+    const query = tmdbQuery(name);
+    return {
+        id,
+        title: cleanKey(query.title),
+        year: year ?? query.year,
+        ...(androidId ? { androidId } : {}),
+    };
 }
 
 /** A film row from the playlist, ready to match against Trakt/Simkl. */
@@ -152,7 +204,8 @@ export function matchEpisodes(local: readonly LocalEpisode[], watched: readonly 
     const out: ImportMatch[] = [];
     for (const episode of watched) {
         if (episode.season == null || episode.episode == null) continue;
-        const key = episodeKey(cleanKey(episode.title), episode.season, episode.episode);
+        const show = cleanKey(episode.title);
+        const key = episodeKey(show, episode.season, episode.episode);
         const candidates = byKey.get(key);
         if (!candidates) continue;
         for (const row of candidates) {
@@ -162,6 +215,9 @@ export function matchEpisodes(local: readonly LocalEpisode[], watched: readonly 
                     titleId: row.titleId,
                     watchedAt: episode.watchedAt,
                     kind: "episode",
+                    show,
+                    season: episode.season,
+                    number: episode.episode,
                     ...(row.androidId ? { androidId: row.androidId } : {}),
                 });
             }
@@ -173,6 +229,10 @@ export function matchEpisodes(local: readonly LocalEpisode[], watched: readonly 
 /**
  * Runs an import once on a tap: read the playlist, fetch the service's history, match, mark. Returns the final progress
  * (done or failed). Cancelling is the caller's job (stop awaiting).
+ *
+ * When episode rows are not on the device yet (lazy M3U deferred aside, Xtream stand-ins), matching shows are
+ * resolved through [ImportDeps.resolveEpisodes] (metadata only). Any history episode that still has no row is kept
+ * with [ImportDeps.savePending] and applied when the show's episodes later appear ([matchPending]).
  */
 export async function importWatchedHistory(source: ImportSource, deps: ImportDeps): Promise<ImportProgress> {
     const now = deps.now ?? Date.now;
@@ -194,7 +254,13 @@ export async function importWatchedHistory(source: ImportSource, deps: ImportDep
         }
         deps.onProgress({ kind: "shows" });
         const filmMatches = matchFilms(filmsLocal, history);
-        const episodeMatches = matchEpisodes(episodesLocal, history);
+        let episodeMatches = matchEpisodes(episodesLocal, history);
+        const resolved = await resolveMissingEpisodes(history, episodeMatches, deps);
+        episodeMatches = [...episodeMatches, ...resolved.matches];
+        if (resolved.pending.length && deps.savePending) {
+            await deps.savePending(resolved.pending);
+            deps.log?.(`kept ${resolved.pending.length} history episodes for shows not loaded yet`);
+        }
         const all = [...filmMatches, ...episodeMatches];
         if (!all.length) {
             deps.log?.(
@@ -227,12 +293,176 @@ export async function importWatchedHistory(source: ImportSource, deps: ImportDep
     }
 }
 
+/**
+ * Playlist episodes that match kept [pending] history rows (same cleaned show, season and number). Returns matches to
+ * mark and the pending rows that still have no episode on the device.
+ */
+export function matchPending(
+    local: readonly LocalEpisode[],
+    pending: readonly PendingImport[],
+): { readonly matches: ImportMatch[]; readonly remaining: PendingImport[] } {
+    if (!local.length || !pending.length) return { matches: [], remaining: [...pending] };
+    const byKey = new Map<string, LocalEpisode[]>();
+    for (const row of local) {
+        const key = episodeKey(row.show, row.season, row.number);
+        const list = byKey.get(key);
+        if (list) list.push(row);
+        else byKey.set(key, [row]);
+    }
+    const matches: ImportMatch[] = [];
+    const remaining: PendingImport[] = [];
+    for (const row of pending) {
+        const key = episodeKey(row.show, row.season, row.episode);
+        const candidates = byKey.get(key);
+        if (!candidates) {
+            remaining.push(row);
+            continue;
+        }
+        let hit = false;
+        for (const episode of candidates) {
+            if (!yearsMatch(episode.year, row.year)) continue;
+            hit = true;
+            matches.push({
+                id: episode.id,
+                titleId: episode.titleId,
+                watchedAt: row.watchedAt,
+                kind: "episode",
+                show: row.show,
+                season: row.season,
+                number: row.episode,
+                ...(episode.androidId ? { androidId: episode.androidId } : {}),
+            });
+        }
+        if (!hit) remaining.push(row);
+    }
+    return { matches, remaining };
+}
+
+/** History episode keys already covered by matches (show + season + number). */
+export function coveredEpisodeKeys(matched: readonly ImportMatch[]): Set<string> {
+    const out = new Set<string>();
+    for (const match of matched) {
+        if (match.kind !== "episode" || match.show == null || match.season == null || match.number == null) continue;
+        out.add(episodeKey(match.show, match.season, match.number));
+    }
+    return out;
+}
+
+/** History episode rows that still have no playlist match. */
+export function pendingFromHistory(history: readonly HistoryRow[], covered: ReadonlySet<string>): PendingImport[] {
+    const out: PendingImport[] = [];
+    const seen = new Set<string>();
+    for (const row of history) {
+        if (row.season == null || row.episode == null) continue;
+        const show = cleanKey(row.title);
+        const key = episodeKey(show, row.season, row.episode);
+        if (covered.has(key) || seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+            show,
+            year: row.year ?? null,
+            season: row.season,
+            episode: row.episode,
+            watchedAt: row.watchedAt,
+        });
+    }
+    return out;
+}
+
+async function resolveMissingEpisodes(
+    history: readonly HistoryRow[],
+    already: readonly ImportMatch[],
+    deps: ImportDeps,
+): Promise<{ matches: ImportMatch[]; pending: PendingImport[] }> {
+    const covered = coveredEpisodeKeys(already);
+    const unresolvedHistory = history.filter((row) => {
+        if (row.season == null || row.episode == null) return false;
+        return !covered.has(episodeKey(cleanKey(row.title), row.season, row.episode));
+    });
+    if (!unresolvedHistory.length) return { matches: [], pending: [] };
+
+    const shows = (await deps.unresolvedShows?.()) ?? [];
+    const resolve = deps.resolveEpisodes;
+    const extra: ImportMatch[] = [];
+    if (shows.length && resolve) {
+        const needed = new Map<string, LocalShow>();
+        for (const row of unresolvedHistory) {
+            const title = cleanKey(row.title);
+            for (const show of shows) {
+                if (show.title !== title || !yearsMatch(show.year, row.year ?? null)) continue;
+                needed.set(show.id, show);
+            }
+        }
+        for (const show of needed.values()) {
+            try {
+                const episodes = await resolve(show);
+                extra.push(...matchEpisodes(episodes, unresolvedHistory));
+            } catch (error) {
+                deps.log?.(`could not load episodes for ${show.title}: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
+    }
+
+    const pending = pendingFromHistory(unresolvedHistory, new Set([...covered, ...coveredEpisodeKeys(extra)]));
+    return { matches: extra, pending };
+}
+
 /** Summary line for a finished import, for Settings (Canadian English plurals). */
 export function importDoneLine(films: number, episodes: number): { films: string; episodes: string } {
     return {
         films: films === 1 ? "1 film" : `${films} films`,
         episodes: episodes === 1 ? "1 episode" : `${episodes} episodes`,
     };
+}
+
+/** Reads pending import rows for a playlist (empty when none). */
+export async function loadPendingImports(store: KeyValueStore, playlistId: string): Promise<PendingImport[]> {
+    try {
+        const raw = await store.get(pendingImportKey(playlistId));
+        if (!raw) return [];
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(isPending);
+    } catch {
+        return [];
+    }
+}
+
+/** Replaces pending import rows for a playlist (clears when empty). */
+export async function savePendingImports(store: KeyValueStore, playlistId: string, pending: readonly PendingImport[]): Promise<void> {
+    const key = pendingImportKey(playlistId);
+    if (!pending.length) {
+        await store.remove(key);
+        return;
+    }
+    await store.set(key, JSON.stringify(pending));
+}
+
+/**
+ * Applies pending marks against newly loaded episodes and keeps what is still unresolved. Returns matches to mark.
+ */
+export async function applyPendingImports(
+    store: KeyValueStore,
+    playlistId: string,
+    episodes: readonly LocalEpisode[],
+): Promise<ImportMatch[]> {
+    const pending = await loadPendingImports(store, playlistId);
+    if (!pending.length || !episodes.length) return [];
+    const { matches, remaining } = matchPending(episodes, pending);
+    await savePendingImports(store, playlistId, remaining);
+    return matches;
+}
+
+function isPending(row: unknown): row is PendingImport {
+    if (!row || typeof row !== "object") return false;
+    const r = row as Record<string, unknown>;
+    return (
+        typeof r.show === "string" &&
+        (r.year === null || typeof r.year === "number") &&
+        typeof r.season === "number" &&
+        typeof r.episode === "number" &&
+        typeof r.watchedAt === "number"
+    );
 }
 
 function cleanKey(title: string): string {
