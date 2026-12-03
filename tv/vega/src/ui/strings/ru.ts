@@ -20,14 +20,23 @@ export const ru: Strings = {
     arrived: "Получено. Выполняем вход…",
     xtream: "Вход Xtream",
     link: "Ссылка на плейлист",
+    file: "Файл плейлиста",
     server: "Сервер",
     username: "Имя пользователя",
     password: "Пароль",
     playlistUrl: "Ссылка на плейлист (M3U)",
     guideUrl: "Ссылка на телегид (XMLTV, необязательно)",
+    playlistName: "Название (необязательно)",
+    fileContents: "Текст плейлиста (M3U)",
+    fileHint:
+        "Приложения Vega OS не могут просматривать USB-хранилище. Вставьте сюда содержимое файла .m3u. Tuned хранит свою копию на этом стике.",
     signIn: "Войти",
     fillXtream: "Укажите сервер, имя пользователя и пароль.",
     fillLink: "Укажите ссылку на плейлист.",
+    fillFile: "Сначала вставьте содержимое файла плейлиста.",
+    badFile: "Это не похоже на плейлист M3U.",
+    fileReadFailed: "Не удалось импортировать плейлист. Попробуйте снова.",
+    readingPlaylistFile: "Чтение файла плейлиста",
     loadingTitle: "Загружаем ваши каналы",
     changeLogin: "Изменить вход",
     allChannels: "Все каналы",
@@ -122,6 +131,24 @@ export const ru: Strings = {
     trailerBack: "Назад закрывает трейлер",
     trailerFailed: "Не удалось воспроизвести трейлер. Проверьте интернет на приставке и попробуйте снова.",
     cast: "В ролях",
+    personMovie: "Фильм",
+    personShow: "Сериал",
+    personUpcoming: "Скоро",
+    personAs: (role: string) => `в роли: ${role}`,
+    personInYourPlaylist: "В вашем плейлисте",
+    personInPlaylist: (n: number) => `${n} в вашем плейлисте`,
+    personUnavailable: "Не удалось загрузить страницу. Проверьте подключение и попробуйте снова.",
+    personNoCredits: "В TMDB пока нет фильмов или сериалов с этим человеком.",
+    personNoneInPlaylist: "Ничего из этого нет в вашем плейлисте.",
+    personOpen: (name: string) => `Открыть фильмы и сериалы: ${name}`,
+    personEpisodes: (n: number) => {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        const word =
+            mod10 === 1 && mod100 !== 11 ? "серия" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "серии" : "серий";
+        return `${n} ${word}`;
+    },
+    detailsSource: "Данные из The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

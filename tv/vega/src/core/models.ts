@@ -1,10 +1,11 @@
 import type { ScrobbleMedia } from "@tuned/shared/simkl";
 import type { CatchUp } from "@tuned/shared/guide";
 
-/** A playlist the stick signs in to: an Xtream login, or an M3U link with an optional guide. */
+/** A playlist the stick signs in to: an Xtream login, an M3U link, or a local M3U file kept on the stick. */
 export type Login =
     | { kind: "xtream"; server: string; username: string; password: string; name?: string }
-    | { kind: "link"; playlistUrl: string; guideUrl?: string; name?: string };
+    | { kind: "link"; playlistUrl: string; guideUrl?: string; name?: string }
+    | { kind: "file"; storageId: string; guideUrl?: string; name?: string };
 
 export interface Category {
     id: string;
@@ -85,6 +86,8 @@ export interface Episode {
     rawName?: string;
     url: string;
     plot?: string;
+    /** Provider episode still, used under TMDB's 16:9 screenshot when TMDB has none. */
+    logo?: string | null;
 }
 
 export interface Library {

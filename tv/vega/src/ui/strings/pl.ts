@@ -20,14 +20,22 @@ export const pl: Strings = {
     arrived: "Odebrano. Logowanie…",
     xtream: "Logowanie Xtream",
     link: "Link do playlisty",
+    file: "Plik playlisty",
     server: "Serwer",
     username: "Nazwa użytkownika",
     password: "Hasło",
     playlistUrl: "Link do playlisty (M3U)",
-    guideUrl: "Link do programu (XMLTV, opcjonalnie)",
-    signIn: "Zaloguj się",
+    guideUrl: "Link do przewodnika (XMLTV, opcjonalnie)",
+    playlistName: "Nazwa (opcjonalnie)",
+    fileContents: "Tekst playlisty (M3U)",
+    fileHint: "Aplikacje Vega OS nie mogą przeglądać pamięci USB. Wklej tu treść pliku .m3u. Tuned trzyma własną kopię na tym sticku.",
+    signIn: "Zaloguj",
     fillXtream: "Wpisz serwer, nazwę użytkownika i hasło.",
     fillLink: "Wpisz link do playlisty.",
+    fillFile: "Najpierw wklej treść pliku playlisty.",
+    badFile: "To nie wygląda na playlistę M3U.",
+    fileReadFailed: "Nie udało się zaimportować playlisty. Spróbuj ponownie.",
+    readingPlaylistFile: "Odczyt pliku playlisty",
     loadingTitle: "Pobieramy Twoje kanały",
     changeLogin: "Zmień logowanie",
     allChannels: "Wszystkie kanały",
@@ -122,6 +130,23 @@ export const pl: Strings = {
     trailerBack: "Wstecz zamyka zwiastun",
     trailerFailed: "Nie udało się odtworzyć zwiastuna. Sprawdź internet na sticku i spróbuj ponownie.",
     cast: "Obsada",
+    personMovie: "Film",
+    personShow: "Serial",
+    personUpcoming: "Wkrótce",
+    personAs: (role: string) => `jako ${role}`,
+    personInYourPlaylist: "Na Twojej playliście",
+    personInPlaylist: (n: number) => `${n} na Twojej playliście`,
+    personUnavailable: "Nie udało się wczytać tej strony. Sprawdź połączenie i spróbuj ponownie.",
+    personNoCredits: "TMDB nie podaje jeszcze żadnych filmów ani seriali tej osoby.",
+    personNoneInPlaylist: "Żadnego z nich nie ma na Twojej playliście.",
+    personOpen: (name: string) => `Otwórz filmy i seriale: ${name}`,
+    personEpisodes: (n: number) => {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        const word = n === 1 ? "odcinek" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "odcinki" : "odcinków";
+        return `${n} ${word}`;
+    },
+    detailsSource: "Szczegóły z The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;

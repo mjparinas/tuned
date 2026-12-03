@@ -23,14 +23,24 @@ export const ru: Strings = {
     signedInPremium: "Вы вошли в аккаунт Tuned.",
     xtream: "Вход Xtream",
     link: "Ссылка на плейлист",
+    file: "Файл плейлиста",
     server: "Сервер",
     username: "Имя пользователя",
     password: "Пароль",
     playlistUrl: "Ссылка на плейлист (M3U)",
     guideUrl: "Ссылка на телегид (XMLTV, необязательно)",
+    playlistName: "Название (необязательно)",
+    chooseFile: "Выбрать файл",
+    fileReplace: "Выбрать другой файл",
+    fileChosen: "Файл плейлиста",
+    fileHint:
+        "Выберите файл .m3u с телевизора или USB. Tuned хранит свою копию, поэтому всё работает, даже если оригинал переместить или удалить.",
     add: "Добавить плейлист",
     fillXtream: "Укажите сервер, имя пользователя и пароль.",
     fillLink: "Укажите ссылку на плейлист.",
+    fillFile: "Сначала выберите файл плейлиста.",
+    badFile: "Этот файл не похож на плейлист M3U.",
+    fileReadFailed: "Не удалось прочитать файл. Попробуйте снова или выберите другой.",
     loadingTitle: "Загружаем ваши каналы",
     steps: {
         login: "Вход к провайдеру",
@@ -204,6 +214,24 @@ export const ru: Strings = {
     gettingDetails: "Загрузка сведений…",
     detailsFailed: "Не удалось подключиться к TMDB. Показаны сведения из плейлиста.",
     cast: "В ролях",
+    personMovie: "Фильм",
+    personShow: "Сериал",
+    personUpcoming: "Скоро",
+    personAs: (role) => `в роли: ${role}`,
+    personInYourPlaylist: "В вашем плейлисте",
+    personInPlaylist: (n) => `${n} в вашем плейлисте`,
+    personUnavailable: "Не удалось загрузить страницу. Проверьте подключение и попробуйте снова.",
+    personNoCredits: "В TMDB пока нет фильмов или сериалов с этим человеком.",
+    personNoneInPlaylist: "Ничего из этого нет в вашем плейлисте.",
+    personOpen: (name) => `Открыть фильмы и сериалы: ${name}`,
+    personEpisodes: (n) => {
+        const mod10 = n % 10;
+        const mod100 = n % 100;
+        const word =
+            mod10 === 1 && mod100 !== 11 ? "серия" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "серии" : "серий";
+        return `${n} ${word}`;
+    },
+    detailsSource: "Данные из The Movie Database (TMDB)",
     rating: (r) => `★ ${r.toFixed(1).replace(".", ",")}`,
     tmdbNotice: "Этот продукт использует API TMDB, но не одобрен и не сертифицирован TMDB.",
     liveEvents: "Прямые трансляции",
