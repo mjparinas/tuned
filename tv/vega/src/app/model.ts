@@ -3,7 +3,8 @@
 // every refresh, sign-in and account check reports progress and how it ended. Movies and shows load after Live TV,
 // in the background, so they never hold up the channels.
 import { ACCOUNT_BASE, TunedAccount, type AccountState as SharedAccount } from "@tuned/shared/account";
-import { Favourites, favouritesKey } from "@tuned/shared/favourites";
+import { Favourites, favouritesInOrder, favouritesKey, moveFavourite } from "@tuned/shared/favourites";
+import { RecentChannels, recentKey, type RecentWatch } from "@tuned/shared/recent";
 import {
     isKids,
     lockFor,
@@ -49,6 +50,8 @@ import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, nowNext, replayable } from "@
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
+import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
+import { decodeIntro, DEFAULT_SKIP_INTRO_MS, encodeIntro, intro, isSkipIntroMs, Lesson, showButton, type Intro } from "@tuned/shared/intro";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
 import { search as searchItems } from "@tuned/shared/search";
@@ -102,10 +105,14 @@ export type Route =
     | "player"
     | "settings"
     | "account"
+    | "favourite-order"
     | "profiles";
 
 /** The category that holds what the person starred, first after All in Live TV, Movies and Shows. */
 export const FAVOURITES = "__favourites";
+
+/** Live TV's Recent channels chip (channels watched lately), after Favourites and your lists as on Android. */
+export const RECENT = "__recent";
 
 /** The first playlist's id, which favourites and Continue watching were kept under before there could be several. */
 const FIRST = "current";
@@ -121,6 +128,10 @@ export interface Prefs extends Hiding {
     liveGrid: boolean;
     /** Settings › Auto-tune: how long a channel gets to show a picture before the next is tried, in seconds. */
     tuneWaitS: number;
+    /** Settings › Skip intro button length in ms (0 = Off). */
+    skipIntroMs: number;
+    /** Settings › Play next episode automatically. */
+    autoPlayNext: boolean;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -133,6 +144,8 @@ export const DEFAULT_PREFS: Prefs = {
     sortShows: "provider",
     liveGrid: false,
     tuneWaitS: 8,
+    skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    autoPlayNext: true,
 };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
@@ -200,13 +213,17 @@ export interface State {
     episodesLoad: { id: string | null; busy: boolean; failed: boolean };
     /** The movie or episode playing; null for live TV. */
     vod: Playable | null;
+    /** VOD playback rate (1 = Normal); ignored for live. */
+    vodSpeed: number;
     /** Where each movie and episode was left, in seconds. */
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
     watching: readonly Watched[];
     prefs: Prefs;
-    /** The ids starred, channels, movies and shows alike. */
+    /** The ids starred, channels, movies and shows alike (insertion order is Favourites order). */
     favourites: ReadonlySet<string>;
+    /** Live channels watched lately, newest first, for the Recent chip. */
+    recent: readonly RecentWatch[];
     /** What a star just did, said for a few seconds ("Added to Favourites"). */
     notice: { on: boolean; name: string; text?: string } | null;
     /** TMDB's details per title id; null when TMDB has no match. */
@@ -310,10 +327,12 @@ export class AppModel {
         episodes: {},
         episodesLoad: { id: null, busy: false, failed: false },
         vod: null,
+        vodSpeed: 1,
         positions: {},
         watching: [],
         prefs: DEFAULT_PREFS,
         favourites: new Set(),
+        recent: [],
         notice: null,
         details: {},
         detailsLoad: { id: null, busy: false, failed: false },
@@ -351,6 +370,7 @@ export class AppModel {
     onBack: (() => boolean) | null = null;
     readonly saved: Storage;
     favourites!: Favourites;
+    recent!: RecentChannels;
     readonly tmdb: Tmdb;
     progress!: WatchProgress;
     reminders!: Reminders;
@@ -374,6 +394,10 @@ export class AppModel {
     private titleFrom: Route = "movies";
     /** Whether the saved movies and shows have been read yet (after the first screen, so Live TV comes first). */
     private libraryRead = false;
+    /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
+    private introLesson = new Lesson();
+    private learnedIntro: Intro | null = null;
+    private skippingIntro = false;
     readonly account: TunedAccount;
     readonly stream: OneStream;
     private listeners = new Set<() => void>();
@@ -408,6 +432,8 @@ export class AppModel {
     private keepFor(id: string): void {
         this.favourites = new Favourites(this.shared, this.profileKey(favouritesKey(id)));
         this.favourites.onChange(() => this.showFavourites());
+        this.recent = new RecentChannels(this.shared, this.profileKey(recentKey(id)));
+        this.recent.onChange((recent) => this.set({ recent }));
         this.progress = new WatchProgress(this.shared, this.profileKey(progressKey(id)));
         this.progress.onChange((list) =>
             this.set({
@@ -478,9 +504,18 @@ export class AppModel {
         });
     }
 
-    /** Favourites, Continue watching, reminders and channel health for the playlist and profile in use. */
+    /** Favourites, Recent, Continue watching, reminders and channel health for the playlist and profile in use. */
     private loadKept(): Promise<unknown> {
-        return Promise.all([this.favourites.load().catch(() => undefined), this.readProgress(), this.readReminders(), this.health.load()]);
+        return Promise.all([
+            this.favourites.load().catch(() => undefined),
+            this.recent
+                .load()
+                .then(() => this.syncRecentFromAccount())
+                .catch(() => undefined),
+            this.readProgress(),
+            this.readReminders(),
+            this.health.load(),
+        ]);
     }
 
     /** Where opening the app lands: "Who's watching?" while there are profiles to pick from, else Live TV. */
@@ -722,6 +757,8 @@ export class AppModel {
                     sortShows: isSortOrder(saved.sortShows) ? saved.sortShows : DEFAULT_PREFS.sortShows,
                     liveGrid: typeof saved.liveGrid === "boolean" ? saved.liveGrid : DEFAULT_PREFS.liveGrid,
                     tuneWaitS: TUNE_WAITS.includes(saved.tuneWaitS as never) ? (saved.tuneWaitS as number) : DEFAULT_PREFS.tuneWaitS,
+                    skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
+                    autoPlayNext: saved.autoPlayNext !== false,
                 },
             });
         } catch (error) {
@@ -915,16 +952,13 @@ export class AppModel {
         }
         // Favourites are the account's: the screen changes at once, and goes back with a note if it didn't stick.
         const on = !this.state.favourites.has(id);
-        this.accountFavs = new Set(this.accountFavs);
-        if (on) this.accountFavs.add(id);
-        else this.accountFavs.delete(id);
+        const before = this.accountFavs;
+        this.accountFavs = on ? (before.includes(id) ? before : [...before, id]) : before.filter((x) => x !== id);
         this.showFavourites(false);
         this.say({ on, name });
         const failed = await this.changeAccount("favourite", { op: "favourite", profileId: profile.id, itemId: android, on });
         if (!failed) return;
-        this.accountFavs = new Set(this.accountFavs);
-        if (on) this.accountFavs.delete(id);
-        else this.accountFavs.add(id);
+        this.accountFavs = before;
         this.showFavourites(false);
         this.say({ on: !on, name, text: t.listProblem[failed] });
     }
@@ -1095,8 +1129,108 @@ export class AppModel {
         }
         this.scrobbleEnd();
         this.endTune();
-        this.set({ vod: item, route: "player" });
+        this.introLesson = new Lesson();
+        this.skippingIntro = false;
+        this.learnedIntro = item.titleId ? await this.loadLearnedIntro(item.titleId) : null;
+        this.set({ vod: item, vodSpeed: 1, route: "player" });
         await this.stream.play(item.url, from > 0 ? from : undefined);
+    }
+
+    private introStoreKey(titleId: string): string {
+        return `intro.${titleId}`;
+    }
+
+    private async loadLearnedIntro(titleId: string): Promise<Intro | null> {
+        try {
+            return decodeIntro(await this.shared.get(this.introStoreKey(titleId)));
+        } catch {
+            return null;
+        }
+    }
+
+    private saveLearnedIntro(titleId: string | undefined, offer: Intro | null): void {
+        if (!titleId) return;
+        const key = this.introStoreKey(titleId);
+        if (offer) void this.shared.set(key, encodeIntro(offer)).catch(() => undefined);
+        else void this.shared.remove(key).catch(() => undefined);
+    }
+
+    private nextEpisodePlayable(): Playable | null {
+        const vod = this.state.vod;
+        if (!vod?.queue?.length || !vod.titleId || vod.replay) return null;
+        const next = nextInQueue(vod.queue, vod.id);
+        if (!hasNextEpisode({ kind: "episode", showKey: vod.titleId }, next ? { kind: "episode", showKey: next.titleId ?? null } : null)) {
+            return null;
+        }
+        return next;
+    }
+
+    /** Episode end (or Settings auto-play): start the next of the same show, one connection. */
+    async playNextEpisode(): Promise<void> {
+        const vod = this.state.vod;
+        const next = this.nextEpisodePlayable();
+        if (!next || !vod?.queue) return;
+        const at = vod.queue.findIndex((item) => item.id === next.id);
+        await this.playVod({ ...next, queue: at >= 0 ? vod.queue.slice(at) : vod.queue }, 0);
+    }
+
+    nextEpisodeVisible(atSec: number, lengthSec: number): boolean {
+        return !!this.nextEpisodePlayable() && nearEpisodeEnd(lengthSec * 1000, atSec * 1000);
+    }
+
+    skipIntroVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay || paused || this.introLesson.skipped) return false;
+        if (this.nextEpisodeVisible(atSec, lengthSec)) return false;
+        const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
+        return showButton(atSec * 1000, offer);
+    }
+
+    skipIntro(): void {
+        const vod = this.state.vod;
+        const player = this.services.player;
+        if (!vod?.titleId || !player.seekTo) return;
+        const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const at = player.position?.().at ?? 0;
+        if (!offer || !showButton(at * 1000, offer)) return;
+        this.skippingIntro = true;
+        player.seekTo(offer.endMs / 1000);
+    }
+
+    /** A seek by hand near the start teaches this show's intro for later episodes. */
+    noteSeek(fromSec: number, toSec: number): void {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay) return;
+        if (this.skippingIntro) {
+            this.skippingIntro = false;
+            return;
+        }
+        if (this.introLesson.seek(fromSec * 1000, toSec * 1000)) {
+            this.saveLearnedIntro(vod.titleId, this.introLesson.spoiled ? null : this.introLesson.intro);
+        }
+    }
+
+    bumpSpeed(): void {
+        const vod = this.state.vod;
+        const player = this.services.player;
+        if (!vod || !player.setPlaybackRate) return;
+        const next = cycleSpeed(this.state.vodSpeed, PLAYBACK_SPEEDS);
+        if (player.setPlaybackRate(next) === false) return;
+        this.set({ vodSpeed: next });
+    }
+
+    /** VOD reached its end: auto-play the next episode when Settings says so, else leave the player. */
+    async vodEnded(): Promise<void> {
+        const vod = this.state.vod;
+        if (!vod) return;
+        if (vod.titleId && this.state.prefs.autoPlayNext && this.nextEpisodePlayable()) {
+            const where = this.services.player.position?.();
+            if (where) this.pushHistory(vod, where.length || where.at, where.length);
+            this.scrobbleEnd();
+            await this.playNextEpisode();
+            return;
+        }
+        await this.stopPlaying();
     }
 
     /** Keeps where the movie or episode is; one near its end counts as watched and starts over next time. */
@@ -1116,7 +1250,12 @@ export class AppModel {
     visibleChannels(): Channel[] {
         const { category } = this.state;
         const all = this.shownChannels();
-        if (category === FAVOURITES) return all.filter((c) => this.state.favourites.has(c.id));
+        if (category === FAVOURITES) return favouritesInOrder(all, [...this.state.favourites]);
+        if (category === RECENT) {
+            const visible = new Set(all.map((c) => c.id));
+            const ids = this.state.recent.map((w) => w.id).filter((id) => visible.has(id));
+            return favouritesInOrder(all, ids);
+        }
         if (category?.startsWith(LIST)) {
             const list = this.myLists().find((l) => LIST + l.id === category);
             return list ? this.inList(list, all) : [];
@@ -1130,6 +1269,8 @@ export class AppModel {
         this.endTune();
         this.set({ channelId: channel.id, vod: null, route: "player" });
         launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
+        // Live channels go into Recent locally, as Android's rememberChannel does.
+        launchSafely("play.recent", () => this.recent.remember(channel.id));
         await this.stream.play(channel.url);
         launchSafely("play.guide", () => this.loadGuide(channel));
     }
@@ -1878,6 +2019,7 @@ export class AppModel {
             });
         }
         if (mapped.length) await this.progress.merge(mapped).catch((e) => log.warn("AppModel", "merge progress", e));
+        await this.syncRecentFromAccount();
     }
 
     /** Android's StableId for a movie or episode currently being played. */
@@ -1924,8 +2066,8 @@ export class AppModel {
 
     // ---- Account Favourites and your own lists (docs/decisions/lists.md) ----
 
-    /** Account favourites matched on this stick (channels and movies); shows' stay on the stick, as on Samsung. */
-    private accountFavs = new Set<string>();
+    /** Account favourites matched on this stick (channels and movies), in Favourites order; shows stay on the stick. */
+    private accountFavs: string[] = [];
     private index: { lineup: unknown; library: unknown; byHex: Map<string, string> } | null = null;
 
     /** This playlist's channels, movies and Xtream shows by Android's id (as hex), built once per download. */
@@ -1963,11 +2105,66 @@ export class AppModel {
      */
     private showFavourites(fromAccount = true): void {
         const profile = this.state.account ? this.currentProfile() : null;
-        const local = this.favourites?.all ?? new Set<string>();
-        if (!profile) return this.set({ favourites: local });
-        if (fromAccount) this.accountFavs = new Set(this.onStick(profile.favourites));
+        const local = this.favourites?.ordered ?? [...(this.favourites?.all ?? [])];
+        if (!profile) return this.set({ favourites: new Set(local) });
+        if (fromAccount) this.accountFavs = this.onStick(profile.favourites);
         const shows = new Set((this.state.library?.shows ?? []).map((x) => x.id));
-        this.set({ favourites: new Set([...this.accountFavs, ...[...local].filter((x) => shows.has(x))]) });
+        this.set({ favourites: new Set([...this.accountFavs, ...local.filter((x) => shows.has(x))]) });
+    }
+
+    /** Live watches from the account (Android's rememberChannel: no duration) join the Recent chip. */
+    private async syncRecentFromAccount(): Promise<void> {
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!profile || !this.recent) return;
+        const entries = this.accountHistory[profile.id] ?? [];
+        if (!entries.length) return;
+        const mapped: RecentWatch[] = [];
+        for (const entry of entries) {
+            if (entry.durationMs > 0) continue;
+            const ids = this.onStick([entry.itemId]);
+            if (ids[0]) mapped.push({ id: ids[0], watchedAt: entry.watchedAt });
+        }
+        if (mapped.length) await this.recent.merge(mapped).catch((e) => log.warn("AppModel", "merge recent", e));
+    }
+
+    /** Favourite live channels in Favourites order, for Settings › Order favourites. */
+    favouriteChannels(): Channel[] {
+        return favouritesInOrder(this.shownChannels(), [...this.state.favourites]);
+    }
+
+    /** Moves a favourite channel by one place (−1 up, +1 down); the list updates at once. */
+    async moveFavouriteChannel(from: number, by: number): Promise<void> {
+        const channels = this.favouriteChannels();
+        const ordered = moveFavourite(
+            channels.map((c) => c.id),
+            from,
+            by,
+        );
+        if (ordered.every((id, i) => id === channels[i]?.id)) return;
+        const before = [...this.state.favourites];
+        const live = new Set(ordered);
+        const next = [...ordered, ...before.filter((id) => !live.has(id))];
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!profile) {
+            await this.favourites.reorder(next);
+            return;
+        }
+        const accountBefore = this.accountFavs;
+        this.accountFavs = ordered.filter((id) => accountBefore.includes(id) || live.has(id));
+        this.showFavourites(false);
+        const androidIds = ordered.flatMap((id) => {
+            const android = this.androidIdOf(id);
+            return android ? [android] : [];
+        });
+        const failed = await this.changeAccount("favourite_order", {
+            op: "favourite_order",
+            profileId: profile.id,
+            itemIds: androidIds,
+        });
+        if (!failed) return;
+        this.accountFavs = accountBefore;
+        this.showFavourites(false);
+        this.say({ on: true, name: "", text: t.listProblem[failed] });
     }
 
     /** Kept for the callers that matched favourites before they lived in the account. */
