@@ -137,6 +137,7 @@ export const ru: Strings = {
     inGuide: "В телегиде",
     guideOnNow: "Сейчас в эфире",
     guideWhen: (when: string, channel: string) => `${when} · ${channel}`,
+    searchGuide: (done: number, total: number) => `Читаем телегид для поиска: ${num(done)} из ${num(total)}`,
     favourites: "Избранное",
     recent: "Недавние",
     channelsAndLists: "Каналы и списки",

@@ -6,7 +6,7 @@ import * as React from "react";
 import { FlatList, Text, TextInput, View } from "react-native";
 import type { AppModel, Found, State } from "../app/model";
 import { Poster } from "./BrowseScreen";
-import { Focusable, Screen } from "./parts";
+import { Button, Focusable, ProgressBar, Screen, Spinner } from "./parts";
 import { t } from "./strings";
 import { TopBar } from "./TopBar";
 import { colours, useDp } from "./theme";
@@ -139,9 +139,13 @@ export function SearchScreen({ model, state, focusFirst }: { model: AppModel; st
         const timer = setTimeout(() => model.setQuery(typed), 250);
         return () => clearTimeout(timer);
     }, [model, typed]);
-    const results = React.useMemo(() => model.results(), [model, state.query, state.lineup, state.library, state.grid, state.favourites]);
+    const results = React.useMemo(
+        () => model.results(),
+        [model, state.query, state.lineup, state.library, state.grid, state.guide, state.favourites],
+    );
     const rows = React.useMemo(() => rowsOf(results), [results]);
     const [focused, setFocused] = React.useState(false);
+    const load = state.searchGuideLoad.busy ? state.searchGuideLoad : state.gridLoad.busy ? state.gridLoad : state.searchGuideLoad;
     const pick = (found: Found) => {
         if (found.kind === "live") return void model.play(found.channel);
         if (found.kind === "guide") return void model.openGuideHit(found);
@@ -174,7 +178,18 @@ export function SearchScreen({ model, state, focusFirst }: { model: AppModel; st
                         maxWidth: dp(640),
                     }}
                 />
-                {state.query.trim() && !results.length ? (
+                {load.busy ? (
+                    <View style={{ gap: dp(6) }}>
+                        <Spinner line={[load.progress?.label ?? t.gettingGuide, load.progress?.eta].filter(Boolean).join(" · ")} />
+                        <ProgressBar share={load.progress?.total ? (load.progress.loaded ?? 0) / load.progress.total : null} />
+                    </View>
+                ) : load.result && !load.result.ok ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
+                        <Text style={{ flex: 1, color: colours.danger, fontSize: dp(14) }}>{load.result.text}</Text>
+                        <Button label={t.tryAgain} onPress={() => void model.loadSearchGuide()} />
+                    </View>
+                ) : null}
+                {state.query.trim() && !results.length && !load.busy ? (
                     <Text style={{ color: colours.muted, fontSize: dp(15) }}>{t.noResults(state.query.trim())}</Text>
                 ) : null}
                 <FlatList

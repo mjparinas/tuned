@@ -896,6 +896,82 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         expect(onNow).toMatchObject({ kind: "guide", title: "Now" });
     });
 
+    it("warms Xtream guides for search without scrolling the grid, and searches short EPG meanwhile", async () => {
+        const sports: Record<string, unknown> = {
+            ...answers,
+            get_live_streams: [
+                { stream_id: 5, name: "Harbour News", category_id: "1", tv_archive: 1, tv_archive_duration: 2 },
+                { stream_id: 6, name: "Quiet Channel", category_id: "1" },
+                { stream_id: 7, name: "City News", category_id: "1" },
+            ],
+        };
+        const tables: Record<string, unknown> = {
+            "5": table,
+            "7": {
+                epg_listings: [{ title: b64("City Later"), start_timestamp: sec(now + hour), stop_timestamp: sec(now + 2 * hour) }],
+            },
+        };
+        const http: Http = {
+            async getJson(url) {
+                const u = new URL(url);
+                const action = u.searchParams.get("action") ?? "account";
+                if (action === "get_simple_data_table") {
+                    const id = u.searchParams.get("stream_id") ?? "";
+                    asked.push(`table:${id}`);
+                    return { status: 200, body: tables[id] ?? { epg_listings: [] } };
+                }
+                if (action === "get_short_epg") {
+                    asked.push(`short:${u.searchParams.get("stream_id")}`);
+                    return {
+                        status: 200,
+                        body: {
+                            epg_listings: [
+                                { title: b64("Quiet Now"), start_timestamp: sec(now - hour / 2), stop_timestamp: sec(now + hour / 2) },
+                            ],
+                        },
+                    };
+                }
+                return { status: 200, body: sports[action] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(sports[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const model = new AppModel(services(http));
+        await model.useLogin(login);
+        const quiet = model.visibleChannels().find((c) => c.name === "Quiet Channel")!;
+        asked.length = 0;
+        await model.loadListRows([quiet]);
+        expect(asked).toEqual(["short:6"]);
+        model.setQuery("quiet now");
+        expect(
+            model
+                .results()
+                .filter((r) => r.kind === "guide")
+                .map((r) => (r.kind === "guide" ? r.title : "")),
+        ).toEqual(["Quiet Now"]);
+        asked.length = 0;
+        await model.openSearch();
+        await until(() => !model.state.searchGuideLoad.busy && !!model.state.searchGuideLoad.result);
+        expect(asked.sort()).toEqual(["table:5", "table:6", "table:7"]);
+        expect(model.state.searchGuideLoad).toMatchObject({ busy: false, result: { ok: true } });
+        model.setQuery("city lat");
+        expect(
+            model
+                .results()
+                .filter((r) => r.kind === "guide")
+                .map((r) => (r.kind === "guide" ? r.title : "")),
+        ).toEqual(["City Later"]);
+        // A second open asks nothing again for channels already in the session grid.
+        asked.length = 0;
+        await model.openSearch();
+        await until(() => !model.state.searchGuideLoad.busy);
+        expect(asked).toEqual([]);
+    });
+
     it("plays a past programme from its recording through the one connection, and keeps no position for it", async () => {
         const opened: string[] = [];
         const player = {
