@@ -8,7 +8,24 @@ import { SubtitleFailed, type Result, type Search } from "@tuned/shared/opensubt
 import type { Item } from "@tuned/shared";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
-import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
+import {
+    bumpSpeed,
+    dial,
+    flipBack,
+    nextEpisodeVisible,
+    playNextEpisode,
+    playback,
+    position,
+    retry,
+    seekBy,
+    selectTrack,
+    skipIntro,
+    skipIntroVisible,
+    step,
+    stop,
+    togglePause,
+    tracks,
+} from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
 import {
@@ -197,7 +214,7 @@ export function Player() {
             ) : null}
             {shown && p.state !== "failed" ? (
                 <>
-                    <TopRow item={item} onBusy={show} />
+                    <TopRow item={item} onBusy={show} speed={p.speed} />
                     <div class="banner">
                         <div class="banner-head">
                             <h2>{item.kind === "live" ? t.channelLine(numbers ? item.number : 0, item.name) : item.name}</h2>
@@ -228,25 +245,37 @@ export function Player() {
                                 ) : null}
                             </>
                         ) : (
-                            <div class="seek">
-                                <span>{clock(at)}</span>
-                                <Bar done={at} total={length} />
-                                <span>{length ? clock(length) : ""}</span>
-                                {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
-                            </div>
+                            <>
+                                {nextEpisodeVisible() ? (
+                                    <div class="buttons" data-row>
+                                        <Button kind="primary" start label={t.nextEpisode} onClick={() => void playNextEpisode()} />
+                                    </div>
+                                ) : null}
+                                <div class="seek">
+                                    <span>{clock(at)}</span>
+                                    <Bar done={at} total={length} />
+                                    <span>{length ? clock(length) : ""}</span>
+                                    {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
+                                </div>
+                            </>
                         )}
                     </div>
                 </>
+            ) : null}
+            {skipIntroVisible() ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
             ) : null}
         </div>
     );
 }
 
 /**
- * Player tools in Android's order: OpenSubtitles search first (when the key is built in), then Audio and Captions.
- * Subtitle timing lands between search and Audio in the Captions thread.
+ * Player tools in Android's order: OpenSubtitles search first (when the key is built in), then Audio, Captions and
+ * VOD speed. Subtitle timing lands between search and Audio in the Captions thread.
  */
-function TopRow(props: { item: Item; onBusy: () => void }) {
+function TopRow(props: { item: Item; onBusy: () => void; speed: number }) {
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
@@ -254,7 +283,8 @@ function TopRow(props: { item: Item; onBusy: () => void }) {
     const [textAt, setTextAt] = useState(-1);
     const [searchOpen, setSearchOpen] = useState(false);
     const showSearch = subtitleSearchOn() && onDemand(props.item);
-    if (audio.length < 2 && !text.length && !showSearch) return null;
+    const showSpeed = props.item.kind !== "live";
+    if (audio.length < 2 && !text.length && !showSearch && !showSpeed) return null;
     return (
         <>
             <div class="top-row" data-row>
@@ -279,6 +309,7 @@ function TopRow(props: { item: Item; onBusy: () => void }) {
                         }}
                     />
                 ) : null}
+                {showSpeed ? <Button label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
             </div>
             {searchOpen ? <SubtitleSearchDialog item={props.item} onClose={() => setSearchOpen(false)} onBusy={props.onBusy} /> : null}
         </>

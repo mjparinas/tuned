@@ -339,6 +339,23 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         }}
                     />
                 </Section>
+                <Section title={t.playbackTitle}>
+                    <Toggle
+                        label={t.autoPlayNext}
+                        hint=""
+                        on={state.prefs.autoPlayNext}
+                        onChange={(autoPlayNext) => void model.setPrefs({ autoPlayNext })}
+                    />
+                    <Choice
+                        label={t.skipIntroSetting}
+                        value={state.prefs.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(state.prefs.skipIntroMs / 1000)}
+                        onPress={() => {
+                            const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
+                            const at = choices.indexOf(state.prefs.skipIntroMs as (typeof choices)[number]);
+                            void model.setPrefs({ skipIntroMs: choices[(at + 1) % choices.length] });
+                        }}
+                    />
+                </Section>
                 <Section title={t.playlistTitle}>
                     {state.lineup ? (
                         <Line
