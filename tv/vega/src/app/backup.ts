@@ -23,6 +23,7 @@ import { forgetBackupSync, lastBackupSyncAt, playlistRows, runBackupSync, type B
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, Gzip, KeyValueStore, Log } from "@tuned/shared/platform";
 import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
+import type { Accent } from "@tuned/shared/tv-calibrate";
 import type { Category, Channel, GuideProgramme, Library, Lineup, Login, Title } from "../core/models";
 import type { SortOrder } from "@tuned/shared/sort";
 
@@ -42,6 +43,8 @@ export interface SyncPrefs {
     autoPlayNext: boolean;
     skipIntroMs: number;
     autoSubtitles: boolean;
+    accent: Accent;
+    pureBlack: boolean;
 }
 
 export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
@@ -60,6 +63,8 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         autoPlayNext: prefs.autoPlayNext,
         skipIntroMs: prefs.skipIntroMs,
         autoSubtitles: prefs.autoSubtitles,
+        accent: prefs.accent,
+        pureBlack: prefs.pureBlack,
     };
 }
 
@@ -81,6 +86,8 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         autoPlayNext: joined.autoPlayNext,
         skipIntroMs: joined.skipIntroMs,
         autoSubtitles: joined.autoSubtitles,
+        accent: joined.accent,
+        pureBlack: joined.pureBlack,
     };
 }
 

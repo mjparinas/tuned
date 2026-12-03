@@ -28,6 +28,8 @@ test("reads TV settings from Android's wire form", () => {
             auto_play_next: { b: false },
             skip_intro_ms: { l: 0 },
             auto_subtitles: { b: false },
+            accent: { s: "TEAL" },
+            pure_black: { b: true },
             theme: { s: "DARK" },
         }),
         {
@@ -45,12 +47,14 @@ test("reads TV settings from Android's wire form", () => {
             autoPlayNext: false,
             skipIntroMs: 0,
             autoSubtitles: false,
+            accent: "TEAL",
+            pureBlack: true,
         },
     );
 });
 
 test("ignores missing and unreadable keys so the device's own stay", () => {
-    assert.deepEqual(tvSettingsFromBackup({ movie_sort: { s: "NOPE" }, hide_247: { s: "x" } }), {});
+    assert.deepEqual(tvSettingsFromBackup({ movie_sort: { s: "NOPE" }, hide_247: { s: "x" }, accent: { s: "NOPE" } }), {});
     assert.deepEqual(tvSettingsFromBackup(null), {});
 });
 
@@ -63,6 +67,7 @@ test("encodes TV settings back with stable Android key names", () => {
             tuneWaitS: 5,
             pinnedGroups: "g:0:News",
             hiddenGroups: ["g:0:XXX"],
+            accent: "BLUE",
         }),
         {
             hide_247: { b: true },
@@ -79,6 +84,8 @@ test("encodes TV settings back with stable Android key names", () => {
             auto_play_next: { b: true },
             skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
             auto_subtitles: { b: true },
+            accent: { s: "BLUE" },
+            pure_black: { b: false },
         },
     );
     for (const key of TV_SETTING_KEYS) assert.ok(key in encodeTvSettings(DEFAULT_TV_SETTINGS));

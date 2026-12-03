@@ -3,6 +3,7 @@
 // then says how it ended (docs/decisions/settings.md#every-button-says-it-did-something-melvin-2026-11-21).
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import type { ImportProgress } from "@tuned/shared/history-import";
+import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextColour, nextLanguage, nextNear } from "../app/captions";
@@ -15,12 +16,13 @@ import { ManageLists } from "./AddToList";
 import { Avatar, PinPad } from "./ProfilesScreen";
 import { TopBar } from "./TopBar";
 import { t } from "./strings";
-import { colours, useDp } from "./theme";
+import { useColours, useDp } from "./theme";
 
 export const VERSION = "0.1.0";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     const dp = useDp();
+    const colours = useColours();
     return (
         <View style={{ backgroundColor: colours.card, borderRadius: dp(20), padding: dp(20), gap: dp(12), marginBottom: dp(16) }}>
             <Text style={{ color: colours.text, fontSize: dp(18), fontWeight: "600" }}>{title}</Text>
@@ -31,6 +33,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const Line = ({ text, tone = "muted" }: { text: string; tone?: "muted" | "ok" | "bad" }) => {
     const dp = useDp();
+    const colours = useColours();
     const colour = tone === "ok" ? colours.teal : tone === "bad" ? colours.danger : colours.muted;
     return <Text style={{ color: colour, fontSize: dp(14), lineHeight: dp(21) }}>{text}</Text>;
 };
@@ -38,6 +41,7 @@ const Line = ({ text, tone = "muted" }: { text: string; tone?: "muted" | "ok" | 
 /** A row with a few choices: OK moves to the next, and the one picked is said in words. */
 function Choice({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
     const dp = useDp();
+    const colours = useColours();
     return (
         <Focusable
             onPress={onPress}
@@ -67,6 +71,7 @@ function Choice({ label, value, onPress }: { label: string; value: string; onPre
 /** A switch row: OK turns it on or off, and the state is said in words as well as colour (accessibility.md). */
 function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange: (on: boolean) => void }) {
     const dp = useDp();
+    const colours = useColours();
     return (
         <Focusable
             onPress={() => onChange(!on)}
@@ -86,7 +91,7 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
                 <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
                     <View style={{ flex: 1, gap: dp(4) }}>
                         <Text style={{ color: colours.text, fontSize: dp(15), fontWeight: "600" }}>{label}</Text>
-                        <Text style={{ color: colours.muted, fontSize: dp(13), lineHeight: dp(19) }}>{hint}</Text>
+                        {hint ? <Text style={{ color: colours.muted, fontSize: dp(13), lineHeight: dp(19) }}>{hint}</Text> : null}
                     </View>
                     <View
                         style={{
@@ -107,6 +112,10 @@ function Toggle({ label, hint, on, onChange }: { label: string; hint: string; on
             )}
         </Focusable>
     );
+}
+
+function accentName(accent: Accent): string {
+    return t.accents[accent];
 }
 
 function importBusy(progress: ImportProgress | null): boolean {
@@ -150,6 +159,7 @@ function ImportHistoryRow({
     service: string;
 }) {
     const dp = useDp();
+    const colours = useColours();
     const busy = importBusy(progress);
     return (
         <Focusable
@@ -334,6 +344,7 @@ function CaptionsSection({ model, state }: { model: AppModel; state: State }) {
 
 export function SettingsScreen({ model, state }: { model: AppModel; state: State }) {
     const dp = useDp();
+    const colours = useColours();
     const account = state.account;
     const check = state.accountCheck;
     const refresh = state.refresh;
@@ -495,6 +506,43 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     ) : (
                         <Line text={t.premiumForMore} />
                     )}
+                </Section>
+                <Section title={t.appearance}>
+                    <Choice
+                        label={t.accent}
+                        value={accentName(state.prefs.accent)}
+                        onPress={() => {
+                            // Violet is free; the other six need Premium, as on Android.
+                            if (!hasPremium(state.account)) {
+                                if (state.prefs.accent !== "VIOLET") void model.setPrefs({ accent: "VIOLET" });
+                                return;
+                            }
+                            void model.setPrefs({ accent: nextAccent(state.prefs.accent) });
+                        }}
+                    />
+                    <View style={{ flexDirection: "row", gap: dp(8), flexWrap: "wrap", paddingHorizontal: dp(4) }}>
+                        {(Object.keys(ACCENT_LOOK) as Accent[]).map((accent) => (
+                            <View
+                                key={accent}
+                                style={{
+                                    width: dp(28),
+                                    height: dp(28),
+                                    borderRadius: dp(14),
+                                    backgroundColor: ACCENT_LOOK[accent].swatch,
+                                    borderWidth: state.prefs.accent === accent ? dp(2) : 0,
+                                    borderColor: colours.text,
+                                }}
+                            />
+                        ))}
+                    </View>
+                    {!hasPremium(state.account) ? <Line text={t.accentPremium} /> : null}
+                    <Toggle
+                        label={t.pureBlack}
+                        hint={t.pureBlackHint}
+                        on={state.prefs.pureBlack}
+                        onChange={(pureBlack) => void model.setPrefs({ pureBlack })}
+                    />
+                    <Choice label={t.calibrate} value={t.calibrateSummary} onPress={() => model.go("calibrate")} />
                 </Section>
                 <Section title={t.contentTitle}>
                     <Toggle

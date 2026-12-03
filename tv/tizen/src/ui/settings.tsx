@@ -11,6 +11,7 @@ import {
     resetCaptionStyle,
     type CaptionStyle,
 } from "@tuned/shared/captions";
+import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
 import {
     account,
     backup,
@@ -189,6 +190,41 @@ export function Settings(props: { height: number }) {
                 )}
             </section>
             <Captions />
+            <section>
+                <h2>{t.appearance}</h2>
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        // Violet is free; the other six need Premium, as on Android.
+                        if (!acc.premium) {
+                            if (s.accent !== "VIOLET") void saveSettings({ accent: "VIOLET" });
+                            return;
+                        }
+                        void saveSettings({ accent: nextAccent(s.accent) });
+                    }}
+                >
+                    <span class="grow">{t.accent}</span>
+                    <span>{t.accents[s.accent]}</span>
+                </button>
+                <div class="accent-swatches" aria-hidden="true">
+                    {(Object.keys(ACCENT_LOOK) as Accent[]).map((accent) => (
+                        <span
+                            key={accent}
+                            class={accent === s.accent ? "swatch on" : "swatch"}
+                            style={{ background: ACCENT_LOOK[accent].swatch }}
+                        />
+                    ))}
+                </div>
+                {!acc.premium ? <p class="muted small">{t.accentPremium}</p> : null}
+                <Toggle label={t.pureBlack} on={s.pureBlack} onChange={(on) => void saveSettings({ pureBlack: on })} />
+                <p class="muted small">{t.pureBlackHint}</p>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "calibrate" })}>
+                    <span class="grow">{t.calibrate}</span>
+                    <span class="muted">{t.calibrateSummary}</span>
+                </button>
+            </section>
             <section>
                 <h2>{t.settings}</h2>
                 <Toggle label={t.channelNumbers} on={s.channelNumbers} onChange={(on) => void saveSettings({ channelNumbers: on })} />

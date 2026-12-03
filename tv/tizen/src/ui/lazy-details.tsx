@@ -1,12 +1,13 @@
-// Film and show pages open from posters, so they stay out of the first-paint Live TV list chunk
-// (scripts/check-build.mjs).
+// Film and show pages open from a poster, so they stay out of the first-paint Live TV chunk (scripts/check-build.mjs).
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
 import { Spinner } from "./parts.tsx";
 
-export function LazyFilmPage(props: { item: Item }) {
-    const [Page, setPage] = useState<ComponentType<{ item: Item }> | null>(null);
+type PageProps = { item: Item };
+
+export function LazyFilmPage(props: PageProps) {
+    const [Page, setPage] = useState<ComponentType<PageProps> | null>(null);
     useEffect(() => {
         let live = true;
         void import("./details.tsx").then((mod) => {
@@ -17,11 +18,11 @@ export function LazyFilmPage(props: { item: Item }) {
         };
     }, []);
     if (!Page) return <Spinner />;
-    return <Page item={props.item} />;
+    return <Page {...props} />;
 }
 
-export function LazyShowPage(props: { item: Item }) {
-    const [Page, setPage] = useState<ComponentType<{ item: Item }> | null>(null);
+export function LazyShowPage(props: PageProps) {
+    const [Page, setPage] = useState<ComponentType<PageProps> | null>(null);
     useEffect(() => {
         let live = true;
         void import("./details.tsx").then((mod) => {
@@ -32,5 +33,5 @@ export function LazyShowPage(props: { item: Item }) {
         };
     }, []);
     if (!Page) return <Spinner />;
-    return <Page item={props.item} />;
+    return <Page {...props} />;
 }

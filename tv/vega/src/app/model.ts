@@ -135,6 +135,7 @@ import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
 import {
     applyTvSettings,
     fillLineupFromAccount,
@@ -216,6 +217,7 @@ export type Route =
     | "log"
     | "account"
     | "favourite-order"
+    | "calibrate"
     | "profiles";
 
 /** Where a credit is in the playlist, to open it from the actor's page. */
@@ -266,6 +268,16 @@ export interface Prefs extends Hiding {
     pinnedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
+    /** Settings › Appearance › Accent colour (Android `Accent` name). */
+    accent: Accent;
+    /** Settings › Appearance › Pure black, for OLED. */
+    pureBlack: boolean;
+    /** Settings › Appearance › Calibrate screen: horizontal shift in dp (device-local). */
+    tvOffsetX: number;
+    /** Settings › Appearance › Calibrate screen: vertical shift in dp (device-local). */
+    tvOffsetY: number;
+    /** Settings › Appearance › Calibrate screen: stretch/shrink against the default margins (device-local). */
+    tvZoom: number;
     /** Settings › Channel health › Hide channels that keep failing. */
     hideDeadChannels: boolean;
     /** Settings › Channel health › Hide channels that won't play. */
@@ -295,6 +307,11 @@ export const DEFAULT_PREFS: Prefs = {
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
+    accent: "VIOLET",
+    pureBlack: false,
+    tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
+    tvOffsetY: DEFAULT_TV_CALIBRATION.offsetY,
+    tvZoom: DEFAULT_TV_CALIBRATION.zoom,
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
@@ -1333,6 +1350,16 @@ export class AppModel {
                     hiddenGroups: Array.isArray(saved.hiddenGroups)
                         ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
                         : DEFAULT_PREFS.hiddenGroups,
+                    accent: isAccent(saved.accent) ? saved.accent : DEFAULT_PREFS.accent,
+                    pureBlack: saved.pureBlack === true,
+                    ...(() => {
+                        const cal = normalizeCalibration({
+                            offsetX: typeof saved.tvOffsetX === "number" ? saved.tvOffsetX : DEFAULT_PREFS.tvOffsetX,
+                            offsetY: typeof saved.tvOffsetY === "number" ? saved.tvOffsetY : DEFAULT_PREFS.tvOffsetY,
+                            zoom: typeof saved.tvZoom === "number" ? saved.tvZoom : DEFAULT_PREFS.tvZoom,
+                        });
+                        return { tvOffsetX: cal.offsetX, tvOffsetY: cal.offsetY, tvZoom: cal.zoom };
+                    })(),
                     hideDeadChannels: saved.hideDeadChannels !== false,
                     hideFailedOnPlay: saved.hideFailedOnPlay !== false,
                     hidePlaceholders: saved.hidePlaceholders !== false,
@@ -1413,7 +1440,12 @@ export class AppModel {
     /** Settings › Content and the tabs' Sort: on screen at once, then kept. */
     async setPrefs(patch: Partial<Prefs>): Promise<void> {
         const before = this.state.prefs;
-        const prefs = { ...before, ...patch };
+        let prefs = { ...before, ...patch };
+        if ("tvOffsetX" in patch || "tvOffsetY" in patch || "tvZoom" in patch) {
+            const cal = normalizeCalibration({ offsetX: prefs.tvOffsetX, offsetY: prefs.tvOffsetY, zoom: prefs.tvZoom });
+            prefs = { ...prefs, tvOffsetX: cal.offsetX, tvOffsetY: cal.offsetY, tvZoom: cal.zoom };
+        }
+        if ("accent" in patch && !isAccent(prefs.accent)) prefs = { ...prefs, accent: "VIOLET" };
         const category = (kind: "movies" | "shows") => (kind === "movies" ? this.state.movieCategory : this.state.showCategory);
         this.set({ prefs });
         // Track Android backup keys so a sync that started before this tap doesn't put the old value back.
@@ -1431,6 +1463,9 @@ export class AppModel {
         if ("autoPlayNext" in patch) this.settingsChanged.add("auto_play_next");
         if ("skipIntroMs" in patch) this.settingsChanged.add("skip_intro_ms");
         if ("autoSubtitles" in patch) this.settingsChanged.add("auto_subtitles");
+        if ("accent" in patch) this.settingsChanged.add("accent");
+        if ("pureBlack" in patch) this.settingsChanged.add("pure_black");
+        // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
         for (const kind of ["movies", "shows"] as const) {
