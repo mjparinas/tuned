@@ -465,12 +465,14 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
 /** One Tuned-account backup round-trip: join settings and compatible playlists. */
 export async function runBackupSync(): Promise<boolean> {
     if (!account.get().signedIn) return false;
+    const { loadIntros, replaceIntros } = await import("@tuned/shared/intro");
     const result = await syncAccountBackup({
         account: tunedAccount,
         store: kv,
         crypto: crypto as never,
         settings: settings.get(),
         playlists: playlists.get().map((p) => p.login),
+        intros: () => loadIntros(kv),
         changedSince: settingsChanged,
         log,
     });
@@ -482,6 +484,7 @@ export async function runBackupSync(): Promise<boolean> {
         await kv.set(KEYS.settings, JSON.stringify(next));
         libraryVersion.set((v) => v + 1);
     }
+    await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
     if (result.copyText) await takeBackup(result.copyText);
     if (result.refreshAt > 0) void refreshNow();
     return true;
@@ -674,18 +677,48 @@ export async function episodesOf(show: Item): Promise<Item[]> {
     const p = current();
     if (!p) return [];
     const deferredKey = m3uShowKey(show.url);
+    let episodes: Item[];
     if (deferredKey) {
         const stored = await safely("Episodes", () => readDeferred(p.id, p.gen, deferredKey), [] as Item[]);
-        return materializeShow(show.url, stored) ?? [];
+        episodes = materializeShow(show.url, stored) ?? [];
+    } else {
+        const all = await kindItems("series");
+        const key = core.showKey(show.showName ?? show.name);
+        const own = all.filter(
+            (i) =>
+                core.showKey(i.showName ?? i.name) === key &&
+                !i.url.startsWith("xtream-series:") &&
+                !m3uShowKey(i.url) &&
+                !isMediaShow(i.url),
+        );
+        episodes = own.length
+            ? own.sort((a, b) => a.season - b.season || a.episode - b.episode)
+            : await safely("Episodes", () => loadEpisodes(tvFetch, p.login, show), []);
     }
-    const all = await kindItems("series");
-    const key = core.showKey(show.showName ?? show.name);
-    const own = all.filter(
-        (i) =>
-            core.showKey(i.showName ?? i.name) === key && !i.url.startsWith("xtream-series:") && !m3uShowKey(i.url) && !isMediaShow(i.url),
-    );
-    if (own.length) return own.sort((a, b) => a.season - b.season || a.episode - b.episode);
-    return safely("Episodes", () => loadEpisodes(tvFetch, p.login, show), []);
+    // Pending Trakt/Simkl history import marks land once episode rows exist.
+    if (episodes.length) {
+        const { applyPendingForEpisodes } = await import("./history-import.ts");
+        const { localEpisode } = await import("@tuned/shared/history-import");
+        const { showTitleId } = await import("./browse.ts");
+        const series = await kindItems("series");
+        const rows = episodes.flatMap((item) => {
+            if (!(item.season > 0 && item.episode > 0)) return [];
+            const titleId = showTitleId(item, series, (name) => core.showKey(name));
+            return [
+                localEpisode(
+                    item.id,
+                    titleId,
+                    item.showName ?? item.name,
+                    item.year,
+                    item.season,
+                    item.episode,
+                    item.androidId || undefined,
+                ),
+            ];
+        });
+        void applyPendingForEpisodes(rows);
+    }
+    return episodes;
 }
 
 export function search(items: Item[], query: string): Item[] {
@@ -771,6 +804,9 @@ export async function takeBackup(text: string): Promise<void> {
             settings.set(next);
             await kv.set(KEYS.settings, JSON.stringify(next));
         }
+        const { introsFromCopy } = await import("@tuned/shared/backup-sync");
+        const { replaceIntros } = await import("@tuned/shared/intro");
+        await replaceIntros(kv, introsFromCopy(copy));
     } catch (error) {
         log("Backup", `Couldn't apply settings: ${String((error as Error)?.message ?? error)}`);
     }
