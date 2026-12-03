@@ -265,6 +265,17 @@ export const en = {
         denied: "Trakt didn't let Tuned sign in. Try again later.",
     },
     traktPremium: "Trakt comes with Premium, through your Tuned account.",
+    importHistory: "Import watched history",
+    importSummary: "Mark movies and episodes watched that you already saw in another app",
+    importReading: "Reading your playlist…",
+    importFilms: (n: string) => `Fetching movies from ${n}…`,
+    importShows: (n: string) => `Fetching shows from ${n}…`,
+    importMarking: (done: number, total: number) => `Marking watched… ${done} of ${total}`,
+    importDone: (films: string, episodes: string) => `Marked ${films} and ${episodes} watched`,
+    importNone: (n: string) => `Nothing in your playlist matched ${n}'s history`,
+    importFailed: (n: string) => `Couldn't import from ${n}. Press to try again.`,
+    importFilmsCount: (n: number) => (n === 1 ? "1 movie" : `${n} movies`),
+    importEpisodesCount: (n: number) => (n === 1 ? "1 episode" : `${n} episodes`),
 };
 
 export type Strings = typeof en;

@@ -49,6 +49,7 @@ import { catchUpLink, keepFrom, MAX_CATCH_UP_DAYS, replayable } from "@tuned/sha
 import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
+import { importWatchedHistory, localEpisode, localFilm, type ImportMatch, type ImportProgress } from "@tuned/shared/history-import";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
 import { search as searchItems } from "@tuned/shared/search";
@@ -285,9 +286,19 @@ export interface TrackerView {
     /** The code to type at simkl.com/pin or trakt.tv/activate while connecting. */
     code: SignInCode | null;
     problem: "offline" | "expired" | "denied" | null;
+    /** Settings › Import watched history, or null when idle. */
+    import: ImportProgress | null;
 }
 
-export const NO_TRACKER: TrackerView = { signedIn: false, user: null, scrobble: true, busy: false, code: null, problem: null };
+export const NO_TRACKER: TrackerView = {
+    signedIn: false,
+    user: null,
+    scrobble: true,
+    busy: false,
+    code: null,
+    problem: null,
+    import: null,
+};
 export const NO_TRACKERS: Record<Tracker, TrackerView> = { trakt: NO_TRACKER, simkl: NO_TRACKER };
 
 export class AppModel {
@@ -409,7 +420,13 @@ export class AppModel {
         this.progress = new WatchProgress(this.shared, this.profileKey(progressKey(id)));
         this.progress.onChange((list) =>
             this.set({
-                positions: Object.fromEntries(list.map((w) => [w.id, w.at])),
+                // Resume spots only; finished watched marks stay in progress but leave positions (Play from the start).
+                positions: Object.fromEntries(
+                    list.flatMap((w) => {
+                        const at = this.progress.position(w.id);
+                        return at > 0 ? [[w.id, at] as const] : [];
+                    }),
+                ),
                 watching: this.progress.continueWatching(),
             }),
         );
@@ -2074,6 +2091,96 @@ export class AppModel {
     async setTrackerScrobble(name: Tracker, on: boolean): Promise<void> {
         this.setTracker(name, { scrobble: on });
         await this.trackers[name].setScrobble(on).catch((e) => log.warn("AppModel", `${name} scrobble`, e));
+    }
+
+    /** Clears a finished or failed import result so the Settings row goes back to its idle summary. */
+    clearTrackerImport(name: Tracker): void {
+        const current = this.state.trackers[name].import;
+        if (current?.kind === "done" || current?.kind === "failed") this.setTracker(name, { import: null });
+    }
+
+    /**
+     * Settings › Import watched history: pulls the service's watched films and episodes, matches them to this playlist,
+     * and marks them watched for the profile in use (docs/decisions/trakt.md, simkl.md).
+     */
+    async importTrackerHistory(name: Tracker): Promise<void> {
+        const view = this.state.trackers[name];
+        if (!view.signedIn || (view.import && view.import.kind !== "done" && view.import.kind !== "failed")) return;
+        this.clearTrackerImport(name);
+        const tracker = this.trackers[name];
+        await importWatchedHistory(
+            {
+                get signedIn() {
+                    return !!view.signedIn;
+                },
+                watchedHistory: () => tracker.watchedHistory(),
+            },
+            {
+                films: async () =>
+                    (this.state.library?.movies ?? []).flatMap((m) => {
+                        if (!m.url) return [];
+                        return [localFilm(m.id, m.id, m.name, m.year ?? null, hexToId(androidIdHex("movie", m.url, m.name)))];
+                    }),
+                episodes: async () => this.playlistEpisodesForImport(),
+                mark: (matches) => this.markImported(matches),
+                onProgress: (progress) => this.setTracker(name, { import: progress }),
+                log: (message) => log.info(name === "trakt" ? "Trakt" : "Simkl", message),
+            },
+        );
+    }
+
+    /** Episode rows already on the stick (M3U catalogue, deferred episodes, or previously opened Xtream shows). */
+    private playlistEpisodesForImport() {
+        const library = this.state.library;
+        if (!library) return [];
+        const out = [];
+        for (const show of library.shows) {
+            const episodes = this.state.episodes[show.id] ?? show.episodes ?? library.deferredEpisodes?.[show.id] ?? [];
+            for (const ep of episodes) {
+                if (!(ep.season > 0 && ep.episode > 0)) continue;
+                out.push(
+                    localEpisode(
+                        ep.id,
+                        show.id,
+                        show.name,
+                        show.year ?? null,
+                        ep.season,
+                        ep.episode,
+                        hexToId(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? "")),
+                    ),
+                );
+            }
+        }
+        return out;
+    }
+
+    private async markImported(matches: readonly ImportMatch[]): Promise<void> {
+        await this.progress.markFromImport(matches);
+        const profile = this.currentProfile();
+        if (!profile) return;
+        const changes = matches.flatMap((match) => {
+            if (!match.androidId) return [];
+            const length = Math.max(1, Math.round((this.progress.all.find((w) => w.id === match.id)?.length ?? 1) * 1000));
+            return [
+                {
+                    op: "history" as const,
+                    profileId: profile.id,
+                    itemId: match.androidId,
+                    positionMs: length,
+                    durationMs: length,
+                    watchedAt: match.watchedAt,
+                },
+            ];
+        });
+        if (!changes.length) return;
+        const done = await changeBackup(this.account, changes, {
+            random: (b) => (b.set(this.services.random(b.length)), b),
+        }).catch((e) => {
+            log.warn("AppModel", "import account sync", e);
+            return { problem: "offline" as const };
+        });
+        if ("problem" in done) log.warn("AppModel", `import account sync: ${done.problem}`);
+        else await this.takeBackup(done.text).catch((e) => log.warn("AppModel", "import backup", e));
     }
 
     /** The player paused or went on (the remote's play and pause), told to Trakt and Simkl as Android does. */
