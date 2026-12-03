@@ -8,6 +8,7 @@ const keys = {
     tmdb: (process.env.TMDB_API_KEY ?? "").trim(),
     simkl: (process.env.SIMKL_CLIENT_ID ?? "").trim(),
     trakt: (process.env.TRAKT_CLIENT_ID ?? "").trim(),
+    opensubtitles: (process.env.OPENSUBTITLES_API_KEY ?? "").trim(),
 };
 const file = fileURLToPath(new URL("../src/platform/keys.ts", import.meta.url));
 const lines = Object.entries(keys).map(([name, value]) => `    ${name}: ${JSON.stringify(value)},`);
