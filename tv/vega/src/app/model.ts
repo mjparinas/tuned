@@ -66,6 +66,9 @@ import { gunzip, nobleCrypto, noblePbkdf2 } from "../platform/crypto";
 import { t } from "../ui/strings";
 import { backupLogins, playlistName, sameLogin } from "./logins";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
+import { StalkerLinks } from "@tuned/shared/stalker-portal";
+import { isLink as isStalkerLink } from "@tuned/shared/stalker";
+import { sha256 } from "@noble/hashes/sha2";
 
 /** The Tuned account as the screens show it; null when the stick isn't signed in. */
 export interface AccountState {
@@ -374,6 +377,7 @@ export class AppModel {
     private libraryRead = false;
     readonly account: TunedAccount;
     readonly stream: OneStream;
+    private readonly stalker: StalkerLinks;
     private listeners = new Set<() => void>();
 
     constructor(readonly services: Services) {
@@ -388,6 +392,14 @@ export class AppModel {
             log: (tag, message) => log.info(tag, message),
         });
         this.stream = new OneStream(services.player);
+        this.stalker = new StalkerLinks(
+            services.fetch,
+            () => {
+                const login = this.state.login;
+                return login?.kind === "stalker" ? { portal: login.portal, mac: login.mac } : null;
+            },
+            async (data) => sha256(data).buffer as ArrayBuffer,
+        );
         const shared = sharedStore(services.store);
         this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
         this.shared = shared;
@@ -622,7 +634,7 @@ export class AppModel {
                 loading: { progress: null, error: null },
             });
             launchSafely("first.favourites", () => this.seedFavourites());
-            if (login.kind === "xtream") launchSafely("first.library", () => this.refreshLibrary());
+            if (login.kind === "xtream" || login.kind === "stalker") launchSafely("first.library", () => this.refreshLibrary());
         } catch (error) {
             log.warn("AppModel", "first download", error);
             if (generation !== this.generation) return;
@@ -656,7 +668,7 @@ export class AppModel {
             this.set({ refresh: { busy: false, result: { ok: false, text: failureText(error) } } });
             return;
         }
-        if (login.kind === "xtream") await this.refreshLibrary();
+        if (login.kind === "xtream" || login.kind === "stalker") await this.refreshLibrary();
     }
 
     /** Adult and 24/7 as Settings has them now. A kids profile still hides adult on screen without dropping those rows. */
@@ -857,7 +869,7 @@ export class AppModel {
     async refreshLibrary(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.libraryLoad.busy) return;
-        if (login.kind !== "xtream") return this.refreshNow();
+        if (login.kind !== "xtream" && login.kind !== "stalker") return this.refreshNow();
         const generation = this.generation;
         this.set({ libraryLoad: { busy: true, progress: null, result: null } });
         try {
@@ -1093,7 +1105,13 @@ export class AppModel {
         this.scrobbleEnd();
         this.endTune();
         this.set({ vod: item, route: "player" });
-        await this.stream.play(item.url, from > 0 ? from : undefined);
+        await this.stream.play(await this.resolveUrl(item.url), from > 0 ? from : undefined);
+    }
+
+    /** A `stalker://` channel is asked for its stream just before it plays; every other link is unchanged. */
+    private async resolveUrl(url: string): Promise<string> {
+        if (!isStalkerLink(url)) return url;
+        return this.stalker.resolve(url);
     }
 
     /** Keeps where the movie or episode is; one near its end counts as watched and starts over next time. */
@@ -1127,7 +1145,7 @@ export class AppModel {
         this.endTune();
         this.set({ channelId: channel.id, vod: null, route: "player" });
         launchSafely("play.remember", () => this.saved.saveLastChannel(channel.id));
-        await this.stream.play(channel.url);
+        await this.stream.play(await this.resolveUrl(channel.url));
         launchSafely("play.guide", () => this.loadGuide(channel));
     }
 
@@ -1491,7 +1509,7 @@ export class AppModel {
         this.tuneTimer = setTimeout(() => {
             if (mine === this.tuneTry) launchSafely("tune.wait", () => this.tuneFailed(channel.id));
         }, this.state.prefs.tuneWaitS * 1000);
-        const opened = await this.stream.play(channel.url);
+        const opened = await this.stream.play(await this.resolveUrl(channel.url));
         if (mine !== this.tuneTry) return;
         if (!opened) await this.tuneFailed(channel.id);
         else launchSafely("play.guide", () => this.loadGuide(channel));
@@ -2197,6 +2215,9 @@ function rememberSecrets(login: Login | null): void {
     if (login.kind === "xtream") {
         addSecret(login.username);
         addSecret(login.password);
+    } else if (login.kind === "stalker") {
+        addSecret(login.mac);
+        addSecret(login.portal);
     } else {
         addSecret(login.playlistUrl);
     }

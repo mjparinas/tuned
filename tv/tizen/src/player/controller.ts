@@ -1,14 +1,29 @@
 // What plays, and the remote's moves while it does: channel up and down, typing a number, flipping back to the last
 // channel, pausing and seeking a movie. Every open goes through OneConnection, so there is never a second stream
 // (scope.md), and a failed open leaves nothing open and says so on screen with Try again.
-import { OneConnection, core, type Item, type Programme, type StreamPlayer } from "@tuned/shared";
+import {
+    OneConnection,
+    StalkerLinks,
+    core,
+    isLink as isStalkerLink,
+    requestHeaders,
+    type Item,
+    type Programme,
+    type StreamPlayer,
+} from "@tuned/shared";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
+import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
 import { accountHistoryEntry, accountProfile, current, redactor } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { remember } from "../watching.ts";
+
+const stalker = new StalkerLinks(tvFetch, () => {
+    const login = current()?.login;
+    return login?.kind === "stalker" ? { portal: login.portal, mac: login.mac } : null;
+});
 
 export interface TvPlayer extends StreamPlayer {
     pause(): void;
@@ -181,8 +196,13 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     const login = current()?.login;
     const redact = login ? redactor(login) : (s: string) => s;
     try {
-        const headers = Object.fromEntries(core.headers(item.url).map(([k, v]) => [k, v]));
-        await guard.play(core.address(item.url), { headers, startAt });
+        const login = current()?.login;
+        const url = isStalkerLink(item.url) ? await stalker.resolve(item.url) : core.address(item.url);
+        const headers =
+            isStalkerLink(item.url) && login?.kind === "stalker"
+                ? requestHeaders(login.portal, login.mac)
+                : Object.fromEntries(core.headers(item.url).map(([k, v]) => [k, v]));
+        await guard.play(url, { headers, startAt });
         if (mine !== ticket) return;
         playback.set((p) => ({ ...p, state: "playing" }));
         tell("start", item, startAt);

@@ -321,7 +321,7 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     {refresh.busy ? <ProgressLines progress={refresh.progress ?? null} /> : null}
                     {!refresh.busy && refresh.result ? <Line text={refresh.result.text} tone={refresh.result.ok ? "ok" : "bad"} /> : null}
                     {library.busy ? <ProgressLines progress={library.progress ?? null} /> : null}
-                    {!library.busy && library.result && state.login?.kind === "xtream" ? (
+                    {!library.busy && library.result && (state.login?.kind === "xtream" || state.login?.kind === "stalker") ? (
                         <Line text={library.result.text} tone={library.result.ok ? "ok" : "bad"} />
                     ) : null}
                     <View style={{ flexDirection: "row", gap: dp(12), flexWrap: "wrap" }}>

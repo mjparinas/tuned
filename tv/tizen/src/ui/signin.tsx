@@ -2,7 +2,7 @@
 // sends the login (sealed so only this TV can open it) or signs the TV in (onboarding.md › TV sign-in). Typing a login
 // with the remote is the other way in. Free is one playlist; more is Premium through the account (premium.md).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { fromLink, m3uLogin, xtreamLogin, type SignInCode } from "@tuned/shared";
+import { fromLink, m3uLogin, stalkerLogin, xtreamLogin, type SignInCode } from "@tuned/shared";
 import { account, addPlaylist, canAddPlaylist, playlists, tunedAccount } from "../app.ts";
 import { log } from "../log.ts";
 import { t } from "../strings.ts";
@@ -114,10 +114,10 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
     );
 }
 
-/** Typing an Xtream login or a playlist link with the remote and the TV's keyboard. */
+/** Typing an Xtream login, a playlist link or a MAC portal with the remote and the TV's keyboard. */
 export function Manual() {
-    const [kind, setKind] = useState<"xtream" | "link">("xtream");
-    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "" });
+    const [kind, setKind] = useState<"xtream" | "link" | "stalker">("xtream");
+    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "", portal: "", mac: "" });
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const field = (name: keyof typeof fields, label: string, type: "text" | "url" | "password" = "text") => (
@@ -139,9 +139,11 @@ export function Manual() {
         const login =
             kind === "xtream"
                 ? xtreamLogin(fields.server, fields.username, fields.password)
-                : (fromLink(fields.url, fields.guide) ?? m3uLogin(fields.url, fields.guide));
+                : kind === "stalker"
+                  ? stalkerLogin(fields.portal, fields.mac, fields.guide)
+                  : (fromLink(fields.url, fields.guide) ?? m3uLogin(fields.url, fields.guide));
         if (!login) {
-            setProblem(kind === "xtream" ? t.fillXtream : t.fillLink);
+            setProblem(kind === "xtream" ? t.fillXtream : kind === "stalker" ? t.fillStalker : t.fillLink);
             return;
         }
         if (!canAddPlaylist()) {
@@ -160,12 +162,13 @@ export function Manual() {
                 setBusy(false);
             });
     };
+    const kindLabel = (k: typeof kind) => (k === "xtream" ? t.xtream : k === "stalker" ? t.stalker : t.link);
     return (
         <Screen class="manual">
             <Brand />
             <h1>{t.typeInstead}</h1>
             <div class="groups" data-row role="tablist">
-                {(["xtream", "link"] as const).map((k) => (
+                {(["xtream", "link", "stalker"] as const).map((k) => (
                     <button
                         key={k}
                         type="button"
@@ -176,7 +179,7 @@ export function Manual() {
                         data-start={k === "xtream" ? "" : undefined}
                         onClick={() => setKind(k)}
                     >
-                        {k === "xtream" ? t.xtream : t.link}
+                        {kindLabel(k)}
                     </button>
                 ))}
             </div>
@@ -185,6 +188,12 @@ export function Manual() {
                     {field("server", t.server, "url")}
                     {field("username", t.username)}
                     {field("password", t.password, "password")}
+                </>
+            ) : kind === "stalker" ? (
+                <>
+                    {field("portal", t.portal, "url")}
+                    {field("mac", t.mac)}
+                    {field("guide", t.guideUrl, "url")}
                 </>
             ) : (
                 <>

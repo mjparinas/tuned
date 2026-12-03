@@ -12,3 +12,5 @@ export * from "./account.ts";
 export * from "./player.ts";
 export * from "./guide.ts";
 export * from "./i18n.ts";
+export * from "./stalker.ts";
+export * from "./stalker-portal.ts";

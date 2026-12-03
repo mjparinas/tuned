@@ -2,14 +2,17 @@
 // An Xtream server is read through its JSON API, as Android does (data/XtreamImport.kt), and through its M3U download
 // when the API is off; an M3U link is read as it downloads. None of this is a stream connection: the one-connection
 // rule (scope.md) is the player's (player.ts).
-import { ChannelNumbers, hashText, toItem, type Item } from "./catalog.ts";
+import { ChannelNumbers, hashText, toItem, type Item, type Kind } from "./catalog.ts";
 import { core, M3uReader, Xtream, type Entry } from "./core.ts";
+import { isAdult } from "./filters.ts";
 import { xtreamDays } from "./guide.ts";
 import { HttpError, readJson, readText, type Progress } from "./http.ts";
 import { DEFAULT_IMPORT_HIDING, episodeShowName, hiddenAtImport, isM3uEpisodeUrl, m3uShowKey, m3uShowUrl, type Hiding } from "./lazy.ts";
-import type { PlaylistLogin } from "./login.ts";
+import { redactLogin, type PlaylistLogin } from "./login.ts";
 import type { AbortSignalLike, Fetch } from "./platform.ts";
-import { fnv64 } from "./stableid.ts";
+import { androidId, fnv64 } from "./stableid.ts";
+import { StalkerError, StalkerPortal, type PortalProgramme } from "./stalker-portal.ts";
+import { LIVE, SERIES, VOD, guideId, link as stalkerLink, pad, seasonNumber, showStandInUrl, standIn } from "./stalker.ts";
 
 export { episodeShowName, hiddenAtImport, isM3uEpisodeUrl, materializeShow, m3uShowKey, m3uShowUrl } from "./lazy.ts";
 export type { Hiding } from "./lazy.ts";
@@ -34,6 +37,10 @@ export interface LoadEvents {
      * without it, episodes stay in `onItems` so nothing is dropped.
      */
     onDeferred?(items: Item[]): void | Promise<void>;
+    /**
+     * Programmes from a MAC portal's own guide (`get_epg_info`), when no XMLTV link was given. Batched like items.
+     */
+    onProgrammes?(programmes: PortalProgramme[]): void | Promise<void>;
     /** What an M3U import leaves out. Defaults to adult hidden and 24/7 kept. Xtream's JSON API is not filtered here. */
     hiding?: Hiding;
     /** Collapse M3U episodes to one stand-in per show. Default on when `onDeferred` is set. */
@@ -81,14 +88,15 @@ export function redactor(login: PlaylistLogin): (t: string) => string {
         const x = new Xtream(login.server, login.username, login.password);
         return (t) => x.redact(t);
     }
+    if (login.kind === "stalker") return (t) => redactLogin(login, t);
     // An M3U link's query often holds the login; keep only the host.
     return (t) => t.split(login.url).join("[playlist link]");
 }
 
 export async function loadPlaylist(fetch: Fetch, login: PlaylistLogin, events: LoadEvents, signal?: AbortSignalLike): Promise<LoadResult> {
-    return login.kind === "xtream"
-        ? loadXtream(fetch, login, events, signal)
-        : loadM3u(fetch, login.url, login.guideUrl, events, signal, 1, 1);
+    if (login.kind === "xtream") return loadXtream(fetch, login, events, signal);
+    if (login.kind === "stalker") return loadStalker(fetch, login, events, signal);
+    return loadM3u(fetch, login.url, login.guideUrl, events, signal, 1, 1);
 }
 
 class Counter {
@@ -321,8 +329,212 @@ export const standInId = (url: string): string | null => (url.startsWith("xtream
 /** An M3U show collapsed until opened (`m3u-show:<showKey>`), the same stand-in Android writes. */
 export const m3uStandInKey = m3uShowKey;
 
-/** A show's episodes from `get_series_info`, in season and episode order. */
+function stalkerItem(
+    kind: Kind,
+    name: string,
+    url: string,
+    group: string,
+    logo: string | null,
+    order: number,
+    number: number,
+    extra: Partial<Pick<Item, "tvgId" | "adult" | "showName" | "season" | "episode" | "region">> = {},
+): Item {
+    const adult = extra.adult ?? isAdult(group, name);
+    return {
+        id: `${kind[0]}${hashText(url)}`,
+        kind,
+        name,
+        url,
+        group: group || "Uncategorized",
+        tvgId: extra.tvgId ?? null,
+        logo,
+        region: extra.region ?? null,
+        adult,
+        showName: extra.showName ?? null,
+        season: extra.season ?? 0,
+        episode: extra.episode ?? 0,
+        order,
+        added: 0,
+        year: null,
+        rating: null,
+        catchUpDays: 0,
+        catchUp: null,
+        number,
+        androidId: androidId(kind === "series" ? "show" : kind, url, name),
+    };
+}
+
+async function loadStalker(
+    fetch: Fetch,
+    login: Extract<PlaylistLogin, { kind: "stalker" }>,
+    events: LoadEvents,
+    signal?: AbortSignalLike,
+): Promise<LoadResult> {
+    const portal = new StalkerPortal(fetch, login.portal, login.mac, undefined, signal);
+    const redact = (t: string) => portal.redact(t);
+    const COUNT = 4;
+    events.onStep({ id: "login", number: 1, count: COUNT, progress: null });
+    let ok = false;
+    try {
+        ok = await portal.signIn();
+    } catch (error) {
+        if (error instanceof StalkerError && error.reason === "unreachable") throw new LoadError("unreachable", redact(error.message));
+        throw new LoadError("server", redact((error as Error)?.message ?? String(error)));
+    }
+    if (!ok) throw new LoadError("login", "The portal didn't accept this MAC address");
+
+    let live = 0;
+    let movies = 0;
+    let shows = 0;
+    let order = 0;
+    let channelNumber = 1;
+    const guideIds = new Map<string, string>();
+    let batch: Item[] = [];
+    const flush = async () => {
+        if (!batch.length) return;
+        const out = batch;
+        batch = [];
+        await events.onItems(out);
+    };
+    const push = async (item: Item) => {
+        if (item.kind === "live") live++;
+        else if (item.kind === "movie") movies++;
+        else shows++;
+        batch.push(item);
+        if (batch.length >= BATCH) await flush();
+    };
+
+    events.onStep({ id: "live", number: 2, count: COUNT, progress: null });
+    try {
+        const channels = await portal.channels();
+        for (const c of channels) {
+            const url = stalkerLink(LIVE, c.id, c.cmd);
+            const tvg = guideId(c);
+            guideIds.set(c.id, tvg);
+            await push(
+                stalkerItem("live", c.name, url, c.genre, c.logo, order++, channelNumber++, {
+                    tvgId: tvg,
+                    adult: c.adult || isAdult(c.genre, c.name),
+                }),
+            );
+        }
+        await flush();
+    } catch (error) {
+        if (error instanceof LoadError) throw error;
+        throw new LoadError("server", redact((error as Error)?.message ?? String(error)));
+    }
+
+    // Films and shows after Live TV, as on Android: leave old library alone on failure by letting the caller keep gen.
+    events.onStep({ id: "movies", number: 3, count: COUNT, progress: null });
+    try {
+        for (const cat of await portal.categories(VOD)) {
+            await portal.library(VOD, cat.id, async (v) => {
+                if (v.isSeries) {
+                    const url = showStandInUrl(VOD, v.id, v.cmd, v.episodes);
+                    await push(
+                        stalkerItem("series", v.name, url, cat.title, v.logo, order++, 0, {
+                            adult: v.adult || isAdult(cat.title, v.name),
+                            showName: v.name,
+                        }),
+                    );
+                } else {
+                    const url = stalkerLink(VOD, v.id, v.cmd);
+                    await push(
+                        stalkerItem("movie", v.name, url, cat.title, v.logo, order++, 0, {
+                            adult: v.adult || isAdult(cat.title, v.name),
+                        }),
+                    );
+                }
+            });
+        }
+        await flush();
+        events.onStep({ id: "shows", number: 4, count: COUNT, progress: null });
+        for (const cat of await portal.categories(SERIES)) {
+            await portal.library(SERIES, cat.id, async (v) => {
+                const url = showStandInUrl(SERIES, v.id, v.cmd, v.episodes);
+                await push(
+                    stalkerItem("series", v.name, url, cat.title, v.logo, order++, 0, {
+                        adult: v.adult || isAdult(cat.title, v.name),
+                        showName: v.name,
+                    }),
+                );
+            });
+        }
+        await flush();
+    } catch (error) {
+        // A library that fails leaves Live TV up; Android keeps the old library too.
+        await flush();
+        // Swallow: live is already in.
+        void error;
+    }
+
+    if (!login.guideUrl && events.onProgrammes) {
+        events.onStep({ id: "guide", number: 4, count: COUNT, progress: null });
+        try {
+            let programmes: PortalProgramme[] = [];
+            await portal.guide(24 * 7, async (p) => {
+                const channel = guideIds.get(p.channel) ?? `stalker:${p.channel}`;
+                programmes.push({ ...p, channel });
+                if (programmes.length >= BATCH) {
+                    await events.onProgrammes?.(programmes);
+                    programmes = [];
+                }
+            });
+            if (programmes.length) await events.onProgrammes?.(programmes);
+        } catch {
+            // Guide is best-effort; Live TV still plays.
+        }
+    }
+
+    if (live + movies + shows === 0) throw new LoadError("empty", "The portal sent no streams");
+    return { live, movies, shows, guideUrl: login.guideUrl };
+}
+
+/** A show's episodes from `get_series_info` (Xtream) or a portal's seasons (MAC). */
 export async function loadEpisodes(fetch: Fetch, login: PlaylistLogin, show: Item): Promise<Item[]> {
+    if (login.kind === "stalker") {
+        const parsed = standIn(show.url);
+        if (!parsed) return [];
+        // A vod show that listed its episodes on itself: one season from that list.
+        if (parsed.episodes.length && parsed.cmd) {
+            return parsed.episodes.map((number, i) =>
+                stalkerItem(
+                    "series",
+                    `${show.name} S${pad(1)}E${pad(number)}`,
+                    stalkerLink(parsed.type, `${parsed.id}.1.${number}`, parsed.cmd!, String(number)),
+                    show.group,
+                    show.logo,
+                    i,
+                    0,
+                    { showName: show.name, season: 1, episode: number, adult: show.adult },
+                ),
+            );
+        }
+        const portal = new StalkerPortal(fetch, login.portal, login.mac);
+        const seasons = await portal.seasons(parsed.type, parsed.id);
+        const out: Item[] = [];
+        let order = 0;
+        for (let i = 0; i < seasons.length; i++) {
+            const season = seasons[i];
+            const n = seasonNumber(season.name, i);
+            for (const number of season.episodes) {
+                out.push(
+                    stalkerItem(
+                        "series",
+                        `${show.name} S${pad(n)}E${pad(number)}`,
+                        stalkerLink(parsed.type, `${parsed.id}.${n}.${number}`, season.cmd, String(number)),
+                        show.group,
+                        show.logo,
+                        order++,
+                        0,
+                        { showName: show.name, season: n, episode: number, adult: show.adult },
+                    ),
+                );
+            }
+        }
+        return out.sort((a, b) => a.season - b.season || a.episode - b.episode);
+    }
+
     const seriesId = standInId(show.url);
     if (login.kind !== "xtream" || !seriesId) return [];
     const x = new Xtream(login.server, login.username, login.password);
