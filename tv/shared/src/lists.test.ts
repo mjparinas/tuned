@@ -188,7 +188,7 @@ test("history op writes 64-bit ids whole and never overwrites a newer watch time
     assert.deepEqual(historyFromBackup(saved)["1"], [{ itemId: big, positionMs: 300000, durationMs: 3600000, watchedAt: 5000 }]);
 });
 
-test("WatchProgress.merge takes newer remote positions and drops items finished elsewhere", async () => {
+test("WatchProgress.merge takes newer remote positions and keeps items finished elsewhere as watched", async () => {
     const store = new MemoryStore();
     const wp = new WatchProgress(store, "progress.test", () => 2000);
     await wp.save("m1", "m1", 120, 3600); // watchedAt = 2000
@@ -196,15 +196,48 @@ test("WatchProgress.merge takes newer remote positions and drops items finished 
 
     const changed = await wp.merge([
         { id: "m1", titleId: "m1", at: 60, length: 3600, watchedAt: 1000 }, // older than local -> ignored
-        { id: "m2", titleId: "m2", at: 3500, length: 3600, watchedAt: 3000 }, // finished on another device -> removed
+        { id: "m2", titleId: "m2", at: 3500, length: 3600, watchedAt: 3000 }, // finished on another device -> watched
         { id: "m3", titleId: "m3", at: 900, length: 5400, watchedAt: 2500 }, // new from another device -> added
     ]);
     assert.equal(changed, true);
     assert.equal(wp.position("m1"), 120);
     assert.equal(wp.position("m2"), 0);
+    assert.equal(wp.watched("m2"), true);
     assert.equal(wp.position("m3"), 900);
     assert.deepEqual(
         wp.continueWatching().map((w) => w.id),
         ["m3", "m1"],
     );
+});
+
+test("seenFromBackup and the seen op keep 64-bit ids and add episode ids per show", async () => {
+    const { seenFromBackup } = await import("./lists.ts");
+    const withSeen = `{"fingerprint":"f1","changedAt":10,"copy":{"profiles":[{"id":1,"name":"Melvin","seen":[
+        {"itemId":${big},"showKey":"harbour"},
+        {"itemId":${other},"showKey":"harbour"}
+    ]}]}}`;
+    assert.deepEqual(seenFromBackup(withSeen), {
+        "1": [
+            { itemId: big, showKey: "harbour" },
+            { itemId: other, showKey: "harbour" },
+        ],
+    });
+    assert.deepEqual(seenFromBackup(null), {});
+
+    const root = parseKeepingIds(copy) as Record<string, unknown>;
+    assert.equal(
+        applyListChange(root, { op: "seen", profileId: "1", showKey: "harbour", itemIds: [big, other] }, 1, () => "1"),
+        null,
+    );
+    assert.equal(
+        applyListChange(root, { op: "seen", profileId: "1", showKey: "harbour", itemIds: [other, "12"] }, 2, () => "1"),
+        null,
+    );
+    const saved = stringifyKeepingIds(root);
+    assert.ok(saved.includes(`"itemId":${big}`), "64-bit itemId stays an exact JSON integer");
+    assert.deepEqual(seenFromBackup(saved)["1"], [
+        { itemId: big, showKey: "harbour" },
+        { itemId: other, showKey: "harbour" },
+        { itemId: "12", showKey: "harbour" },
+    ]);
 });

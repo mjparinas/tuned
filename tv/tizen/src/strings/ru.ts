@@ -173,6 +173,26 @@ export const ru: Strings = {
     serviceDenied: (n) => `${n} не разрешил вход.`,
     serviceOffline: (n) => `Не удалось связаться с ${n}. Проверьте подключение телевизора к интернету.`,
     continueWatching: "Продолжить просмотр",
+    watched: "Просмотрено",
+    markWatched: "Отметить как просмотренное",
+    markUnwatched: "Отметить как непросмотренное",
+    markSeasonWatched: "Отметить сезон как просмотренный",
+    markSeasonUnwatched: "Отметить сезон как непросмотренный",
+    episodeNew: "Новое",
+    episodeCount: (n) => {
+        const x = n.toLocaleString("ru-RU");
+        const m = n % 10,
+            t = n % 100;
+        const w = m === 1 && t !== 11 ? "серия" : m >= 2 && m <= 4 && (t < 10 || t >= 20) ? "серии" : "серий";
+        return `${x} ${w}`;
+    },
+    newEpisodes: (n) => {
+        const x = n.toLocaleString("ru-RU");
+        const m = n % 10,
+            t = n % 100;
+        const w = m === 1 && t !== 11 ? "новая" : m >= 2 && m <= 4 && (t < 10 || t >= 20) ? "новые" : "новых";
+        return `${x} ${w}`;
+    },
     sortButton: (order) => `Сортировка: ${order}`,
     sortNames: {
         provider: "Порядок плейлиста",

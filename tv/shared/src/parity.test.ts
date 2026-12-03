@@ -53,7 +53,7 @@ test("sorting keeps items without a value last, in playlist order", () => {
     assert.equal(nextSort("provider"), "added");
 });
 
-test("Continue Watching has the newest unfinished one per title, and finished ones leave it", async () => {
+test("Continue Watching has the newest unfinished one per title, and finished ones leave it but keep a watched mark", async () => {
     const store = new MemoryStore();
     let clock = 1000;
     const p = new WatchProgress(store, progressKey("current"), () => clock++);
@@ -69,7 +69,9 @@ test("Continue Watching has the newest unfinished one per title, and finished on
     );
     await p.save("m1", "m1", 5900, 6000);
     assert.equal(p.position("m1"), 0);
+    assert.equal(p.watched("m1"), true);
     assert.equal(p.position("e1"), 600);
+    assert.deepEqual([...p.watchedIds()], ["m1"]);
 
     const again = new WatchProgress(store, progressKey("current"));
     await again.load();
@@ -77,6 +79,13 @@ test("Continue Watching has the newest unfinished one per title, and finished on
         again.continueWatching().map((w) => w.id),
         ["e2"],
     );
+    assert.equal(again.watched("m1"), true);
+
+    await again.markUnwatched("m1");
+    assert.equal(again.watched("m1"), false);
+    await again.markWatched("m1", "m1");
+    assert.equal(again.watched("m1"), true);
+    assert.equal(again.position("m1"), 0);
 
     const fresh = new WatchProgress(new MemoryStore(), "progress.x", () => 50);
     await fresh.load();

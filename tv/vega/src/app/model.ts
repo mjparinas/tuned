@@ -21,12 +21,16 @@ import {
     listsFromBackup,
     NO_HISTORY,
     NO_LISTS,
+    NO_SEEN,
+    seenFromBackup,
     type AccountHistory,
     type AccountLists,
+    type AccountSeen,
     type ListChange,
     type ListProblem,
     type UserList,
 } from "@tuned/shared/lists";
+import { SeenEpisodes, seenKey, showKey, type SeenEpisode } from "@tuned/shared/seen";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import {
     ChannelHealth,
@@ -204,6 +208,12 @@ export interface State {
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
     watching: readonly Watched[];
+    /** Local ids counted as watched (92% or marked), for poster and episode checks. */
+    watchedIds: ReadonlySet<string>;
+    /** Seen episodes for new-episode badges, for the playlist and profile in use. */
+    seen: readonly SeenEpisode[];
+    /** Episode ids that were new when a show was opened this session (New badges on the page). */
+    freshEpisodes: ReadonlySet<string>;
     prefs: Prefs;
     /** The ids starred, channels, movies and shows alike. */
     favourites: ReadonlySet<string>;
@@ -312,6 +322,9 @@ export class AppModel {
         vod: null,
         positions: {},
         watching: [],
+        watchedIds: new Set(),
+        seen: [],
+        freshEpisodes: new Set(),
         prefs: DEFAULT_PREFS,
         favourites: new Set(),
         notice: null,
@@ -353,6 +366,7 @@ export class AppModel {
     favourites!: Favourites;
     readonly tmdb: Tmdb;
     progress!: WatchProgress;
+    seenEpisodes!: SeenEpisodes;
     reminders!: Reminders;
     health!: ChannelHealth;
     private tuneTimer: ReturnType<typeof setTimeout> | null = null;
@@ -407,13 +421,20 @@ export class AppModel {
         this.favourites = new Favourites(this.shared, this.profileKey(favouritesKey(id)));
         this.favourites.onChange(() => this.showFavourites());
         this.progress = new WatchProgress(this.shared, this.profileKey(progressKey(id)));
-        this.progress.onChange((list) =>
+        this.progress.onChange(() =>
             this.set({
-                positions: Object.fromEntries(list.map((w) => [w.id, w.at])),
+                // Only unfinished resume spots; finished titles stay in watchedIds, not positions.
+                positions: Object.fromEntries(
+                    this.progress.all.map((w) => [w.id, this.progress.position(w.id)] as const).filter((row) => row[1] > 0),
+                ),
                 watching: this.progress.continueWatching(),
+                watchedIds: this.progress.watchedIds(),
             }),
         );
         this.progressRead = null;
+        this.seenEpisodes = new SeenEpisodes(this.shared, this.profileKey(seenKey(id)));
+        this.seenEpisodes.onChange((seen) => this.set({ seen }));
+        this.seenRead = null;
         this.reminders = new Reminders(this.shared, remindersKey(id));
         this.reminders.onChange((reminders) => this.set({ reminders }));
         this.health = new ChannelHealth(this.shared, healthKey(id));
@@ -476,9 +497,15 @@ export class AppModel {
         });
     }
 
-    /** Favourites, Continue watching, reminders and channel health for the playlist and profile in use. */
+    /** Favourites, Continue watching, seen episodes, reminders and channel health for the playlist and profile in use. */
     private loadKept(): Promise<unknown> {
-        return Promise.all([this.favourites.load().catch(() => undefined), this.readProgress(), this.readReminders(), this.health.load()]);
+        return Promise.all([
+            this.favourites.load().catch(() => undefined),
+            this.readProgress(),
+            this.readSeen(),
+            this.readReminders(),
+            this.health.load(),
+        ]);
     }
 
     /** Where opening the app lands: "Who's watching?" while there are profiles to pick from, else Live TV. */
@@ -694,6 +721,7 @@ export class AppModel {
     }
 
     private progressRead: Promise<void> | null = null;
+    private seenRead: Promise<void> | null = null;
 
     /** Where movies and episodes were left, read once (small, so it comes with the first screen). */
     private readProgress(): Promise<void> {
@@ -705,6 +733,15 @@ export class AppModel {
             await this.progress.adopt(old, (id) => (id.startsWith("m") ? id : null)).catch((e) => log.warn("AppModel", "adopt", e));
         })();
         return this.progressRead;
+    }
+
+    /** Seen episodes for new-episode badges, read once with Continue watching. */
+    private readSeen(): Promise<void> {
+        this.seenRead ??= (async () => {
+            await this.seenEpisodes.load();
+            await this.syncSeenFromAccount();
+        })();
+        return this.seenRead;
     }
 
     private async loadPrefs(): Promise<void> {
@@ -1010,8 +1047,14 @@ export class AppModel {
         if (this.state.route !== "title" && this.state.route !== "player") this.titleFrom = this.state.route;
         this.set({ title, route: "title" });
         launchSafely("title.details", () => this.loadDetails(title));
-        if (title.kind === "show" && !title.episodes && !this.state.episodes[title.id]) await this.loadEpisodes(title);
-        if (title.kind === "show") await this.loadSeasons(title);
+        if (title.kind === "show") {
+            if (!title.episodes && !this.state.episodes[title.id]) await this.loadEpisodes(title);
+            else {
+                const episodes = this.episodesOf(title);
+                if (episodes) await this.noteShowOpened(title, episodes);
+            }
+            await this.loadSeasons(title);
+        }
     }
 
     closeTitle(): void {
@@ -1046,6 +1089,7 @@ export class AppModel {
                 episodes: { ...this.state.episodes, [title.id]: title.episodes },
                 episodesLoad: { id: title.id, busy: false, failed: false },
             });
+            await this.noteShowOpened(title, title.episodes);
             return;
         }
         const login = this.state.login;
@@ -1058,6 +1102,7 @@ export class AppModel {
                     episodesLoad: { id: title.id, busy: false, failed: false },
                 });
                 await this.syncProgressFromAccount();
+                await this.noteShowOpened(title, episodes);
             } catch (error) {
                 log.warn("AppModel", "episodes", error);
                 this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
@@ -1074,9 +1119,40 @@ export class AppModel {
                 episodesLoad: { id: title.id, busy: false, failed: false },
             });
             await this.syncProgressFromAccount();
+            await this.noteShowOpened(title, episodes);
         } catch (error) {
             log.warn("AppModel", "episodes", error);
             this.set({ episodesLoad: { id: title.id, busy: false, failed: true } });
+        }
+    }
+
+    /** How many episodes are new on a show poster, when their ids are already known on the stick. */
+    newEpisodesFor(title: Title): number {
+        const ids = this.episodeIdsFor(title);
+        if (!ids.length) return 0;
+        return this.seenEpisodes.newCount(showKey(title.name), ids);
+    }
+
+    /** Marks a movie or episode watched or unwatched by hand; syncs a finished history row when signed in. */
+    async setWatched(id: string, titleId: string, watched: boolean, androidItemId?: string | null): Promise<void> {
+        if (watched) await this.progress.markWatched(id, titleId);
+        else await this.progress.markUnwatched(id);
+        const profile = this.state.account ? this.currentProfile() : null;
+        const itemId = androidItemId ?? this.androidIdOf(id);
+        if (!profile || !itemId) return;
+        if (!watched) {
+            this.pushHistoryRow(profile.id, itemId, 0, 0);
+            return;
+        }
+        const length = Math.max(1, Math.round((this.progress.all.find((w) => w.id === id)?.length ?? 1) * 1000));
+        this.pushHistoryRow(profile.id, itemId, length, length);
+    }
+
+    /** Marks every episode of a season watched or unwatched. */
+    async setSeasonWatched(title: Title, season: number, watched: boolean): Promise<void> {
+        const episodes = (this.episodesOf(title) ?? []).filter((e) => e.season === season);
+        for (const episode of episodes) {
+            await this.setWatched(episode.id, title.id, watched, this.episodeAndroidId(title, episode));
         }
     }
 
@@ -1683,7 +1759,9 @@ export class AppModel {
         const follows = followsFromBackup(text);
         const lists = listsFromBackup(text);
         const history = historyFromBackup(text);
+        const seen = seenFromBackup(text);
         this.accountHistory = history;
+        this.accountSeen = seen;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
         await Promise.all([
             this.shared.set(PROFILES_KEY, JSON.stringify(read)),
@@ -1697,13 +1775,17 @@ export class AppModel {
         this.set({ profiles: read, follows, lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits } });
         const still = read.profiles.length > 1 && read.profiles.some((p) => p.id === before) ? before : null;
         if (still !== before || first !== read.profiles[0]?.id) await this.switchProfile(still);
-        else await this.syncProgressFromAccount();
+        else {
+            await this.syncProgressFromAccount();
+            await this.syncSeenFromAccount();
+        }
         if (opening && read.profiles.length > 1 && !this.picked && this.state.route === "live") this.go("profiles");
         else this.showFavourites();
     }
 
     private async forgetProfiles(): Promise<void> {
         this.accountHistory = NO_HISTORY;
+        this.accountSeen = NO_SEEN;
         await Promise.all([
             this.shared.remove(PROFILES_KEY),
             this.shared.remove(PROFILE_KEY),
@@ -1753,6 +1835,7 @@ export class AppModel {
         if (id !== this.state.profileId) await this.switchProfile(id);
         await this.seedFavourites();
         await this.syncProgressFromAccount();
+        await this.syncSeenFromAccount();
         this.set({ route: "live" });
     }
 
@@ -1762,9 +1845,11 @@ export class AppModel {
         this.keepFor(this.state.playlistId);
         await this.loadKept();
         await this.syncProgressFromAccount();
+        await this.syncSeenFromAccount();
     }
 
     private accountHistory: AccountHistory = NO_HISTORY;
+    private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */
     private async syncProgressFromAccount(): Promise<void> {
@@ -1800,6 +1885,105 @@ export class AppModel {
             });
         }
         if (mapped.length) await this.progress.merge(mapped).catch((e) => log.warn("AppModel", "merge progress", e));
+    }
+
+    /** Merges the signed-in profile's seen episodes from the account into the local new-episode list. */
+    private async syncSeenFromAccount(): Promise<void> {
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!profile || !this.seenEpisodes) return;
+        const entries = this.accountSeen[profile.id] ?? [];
+        if (!entries.length) return;
+        const byHex = new Map<string, string>();
+        for (const s of this.state.library?.shows ?? []) {
+            for (const ep of s.episodes ?? []) {
+                byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), ep.id);
+            }
+        }
+        for (const [showId, eps] of Object.entries(this.state.episodes)) {
+            for (const ep of eps) {
+                byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), ep.id);
+            }
+            void showId;
+        }
+        for (const [showId, eps] of Object.entries(this.state.library?.deferredEpisodes ?? {})) {
+            for (const ep of eps) {
+                byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), ep.id);
+            }
+            void showId;
+        }
+        await this.seenEpisodes
+            .merge(entries, (itemId) => {
+                const hex = idToHex(itemId);
+                return hex ? (byHex.get(hex) ?? null) : null;
+            })
+            .catch((e) => log.warn("AppModel", "merge seen", e));
+    }
+
+    private episodeIdsFor(title: Title): string[] {
+        const loaded = this.episodesOf(title);
+        if (loaded?.length) return loaded.map((e) => e.id);
+        const deferred = this.state.library?.deferredEpisodes?.[title.id];
+        return deferred?.map((e) => e.id) ?? [];
+    }
+
+    private episodeAndroidId(title: Title, episode: Episode): string | null {
+        return hexToId(androidIdHex("show", episode.url, episode.rawName ?? episode.name ?? title.name));
+    }
+
+    /** Records that this show was opened; keeps New badges for episodes not seen before. */
+    private async noteShowOpened(title: Title, episodes: readonly Episode[]): Promise<void> {
+        if (!episodes.length || !this.seenEpisodes) return;
+        const key = showKey(title.name);
+        const ids = episodes.map((e) => e.id);
+        const fresh = this.seenEpisodes.freshIds(key, ids);
+        await this.seenEpisodes.markOpened(key, ids);
+        this.set({ freshEpisodes: new Set(fresh) });
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!profile) return;
+        const androidIds = episodes.map((e) => this.episodeAndroidId(title, e)).filter((id): id is string => !!id);
+        if (!androidIds.length) return;
+        this.pushSeen(profile.id, key, androidIds);
+    }
+
+    private pushHistoryRow(profileId: string, itemId: string, positionMs: number, durationMs: number): void {
+        const change: ListChange = {
+            op: "history",
+            profileId,
+            itemId,
+            positionMs,
+            durationMs,
+            watchedAt: Date.now(),
+        };
+        const run = this.changes.then(async () => {
+            try {
+                const done = await changeBackup(this.account, change, { random: (b) => (b.set(this.services.random(b.length)), b) });
+                if ("text" in done) {
+                    const history = historyFromBackup(done.text);
+                    this.accountHistory = history;
+                    this.accountSeen = seenFromBackup(done.text);
+                    await this.shared.set(HISTORY_KEY, JSON.stringify(history)).catch(() => undefined);
+                }
+            } catch (error) {
+                log.warn("AppModel", "push history", error);
+            }
+        });
+        this.changes = run.catch(() => null);
+    }
+
+    private pushSeen(profileId: string, show: string, itemIds: readonly string[]): void {
+        const change: ListChange = { op: "seen", profileId, showKey: show, itemIds };
+        const run = this.changes.then(async () => {
+            try {
+                const done = await changeBackup(this.account, change, { random: (b) => (b.set(this.services.random(b.length)), b) });
+                if ("text" in done) {
+                    this.accountSeen = seenFromBackup(done.text);
+                    await this.syncSeenFromAccount();
+                }
+            } catch (error) {
+                log.warn("AppModel", "push seen", error);
+            }
+        });
+        this.changes = run.catch(() => null);
     }
 
     /** Android's StableId for a movie or episode currently being played. */
@@ -2139,6 +2323,9 @@ export class AppModel {
             trackers: NO_TRACKERS,
             positions: {},
             watching: [],
+            watchedIds: new Set(),
+            seen: [],
+            freshEpisodes: new Set(),
             prefs: DEFAULT_PREFS,
             favourites: new Set(),
             details: {},
