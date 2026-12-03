@@ -7,7 +7,7 @@ import { episodeArt, type Details, type Person } from "@tuned/shared/tmdb";
 import * as React from "react";
 import { FlatList, Image, ScrollView, Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
-import type { Episode, Title } from "../core/models";
+import type { Episode, Playable, Title } from "../core/models";
 import { clockTime } from "../core/progress";
 import { Poster } from "./BrowseScreen";
 import { Brand, Button, Focusable, Screen, Spinner } from "./parts";
@@ -245,26 +245,29 @@ function ShowPage({
         if (title.kind === "show" && details) void model.loadSeason(title, shown);
     }, [model, title, details, shown]);
     const seasonInfo = details ? state.seasons[`${details.tmdbId}:${shown}`] : undefined;
-    const play = (e: Episode) => {
+    const playable = (e: Episode): Playable => {
         const name = model.episodeName(title, e);
-        void model.playVod(
-            {
-                id: e.id,
-                titleId: title.id,
-                title: title.name,
-                subtitle: name ? `${t.seasonEpisode(e.season, e.episode)}: ${name}` : t.seasonEpisode(e.season, e.episode),
-                url: e.url,
-                scrobble: {
-                    type: "episode",
-                    show: title.name,
-                    year: title.year,
-                    season: e.season,
-                    episode: e.episode,
-                    tmdbId: details?.tmdbId,
-                },
+        return {
+            id: e.id,
+            titleId: title.id,
+            title: title.name,
+            subtitle: name ? `${t.seasonEpisode(e.season, e.episode)}: ${name}` : t.seasonEpisode(e.season, e.episode),
+            url: e.url,
+            scrobble: {
+                type: "episode",
+                show: title.name,
+                year: title.year,
+                season: e.season,
+                episode: e.episode,
+                tmdbId: details?.tmdbId,
             },
-            state.positions[e.id] ?? 0,
-        );
+        };
+    };
+    const play = (e: Episode) => {
+        const all = (episodes ?? []).map(playable);
+        const at = all.findIndex((item) => item.id === e.id);
+        const item = { ...playable(e), queue: at >= 0 ? all.slice(at) : all };
+        void model.playVod(item, state.positions[e.id] ?? 0);
     };
 
     let list: React.ReactNode;

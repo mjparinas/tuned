@@ -228,7 +228,7 @@ export function ShowPage(props: { item: Item }) {
                             height={seasons.length > 1 ? 560 : 640}
                             resetKey={String(season)}
                             start
-                            onPick={(item) => void savedPosition(item).then((at) => play(item, inSeason, at))}
+                            onPick={(item) => void savedPosition(item).then((at) => play(item, episodes ?? inSeason, at))}
                             row={(e) => {
                                 const still = episodeArt(seasonInfo, e.episode, e.logo);
                                 return (
