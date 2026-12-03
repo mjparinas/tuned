@@ -7,6 +7,8 @@ import { DEFAULT_IMPORT_HIDING } from "@tuned/shared/lazy";
 import { HttpError, type Http } from "./http";
 import { M3uReader } from "./m3u";
 import type { Library, Lineup, Login } from "./models";
+import type { Store } from "./storage";
+import { readPlaylistFile } from "./playlist-files";
 import { t } from "../ui/strings";
 import { eta, type StepProgress } from "./progress";
 import { accountUrl, readAccount, parseCategories, parseLiveStreams, parseMovies, parseShows } from "./xtream";
@@ -40,13 +42,14 @@ function downloader(http: Http, onProgress: OnProgress, now: () => number) {
     };
 }
 
-/** Live TV; a link's movies and shows come with it, read from the same file. */
+/** Live TV; a link or file's movies and shows come with it, read from the same M3U. */
 export async function downloadLineup(
     http: Http,
     login: Login,
     onProgress: OnProgress,
     now: () => number = Date.now,
     hiding: Hiding = DEFAULT_IMPORT_HIDING,
+    store?: Store,
 ): Promise<Lineup & { library?: Library }> {
     const download = downloader(http, onProgress, now);
     if (login.kind === "xtream") {
@@ -61,7 +64,19 @@ export async function downloadLineup(
         return { categories: categories.filter((c) => used.has(c.id)), channels, timezone, savedAt: now() };
     }
 
-    const text = await download(login.playlistUrl, 1, 2, t.downloadingPlaylist);
+    let text: string;
+    if (login.kind === "file") {
+        if (!store) throw new PlaylistError("unreachable");
+        onProgress({ step: 1, steps: 2, label: t.readingPlaylistFile });
+        try {
+            text = await readPlaylistFile(store, login.storageId);
+        } catch {
+            throw new PlaylistError("unreachable");
+        }
+        if (!text.trim()) throw new PlaylistError("unreachable");
+    } else {
+        text = await download(login.playlistUrl, 1, 2, t.downloadingPlaylist);
+    }
     const reader = new M3uReader(hiding);
     for (let at = 0; at < text.length; at += SLICE) {
         reader.feed(text.slice(at, at + SLICE));
@@ -73,11 +88,12 @@ export async function downloadLineup(
     if (!reader.sawHeader && nothing) throw new PlaylistError("not a playlist");
     if (nothing) throw new PlaylistError("empty");
     const savedAt = now();
+    const guideUrl = login.guideUrl || reader.guideUrl;
     return {
         categories,
         channels,
         savedAt,
-        ...(reader.guideUrl ? { guideUrl: reader.guideUrl } : {}),
+        ...(guideUrl ? { guideUrl } : {}),
         library: { movieCategories, showCategories, movies, shows, deferredEpisodes, savedAt },
     };
 }
