@@ -1,6 +1,6 @@
 # TV parity (Samsung Tizen and Vega OS beside Android)
 
-Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records decisions and gaps that don't fit a Yes/No cell (media servers, whole-guide programme search, Recent channels, Favourites order, episode player controls, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
+Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". The feature-by-feature table lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27). This file records decisions and gaps that don't fit a Yes/No cell (media servers, local M3U file import, whole-guide programme search, Recent channels, Favourites order, episode player controls, and in-band audio / CC; Melvin, 2026-12-02). Update both in the same pull request.
 
 ## Media servers (Plex, Jellyfin, Emby) — Melvin 2026-12-02
 
@@ -25,7 +25,6 @@ Documented honestly: neither TV app can invent a tunnel to a server that isn't r
 
 ## Other playlist kinds still apart from Android
 
-- **Local M3U file import**: Android copies a picked file into the app. Tizen/Vega have no file picker path yet (separate work).
 - **MAC / Stalker portals**: Android signs in as a MAG box. Still out on both TVs (separate work); phone handoff continues to skip `stalker:` markers.
 
 ## Whole-guide programme-title search (2026-12-02)
@@ -72,6 +71,16 @@ Android's Search everything has an **In the guide** section ([playlist](playlist
 
 **Gap:** learned intros stay on each TV and do not sync through the account yet. Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`).
 
+## Local M3U playlist file (2026-12-02)
+
+Android and Fire OS: Welcome / Add playlist › **Playlist file** picks an `.m3u` / `.m3u8`, copies it into `files/playlists/`, refuses text that doesn't look like M3U (`#EXTM3U` or `#EXTINF`), refreshes from that copy, and never syncs file playlists to other devices ([onboarding](onboarding.md)).
+
+**Samsung Tizen** (Chromium 69 web app): the same option on the manual sign-in form. The OS file picker is HTML `<input type="file">` (Samsung documents this for TV apps; USB and other storages the TV exposes appear there). Tuned reads the pick, validates it, and stores the text under a stable kv id so a later refresh never needs the USB path. Shared rules live in `@tuned/shared` (`fileLogin`, `looksLikeM3u`, `loadPlaylist` with `readLocal`).
+
+**Vega OS** (React Native for Vega): Amazon's app sandbox only exposes `/pkg`, `/data`, `/tmp` and `/proc/self` — there is **no system document picker and no USB browse API** for third-party apps (`@amazon-devices/kepler-file-system`). The closest workable import is pasting the `.m3u` contents on the **Playlist file** tab; Tuned validates and stores a copy under `tuned:playlist-file:<id>`, and refresh re-reads that copy. Prefer a playlist **link** when the provider gives one; phone handoff still omits file playlists, as on Android.
+
+MAC portal remains out of scope on both TV apps until separately decided.
+
 ## Audio and in-band CC track pickers (2026-12-02)
 
 Android TV exposes Media3's Audio and CC buttons; they switch tracks on the same connection and grey out when there is no choice ([player](player.md)). The Samsung app does the same with AVPlay's track list ([tizen](tizen.md)).
@@ -83,6 +92,7 @@ Vega's player UI matches that shape: Audio then CC in the top row (OpenSubtitles
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide
+- [onboarding](onboarding.md) › Playlist file
 - [player](player.md) › Skip intro, Next episode, playback speed, Audio and CC
 - [tizen](tizen.md), [vega](vega.md)
 - [AGENTS.md](../../AGENTS.md) › The TV apps beside Android

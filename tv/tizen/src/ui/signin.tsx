@@ -1,9 +1,12 @@
 // Adding a playlist, and signing in to the Tuned account, with a phone: a code and its QR code on the TV, the phone
 // sends the login (sealed so only this TV can open it) or signs the TV in (onboarding.md › TV sign-in). Typing a login
-// with the remote is the other way in. Free is one playlist; more is Premium through the account (premium.md).
+// with the remote is the other way in, including a local M3U file from the TV's file picker. Free is one playlist; more
+// is Premium through the account (premium.md).
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
     checkMediaLogin,
+    fileBaseName,
+    fileLogin,
     fromLink,
     m3uLogin,
     mediaLogin,
@@ -14,6 +17,7 @@ import {
 } from "@tuned/shared";
 import { account, addPlaylist, canAddPlaylist, playlists, tunedAccount } from "../app.ts";
 import { log } from "../log.ts";
+import { BadPlaylistFile, readPickedFile, storePlaylistFile } from "../playlist-files.ts";
 import { tvFetch } from "../net.ts";
 import { t } from "../strings.ts";
 import { back, open } from "./nav.ts";
@@ -124,15 +128,18 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
     );
 }
 
-type ManualKind = "xtream" | "link" | "media";
+type ManualKind = "xtream" | "link" | "media" | "file";
 
-/** Typing an Xtream login, a playlist link, or a media server with the remote and the TV's keyboard. */
+/** Typing an Xtream login, a playlist link, a media server, or picking a local M3U file with the remote and the TV's keyboard. */
 export function Manual() {
     const [kind, setKind] = useState<ManualKind>("xtream");
     const [product, setProduct] = useState<MediaProduct>("jellyfin");
-    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "" });
+    const [fields, setFields] = useState({ server: "", username: "", password: "", url: "", guide: "", name: "" });
+    const [picked, setPicked] = useState<{ file: File; label: string } | null>(null);
     const [problem, setProblem] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const fileInput = useRef<HTMLInputElement>(null);
+
     const field = (name: keyof typeof fields, label: string, type: "text" | "url" | "password" = "text") => (
         <label class="field-row">
             <span>{label}</span>
@@ -148,17 +155,52 @@ export function Manual() {
             />
         </label>
     );
+
+    const onPick = (e: Event) => {
+        const input = e.currentTarget as HTMLInputElement;
+        const file = input.files?.[0] ?? null;
+        input.value = "";
+        if (!file) return;
+        setPicked({ file, label: file.name || t.fileChosen });
+        setProblem(null);
+    };
+
     const submit = () => {
-        let login: PlaylistLogin | null = null;
-        if (kind === "xtream") login = xtreamLogin(fields.server, fields.username, fields.password);
-        else if (kind === "link") login = fromLink(fields.url, fields.guide) ?? m3uLogin(fields.url, fields.guide);
-        else login = mediaLogin(product, fields.server, fields.username, fields.password, fields.guide);
-        if (!login) {
-            setProblem(kind === "xtream" ? t.fillXtream : kind === "link" ? t.fillLink : product === "plex" ? t.fillPlex : t.fillMedia);
-            return;
-        }
         if (!canAddPlaylist()) {
             setProblem(t.premiumForMore);
+            return;
+        }
+        if (kind === "file") {
+            if (!picked) {
+                setProblem(t.fillFile);
+                return;
+            }
+            setBusy(true);
+            setProblem(null);
+            void (async () => {
+                try {
+                    const text = await readPickedFile(picked.file);
+                    const storageId = await storePlaylistFile(text);
+                    const login = fileLogin(storageId, fields.guide, fields.name.trim() || fileBaseName(picked.label));
+                    if (!login) throw new Error("missing file login");
+                    await addPlaylist(login);
+                    back();
+                    if (playlists.get().length > 1) back();
+                } catch (error) {
+                    log("Manual", String((error as Error)?.message ?? error));
+                    setProblem(error instanceof BadPlaylistFile ? t.badFile : t.fileReadFailed);
+                    setBusy(false);
+                }
+            })();
+            return;
+        }
+        let login: PlaylistLogin | null = null;
+        if (kind === "xtream") login = xtreamLogin(fields.server, fields.username, fields.password, fields.name);
+        else if (kind === "link")
+            login = fromLink(fields.url, fields.guide, fields.name) ?? m3uLogin(fields.url, fields.guide, fields.name);
+        else if (kind === "media") login = mediaLogin(product, fields.server, fields.username, fields.password, fields.guide, fields.name);
+        if (!login) {
+            setProblem(kind === "xtream" ? t.fillXtream : kind === "link" ? t.fillLink : product === "plex" ? t.fillPlex : t.fillMedia);
             return;
         }
         setBusy(true);
@@ -173,7 +215,6 @@ export function Manual() {
                 }
             }
             await addPlaylist(login);
-            // Back to where adding started: Settings, or the first screen, which now shows the download.
             back();
             if (playlists.get().length > 1) back();
         };
@@ -183,12 +224,13 @@ export function Manual() {
             setBusy(false);
         });
     };
+
     return (
         <Screen class="manual">
             <Brand />
             <h1>{t.typeInstead}</h1>
             <div class="groups" data-row role="tablist">
-                {(["xtream", "link", "media"] as const).map((k) => (
+                {(["xtream", "link", "media", "file"] as const).map((k) => (
                     <button
                         key={k}
                         type="button"
@@ -199,7 +241,7 @@ export function Manual() {
                         data-start={k === "xtream" ? "" : undefined}
                         onClick={() => setKind(k)}
                     >
-                        {k === "xtream" ? t.xtream : k === "link" ? t.link : t.mediaServer}
+                        {k === "xtream" ? t.xtream : k === "link" ? t.link : k === "media" ? t.mediaServer : t.file}
                     </button>
                 ))}
             </div>
@@ -231,11 +273,30 @@ export function Manual() {
                     {field("url", t.playlistUrl, "url")}
                     {field("guide", t.guideUrl, "url")}
                 </>
-            ) : (
+            ) : kind === "media" ? (
                 <>
                     {field("server", t.server, "url")}
                     {product !== "plex" ? field("username", t.username) : null}
                     {field("password", product === "plex" ? t.plexToken : t.password, "password")}
+                    {field("guide", t.guideUrl, "url")}
+                </>
+            ) : (
+                <>
+                    <p class="muted">{t.fileHint}</p>
+                    <input
+                        ref={fileInput}
+                        type="file"
+                        accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain,*/*"
+                        style={{ position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" }}
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        onChange={onPick}
+                    />
+                    <div class="buttons" data-row>
+                        <Button start label={picked ? t.fileReplace : t.chooseFile} onClick={() => fileInput.current?.click()} />
+                    </div>
+                    {picked ? <p class="ok">{picked.label}</p> : null}
+                    {field("name", t.playlistName)}
                     {field("guide", t.guideUrl, "url")}
                 </>
             )}

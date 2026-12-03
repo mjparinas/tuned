@@ -5,6 +5,7 @@ export * from "./core.ts";
 export * from "./catalog.ts";
 export * from "./http.ts";
 export * from "./login.ts";
+export * from "./file-playlist.ts";
 export * from "./mediaserver.ts";
 export * from "./playlist.ts";
 export * from "./xmltv.ts";

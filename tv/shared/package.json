@@ -10,6 +10,7 @@
     "./bytes": "./src/bytes.ts",
     "./handoff": "./src/handoff.ts",
     "./login": "./src/login.ts",
+    "./file-playlist": "./src/file-playlist.ts",
     "./mediaserver": "./src/mediaserver.ts",
     "./platform": "./src/platform.ts",
     "./i18n": "./src/i18n.ts",

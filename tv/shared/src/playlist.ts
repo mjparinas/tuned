@@ -7,13 +7,15 @@ import { core, M3uReader, Xtream, type Entry } from "./core.ts";
 import { xtreamDays } from "./guide.ts";
 import { HttpError, readJson, readText, type Progress } from "./http.ts";
 import { DEFAULT_IMPORT_HIDING, episodeShowName, hiddenAtImport, isM3uEpisodeUrl, m3uShowKey, m3uShowUrl, type Hiding } from "./lazy.ts";
+import { headerGuide } from "./file-playlist.ts";
 import type { PlaylistLogin } from "./login.ts";
 import { isMediaShow, loadMediaEpisodes, loadMediaPlaylist, redactMedia, resolveMediaUrl } from "./mediaserver.ts";
-import type { AbortSignalLike, Fetch } from "./platform.ts";
+import type { AbortSignalLike, Fetch, ReadLocalPlaylist } from "./platform.ts";
 import { fnv64 } from "./stableid.ts";
 
 export { episodeShowName, hiddenAtImport, isM3uEpisodeUrl, materializeShow, m3uShowKey, m3uShowUrl } from "./lazy.ts";
 export type { Hiding } from "./lazy.ts";
+export { headerGuide, looksLikeM3u, newPlaylistFileId, fileBaseName, M3U_PEEK } from "./file-playlist.ts";
 
 /** The steps, for the screen to name in its own language. */
 export type StepId = "login" | "live" | "movies" | "shows" | "playlist" | "guide";
@@ -83,6 +85,7 @@ export function redactor(login: PlaylistLogin): (t: string) => string {
         return (t) => x.redact(t);
     }
     if (login.kind === "media") return (t) => redactMedia(t, login);
+    if (login.kind === "file") return (t) => t;
     // An M3U link's query often holds the login; keep only the host.
     return (t) => t.split(login.url).join("[playlist link]");
 }
@@ -93,11 +96,29 @@ export async function resolvePlayUrl(fetch: Fetch, login: PlaylistLogin | null |
     return resolveMediaUrl(fetch, login, url);
 }
 
-export async function loadPlaylist(fetch: Fetch, login: PlaylistLogin, events: LoadEvents, signal?: AbortSignalLike): Promise<LoadResult> {
-    if (login.kind === "xtream") return loadXtream(fetch, login, events, signal);
+export interface LoadPlaylistOptions {
+    signal?: AbortSignalLike;
+    /**
+     * Reads the stored M3U copy for a file playlist. Required when `login.kind === "file"`; the app keeps the text
+     * under `storageId` so a refresh never needs the original USB path.
+     */
+    readLocal?: ReadLocalPlaylist;
+}
+
+export async function loadPlaylist(
+    fetch: Fetch,
+    login: PlaylistLogin,
+    events: LoadEvents,
+    signalOrOptions?: AbortSignalLike | LoadPlaylistOptions,
+): Promise<LoadResult> {
+    const options: LoadPlaylistOptions =
+        signalOrOptions && typeof signalOrOptions === "object" && "aborted" in signalOrOptions
+            ? { signal: signalOrOptions }
+            : ((signalOrOptions as LoadPlaylistOptions | undefined) ?? {});
+    if (login.kind === "xtream") return loadXtream(fetch, login, events, options.signal);
     if (login.kind === "media") {
         try {
-            return await loadMediaPlaylist(fetch, login, events, signal);
+            return await loadMediaPlaylist(fetch, login, events, options.signal);
         } catch (error) {
             const reason = (error as { reason?: LoadError["reason"] })?.reason;
             if (reason === "login" || reason === "empty") throw new LoadError(reason, (error as Error).message);
@@ -106,7 +127,18 @@ export async function loadPlaylist(fetch: Fetch, login: PlaylistLogin, events: L
             throw new LoadError("unreachable", (error as Error)?.message ?? String(error));
         }
     }
-    return loadM3u(fetch, login.url, login.guideUrl, events, signal, 1, 1);
+    if (login.kind === "file") {
+        if (!options.readLocal) throw new LoadError("unreachable", "The playlist file is missing from this TV");
+        let text: string;
+        try {
+            text = await options.readLocal(login.storageId);
+        } catch (error) {
+            throw new LoadError("unreachable", (error as Error)?.message ?? String(error));
+        }
+        if (!text.trim()) throw new LoadError("unreachable", "The playlist file is missing from this TV");
+        return loadM3uText(text, login.guideUrl, events, 1, 1);
+    }
+    return loadM3u(fetch, login.url, login.guideUrl, events, options.signal, 1, 1);
 }
 
 class Counter {
@@ -224,12 +256,41 @@ async function loadM3u(
     for (const e of reader.end()) await counter.add(e);
     await counter.finish();
     if (counter.live + counter.movies + counter.shows === 0) throw new LoadError("empty", "The playlist has no streams");
-    const tvg = /url-tvg="([^"]+)"|x-tvg-url="([^"]+)"/i.exec(header);
     return {
         live: counter.live,
         movies: counter.movies,
         shows: counter.shows,
-        guideUrl: guideUrl || (tvg?.[1] ?? tvg?.[2] ?? "").split(",")[0].trim(),
+        guideUrl: guideUrl || headerGuide(header),
+    };
+}
+
+/** Parses an M3U already on the device (a file playlist's stored copy), with progress over the text length. */
+async function loadM3uText(text: string, guideUrl: string, events: LoadEvents, number: number, count: number): Promise<LoadResult> {
+    const reader = new M3uReader();
+    const counter = new Counter(events, true);
+    const total = text.length;
+    const SLICE = 512 * 1024;
+    let header = "";
+    let headerDone = false;
+    events.onStep({ id: "playlist", number, count, progress: { done: 0, total } });
+    for (let at = 0; at < text.length; at += SLICE) {
+        const piece = text.slice(at, at + SLICE);
+        if (!headerDone) {
+            const newline = piece.indexOf("\n");
+            header += newline < 0 ? piece : piece.slice(0, newline);
+            headerDone = newline >= 0 || header.length > 4096;
+        }
+        for (const e of reader.feed(piece)) await counter.add(e);
+        events.onStep({ id: "playlist", number, count, progress: { done: Math.min(at + piece.length, total), total } });
+    }
+    for (const e of reader.end()) await counter.add(e);
+    await counter.finish();
+    if (counter.live + counter.movies + counter.shows === 0) throw new LoadError("empty", "The playlist has no streams");
+    return {
+        live: counter.live,
+        movies: counter.movies,
+        shows: counter.shows,
+        guideUrl: guideUrl || headerGuide(header),
     };
 }
 
