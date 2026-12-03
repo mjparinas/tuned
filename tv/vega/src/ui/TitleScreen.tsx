@@ -108,6 +108,7 @@ function FavouriteButton({ model, state, title }: { model: AppModel; state: Stat
 function MoviePage({ model, state, title, category }: { model: AppModel; state: State; title: Title; category?: string }) {
     const dp = useDp();
     const at = state.positions[title.id] ?? 0;
+    const watched = state.watchedIds.has(title.id);
     const details = state.details[title.id];
     const item = {
         id: title.id,
@@ -136,6 +137,10 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
                 {model.canUseLists() ? (
                     <Button label={`+  ${t.addToList}`} onPress={() => model.openAddToList(title.id, title.name)} />
                 ) : null}
+                <Button
+                    label={watched ? t.markUnwatched : t.markWatched}
+                    onPress={() => void model.setWatched(title.id, title.id, !watched)}
+                />
             </View>
             <View style={{ marginTop: dp(10) }}>
                 <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
@@ -149,6 +154,8 @@ function EpisodeRow({
     name: ownName,
     still,
     at,
+    watched,
+    isNew,
     onPress,
     start,
     showFocused,
@@ -157,19 +164,24 @@ function EpisodeRow({
     name: string | null;
     still: string | null;
     at: number;
+    watched?: boolean;
+    isNew?: boolean;
     onPress: () => void;
     start?: boolean;
     showFocused?: boolean;
 }) {
     const dp = useDp();
     const name = ownName ?? t.episodeNumber(episode.episode);
+    const bits = [t.seasonEpisode(episode.season, episode.episode), name, watched ? t.watched : null, isNew ? t.episodeNew : null].filter(
+        Boolean,
+    );
     return (
         <Focusable
             start={start}
             showFocused={showFocused}
             onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={`${t.seasonEpisode(episode.season, episode.episode)}, ${name}`}
+            accessibilityLabel={bits.join(", ")}
             style={{
                 height: dp(EPISODE_ROW - 6),
                 marginBottom: dp(6),
@@ -199,6 +211,18 @@ function EpisodeRow({
                             <Text style={{ color: colours.muted, fontSize: dp(16) }}>▶</Text>
                         )}
                     </View>
+                    <Text
+                        accessibilityLabel={watched ? t.watched : undefined}
+                        style={{
+                            width: dp(22),
+                            color: watched ? colours.text : colours.muted,
+                            fontSize: dp(14),
+                            fontWeight: "700",
+                            textAlign: "center",
+                        }}
+                    >
+                        {watched ? "✓" : ""}
+                    </Text>
                     <Text style={{ width: dp(56), color: colours.muted, fontSize: dp(13), fontVariant: ["tabular-nums"] }}>
                         {t.episodeShort(episode.season, episode.episode)}
                     </Text>
@@ -212,6 +236,22 @@ function EpisodeRow({
                             </Text>
                         ) : null}
                     </View>
+                    {isNew ? (
+                        <Text
+                            style={{
+                                color: colours.onPrimarySoft,
+                                backgroundColor: colours.primarySoft,
+                                overflow: "hidden",
+                                borderRadius: dp(10),
+                                paddingHorizontal: dp(8),
+                                paddingVertical: dp(2),
+                                fontSize: dp(11),
+                                fontWeight: "600",
+                            }}
+                        >
+                            {t.episodeNew}
+                        </Text>
+                    ) : null}
                     {at > 0 ? <Text style={{ color: colours.teal, fontSize: dp(12) }}>{t.resume(clockTime(at))}</Text> : null}
                 </>
             )}
@@ -338,6 +378,8 @@ function ShowPage({
                             name={model.episodeName(title, item)}
                             still={episodeArt(seasonInfo, item.episode, item.logo)}
                             at={state.positions[item.id] ?? 0}
+                            watched={state.watchedIds.has(item.id)}
+                            isNew={state.freshEpisodes.has(item.id)}
                             start={index === 0}
                             showFocused={item.id === focusEpisode}
                             onPress={() => play(item)}
@@ -347,6 +389,8 @@ function ShowPage({
             </View>
         );
     }
+
+    const allWatched = !!inSeason.length && inSeason.every((e) => state.watchedIds.has(e.id));
 
     return (
         <View style={{ gap: dp(10), flex: 1 }}>
@@ -361,6 +405,12 @@ function ShowPage({
             <View style={{ flexDirection: "row", gap: dp(12), alignItems: "center", flexWrap: "wrap" }}>
                 <FavouriteButton model={model} state={state} title={title} />
                 {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
+                {episodes?.length ? (
+                    <Button
+                        label={allWatched ? t.markSeasonUnwatched : t.markSeasonWatched}
+                        onPress={() => void model.setSeasonWatched(title, shown, !allWatched)}
+                    />
+                ) : null}
                 <DetailsStatus state={state} title={title} />
             </View>
             <View style={{ marginTop: dp(4) }}>
@@ -383,7 +433,7 @@ export function TitleScreen({ model, state, focusEpisode }: { model: AppModel; s
         <Screen backdrop={details?.backdrop}>
             <Brand />
             <View style={{ flex: 1, flexDirection: "row", gap: dp(28), marginTop: dp(18) }}>
-                <Poster title={shown} width={dp(200)} height={dp(300)} />
+                <Poster title={shown} width={dp(200)} height={dp(300)} watched={title.kind === "movie" && state.watchedIds.has(title.id)} />
                 {title.kind === "movie" ? (
                     <MoviePage model={model} state={state} title={title} category={category} />
                 ) : (
