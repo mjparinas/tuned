@@ -30,7 +30,7 @@ import { useStore } from "../state.ts";
 import { t, timeOfDay } from "../strings.ts";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { LazyAddToList } from "./lazy-add-to-list.tsx";
-import { LazyGuideGrid } from "./lazy-guide-grid.tsx";
+import { LazyGuideGrid, preloadGuideGrid } from "./lazy-guide-grid.tsx";
 import { LazyLiveFiltersSheet } from "./lazy-live-filters.tsx";
 import { useItems } from "./library.ts";
 import { px, VirtualList } from "./lists.tsx";
@@ -99,6 +99,10 @@ export function LiveTv(props: { height: number }) {
         return () => {
             live = false;
         };
+    }, []);
+    // Warm the guide grid chunk after list mode is up so Green does not leave the remote on the rail.
+    useEffect(() => {
+        preloadGuideGrid();
     }, []);
     // Per-profile quick filters (device-only), restored once the profile, playlist and filters module are known.
     useEffect(() => {
