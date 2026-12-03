@@ -3,6 +3,8 @@
 import { useEffect, useState } from "preact/hooks";
 import {
     account,
+    backup,
+    backupNow,
     canAddPlaylist,
     currentId,
     currentProfile,
@@ -51,6 +53,7 @@ export function Settings(props: { height: number }) {
     const [checking, setChecking] = useState(false);
     const [askingPin, setAskingPin] = useState(false);
     const accountProfiles = useStore(profiles);
+    const backupState = useStore(backup);
     useStore(profileId);
     const who = currentProfile();
     const usingList = lists.find((p) => p.id === using);
@@ -75,7 +78,15 @@ export function Settings(props: { height: number }) {
                                         .finally(() => setChecking(false));
                                 }}
                             />
+                            <Button
+                                label={backupState.busy ? t.backingUp : t.backUpNow}
+                                busy={backupState.busy}
+                                onClick={() => void backupNow()}
+                            />
                         </div>
+                        {backupState.result && !backupState.busy ? (
+                            <p class={backupState.result.ok ? "ok" : "error"}>{backupState.result.text}</p>
+                        ) : null}
                     </>
                 ) : (
                     <>
