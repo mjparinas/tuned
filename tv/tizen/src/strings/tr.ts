@@ -228,6 +228,8 @@ export const tr: Strings = {
         "Gün boyu aynı programı tekrarlayan kanalları, örneğin “24/7 Friends”, ve Filmler, Diziler ve aramada 24/7 yazan her şeyi çıkarır.",
     gettingDetails: "Ayrıntılar alınıyor…",
     detailsFailed: "TMDB'ye ulaşılamadı. Oynatma listesinin kendi ayrıntıları gösteriliyor.",
+    trailer: "Fragman",
+    trailerFailed: "YouTube açılamadı. Bu televizyonda YouTube'un yüklü olduğunu kontrol edip yeniden deneyin.",
     cast: "Oyuncular",
     personMovie: "Film",
     personShow: "Dizi",

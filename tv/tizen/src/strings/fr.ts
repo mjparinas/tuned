@@ -232,6 +232,8 @@ export const fr: Strings = {
         "Retire les chaînes qui passent une seule émission en boucle, comme « 24/7 Friends », et tout ce qui est marqué 24/7 dans Films, Séries et la recherche.",
     gettingDetails: "Récupération des détails…",
     detailsFailed: "Impossible de joindre TMDB. Les détails de la liste sont affichés.",
+    trailer: "Bande-annonce",
+    trailerFailed: "Impossible d’ouvrir YouTube. Vérifiez que YouTube est installé sur ce téléviseur, puis réessayez.",
     cast: "Distribution",
     personMovie: "Film",
     personShow: "Série",

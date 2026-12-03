@@ -230,6 +230,8 @@ export const en = {
         'Leaves out channels that loop one show all day, such as "24/7 Friends", and anything labelled 24/7 in Movies, Shows and search.',
     gettingDetails: "Getting details…",
     detailsFailed: "Couldn't reach TMDB. Showing the playlist's own details.",
+    trailer: "Trailer",
+    trailerFailed: "Couldn't open YouTube. Check that YouTube is installed on this TV, then try again.",
     cast: "Cast",
     personMovie: "Movie",
     personShow: "Show",

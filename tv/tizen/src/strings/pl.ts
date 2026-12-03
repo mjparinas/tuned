@@ -237,6 +237,8 @@ export const pl: Strings = {
         "Ukrywa kanały, które cały dzień powtarzają jeden program, jak „24/7 Friends”, oraz wszystko oznaczone 24/7 w filmach, serialach i wyszukiwaniu.",
     gettingDetails: "Pobieranie szczegółów…",
     detailsFailed: "Nie można połączyć się z TMDB. Pokazujemy szczegóły z playlisty.",
+    trailer: "Zwiastun",
+    trailerFailed: "Nie udało się otworzyć YouTube. Sprawdź, czy YouTube jest zainstalowany na tym telewizorze, i spróbuj ponownie.",
     cast: "Obsada",
     personMovie: "Film",
     personShow: "Serial",
