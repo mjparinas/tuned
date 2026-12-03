@@ -15,9 +15,10 @@ import { AddToList } from "./ui/AddToList";
 import { PlayerScreen, type PlayerHandle } from "./ui/PlayerScreen";
 import { Button, Screen, Spinner } from "./ui/parts";
 import { t } from "./ui/strings";
-import { colours, useDp } from "./ui/theme";
+import { AppearanceProvider, colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
+import { CalibrateScreen } from "./ui/CalibrateScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
 import { SignInScreen } from "./ui/SignInScreen";
 import { PersonScreen } from "./ui/PersonScreen";
@@ -124,8 +125,10 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                 case "settings":
                 case "account":
                 case "favourite-order":
-                    if (model.state.route === "account" || model.state.route === "favourite-order") model.go("settings");
-                    else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                case "calibrate":
+                    if (model.state.route === "account" || model.state.route === "favourite-order" || model.state.route === "calibrate") {
+                        model.go("settings");
+                    } else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
                     return true;
                 case "signin":
                     if (!model.state.adding) {
@@ -205,7 +208,27 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <SettingsScreen model={model} state={state} />;
         case "favourite-order":
             return <FavouriteOrderScreen model={model} state={state} />;
+        case "calibrate":
+            return <CalibrateScreen model={model} state={state} />;
     }
+}
+
+function ThemedShell({ model, player }: { model: AppModel; player: VegaPlayer }) {
+    const state = useModelState(model);
+    const prefs = state.prefs;
+    return (
+        <AppearanceProvider
+            accent={prefs.accent}
+            pureBlack={prefs.pureBlack}
+            calibration={{ offsetX: prefs.tvOffsetX, offsetY: prefs.tvOffsetY, zoom: prefs.tvZoom }}
+        >
+            <View style={{ flex: 1, backgroundColor: prefs.pureBlack ? "#000000" : colours.bg }}>
+                <Recover onError={() => model.go(model.state.lineup ? "live" : "signin")}>
+                    <Shell model={model} player={player} />
+                </Recover>
+            </View>
+        </AppearanceProvider>
+    );
 }
 
 export function makeApp(services: Services, player: VegaPlayer) {
@@ -216,12 +239,6 @@ export function makeApp(services: Services, player: VegaPlayer) {
         () => model.go("signin"),
     );
     return function App() {
-        return (
-            <View style={{ flex: 1, backgroundColor: "#121018" }}>
-                <Recover onError={() => model.go(model.state.lineup ? "live" : "signin")}>
-                    <Shell model={model} player={player} />
-                </Recover>
-            </View>
-        );
+        return <ThemedShell model={model} player={player} />;
     };
 }

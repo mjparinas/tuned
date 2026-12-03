@@ -18,25 +18,38 @@ test("reads TV settings from Android's wire form", () => {
             live_grid: { b: true },
             channel_numbers: { b: false },
             tune_timeout_ms: { i: 12_000 },
+            accent: { s: "TEAL" },
+            pure_black: { b: true },
             theme: { s: "DARK" },
         }),
-        { hide247: true, sortMovies: "rating", sortShows: "title", liveGrid: true, channelNumbers: false, tuneWaitS: 12 },
+        {
+            hide247: true,
+            sortMovies: "rating",
+            sortShows: "title",
+            liveGrid: true,
+            channelNumbers: false,
+            tuneWaitS: 12,
+            accent: "TEAL",
+            pureBlack: true,
+        },
     );
 });
 
 test("ignores missing and unreadable keys so the device's own stay", () => {
-    assert.deepEqual(tvSettingsFromBackup({ movie_sort: { s: "NOPE" }, hide_247: { s: "x" } }), {});
+    assert.deepEqual(tvSettingsFromBackup({ movie_sort: { s: "NOPE" }, hide_247: { s: "x" }, accent: { s: "NOPE" } }), {});
     assert.deepEqual(tvSettingsFromBackup(null), {});
 });
 
 test("encodes TV settings back with stable Android key names", () => {
-    assert.deepEqual(encodeTvSettings({ ...DEFAULT_TV_SETTINGS, hide247: true, sortMovies: "year", tuneWaitS: 5 }), {
+    assert.deepEqual(encodeTvSettings({ ...DEFAULT_TV_SETTINGS, hide247: true, sortMovies: "year", tuneWaitS: 5, accent: "BLUE" }), {
         hide_247: { b: true },
         movie_sort: { s: "YEAR" },
         show_sort: { s: "PROVIDER" },
         live_grid: { b: false },
         channel_numbers: { b: true },
         tune_timeout_ms: { i: 5000 },
+        accent: { s: "BLUE" },
+        pure_black: { b: false },
     });
 });
 

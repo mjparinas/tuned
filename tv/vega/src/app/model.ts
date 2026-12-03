@@ -94,6 +94,7 @@ import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
 import { applyTvSettings, fillLineupFromAccount, forgetBackupSync, lineupFromChannelText, syncAccountBackup } from "./backup";
 import { cancelOsRefreshSchedule, syncOsRefreshSchedule } from "../work/osSchedule";
 import { startForegroundRefresh } from "../work/foregroundRefresh";
@@ -165,6 +166,7 @@ export type Route =
     | "settings"
     | "account"
     | "favourite-order"
+    | "calibrate"
     | "profiles";
 
 /** Where a credit is in the playlist, to open it from the actor's page. */
@@ -211,6 +213,16 @@ export interface Prefs extends Hiding {
     skipIntroMs: number;
     /** Settings › Play next episode automatically. */
     autoPlayNext: boolean;
+    /** Settings › Appearance › Accent colour (Android `Accent` name). */
+    accent: Accent;
+    /** Settings › Appearance › Pure black, for OLED. */
+    pureBlack: boolean;
+    /** Settings › Appearance › Calibrate screen: horizontal shift in dp (device-local). */
+    tvOffsetX: number;
+    /** Settings › Appearance › Calibrate screen: vertical shift in dp (device-local). */
+    tvOffsetY: number;
+    /** Settings › Appearance › Calibrate screen: stretch/shrink against the default margins (device-local). */
+    tvZoom: number;
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -232,6 +244,11 @@ export const DEFAULT_PREFS: Prefs = {
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     autoPlayNext: true,
+    accent: "VIOLET",
+    pureBlack: false,
+    tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
+    tvOffsetY: DEFAULT_TV_CALIBRATION.offsetY,
+    tvZoom: DEFAULT_TV_CALIBRATION.zoom,
 };
 
 /** Caption languages Settings › Subtitles cycles through. */
@@ -1211,6 +1228,16 @@ export class AppModel {
                         : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
                     autoPlayNext: saved.autoPlayNext !== false,
+                    accent: isAccent(saved.accent) ? saved.accent : DEFAULT_PREFS.accent,
+                    pureBlack: saved.pureBlack === true,
+                    ...(() => {
+                        const cal = normalizeCalibration({
+                            offsetX: typeof saved.tvOffsetX === "number" ? saved.tvOffsetX : DEFAULT_PREFS.tvOffsetX,
+                            offsetY: typeof saved.tvOffsetY === "number" ? saved.tvOffsetY : DEFAULT_PREFS.tvOffsetY,
+                            zoom: typeof saved.tvZoom === "number" ? saved.tvZoom : DEFAULT_PREFS.tvZoom,
+                        });
+                        return { tvOffsetX: cal.offsetX, tvOffsetY: cal.offsetY, tvZoom: cal.zoom };
+                    })(),
                 },
             });
         } catch (error) {
@@ -1288,7 +1315,12 @@ export class AppModel {
     /** Settings › Content and the tabs' Sort: on screen at once, then kept. */
     async setPrefs(patch: Partial<Prefs>): Promise<void> {
         const before = this.state.prefs;
-        const prefs = { ...before, ...patch };
+        let prefs = { ...before, ...patch };
+        if ("tvOffsetX" in patch || "tvOffsetY" in patch || "tvZoom" in patch) {
+            const cal = normalizeCalibration({ offsetX: prefs.tvOffsetX, offsetY: prefs.tvOffsetY, zoom: prefs.tvZoom });
+            prefs = { ...prefs, tvOffsetX: cal.offsetX, tvOffsetY: cal.offsetY, tvZoom: cal.zoom };
+        }
+        if ("accent" in patch && !isAccent(prefs.accent)) prefs = { ...prefs, accent: "VIOLET" };
         const category = (kind: "movies" | "shows") => (kind === "movies" ? this.state.movieCategory : this.state.showCategory);
         this.set({ prefs });
         // Track Android backup keys so a sync that started before this tap doesn't put the old value back.
@@ -1298,6 +1330,9 @@ export class AppModel {
         if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
         if ("channelNumbers" in patch) this.settingsChanged.add("channel_numbers");
         if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
+        if ("accent" in patch) this.settingsChanged.add("accent");
+        if ("pureBlack" in patch) this.settingsChanged.add("pure_black");
+        // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
         for (const kind of ["movies", "shows"] as const) {

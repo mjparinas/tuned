@@ -52,8 +52,8 @@ export function Logo(props: { item: Item; size: number }) {
     );
 }
 
-/** Live TV's width beside Home's rail, inside the overscan margin. */
-const WIDTH = 1920 - 2 * 64 - 300 - 40;
+/** Live TV's width beside Home's rail, inside the default overscan margin (12 dp × 2 px = 24 px sides). */
+const WIDTH = 1920 - 2 * 24 - 300 - 40;
 
 export function LiveTv(props: { height: number }) {
     const { items, loading } = useItems("live");

@@ -33,7 +33,7 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 **Built on Tizen and Vega** (shared in `@tuned/shared`: `backup-sync`, `copy-merge`, `cloud-sync`, `settings-sync`, `account-channels`):
 
 - **Full backup round-trip** for TV-supported data: pull and join the account backup, push local changes with If-Match retries. Playlists the port can open from the account (Xtream, M3U links, MAC portals and media servers) are merged; local **file** playlists stay off the backup and are **kept in place** on the remote when a phone sent them — they remain device-only, as on Android.
-- **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen and Vega Settings › Channel numbers; on by default), `tune_timeout_ms`. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
+- **Settings sync** for keys that exist on TV: `hide_247`, `movie_sort`, `show_sort`, `live_grid` (Tizen `guideGrid` / Vega `liveGrid`), `channel_numbers` (Tizen and Vega Settings › Channel numbers; on by default), `tune_timeout_ms`, `accent`, `pure_black`. Overscan calibration (`tv_offset_*` / `tv_zoom`) stays on the device. Phone-only settings in the backup are left alone. A setting changed during a sync run keeps the newer local choice.
 - **Shared-catalogue fallback**: when the first playlist download fails (or the cold-start refresh has never succeeded), Live TV is filled from `GET /api/account/channels` when a copy exists, with feedback and a later provider retry. No second stream is opened.
 - **Back up now** in Settings, with a spinner and how it ended (as Android's "Backing up…").
 
@@ -42,7 +42,7 @@ Android TV runs a full Tuned-account backup round-trip (`CloudSyncRepository` / 
 | Android                                                                  | Tizen / Vega                                                                                                                              | Why                                                                                                                      |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Upload `SharedChannels` / `SharedCatalog` after every successful refresh | Read (fallback) is in; gzipped **upload** of the channel list is available on the account client but not yet wired after every TV refresh | Needs a reliable gzip encoder on each OS in the refresh path; reading the phone's copy is enough for cold-start fallback |
-| Every `SettingFields` key                                                | Only TV-meaningful keys above                                                                                                             | Phone/PiP/captions/theme and device-only fields stay on their devices                                                    |
+| Every `SettingFields` key                                                | Only TV-meaningful keys above (plus `accent` / `pure_black`; overscan stays device-local)                                                 | Phone/PiP/captions/theme, overscan calibration, and device-only fields stay on their devices                             |
 | Prefer account copy **before** the first provider URL on restore         | Prefer on **failure** of the first download (and still run a later refresh)                                                               | Same outcome when the provider is down; avoids blocking first paint when a local cache already exists                    |
 
 Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, settings, catalogue fallback and Back up now. Instant multi-playlist switching is covered above.
@@ -288,6 +288,23 @@ The browser preview draws the trailer screen; D-pad behaviour inside YouTube's o
 2. OK on Trailer → IPTV (if any) stops, embed fills the screen, autoplay starts when the stick's network allows.
 3. Remote **Back** or OK on Tuned's **Back** button → returns to the same title page (not Home).
 4. Optional: move focus into the WebView and try OK / left / right on YouTube's chrome. If the embed swallows keys, Tuned's Back button and the stick's Back key must still close the trailer — that is enough for "D-pad usable". If even that fails on a stick, drop or redesign the row in this file and AGENTS.md.
+
+## Overscan calibration and Appearance (2026-12-03)
+
+Android TV's Settings › Appearance › **Calibrate screen** shifts and scales the overscan margin (`tv_offset_x` / `tv_offset_y` / `tv_zoom` into `TvSafeArea`), and Appearance also offers accent colour and pure black ([TV](tv.md), [branding](branding.md)). Both ports previously kept a fixed safe margin and a hard-coded dark look.
+
+| Behaviour                        | Android TV                                                    | Samsung (Tizen)                                                                                         | Vega                                                                                   |
+| -------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Default safe margin              | 12 dp sides, 16 dp top/bottom                                 | Same (CSS vars from `@tuned/shared/tv-calibrate`, 2 px per dp on the 1920×1080 canvas)                  | Same (`AppearanceProvider` → `Screen` padding)                                         |
+| Calibrate screen                 | L-marks + move/stretch sliders; saves as you go; Reset / Done | Yes                                                                                                     | Yes (left/right on a focused row steps; up/down leave the row)                         |
+| Calibration persistence          | Backed up with the Tuned account                              | **Device-local** (each TV crops differently); not joined from the account backup                        | Same as Samsung                                                                        |
+| Backdrop bleed into the margin   | `bleedIntoTvMargin`                                           | Screen background/glow fills the canvas; content keeps the calibrated padding                           | Glow/backdrop on a full-bleed layer; content inset                                     |
+| Accent colour                    | Seven accents; violet free, others Premium                    | Yes; synced via `accent`                                                                                | Yes; synced via `accent`                                                               |
+| Pure black                       | OLED true black                                               | Yes; synced via `pure_black`                                                                            | Yes; synced via `pure_black`                                                           |
+| Theme / dynamic colour / lighter | Theme, wallpaper colours, lighter mode, warm next screens     | Dark-only (no light theme); no Material You; no lighter/warm (no matching animation/prefetch stack yet) | Same                                                                                   |
+| Player                           | Full screen, not calibrated                                   | Full screen, not calibrated                                                                             | Full screen; player overlays keep the default 12/16 SAFE, not the calibrated UI margin |
+
+Shared math and accent swatches live in `@tuned/shared/tv-calibrate`. Accent and pure black join the account backup through `settings-sync` with the other TV-meaningful keys.
 
 ## Captions, subtitle timing, replay with captions and remembered tracks
 

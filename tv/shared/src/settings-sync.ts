@@ -1,5 +1,7 @@
 // Settings the TV apps join with the Tuned account backup (docs/decisions/accounts.md), as Android/`SettingFields` do:
 // stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
+// Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
+import { isAccent, type Accent } from "./tv-calibrate.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
@@ -14,6 +16,10 @@ export interface TvSettings {
     readonly channelNumbers: boolean;
     /** Auto-tune's wait in seconds (5/8/12/20); Android stores `tune_timeout_ms`. */
     readonly tuneWaitS: number;
+    /** Settings › Appearance › Accent colour; Android stores the enum name (`VIOLET`…). */
+    readonly accent: Accent;
+    /** Settings › Appearance › Pure black, for OLED. */
+    readonly pureBlack: boolean;
 }
 
 export const DEFAULT_TV_SETTINGS: TvSettings = {
@@ -23,6 +29,8 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     liveGrid: false,
     channelNumbers: true,
     tuneWaitS: 8,
+    accent: "VIOLET",
+    pureBlack: false,
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -45,7 +53,16 @@ const TO_ANDROID_SORT: Record<SortOrder, string> = {
 };
 
 /** Keys the TV reads from and writes into `copy.settings`. */
-export const TV_SETTING_KEYS = ["hide_247", "movie_sort", "show_sort", "live_grid", "channel_numbers", "tune_timeout_ms"] as const;
+export const TV_SETTING_KEYS = [
+    "hide_247",
+    "movie_sort",
+    "show_sort",
+    "live_grid",
+    "channel_numbers",
+    "tune_timeout_ms",
+    "accent",
+    "pure_black",
+] as const;
 
 function decode(wire: unknown): unknown {
     if (!wire || typeof wire !== "object" || Array.isArray(wire)) return null;
@@ -107,6 +124,10 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (typeof channelNumbers === "boolean") out.channelNumbers = channelNumbers;
     const tune = tuneFromMs(decode(map.tune_timeout_ms));
     if (tune != null) out.tuneWaitS = tune;
+    const accent = decode(map.accent);
+    if (isAccent(accent)) out.accent = accent;
+    const pureBlack = decode(map.pure_black);
+    if (typeof pureBlack === "boolean") out.pureBlack = pureBlack;
     return out;
 }
 
@@ -119,6 +140,8 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         live_grid: { b: prefs.liveGrid },
         channel_numbers: { b: prefs.channelNumbers },
         tune_timeout_ms: { i: prefs.tuneWaitS * 1000 },
+        accent: { s: prefs.accent },
+        pure_black: { b: prefs.pureBlack },
     };
 }
 
@@ -143,6 +166,8 @@ export function joinTvSettings(
         liveGrid: pick("liveGrid", "live_grid"),
         channelNumbers: pick("channelNumbers", "channel_numbers"),
         tuneWaitS: pick("tuneWaitS", "tune_timeout_ms"),
+        accent: pick("accent", "accent"),
+        pureBlack: pick("pureBlack", "pure_black"),
     };
 }
 

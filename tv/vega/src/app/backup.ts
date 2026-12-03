@@ -7,6 +7,7 @@ import { ACCOUNT_BASE, type TunedAccount } from "@tuned/shared/account";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
 import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
+import type { Accent } from "@tuned/shared/tv-calibrate";
 import type { Category, Channel, GuideProgramme, Lineup, Login } from "../core/models";
 import type { SortOrder } from "@tuned/shared/sort";
 
@@ -18,6 +19,8 @@ export interface SyncPrefs {
     liveGrid: boolean;
     channelNumbers: boolean;
     tuneWaitS: number;
+    accent: Accent;
+    pureBlack: boolean;
 }
 
 export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
@@ -28,6 +31,8 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         liveGrid: prefs.liveGrid,
         channelNumbers: prefs.channelNumbers,
         tuneWaitS: prefs.tuneWaitS,
+        accent: prefs.accent,
+        pureBlack: prefs.pureBlack,
     };
 }
 
@@ -41,6 +46,8 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         liveGrid: joined.liveGrid,
         channelNumbers: joined.channelNumbers,
         tuneWaitS: joined.tuneWaitS,
+        accent: joined.accent,
+        pureBlack: joined.pureBlack,
     };
 }
 
