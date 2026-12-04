@@ -2,48 +2,20 @@
 // account. Up/down between rows, left/right step the offset, focus starts on Save. Extra guide links stay on the phone.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
-import { OFFSETS, guideChannelChoices, isFixed, label, searchGuideChannels } from "@tuned/shared/guide-apply";
-import { guideByChannel, guideFixes, saveGuideFix, saveSettings, settings } from "../app.ts";
+import { OFFSETS, isFixed, label } from "@tuned/shared/guide-apply";
+import { guideChannelChoices, searchGuideChannels } from "@tuned/shared/guide-picker";
+import { guideByChannel, guideFixes, saveGuideFix } from "../app.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { gfc } from "./guide-fix-copy.ts";
 
+export { GuideOffsetRow } from "./guide-offset-row.tsx";
+
 function stepOffset(current: number, delta: -1 | 1): number {
     const at = OFFSETS.indexOf(current);
     const from = at >= 0 ? at : OFFSETS.indexOf(0);
     return OFFSETS[Math.min(OFFSETS.length - 1, Math.max(0, from + delta))] ?? 0;
-}
-
-/** Settings › Guide time offset: left/right (or OK) steps half hours then whole hours. */
-export function GuideOffsetRow() {
-    const s = useStore(settings);
-    const value = s.guideOffsetMinutes;
-    return (
-        <>
-            <button
-                type="button"
-                class="row"
-                data-focus
-                aria-label={gfc.settingsGuideOffset}
-                onClick={() => void saveSettings({ guideOffsetMinutes: stepOffset(value, 1) })}
-                onKeyDown={(e) => {
-                    if (e.key === "ArrowLeft") {
-                        e.preventDefault();
-                        void saveSettings({ guideOffsetMinutes: stepOffset(value, -1) });
-                    } else if (e.key === "ArrowRight") {
-                        e.preventDefault();
-                        void saveSettings({ guideOffsetMinutes: stepOffset(value, 1) });
-                    }
-                }}
-            >
-                <span class="grow">{gfc.settingsGuideOffset}</span>
-                <span>{value === 0 ? gfc.guideFixNoOffset : label(value)}</span>
-            </button>
-            <p class="muted small">{gfc.settingsGuideOffsetHint}</p>
-            <p class="muted small">{gfc.settingsExtraGuidesPhone}</p>
-        </>
-    );
 }
 
 /** Dialog to fix one channel's guide entry and/or time offset. */

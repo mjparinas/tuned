@@ -19,12 +19,10 @@ export {
     shiftProgrammes,
     programmesForChannel,
     fixedGuideByChannel,
-    searchGuideChannels,
-    guideChannelChoices,
     type GuideFix,
     type GuideFixMap,
-    type GuideChannelChoice,
 } from "./guide-apply.ts";
+export { searchGuideChannels, guideChannelChoices, type GuideChannelChoice } from "./guide-picker.ts";
 
 type Row = Record<string, unknown>;
 const rows = (v: unknown): Row[] => (Array.isArray(v) ? v.filter((x): x is Row => !!x && typeof x === "object") : []);

@@ -39,7 +39,7 @@ import {
 import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
-import { GuideOffsetRow } from "./guide-fix.tsx";
+import { GuideOffsetRow } from "./guide-offset-row.tsx";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
 import { h as healthCopy } from "./channel-health-copy.ts";
