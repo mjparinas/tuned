@@ -1,7 +1,10 @@
 // The browser harness's player (desktop Chromium, for development and CI): a <video>. Not used on a TV. close() drops
 // the source and waits until the element has emptied, which ends the browser's connection before the next one opens.
 import type { StreamPlayer } from "@tuned/shared";
+import type { AudioTrackSupport } from "@tuned/shared/audio-check";
 import { windowFromSeekable, type LiveWindow } from "@tuned/shared/live-window";
+import type { VideoFit } from "@tuned/shared/player-prefs";
+import { streamPills, type StreamPills } from "@tuned/shared/stream-info";
 import type { PlayerEvents, PlayerTrack } from "./avplay.ts";
 
 const OPEN_TIMEOUT = 15_000;
@@ -114,5 +117,17 @@ export class VideoPlayer implements StreamPlayer {
 
     liveWindow(): LiveWindow | null {
         return this.forcedWindow ?? windowFromSeekable(this.video.seekable);
+    }
+
+    setVideoFit(fit: VideoFit): void {
+        this.video.style.objectFit = fit === "ZOOM" ? "cover" : fit === "STRETCH" ? "fill" : "contain";
+    }
+
+    streamInfo(): StreamPills {
+        return streamPills({ width: this.video.videoWidth, height: this.video.videoHeight });
+    }
+
+    audioSupport(): AudioTrackSupport[] {
+        return [];
     }
 }

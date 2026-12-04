@@ -8,11 +8,14 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
 import type { ComponentType } from "preact";
 import { captionOverlayStyle } from "@tuned/shared/captions";
+import { VIDEO_FITS, nextOf } from "@tuned/shared/player-prefs";
 import { sleepMinutesLeft } from "@tuned/shared/sleep-timer";
 import { SLEEP_TIMER_WORDS } from "@tuned/shared/sleep-timer-strings";
-import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
+import { hasAnyPill, type StreamPills } from "@tuned/shared/stream-info";
+import { kindItems, nowNext, saveSettings, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
 import {
+    applyVideoFit,
     bumpSpeed,
     chooseTrack,
     cue,
@@ -30,6 +33,7 @@ import {
     skipIntroVisible,
     step,
     stop,
+    streamInfo,
     togglePause,
     tracks,
 } from "../player/controller.ts";
@@ -42,7 +46,7 @@ import { LazyMiniGuide } from "./lazy-mini-guide.tsx";
 import { useKeys } from "./nav.ts";
 import { Bar, Button, Spinner } from "./parts.tsx";
 
-const HIDE_AFTER = 5000;
+const FIT_NOTE_MS = 2500;
 
 type RecordingApi = typeof import("../recording.ts");
 
@@ -89,6 +93,8 @@ export function Player() {
     useSleepPanel(sleepOpen, setSleepPanel);
     const sleepWarn = useStore(sleepWarning);
     const [guideOpen, setGuideOpen] = useState(false);
+    const [fitNote, setFitNote] = useState<string | null>(null);
+    const fitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
     const [, tick] = useState(0);
@@ -101,7 +107,19 @@ export function Player() {
         setShown(true);
         clearTimeout(hideTimer.current);
         // The controls stay up while Subtitle timing or Sleep timer is open, so the remote never lands on nothing.
-        hideTimer.current = setTimeout(() => !timingOpen.current && !sleepOpenRef.current && setShown(false), HIDE_AFTER);
+        hideTimer.current = setTimeout(
+            () => !timingOpen.current && !sleepOpenRef.current && setShown(false),
+            settings.get().controlsTimeoutMs,
+        );
+    };
+    const cycleFit = () => {
+        const next = nextOf(VIDEO_FITS, settings.get().videoFit);
+        applyVideoFit(next);
+        void saveSettings({ videoFit: next });
+        setFitNote(t.fitModes[next]);
+        clearTimeout(fitTimer.current);
+        fitTimer.current = setTimeout(() => setFitNote(null), FIT_NOTE_MS);
+        show();
     };
     const closeGuide = () => setGuideOpen(false);
     const toggleGuide = () => {
@@ -116,7 +134,10 @@ export function Player() {
     useEffect(() => {
         show();
         setGuideOpen(false);
-        return () => clearTimeout(hideTimer.current);
+        return () => {
+            clearTimeout(hideTimer.current);
+            clearTimeout(fitTimer.current);
+        };
     }, [p.item?.id]);
     useEffect(() => {
         let live = true;
@@ -214,7 +235,7 @@ export function Player() {
                 return true;
             case "forward":
             case "rewind":
-                seekBy(press.action === "forward" ? 30_000 : -10_000);
+                seekBy(press.action === "forward" ? settings.get().seekForwardMs : -settings.get().seekBackMs);
                 show();
                 return true;
             case "up":
@@ -230,7 +251,7 @@ export function Player() {
             case "right":
                 // Movies always; live only when Premium and the provider keeps a DVR window.
                 if (!shown && (!live || position().length > 0)) {
-                    seekBy(press.action === "right" ? 10_000 : -10_000);
+                    seekBy(press.action === "right" ? settings.get().seekForwardMs : -settings.get().seekBackMs);
                     show();
                     return true;
                 }
@@ -273,6 +294,14 @@ export function Player() {
                 <div class="tune-line" role="status">
                     {recNote}
                 </div>
+            ) : fitNote ? (
+                <div class="tune-line" role="status">
+                    {fitNote}
+                </div>
+            ) : p.noSound && p.state === "playing" ? (
+                <div class="tune-line" role="status">
+                    {t.noSound(p.noSound)}
+                </div>
             ) : null}
             {session && !session.found ? (
                 <div class="tune-line" role="status">
@@ -311,6 +340,8 @@ export function Player() {
                         onBusy={show}
                         live={item?.kind === "live" || !!rec}
                         speed={p.speed}
+                        fit={s.videoFit}
+                        onFit={cycleFit}
                         onChannels={item?.kind === "live" && p.list.length > 1 ? toggleGuide : undefined}
                         onTiming={() => {
                             setTiming(true);
@@ -332,6 +363,7 @@ export function Player() {
                             </h2>
                             <span class="time">{timeOfDay(Date.now())}</span>
                         </div>
+                        {p.state === "playing" && !rec ? <PillsRow pills={streamInfo()} /> : null}
                         {rec ? <p class="muted">{t.recordingInstantNote}</p> : null}
                         {session?.found ? (
                             <div class="buttons" data-row>
@@ -463,9 +495,40 @@ function useTimingPanel(
     }, [open, setPanel]);
 }
 
+function PillsRow(props: { pills: StreamPills }) {
+    const { pills } = props;
+    if (!hasAnyPill(pills)) return null;
+    const speakers =
+        pills.speakers === "MONO"
+            ? { text: t.pillMono, spoken: t.pillMonoSpoken }
+            : pills.speakers === "STEREO"
+              ? { text: t.pillStereo, spoken: t.pillStereoSpoken }
+              : pills.speakers === "SURROUND_5_1"
+                ? { text: t.pill51, spoken: t.pill51Spoken }
+                : pills.speakers === "SURROUND_7_1"
+                  ? { text: t.pill71, spoken: t.pill71Spoken }
+                  : pills.speakers === "OTHER"
+                    ? { text: t.pillChannels(pills.channels), spoken: t.pillChannelsSpoken(pills.channels) }
+                    : null;
+    const entries: { text: string; spoken?: string }[] = [];
+    if (pills.resolution) entries.push({ text: pills.resolution });
+    if (pills.frameRate) entries.push({ text: t.pillFps(pills.frameRate), spoken: t.pillFpsSpoken(pills.frameRate) });
+    if (pills.codec) entries.push({ text: pills.codec });
+    if (speakers) entries.push(speakers);
+    return (
+        <div class="stream-pills">
+            {entries.map((entry) => (
+                <span key={entry.text} class="stream-pill" aria-label={entry.spoken}>
+                    {entry.text}
+                </span>
+            ))}
+        </div>
+    );
+}
+
 /**
  * Player tools as buttons in the top row, never behind a menu (Melvin, 2026-11-19): OpenSubtitles search first (when the
- * key is built in), Subtitle timing while captions are on, Channels / Record on live, then Audio, Captions and VOD speed.
+ * key is built in), Subtitle timing while captions are on, Channels / Record on live, Fit, then Audio, Captions and VOD speed.
  * Keyed, so the remote stays on Captions when Subtitle timing appears beside it.
  */
 function TopRow(props: {
@@ -473,6 +536,8 @@ function TopRow(props: {
     onBusy: () => void;
     live: boolean;
     speed: number;
+    fit: "FIT" | "ZOOM" | "STRETCH";
+    onFit: () => void;
     onChannels?: () => void;
     onTiming: () => void;
     onSleep: () => void;
@@ -527,6 +592,7 @@ function TopRow(props: {
                         onClick={() => void recordingApi?.toggleInstantRecord()}
                     />
                 ) : null}
+                {!recording ? <Button key="fit" label={`${t.fitButton}: ${t.fitModes[props.fit]}`} onClick={props.onFit} /> : null}
                 {audio.length > 1 ? (
                     <Button
                         key="audio"
