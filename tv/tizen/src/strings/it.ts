@@ -327,6 +327,7 @@ export const it: Strings = {
     importFilmsCount: (n) => (n === 1 ? "1 film" : `${n} film`),
     importEpisodesCount: (n) => (n === 1 ? "1 episodio" : `${n} episodi`),
     continueWatching: "Continua a guardare",
+    continueEdit: "Modifica",
     watched: "Visto",
     markWatched: "Segna come visto",
     markUnwatched: "Segna come non visto",

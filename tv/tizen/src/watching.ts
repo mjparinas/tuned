@@ -121,12 +121,28 @@ export async function syncFromAccount(): Promise<void> {
     if (!ready || !box) return;
     const profile = accountProfile();
     if (!profile) return;
-    const entries = accountHistory.get()[profile.id] ?? [];
-    if (!entries.length) return;
+    const history = accountHistory.get();
+    // A profile the account's history doesn't know (not read yet) says nothing about what was removed.
+    if (!(profile.id in history)) return;
+    const entries = history[profile.id] ?? [];
     const movies = await kindItems("movie");
     const series = await kindItems("series");
+    if (!movies.length && !series.length) return;
     const byAndroid = new Map<string, Item>();
     for (const item of [...movies, ...series]) if (item.androidId) byAndroid.set(item.androidId, item);
+    const current = box;
+    // Titles removed from Continue watching on another device leave here too (Android deletes their rows). Loaded
+    // when needed, to keep the first-paint bundle small.
+    const { dropRemovedElsewhere } = await import("@tuned/shared/continue-edit");
+    await dropRemovedElsewhere({
+        store: kv,
+        key: openKey,
+        progress: current,
+        profileId: profile.id,
+        entries,
+        localIdOf: (androidId) => byAndroid.get(androidId)?.id ?? null,
+    });
+    if (box !== current) return;
     const mapped: Watched[] = [];
     for (const entry of entries) {
         const item = byAndroid.get(entry.itemId);
@@ -225,7 +241,8 @@ export async function markShowOpened(show: Item, episodes: readonly Item[]): Pro
     return fresh;
 }
 
-function pushAccount(change: ListChange): Promise<string | null> {
+/** Makes `change` in the account's backup after any change still saving; null when it stuck, else why not. */
+export function pushAccount(change: ListChange): Promise<string | null> {
     const run = accountQueue.then(() =>
         safely(
             "Watching",

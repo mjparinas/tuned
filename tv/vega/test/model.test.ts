@@ -1839,6 +1839,88 @@ describe("Continue Watching and resume sync on Vega", () => {
     });
 });
 
+describe("Continue watching › Edit and Clear all on Vega", () => {
+    it("removes a title here and from the account, drops one removed on the phone, and clears the tab", async () => {
+        const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+        const answers: Record<string, unknown> = {
+            account: { user_info: { auth: 1, status: "Active" } },
+            get_live_categories: [],
+            get_live_streams: [],
+            get_vod_categories: [{ category_id: "3", category_name: "Drama" }],
+            get_vod_streams: [
+                { stream_id: 7, name: "Paper Boats", category_id: "3" },
+                { stream_id: 8, name: "Long Field", category_id: "3" },
+                { stream_id: 9, name: "Harbour Town", category_id: "3" },
+            ],
+            get_series_categories: [],
+            get_series: [],
+        };
+        const xtream: Http = {
+            async getJson(url) {
+                return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const id = (n: number, name: string) => fnv64(`1|${n}|${name}`);
+        const row = (n: number, name: string, at: number) =>
+            `{"itemId":${id(n, name)},"positionMs":600000,"durationMs":3600000,"watchedAt":${at}}`;
+        const backupWith = (rows: string[]) => `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
+            "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[],
+                "history":[${rows.join(",")}]}],"settings":{}}}`;
+        let savedBackup = backupWith([row(7, "Paper Boats", 5000), row(8, "Long Field", 4000), row(9, "Harbour Town", 3000)]);
+        let version = 1;
+        const accountFetch: Fetch = async (url, init) => {
+            const path = new URL(url).pathname;
+            if (path === "/api/backup" && init?.method === "PUT") {
+                savedBackup = String(init.body ?? "");
+                version++;
+                return { ok: true, status: 200, headers: { get: () => String(version) }, text: async () => "{}", json: async () => ({}) };
+            }
+            const body =
+                path === "/api/backup"
+                    ? savedBackup
+                    : path === "/api/auth/token"
+                      ? '{"status":"ok","token":"tok","email":""}'
+                      : '{"seat":"active"}';
+            return {
+                ok: true,
+                status: 200,
+                headers: { get: (k) => (k.toLowerCase() === "x-backup-version" ? String(version) : null) },
+                text: async () => body,
+                json: async () => JSON.parse(body),
+            };
+        };
+        const model = new AppModel({ ...services(xtream, memoryStore()), fetch: accountFetch });
+        await model.useLogin(login);
+        await model.refreshLibrary();
+        await model.accountLinked("link");
+        expect(model.continueTitles("movies").map((x) => x.id)).toEqual(["m7", "m8", "m9"]);
+
+        // Edit › Paper Boats: gone here and from the account's history.
+        await model.removeFromContinue("m7");
+        expect(model.continueTitles("movies").map((x) => x.id)).toEqual(["m8", "m9"]);
+        expect(model.state.continueSave).toEqual({ busy: false, problem: null });
+        expect(savedBackup).not.toContain(`"itemId":${id(7, "Paper Boats")}`);
+        expect(savedBackup).toContain(`"itemId":${id(8, "Long Field")}`);
+
+        // The phone takes Long Field out (Android deletes its row): the stick drops it on its next read.
+        savedBackup = backupWith([row(9, "Harbour Town", 3000)]);
+        version++;
+        await model.refreshProfiles();
+        expect(model.continueTitles("movies").map((x) => x.id)).toEqual(["m9"]);
+
+        // Clear all on Movies empties the row and the account's unfinished films.
+        await model.clearContinue("movies");
+        expect(model.continueTitles("movies")).toEqual([]);
+        expect(savedBackup).not.toContain(`"itemId":${id(9, "Harbour Town")}`);
+    });
+});
+
 describe("lazy M3U episodes on Vega", () => {
     const m3u = [
         "#EXTM3U",

@@ -326,6 +326,7 @@ export const zh: Strings = {
     importFilmsCount: (n) => (n === 1 ? "1 部电影" : `${n} 部电影`),
     importEpisodesCount: (n) => (n === 1 ? "1 集" : `${n} 集`),
     continueWatching: "继续观看",
+    continueEdit: "编辑",
     watched: "已观看",
     markWatched: "标记为已观看",
     markUnwatched: "标记为未观看",

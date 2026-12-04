@@ -49,7 +49,7 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 | Now and Next in channel lists                                                | Complete   | Complete | Complete             | Complete             | Vega puts both lines under each row (no Android/Tizen side pane — layout only).                                                                                                                                                                                                                                    |
 | Guide and live-event reminders                                               | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | Both ports: guide-grid programme and live-event reminders while open, through `@tuned/shared/reminders` (`ReminderClock`). Tizen comes the phone's Remind me before a programme lead early (5 min by default, from the account); Vega at the start. Waking a closed/suspended app is not available on either port. |
 | Live events, following and auto-tune                                         | Complete   | Complete | Complete             | Complete             | Android still has richer quality / recovery options.                                                                                                                                                                                                                                                               |
-| Continue watching and resume                                                 | Complete   | Complete | Partial (incomplete) | Partial (incomplete) | Resume/sync ship. Android-style Edit / Clear all on Continue watching is still unported app work.                                                                                                                                                                                                                  |
+| Continue watching and resume                                                 | Complete   | Complete | Complete             | Complete             | Resume/sync ship. Edit (remove one title) and Clear all as on Android TV; removals sync both ways through the account ([below](#continue-watching-edit-and-clear-all-2026-12-03)).                                                                                                                                 |
 | Watched marks and new-episode badges                                         | Complete   | Complete | Complete             | Complete             | Synced via `progress` / `seen`. Poster “N new” before first open is narrower on deferred Xtream.                                                                                                                                                                                                                   |
 | TMDB details and episode names                                               | Complete   | Complete | Complete             | Complete             | When `TMDB_API_KEY` is built in.                                                                                                                                                                                                                                                                                   |
 | Actor filmographies and episode artwork                                      | Complete   | Complete | Complete             | Complete             | Vega often shows a plain tile until TMDB stills load (esp. M3U).                                                                                                                                                                                                                                                   |
@@ -105,7 +105,13 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 
 1. **Full settings sync** for phone-only SettingFields keys (TV-meaningful keys, SharedChannels / SharedCatalog upload, Live filters pin/hide, and accent / pure black already ship; overscan stays device-local).
 2. **Vega guide programme search** beyond the session warm ceilings (500 channels / ~2 days).
+   <<<<<<< HEAD
 3. **Continue watching Edit / Clear all** on Tizen and Vega.
+   \=======
+4. **Hidden countries and languages** (`hidden_regions`) synced and applied on both TVs.
+
+> > > > > > > origin/staging
+
 4. **Guide fixes** (per-channel offset or remap, whole-guide offset, extra guide links).
 5. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
 6. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
@@ -351,6 +357,16 @@ Android and Fire OS fill Search from the device's speech recogniser when one exi
 - Many stick remotes also have **no dedicated last-channel key**. Flip back is always available as the on-screen **Last channel** control while live controls show; if the OS maps Android's `KEYCODE_LAST_CHANNEL` (229) into a Kepler event, those names above are handled too.
 
 Samsung already had channel numbers and flip back; this change is Vega-only plus the shared dial helpers.
+
+## Continue watching Edit and Clear all (2026-12-03)
+
+The parity audit's open item: Android's Continue watching has Edit and Clear all (Melvin, 2026-11-29: "Is there a way to clear continue watching shows in tv shows and movies?"; `ContinueEdit.kt`), and neither TV had them. Both now match Android TV's behaviour and wording.
+
+- **Where:** on Movies and Shows, picking the Continue watching group puts **Edit** where the other groups have Sort (Samsung: right beside the Continue watching chip, so the remote doesn't cross other groups and change the pick on its way). Edit lists each movie or show in the row with how far in it is; the remote starts on the first one and **OK removes it**, landing on the next. **Clear all** asks first ("Clear Continue watching?", Cancel is the likely choice) and clears that tab only, as on Android. Back closes the question, then the list; the list closes by itself once the row is empty. A failed account save says why (Samsung's notice, Vega's line under the heading) while the TV keeps the change.
+- **What it forgets:** a title's unfinished entries (for a show, every unfinished episode, so the show leaves the row). Finished ones keep their watched check, as Android's Clear all keeps them.
+- **Sync, TV to phone:** the TV takes the rows out of the account's history with the backup op `continue_remove` (`@tuned/shared/lists`), as Android deletes them; a row finished by then (95%) stays.
+- **Sync, phone to TV:** Android deletes the rows, so the TV can't learn of the removal from a newer row. Beside each progress store (per playlist and profile) the TV keeps the Android ids the account's history held last time (`@tuned/shared/continue-edit`); one that was there and has gone is forgotten on the TV, unless the TV played it since. The first look after this ships, and a different account's profile, only remember and remove nothing, so signing in never wipes the TV's progress. An id the TV can't match yet (a show's episodes not loaded) waits and is tried on later reads.
+- **Samsung size budget:** the dialog, its words (one table, `tv/tizen/src/strings/continue-edit.ts`, every language) and the removal code load only when Edit opens, and the sign-in QR code now loads with the sign-in screen, which took the first-paint chunk from 620 KB to 600 KB with CI's keys (`scripts/check-build.mjs`).
 
 ## Watched marks and new-episode badges
 
