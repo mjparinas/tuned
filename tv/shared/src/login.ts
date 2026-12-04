@@ -19,18 +19,27 @@ export type MediaServerLogin = {
     readonly name: string;
 };
 
+/** Extra XMLTV links that only fill gaps (Android `Credentials.extraGuides`); edited on the phone/website. */
+type ExtraGuides = { readonly extraGuides?: readonly string[] };
+
 export type PlaylistLogin =
-    | { readonly kind: "xtream"; readonly server: string; readonly username: string; readonly password: string; readonly name: string }
-    | { readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string }
-    | {
+    | ({
+          readonly kind: "xtream";
+          readonly server: string;
+          readonly username: string;
+          readonly password: string;
+          readonly name: string;
+      } & ExtraGuides)
+    | ({ readonly kind: "m3u"; readonly url: string; readonly guideUrl: string; readonly name: string } & ExtraGuides)
+    | ({
           readonly kind: "stalker";
           readonly portal: string;
           readonly mac: string;
           readonly guideUrl: string;
           readonly name: string;
-      }
-    | MediaServerLogin
-    | { readonly kind: "file"; readonly storageId: string; readonly guideUrl: string; readonly name: string };
+      } & ExtraGuides)
+    | (MediaServerLogin & ExtraGuides)
+    | ({ readonly kind: "file"; readonly storageId: string; readonly guideUrl: string; readonly name: string } & ExtraGuides);
 
 const MEDIA_MARKERS: Record<string, MediaProduct> = {
     "plex:": "plex",
@@ -182,7 +191,12 @@ export function fromHandoff(json: string): PlaylistLogin[] {
         const playlistUrl = str("playlistUrl");
         if (playlistUrl.startsWith("file:")) continue;
         const marker = MEDIA_MARKERS[playlistUrl];
-        const login =
+        const extras = Array.isArray(p.extraGuides)
+            ? p.extraGuides.filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim())
+            : [];
+        const withExtras = <T extends PlaylistLogin>(login: T | null): T | null =>
+            login && extras.length ? ({ ...login, extraGuides: extras } as T) : login;
+        const login = withExtras(
             playlistUrl === MARKER
                 ? stalkerLogin(str("server"), str("username") || str("mac"), str("guideUrl"), str("name"))
                 : marker
@@ -193,7 +207,8 @@ export function fromHandoff(json: string): PlaylistLogin[] {
                       ? m3uLogin(playlistUrl, str("guideUrl"), str("name"))
                       : str("server")
                         ? xtreamLogin(str("server"), str("username"), str("password"), str("name"))
-                        : null;
+                        : null,
+        );
         if (login && !out.some((o) => samePlaylist(o, login))) out.push(login);
     }
     return out;

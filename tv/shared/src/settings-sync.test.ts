@@ -32,6 +32,7 @@ test("reads TV settings from Android's wire form", () => {
             auto_subtitles: { b: false },
             accent: { s: "TEAL" },
             pure_black: { b: true },
+            guide_offset_minutes: { i: 60 },
             theme: { s: "DARK" },
         }),
         {
@@ -52,6 +53,7 @@ test("reads TV settings from Android's wire form", () => {
             autoSubtitles: false,
             accent: "TEAL",
             pureBlack: true,
+            guideOffsetMinutes: 60,
         },
     );
 });
@@ -91,6 +93,7 @@ test("encodes TV settings back with stable Android key names", () => {
             auto_subtitles: { b: true },
             accent: { s: "BLUE" },
             pure_black: { b: false },
+            guide_offset_minutes: { i: 0 },
             seek_back_ms: { l: 10_000 },
             seek_forward_ms: { l: 30_000 },
             controls_timeout_ms: { i: 3_000 },
