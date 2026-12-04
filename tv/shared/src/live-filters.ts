@@ -1,6 +1,7 @@
 // Live TV's quick filters for the TV apps, matching Android's `LiveQuick` / `LiveTopic` / `ChannelQuality` /
 // `ProgrammeGenre` / `RegionLanguages` / `SavedFilters` (docs/decisions/playlist.md). Filter in memory over channel
 // rows — no Room FTS on a TV. Adult is never persisted (needs the parental PIN each time). `@tuned/shared/live-filters`.
+import { languageOf } from "./regions.ts";
 import { searchText } from "./search.ts";
 
 /** Kind of channel, by words in the name or category (Android `LiveTopic`). */
@@ -260,62 +261,9 @@ export function programmeGenreOf(categories: readonly string[], title: string): 
     return VERSUS.test(title) ? "SPORTS" : null;
 }
 
-/** Region tag → language ISO 639-1 (Android `RegionLanguages`). */
-const REGION_LANGUAGE: Record<string, string> = {
-    EN: "en",
-    US: "en",
-    UK: "en",
-    CA: "en",
-    AU: "en",
-    IE: "en",
-    NZ: "en",
-    FR: "fr",
-    ES: "es",
-    MX: "es",
-    LAT: "es",
-    PT: "pt",
-    BR: "pt",
-    DE: "de",
-    AT: "de",
-    IT: "it",
-    NL: "nl",
-    AR: "ar",
-    SA: "ar",
-    TR: "tr",
-    RU: "ru",
-    UA: "uk",
-    PL: "pl",
-    GR: "el",
-    RO: "ro",
-    HU: "hu",
-    CZ: "cs",
-    SK: "sk",
-    HR: "hr",
-    RS: "sr",
-    BG: "bg",
-    AL: "sq",
-    SE: "sv",
-    NO: "no",
-    DK: "da",
-    FI: "fi",
-    IR: "fa",
-    IL: "he",
-    KU: "ku",
-    PK: "ur",
-    CN: "zh",
-    TW: "zh",
-    HK: "zh",
-    JP: "ja",
-    KR: "ko",
-    VN: "vi",
-    TH: "th",
-    ID: "id",
-    MY: "ms",
-    SO: "so",
-};
-
+/** Region tag → language ISO 639-1 (Android `RegionLanguages`, kept in `@tuned/shared/regions`). */
 export function languageOfRegion(region: string): string | null {
-    return REGION_LANGUAGE[region] ?? null;
+    return languageOf(region);
 }
 
 /** Languages among `regions`, each with the tags from `regions` that speak it, most tags first. */

@@ -42,6 +42,7 @@ test("browse settings fall back to the defaults", () => {
         autoPlayNext: true,
         pinnedGroups: "",
         hiddenGroups: [],
+        hiddenRegions: [],
         hideDeadChannels: true,
         hideFailedOnPlay: true,
         hidePlaceholders: true,

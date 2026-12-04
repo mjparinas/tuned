@@ -587,4 +587,28 @@ export const ru: Strings = {
     importFailed: (n) => `Не удалось импортировать из ${n}. Нажмите, чтобы повторить.`,
     importFilmsCount: (n) => (n === 1 ? "1 фильм" : `${n} фильмов`),
     importEpisodesCount: (n) => (n === 1 ? "1 серию" : `${n} серий`),
+    regionsTitle: "Страны и языки",
+    regionsNoneHidden: "Показаны все страны",
+    regionsOtherHidden: "Потоки без страны скрыты",
+    regionsCountriesHidden: (n: number) =>
+        plural("ru", n, { one: `Скрыта ${n} страна`, few: `Скрыто ${n} страны`, many: `Скрыто ${n} стран`, other: `Скрыто ${n} страны` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("ru", n, {
+            one: `Скрыты ${n} страна и потоки без страны`,
+            few: `Скрыты ${n} страны и потоки без страны`,
+            many: `Скрыты ${n} стран и потоки без страны`,
+            other: `Скрыты ${n} страны и потоки без страны`,
+        }),
+    regionsHelp:
+        "Отключите язык или страну, чтобы скрыть их каналы, фильмы и сериалы везде, включая поиск. Язык охватывает страны, где на нём говорят: английский охватывает США, Великобританию, Канаду и остальные.",
+    regionsShowAll: "Показать все",
+    regionsHideAll: "Скрыть все",
+    regionsSearch: "Поиск языков и стран",
+    regionsLanguages: "Языки",
+    regionsCountries: "Страны",
+    regionsOther: "Без страны",
+    regionsOtherSummary: (streams: string) => `Потоки, которые Tuned не может отнести к стране или языку · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `Включено только ${tags} · ${streams}`,
+    regionsStreams: (n: number) => plural("ru", n, { one: `${n} поток`, few: `${n} потока`, many: `${n} потоков`, other: `${n} потока` }),
+    regionsNothing: (query: string) => `Ничего не найдено по запросу «${query}»`,
 };

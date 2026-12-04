@@ -17,6 +17,7 @@ import { Button, Screen, Spinner } from "./ui/parts";
 import { t } from "./ui/strings";
 import { AppearanceProvider, colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
+import { RegionsScreen } from "./ui/RegionsScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
 import { HealthScreen } from "./ui/HealthScreen";
@@ -129,10 +130,12 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                 case "log":
                 case "account":
                 case "favourite-order":
+                case "regions":
                 case "calibrate":
                     if (
                         model.state.route === "account" ||
                         model.state.route === "favourite-order" ||
+                        model.state.route === "regions" ||
                         model.state.route === "calibrate" ||
                         model.state.route === "health" ||
                         model.state.route === "log"
@@ -222,6 +225,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <LogScreen model={model} state={state} />;
         case "favourite-order":
             return <FavouriteOrderScreen model={model} state={state} />;
+        case "regions":
+            return <RegionsScreen model={model} state={state} />;
         case "calibrate":
             return <CalibrateScreen model={model} state={state} />;
     }

@@ -19,6 +19,7 @@ export interface SyncSettings {
     tuneWaitS: number;
     pinnedGroups: string;
     hiddenGroups: readonly string[];
+    hiddenRegions: readonly string[];
     startOnLastChannel: boolean;
     autoReconnect: boolean;
     backupCopies: boolean;
@@ -39,6 +40,7 @@ export function settingsToTv(s: SyncSettings): TvSettings {
         tuneWaitS: s.tuneWaitS,
         pinnedGroups: s.pinnedGroups,
         hiddenGroups: s.hiddenGroups,
+        hiddenRegions: s.hiddenRegions,
         startOnLastChannel: s.startOnLastChannel,
         autoReconnect: s.autoReconnect,
         backupCopies: s.backupCopies,
@@ -66,6 +68,7 @@ export function applyTvToSettings<T extends SyncSettings>(
         tuneWaitS: joined.tuneWaitS,
         pinnedGroups: joined.pinnedGroups,
         hiddenGroups: [...joined.hiddenGroups],
+        hiddenRegions: [...joined.hiddenRegions],
         startOnLastChannel: joined.startOnLastChannel,
         autoReconnect: joined.autoReconnect,
         backupCopies: joined.backupCopies,

@@ -33,6 +33,7 @@ import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type 
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
+import { hiddenRegionSet, regionKey, withoutHiddenRegions } from "@tuned/shared/regions";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
 import { applyAppearance, calibrationOf } from "./appearance.ts";
@@ -47,7 +48,6 @@ import {
     type AccountLists,
     type HistoryEntry,
 } from "@tuned/shared/lists";
-import { gunzipSync } from "fflate";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
@@ -172,11 +172,17 @@ async function loadShare() {
 }
 const accountBase = () => (onTv() ? undefined : location.origin);
 
+/** Unzips the account's backups and shared lists; fflate loads on first use, outside the first-paint chunk. */
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+    const { gunzipSync } = await import("fflate");
+    return gunzipSync(bytes);
+}
+
 export const tunedAccount = new TunedAccount({
     fetch: tvFetch,
     store: kv,
     crypto: crypto as never,
-    gunzip: async (bytes) => gunzipSync(bytes),
+    gunzip,
     device: { kind: "tv", build: "tizen", name: deviceName() },
     // A desktop browser (development, the e2e test) can't call the server across origins, so it goes through its own
     // origin, which Vite or the test's server passes on; the TV calls tunedplayer.com itself.
@@ -304,6 +310,7 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
     if ("pinnedGroups" in next) settingsChanged.add("pinned_groups");
     if ("hiddenGroups" in next) settingsChanged.add("hidden_groups");
+    if ("hiddenRegions" in next) settingsChanged.add("hidden_regions");
     if ("startOnLastChannel" in next) settingsChanged.add("start_on_last_channel");
     if ("autoReconnect" in next) settingsChanged.add("auto_reconnect");
     if ("backupCopies" in next) settingsChanged.add("backup_copies");
@@ -504,7 +511,7 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
                 account: tunedAccount,
                 fetch: tvFetch,
                 crypto: crypto as never,
-                gunzip: async (bytes) => gunzipSync(bytes),
+                gunzip,
                 login: p.login,
                 base: onTv() ? undefined : location.origin,
                 log,
@@ -711,6 +718,12 @@ async function refreshGuide(p: SavedPlaylist): Promise<void> {
 
 const cache = new Map<Kind, Promise<Item[]>>();
 
+/**
+ * Every country, language and `none` the playlist's lists have had (Android `seen_regions`, kept on the device), so
+ * EN follows the English-speaking countries the same way on the TV as on the phone.
+ */
+const seenRegions = new Set<string>();
+
 /** Every item of a kind for the playlist in use, in playlist order, read once and kept until it changes. */
 export function kindItems(kind: Kind): Promise<Item[]> {
     const p = current();
@@ -721,6 +734,7 @@ export function kindItems(kind: Kind): Promise<Item[]> {
             "Library",
             async () => {
                 const items = await readKind(p.id, p.gen, kind);
+                for (const i of items) seenRegions.add(regionKey(i.region));
                 // Channels renamed or given a logo on the phone or website show that way here too (lists.md).
                 const { edits } = accountLists.get();
                 if (kind !== "live" || !Object.keys(edits).length) return items;
@@ -801,8 +815,10 @@ export function groupsOf(items: Item[], recentCount = 0): Group[] {
 }
 
 export function visibleItems(items: Item[]): Item[] {
-    const { hideAdult, hide247, hidePlaceholders } = settings.get();
-    const base = applyHiding(items, { hideAdult, hide247 }, !!currentProfile()?.kids);
+    const { hideAdult, hide247, hidePlaceholders, hiddenRegions } = settings.get();
+    // Settings › Countries and languages, with EN following the English-speaking countries (playlist.md › Languages).
+    const regions = withoutHiddenRegions(items, hiddenRegionSet(hiddenRegions, seenRegions), (i) => i.region);
+    const base = applyHiding(regions, { hideAdult, hide247 }, !!currentProfile()?.kids);
     return filterHealth(base, deadIds.get(), hidePlaceholders !== false);
 }
 

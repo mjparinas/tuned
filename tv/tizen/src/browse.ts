@@ -4,6 +4,7 @@ import type { Item } from "@tuned/shared";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "@tuned/shared/intro";
 import { forKids } from "@tuned/shared/profiles";
+import { hiddenRegionsFrom } from "@tuned/shared/regions";
 import type { Watched } from "@tuned/shared/progress";
 import { search as searchItems } from "@tuned/shared/search";
 import { isSortOrder, sortItems, type SortOrder } from "@tuned/shared/sort";
@@ -39,6 +40,8 @@ export interface BrowsePrefs {
     pinnedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
+    /** Settings › Countries and languages: tags turned off (`none` for no country), synced as `hidden_regions`. */
+    hiddenRegions: string[];
     /** Settings › Channel health › Hide channels that keep failing (on by default). */
     hideDeadChannels: boolean;
     /** Settings › Channel health › Hide channels that won't play (on by default). */
@@ -61,6 +64,7 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
+    hiddenRegions: [],
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
@@ -86,6 +90,7 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         autoPlayNext: saved?.autoPlayNext !== false,
         pinnedGroups: typeof saved?.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_BROWSE.pinnedGroups,
         hiddenGroups: hidden,
+        hiddenRegions: hiddenRegionsFrom(saved?.hiddenRegions),
         hideDeadChannels: saved?.hideDeadChannels !== false,
         hideFailedOnPlay: saved?.hideFailedOnPlay !== false,
         hidePlaceholders: saved?.hidePlaceholders !== false,

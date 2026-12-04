@@ -21,6 +21,11 @@ export interface TvSettings {
     readonly pinnedGroups: string;
     /** Hidden category chips, Android `hidden_groups` (`g:<kind>:<group>` keys). */
     readonly hiddenGroups: readonly string[];
+    /**
+     * Settings › Countries and languages, Android `hidden_regions`: country, language and area tags turned off, and
+     * `none` for streams with no country (`@tuned/shared/regions`).
+     */
+    readonly hiddenRegions: readonly string[];
     readonly startOnLastChannel: boolean;
     readonly autoReconnect: boolean;
     readonly backupCopies: boolean;
@@ -42,6 +47,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     tuneWaitS: 8,
     pinnedGroups: "",
     hiddenGroups: [],
+    hiddenRegions: [],
     startOnLastChannel: false,
     autoReconnect: true,
     backupCopies: true,
@@ -84,6 +90,7 @@ export const TV_SETTING_KEYS = [
     "tune_timeout_ms",
     "pinned_groups",
     "hidden_groups",
+    "hidden_regions",
     "start_on_last_channel",
     "auto_reconnect",
     "backup_copies",
@@ -196,6 +203,8 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (typeof pinned === "string") out.pinnedGroups = pinned;
     const hidden = decode(map.hidden_groups);
     if (Array.isArray(hidden)) out.hiddenGroups = hidden.map(String).filter((k) => k.startsWith("g:"));
+    const regions = decode(map.hidden_regions);
+    if (Array.isArray(regions)) out.hiddenRegions = regions.map(String).filter(Boolean);
     const startOnLast = decode(map.start_on_last_channel);
     if (typeof startOnLast === "boolean") out.startOnLastChannel = startOnLast;
     const autoReconnect = decode(map.auto_reconnect);
@@ -226,6 +235,7 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         tune_timeout_ms: { i: prefs.tuneWaitS * 1000 },
         pinned_groups: { s: prefs.pinnedGroups },
         hidden_groups: { set: [...prefs.hiddenGroups] },
+        hidden_regions: { set: [...prefs.hiddenRegions] },
         start_on_last_channel: { b: prefs.startOnLastChannel },
         auto_reconnect: { b: prefs.autoReconnect },
         backup_copies: { b: prefs.backupCopies },
@@ -260,6 +270,7 @@ export function joinTvSettings(
         tuneWaitS: pick("tuneWaitS", "tune_timeout_ms"),
         pinnedGroups: pick("pinnedGroups", "pinned_groups"),
         hiddenGroups: pick("hiddenGroups", "hidden_groups"),
+        hiddenRegions: pick("hiddenRegions", "hidden_regions"),
         startOnLastChannel: pick("startOnLastChannel", "start_on_last_channel"),
         autoReconnect: pick("autoReconnect", "auto_reconnect"),
         backupCopies: pick("backupCopies", "backup_copies"),

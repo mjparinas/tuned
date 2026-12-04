@@ -17,6 +17,7 @@ import { LazyFavouriteOrder } from "./lazy-favourite-order.tsx";
 import { LazyHealth } from "./lazy-health.tsx";
 import { LazyLog } from "./lazy-log.tsx";
 import { LazyPerson } from "./lazy-person.tsx";
+import { LazyRegions } from "./lazy-regions.tsx";
 import { routes, type Route } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
@@ -43,6 +44,8 @@ function screenFor(route: Route) {
             return <LazyHealth />;
         case "favourite-order":
             return <LazyFavouriteOrder />;
+        case "regions":
+            return <LazyRegions />;
         case "calibrate":
             return <LazyCalibrateScreen />;
         case "profiles":

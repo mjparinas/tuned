@@ -1,5 +1,6 @@
 // Arabic, following en.ts line for line and the Android app's values-ar wording (docs/decisions/languages.md). Counts
 // come before a word that stays as Android's other form, since Arabic's six plural forms change the word around them.
+import { plural } from "@tuned/shared/i18n";
 import type { Strings } from "./en";
 
 const num = (n: number) => String(n);
@@ -568,4 +569,38 @@ export const ar: Strings = {
     importFailed: (n) => `تعذّر الاستيراد من ${n}. اضغط للمحاولة مجددًا.`,
     importFilmsCount: (n) => (n === 1 ? "فيلم واحد" : `${n} أفلام`),
     importEpisodesCount: (n) => (n === 1 ? "حلقة واحدة" : `${n} حلقات`),
+    regionsTitle: "البلدان واللغات",
+    regionsNoneHidden: "عرض كل البلدان",
+    regionsOtherHidden: "البثوث التي بلا بلد مخفية",
+    regionsCountriesHidden: (n: number) =>
+        plural("ar", n, {
+            zero: `${n} بلد مخفي`,
+            one: `${n} بلد مخفي`,
+            two: `${n} بلد مخفي`,
+            few: `${n} بلدان مخفية`,
+            many: `${n} بلد مخفي`,
+            other: `${n} بلد مخفي`,
+        }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("ar", n, {
+            zero: `${n} بلد والبثوث التي بلا بلد مخفية`,
+            one: `${n} بلد والبثوث التي بلا بلد مخفية`,
+            two: `${n} بلد والبثوث التي بلا بلد مخفية`,
+            few: `${n} بلدان والبثوث التي بلا بلد مخفية`,
+            many: `${n} بلد والبثوث التي بلا بلد مخفية`,
+            other: `${n} بلد والبثوث التي بلا بلد مخفية`,
+        }),
+    regionsHelp:
+        "أوقف لغة أو بلدًا لإخفاء قنواته وأفلامه ومسلسلاته في كل مكان، بما في ذلك البحث. تشمل اللغة البلدان التي تتحدثها، فالإنجليزية تشمل الولايات المتحدة والمملكة المتحدة وكندا وغيرها.",
+    regionsShowAll: "إظهار الكل",
+    regionsHideAll: "إخفاء الكل",
+    regionsSearch: "البحث في اللغات والبلدان",
+    regionsLanguages: "اللغات",
+    regionsCountries: "البلدان",
+    regionsOther: "بلا بلد",
+    regionsOtherSummary: (streams: string) => `بثوث لا يستطيع Tuned نسبتها إلى بلد أو لغة · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `${tags} فقط مفعّلة · ${streams}`,
+    regionsStreams: (n: number) =>
+        plural("ar", n, { zero: `${n} بث`, one: `${n} بث`, two: `${n} بث`, few: `${n} بثوث`, many: `${n} بث`, other: `${n} بث` }),
+    regionsNothing: (query: string) => `لم يُعثر على شيء لـ "${query}"`,
 };

@@ -29,6 +29,8 @@
     "./filters": "./src/filters.ts",
     "./live-filters": "./src/live-filters.ts",
     "./pinned-groups": "./src/pinned-groups.ts",
+    "./regions": "./src/regions.ts",
+    "./region-names": "./src/region-names.ts",
     "./lazy": "./src/lazy.ts",
     "./playlist-switch": "./src/playlist-switch.ts",
     "./settings-sync": "./src/settings-sync.ts",

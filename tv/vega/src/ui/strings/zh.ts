@@ -1,5 +1,6 @@
 // Simplified Chinese, following en.ts line for line and the Android app's values-zh-rCN wording
 // (docs/decisions/languages.md).
+import { plural } from "@tuned/shared/i18n";
 import type { Strings } from "./en";
 
 const num = (n: number) => n.toLocaleString("zh-CN");
@@ -565,4 +566,21 @@ export const zh: Strings = {
     importFailed: (n) => `无法从 ${n} 导入。请按一下重试。`,
     importFilmsCount: (n) => (n === 1 ? "1 部电影" : `${n} 部电影`),
     importEpisodesCount: (n) => (n === 1 ? "1 集" : `${n} 集`),
+    regionsTitle: "国家和语言",
+    regionsNoneHidden: "显示所有国家",
+    regionsOtherHidden: "已隐藏无国家的直播流",
+    regionsCountriesHidden: (n: number) => plural("zh", n, { other: `已隐藏 ${n} 个国家` }),
+    regionsCountriesAndOtherHidden: (n: number) => plural("zh", n, { other: `已隐藏 ${n} 个国家和无国家的直播流` }),
+    regionsHelp:
+        "关闭某种语言或国家，即可在所有地方（包括搜索）隐藏其频道、电影和剧集。语言涵盖使用该语言的国家，因此英语涵盖美国、英国、加拿大等。",
+    regionsShowAll: "全部显示",
+    regionsHideAll: "全部隐藏",
+    regionsSearch: "搜索语言和国家",
+    regionsLanguages: "语言",
+    regionsCountries: "国家",
+    regionsOther: "无国家",
+    regionsOtherSummary: (streams: string) => `Tuned 无法归入任何国家或语言的直播流 · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `仅开启 ${tags} · ${streams}`,
+    regionsStreams: (n: number) => plural("zh", n, { other: `${n} 个直播流` }),
+    regionsNothing: (query: string) => `未找到“${query}”`,
 };

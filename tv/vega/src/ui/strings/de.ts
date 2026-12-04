@@ -578,4 +578,22 @@ export const de: Strings = {
     importFailed: (n) => `Import von ${n} fehlgeschlagen. Erneut versuchen.`,
     importFilmsCount: (n) => (n === 1 ? "1 Film" : `${n} Filme`),
     importEpisodesCount: (n) => (n === 1 ? "1 Folge" : `${n} Folgen`),
+    regionsTitle: "Länder und Sprachen",
+    regionsNoneHidden: "Alle Länder werden angezeigt",
+    regionsOtherHidden: "Streams ohne Land ausgeblendet",
+    regionsCountriesHidden: (n: number) => plural("de", n, { one: `${n} Land ausgeblendet`, other: `${n} Länder ausgeblendet` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("de", n, { one: `${n} Land und Streams ohne Land ausgeblendet`, other: `${n} Länder und Streams ohne Land ausgeblendet` }),
+    regionsHelp:
+        "Schalte eine Sprache oder ein Land aus, um seine Sender, Filme und Serien überall auszublenden, auch in der Suche. Eine Sprache umfasst die Länder, in denen sie gesprochen wird; Englisch umfasst die USA, Großbritannien, Kanada und die übrigen.",
+    regionsShowAll: "Alle anzeigen",
+    regionsHideAll: "Alle ausblenden",
+    regionsSearch: "Sprachen und Länder suchen",
+    regionsLanguages: "Sprachen",
+    regionsCountries: "Länder",
+    regionsOther: "Kein Land",
+    regionsOtherSummary: (streams: string) => `Streams, die Tuned keinem Land und keiner Sprache zuordnen kann · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `Nur ${tags} an · ${streams}`,
+    regionsStreams: (n: number) => plural("de", n, { one: `${n} Stream`, other: `${n} Streams` }),
+    regionsNothing: (query: string) => `Nichts gefunden für "${query}"`,
 };

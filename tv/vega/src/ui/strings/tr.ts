@@ -1,4 +1,5 @@
 // Turkish, following en.ts line for line and the Android app's values-tr wording (docs/decisions/languages.md).
+import { plural } from "@tuned/shared/i18n";
 import type { Strings } from "./en";
 
 const num = (n: number) => n.toLocaleString("tr-TR");
@@ -572,4 +573,22 @@ export const tr: Strings = {
     importFailed: (n) => `${n}'tan içe aktarılamadı. Yeniden denemek için basın.`,
     importFilmsCount: (n) => (n === 1 ? "1 film" : `${n} film`),
     importEpisodesCount: (n) => (n === 1 ? "1 bölüm" : `${n} bölüm`),
+    regionsTitle: "Ülkeler ve diller",
+    regionsNoneHidden: "Tüm ülkeler gösteriliyor",
+    regionsOtherHidden: "Ülkesi olmayan yayınlar gizlendi",
+    regionsCountriesHidden: (n: number) => plural("tr", n, { one: `${n} ülke gizlendi`, other: `${n} ülke gizlendi` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("tr", n, { one: `${n} ülke ve ülkesi olmayan yayınlar gizlendi`, other: `${n} ülke ve ülkesi olmayan yayınlar gizlendi` }),
+    regionsHelp:
+        "Bir dili veya ülkeyi kapatarak o dilin ya da ülkenin kanallarını, filmlerini ve dizilerini arama dâhil her yerde gizle. Bir dil, onu konuşan ülkeleri kapsar; İngilizce ABD, Birleşik Krallık, Kanada ve diğerlerini kapsar.",
+    regionsShowAll: "Tümünü göster",
+    regionsHideAll: "Tümünü gizle",
+    regionsSearch: "Dil ve ülke ara",
+    regionsLanguages: "Diller",
+    regionsCountries: "Ülkeler",
+    regionsOther: "Ülke yok",
+    regionsOtherSummary: (streams: string) => `Tuned'ın bir ülke veya dille eşleştiremediği yayınlar · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `Yalnızca ${tags} açık · ${streams}`,
+    regionsStreams: (n: number) => plural("tr", n, { one: `${n} yayın`, other: `${n} yayın` }),
+    regionsNothing: (query: string) => `"${query}" için bir şey bulunamadı`,
 };

@@ -1,6 +1,7 @@
 // The stick's words in English, the language every translation beside this file follows (docs/decisions/languages.md).
 // A new or changed line here gets its translation in every other file in this folder in the same pull request;
 // test/strings.test.ts fails otherwise. "Tuned" and Premium are never translated, and it's "Movies", never "Films".
+import { plural } from "@tuned/shared/i18n";
 import type { ListProblem } from "@tuned/shared/lists";
 
 export const en = {
@@ -572,6 +573,27 @@ export const en = {
     importFailed: (n: string) => `Couldn't import from ${n}. Press to try again.`,
     importFilmsCount: (n: number) => (n === 1 ? "1 movie" : `${n} movies`),
     importEpisodesCount: (n: number) => (n === 1 ? "1 episode" : `${n} episodes`),
+    regionsTitle: "Countries and languages",
+    regionsNoneHidden: "Showing every country",
+    regionsOtherHidden: "Streams with no country hidden",
+    regionsCountriesHidden: (n: number) => plural("en", n, { one: `${n} country hidden`, other: `${n} countries hidden` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("en", n, {
+            one: `${n} country and streams with no country hidden`,
+            other: `${n} countries and streams with no country hidden`,
+        }),
+    regionsHelp:
+        "Turn a language or country off to hide its channels, movies and shows everywhere, search included. A language covers the countries that speak it, so English covers US, UK, Canada and the rest.",
+    regionsShowAll: "Show all",
+    regionsHideAll: "Hide all",
+    regionsSearch: "Search languages and countries",
+    regionsLanguages: "Languages",
+    regionsCountries: "Countries",
+    regionsOther: "No country",
+    regionsOtherSummary: (streams: string) => `Streams Tuned can't place in a country or language · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `Only ${tags} on · ${streams}`,
+    regionsStreams: (n: number) => plural("en", n, { one: `${n} stream`, other: `${n} streams` }),
+    regionsNothing: (query: string) => `Nothing found for "${query}"`,
 };
 
 export type Strings = typeof en;
