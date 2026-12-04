@@ -5,6 +5,7 @@
 // episode of the first season.
 import { episodeArt, type Details, type Person } from "@tuned/shared/tmdb";
 import * as React from "react";
+import { resumeFrom } from "@tuned/shared/player-prefs";
 import { FlatList, Image, ScrollView, Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
 import type { Episode, Playable, Title } from "../core/models";
@@ -107,7 +108,7 @@ function FavouriteButton({ model, state, title }: { model: AppModel; state: Stat
 
 function MoviePage({ model, state, title, category }: { model: AppModel; state: State; title: Title; category?: string }) {
     const dp = useDp();
-    const at = state.positions[title.id] ?? 0;
+    const at = resumeFrom(state.prefs, state.positions[title.id]);
     const watched = state.watchedIds.has(title.id);
     const details = state.details[title.id];
     const item = {
@@ -307,7 +308,7 @@ function ShowPage({
         const all = (episodes ?? []).map(playable);
         const at = all.findIndex((item) => item.id === e.id);
         const item = { ...playable(e), queue: at >= 0 ? all.slice(at) : all };
-        void model.playVod(item, state.positions[e.id] ?? 0);
+        void model.playVod(item, resumeFrom(state.prefs, state.positions[e.id]));
     };
 
     let list: React.ReactNode;

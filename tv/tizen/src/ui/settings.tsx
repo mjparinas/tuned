@@ -49,6 +49,7 @@ import { Avatar, PinPad } from "./profiles.tsx";
 import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
+import { PlayerSettings } from "./player-settings.tsx";
 import { rc } from "./regions-copy.ts";
 import { sc } from "./small-settings-copy.ts";
 
@@ -336,6 +337,7 @@ export function Settings(props: { height: number }) {
                 )}
             </section>
             <Captions />
+            <PlayerSettings />
             <section>
                 <h2>{t.appearance}</h2>
                 <button

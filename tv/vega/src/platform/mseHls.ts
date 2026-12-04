@@ -1,6 +1,8 @@
 // Adaptive `.m3u8` through Amazon's MSE path + hls.js (docs/decisions/vega.md). One session at a time:
 // destroy before the next open, and before VideoPlayer.deinitialize, so OneStream never sees two connections.
 import type { VideoPlayer } from "@amazon-devices/react-native-w3cmedia";
+import { audioCodecMime, type AudioTrackSupport } from "@tuned/shared/audio-check";
+import { EMPTY_STREAM_PILLS, streamPills, type StreamPills } from "@tuned/shared/stream-info";
 import Hls from "hls.js";
 import { log } from "../core/log";
 import { installMsePolyfills, msePlaybackAvailable, setMseMediaElement } from "./msePolyfills";
@@ -188,6 +190,71 @@ export class AdaptiveHls {
             void video.play();
         } catch (error) {
             log.warn("AdaptiveHls", "play", error);
+        }
+    }
+
+    /** Stream info from the active hls.js level and audio track, leaving unknown fields null. */
+    streamInfo(): StreamPills {
+        const hls = this.hls;
+        if (!hls) return EMPTY_STREAM_PILLS;
+        try {
+            const levelIndex = hls.currentLevel >= 0 ? hls.currentLevel : hls.nextLevel;
+            const level = levelIndex >= 0 ? hls.levels[levelIndex] : hls.levels[0];
+            const audio = hls.audioTrack >= 0 ? hls.audioTracks[hls.audioTrack] : undefined;
+            const channels = audio?.channels ? Number.parseInt(String(audio.channels), 10) : 0;
+            return streamPills({
+                width: level?.width ?? 0,
+                height: level?.height ?? 0,
+                frameRate: level?.frameRate ?? null,
+                audioCodec: audio?.audioCodec ?? level?.audioCodec ?? null,
+                channels: Number.isFinite(channels) ? channels : 0,
+            });
+        } catch {
+            return EMPTY_STREAM_PILLS;
+        }
+    }
+
+    /** Audio track support probed through MediaSource.isTypeSupported for silent-channel fallback. */
+    audioSupport(): AudioTrackSupport[] {
+        const hls = this.hls;
+        if (!hls) return [];
+        const ms = (globalThis as { MediaSource?: { isTypeSupported?(mime: string): boolean } }).MediaSource;
+        const canDecode = (codec: string | null): boolean | null => {
+            if (!ms?.isTypeSupported) return null;
+            const mime = audioCodecMime(codec);
+            if (!mime) return null;
+            try {
+                return ms.isTypeSupported(mime);
+            } catch {
+                return null;
+            }
+        };
+        try {
+            if (hls.audioTracks.length > 0) {
+                const active = hls.audioTrack >= 0 ? hls.audioTrack : 0;
+                return hls.audioTracks.map((track, index) => {
+                    const codec = track.audioCodec ?? null;
+                    return { index, codec, supported: canDecode(codec), selected: index === active };
+                });
+            }
+            const level = hls.currentLevel >= 0 ? hls.levels[hls.currentLevel] : hls.levels[0];
+            const codec = level?.audioCodec ?? null;
+            if (!codec) return [];
+            return [{ index: 0, codec, supported: canDecode(codec), selected: true }];
+        } catch {
+            return [];
+        }
+    }
+
+    /** Switches hls.js audio track on the same connection. */
+    selectAudioTrack(index: number): boolean {
+        const hls = this.hls;
+        if (!hls || index < 0 || index >= hls.audioTracks.length) return false;
+        try {
+            hls.audioTrack = index;
+            return true;
+        } catch {
+            return false;
         }
     }
 
