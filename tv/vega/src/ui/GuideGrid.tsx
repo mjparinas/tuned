@@ -7,7 +7,7 @@
 import { clampStart, earliest, HOUR, latest, overlapping, replayable, reveal, slotStart, ticks } from "@tuned/shared/guide";
 import * as React from "react";
 import { FlatList, Image, Text, View, type ViewToken } from "react-native";
-import { GUIDE_DAYS, type AppModel, type State } from "../app/model";
+import type { AppModel, State } from "../app/model";
 import type { Channel, GuideProgramme } from "../core/models";
 import { detailLine } from "../core/progress";
 import { Focusable, Spinner } from "./parts";
@@ -74,7 +74,7 @@ export function GuideGrid({
 
     const longest = React.useMemo(() => channels.reduce((m, c) => Math.max(m, c.catchUp?.days ?? 0), 0), [channels]);
     const first = earliest(now, longest);
-    const last = latest(now, GUIDE_DAYS);
+    const last = latest(now, state.prefs.guideDays);
     const timeline = Math.max(1, width - dp(CHANNEL_W));
     const perMs = timeline / VISIBLE;
     const viewEnd = viewStart + VISIBLE;

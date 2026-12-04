@@ -34,6 +34,8 @@
     "./lazy": "./src/lazy.ts",
     "./playlist-switch": "./src/playlist-switch.ts",
     "./settings-sync": "./src/settings-sync.ts",
+    "./settings-search": "./src/settings-search.ts",
+    "./small-settings": "./src/small-settings.ts",
     "./tv-calibrate": "./src/tv-calibrate.ts",
     "./sort": "./src/sort.ts",
     "./progress": "./src/progress.ts",
