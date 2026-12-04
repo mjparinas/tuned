@@ -118,6 +118,10 @@ function guide() {
         xml += `<programme channel="${id}" start="${xmltvTime(now - 1800_000)}" stop="${xmltvTime(now + 1800_000)}"><title>${a}</title><desc>Tonight's top stories from across the country.</desc></programme>`;
         xml += `<programme channel="${id}" start="${xmltvTime(now + 1800_000)}" stop="${xmltvTime(now + 5400_000)}"><title>${b}</title></programme>`;
     }
+    // A documentary starting in two minutes, so a reminder set on it in the grid comes at once (five minutes' lead).
+    xml += `<channel id="docs.ca"><display-name>docs.ca</display-name></channel>`;
+    xml += `<programme channel="docs.ca" start="${xmltvTime(now - 3600_000)}" stop="${xmltvTime(now + 120_000)}"><title>Nature Hour</title></programme>`;
+    xml += `<programme channel="docs.ca" start="${xmltvTime(now + 120_000)}" stop="${xmltvTime(now + 3720_000)}"><title>Arctic Wild</title></programme>`;
     return xml + "</tv>";
 }
 
@@ -322,6 +326,27 @@ try {
         await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
         const start = Math.floor((now - 9000_000) / 1000);
         if (replays[replays.length - 1] !== `${start}-7200.webm`) throw new Error(`Asked for the recording ${replays.join(", ")}`);
+        await page.waitForTimeout(5500);
+        await key("Escape");
+        await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
+    });
+    await step("OK on a later programme in the grid sets a reminder, which comes due with Watch", async () => {
+        await page.locator(".grid").waitFor();
+        await key("ArrowRight");
+        await page.locator(".prog.on").getByText("The National").waitFor({ timeout: 5000 });
+        for (let i = 0; i < 4 && !(await page.locator(".prog.on").innerText()).includes("Nature Hour"); i++) await key("ArrowDown");
+        await key("ArrowRight");
+        await page.locator(".prog.on").getByText("Arctic Wild").waitFor({ timeout: 5000 });
+        await page.getByText("OK reminds you when it starts · Red records it").waitFor();
+        await key("Enter");
+        await page.locator(".prog").filter({ hasText: "Arctic Wild" }).getByText("⏰").waitFor({ timeout: 5000 });
+        // It starts within the five minutes' lead, so it comes due at once, over the grid.
+        await page.getByText("Arctic Wild is starting on Documentary Channel.").waitFor({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        await shot("9b-guide-reminder");
+        await key("Enter");
+        await page.locator(".player").waitFor({ timeout: 5000 });
+        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
         await page.waitForTimeout(5500);
         await key("Escape");
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });

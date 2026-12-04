@@ -3,6 +3,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { focusStart } from "../focus.ts";
+import { log } from "../log.ts";
 import { t } from "../strings.ts";
 
 export function Button(props: {
@@ -50,19 +51,21 @@ export function Bar(props: { done: number; total: number }) {
 }
 
 /**
- * The QR code for the sign-in page. Its drawing code loads with it, outside the first-paint bundle (a signed-in TV
- * never needs it; scripts/check-build.mjs), and the code in words shows meanwhile.
+ * A QR code for the phone. The library is its own chunk, loaded only on the screens that show one, so a TV that's
+ * already signed in never parses it at start; the box keeps its size while it loads.
  */
 export function Qr(props: { text: string; size: number }) {
     const [svg, setSvg] = useState("");
     useEffect(() => {
         let live = true;
-        void import("qrcode-generator").then(({ default: qrcode }) => {
-            const qr = qrcode(0, "M");
-            qr.addData(props.text);
-            qr.make();
-            if (live) setSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
-        });
+        void import("qrcode-generator")
+            .then(({ default: qrcode }) => {
+                const qr = qrcode(0, "M");
+                qr.addData(props.text);
+                qr.make();
+                if (live) setSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
+            })
+            .catch((error: unknown) => log("Qr", String(error)));
         return () => {
             live = false;
         };
