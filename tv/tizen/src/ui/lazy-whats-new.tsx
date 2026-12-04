@@ -1,11 +1,11 @@
+// What's new loads only when Settings › Version opens it, so the 12-language copy and release cards stay out of the
+// first-paint chunk (scripts/check-build.mjs; Chromium 69 budget).
 import type { ComponentType } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { WHATS_NEW } from "@tuned/shared/whats-new-copy";
-import { language } from "../strings.ts";
+import { t } from "../strings.ts";
 import { back } from "./nav.ts";
 import { Brand, Button, Screen, Spinner } from "./parts.tsx";
 
-// Keep the release cards out of the first-paint chunk.
 export function LazyWhatsNew() {
     const [result, setResult] = useState<ComponentType | "failed" | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -28,16 +28,15 @@ export function LazyWhatsNew() {
         const Notes = result;
         return <Notes />;
     }
-    const copy = WHATS_NEW[language];
     return (
         <Screen class="whats-new" aria-busy={result === null}>
             <Brand />
             {result === "failed" ? (
                 <>
-                    <p role="alert">{copy.failed}</p>
+                    <p role="alert">{t.personUnavailable}</p>
                     <Button
                         start
-                        label={copy.retry}
+                        label={t.tryAgain}
                         onClick={() => {
                             setResult(null);
                             setAttempt(attempt + 1);
@@ -45,11 +44,9 @@ export function LazyWhatsNew() {
                     />
                 </>
             ) : (
-                <p role="status">
-                    <Spinner small /> {copy.loading}
-                </p>
+                <Spinner />
             )}
-            <Button label={copy.done} onClick={() => back()} />
+            <Button label={t.back} onClick={() => back()} />
         </Screen>
     );
 }
