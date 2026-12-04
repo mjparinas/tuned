@@ -258,6 +258,12 @@ export type ListChange =
           readonly durationMs: number;
           readonly watchedAt: number;
       }
+    /**
+     * Continue watching › Edit or Clear all: takes these movies' and episodes' rows out of the history, as Android's
+     * ContinueEdits deletes them, so every device drops them. A row that is finished (95%) by now stays, so a watched
+     * check made elsewhere isn't lost.
+     */
+    | { readonly op: "continue_remove"; readonly profileId: string; readonly itemIds: readonly string[] }
     /** Episodes seen on a show's page (new-episode badges); adds without removing older ones. */
     | { readonly op: "seen"; readonly profileId: string; readonly showKey: string; readonly itemIds: readonly string[] };
 
@@ -342,6 +348,12 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
                     watchedAt: Math.round(change.watchedAt),
                 },
             ];
+            return null;
+        }
+        case "continue_remove": {
+            const gone = new Set(change.itemIds);
+            const finished = (h: Row) => num(h.durationMs) > 0 && num(h.positionMs) >= num(h.durationMs) * 0.95;
+            profile.history = keyed(profile, "history").filter((h) => finished(h) || !gone.has(idText(h.itemId) ?? ""));
             return null;
         }
         case "seen": {

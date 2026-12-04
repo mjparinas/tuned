@@ -10,6 +10,7 @@ import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { tmdbRatings } from "../tmdb-client.ts";
 import { seenList, watchedIds, watchingList } from "../watching.ts";
+import type { ContinueEdit } from "./continue-edit.tsx";
 import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
 import { VirtualGrid } from "./lists.tsx";
@@ -57,6 +58,8 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     const ratings = useStore(tmdbRatings);
     const all = useMemo(() => (props.kind === "series" ? shows(items) : items), [items, props.kind]);
     const [picked, pick] = usePickedGroup(props.kind, listId);
+    // Continue watching › Edit, loaded when opened so it stays out of the first-paint bundle (scripts/check-build.mjs).
+    const [Edit, setEdit] = useState<typeof ContinueEdit | null>(null);
     const watching = useMemo(() => continueItems(all, watched), [all, watched]);
     const episodeIdsByShow = useMemo(() => {
         if (props.kind !== "series") return new Map<string, string[]>();
@@ -84,6 +87,18 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     }, [all, groupId, watching, order, ratings]);
     if (loading) return <Spinner />;
     if (!all.length) return <p class="empty">{t.nothingHere}</p>;
+    // Continue watching has Edit beside it, as on Android TV (ContinueHeader); the other groups have Sort.
+    const edit =
+        groupId === CONTINUE ? (
+            <button
+                type="button"
+                class="chip"
+                data-focus
+                onClick={() => void import("./continue-edit.tsx").then((m) => setEdit(() => m.ContinueEdit))}
+            >
+                {t.continueEdit}
+            </button>
+        ) : null;
     const sort =
         groupId === CONTINUE ? null : (
             <button
@@ -100,7 +115,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
         );
     return (
         <div class="posters">
-            <Groups groups={groups} picked={groupId} onPick={pick} trailing={sort} />
+            <Groups groups={groups} picked={groupId} onPick={pick} besidePicked={edit} trailing={sort} />
             <VirtualGrid
                 items={shown}
                 columns={6}
@@ -129,6 +144,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
                 }}
                 onPick={(item) => open(props.kind === "movie" ? { name: "movie", item } : { name: "show", item })}
             />
+            {Edit ? <Edit kind={props.kind} items={watching} onClose={() => setEdit(null)} /> : null}
         </div>
     );
 }

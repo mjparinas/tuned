@@ -2,8 +2,8 @@
 // running the remote along the row doesn't redraw the list at every step. The pick stays until changed, per section and
 // profile, even after the app closes (playlist.md › filters stay chosen). Pinned groups wear a pin; the chosen group's
 // Pin and Hide chips sit beside it for the remote.
+import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ComponentChildren } from "preact";
 import { isPinned, KIND, type KindCode } from "@tuned/shared/pinned-groups";
 import { kv } from "../db.ts";
 import type { Group } from "../app.ts";
@@ -33,6 +33,8 @@ export function Groups(props: {
     onPin?: (groupName: string) => void;
     onHide?: (groupName: string) => void;
     leading?: ComponentChildren;
+    /** Right after the picked group's chip, one press away without crossing other groups (Continue watching's Edit). */
+    besidePicked?: ComponentChildren;
     trailing?: ComponentChildren;
 }) {
     const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -47,22 +49,24 @@ export function Groups(props: {
             {props.groups.map((g) => {
                 const pinned = !SPECIAL.has(g.id) && !g.id.startsWith("__list:") && isPinned(pins, kind, g.name);
                 return (
-                    <button
-                        key={g.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={g.id === props.picked}
-                        class={g.id === props.picked ? "chip picked" : "chip"}
-                        data-focus
-                        onFocus={() => {
-                            clearTimeout(timer.current);
-                            timer.current = setTimeout(() => props.onPick(g.id), 300);
-                        }}
-                        onClick={() => props.onPick(g.id)}
-                    >
-                        {pinned && g.id !== props.picked ? <span aria-label={t.groupPinned}>📌 </span> : null}
-                        {nameOf(g)} <span class="count">{g.count}</span>
-                    </button>
+                    <Fragment key={g.id}>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={g.id === props.picked}
+                            class={g.id === props.picked ? "chip picked" : "chip"}
+                            data-focus
+                            onFocus={() => {
+                                clearTimeout(timer.current);
+                                timer.current = setTimeout(() => props.onPick(g.id), 300);
+                            }}
+                            onClick={() => props.onPick(g.id)}
+                        >
+                            {pinned && g.id !== props.picked ? <span aria-label={t.groupPinned}>📌 </span> : null}
+                            {nameOf(g)} <span class="count">{g.count}</span>
+                        </button>
+                        {g.id === props.picked ? props.besidePicked : null}
+                    </Fragment>
                 );
             })}
             {canManage && props.onPin ? (

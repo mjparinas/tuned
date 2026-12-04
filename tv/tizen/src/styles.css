@@ -1323,6 +1323,37 @@ button.row:focus {
     margin: 16px 0;
 }
 
+/* Continue watching › Edit (tv-parity.md): each title with its progress; OK removes it. */
+.dialog.continue-edit .continue-edit-top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.dialog.continue-edit .list-choices {
+    max-height: 520px;
+    overflow-y: auto;
+}
+
+.dialog.continue-edit .row {
+    background: var(--card-high);
+}
+
+.dialog.continue-edit button.row:focus {
+    background: #fff;
+    color: var(--ink);
+}
+
+.dialog.continue-edit .continue-edit-name {
+    display: block;
+}
+
+.dialog.continue-edit .bar {
+    width: 240px;
+    height: 6px;
+    margin: 8px 0 0;
+}
+
 /* Title pages: TMDB backdrop, plot and cast. The backdrop sits behind the text. */
 .detail-art,
 .detail-text {

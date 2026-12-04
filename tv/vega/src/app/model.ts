@@ -103,6 +103,7 @@ import {
     type Intro,
 } from "@tuned/shared/intro";
 import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
+import { accountSnapshotKey, dropRemovedElsewhere } from "@tuned/shared/continue-edit";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
 import { search as searchItems, searchText } from "@tuned/shared/search";
@@ -494,6 +495,8 @@ export interface State {
     listFor: { id: string; name: string } | null;
     /** A change to the account saving (what for: a list's id, "new", "favourite"), and why the last one didn't stick. */
     listSave: { busy: string | null; problem: ListProblem | null };
+    /** Continue watching › Edit or Clear all saving to the account, and why the last one didn't stick. */
+    continueSave: { busy: boolean; problem: ListProblem | null };
     /** Trakt and Simkl in Settings: signed in or not, the code being shown, and how the last step ended. */
     trackers: Record<Tracker, TrackerView>;
     /** OpenSubtitles SRT drawn over the picture for the film or episode playing. */
@@ -618,6 +621,7 @@ export class AppModel {
         lists: NO_LISTS,
         listFor: null,
         listSave: { busy: null, problem: null },
+        continueSave: { busy: false, problem: null },
         trackers: NO_TRACKERS,
         externalSubs: null,
         opensubtitlesUser: null,
@@ -760,7 +764,8 @@ export class AppModel {
         this.favourites.onChange(() => this.showFavourites());
         this.recent = new RecentChannels(this.shared, this.profileKey(recentKey(id)));
         this.recent.onChange((recent) => this.set({ recent }));
-        this.progress = new WatchProgress(this.shared, this.profileKey(progressKey(id)));
+        this.progressStoreKey = this.profileKey(progressKey(id));
+        this.progress = new WatchProgress(this.shared, this.progressStoreKey);
         this.progress.onChange((list) =>
             this.set({
                 // Resume spots only; finished watched marks stay in progress but leave positions (Play from the start).
@@ -1113,6 +1118,7 @@ export class AppModel {
         await Promise.all([
             this.shared.remove(favouritesKey(id)),
             this.shared.remove(progressKey(id)),
+            this.shared.remove(accountSnapshotKey(progressKey(id))),
             this.saved.forgetCatalogue(id),
         ]).catch((e) => log.warn("AppModel", "remove playlist", e));
         this.showPlaylists(this.state.playlistId);
@@ -1598,6 +1604,54 @@ export class AppModel {
         const out = this.shown(items, categories, key === "live");
         this.memo.set(key, { items, prefs: this.state.prefs, kids: this.kids(), edits: this.state.lists.edits, out });
         return out;
+    }
+
+    /**
+     * Continue watching › Edit: takes a movie or show out of the row (its unfinished entries; finished ones keep their
+     * check) and out of the account's history, so the phone drops it too, as Android's ContinueEdits.remove does.
+     */
+    async removeFromContinue(titleId: string): Promise<void> {
+        await this.dropFromContinue((progress) => progress.clearContinue((id) => id === titleId));
+    }
+
+    /** Continue watching › Clear all for the Movies or Shows tab, as Android's Clear all does for its tab. */
+    async clearContinue(kind: "movies" | "shows"): Promise<void> {
+        // Only movies and episodes keep progress, so whatever isn't a film is a show's.
+        const movies = new Set((this.state.library?.movies ?? []).map((m) => m.id));
+        const movie = kind === "movies";
+        await this.dropFromContinue((progress) => progress.clearContinue((titleId) => movies.has(titleId) === movie));
+    }
+
+    private async dropFromContinue(drop: (progress: WatchProgress) => Promise<Watched[]>): Promise<void> {
+        const gone = await drop(this.progress).catch((e) => {
+            log.warn("AppModel", "continue edit", e);
+            return [] as Watched[];
+        });
+        const profile = this.state.account ? this.currentProfile() : null;
+        if (!gone.length || !profile) return;
+        const itemIds = gone.flatMap((w) => {
+            const id = this.vodAndroidId({ id: w.id, titleId: w.titleId, title: "", url: "" });
+            return id ? [id] : [];
+        });
+        if (!itemIds.length) return;
+        const change: ListChange = { op: "continue_remove", profileId: profile.id, itemIds };
+        this.set({ continueSave: { busy: true, problem: null } });
+        const run = this.changes.then(async () => {
+            let problem: ListProblem | null = null;
+            try {
+                const done = await changeBackup(this.account, change, { random: (b) => (b.set(this.services.random(b.length)), b) });
+                if ("text" in done) {
+                    this.accountHistory = historyFromBackup(done.text);
+                    await this.shared.set(HISTORY_KEY, JSON.stringify(this.accountHistory)).catch(() => undefined);
+                } else problem = done.problem;
+            } catch (error) {
+                log.warn("AppModel", "push continue edit", error);
+                problem = "offline";
+            }
+            this.set({ continueSave: { busy: false, problem } });
+        });
+        this.changes = run.catch(() => null);
+        await run.catch(() => null);
     }
 
     /** Continue Watching for a tab: its titles, newest watched first. */
@@ -3534,14 +3588,17 @@ export class AppModel {
     }
 
     private accountHistory: AccountHistory = NO_HISTORY;
+    /** The progress store's key for the playlist and profile in use (Continue watching's account snapshot sits beside it). */
+    private progressStoreKey = "";
     private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */
     private async syncProgressFromAccount(): Promise<void> {
         const profile = this.state.account ? this.currentProfile() : null;
         if (!profile) return;
+        // A profile the account's history doesn't know (not read yet) says nothing about what was removed.
         const entries = this.accountHistory[profile.id];
-        if (!entries?.length) return;
+        if (!entries) return;
         const byHex = new Map<string, { id: string; titleId: string }>();
         for (const m of this.state.library?.movies ?? []) {
             if (m.url) byHex.set(androidIdHex("movie", m.url, m.name), { id: m.id, titleId: m.id });
@@ -3555,6 +3612,20 @@ export class AppModel {
             for (const ep of eps) {
                 byHex.set(androidIdHex("show", ep.url, ep.rawName ?? ep.name ?? ""), { id: ep.id, titleId: showId });
             }
+        }
+        // Titles removed from Continue watching on another device leave here too (Android deletes their rows).
+        if (this.state.library) {
+            await dropRemovedElsewhere({
+                store: this.shared,
+                key: this.progressStoreKey,
+                progress: this.progress,
+                profileId: profile.id,
+                entries,
+                localIdOf: (androidId) => {
+                    const hex = idToHex(androidId);
+                    return (hex && byHex.get(hex)?.id) || null;
+                },
+            }).catch((e) => log.warn("AppModel", "continue removed elsewhere", e));
         }
         const mapped: Watched[] = [];
         for (const entry of entries) {
@@ -4271,6 +4342,7 @@ export class AppModel {
             lists: NO_LISTS,
             listFor: null,
             listSave: { busy: null, problem: null },
+            continueSave: { busy: false, problem: null },
             externalSubs: null,
             opensubtitlesUser: null,
         });

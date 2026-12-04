@@ -327,6 +327,7 @@ export const ar: Strings = {
     importFilmsCount: (n) => (n === 1 ? "فيلم واحد" : `${n} أفلام`),
     importEpisodesCount: (n) => (n === 1 ? "حلقة واحدة" : `${n} حلقات`),
     continueWatching: "متابعة المشاهدة",
+    continueEdit: "تعديل",
     watched: "تمت المشاهدة",
     markWatched: "وضع علامة كمُشاهَد",
     markUnwatched: "وضع علامة كغير مُشاهَد",

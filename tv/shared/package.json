@@ -35,6 +35,7 @@
     "./tv-calibrate": "./src/tv-calibrate.ts",
     "./sort": "./src/sort.ts",
     "./progress": "./src/progress.ts",
+    "./continue-edit": "./src/continue-edit.ts",
     "./seen": "./src/seen.ts",
     "./history-import": "./src/history-import.ts",
     "./intro": "./src/intro.ts",

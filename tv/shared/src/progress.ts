@@ -119,11 +119,35 @@ export class WatchProgress {
 
     /** Back to unwatched: forgets where it got to. */
     async markUnwatched(id: string): Promise<void> {
-        const next = this.list.filter((w) => w.id !== id);
-        if (next.length === this.list.length) return;
-        this.list = next;
+        await this.drop((w) => w.id === id);
+    }
+
+    /**
+     * Continue watching › Edit and Clear all (Android's ContinueEdits): forgets where each unfinished movie or episode
+     * whose title `taken` picks was left, so it leaves the row: one title for Edit, the tab's films or shows for Clear
+     * all. Finished ones keep their watched check. Returns what was taken out, for the account.
+     */
+    clearContinue(taken: (titleId: string) => boolean): Promise<Watched[]> {
+        return this.drop((w) => !isDone(w) && taken(w.titleId));
+    }
+
+    /**
+     * Forgets these movies and episodes outright (removed on another device). Only entries last watched at or before
+     * `notAfter` go, so something watched here since stays. Returns how many went.
+     */
+    async forget(ids: Iterable<string>, notAfter = Number.POSITIVE_INFINITY): Promise<number> {
+        const wanted = new Set(ids);
+        return (await this.drop((w) => wanted.has(w.id) && w.watchedAt <= notAfter)).length;
+    }
+
+    /** Takes out every entry `gone` picks and saves; returns them. */
+    private async drop(gone: (w: Watched) => boolean): Promise<Watched[]> {
+        const out = this.list.filter(gone);
+        if (!out.length) return out;
+        this.list = this.list.filter((w) => !gone(w));
         this.tell();
         await this.store.set(this.key, JSON.stringify(this.list));
+        return out;
     }
 
     /**

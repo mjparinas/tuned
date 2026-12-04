@@ -64,7 +64,9 @@ const backup = (base) =>
     `"simkl":{"access":"s-acc","refresh":"s-ref","expiresAt":${now + 90 * 86400_000},"username":"Robin"},` +
     `"channelEdits":[{"itemId":${androidId(0, `${base}/live/0.webm`, "CBC News")},"name":"CBC National","logo":null}],"profiles":[` +
     `{"id":1,"name":"Sam","colour":1,"kids":false,"pinHash":"${pinHash("1234")}","createdAt":1,"avatar":"fox",` +
-    `"lists":[{"id":31,"name":"Game night","position":1,"createdAt":1,"items":[{"itemId":${androidId(0, `${base}/live/1.webm`, "TSN 1")},"addedAt":1,"position":1}]}]},` +
+    `"lists":[{"id":31,"name":"Game night","position":1,"createdAt":1,"items":[{"itemId":${androidId(0, `${base}/live/1.webm`, "TSN 1")},"addedAt":1,"position":1}]}],` +
+    `"history":[{"itemId":${androidId(1, `${base}/movie/1.mp4`, "Northern Lights (2019)")},"positionMs":600000,"durationMs":6000000,"watchedAt":${now - 60_000}},` +
+    `{"itemId":${androidId(1, `${base}/movie/2.mp4`, "Harbour Town (2023)")},"positionMs":1200000,"durationMs":6000000,"watchedAt":${now - 120_000}}]},` +
     `{"id":2,"name":"Robin","colour":5,"kids":true,"createdAt":2,"avatar":"dragon","favourites":[{"itemId":${androidId(0, `${base}/live/2.webm`, "Treehouse")},"addedAt":1,"position":0}]}]}}`;
 /** The backup as saved last (the TV saves its changes on top), and its version. */
 let saved = null;
@@ -535,6 +537,54 @@ try {
         await page.getByText("Your lists").waitFor();
         await page.waitForTimeout(300);
         await shot("15-your-lists");
+    });
+    await step("Continue watching: Edit removes a film, Clear all asks first, and the account drops them", async () => {
+        await key("Escape");
+        await key("ArrowLeft", 4);
+        for (let i = 0; i < 6 && !(await focused()).includes("Movies"); i++) await key("ArrowUp");
+        await page.locator(".chip", { hasText: "Continue watching" }).waitFor({ timeout: 10_000 });
+        await key("ArrowRight");
+        for (let i = 0; i < 4 && !(await focused()).includes("Continue watching"); i++) await key("ArrowUp");
+        for (let i = 0; i < 4 && !(await focused()).includes("Continue watching"); i++) await key("ArrowLeft");
+        // Landing on a group picks it after a short pause; then Edit sits where Sort was.
+        await page.locator(".chip", { hasText: "Edit" }).waitFor({ timeout: 5000 });
+        await key("ArrowRight");
+        if ((await focused()) !== "Edit") throw new Error(`Right of Continue watching is "${await focused()}"`);
+        await key("Enter");
+        await page.locator(".dialog.continue-edit").waitFor();
+        await page.waitForTimeout(300);
+        if (!(await focused()).includes("Northern Lights")) throw new Error(`Edit opened on "${await focused()}"`);
+        await shot("15b-continue-edit");
+        const northern = androidId(1, `${base}/movie/1.mp4`, "Northern Lights (2019)");
+        const harbour = androidId(1, `${base}/movie/2.mp4`, "Harbour Town (2023)");
+        await key("Enter");
+        await page.locator(".dialog.continue-edit .row", { hasText: "Northern Lights" }).waitFor({ state: "detached" });
+        await page.waitForFunction(() => !document.querySelector(".dialog.continue-edit [aria-busy], .dialog.continue-edit .spinner"));
+        await page.waitForTimeout(500);
+        if (saved.includes(`"itemId":${northern},`)) throw new Error("Northern Lights is still in the account's history");
+        if (!(await focused()).includes("Harbour Town")) throw new Error(`After removing, focus is on "${await focused()}"`);
+        await key("ArrowUp");
+        if ((await focused()) !== "Clear all") throw new Error(`Up from the list is "${await focused()}"`);
+        await key("Enter");
+        await page.getByText("Clear Continue watching?").waitFor();
+        await page.waitForTimeout(300);
+        await shot("15c-continue-clear");
+        if ((await focused()) !== "Cancel") throw new Error(`The question opened on "${await focused()}"`);
+        await key("Escape");
+        await page.getByText("Clear Continue watching?").waitFor({ state: "detached" });
+        await page.locator(".dialog.continue-edit .row", { hasText: "Harbour Town" }).waitFor();
+        await key("ArrowUp");
+        await key("Enter");
+        await key("ArrowRight");
+        await key("Enter");
+        await page.locator(".dialog.continue-edit").waitFor({ state: "detached", timeout: 5000 });
+        await page.waitForTimeout(1000);
+        if (saved.includes(`"itemId":${harbour},`)) throw new Error("Clear all left Harbour Town in the account's history");
+        if (await page.locator(".chip", { hasText: "Edit" }).count()) throw new Error("Continue watching is still there");
+        await key("ArrowLeft", 4);
+        for (let i = 0; i < 6 && !(await focused()).includes("Settings"); i++) await key("ArrowDown");
+        await key("Enter");
+        await page.getByText("Your lists").waitFor();
     });
     await step("Trakt with a code, Simkl from the phone, and what plays sent to both", async () => {
         // Stand-ins for Trakt and Simkl: nothing leaves the machine.
