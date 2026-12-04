@@ -88,9 +88,15 @@ jobs:
             output: app/build/outputs/apk/amazon/release/app-amazon-release.apk
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and history so release-post.mjs can generate notes when no hand-written post exists
       - uses: ./.github/actions/setup-android
       # Dolby and DTS sound for devices that can't decode it themselves (docs/decisions/player.md).
       - uses: ./.github/actions/ffmpeg-decoder
+      - name: Prepare bundled What's new notes
+        env:
+          TAG: v${{ needs.version.outputs.version }}
+        run: node devices/release-post.mjs "$TAG" "$(TZ=America/Vancouver date +%F)" --from-git
       - name: Signed ${{ matrix.name }}
         env:
           ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -129,6 +135,8 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags and history for release-post.mjs --from-git
       - uses: actions/download-artifact@v8
         with:
           pattern: build-*
@@ -164,11 +172,10 @@ jobs:
           TAG: v${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
-          git fetch origin main
+          git fetch origin main --tags
           BRANCH="docs/whats-new-${TAG#v}"
           git checkout -B "$BRANCH" origin/main
-          node devices/release-post.mjs "$TAG" "$(TZ=America/Vancouver date +%F)" "$RUNNER_TEMP/notes.md"
+          node devices/release-post.mjs "$TAG" "$(TZ=America/Vancouver date +%F)" --from-git
           node devices/build-site.mjs
           git add devices/site devices/public
           if git diff --cached --quiet; then echo "No new post."; exit 0; fi
