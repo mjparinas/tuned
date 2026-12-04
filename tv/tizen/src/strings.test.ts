@@ -4,11 +4,32 @@ import { CAPTION_EDGES, CAPTION_FONTS } from "@tuned/shared/captions";
 import { LANGUAGES, missingKeys } from "@tuned/shared/i18n";
 import { seconds } from "@tuned/shared/subtitleOffset";
 import { en } from "./strings/en.ts";
+import { CONTINUE_EDIT } from "./strings/continue-edit.ts";
 import { TRANSLATIONS } from "./strings.ts";
 
 // As Android Lint's MissingTranslation: every line in English is in every language (docs/decisions/languages.md).
 test("every language has every line English has", () => {
     for (const language of LANGUAGES) assert.deepEqual(missingKeys(en, TRANSLATIONS[language]), [], language);
+});
+
+test("Continue watching › Edit reads in every language", () => {
+    for (const language of LANGUAGES) {
+        const w = CONTINUE_EDIT[language];
+        assert.deepEqual(missingKeys(CONTINUE_EDIT.en, w), [], language);
+        for (const text of [
+            w.continueRemoveNamed("Harbour Town"),
+            w.continueClearAll,
+            w.continueClearTitle,
+            w.continueClearBody,
+            w.continueClear,
+        ]) {
+            assert.ok(text.trim().length > 0, `${language}: empty line`);
+            assert.ok(!/undefined|NaN|\$\{/.test(text), `${language}: ${text}`);
+        }
+        assert.match(w.continueRemoveNamed("Harbour Town"), /Harbour Town/, language);
+        assert.match(w.continueClearBody, /Tuned/, language);
+        assert.ok(TRANSLATIONS[language].continueEdit.trim(), language);
+    }
 });
 
 test("every line reads in every language, with Tuned and Premium left as they are", () => {

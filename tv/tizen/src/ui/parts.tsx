@@ -1,8 +1,7 @@
 // Small pieces every screen uses: a focusable button, the spinner, a progress line with real numbers, the QR code and
 // Tuned's mark and name in the upper left (tv.md › TvBrand).
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef } from "preact/hooks";
-import qrcode from "qrcode-generator";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { focusStart } from "../focus.ts";
 import { t } from "../strings.ts";
 
@@ -50,12 +49,23 @@ export function Bar(props: { done: number; total: number }) {
     );
 }
 
+/**
+ * The QR code for the sign-in page. Its drawing code loads with it, outside the first-paint bundle (a signed-in TV
+ * never needs it; scripts/check-build.mjs), and the code in words shows meanwhile.
+ */
 export function Qr(props: { text: string; size: number }) {
-    const svg = useMemo(() => {
-        const qr = qrcode(0, "M");
-        qr.addData(props.text);
-        qr.make();
-        return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    const [svg, setSvg] = useState("");
+    useEffect(() => {
+        let live = true;
+        void import("qrcode-generator").then(({ default: qrcode }) => {
+            const qr = qrcode(0, "M");
+            qr.addData(props.text);
+            qr.make();
+            if (live) setSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
+        });
+        return () => {
+            live = false;
+        };
     }, [props.text]);
     return <div class="qr" style={{ width: `${props.size}px`, height: `${props.size}px` }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

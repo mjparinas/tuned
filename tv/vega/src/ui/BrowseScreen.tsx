@@ -7,6 +7,7 @@ import * as React from "react";
 import { FlatList, Image, Text, View } from "react-native";
 import { CONTINUE, FAVOURITES, LIST, type AppModel, type State } from "../app/model";
 import type { Category, Title } from "../core/models";
+import { ContinueEdit } from "./ContinueEdit";
 import { CategoryRow } from "./LiveScreen";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, Screen, Spinner } from "./parts";
@@ -151,6 +152,9 @@ export function BrowseScreen({
     const category = kind === "movies" ? state.movieCategory : state.showCategory;
     const order = kind === "movies" ? state.prefs.sortMovies : state.prefs.sortShows;
     const watching = React.useMemo(() => model.continueTitles(kind), [model, all, state.watching]);
+    // Continue watching › Edit, with Edit where the other categories have Sort, as on Android TV (ContinueHeader).
+    const [editing, setEditing] = React.useState(false);
+    const closeEdit = React.useCallback(() => setEditing(false), []);
     const counts = React.useMemo(() => {
         const out = new Map<string, number>();
         for (const title of all) out.set(title.categoryId, (out.get(title.categoryId) ?? 0) + 1);
@@ -263,7 +267,9 @@ export function BrowseScreen({
                             {heading}
                         </Text>
                         <Text style={{ color: colours.muted, fontSize: dp(13), flex: 1 }}>{count}</Text>
-                        {category === CONTINUE ? null : (
+                        {category === CONTINUE ? (
+                            <Button label={t.continueEdit} onPress={() => setEditing(true)} />
+                        ) : (
                             <Button label={t.sortButton(t.sortNames[order])} onPress={() => void model.nextSort(kind)} />
                         )}
                     </View>
@@ -320,6 +326,7 @@ export function BrowseScreen({
         );
     }
 
+    if (editing) return <ContinueEdit model={model} state={state} kind={kind} titles={watching} onClose={closeEdit} />;
     return (
         <Screen>
             <TopBar model={model} state={state} tab={kind} status={status} />

@@ -10,6 +10,7 @@ import type { Channel, Library, Lineup, Title } from "../src/core/models";
 import { memoryStore } from "../src/core/storage";
 import { ReminderBanner, Shell } from "../src/App";
 import { AddToList } from "../src/ui/AddToList";
+import { ContinueEdit } from "../src/ui/ContinueEdit";
 import { BrowseScreen } from "../src/ui/BrowseScreen";
 import { PinPad, ProfilesScreen } from "../src/ui/ProfilesScreen";
 import { EventsScreen } from "../src/ui/EventsScreen";
@@ -572,6 +573,23 @@ function Scene({ name }: { name: string }) {
                 .map((x, i) => ({ id: x.id, titleId: x.id, at: 1200, length: 6000, watchedAt: 10 - i }));
             const m = model({ route: "movies", lineup, library, watching, movieCategory: CONTINUE });
             return <BrowseScreen model={m} state={m.state} kind="movies" />;
+        }
+        case "movies-continue-edit":
+        case "movies-continue-clear": {
+            const watching = library.movies
+                .slice(2, 5)
+                .map((x, i) => ({ id: x.id, titleId: x.id, at: 1200 + 900 * i, length: 6000, watchedAt: 10 - i }));
+            const m = model({ route: "movies", lineup, library, watching, movieCategory: CONTINUE });
+            return (
+                <ContinueEdit
+                    model={m}
+                    state={m.state}
+                    kind="movies"
+                    titles={m.continueTitles("movies")}
+                    onClose={() => undefined}
+                    confirming={name === "movies-continue-clear"}
+                />
+            );
         }
         case "movies-loading": {
             const m = model({
