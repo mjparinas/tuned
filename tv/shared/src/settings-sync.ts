@@ -5,12 +5,23 @@ import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import { isReminderLead } from "./reminders.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
+import {
+    DEFAULT_PLAYER_PREFS,
+    PLAYER_PREF_KEYS,
+    encodePlayerPrefs,
+    joinPlayerPrefs,
+    playerPrefsFromBackup,
+    type PlayerPrefs,
+} from "./player-prefs.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
 export type SettingWire = { b: boolean } | { i: number } | { l: number } | { f: number } | { s: string } | { set: string[] };
 
-/** What both TV apps keep that also lives in the account backup. */
-export interface TvSettings {
+/**
+ * What both TV apps keep that also lives in the account backup. The player's own five (skip steps, controls timeout,
+ * video fit, resume) are `PlayerPrefs`, read and written by `player-prefs.ts`.
+ */
+export interface TvSettings extends PlayerPrefs {
     readonly hide247: boolean;
     readonly sortMovies: SortOrder;
     readonly sortShows: SortOrder;
@@ -57,6 +68,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
+    ...DEFAULT_PLAYER_PREFS,
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -100,6 +112,7 @@ export const TV_SETTING_KEYS = [
     "auto_subtitles",
     "accent",
     "pure_black",
+    ...PLAYER_PREF_KEYS,
 ] as const;
 
 /**
@@ -222,6 +235,7 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (isAccent(accent)) out.accent = accent;
     const pureBlack = decode(map.pure_black);
     if (typeof pureBlack === "boolean") out.pureBlack = pureBlack;
+    Object.assign(out, playerPrefsFromBackup(map));
     return out;
 }
 
@@ -245,6 +259,7 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         auto_subtitles: { b: prefs.autoSubtitles },
         accent: { s: prefs.accent },
         pure_black: { b: prefs.pureBlack },
+        ...encodePlayerPrefs(prefs),
     };
 }
 
@@ -280,6 +295,7 @@ export function joinTvSettings(
         autoSubtitles: pick("autoSubtitles", "auto_subtitles"),
         accent: pick("accent", "accent"),
         pureBlack: pick("pureBlack", "pure_black"),
+        ...joinPlayerPrefs(local, fromBackup, changedSince),
     };
 }
 

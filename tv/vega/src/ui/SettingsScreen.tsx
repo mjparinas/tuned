@@ -12,6 +12,7 @@ import { eta } from "../core/progress";
 import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
+import { PlayerPrefsRows } from "./PlayerPrefsSection";
 import { ManageLists } from "./AddToList";
 import { regionsSummary } from "./RegionsScreen";
 import { Avatar, PinPad } from "./ProfilesScreen";
@@ -620,6 +621,7 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     />
                 </Section>
                 <Section title={t.playbackTitle}>
+                    <PlayerPrefsRows model={model} state={state} />
                     <Toggle
                         label={t.autoPlayNext}
                         hint=""

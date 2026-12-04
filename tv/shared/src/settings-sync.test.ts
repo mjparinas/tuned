@@ -92,6 +92,11 @@ test("encodes TV settings back with stable Android key names", () => {
             auto_subtitles: { b: true },
             accent: { s: "BLUE" },
             pure_black: { b: false },
+            seek_back_ms: { l: 10_000 },
+            seek_forward_ms: { l: 30_000 },
+            controls_timeout_ms: { i: 3_000 },
+            video_fit: { s: "FIT" },
+            resume_playback: { b: true },
         },
     );
     for (const key of TV_SETTING_KEYS) assert.ok(key in encodeTvSettings(DEFAULT_TV_SETTINGS));

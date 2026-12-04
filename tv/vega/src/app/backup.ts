@@ -22,13 +22,14 @@ import {
 import { forgetBackupSync, lastBackupSyncAt, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, Gzip, KeyValueStore, Log } from "@tuned/shared/platform";
+import { pickPlayerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
 import type { Accent } from "@tuned/shared/tv-calibrate";
 import type { Category, Channel, GuideProgramme, Library, Lineup, Login, Title } from "../core/models";
 import type { SortOrder } from "@tuned/shared/sort";
 
 /** The prefs slice backup sync cares about (avoids importing the whole AppModel). */
-export interface SyncPrefs {
+export interface SyncPrefs extends PlayerPrefs {
     hide247: boolean;
     sortMovies: SortOrder;
     sortShows: SortOrder;
@@ -67,6 +68,7 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         autoSubtitles: prefs.autoSubtitles,
         accent: prefs.accent,
         pureBlack: prefs.pureBlack,
+        ...pickPlayerPrefs(prefs),
     };
 }
 
@@ -91,6 +93,7 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         autoSubtitles: joined.autoSubtitles,
         accent: joined.accent,
         pureBlack: joined.pureBlack,
+        ...pickPlayerPrefs(joined),
     };
 }
 

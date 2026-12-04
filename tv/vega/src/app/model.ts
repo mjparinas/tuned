@@ -136,6 +136,7 @@ import { t } from "../ui/strings";
 import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, resumeFrom, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
 import {
@@ -239,7 +240,7 @@ const FIRST = FIRST_PLAYLIST;
 export const CONTINUE = "__continue";
 
 /** Settings › Content, and each tab's sort, kept on the stick. */
-export interface Prefs extends Hiding {
+export interface Prefs extends Hiding, PlayerPrefs {
     sortMovies: SortOrder;
     sortShows: SortOrder;
     /** Live TV as a guide grid instead of the list; the list stays the default, as on Android. */
@@ -321,6 +322,7 @@ export const DEFAULT_PREFS: Prefs = {
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
+    ...DEFAULT_PLAYER_PREFS,
 };
 
 /** Caption languages Settings › Subtitles cycles through. */
@@ -1380,6 +1382,7 @@ export class AppModel {
                     hideDeadChannels: saved.hideDeadChannels !== false,
                     hideFailedOnPlay: saved.hideFailedOnPlay !== false,
                     hidePlaceholders: saved.hidePlaceholders !== false,
+                    ...playerPrefs(saved),
                 },
             });
         } catch (error) {
@@ -1483,6 +1486,7 @@ export class AppModel {
         if ("autoSubtitles" in patch) this.settingsChanged.add("auto_subtitles");
         if ("accent" in patch) this.settingsChanged.add("accent");
         if ("pureBlack" in patch) this.settingsChanged.add("pure_black");
+        for (const key of changedPlayerPrefKeys(patch)) this.settingsChanged.add(key);
         // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
@@ -2226,7 +2230,8 @@ export class AppModel {
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
         const url = await this.resolveUrl(item.url);
-        await this.stream.play(url, from > 0 ? from : undefined);
+        const startAt = resumeFrom(this.state.prefs, from);
+        await this.stream.play(url, startAt > 0 ? startAt : undefined);
         if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
     }
 

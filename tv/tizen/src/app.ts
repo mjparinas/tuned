@@ -30,6 +30,7 @@ import {
     SIGNED_OUT,
 } from "@tuned/shared";
 import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type CaptionPrefs } from "@tuned/shared/captions";
+import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
@@ -94,7 +95,7 @@ export interface Refresh {
     readonly finishedAt: number;
 }
 
-export interface Settings extends BrowsePrefs, CaptionPrefs {
+export interface Settings extends BrowsePrefs, CaptionPrefs, PlayerPrefs {
     readonly channelNumbers: boolean;
     /** Live TV as a grid guide instead of a list (playlist.md › Grid guide); the list stays the default, as on Android. */
     readonly guideGrid: boolean;
@@ -136,6 +137,7 @@ export const settings = store<Settings>({
     tvZoom: DEFAULT_TV_CALIBRATION.zoom,
     ...browsePrefs(null),
     ...DEFAULT_CAPTION_PREFS,
+    ...DEFAULT_PLAYER_PREFS,
 });
 /** Last live channel per playlist and profile (`@tuned/shared/last-channel`). */
 export const lastChannels = new LastChannels(kv);
@@ -240,6 +242,7 @@ export async function start(): Promise<void> {
                     tvZoom: cal.zoom,
                     ...browsePrefs(parsed),
                     ...parseCaptionPrefs(parsed),
+                    ...playerPrefs(parsed),
                 });
             }
             applyAppearance({
@@ -319,6 +322,7 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("autoSubtitles" in next) settingsChanged.add("auto_subtitles");
     if ("accent" in next) settingsChanged.add("accent");
     if ("pureBlack" in next) settingsChanged.add("pure_black");
+    for (const key of changedPlayerPrefKeys(next)) settingsChanged.add(key);
     applyAppearance({ accent: now.accent, pureBlack: now.pureBlack, calibration: calibrationOf(now) });
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
