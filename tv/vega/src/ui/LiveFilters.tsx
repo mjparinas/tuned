@@ -72,7 +72,8 @@ export function LiveFiltersPanel(props: { model: AppModel; state: State; onClose
     const recentIds = new Set(state.recent.map((w) => w.id));
     const infos = React.useMemo(
         () =>
-            (state.lineup?.channels ?? []).map((ch) => {
+            // Only what Live TV shows, so a country hidden in Settings › Countries and languages isn't offered here.
+            model.shownChannels().map((ch) => {
                 const group = names.get(ch.categoryId) ?? "";
                 return {
                     name: ch.name,
@@ -85,7 +86,7 @@ export function LiveFiltersPanel(props: { model: AppModel; state: State; onClose
                     onNowGenre: null as ProgrammeGenre | null,
                 };
             }),
-        [state.lineup, state.recent],
+        [model, state.lineup, state.recent, state.prefs],
     );
     const offers = React.useMemo(() => liveOffersOf(infos), [infos]);
     const languages = React.useMemo(() => groupLanguages(offers.regions), [offers.regions]);

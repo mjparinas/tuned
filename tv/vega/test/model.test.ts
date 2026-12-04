@@ -628,6 +628,62 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
     });
 });
 
+describe("Settings › Countries and languages on Vega", () => {
+    const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+    const answers: Record<string, unknown> = {
+        account: { user_info: { auth: 1, status: "Active" } },
+        get_live_categories: [
+            { category_id: "1", category_name: "US| News" },
+            { category_id: "2", category_name: "FR| Info" },
+            { category_id: "3", category_name: "Sports" },
+        ],
+        get_live_streams: [
+            { stream_id: 5, name: "Harbour News", category_id: "1" },
+            { stream_id: 6, name: "Le Port", category_id: "2" },
+            { stream_id: 7, name: "Harbour Sports", category_id: "3" },
+        ],
+        get_vod_categories: [{ category_id: "4", category_name: "EN - Action" }],
+        get_vod_streams: [{ stream_id: 8, name: "Harbour Chase", category_id: "4", year: "2020", rating: "7", added: "1700000000" }],
+        get_series_categories: [],
+        get_series: [],
+    };
+    const xtream: Http = {
+        async getJson(url) {
+            return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+        },
+        async postJson() {
+            return { status: 500, body: null };
+        },
+        async text(url) {
+            return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+        },
+    };
+
+    it("hides a country, No country and English films with their countries, everywhere, and keeps the choice", async () => {
+        const store = memoryStore();
+        const model = new AppModel(services(xtream, store));
+        await model.boot();
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        expect(Object.fromEntries(model.regionCounts())).toEqual({ US: 1, FR: 1, none: 1, EN: 1 });
+
+        await model.setPrefs({ hiddenRegions: ["FR", "none"] });
+        expect(model.shownChannels().map((c) => c.name)).toEqual(["Harbour News"]);
+        expect(model.shownTitles("movies").map((x) => x.name)).toEqual(["Harbour Chase"]);
+        model.setQuery("le port");
+        expect(model.results()).toEqual([]);
+
+        // EN follows the English-speaking countries: with the United States off, films filed under "EN" go too.
+        await model.setPrefs({ hiddenRegions: ["US"] });
+        expect(model.shownChannels().map((c) => c.name)).toEqual(["Le Port", "Harbour Sports"]);
+        expect(model.shownTitles("movies")).toEqual([]);
+
+        const again = new AppModel(services(xtream, store));
+        await again.boot();
+        expect(again.state.prefs.hiddenRegions).toEqual(["US"]);
+    });
+});
+
 describe("more than one playlist on Vega", () => {
     const one = { kind: "xtream" as const, server: "http://one.example", username: "u", password: "p" };
     const two = { kind: "link" as const, playlistUrl: "http://two.example/list.m3u", name: "Two" };

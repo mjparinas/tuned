@@ -13,6 +13,7 @@ import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
 import { ManageLists } from "./AddToList";
+import { regionsSummary } from "./RegionsScreen";
 import { Avatar, PinPad } from "./ProfilesScreen";
 import { TopBar } from "./TopBar";
 import { t } from "./strings";
@@ -573,6 +574,7 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         on={state.prefs.hide247}
                         onChange={(hide247) => void model.setPrefs({ hide247 })}
                     />
+                    <Choice label={t.regionsTitle} value={regionsSummary(state.prefs.hiddenRegions)} onPress={() => model.go("regions")} />
                     <Line
                         text={
                             state.prefs.hiddenGroups.filter((k) => k.startsWith("g:")).length

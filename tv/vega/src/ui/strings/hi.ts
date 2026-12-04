@@ -1,4 +1,5 @@
 // Hindi, following en.ts line for line and the Android app's values-hi wording (docs/decisions/languages.md).
+import { plural } from "@tuned/shared/i18n";
 import type { Strings } from "./en";
 
 const num = (n: number) => n.toLocaleString("en-IN");
@@ -571,4 +572,22 @@ export const hi: Strings = {
     importFailed: (n) => `${n} से आयात नहीं हो सका। फिर कोशिश के लिए दबाएँ।`,
     importFilmsCount: (n) => (n === 1 ? "1 फ़िल्म" : `${n} फ़िल्में`),
     importEpisodesCount: (n) => (n === 1 ? "1 एपिसोड" : `${n} एपिसोड`),
+    regionsTitle: "देश और भाषाएं",
+    regionsNoneHidden: "हर देश दिखाया जा रहा है",
+    regionsOtherHidden: "बिना देश वाली स्ट्रीम छिपी हैं",
+    regionsCountriesHidden: (n: number) => plural("hi", n, { one: `${n} देश छिपा है`, other: `${n} देश छिपे हैं` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("hi", n, { one: `${n} देश और बिना देश वाली स्ट्रीम छिपी हैं`, other: `${n} देश और बिना देश वाली स्ट्रीम छिपी हैं` }),
+    regionsHelp:
+        "किसी भाषा या देश को बंद करें ताकि उसके चैनल, फ़िल्में और शो हर जगह छिप जाएं, खोज में भी। एक भाषा उसे बोलने वाले देशों को शामिल करती है, इसलिए अंग्रेज़ी में US, UK, कनाडा और बाकी शामिल हैं।",
+    regionsShowAll: "सभी दिखाएं",
+    regionsHideAll: "सभी छिपाएं",
+    regionsSearch: "भाषाएं और देश खोजें",
+    regionsLanguages: "भाषाएं",
+    regionsCountries: "देश",
+    regionsOther: "कोई देश नहीं",
+    regionsOtherSummary: (streams: string) => `ऐसी स्ट्रीम जिन्हें Tuned किसी देश या भाषा में नहीं रख सकता · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `केवल ${tags} चालू · ${streams}`,
+    regionsStreams: (n: number) => plural("hi", n, { one: `${n} स्ट्रीम`, other: `${n} स्ट्रीम` }),
+    regionsNothing: (query: string) => `"${query}" के लिए कुछ नहीं मिला`,
 };

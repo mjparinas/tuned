@@ -47,6 +47,15 @@ import { Avatar, PinPad } from "./profiles.tsx";
 import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
+import { rc } from "./regions-copy.ts";
+
+/** What Settings › Countries and languages hides, in a few words, as Android's row says it. */
+function regionsSummary(hidden: readonly string[]): string {
+    const none = hidden.includes("none");
+    const countries = hidden.filter((tag) => tag !== "none").length;
+    if (!countries) return none ? rc.regionsOtherHidden : rc.regionsNoneHidden;
+    return none ? rc.regionsCountriesAndOtherHidden(countries) : rc.regionsCountriesHidden(countries);
+}
 
 function Toggle(props: { label: string; on: boolean; onChange: (on: boolean) => void }) {
     return (
@@ -245,6 +254,10 @@ export function Settings(props: { height: number }) {
                 />
                 <Toggle label={t.hide247} on={s.hide247} onChange={(on) => void saveSettings({ hide247: on })} />
                 <p class="muted small">{t.hide247Hint}</p>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "regions" })}>
+                    <span class="grow">{rc.regionsTitle}</span>
+                    <span>{regionsSummary(s.hiddenRegions)}</span>
+                </button>
                 <button type="button" class="row" data-focus onClick={() => setHiddenOpen(true)}>
                     <span class="grow">{t.settingsHiddenGroups}</span>
                     <span>

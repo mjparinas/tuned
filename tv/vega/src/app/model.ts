@@ -46,6 +46,7 @@ import {
     type SavedBrowseFilters,
 } from "@tuned/shared/live-filters";
 import { hideGroup, isPinned, KIND, orderPinned, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
+import { hiddenRegionSet, hiddenRegionsFrom, regionCounts, regionKey } from "@tuned/shared/regions";
 import {
     ChannelHealth,
     EVENTS_AHEAD_MS,
@@ -218,6 +219,7 @@ export type Route =
     | "log"
     | "account"
     | "favourite-order"
+    | "regions"
     | "calibrate"
     | "profiles";
 
@@ -269,6 +271,8 @@ export interface Prefs extends Hiding {
     pinnedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
+    /** Settings › Countries and languages: tags turned off (`none` for no country), synced as `hidden_regions`. */
+    hiddenRegions: string[];
     /** Settings › Appearance › Accent colour (Android `Accent` name). */
     accent: Accent;
     /** Settings › Appearance › Pure black, for OLED. */
@@ -308,6 +312,7 @@ export const DEFAULT_PREFS: Prefs = {
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
+    hiddenRegions: [],
     accent: "VIOLET",
     pureBlack: false,
     tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
@@ -1361,6 +1366,7 @@ export class AppModel {
                     hiddenGroups: Array.isArray(saved.hiddenGroups)
                         ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
                         : DEFAULT_PREFS.hiddenGroups,
+                    hiddenRegions: hiddenRegionsFrom(saved.hiddenRegions),
                     accent: isAccent(saved.accent) ? saved.accent : DEFAULT_PREFS.accent,
                     pureBlack: saved.pureBlack === true,
                     ...(() => {
@@ -1468,6 +1474,7 @@ export class AppModel {
         if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
         if ("pinnedGroups" in patch) this.settingsChanged.add("pinned_groups");
         if ("hiddenGroups" in patch) this.settingsChanged.add("hidden_groups");
+        if ("hiddenRegions" in patch) this.settingsChanged.add("hidden_regions");
         if ("startOnLastChannel" in patch) this.settingsChanged.add("start_on_last_channel");
         if ("autoReconnect" in patch) this.settingsChanged.add("auto_reconnect");
         if ("backupCopies" in patch) this.settingsChanged.add("backup_copies");
@@ -1546,8 +1553,13 @@ export class AppModel {
             (x) => x.name,
             (x) => names.get(x.categoryId) ?? "",
         );
+        // Settings › Countries and languages, with EN following the English-speaking countries (playlist.md › Languages).
+        const hiddenRegions = this.hiddenRegions();
+        const placed = hiddenRegions.size
+            ? out.filter((x) => !hiddenRegions.has(regionKey(regionTag(x.name, names.get(x.categoryId) ?? ""))))
+            : out;
         // A kids profile sees kids and family only (`KidsContent`), as on Android.
-        const allowed = kids ? out.filter((x) => isKids(names.get(x.categoryId) ?? "", x.name, live)) : out;
+        const allowed = kids ? placed.filter((x) => isKids(names.get(x.categoryId) ?? "", x.name, live)) : placed;
         // Channels renamed or given a logo on the phone or website show that way here too (lists.md).
         const edits = this.state.lists.edits;
         if (!live || !Object.keys(edits).length) return allowed;
@@ -1582,7 +1594,54 @@ export class AppModel {
             : this.shownMemo("shows", library.shows, library.showCategories);
     }
 
-    private memo = new Map<string, { items: readonly unknown[]; prefs: Prefs; kids: boolean; edits: unknown; out: unknown[] }>();
+    private memo = new Map<
+        string,
+        { items: readonly unknown[]; prefs: Prefs; kids: boolean; edits: unknown; regions: ReadonlySet<string>; out: unknown[] }
+    >();
+
+    private regionsMemo: {
+        lineup: unknown;
+        library: unknown;
+        hidden: readonly string[];
+        counts: Map<string, number>;
+        set: ReadonlySet<string>;
+    } | null = null;
+
+    /** How many channels, movies and shows each country, language or `none` has, for Settings › Countries and languages. */
+    regionCounts(): Map<string, number> {
+        return this.regionsState().counts;
+    }
+
+    /** The tags the lists hide: Settings' choice with EN following the English-speaking countries the playlist has. */
+    private hiddenRegions(): ReadonlySet<string> {
+        return this.regionsState().set;
+    }
+
+    private regionsState(): { counts: Map<string, number>; set: ReadonlySet<string> } {
+        const { lineup, library } = this.state;
+        const hidden = this.state.prefs.hiddenRegions;
+        const hit = this.regionsMemo;
+        if (hit && hit.lineup === lineup && hit.library === library && hit.hidden === hidden) return hit;
+        const counts =
+            hit && hit.lineup === lineup && hit.library === library ? hit.counts : this.countRegions(lineup ?? null, library ?? null);
+        const set = hiddenRegionSet(hidden, counts.keys());
+        this.regionsMemo = { lineup, library, hidden, counts, set };
+        return this.regionsMemo;
+    }
+
+    private countRegions(lineup: Lineup | null, library: Library | null): Map<string, number> {
+        const rows: { name: string; group: string }[] = [];
+        const add = (items: readonly { name: string; categoryId: string }[], categories: readonly Category[]) => {
+            const names = new Map(categories.map((c) => [c.id, c.name]));
+            for (const x of items) rows.push({ name: x.name, group: names.get(x.categoryId) ?? "" });
+        };
+        if (lineup) add(lineup.channels, lineup.categories);
+        if (library) {
+            add(library.movies, library.movieCategories);
+            add(library.shows, library.showCategories);
+        }
+        return regionCounts(rows, (r) => regionTag(r.name, r.group));
+    }
 
     /** Filtering a big list once per change of list or setting, not on every screen draw. */
     private shownMemo<T extends { name: string; categoryId: string }>(
@@ -1597,12 +1656,20 @@ export class AppModel {
             hit.prefs.hideAdult === this.state.prefs.hideAdult &&
             hit.prefs.hide247 === this.state.prefs.hide247 &&
             hit.kids === this.kids() &&
-            hit.edits === this.state.lists.edits
+            hit.edits === this.state.lists.edits &&
+            hit.regions === this.hiddenRegions()
         ) {
             return hit.out as T[];
         }
         const out = this.shown(items, categories, key === "live");
-        this.memo.set(key, { items, prefs: this.state.prefs, kids: this.kids(), edits: this.state.lists.edits, out });
+        this.memo.set(key, {
+            items,
+            prefs: this.state.prefs,
+            kids: this.kids(),
+            edits: this.state.lists.edits,
+            regions: this.hiddenRegions(),
+            out,
+        });
         return out;
     }
 
@@ -2023,16 +2090,9 @@ export class AppModel {
         return found;
     }
 
+    /** What Movies or Shows shows (adult, 24/7, hidden countries and the profile applied), for the actor's page. */
     private visibleLibrary(kind: "movie" | "show"): Title[] {
-        const lib = this.state.library;
-        if (!lib) return [];
-        const list = kind === "movie" ? lib.movies : lib.shows;
-        return visible(
-            list,
-            this.state.prefs,
-            (t) => t.name,
-            (t) => lib[kind === "movie" ? "movieCategories" : "showCategories"].find((c) => c.id === t.categoryId)?.name ?? "",
-        );
+        return this.shownTitles(kind === "movie" ? "movies" : "shows");
     }
 
     /**

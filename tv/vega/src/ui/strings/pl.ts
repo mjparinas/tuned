@@ -589,4 +589,29 @@ export const pl: Strings = {
     importFailed: (n) => `Nie udało się zaimportować z ${n}. Naciśnij, aby spróbować ponownie.`,
     importFilmsCount: (n) => (n === 1 ? "1 film" : `${n} filmów`),
     importEpisodesCount: (n) => (n === 1 ? "1 odcinek" : `${n} odcinków`),
+    regionsTitle: "Kraje i języki",
+    regionsNoneHidden: "Wyświetlane są wszystkie kraje",
+    regionsOtherHidden: "Strumienie bez kraju ukryte",
+    regionsCountriesHidden: (n: number) =>
+        plural("pl", n, { one: `Ukryto ${n} kraj`, few: `Ukryto ${n} kraje`, many: `Ukryto ${n} krajów`, other: `Ukryto ${n} kraje` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("pl", n, {
+            one: `Ukryto ${n} kraj i strumienie bez kraju`,
+            few: `Ukryto ${n} kraje i strumienie bez kraju`,
+            many: `Ukryto ${n} krajów i strumienie bez kraju`,
+            other: `Ukryto ${n} kraje i strumienie bez kraju`,
+        }),
+    regionsHelp:
+        "Wyłącz język lub kraj, aby wszędzie ukryć jego kanały, filmy i seriale, także w wyszukiwaniu. Język obejmuje kraje, w których się nim mówi: angielski obejmuje USA, Wielką Brytanię, Kanadę i pozostałe.",
+    regionsShowAll: "Pokaż wszystko",
+    regionsHideAll: "Ukryj wszystko",
+    regionsSearch: "Szukaj języków i krajów",
+    regionsLanguages: "Języki",
+    regionsCountries: "Kraje",
+    regionsOther: "Bez kraju",
+    regionsOtherSummary: (streams: string) => `Strumienie, których Tuned nie może przypisać do kraju ani języka · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `Włączone tylko ${tags} · ${streams}`,
+    regionsStreams: (n: number) =>
+        plural("pl", n, { one: `${n} strumień`, few: `${n} strumienie`, many: `${n} strumieni`, other: `${n} strumienie` }),
+    regionsNothing: (query: string) => `Nic nie znaleziono dla „${query}”`,
 };

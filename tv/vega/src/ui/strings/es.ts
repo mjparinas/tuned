@@ -585,4 +585,27 @@ export const es: Strings = {
     importFailed: (n) => `No se pudo importar desde ${n}. Pulsa para reintentar.`,
     importFilmsCount: (n) => (n === 1 ? "1 película" : `${n} películas`),
     importEpisodesCount: (n) => (n === 1 ? "1 episodio" : `${n} episodios`),
+    regionsTitle: "Países e idiomas",
+    regionsNoneHidden: "Se muestran todos los países",
+    regionsOtherHidden: "Emisiones sin país ocultas",
+    regionsCountriesHidden: (n: number) =>
+        plural("es", n, { one: `${n} país oculto`, many: `${n} países ocultos`, other: `${n} países ocultos` }),
+    regionsCountriesAndOtherHidden: (n: number) =>
+        plural("es", n, {
+            one: `${n} país y las emisiones sin país ocultos`,
+            many: `${n} países y las emisiones sin país ocultos`,
+            other: `${n} países y las emisiones sin país ocultos`,
+        }),
+    regionsHelp:
+        "Desactiva un idioma o país para ocultar sus canales, películas y series en todas partes, también en la búsqueda. Un idioma incluye los países que lo hablan; inglés incluye EE. UU., Reino Unido, Canadá y el resto.",
+    regionsShowAll: "Mostrar todo",
+    regionsHideAll: "Ocultar todo",
+    regionsSearch: "Buscar idiomas y países",
+    regionsLanguages: "Idiomas",
+    regionsCountries: "Países",
+    regionsOther: "Sin país",
+    regionsOtherSummary: (streams: string) => `Emisiones que Tuned no puede asignar a un país o idioma · ${streams}`,
+    regionsLanguagePartial: (tags: string, streams: string) => `Solo ${tags} activado · ${streams}`,
+    regionsStreams: (n: number) => plural("es", n, { one: `${n} emisión`, many: `${n} emisiones`, other: `${n} emisiones` }),
+    regionsNothing: (query: string) => `No se encontró nada para "${query}"`,
 };

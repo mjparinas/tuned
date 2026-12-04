@@ -23,6 +23,8 @@ test("reads TV settings from Android's wire form", () => {
             tune_timeout_ms: { i: 12_000 },
             pinned_groups: { s: "g:0:UK Sports\ng:1:Action" },
             hidden_groups: { set: ["g:0:Adult", "g:2:24/7"] },
+            hidden_regions: { set: ["FR", "none"] },
+            seen_regions: { set: ["FR", "US", "none"] },
             start_on_last_channel: { b: true },
             auto_reconnect: { b: false },
             backup_copies: { b: false },
@@ -42,6 +44,7 @@ test("reads TV settings from Android's wire form", () => {
             tuneWaitS: 12,
             pinnedGroups: "g:0:UK Sports\ng:1:Action",
             hiddenGroups: ["g:0:Adult", "g:2:24/7"],
+            hiddenRegions: ["FR", "none"],
             startOnLastChannel: true,
             autoReconnect: false,
             backupCopies: false,
@@ -68,6 +71,7 @@ test("encodes TV settings back with stable Android key names", () => {
             tuneWaitS: 5,
             pinnedGroups: "g:0:News",
             hiddenGroups: ["g:0:XXX"],
+            hiddenRegions: ["UK"],
             accent: "BLUE",
         }),
         {
@@ -79,6 +83,7 @@ test("encodes TV settings back with stable Android key names", () => {
             tune_timeout_ms: { i: 5000 },
             pinned_groups: { s: "g:0:News" },
             hidden_groups: { set: ["g:0:XXX"] },
+            hidden_regions: { set: ["UK"] },
             start_on_last_channel: { b: false },
             auto_reconnect: { b: true },
             backup_copies: { b: true },
@@ -115,6 +120,15 @@ test("merging into a copy keeps phone-only settings", () => {
 test("refresh_requested_at is read for Refresh on my devices", () => {
     assert.equal(refreshRequestedAt({ refresh_requested_at: { l: 1_700_000_000_000 } }), 1_700_000_000_000);
     assert.equal(refreshRequestedAt({}), 0);
+});
+
+test("countries hidden on the phone reach the TV; seen_regions stays on each device", () => {
+    assert.ok((TV_SETTING_KEYS as readonly string[]).includes("hidden_regions"));
+    assert.ok((DEVICE_ONLY_SETTING_KEYS as readonly string[]).includes("seen_regions"));
+    const joined = joinTvSettings(DEFAULT_TV_SETTINGS, tvSettingsFromBackup({ hidden_regions: { set: ["IN", "none"] } }));
+    assert.deepEqual(joined.hiddenRegions, ["IN", "none"]);
+    const kept = joinTvSettings({ ...DEFAULT_TV_SETTINGS, hiddenRegions: ["FR"] }, { hiddenRegions: [] }, new Set(["hidden_regions"]));
+    assert.deepEqual(kept.hiddenRegions, ["FR"]);
 });
 
 test("the phone's reminder lead is read from the backup, and only a lead the TVs offer", () => {

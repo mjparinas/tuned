@@ -39,7 +39,7 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 | Search programme titles in the guide                                         | Complete   | Complete | Complete             | Partial (incomplete) | Vega warms Xtream guides on Search (≤500 channels, ~2 days ahead); beyond that only scrolled grid rows. Stick memory, not OS.                                                                                                                                                                                      |
 | Movie and show sorting                                                       | Complete   | Complete | Complete             | Complete             | Five orders; narrower background TMDB enrichment on the ports.                                                                                                                                                                                                                                                     |
 | Adult and 24/7 filtering                                                     | Complete   | Complete | Complete             | Complete             | Adult PIN when set on the account.                                                                                                                                                                                                                                                                                 |
-| Country, language, quick filters, hidden and pinned groups                   | Complete   | Complete | Partial (incomplete) | Partial (incomplete) | Shared `live-filters` / `pinned-groups`; per-profile device filters; `pinned_groups` / `hidden_groups` sync. **Hidden countries and languages** (`hidden_regions`, Settings › Countries and languages) are not synced or applied: a country hidden on the phone still shows on the TV.                             |
+| Country, language, quick filters, hidden and pinned groups                   | Complete   | Complete | Complete             | Complete             | Shared `live-filters` / `pinned-groups` / `regions`; per-profile device filters; `pinned_groups` / `hidden_groups` / `hidden_regions` sync; Settings › Countries and languages on both TVs ([below](#countries-and-languages-2026-12-03)).                                                                         |
 | Recent channels and custom favourite order                                   | Complete   | Complete | Complete             | Complete             | Recent capped at 200 on the TVs (storage). Order favourites syncs channel positions.                                                                                                                                                                                                                               |
 | Channel and movie favourites                                                 | Complete   | Complete | Complete             | Complete             | Account profile when available.                                                                                                                                                                                                                                                                                    |
 | Whole-show favourites                                                        | Complete   | Complete | Complete             | Complete             | `StableId.show` / `showFavouriteId` through the backup.                                                                                                                                                                                                                                                            |
@@ -105,12 +105,11 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 
 1. **Full settings sync** for phone-only SettingFields keys (TV-meaningful keys, SharedChannels / SharedCatalog upload, Live filters pin/hide, and accent / pure black already ship; overscan stays device-local).
 2. **Vega guide programme search** beyond the session warm ceilings (500 channels / ~2 days).
-3. **Hidden countries and languages** (`hidden_regions`) synced and applied on both TVs.
-4. **Guide fixes** (per-channel offset or remap, whole-guide offset, extra guide links).
-5. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
-6. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
-7. **What's new** on the TVs: Melvin to decide.
-8. Smaller leftovers: titles with no show in the playlist at all still do not match on Trakt/Simkl import (pending marks cover deferred rows).
+3. **Guide fixes** (per-channel offset or remap, whole-guide offset, extra guide links).
+4. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
+5. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
+6. **What's new** on the TVs: Melvin to decide.
+7. Smaller leftovers: titles with no show in the playlist at all still do not match on Trakt/Simkl import (pending marks cover deferred rows).
 
 ### Partial (OS-limited) — closest subset already shipped; Android remainder blocked
 
@@ -139,9 +138,9 @@ Sleep timer, multiview, live preview, offline title downloads and phone widgets,
 
 ## Code audit at 628c40d0 (2026-12-03)
 
-Every Android screen (`ui/`), player feature (`player/`) and the 92 keys in `SETTING_FIELDS` were searched for in `tv/shared`, `tv/tizen` and `tv/vega`, counting a feature under another name as present. The gaps above in **Outstanding** items 5 to 9 were not in this record before. The most serious is `hidden_regions`: it is not among the synced keys in `tv/shared/src/settings-sync.ts` and nothing under `tv/` reads it, so countries and languages hidden on the phone still show on a TV. The rest are app work, except What's new, which is a product choice.
+Every Android screen (`ui/`), player feature (`player/`) and the 92 keys in `SETTING_FIELDS` were searched for in `tv/shared`, `tv/tizen` and `tv/vega`, counting a feature under another name as present. The guide fixes, stream info, player preferences, Settings search and What's new items under **Outstanding** were not in this record before, nor was the most serious one, `hidden_regions`: it was not among the synced keys in `tv/shared/src/settings-sync.ts` and nothing under `tv/` read it, so countries and languages hidden on the phone still showed on a TV (closed the same day, [Countries and languages](#countries-and-languages-2026-12-03)). The rest are app work, except What's new, which is a product choice.
 
-Being built from this audit: hidden countries and languages on both TVs, Continue watching Edit / Clear all on both TVs, and guide-grid programme reminders on Samsung.
+Built from this audit: hidden countries and languages on both TVs, Continue watching Edit / Clear all on both TVs, and guide-grid programme reminders on Samsung.
 
 ## Changes since the 2026-12-02 inventory
 
@@ -230,7 +229,21 @@ Android TV's Live TV Filters sheet (`LiveFilters` / `LiveQuick`), pinned categor
 | Adult quick filter                                                        | Behind parental PIN; never persisted | Same (needs adult unlocked); never persisted                                                       | Same when adult categories are shown                                                                      |
 | Shared modules                                                            | `:core`                              | `@tuned/shared/live-filters`, `/pinned-groups`; `pinned_groups` / `hidden_groups` in settings-sync | Same                                                                                                      |
 
-**Honest leftover:** guide-backed "On now" genre offers are warmer when short EPG rows are already loaded (Vega list rows / Tizen now-and-next); without that, topic / country / language / quality / catch-up / watched / guide still apply. Hidden **countries** (`hidden_regions`) stay phone Settings — not the Live Filters sheet. Filmography's per-country hide stays as documented above.
+**Honest leftover:** guide-backed "On now" genre offers are warmer when short EPG rows are already loaded (Vega list rows / Tizen now-and-next); without that, topic / country / language / quality / catch-up / watched / guide still apply. Hidden **countries** (`hidden_regions`) are Settings › Countries and languages on both TVs since 2026-12-03 (below), and the sheet only offers countries that aren't hidden there.
+
+## Countries and languages (2026-12-03)
+
+Android's Settings › Countries and languages (`hidden_regions`, [playlist](playlist.md)) was ignored by both TV ports, so a country hidden on the phone still showed on a Samsung or Vega TV. Both now read and write it like any other synced setting, and Android TV's page is on both.
+
+| Behaviour                                                                                                             | Android TV                                               | Samsung Tizen                                                                          | Vega OS                                                                 |
+| --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `hidden_regions` from and to the account backup                                                                       | Yes                                                      | **Complete** (`@tuned/shared/settings-sync`)                                           | **Complete** (same)                                                     |
+| Hidden countries, languages and No country left out everywhere                                                        | Live TV, Movies, Shows, search, guide, scan, filmography | **Complete** — `visibleItems` (lists, search, guide, auto-tune, filmography)           | **Complete** — `shown()` (lists, search, guide, auto-tune, filmography) |
+| EN follows the English-speaking countries                                                                             | `RegionLanguages.effectiveHidden` over `seen_regions`    | **Complete** — `@tuned/shared/regions`, seen from the TV's own catalogue               | **Complete** — same                                                     |
+| Live Filters offers only countries that aren't hidden                                                                 | Yes                                                      | **Complete**                                                                           | **Complete**                                                            |
+| Settings › Countries and languages (languages, countries A to Z with counts, No country, search, Show all / Hide all) | Yes                                                      | **Complete** — lazy screen and copy (`regions-copy.ts`), outside the first-paint chunk | **Complete** — `RegionsScreen`                                          |
+
+**Honest leftovers:** `seen_regions` stays on each device, as on Android, so a TV reads it from its own catalogue (every region it has loaded this session on Samsung, the current lists on Vega). Vega reads a stream's country from the leading tag of its name or category (`regionTag`), not Android's full `Regions.detect` (no `tvg-country`, trailing brackets or written-out names), so a stream Android places by those shows under No country on Vega. Android's rule that a newly found country follows what most known ones do (`NewRegions`) runs on the phone and reaches the TVs through the backup; the TVs don't settle new countries themselves. Country names come from the TV's `Intl` when it has it, else English.
 
 ## In-player mini guide and start on the last channel (2026-12-02)
 
@@ -265,18 +278,18 @@ Android favourites a whole show under `StableId.show(showKey)` (FNV-1a 64 of `sh
 
 Android TV: cast on title pages → person route; filmography oldest first with playlist marking; show episode rows use TMDB 16:9 stills (`tmdb_seasons`, season on screen only). See [people](people.md) and [player](player.md) / [tv](tv.md) for the show page.
 
-| Behaviour                                 | Android TV                     | Samsung (Tizen)                                                   | Vega                                                              |
-| ----------------------------------------- | ------------------------------ | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Cast OK → person page                     | Yes                            | Yes                                                               | Yes                                                               |
-| Credits oldest first; talk/news left out  | Yes (`Filmography`)            | Yes (`@tuned/shared/tmdb` `orderCredits`)                         | Same shared helpers                                               |
-| Playlist titles marked and openable       | Yes (Room FTS + match)         | Yes (in-memory search + `creditMatches`)                          | Yes                                                               |
-| "In your playlist" chip                   | Yes                            | Yes                                                               | Yes                                                               |
-| Person cache 30 days                      | Yes (`person\|id` in metadata) | Yes (`tmdb.person.*` store)                                       | Yes                                                               |
-| Episode 16:9 still, season on screen only | Yes                            | Yes                                                               | Yes                                                               |
-| Provider image under TMDB still           | Yes (`episode.logo`)           | Yes (`Item.logo`)                                                 | Yes when Xtream sends `movie_image` / cover; otherwise plain tile |
-| Hidden countries / groups on filmography  | Yes                            | Visible-playlist filter (adult / 24/7); no per-country hide on TV | Same as Tizen                                                     |
+| Behaviour                                 | Android TV                     | Samsung (Tizen)                                           | Vega                                                              |
+| ----------------------------------------- | ------------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------- |
+| Cast OK → person page                     | Yes                            | Yes                                                       | Yes                                                               |
+| Credits oldest first; talk/news left out  | Yes (`Filmography`)            | Yes (`@tuned/shared/tmdb` `orderCredits`)                 | Same shared helpers                                               |
+| Playlist titles marked and openable       | Yes (Room FTS + match)         | Yes (in-memory search + `creditMatches`)                  | Yes                                                               |
+| "In your playlist" chip                   | Yes                            | Yes                                                       | Yes                                                               |
+| Person cache 30 days                      | Yes (`person\|id` in metadata) | Yes (`tmdb.person.*` store)                               | Yes                                                               |
+| Episode 16:9 still, season on screen only | Yes                            | Yes                                                       | Yes                                                               |
+| Provider image under TMDB still           | Yes (`episode.logo`)           | Yes (`Item.logo`)                                         | Yes when Xtream sends `movie_image` / cover; otherwise plain tile |
+| Hidden countries / groups on filmography  | Yes                            | Visible-playlist filter (adult / 24/7 / hidden countries) | Same as Tizen                                                     |
 
-**Hard gaps:** neither TV app has Android's full hidden-country filters on the person page (TV Settings hide adult and 24/7 only). Vega M3U deferred episodes rarely carry a provider still, so the plain tile is common until TMDB answers. Trailers stay as documented below (Vega WebView embed; Tizen opens the YouTube app) and do not block filmography or artwork.
+**Hard gaps:** Vega M3U deferred episodes rarely carry a provider still, so the plain tile is common until TMDB answers. Trailers stay as documented below (Vega WebView embed; Tizen opens the YouTube app) and do not block filmography or artwork.
 
 ## Whole-guide programme-title search (2026-12-02)
 
