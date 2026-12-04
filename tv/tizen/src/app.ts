@@ -30,7 +30,7 @@ import {
     SIGNED_OUT,
 } from "@tuned/shared";
 import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type CaptionPrefs } from "@tuned/shared/captions";
-import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
+import { DEFAULT_PLAYER_PREFS, playerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import { NO_FIXES, isOffset, programmesForChannel, type GuideFixMap } from "@tuned/shared/guide-apply";
@@ -53,8 +53,8 @@ import {
 } from "@tuned/shared/lists";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
-import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
-import { refreshDue, smallSettingKeysIn } from "@tuned/shared/small-settings";
+import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { refreshDue } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
@@ -310,31 +310,26 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
         now = { ...now, tvOffsetX: cal.offsetX, tvOffsetY: cal.offsetY, tvZoom: cal.zoom };
     }
     if ("accent" in next && !isAccent(now.accent)) now = { ...now, accent: "VIOLET" };
+    if (next.captionLanguage !== undefined) {
+        now = { ...now, captions: { ...now.captions, language: next.captionLanguage } };
+    } else if (next.captions && next.captions.language !== before.captions.language) {
+        now = { ...now, captionLanguage: next.captions.language };
+    }
     settings.set(now);
-    if ("hide247" in next) settingsChanged.add("hide_247");
-    if ("sortMovies" in next) settingsChanged.add("movie_sort");
-    if ("sortShows" in next) settingsChanged.add("show_sort");
-    if ("guideGrid" in next) settingsChanged.add("live_grid");
-    if ("channelNumbers" in next) settingsChanged.add("channel_numbers");
-    if ("tuneWaitS" in next) settingsChanged.add("tune_timeout_ms");
-    if ("pinnedGroups" in next) settingsChanged.add("pinned_groups");
-    if ("hiddenGroups" in next) settingsChanged.add("hidden_groups");
-    if ("hiddenRegions" in next) settingsChanged.add("hidden_regions");
-    if ("startOnLastChannel" in next) settingsChanged.add("start_on_last_channel");
-    if ("autoReconnect" in next) settingsChanged.add("auto_reconnect");
-    if ("backupCopies" in next) settingsChanged.add("backup_copies");
-    if ("autoPlayNext" in next) settingsChanged.add("auto_play_next");
-    if ("skipIntroMs" in next) settingsChanged.add("skip_intro_ms");
-    if ("autoSubtitles" in next) settingsChanged.add("auto_subtitles");
-    if ("accent" in next) settingsChanged.add("accent");
-    if ("pureBlack" in next) settingsChanged.add("pure_black");
-    if ("guideOffsetMinutes" in next) {
-        settingsChanged.add("guide_offset_minutes");
+    const { captions: nextCaptions, ...otherPatch } = next;
+    for (const key of changedSettingKeys(otherPatch as Record<string, unknown>)) settingsChanged.add(key);
+    if (nextCaptions) {
+        for (const key of changedCaptionKeys(
+            { captions: now.captions, audioLanguage: now.audioLanguage },
+            { captions: before.captions, audioLanguage: before.audioLanguage },
+        )) {
+            settingsChanged.add(key);
+        }
+    }
+    if (now.guideOffsetMinutes !== before.guideOffsetMinutes) {
         guide.clear();
         guideVersion.set((v) => v + 1);
     }
-    for (const key of changedPlayerPrefKeys(next)) settingsChanged.add(key);
-    for (const key of smallSettingKeysIn(next)) settingsChanged.add(key);
     applyAppearance({ accent: now.accent, pureBlack: now.pureBlack, calibration: calibrationOf(now) });
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
@@ -569,21 +564,34 @@ export async function runBackupSync(): Promise<boolean> {
         log,
     });
     if (!result.ok) return false;
-    const next = applyTvToSettings(settings.get(), result.settings, settingsChanged);
+    const savingSettings = adoptBackupSettings(result.settings);
     settingsChanged.clear();
-    if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
-        settings.set(next);
-        applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
-        await kv.set(KEYS.settings, JSON.stringify(storedSettings(next)));
-        libraryVersion.set((v) => v + 1);
-    }
+    await savingSettings;
     await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
-    if (result.copyText) await takeBackup(result.copyText);
+    if (result.copyText) await takeBackup(result.copyText, { settingsAlreadyApplied: true });
     // With the backup run, also keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
     await shareChannelsNow(true);
     await shareCatalogNow(true);
     if (result.refreshAt > 0) void refreshNow();
     return true;
+}
+
+async function adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>): Promise<void> {
+    const before = settings.get();
+    const next = applyTvToSettings(before, fromBackup, settingsChanged);
+    if (JSON.stringify(next) !== JSON.stringify(before)) {
+        settings.set(next);
+        applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
+        await kv.set(KEYS.settings, JSON.stringify(storedSettings(next)));
+        if (next.hideDeadChannels !== before.hideDeadChannels) {
+            void import("./channel-health.ts").then((m) => m.refreshDeadIds());
+        }
+        if (next.guideOffsetMinutes !== before.guideOffsetMinutes) {
+            guide.clear();
+            guideVersion.set((v) => v + 1);
+        }
+        libraryVersion.set((v) => v + 1);
+    }
 }
 
 /** Uploads SharedChannels for the playlist in use. Returns the shared helper's result. */
@@ -997,7 +1005,7 @@ export function accountHistoryEntry(androidId: string): HistoryEntry | null {
     return accountHistory.get()[p.id]?.find((h) => h.itemId === androidId) ?? null;
 }
 
-export async function takeBackup(text: string): Promise<void> {
+export async function takeBackup(text: string, { settingsAlreadyApplied = false } = {}): Promise<void> {
     const read = profilesFromBackup(text);
     const lists = listsFromBackup(text);
     const history = historyFromBackup(text);
@@ -1016,18 +1024,17 @@ export async function takeBackup(text: string): Promise<void> {
     await kv.set(KEYS.history, await seal(JSON.stringify(history)));
     await kv.set(KEYS.follows, JSON.stringify(followed));
     await kv.set(KEYS.guideFixes, JSON.stringify(fixes));
+    if (fixesChanged) {
+        guide.clear();
+        guideVersion.set((v) => v + 1);
+    }
     try {
         const copy = syncCopyOf(parseKeepingIds(text));
-        const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
-        const offsetChanged = next.guideOffsetMinutes !== settings.get().guideOffsetMinutes;
-        if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
-            settings.set(next);
-            applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
-            await kv.set(KEYS.settings, JSON.stringify(storedSettings(next)));
-        }
-        if (offsetChanged || fixesChanged) {
-            guide.clear();
-            guideVersion.set((v) => v + 1);
+        if (!settingsAlreadyApplied) {
+            await adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
+            const { introsFromCopy } = await import("@tuned/shared/backup-sync");
+            const { replaceIntros } = await import("@tuned/shared/intro");
+            await replaceIntros(kv, introsFromCopy(copy));
         }
         // Extra guide links from the phone: keep them on matching playlists so the next guide refresh fills gaps.
         if (Array.isArray(copy?.playlists)) {
@@ -1049,9 +1056,6 @@ export async function takeBackup(text: string): Promise<void> {
                 }
             }
         }
-        const { introsFromCopy } = await import("@tuned/shared/backup-sync");
-        const { replaceIntros } = await import("@tuned/shared/intro");
-        await replaceIntros(kv, introsFromCopy(copy));
     } catch (error) {
         log("Backup", `Couldn't apply settings: ${String((error as Error)?.message ?? error)}`);
     }

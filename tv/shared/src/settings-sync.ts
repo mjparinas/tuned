@@ -1,36 +1,43 @@
 // Settings the TV apps join with the Tuned account backup (docs/decisions/accounts.md), as Android/`SettingFields` do:
-// stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
-// Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
+// stored key names stay stable; every setting that means something on a TV is declared once in `TV_SETTING_FIELDS` so
+// reading, encoding, joining and change-tracking flow through without per-key plumbing in each TV app. Keys a TV
+// doesn't expose yet, phone-only keys, and overscan calibration (`tv_offset_*` / `tv_zoom`, kept device-local on Tizen
+// and Vega) are carried through untouched in `copy.settings` whenever the TV writes the backup.
+import {
+    CAPTION_EDGES,
+    CAPTION_FONTS,
+    CAPTION_SETTING_KEYS,
+    DEFAULT_CAPTIONS,
+    type CaptionEdge,
+    type CaptionFont,
+    type CaptionPrefs,
+    type CaptionStyle,
+} from "./captions.ts";
 import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import {
-    DEFAULT_SMALL_SETTINGS,
-    isSmallSetting,
-    SMALL_SETTING_KEYS,
-    SMALL_SETTINGS,
-    smallSettings,
-    type SmallSettings,
-} from "./small-settings.ts";
-import { isAccent, type Accent } from "./tv-calibrate.ts";
-import { isSortOrder, type SortOrder } from "./sort.ts";
-import {
+    CONTROLS_TIMEOUT_CHOICES,
     DEFAULT_PLAYER_PREFS,
-    PLAYER_PREF_KEYS,
-    encodePlayerPrefs,
-    joinPlayerPrefs,
-    playerPrefsFromBackup,
-    type PlayerPrefs,
+    isVideoFit,
+    SEEK_BACK_CHOICES,
+    SEEK_FORWARD_CHOICES,
+    type VideoFit,
 } from "./player-prefs.ts";
+import { DEFAULT_SMALL_SETTINGS, SMALL_SETTING_CHOICES } from "./small-settings.ts";
+import { isSortOrder, type SortOrder } from "./sort.ts";
+import { isAccent, type Accent } from "./tv-calibrate.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
 export type SettingWire = { b: boolean } | { i: number } | { l: number } | { f: number } | { s: string } | { set: string[] };
 
 /**
- * What both TV apps keep that also lives in the account backup. The player's own five (skip steps, controls timeout,
- * video fit, resume) are `PlayerPrefs` (`player-prefs.ts`); the smaller number settings (recording padding, reminder
- * lead, guide days, refresh hours) come from `@tuned/shared/small-settings`.
+ * Every TV-meaningful setting that flows through `copy.settings`.
+ *
+ * Required fields are owned by both TV apps today. Optional fields flow through automatically as soon as a TV exposes
+ * them in its settings object; while `undefined` on a TV, `encodeTvSettings` omits them so the backup's existing value
+ * passes through untouched.
  */
-export interface TvSettings extends PlayerPrefs, SmallSettings {
+export interface TvSettings {
     readonly hide247: boolean;
     readonly sortMovies: SortOrder;
     readonly sortShows: SortOrder;
@@ -47,6 +54,12 @@ export interface TvSettings extends PlayerPrefs, SmallSettings {
      * `none` for streams with no country (`@tuned/shared/regions`).
      */
     readonly hiddenRegions: readonly string[];
+    /** Settings › Channel health › Hide channels that keep failing. */
+    readonly hideDeadChannels: boolean;
+    /** Settings › Channel health › Hide channels that won't play. */
+    readonly hideFailedOnPlay: boolean;
+    /** Settings › Channel health › Hide empty event channels. */
+    readonly hidePlaceholders: boolean;
     readonly startOnLastChannel: boolean;
     readonly autoReconnect: boolean;
     readonly backupCopies: boolean;
@@ -57,8 +70,37 @@ export interface TvSettings extends PlayerPrefs, SmallSettings {
     readonly accent: Accent;
     /** Settings › Appearance › Pure black, for OLED. */
     readonly pureBlack: boolean;
-    /** Settings › Guide › Guide time offset (Android `guide_offset_minutes`), whole guide in minutes. */
-    readonly guideOffsetMinutes: number;
+
+    // ---- Captions & preferred audio language (`cc_*`, `audio_language`) ----
+    readonly audioLanguage?: string;
+    readonly ccEnabled?: boolean;
+    readonly ccLanguage?: string;
+    readonly ccReplay?: boolean;
+    readonly ccScale?: number;
+    readonly ccText?: number;
+    readonly ccBackground?: number;
+    readonly ccBackgroundOpacity?: number;
+    readonly ccWindow?: number;
+    readonly ccEdge?: CaptionEdge;
+    readonly ccEdgeColor?: number;
+    readonly ccFont?: CaptionFont;
+    readonly ccBold?: boolean;
+    readonly ccOverride?: boolean;
+    readonly ccBottom?: number;
+
+    // ---- Refresh, guide & recording ----
+    readonly playlistRefreshHours?: number;
+    readonly reminderLeadMin?: number;
+    readonly recordPaddingMin?: number;
+    readonly guideDays?: number;
+    readonly guideOffsetMinutes?: number;
+
+    // ---- Player preferences ----
+    readonly resumePlayback?: boolean;
+    readonly videoFit?: VideoFit;
+    readonly controlsTimeoutMs?: number;
+    readonly seekBackMs?: number;
+    readonly seekForwardMs?: number;
 }
 
 export const DEFAULT_TV_SETTINGS: TvSettings = {
@@ -71,6 +113,9 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     pinnedGroups: "",
     hiddenGroups: [],
     hiddenRegions: [],
+    hideDeadChannels: true,
+    hideFailedOnPlay: true,
+    hidePlaceholders: true,
     startOnLastChannel: false,
     autoReconnect: true,
     backupCopies: true,
@@ -103,76 +148,11 @@ const TO_ANDROID_SORT: Record<SortOrder, string> = {
     title: "TITLE",
 };
 
-/**
- * Keys the TV reads from and writes into `copy.settings`. Captions (`cc_*`, `audio_language`) stay on the captions
- * path. Phone-only / device-only SettingFields keys are listed in docs/decisions/tv-parity.md and left alone.
- */
-export const TV_SETTING_KEYS = [
-    "hide_247",
-    "movie_sort",
-    "show_sort",
-    "live_grid",
-    "channel_numbers",
-    "tune_timeout_ms",
-    "pinned_groups",
-    "hidden_groups",
-    "hidden_regions",
-    "start_on_last_channel",
-    "auto_reconnect",
-    "backup_copies",
-    "auto_play_next",
-    "skip_intro_ms",
-    "auto_subtitles",
-    "accent",
-    "pure_black",
-    "guide_offset_minutes",
-    ...PLAYER_PREF_KEYS,
-    ...SMALL_SETTINGS.map((name) => SMALL_SETTING_KEYS[name]),
-] as const;
-
-/**
- * Android SettingFields that stay off the TV settings join: phone chrome (theme, PiP, mini player, gestures),
- * device-only hardware choices, and sync bookkeeping. Captions sync separately via `@tuned/shared/captions`.
- */
-export const DEVICE_ONLY_SETTING_KEYS = [
-    "theme",
-    "dynamic_colour",
-    "lighter_mode",
-    "warm_next_screens",
-    "picture_in_picture",
-    "mini_player",
-    "background_play",
-    "media_buttons",
-    "player_gestures",
-    "landscape_playback",
-    "pull_to_refresh",
-    "app_shortcuts",
-    "always_show_scrollbar",
-    "unmetered_only",
-    "check_updates",
-    "usage_stats",
-    "auto_report",
-    "audio_delay_ms",
-    "tunneled_playback",
-    "load_episodes_on_open",
-    "skip_hidden_at_import",
-    "last_tab",
-    "seen_regions",
-    "last_playlist_sync",
-    "last_guide_sync",
-    "last_sync_error",
-    "server_timezone",
-    "profile_id",
-    "kids_profile",
-    "profile_count",
-    "profiles_seen",
-] as const;
-
-function decode(wire: unknown): unknown {
+function decodeWire(wire: unknown): unknown {
     if (!wire || typeof wire !== "object" || Array.isArray(wire)) return null;
     const entries = Object.entries(wire as Record<string, unknown>);
     if (entries.length !== 1) return null;
-    const [type, value] = entries[0];
+    const [type, value] = entries[0]!;
     switch (type) {
         case "b":
             return typeof value === "boolean" ? value : null;
@@ -194,150 +174,490 @@ function decode(wire: unknown): unknown {
     }
 }
 
-function sortFromAndroid(value: unknown): SortOrder | null {
-    if (typeof value !== "string") return null;
-    if (isSortOrder(value)) return value;
-    return FROM_ANDROID_SORT[value] ?? null;
+/** Unwraps a single setting value from either Android's typed wire form (`{ b: true }`) or a flat primitive. */
+export function unwrapSetting(value: unknown): unknown {
+    if (value && typeof value === "object" && !Array.isArray(value)) return decodeWire(value);
+    return value;
 }
 
-function tuneFromMs(ms: unknown): number | null {
-    if (typeof ms !== "number" || !Number.isFinite(ms)) return null;
-    const seconds = Math.round(ms / 1000);
-    return (TUNE_WAITS as readonly number[]).includes(seconds) ? seconds : null;
+function sortFromAndroid(value: unknown): SortOrder | undefined {
+    if (typeof value !== "string") return undefined;
+    if (isSortOrder(value)) return value;
+    return FROM_ANDROID_SORT[value];
 }
+
+function tuneFromMs(ms: unknown): number | undefined {
+    if (typeof ms !== "number" || !Number.isFinite(ms)) return undefined;
+    const seconds = Math.round(ms / 1000);
+    return (TUNE_WAITS as readonly number[]).includes(seconds) ? seconds : undefined;
+}
+
+function boolVal(v: unknown): boolean | undefined {
+    return typeof v === "boolean" ? v : undefined;
+}
+
+function strVal(v: unknown): string | undefined {
+    return typeof v === "string" ? v : undefined;
+}
+
+function numberChoice(choices: readonly number[]): (v: unknown) => number | undefined {
+    return (v) => (typeof v === "number" && choices.includes(v) ? v : undefined);
+}
+
+function floatInRange(min: number, max: number): (v: unknown) => number | undefined {
+    return (v) => (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : undefined);
+}
+
+/** Android stores ARGB colours as signed 32-bit Ints (`-1`); JS keeps unsigned 32-bit (`0xffffffff`). */
+function argbFromWire(v: unknown): number | undefined {
+    return typeof v === "number" && Number.isFinite(v) ? v >>> 0 : undefined;
+}
+
+function argbToWire(v: number): SettingWire {
+    return { i: v | 0 };
+}
+
+function sortedSet(list: readonly string[]): SettingWire {
+    return { set: [...list].sort() };
+}
+
+/** One synced setting: Android wire key, `TvSettings` property, optional local aliases, and wire codecs. */
+export interface TvSettingField<K extends keyof TvSettings = keyof TvSettings> {
+    readonly key: string;
+    readonly prop: K;
+    /** Alternative local property names used on Tizen or Vega (`guideGrid` for `liveGrid`, etc.). */
+    readonly aliases?: readonly string[];
+    readonly fromWire: (raw: unknown) => NonNullable<TvSettings[K]> | undefined;
+    readonly toWire: (value: NonNullable<TvSettings[K]>) => SettingWire;
+}
+
+function field<K extends keyof TvSettings>(spec: TvSettingField<K>): TvSettingField {
+    return spec as unknown as TvSettingField;
+}
+
+/**
+ * Every Android `SETTING_FIELDS` key that syncs two-way with TV apps. Grouped by area like `data/SettingFields.kt`.
+ * Adding a row here automatically wires decode, encode, join and change-tracking for both Tizen and Vega.
+ */
+export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
+    // Appearance
+    field({ key: "pure_black", prop: "pureBlack", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "accent", prop: "accent", fromWire: (v) => (isAccent(v) ? v : undefined), toWire: (s) => ({ s }) }),
+    // Start and lists
+    field({ key: "live_grid", prop: "liveGrid", aliases: ["guideGrid"], fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "movie_sort", prop: "sortMovies", fromWire: sortFromAndroid, toWire: (s) => ({ s: TO_ANDROID_SORT[s] }) }),
+    field({ key: "show_sort", prop: "sortShows", fromWire: sortFromAndroid, toWire: (s) => ({ s: TO_ANDROID_SORT[s] }) }),
+    field({ key: "channel_numbers", prop: "channelNumbers", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "start_on_last_channel", prop: "startOnLastChannel", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "pinned_groups", prop: "pinnedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
+    // What's hidden
+    field({
+        key: "hidden_regions",
+        prop: "hiddenRegions",
+        fromWire: (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : undefined),
+        toWire: sortedSet,
+    }),
+    field({
+        key: "hidden_groups",
+        prop: "hiddenGroups",
+        fromWire: (v) => (Array.isArray(v) ? v.map(String).filter((k) => k.startsWith("g:")) : undefined),
+        toWire: sortedSet,
+    }),
+    field({ key: "hide_dead_channels", prop: "hideDeadChannels", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "hide_failed_on_play", prop: "hideFailedOnPlay", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "hide_placeholders", prop: "hidePlaceholders", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "hide_247", prop: "hide247", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    // Refresh and guide
+    field({
+        key: "playlist_refresh_hours",
+        prop: "playlistRefreshHours",
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.playlistRefreshHours),
+        toWire: (i) => ({ i }),
+    }),
+    field({
+        key: "reminder_lead_minutes",
+        prop: "reminderLeadMin",
+        aliases: ["reminderLeadMinutes"],
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.reminderLeadMin),
+        toWire: (i) => ({ i }),
+    }),
+    field({
+        key: "guide_days",
+        prop: "guideDays",
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.guideDays),
+        toWire: (i) => ({ i }),
+    }),
+    field({
+        key: "guide_offset_minutes",
+        prop: "guideOffsetMinutes",
+        fromWire: (v) => (isOffset(v) ? v : undefined),
+        toWire: (i) => ({ i }),
+    }),
+    // Player
+    field({ key: "audio_language", prop: "audioLanguage", fromWire: strVal, toWire: (s) => ({ s }) }),
+    field({ key: "resume_playback", prop: "resumePlayback", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "auto_play_next", prop: "autoPlayNext", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "backup_copies", prop: "backupCopies", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({
+        key: "record_padding_minutes",
+        prop: "recordPaddingMin",
+        aliases: ["recordPaddingMinutes"],
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.recordPaddingMin),
+        toWire: (i) => ({ i }),
+    }),
+    field({ key: "auto_reconnect", prop: "autoReconnect", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "video_fit", prop: "videoFit", fromWire: (v) => (isVideoFit(v) ? v : undefined), toWire: (s) => ({ s }) }),
+    field({
+        key: "controls_timeout_ms",
+        prop: "controlsTimeoutMs",
+        fromWire: numberChoice(CONTROLS_TIMEOUT_CHOICES),
+        toWire: (i) => ({ i }),
+    }),
+    field({
+        key: "seek_back_ms",
+        prop: "seekBackMs",
+        fromWire: numberChoice(SEEK_BACK_CHOICES),
+        toWire: (l) => ({ l }),
+    }),
+    field({
+        key: "seek_forward_ms",
+        prop: "seekForwardMs",
+        fromWire: numberChoice(SEEK_FORWARD_CHOICES),
+        toWire: (l) => ({ l }),
+    }),
+    field({
+        key: "skip_intro_ms",
+        prop: "skipIntroMs",
+        fromWire: (v) => (typeof v === "number" && isSkipIntroMs(v) ? v : undefined),
+        toWire: (l) => ({ l }),
+    }),
+    // Auto-tune
+    field({ key: "tune_timeout_ms", prop: "tuneWaitS", fromWire: tuneFromMs, toWire: (s) => ({ i: s * 1000 }) }),
+    // Captions
+    field({ key: "cc_enabled", prop: "ccEnabled", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "cc_language", prop: "ccLanguage", aliases: ["captionLanguage"], fromWire: strVal, toWire: (s) => ({ s }) }),
+    field({ key: "cc_replay", prop: "ccReplay", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "cc_scale", prop: "ccScale", fromWire: floatInRange(0.25, 4), toWire: (f) => ({ f }) }),
+    field({ key: "cc_text", prop: "ccText", fromWire: argbFromWire, toWire: argbToWire }),
+    field({ key: "cc_background", prop: "ccBackground", fromWire: argbFromWire, toWire: argbToWire }),
+    field({ key: "cc_background_opacity", prop: "ccBackgroundOpacity", fromWire: floatInRange(0, 1), toWire: (f) => ({ f }) }),
+    field({ key: "cc_window", prop: "ccWindow", fromWire: argbFromWire, toWire: argbToWire }),
+    field({
+        key: "cc_edge",
+        prop: "ccEdge",
+        fromWire: (v) => (typeof v === "string" && (CAPTION_EDGES as readonly string[]).includes(v) ? (v as CaptionEdge) : undefined),
+        toWire: (s) => ({ s }),
+    }),
+    field({ key: "cc_edge_color", prop: "ccEdgeColor", fromWire: argbFromWire, toWire: argbToWire }),
+    field({
+        key: "cc_font",
+        prop: "ccFont",
+        fromWire: (v) => (typeof v === "string" && (CAPTION_FONTS as readonly string[]).includes(v) ? (v as CaptionFont) : undefined),
+        toWire: (s) => ({ s }),
+    }),
+    field({ key: "cc_bold", prop: "ccBold", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "cc_override", prop: "ccOverride", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "cc_bottom", prop: "ccBottom", fromWire: floatInRange(0, 0.5), toWire: (f) => ({ f }) }),
+    field({ key: "auto_subtitles", prop: "autoSubtitles", fromWire: boolVal, toWire: (b) => ({ b }) }),
+];
+
+/** Every Android `SETTING_FIELDS` key handled two-way by `TV_SETTING_FIELDS`. */
+export const TV_SETTING_KEYS: readonly string[] = TV_SETTING_FIELDS.map((f) => f.key);
+
+/**
+ * Backed-up keys the TVs read from the account backup (through dedicated readers) and carry through untouched when
+ * writing: the phone or website owns edits to them.
+ */
+export const READ_ONLY_BACKUP_SETTING_KEYS = ["followed_events", "refresh_requested_at"] as const;
+
+/**
+ * Backed-up Android `SETTING_FIELDS` keys that mean nothing on Tizen/Vega (or stay device-local on purpose, like TV
+ * overscan calibration). Neither read nor overwritten by the TV: carried through untouched in `copy.settings`.
+ */
+export const PASSTHROUGH_SETTING_KEYS = [
+    // Appearance: TVs are always dark; overscan calibration stays device-local on Tizen and Vega.
+    "theme",
+    "dynamic_colour",
+    "tv_offset_x",
+    "tv_offset_y",
+    "tv_zoom",
+    // Start and lists: phone chrome or Android-only options.
+    "start_tab",
+    "show_guide_in_list",
+    "always_show_scrollbar",
+    "pull_to_refresh",
+    "app_shortcuts",
+    // Refresh and guide: phone network policy or Android-only guide options.
+    "guide_refresh_hours",
+    "time_zone",
+    "unmetered_only",
+    "keep_playlist_copies",
+    // Player: phone chrome or Media3 / OS-blocked options.
+    "buffer",
+    "match_frame_rate",
+    "live_rewind_minutes",
+    "picture_in_picture",
+    "mini_player",
+    "background_play",
+    "media_buttons",
+    "player_gestures",
+    "landscape_playback",
+    // Auto-tune: TV players don't reliably report video height before play.
+    "tune_min_height",
+    // Network and updates: browser/TV stacks restrict custom UA; stores update TV apps.
+    "user_agent",
+    "check_updates",
+    // Profiles: TVs always ask "Who's watching?" when multiple profiles exist.
+    "ask_profile_at_start",
+] as const;
+
+/**
+ * Android `.notBackedUp()` `SETTING_FIELDS` keys: device-only on Android too, never synced into the account backup.
+ */
+export const NOT_APPLICABLE_SETTING_KEYS = [
+    "lighter_mode",
+    "warm_next_screens",
+    "last_tab",
+    "seen_regions",
+    "load_episodes_on_open",
+    "skip_hidden_at_import",
+    "last_playlist_sync",
+    "last_guide_sync",
+    "last_sync_error",
+    "server_timezone",
+    "audio_delay_ms",
+    "tunneled_playback",
+    "usage_stats",
+    "auto_report",
+    "profile_id",
+    "kids_profile",
+    "profile_count",
+    "profiles_seen",
+] as const;
+
+/** Every Android `SETTING_FIELDS` key that stays off the TV settings join (pass-through + not applicable). */
+export const DEVICE_ONLY_SETTING_KEYS: readonly string[] = [...PASSTHROUGH_SETTING_KEYS, ...NOT_APPLICABLE_SETTING_KEYS];
+
+/** CaptionStyle property ↔ TvSettings property ↔ Android wire key. */
+const CAPTION_STYLE_MAP: readonly {
+    readonly style: keyof CaptionStyle;
+    readonly prop: keyof TvSettings;
+    readonly key: string;
+}[] = [
+    { style: "enabled", prop: "ccEnabled", key: "cc_enabled" },
+    { style: "language", prop: "ccLanguage", key: "cc_language" },
+    { style: "replay", prop: "ccReplay", key: "cc_replay" },
+    { style: "textScale", prop: "ccScale", key: "cc_scale" },
+    { style: "textColor", prop: "ccText", key: "cc_text" },
+    { style: "backgroundColor", prop: "ccBackground", key: "cc_background" },
+    { style: "backgroundOpacity", prop: "ccBackgroundOpacity", key: "cc_background_opacity" },
+    { style: "windowColor", prop: "ccWindow", key: "cc_window" },
+    { style: "edge", prop: "ccEdge", key: "cc_edge" },
+    { style: "edgeColor", prop: "ccEdgeColor", key: "cc_edge_color" },
+    { style: "font", prop: "ccFont", key: "cc_font" },
+    { style: "bold", prop: "ccBold", key: "cc_bold" },
+    { style: "overrideStreamStyle", prop: "ccOverride", key: "cc_override" },
+    { style: "bottomPadding", prop: "ccBottom", key: "cc_bottom" },
+];
+
+type MutablePartialTv = { -readonly [K in keyof TvSettings]?: TvSettings[K] };
 
 /**
  * The TV-relevant settings in a backup's `copy.settings` map. Missing or unreadable keys are left out so the device's
  * own value stays.
  */
-type MutablePartialTv = { -readonly [K in keyof TvSettings]?: TvSettings[K] };
-
 export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) return {};
     const map = settings as Record<string, unknown>;
     const out: MutablePartialTv = {};
-    const hide247 = decode(map.hide_247);
-    if (typeof hide247 === "boolean") out.hide247 = hide247;
-    const movies = sortFromAndroid(decode(map.movie_sort));
-    if (movies) out.sortMovies = movies;
-    const shows = sortFromAndroid(decode(map.show_sort));
-    if (shows) out.sortShows = shows;
-    const liveGrid = decode(map.live_grid);
-    if (typeof liveGrid === "boolean") out.liveGrid = liveGrid;
-    const channelNumbers = decode(map.channel_numbers);
-    if (typeof channelNumbers === "boolean") out.channelNumbers = channelNumbers;
-    const tune = tuneFromMs(decode(map.tune_timeout_ms));
-    if (tune != null) out.tuneWaitS = tune;
-    const pinned = decode(map.pinned_groups);
-    if (typeof pinned === "string") out.pinnedGroups = pinned;
-    const hidden = decode(map.hidden_groups);
-    if (Array.isArray(hidden)) out.hiddenGroups = hidden.map(String).filter((k) => k.startsWith("g:"));
-    const regions = decode(map.hidden_regions);
-    if (Array.isArray(regions)) out.hiddenRegions = regions.map(String).filter(Boolean);
-    const startOnLast = decode(map.start_on_last_channel);
-    if (typeof startOnLast === "boolean") out.startOnLastChannel = startOnLast;
-    const autoReconnect = decode(map.auto_reconnect);
-    if (typeof autoReconnect === "boolean") out.autoReconnect = autoReconnect;
-    const backupCopies = decode(map.backup_copies);
-    if (typeof backupCopies === "boolean") out.backupCopies = backupCopies;
-    const autoPlayNext = decode(map.auto_play_next);
-    if (typeof autoPlayNext === "boolean") out.autoPlayNext = autoPlayNext;
-    const skipIntro = decode(map.skip_intro_ms);
-    if (typeof skipIntro === "number" && isSkipIntroMs(skipIntro)) out.skipIntroMs = skipIntro;
-    const autoSubtitles = decode(map.auto_subtitles);
-    if (typeof autoSubtitles === "boolean") out.autoSubtitles = autoSubtitles;
-    const accent = decode(map.accent);
-    if (isAccent(accent)) out.accent = accent;
-    const pureBlack = decode(map.pure_black);
-    if (typeof pureBlack === "boolean") out.pureBlack = pureBlack;
-    const guideOffset = decode(map.guide_offset_minutes);
-    if (isOffset(guideOffset)) out.guideOffsetMinutes = guideOffset;
-    Object.assign(out, playerPrefsFromBackup(map));
-    // A number the TV's row doesn't offer is left out, so the TV keeps its own.
-    for (const name of SMALL_SETTINGS) {
-        const value = decode(map[SMALL_SETTING_KEYS[name]]);
-        if (isSmallSetting(name, value)) out[name] = value;
+    for (const f of TV_SETTING_FIELDS) {
+        if (!(f.key in map)) continue;
+        const decoded = f.fromWire(unwrapSetting(map[f.key]));
+        if (decoded !== undefined) (out as Record<string, unknown>)[f.prop] = decoded;
     }
     return out;
 }
 
-/** Encodes this TV's settings in Android's wire form, for joining into or pushing the backup. */
-export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire> {
-    return {
-        hide_247: { b: prefs.hide247 },
-        movie_sort: { s: TO_ANDROID_SORT[prefs.sortMovies] },
-        show_sort: { s: TO_ANDROID_SORT[prefs.sortShows] },
-        live_grid: { b: prefs.liveGrid },
-        channel_numbers: { b: prefs.channelNumbers },
-        tune_timeout_ms: { i: prefs.tuneWaitS * 1000 },
-        pinned_groups: { s: prefs.pinnedGroups },
-        hidden_groups: { set: [...prefs.hiddenGroups] },
-        hidden_regions: { set: [...prefs.hiddenRegions] },
-        start_on_last_channel: { b: prefs.startOnLastChannel },
-        auto_reconnect: { b: prefs.autoReconnect },
-        backup_copies: { b: prefs.backupCopies },
-        auto_play_next: { b: prefs.autoPlayNext },
-        skip_intro_ms: { l: prefs.skipIntroMs },
-        auto_subtitles: { b: prefs.autoSubtitles },
-        accent: { s: prefs.accent },
-        pure_black: { b: prefs.pureBlack },
-        guide_offset_minutes: { i: prefs.guideOffsetMinutes },
-        ...encodePlayerPrefs(prefs),
-        ...Object.fromEntries(SMALL_SETTINGS.map((name) => [SMALL_SETTING_KEYS[name], { i: prefs[name] }])),
-    };
+/**
+ * Encodes this TV's settings in Android's wire form, for joining into or pushing the backup. Only defined fields are
+ * emitted, so keys a TV doesn't own yet never overwrite the backup's values. Keys are sorted like Android's snapshot.
+ */
+export function encodeTvSettings(prefs: Partial<TvSettings>): Record<string, SettingWire> {
+    const entries: [string, SettingWire][] = [];
+    for (const f of TV_SETTING_FIELDS) {
+        const value = prefs[f.prop];
+        if (value === undefined) continue;
+        entries.push([f.key, f.toWire(value as never)]);
+    }
+    entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return Object.fromEntries(entries);
 }
 
 /**
  * Joins the backup's TV settings onto this device's. Keys in `changedSince` (touched while a sync ran) keep the local
- * choice, as Android's `SettingsRepository.restore(since)` does.
+ * choice, as Android's `SettingsRepository.restore(since)` does. Optional fields absent from `local` are not invented.
  */
-export function joinTvSettings(
-    local: TvSettings,
+export function joinTvSettings<T extends Partial<TvSettings>>(
+    local: T,
     fromBackup: Partial<TvSettings>,
     changedSince: ReadonlySet<string> = new Set(),
-): TvSettings {
-    const pick = <K extends keyof TvSettings>(key: K, backupKey: string): TvSettings[K] => {
-        if (changedSince.has(backupKey)) return local[key];
-        const next = fromBackup[key];
-        return next !== undefined ? (next as TvSettings[K]) : local[key];
-    };
-    return {
-        hide247: pick("hide247", "hide_247"),
-        sortMovies: pick("sortMovies", "movie_sort"),
-        sortShows: pick("sortShows", "show_sort"),
-        liveGrid: pick("liveGrid", "live_grid"),
-        channelNumbers: pick("channelNumbers", "channel_numbers"),
-        tuneWaitS: pick("tuneWaitS", "tune_timeout_ms"),
-        pinnedGroups: pick("pinnedGroups", "pinned_groups"),
-        hiddenGroups: pick("hiddenGroups", "hidden_groups"),
-        hiddenRegions: pick("hiddenRegions", "hidden_regions"),
-        startOnLastChannel: pick("startOnLastChannel", "start_on_last_channel"),
-        autoReconnect: pick("autoReconnect", "auto_reconnect"),
-        backupCopies: pick("backupCopies", "backup_copies"),
-        autoPlayNext: pick("autoPlayNext", "auto_play_next"),
-        skipIntroMs: pick("skipIntroMs", "skip_intro_ms"),
-        autoSubtitles: pick("autoSubtitles", "auto_subtitles"),
-        accent: pick("accent", "accent"),
-        pureBlack: pick("pureBlack", "pure_black"),
-        guideOffsetMinutes: pick("guideOffsetMinutes", "guide_offset_minutes"),
-        ...joinPlayerPrefs(local, fromBackup, changedSince),
-        ...smallSettings(Object.fromEntries(SMALL_SETTINGS.map((name) => [name, pick(name, SMALL_SETTING_KEYS[name])]))),
-    };
+): T {
+    const out = { ...local } as Record<string, unknown>;
+    for (const f of TV_SETTING_FIELDS) {
+        if (local[f.prop] === undefined) continue;
+        if (changedSince.has(f.key)) continue;
+        const next = fromBackup[f.prop];
+        if (next !== undefined) out[f.prop] = Array.isArray(next) ? [...next] : next;
+    }
+    return out as T;
 }
 
 /**
- * Puts this TV's settings into a sync copy's `settings` map without dropping phone-only keys the backup already has.
+ * Puts this TV's settings into a sync copy's `settings` map without dropping phone-only, overscan, or unknown keys the
+ * backup already has. Keys are sorted so equal states produce the same fingerprint.
  */
 export function mergeSettingsIntoCopy(
     remoteSettings: Record<string, unknown> | null | undefined,
-    prefs: TvSettings,
+    prefs: Partial<TvSettings>,
 ): Record<string, SettingWire | unknown> {
-    return { ...(remoteSettings ?? {}), ...encodeTvSettings(prefs) };
+    const combined: Record<string, unknown> = { ...(remoteSettings ?? {}), ...encodeTvSettings(prefs) };
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(combined).sort()) sorted[key] = combined[key];
+    return sorted;
+}
+
+/**
+ * Builds a `Partial<TvSettings>` from a TV app's local settings object (and optional standalone `CaptionPrefs`),
+ * matching canonical property names and aliases automatically. Any key not present on `local` stays omitted so the
+ * backup's value passes through untouched.
+ */
+export function pickTvSettings(local: Record<string, unknown>, captions?: CaptionPrefs | null): Partial<TvSettings> {
+    const out: Record<string, unknown> = {};
+    for (const f of TV_SETTING_FIELDS) {
+        let value = local[f.prop];
+        if (value === undefined && f.aliases) {
+            for (const alias of f.aliases) {
+                if (local[alias] !== undefined) {
+                    value = local[alias];
+                    break;
+                }
+            }
+        }
+        if (value !== undefined) out[f.prop] = value;
+    }
+    const cap: CaptionPrefs | null =
+        captions ??
+        (local.captions && typeof local.captions === "object"
+            ? {
+                  captions: local.captions as CaptionStyle,
+                  audioLanguage: typeof local.audioLanguage === "string" ? local.audioLanguage : "",
+              }
+            : null);
+    if (cap) {
+        out.audioLanguage = cap.audioLanguage;
+        for (const m of CAPTION_STYLE_MAP) {
+            const v = cap.captions[m.style];
+            if (v !== undefined) out[m.prop] = v;
+        }
+        // If the TV also keeps an OpenSubtitles `captionLanguage` and `captions.language` is blank, prefer whichever is set.
+        if (!cap.captions.language && typeof local.captionLanguage === "string" && local.captionLanguage) {
+            out.ccLanguage = local.captionLanguage;
+        }
+    }
+    return out as Partial<TvSettings>;
+}
+
+/**
+ * Applies synced `TvSettings` back onto a TV app's local settings object (including aliased fields and an embedded
+ * `captions: CaptionStyle` if present), keeping any key in `changedSince`.
+ */
+export function applyTvSettingsTo<T extends Record<string, unknown>>(
+    local: T,
+    fromBackup: Partial<TvSettings>,
+    changedSince: ReadonlySet<string> = new Set(),
+): T {
+    const out = { ...local } as Record<string, unknown>;
+    for (const f of TV_SETTING_FIELDS) {
+        if (changedSince.has(f.key)) continue;
+        const next = fromBackup[f.prop];
+        if (next === undefined) continue;
+        const copy = Array.isArray(next) ? [...next] : next;
+        if (f.prop in local && local[f.prop] !== undefined) out[f.prop] = copy;
+        if (f.aliases) {
+            for (const alias of f.aliases) {
+                if (alias in local && local[alias] !== undefined) out[alias] = Array.isArray(next) ? [...next] : next;
+            }
+        }
+    }
+    if (local.captions && typeof local.captions === "object") {
+        const updated = applyTvCaptions(
+            {
+                captions: local.captions as CaptionStyle,
+                audioLanguage: typeof out.audioLanguage === "string" ? out.audioLanguage : "",
+            },
+            fromBackup,
+            changedSince,
+        );
+        out.captions = updated.captions;
+        if ("audioLanguage" in local) out.audioLanguage = updated.audioLanguage;
+    }
+    return out as T;
+}
+
+/** Applies synced caption fields from `fromBackup` onto a `CaptionPrefs`, keeping any key in `changedSince`. */
+export function applyTvCaptions(
+    local: CaptionPrefs,
+    fromBackup: Partial<TvSettings>,
+    changedSince: ReadonlySet<string> = new Set(),
+): CaptionPrefs {
+    const style = { ...local.captions } as Record<string, unknown>;
+    for (const m of CAPTION_STYLE_MAP) {
+        if (changedSince.has(m.key)) continue;
+        const next = fromBackup[m.prop];
+        if (next !== undefined) style[m.style] = next;
+    }
+    const audioLanguage =
+        !changedSince.has("audio_language") && fromBackup.audioLanguage !== undefined ? fromBackup.audioLanguage : local.audioLanguage;
+    return { captions: style as unknown as CaptionStyle, audioLanguage };
+}
+
+/** Extracts `CaptionPrefs` from a `Partial<TvSettings>` (missing fields keep Android defaults), or null if none present. */
+export function captionPrefsFromTv(fromBackup: Partial<TvSettings>): CaptionPrefs | null {
+    const hasAny = fromBackup.audioLanguage !== undefined || CAPTION_STYLE_MAP.some((m) => fromBackup[m.prop] !== undefined);
+    if (!hasAny) return null;
+    return applyTvCaptions({ captions: DEFAULT_CAPTIONS, audioLanguage: "" }, fromBackup);
+}
+
+/**
+ * Android wire keys touched by a local settings patch (`saveSettings(patch)` / `setPrefs(patch)`), for `changedSince`.
+ * Overscan calibration and other device-local properties return nothing.
+ */
+export function changedSettingKeys(patch: Record<string, unknown>): string[] {
+    const keys = new Set<string>();
+    for (const f of TV_SETTING_FIELDS) {
+        if (f.prop in patch) keys.add(f.key);
+        else if (f.aliases?.some((a) => a in patch)) keys.add(f.key);
+    }
+    if ("captions" in patch) {
+        for (const m of CAPTION_STYLE_MAP) keys.add(m.key);
+    }
+    return [...keys];
+}
+
+/** Android wire keys that differ between two `CaptionPrefs` objects (or all caption keys if `before` is omitted). */
+export function changedCaptionKeys(after: CaptionPrefs, before?: CaptionPrefs): string[] {
+    if (!before) return [...CAPTION_SETTING_KEYS];
+    const keys: string[] = [];
+    if (after.audioLanguage !== before.audioLanguage) keys.push("audio_language");
+    for (const m of CAPTION_STYLE_MAP) {
+        if (after.captions[m.style] !== before.captions[m.style]) keys.push(m.key);
+    }
+    return keys;
 }
 
 /** When the website asked every device to refresh (`refresh_requested_at`), or 0 when it hasn't. */
 export function refreshRequestedAt(settings: unknown): number {
     if (!settings || typeof settings !== "object" || Array.isArray(settings)) return 0;
-    const value = decode((settings as Record<string, unknown>).refresh_requested_at);
+    const value = decodeWire((settings as Record<string, unknown>).refresh_requested_at);
     return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

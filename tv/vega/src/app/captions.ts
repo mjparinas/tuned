@@ -19,6 +19,9 @@ import {
     type PlaybackTrackMemory,
 } from "@tuned/shared/playbackTracks";
 import { beginReplay, tickReplay, type ReplayCaptionsState } from "@tuned/shared/replayCaptions";
+import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { parseKeepingIds } from "@tuned/shared/lists";
+import { captionPrefsFromTv, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import type { KeyValueStore } from "@tuned/shared/platform";
 import type { Playable } from "../core/models";
 import type { PlayerTracks } from "../core/tracks";
@@ -70,14 +73,15 @@ export function saveCaptionPrefs(store: KeyValueStore, prefs: CaptionPrefs): Pro
     return store.set(CAPTIONS_KEY, JSON.stringify(captionPrefsToSettings(prefs)));
 }
 
-/** The phone's caption settings in the account's backup; null when it has none. */
+/** The phone's caption settings in the account's backup (envelope or flat copy); null when it has none. */
 export function captionsFromBackup(text: string): CaptionPrefs | null {
     try {
-        const copy = JSON.parse(text) as { settings?: Record<string, unknown> } | null;
+        const copy = syncCopyOf(parseKeepingIds(text));
         const settings = copy?.settings;
-        if (!settings || typeof settings !== "object") return null;
-        if (!CAPTION_SETTING_KEYS.some((key) => key in settings)) return null;
-        return parseCaptionPrefs(settings);
+        if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+        const map = settings as Record<string, unknown>;
+        if (!CAPTION_SETTING_KEYS.some((key) => key in map)) return null;
+        return captionPrefsFromTv(tvSettingsFromBackup(map)) ?? parseCaptionPrefs(map);
     } catch {
         return null;
     }

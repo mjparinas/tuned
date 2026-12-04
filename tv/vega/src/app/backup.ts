@@ -22,86 +22,22 @@ import {
 import { forgetBackupSync, lastBackupSyncAt, playlistRows, runBackupSync, type BackupRunResult } from "@tuned/shared/backup-sync";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, Gzip, KeyValueStore, Log } from "@tuned/shared/platform";
-import { pickPlayerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
-import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
-import { smallSettings, type SmallSettings } from "@tuned/shared/small-settings";
-import type { Accent } from "@tuned/shared/tv-calibrate";
+import type { CaptionPrefs } from "@tuned/shared/captions";
+import { applyTvCaptions, applyTvSettingsTo, pickTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
 import type { Category, Channel, GuideProgramme, Library, Lineup, Login, Title } from "../core/models";
-import type { SortOrder } from "@tuned/shared/sort";
 
-/** The prefs slice backup sync cares about (avoids importing the whole AppModel). */
-export interface SyncPrefs extends PlayerPrefs, SmallSettings {
-    hide247: boolean;
-    sortMovies: SortOrder;
-    sortShows: SortOrder;
-    liveGrid: boolean;
-    channelNumbers: boolean;
-    tuneWaitS: number;
-    pinnedGroups: string;
-    hiddenGroups: readonly string[];
-    hiddenRegions: readonly string[];
-    startOnLastChannel: boolean;
-    autoReconnect: boolean;
-    backupCopies: boolean;
-    autoPlayNext: boolean;
-    skipIntroMs: number;
-    autoSubtitles: boolean;
-    accent: Accent;
-    pureBlack: boolean;
-    guideOffsetMinutes: number;
-}
+/** Any stick prefs object whose keys match `@tuned/shared/settings-sync` (`TV_SETTING_FIELDS` or its aliases). */
+export type SyncPrefs = object;
 
-export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
-    return {
-        hide247: prefs.hide247,
-        sortMovies: prefs.sortMovies,
-        sortShows: prefs.sortShows,
-        liveGrid: prefs.liveGrid,
-        channelNumbers: prefs.channelNumbers,
-        tuneWaitS: prefs.tuneWaitS,
-        pinnedGroups: prefs.pinnedGroups,
-        hiddenGroups: prefs.hiddenGroups,
-        hiddenRegions: prefs.hiddenRegions,
-        startOnLastChannel: prefs.startOnLastChannel,
-        autoReconnect: prefs.autoReconnect,
-        backupCopies: prefs.backupCopies,
-        autoPlayNext: prefs.autoPlayNext,
-        skipIntroMs: prefs.skipIntroMs,
-        autoSubtitles: prefs.autoSubtitles,
-        accent: prefs.accent,
-        pureBlack: prefs.pureBlack,
-        guideOffsetMinutes: prefs.guideOffsetMinutes,
-        ...pickPlayerPrefs(prefs),
-        ...smallSettings(prefs),
-    };
+export function prefsToTvSettings(prefs: SyncPrefs, captions?: CaptionPrefs): Partial<TvSettings> {
+    return pickTvSettings(prefs as Record<string, unknown>, captions);
 }
 
 export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Partial<TvSettings>, changedSince?: ReadonlySet<string>): T {
-    const joined = joinTvSettings(prefsToTvSettings(prefs), fromBackup, changedSince);
-    return {
-        ...prefs,
-        hide247: joined.hide247,
-        sortMovies: joined.sortMovies,
-        sortShows: joined.sortShows,
-        liveGrid: joined.liveGrid,
-        channelNumbers: joined.channelNumbers,
-        tuneWaitS: joined.tuneWaitS,
-        pinnedGroups: joined.pinnedGroups,
-        hiddenGroups: [...joined.hiddenGroups],
-        hiddenRegions: [...joined.hiddenRegions],
-        startOnLastChannel: joined.startOnLastChannel,
-        autoReconnect: joined.autoReconnect,
-        backupCopies: joined.backupCopies,
-        autoPlayNext: joined.autoPlayNext,
-        skipIntroMs: joined.skipIntroMs,
-        autoSubtitles: joined.autoSubtitles,
-        accent: joined.accent,
-        pureBlack: joined.pureBlack,
-        guideOffsetMinutes: joined.guideOffsetMinutes,
-        ...pickPlayerPrefs(joined),
-        ...smallSettings(joined),
-    };
+    return applyTvSettingsTo(prefs as Record<string, unknown>, fromBackup, changedSince) as T;
 }
+
+export { applyTvCaptions };
 
 export function loginRows(logins: Login[]): ReturnType<typeof playlistRows> {
     const shared: PlaylistLogin[] = [];
@@ -140,6 +76,7 @@ export async function syncAccountBackup(deps: {
     store: KeyValueStore;
     crypto: CryptoLike;
     prefs: SyncPrefs;
+    captions?: CaptionPrefs;
     playlists: Login[];
     intros?: () => Record<string, string> | Promise<Record<string, string>>;
     changedSince?: ReadonlySet<string>;
@@ -149,7 +86,7 @@ export async function syncAccountBackup(deps: {
         account: deps.account,
         store: deps.store,
         crypto: deps.crypto,
-        settings: () => prefsToTvSettings(deps.prefs),
+        settings: () => prefsToTvSettings(deps.prefs, deps.captions),
         playlists: () => loginRows(deps.playlists),
         intros: deps.intros,
         changedSince: () => deps.changedSince ?? new Set(),
