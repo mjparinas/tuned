@@ -630,4 +630,38 @@ export const ar: Strings = {
     pill71Spoken: "صوت محيطي 7.1",
     pillChannels: (n: number) => `${n} قناة`,
     pillChannelsSpoken: (n: number) => `${n} قناة صوت`,
+    recordPadding: "بدء التسجيلات مبكرًا وإنهاؤها متأخرًا",
+    recordPaddingOff: "في الموعد",
+    recordPaddingMin: (n: number) =>
+        plural("ar", n, {
+            zero: `${n} دقيقة من كل جانب`,
+            one: "دقيقة واحدة من كل جانب",
+            two: "دقيقتان من كل جانب",
+            few: `${n} دقائق من كل جانب`,
+            many: `${n} دقيقة من كل جانب`,
+            other: `${n} دقيقة من كل جانب`,
+        }),
+    reminderLead: "ذكّرني قبل البرنامج",
+    reminderAtStart: "عند البدء",
+    reminderMinBefore: (n: number) =>
+        plural("ar", n, {
+            zero: `قبل ${n} دقيقة`,
+            one: `قبل ${n} دقيقة`,
+            two: `قبل ${n} دقيقة`,
+            few: `قبل ${n} دقائق`,
+            many: `قبل ${n} دقيقة`,
+            other: `قبل ${n} دقيقة`,
+        }),
+    guideDays: "أيام الدليل المحفوظة",
+    days: (n: number) =>
+        plural("ar", n, {
+            zero: `${n} يوم`,
+            one: `${n} يوم`,
+            two: `${n} يوم`,
+            few: `${n} أيام`,
+            many: `${n} يوم`,
+            other: `${n} يوم`,
+        }),
+    searchSettings: "البحث في الإعدادات",
+    searchSettingsNothing: (query: string) => `لم يُعثر على شيء لـ "${query}"`,
 };

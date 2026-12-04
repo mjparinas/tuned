@@ -634,4 +634,26 @@ export const pl: Strings = {
     pill71Spoken: "Dźwięk przestrzenny 7.1",
     pillChannels: (n: number) => `${n} KAN.`,
     pillChannelsSpoken: (n: number) => `${n} kanały dźwięku`,
+    recordPadding: "Zaczynaj nagrania wcześniej i kończ później",
+    recordPaddingOff: "Punktualnie",
+    recordPaddingMin: (n: number) =>
+        plural("pl", n, {
+            one: `${n} minuta z każdej strony`,
+            few: `${n} minuty z każdej strony`,
+            many: `${n} minut z każdej strony`,
+            other: `${n} minuty z każdej strony`,
+        }),
+    reminderLead: "Przypominaj przed programem",
+    reminderAtStart: "Gdy się zacznie",
+    reminderMinBefore: (n: number) =>
+        plural("pl", n, {
+            one: `${n} minutę wcześniej`,
+            few: `${n} minuty wcześniej`,
+            many: `${n} minut wcześniej`,
+            other: `${n} minuty wcześniej`,
+        }),
+    guideDays: "Ile dni programu przechowywać",
+    days: (n: number) => plural("pl", n, { one: `${n} dzień`, few: `${n} dni`, many: `${n} dni`, other: `${n} dni` }),
+    searchSettings: "Szukaj w ustawieniach",
+    searchSettingsNothing: (query: string) => `Nic nie znaleziono dla „${query}”`,
 };

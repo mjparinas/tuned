@@ -628,4 +628,20 @@ export const es: Strings = {
     pill71Spoken: "Envolvente 7.1",
     pillChannels: (n: number) => `${n} CANALES`,
     pillChannelsSpoken: (n: number) => `${n} canales de sonido`,
+    recordPadding: "Empezar las grabaciones antes y terminarlas después",
+    recordPaddingOff: "Puntual",
+    recordPaddingMin: (n: number) =>
+        plural("es", n, {
+            one: `${n} minuto antes y después`,
+            many: `${n} minutos antes y después`,
+            other: `${n} minutos antes y después`,
+        }),
+    reminderLead: "Avisarme antes de un programa",
+    reminderAtStart: "Al empezar",
+    reminderMinBefore: (n: number) =>
+        plural("es", n, { one: `${n} minuto antes`, many: `${n} minutos antes`, other: `${n} minutos antes` }),
+    guideDays: "Días de guía que se guardan",
+    days: (n: number) => plural("es", n, { one: `${n} día`, many: `${n} días`, other: `${n} días` }),
+    searchSettings: "Buscar en ajustes",
+    searchSettingsNothing: (query: string) => `No se encontró nada para "${query}"`,
 };

@@ -640,4 +640,20 @@ export const fr: Strings = {
     pill71Spoken: "Son surround 7.1",
     pillChannels: (n: number) => `${n} CANAUX`,
     pillChannelsSpoken: (n: number) => `${n} canaux audio`,
+    recordPadding: "Commencer les enregistrements plus tôt et les finir plus tard",
+    recordPaddingOff: "À l'heure",
+    recordPaddingMin: (n: number) =>
+        plural("fr", n, {
+            one: `${n} minute avant et après`,
+            many: `${n} minutes avant et après`,
+            other: `${n} minutes avant et après`,
+        }),
+    reminderLead: "Me prévenir avant un programme",
+    reminderAtStart: "Au début",
+    reminderMinBefore: (n: number) =>
+        plural("fr", n, { one: `${n} minute avant`, many: `${n} minutes avant`, other: `${n} minutes avant` }),
+    guideDays: "Jours de guide à conserver",
+    days: (n: number) => plural("fr", n, { one: `${n} jour`, many: `${n} jours`, other: `${n} jours` }),
+    searchSettings: "Rechercher dans les paramètres",
+    searchSettingsNothing: (query: string) => `Aucun résultat pour « ${query} »`,
 };

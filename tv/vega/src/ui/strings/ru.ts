@@ -638,4 +638,26 @@ export const ru: Strings = {
     pill71Spoken: "Объёмный звук 7.1",
     pillChannels: (n: number) => `${n} КАН.`,
     pillChannelsSpoken: (n: number) => `${n} звуковых канала`,
+    recordPadding: "Начинать записи раньше и заканчивать позже",
+    recordPaddingOff: "Точно по времени",
+    recordPaddingMin: (n: number) =>
+        plural("ru", n, {
+            one: `${n} минута с каждой стороны`,
+            few: `${n} минуты с каждой стороны`,
+            many: `${n} минут с каждой стороны`,
+            other: `${n} минуты с каждой стороны`,
+        }),
+    reminderLead: "Напоминать до начала передачи",
+    reminderAtStart: "В момент начала",
+    reminderMinBefore: (n: number) =>
+        plural("ru", n, {
+            one: `За ${n} минуту`,
+            few: `За ${n} минуты`,
+            many: `За ${n} минут`,
+            other: `За ${n} минуты`,
+        }),
+    guideDays: "Сколько дней телегида хранить",
+    days: (n: number) => plural("ru", n, { one: `${n} день`, few: `${n} дня`, many: `${n} дней`, other: `${n} дня` }),
+    searchSettings: "Поиск в настройках",
+    searchSettingsNothing: (query: string) => `По запросу «${query}» ничего не найдено`,
 };
