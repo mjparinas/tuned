@@ -1,9 +1,9 @@
 // Small pieces every screen uses: a focusable button, the spinner, a progress line with real numbers, the QR code and
 // Tuned's mark and name in the upper left (tv.md › TvBrand).
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef } from "preact/hooks";
-import qrcode from "qrcode-generator";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { focusStart } from "../focus.ts";
+import { log } from "../log.ts";
 import { t } from "../strings.ts";
 
 export function Button(props: {
@@ -50,12 +50,25 @@ export function Bar(props: { done: number; total: number }) {
     );
 }
 
+/**
+ * A QR code for the phone. The library is its own chunk, loaded only on the screens that show one, so a TV that's
+ * already signed in never parses it at start; the box keeps its size while it loads.
+ */
 export function Qr(props: { text: string; size: number }) {
-    const svg = useMemo(() => {
-        const qr = qrcode(0, "M");
-        qr.addData(props.text);
-        qr.make();
-        return qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    const [svg, setSvg] = useState("");
+    useEffect(() => {
+        let live = true;
+        void import("qrcode-generator")
+            .then(({ default: qrcode }) => {
+                const qr = qrcode(0, "M");
+                qr.addData(props.text);
+                qr.make();
+                if (live) setSvg(qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }));
+            })
+            .catch((error: unknown) => log("Qr", String(error)));
+        return () => {
+            live = false;
+        };
     }, [props.text]);
     return <div class="qr" style={{ width: `${props.size}px`, height: `${props.size}px` }} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
