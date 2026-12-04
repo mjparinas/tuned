@@ -149,6 +149,7 @@ import { t } from "../ui/strings";
 import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
+import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, resumeFrom, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { DEFAULT_SMALL_SETTINGS, smallSettingKeysIn, smallSettings, type SmallSettings } from "@tuned/shared/small-settings";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
@@ -255,7 +256,7 @@ const FIRST = FIRST_PLAYLIST;
 export const CONTINUE = "__continue";
 
 /** Settings › Content, and each tab's sort, kept on the stick. */
-export interface Prefs extends Hiding {
+export interface Prefs extends Hiding, PlayerPrefs {
     sortMovies: SortOrder;
     sortShows: SortOrder;
     /** Live TV as a guide grid instead of the list; the list stays the default, as on Android. */
@@ -346,6 +347,7 @@ export const DEFAULT_PREFS: Prefs = {
     hideFailedOnPlay: true,
     hidePlaceholders: true,
     guideOffsetMinutes: 0,
+    ...DEFAULT_PLAYER_PREFS,
     recordPaddingMin: DEFAULT_SMALL_SETTINGS.recordPaddingMin,
     reminderLeadMin: DEFAULT_SMALL_SETTINGS.reminderLeadMin,
     guideDays: DEFAULT_SMALL_SETTINGS.guideDays,
@@ -1432,6 +1434,7 @@ export class AppModel {
                     hideDeadChannels: saved.hideDeadChannels !== false,
                     hideFailedOnPlay: saved.hideFailedOnPlay !== false,
                     hidePlaceholders: saved.hidePlaceholders !== false,
+                    ...playerPrefs(saved),
                     recordPaddingMin,
                     reminderLeadMin,
                     guideDays,
@@ -1549,6 +1552,7 @@ export class AppModel {
             this.settingsChanged.add("guide_offset_minutes");
             this.set({ grid: this.withGuideFixes(this.state.grid) });
         }
+        for (const key of changedPlayerPrefKeys(patch)) this.settingsChanged.add(key);
         for (const key of smallSettingKeysIn(patch)) this.settingsChanged.add(key);
         // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
@@ -2484,7 +2488,8 @@ export class AppModel {
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
         const url = await this.resolveUrl(item.url);
-        await this.stream.play(url, from > 0 ? from : undefined);
+        const startAt = resumeFrom(this.state.prefs, from);
+        await this.stream.play(url, startAt > 0 ? startAt : undefined);
         if (this.opensubtitles.available && onDemand(item)) void this.prepareSubtitles(item);
     }
 

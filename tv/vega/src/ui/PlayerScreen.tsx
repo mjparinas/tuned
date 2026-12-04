@@ -9,6 +9,8 @@ import { KeplerVideoSurfaceView } from "@amazon-devices/react-native-w3cmedia";
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
 import { NUMBER_WAIT_MS, typeDigit } from "@tuned/shared/channel-dial";
 import type { OfferedTrack } from "@tuned/shared/playbackTracks";
+import { VIDEO_FITS, nextOf, type VideoFit } from "@tuned/shared/player-prefs";
+import { EMPTY_STREAM_PILLS, hasAnyPill, type StreamPills } from "@tuned/shared/stream-info";
 import { BIG_STEP_MS, SMALL_STEP_MS, step } from "@tuned/shared/subtitleOffset";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -27,10 +29,15 @@ import { clockTime } from "../core/progress";
 
 const trackName = (track: OfferedTrack | undefined, index: number) => track?.label?.trim() || track?.language?.trim() || t.track(index);
 
-const HIDE_MS = 5000;
-const SKIP_S = 10;
+const NOTE_MS = 4000;
 const KEEP_MS = 15_000;
 const CAPTION_TICK_MS = 250;
+
+function vegaScalingMode(fit: VideoFit): "fit" | "fill" | "strech" {
+    if (fit === "ZOOM") return "fill";
+    if (fit === "STRETCH") return "strech";
+    return "fit";
+}
 
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
@@ -55,6 +62,8 @@ export const PlayerScreen = React.forwardRef<
             timing?: number;
             /** Preview: seed Audio / CC lists (URL mode often leaves them empty). */
             tracks?: { audio: OfferedTrack[]; text: OfferedTrack[] };
+            /** Preview: seed stream info pills (resolution, fps, codec, speakers). */
+            pills?: StreamPills;
         };
     }
 >(function PlayerScreen({ model, state, player, shown }, ref) {
@@ -85,6 +94,8 @@ export const PlayerScreen = React.forwardRef<
     const [textTracks, setTextTracks] = React.useState<OfferedTrack[]>(shown?.tracks?.text ?? []);
     const [audioAt, setAudioAt] = React.useState(() => Math.max(0, shown?.tracks?.audio?.findIndex((x) => x.selected) ?? 0));
     const [textAt, setTextAt] = React.useState(() => shown?.tracks?.text?.findIndex((x) => x.selected) ?? -1);
+    const [pills, setPills] = React.useState<StreamPills>(shown?.pills ?? EMPTY_STREAM_PILLS);
+    const audioCheckedFor = React.useRef<string | null>(null);
     const itemKey = vod?.id ?? state.channelId;
 
     const syncTrackButtons = React.useCallback(() => {
@@ -146,7 +157,7 @@ export const PlayerScreen = React.forwardRef<
     const flash = React.useCallback((line: string) => {
         setDialNote(line);
         if (noteTimer.current) clearTimeout(noteTimer.current);
-        noteTimer.current = setTimeout(() => setDialNote(null), HIDE_MS);
+        noteTimer.current = setTimeout(() => setDialNote(null), NOTE_MS);
     }, []);
 
     const settleDigits = React.useCallback(
@@ -195,11 +206,36 @@ export const PlayerScreen = React.forwardRef<
         };
     }, [player, model, shown]);
 
+    // Stream info pills and one-time silent-channel check once the stream is playing.
+    React.useEffect(() => {
+        if (shown) return;
+        if (playback !== "playing") {
+            setPills(EMPTY_STREAM_PILLS);
+            return;
+        }
+        setPills(player.streamInfo());
+        if (itemKey && audioCheckedFor.current !== itemKey) {
+            audioCheckedFor.current = itemKey;
+            const codec = player.checkAudio();
+            if (codec) flash(t.noSound(codec));
+        }
+        const poll = setInterval(() => setPills(player.streamInfo()), 1500);
+        return () => clearInterval(poll);
+    }, [player, playback, itemKey, shown, flash]);
+
+    const controlsTimeoutMs = state.prefs.controlsTimeoutMs;
     const showControls = React.useCallback(() => {
         setControls(true);
         if (hideTimer.current) clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => setControls(false), HIDE_MS);
-    }, []);
+        hideTimer.current = setTimeout(() => setControls(false), controlsTimeoutMs);
+    }, [controlsTimeoutMs]);
+
+    const cycleFit = React.useCallback(() => {
+        const next = nextOf(VIDEO_FITS, state.prefs.videoFit);
+        void model.setPrefs({ videoFit: next });
+        flash(t.fitModes[next]);
+        showControls();
+    }, [state.prefs.videoFit, model, flash, showControls]);
 
     React.useEffect(
         () => () => {
@@ -305,12 +341,12 @@ export const PlayerScreen = React.forwardRef<
                 const where = player.position();
                 model.skipBackCaptions(where.at, where.length);
                 const from = where.at;
-                player.seekBy(-SKIP_S);
+                player.seekBy(-(state.prefs.seekBackMs / 1000));
                 model.noteSeek(from, player.position().at);
                 showControls();
             } else if (type === "right" || type === "fast_forward") {
                 const from = player.position().at;
-                player.seekBy(SKIP_S);
+                player.seekBy(state.prefs.seekForwardMs / 1000);
                 model.noteSeek(from, player.position().at);
                 showControls();
             } else if (type === "up" || type === "down" || type === "menu" || type === "info") showControls();
@@ -337,12 +373,12 @@ export const PlayerScreen = React.forwardRef<
             return;
         }
         if (canLiveRewind && (type === "left" || type === "rewind")) {
-            player.seekLiveBy(-SKIP_S);
+            player.seekLiveBy(-(state.prefs.seekBackMs / 1000));
             showControls();
             return;
         }
         if (canLiveRewind && (type === "right" || type === "fast_forward")) {
-            player.seekLiveBy(SKIP_S);
+            player.seekLiveBy(state.prefs.seekForwardMs / 1000);
             showControls();
             return;
         }
@@ -361,6 +397,7 @@ export const PlayerScreen = React.forwardRef<
         <View style={{ flex: 1, backgroundColor: "#000" }}>
             <KeplerVideoSurfaceView
                 style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                scalingmode={vegaScalingMode(state.prefs.videoFit)}
                 onSurfaceViewCreated={(handle: string) => player.setSurface(handle)}
                 onSurfaceViewDestroyed={() => player.setSurface(null)}
             />
@@ -506,6 +543,7 @@ export const PlayerScreen = React.forwardRef<
                 >
                     {canSearch ? <Button label={t.subtitleSearch} start filled onPress={() => setSearchOpen(true)} /> : null}
                     {captionsOn ? <Button label={t.subtitleTiming} onPress={openTiming} /> : null}
+                    <Button label={`${t.fitButton}: ${t.fitModes[state.prefs.videoFit]}`} onPress={cycleFit} />
                     <Button label={audioLabel} disabled={audioTracks.length < 2} onPress={cycleAudio} />
                     <Button label={textLabel} disabled={textTracks.length < 1} onPress={cycleText} />
                     {vod ? (
@@ -541,6 +579,7 @@ export const PlayerScreen = React.forwardRef<
                             {channel.name}
                         </Text>
                     </View>
+                    <StreamPillsRow pills={pills} />
                     {guide.slice(0, 2).map((p, i) => (
                         <Text
                             key={`${p.start}`}
@@ -609,6 +648,7 @@ export const PlayerScreen = React.forwardRef<
                         </Text>
                         {paused ? <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text> : null}
                     </View>
+                    <StreamPillsRow pills={pills} />
                     {vod.subtitle ? (
                         <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(15) }}>
                             {vod.subtitle}
@@ -657,6 +697,53 @@ export const PlayerScreen = React.forwardRef<
         </View>
     );
 });
+
+function StreamPillsRow({ pills }: { pills: StreamPills }) {
+    const dp = useDp();
+    if (!hasAnyPill(pills)) return null;
+    const speakers =
+        pills.speakers === "MONO"
+            ? { text: t.pillMono, spoken: t.pillMonoSpoken }
+            : pills.speakers === "STEREO"
+              ? { text: t.pillStereo, spoken: t.pillStereoSpoken }
+              : pills.speakers === "SURROUND_5_1"
+                ? { text: t.pill51, spoken: t.pill51Spoken }
+                : pills.speakers === "SURROUND_7_1"
+                  ? { text: t.pill71, spoken: t.pill71Spoken }
+                  : pills.speakers === "OTHER"
+                    ? { text: t.pillChannels(pills.channels), spoken: t.pillChannelsSpoken(pills.channels) }
+                    : null;
+    const entries: { text: string; spoken?: string }[] = [];
+    if (pills.resolution) entries.push({ text: pills.resolution });
+    if (pills.frameRate) entries.push({ text: t.pillFps(pills.frameRate), spoken: t.pillFpsSpoken(pills.frameRate) });
+    if (pills.codec) entries.push({ text: pills.codec });
+    if (speakers) entries.push(speakers);
+    return (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: dp(6) }}>
+            {entries.map((entry) => (
+                <Text
+                    key={entry.text}
+                    accessibilityLabel={entry.spoken}
+                    style={{
+                        color: "#fff",
+                        backgroundColor: "rgba(255,255,255,0.2)",
+                        borderColor: "rgba(255,255,255,0.4)",
+                        borderWidth: 1,
+                        borderRadius: dp(4),
+                        paddingHorizontal: dp(7),
+                        paddingVertical: dp(2),
+                        fontSize: dp(11),
+                        fontWeight: "700",
+                        letterSpacing: 0.4,
+                        overflow: "hidden",
+                    }}
+                >
+                    {entry.text}
+                </Text>
+            ))}
+        </View>
+    );
+}
 
 type SearchStage =
     | { kind: "searching" }

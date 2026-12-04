@@ -30,6 +30,7 @@ import {
     SIGNED_OUT,
 } from "@tuned/shared";
 import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type CaptionPrefs } from "@tuned/shared/captions";
+import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
 import {
@@ -105,7 +106,7 @@ export interface Refresh {
     readonly finishedAt: number;
 }
 
-export interface Settings extends BrowsePrefs, CaptionPrefs {
+export interface Settings extends BrowsePrefs, CaptionPrefs, PlayerPrefs {
     readonly channelNumbers: boolean;
     /** Live TV as a grid guide instead of a list (playlist.md › Grid guide); the list stays the default, as on Android. */
     readonly guideGrid: boolean;
@@ -147,6 +148,7 @@ export const settings = store<Settings>({
     guideOffsetMinutes: 0,
     ...browsePrefs(null),
     ...DEFAULT_CAPTION_PREFS,
+    ...DEFAULT_PLAYER_PREFS,
 });
 /** Per-channel guide fixes from the Tuned account (`copy.guideFixes`). */
 export const guideFixes = store<GuideFixMap>(NO_FIXES);
@@ -255,6 +257,7 @@ export async function start(): Promise<void> {
                     guideOffsetMinutes: isOffset(parsed.guideOffsetMinutes) ? parsed.guideOffsetMinutes : 0,
                     ...browsePrefs(parsed),
                     ...parseCaptionPrefs(parsed),
+                    ...playerPrefs(parsed),
                 });
             }
             const keptFixes = JSON.parse((await kv.get(KEYS.guideFixes)) ?? "null") as GuideFixMap | null;
@@ -338,6 +341,7 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
         guide.clear();
         guideVersion.set((v) => v + 1);
     }
+    for (const key of changedPlayerPrefKeys(next)) settingsChanged.add(key);
     for (const key of smallSettingKeysIn(next)) settingsChanged.add(key);
     applyAppearance({ accent: now.accent, pureBlack: now.pureBlack, calibration: calibrationOf(now) });
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));

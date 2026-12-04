@@ -5,7 +5,9 @@
 // video surface when it has one. Live pause freezes the picture. Rewind needs a provider seekable/DVR window
 // on this same connection — there is no local LiveBuffer tee (no byte interception, no local segmenter server).
 import { VideoPlayer } from "@amazon-devices/react-native-w3cmedia";
+import { checkAudioTracks } from "@tuned/shared/audio-check";
 import { clampLiveSeek, goLivePosition, isBehindLive, windowFromSeekable, type LiveWindow } from "@tuned/shared/live-window";
+import { EMPTY_STREAM_PILLS, streamPills, type StreamPills } from "@tuned/shared/stream-info";
 import { log } from "../core/log";
 import type { StreamPlayer } from "../core/oneStream";
 import { choosePlaybackMode, isHlsUrl, type PlaybackMode } from "./hlsUrl";
@@ -222,6 +224,44 @@ export class VegaPlayer implements StreamPlayer {
         const window = this.liveWindow();
         if (!window) return false;
         return isBehindLive(this.position().at * 1000, window);
+    }
+
+    /**
+     * Stream info pills from what this player actually reports: full pills in adaptive MSE mode via hls.js, and
+     * guarded videoWidth/videoHeight in URL mode (leaving unreported values null, never guessing).
+     */
+    streamInfo(): StreamPills {
+        const video = this.video;
+        let width = 0;
+        let height = 0;
+        if (video) {
+            try {
+                width = Number(video.videoWidth) || 0;
+                height = Number(video.videoHeight) || 0;
+            } catch {
+                // @hidden properties may not be populated in URL mode.
+            }
+        }
+        if (this.adaptive) {
+            const hlsPills = this.adaptive.streamInfo();
+            if (hlsPills.resolution || width <= 0 || height <= 0) return hlsPills;
+            return { ...hlsPills, resolution: streamPills({ width, height }).resolution };
+        }
+        return width > 0 && height > 0 ? streamPills({ width, height }) : EMPTY_STREAM_PILLS;
+    }
+
+    /**
+     * Silent-channel fallback: in adaptive MSE mode, switches away from an unsupported audio track on the same
+     * connection or returns the unplayable codec name. URL mode does not expose track codecs or support.
+     */
+    checkAudio(): string | null {
+        if (!this.adaptive) return null;
+        const decision = checkAudioTracks(this.adaptive.audioSupport());
+        if (decision.action === "switch") {
+            this.adaptive.selectAudioTrack(decision.index);
+            return null;
+        }
+        return decision.action === "no-sound" ? decision.codec : null;
     }
 
     private clearStartTimer(): void {
