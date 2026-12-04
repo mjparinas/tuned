@@ -100,6 +100,12 @@ for (const scene of SCENES) {
     }
     if (scene === "search-guide") await page.getByText("Harbour Finals", { exact: true }).waitFor();
     await page.screenshot({ path: join(shots, `vega-${scene}.png`) });
+    if (scene === "settings") {
+        await page.getByLabel("Search settings", { exact: true }).fill("guide days");
+        await page.getByText("Guide days to keep", { exact: true }).waitFor();
+        await page.getByText("Start recordings early and end late", { exact: true }).waitFor({ state: "hidden" });
+        await page.screenshot({ path: join(shots, "vega-settings-search.png") });
+    }
 }
 for (const { scene, lang } of LANGUAGE_SCENES) {
     await page.goto(`http://localhost:${port}/?scene=${scene}&lang=${lang}`);
@@ -112,4 +118,4 @@ if (failures.length) {
     console.error(failures.join("\n"));
     process.exit(1);
 }
-console.log(`${SCENES.length + LANGUAGE_SCENES.length} screenshots in ${shots}`);
+console.log(`${SCENES.length + LANGUAGE_SCENES.length + 1} screenshots in ${shots}`);
