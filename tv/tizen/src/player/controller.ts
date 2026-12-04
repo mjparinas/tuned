@@ -42,7 +42,7 @@ import { store } from "../state.ts";
 import { account, accountHistoryEntry, accountProfile, current, currentProfile, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
-import { bindSleepStop, sleepItemEnded, sleepWatchingEnded } from "../sleep-timer.ts";
+import { bindSleepStop, sleepItemEnded, sleepWatchingEnded } from "../sleep-bridge.ts";
 import { remember } from "../watching.ts";
 import type { PlayerTrack } from "./avplay.ts";
 import { backupSearching, bindReconnect, handleLiveDrop, pictureShown, releaseReconnect, resetReconnect } from "./reconnect.ts";

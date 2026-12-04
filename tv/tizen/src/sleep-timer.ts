@@ -1,11 +1,9 @@
 // Samsung TV sleep timer (docs/decisions/player.md › Sleep timer; Melvin, 2026-12-03).
-// Wraps @tuned/shared/sleep-timer in Preact stores; when time is up, stops playback and releases the one connection.
-import { SleepTimer, type SleepState } from "@tuned/shared/sleep-timer";
+// Wraps @tuned/shared/sleep-timer; when time is up, stops playback and releases the one connection.
+// Loaded on demand from the player and controller so the engine stays out of the first-paint index chunk.
+import { SleepTimer } from "@tuned/shared/sleep-timer";
 import { log } from "./log.ts";
-import { store } from "./state.ts";
-
-export const sleepState = store<SleepState>(null);
-export const sleepWarning = store(false);
+import { sleepState, sleepWarning } from "./sleep-stores.ts";
 
 let stopPlayback: (() => Promise<void>) | null = null;
 
@@ -65,3 +63,5 @@ export function sleepWatchingEnded(): void {
     sleepWarning.set(false);
     timer.watchingEnded();
 }
+
+export { sleepState, sleepWarning } from "./sleep-stores.ts";

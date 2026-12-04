@@ -9,8 +9,6 @@ import type { Item, Programme } from "@tuned/shared";
 import type { ComponentType } from "preact";
 import { captionOverlayStyle } from "@tuned/shared/captions";
 import { VIDEO_FITS, nextOf } from "@tuned/shared/player-prefs";
-import { sleepMinutesLeft } from "@tuned/shared/sleep-timer";
-import { SLEEP_TIMER_WORDS } from "@tuned/shared/sleep-timer-strings";
 import { hasAnyPill, type StreamPills } from "@tuned/shared/stream-info";
 import { kindItems, nowNext, saveSettings, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
@@ -37,9 +35,10 @@ import {
     togglePause,
     tracks,
 } from "../player/controller.ts";
-import { cancelSleep, extendSleep, sleepState, sleepWarning } from "../sleep-timer.ts";
+import { ensureSleepTimer } from "../sleep-bridge.ts";
+import { sleepState, sleepWarning } from "../sleep-stores.ts";
 import { store, useStore } from "../state.ts";
-import { clock, language, t, timeOfDay } from "../strings.ts";
+import { clock, t, timeOfDay } from "../strings.ts";
 import { clearExternal, externalLine, externalSubs, loadSaved, maybeAutoFind, onDemand, subtitleSearchOn } from "../subtitles.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
 import { LazyMiniGuide } from "./lazy-mini-guide.tsx";
@@ -443,10 +442,14 @@ export function Player() {
             ) : null}
             {sleepWarn && !sleepOpen ? (
                 <div class="tune-line" role="status" aria-live="polite">
-                    <span>{SLEEP_TIMER_WORDS[language].stoppingSoon}</span>
+                    <span>{t.sleepTimerStoppingSoon}</span>
                     <div class="buttons" data-row>
-                        <Button kind="primary" label={SLEEP_TIMER_WORDS[language].extend} onClick={() => extendSleep()} />
-                        <Button label={SLEEP_TIMER_WORDS[language].turnOff} onClick={() => cancelSleep()} />
+                        <Button
+                            kind="primary"
+                            label={t.sleepTimerExtend}
+                            onClick={() => void ensureSleepTimer().then((sleep) => sleep.extendSleep())}
+                        />
+                        <Button label={t.sleepTimerTurnOff} onClick={() => void ensureSleepTimer().then((sleep) => sleep.cancelSleep())} />
                     </div>
                 </div>
             ) : null}
@@ -462,6 +465,10 @@ function useSleepPanel(
         ) => ComponentType<{ live: boolean; isEpisode: boolean; programmeEndMs: number | null; onClose: () => void }> | null,
     ) => void,
 ) {
+    useEffect(() => {
+        // Warm the SleepTimer engine while the player is up so a preset starts without waiting on the network chunk.
+        void ensureSleepTimer();
+    }, []);
     useEffect(() => {
         if (!open) return;
         let live = true;
@@ -544,13 +551,12 @@ function TopRow(props: {
 }) {
     const p = useStore(playback);
     const sleep = useStore(sleepState);
-    const sleepWords = SLEEP_TIMER_WORDS[language];
     const sleepLabel =
         sleep?.kind === "at"
-            ? sleepWords.buttonActive(sleepWords.badgeMin(sleepMinutesLeft(sleep.deadline, Date.now())))
+            ? t.sleepTimerActive(t.sleepTimerBadgeMin(Math.max(1, Math.ceil((sleep.deadline - Date.now()) / 60_000))))
             : sleep?.kind === "end"
-              ? sleepWords.buttonActive(sleepWords.badgeEnd)
-              : sleepWords.title;
+              ? t.sleepTimerActive(t.sleepTimerBadgeEnd)
+              : t.sleepTimer;
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
