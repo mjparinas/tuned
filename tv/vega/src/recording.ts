@@ -33,6 +33,8 @@ export interface RecordingHost {
     /** Optional Vega Task Manager scheduler. */
     schedulePeriodic?: (name: string, intervalSeconds: number) => Promise<void>;
     cancelPeriodic?: (name: string) => Promise<void>;
+    /** Settings › Recordings › Start recordings early and end late (minutes each side). */
+    paddingMinutes?: () => number;
     now?: () => number;
     onChange?: () => void;
 }
@@ -136,7 +138,7 @@ export class RecordingController {
             logo: channel.logo,
             start: programme.start,
             stop: programme.stop,
-            paddingMinutes: DEFAULT_RECORDING_PADDING_MINUTES,
+            paddingMinutes: this.host.paddingMinutes?.() ?? DEFAULT_RECORDING_PADDING_MINUTES,
         };
         const clash = await this.schedule.set(entry);
         if (clash) return "clash";

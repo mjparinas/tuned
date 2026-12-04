@@ -686,6 +686,10 @@ p {
     padding-inline-end: 24px;
 }
 
+.settings [hidden] {
+    display: none;
+}
+
 .settings section {
     margin-bottom: 40px;
     max-width: 1300px;

@@ -143,11 +143,11 @@ export function SearchScreen({ model, state, focusFirst }: { model: AppModel; st
     }, [model, typed]);
     const results = React.useMemo(
         () => model.results(),
-        [model, state.query, state.lineup, state.library, state.grid, state.guide, state.favourites],
+        [model, state.query, state.lineup, state.library, state.grid, state.guide, state.guideHits, state.favourites],
     );
     const rows = React.useMemo(() => rowsOf(results), [results]);
     const [focused, setFocused] = React.useState(false);
-    const load = state.searchGuideLoad.busy ? state.searchGuideLoad : state.gridLoad.busy ? state.gridLoad : state.searchGuideLoad;
+    const load = state.gridLoad.busy && !state.searchGuideLoad.progress ? state.gridLoad : state.searchGuideLoad;
     const pick = (found: Found) => {
         if (found.kind === "live") return void model.play(found.channel);
         if (found.kind === "guide") return void model.openGuideHit(found);

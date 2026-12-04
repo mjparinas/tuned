@@ -628,6 +628,21 @@ function Scene({ name }: { name: string }) {
             const m = model({ route: "search", lineup, library, query: "harbour" });
             return <SearchScreen model={m} state={m.state} focusFirst />;
         }
+        case "search-guide": {
+            const start = Date.now() + 5 * 24 * 3600_000;
+            const m = model({
+                route: "search",
+                lineup,
+                library,
+                query: "Harbour Finals",
+                guideHits: [{ kind: "guide", title: "Harbour Finals", start, stop: start + 3600_000, channel: lineup.channels[0] }],
+                searchGuideLoad: {
+                    busy: true,
+                    progress: { step: 1, steps: 1, label: tr0.searchGuide(2460, 5000), loaded: 2460, total: 5000 },
+                },
+            });
+            return <SearchScreen model={m} state={m.state} focusFirst />;
+        }
         case "movie-details": {
             const title = library.movies[2];
             const m = model({
