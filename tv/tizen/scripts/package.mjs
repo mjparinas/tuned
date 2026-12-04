@@ -8,11 +8,6 @@ import { zipSync } from "fflate";
 
 const root = new URL("..", import.meta.url).pathname;
 const dist = join(root, "dist");
-const version = (process.env.TUNED_VERSION || JSON.parse(readFileSync(join(root, "../../package.json"), "utf8")).version)
-    .split(".")
-    .slice(0, 3)
-    .join(".");
-
 const files = {};
 const walk = (dir) => {
     for (const name of readdirSync(dir)) {
@@ -23,9 +18,8 @@ const walk = (dir) => {
 };
 walk(dist);
 if (!files["config.xml"] || !files["index.html"]) throw new Error("Run `npm run build` first: dist/ has no config.xml or index.html.");
-files["config.xml"] = new TextEncoder().encode(
-    new TextDecoder().decode(files["config.xml"]).replace(/version="0\.0\.0"/, `version="${version}"`),
-);
+const version = /<widget\b[^>]*\bversion="([^"]+)"/.exec(new TextDecoder().decode(files["config.xml"]))?.[1];
+if (!version || version === "0.0.0") throw new Error("Run `npm run build` first: dist/config.xml has no build version.");
 
 mkdirSync(join(root, "dist-wgt"), { recursive: true });
 const out = join(root, "dist-wgt", "Tuned.wgt");

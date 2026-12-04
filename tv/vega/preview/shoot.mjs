@@ -61,6 +61,7 @@ const SCENES = [
     "settings-simkl-code",
     "settings-trakt-code",
     "settings-captions",
+    "whats-new",
     "movie-player-captions",
     "movie-player-timing",
 ];

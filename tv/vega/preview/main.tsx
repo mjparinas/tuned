@@ -21,6 +21,7 @@ import { PlayerScreen } from "../src/ui/PlayerScreen";
 import { SearchScreen } from "../src/ui/SearchScreen";
 import { GuideFixScreen } from "../src/ui/GuideFixScreen";
 import { SettingsScreen } from "../src/ui/SettingsScreen";
+import { WhatsNewScreen } from "../src/ui/WhatsNewScreen";
 import { SignInScreen } from "../src/ui/SignInScreen";
 import { TitleScreen } from "../src/ui/TitleScreen";
 import { TrailerScreen } from "../src/ui/TrailerScreen";
@@ -761,6 +762,10 @@ function Scene({ name }: { name: string }) {
         case "settings-captions": {
             const m = model({ route: "settings", lineup, account, captions: previewCaptions });
             return <SettingsScreen model={m} state={m.state} />;
+        }
+        case "whats-new": {
+            const m = model({ route: "whats-new", lineup, account });
+            return <WhatsNewScreen model={m} />;
         }
         case "movie-player-captions":
         case "movie-player-timing": {
