@@ -137,6 +137,7 @@ import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { DEFAULT_SMALL_SETTINGS, smallSettingKeysIn, smallSettings, type SmallSettings } from "@tuned/shared/small-settings";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
 import {
     applyTvSettings,
@@ -289,6 +290,12 @@ export interface Prefs extends Hiding {
     hideFailedOnPlay: boolean;
     /** Settings › Channel health › Hide empty event channels. */
     hidePlaceholders: boolean;
+    /** Scheduled recordings start this many minutes early and end this many late (Android `record_padding_minutes`). */
+    recordPaddingMin: SmallSettings["recordPaddingMin"];
+    /** Minutes before a programme its reminder comes; 0 is at the start (Android `reminder_lead_minutes`). */
+    reminderLeadMin: SmallSettings["reminderLeadMin"];
+    /** Days of guide kept ahead, and how far the grid scrolls (Android `guide_days`). */
+    guideDays: SmallSettings["guideDays"];
 }
 
 /** Settings › Auto-tune's choices, as on Android (5 to 20 seconds, 8 by default). */
@@ -321,6 +328,9 @@ export const DEFAULT_PREFS: Prefs = {
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
+    recordPaddingMin: DEFAULT_SMALL_SETTINGS.recordPaddingMin,
+    reminderLeadMin: DEFAULT_SMALL_SETTINGS.reminderLeadMin,
+    guideDays: DEFAULT_SMALL_SETTINGS.guideDays,
 };
 
 /** Caption languages Settings › Subtitles cycles through. */
@@ -366,8 +376,6 @@ export interface Tune {
     failed: boolean;
 }
 
-/** Days of guide ahead the grid scrolls to. */
-export const GUIDE_DAYS = 2;
 const PREFS_KEY = "settings";
 /** The account's profiles and the one last used, and the teams followed, as last read from its backup. */
 const PROFILES_KEY = "profiles";
@@ -665,9 +673,10 @@ export class AppModel {
     private backups: BackupSearch | null = null;
     /** Bumped when a reconnect wait is cancelled by a channel change. */
     private reconnectGen = 0;
-    /** Waits for the next reminder, then shows it over whatever is on screen (`@tuned/shared/reminders`). */
+    /** Waits for the next reminder, its lead before it starts, then shows it over whatever is on screen (`@tuned/shared/reminders`). */
     private readonly reminderClock = new ReminderClock({
         box: () => this.reminders ?? null,
+        lead: () => this.state.prefs.reminderLeadMin * 60_000,
         onDue: (due) => this.set({ due }),
         onError: (e) => log.warn("AppModel", "reminders", e),
     });
@@ -796,6 +805,7 @@ export class AppModel {
             premium: () => hasPremium(this.state.account),
             watching: () => !!(this.state.channelId || this.state.vod),
             stopPlayback: () => this.stopPlaying(),
+            paddingMinutes: () => this.state.prefs.recordPaddingMin,
             onChange: () =>
                 this.set({
                     scheduledRecordings: this.recording.scheduled,
@@ -1342,6 +1352,7 @@ export class AppModel {
         try {
             const raw = await this.shared.get(PREFS_KEY);
             const saved = raw ? (JSON.parse(raw) as Partial<Prefs>) : {};
+            const { recordPaddingMin, reminderLeadMin, guideDays } = smallSettings(saved);
             this.set({
                 prefs: {
                     hideAdult: typeof saved.hideAdult === "boolean" ? saved.hideAdult : DEFAULT_PREFS.hideAdult,
@@ -1380,6 +1391,9 @@ export class AppModel {
                     hideDeadChannels: saved.hideDeadChannels !== false,
                     hideFailedOnPlay: saved.hideFailedOnPlay !== false,
                     hidePlaceholders: saved.hidePlaceholders !== false,
+                    recordPaddingMin,
+                    reminderLeadMin,
+                    guideDays,
                 },
             });
         } catch (error) {
@@ -1483,6 +1497,7 @@ export class AppModel {
         if ("autoSubtitles" in patch) this.settingsChanged.add("auto_subtitles");
         if ("accent" in patch) this.settingsChanged.add("accent");
         if ("pureBlack" in patch) this.settingsChanged.add("pure_black");
+        for (const key of smallSettingKeysIn(patch)) this.settingsChanged.add(key);
         // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
@@ -1501,6 +1516,9 @@ export class AppModel {
         // Backup sync runs on open, Check again and Back up now — not on every prefs tap (Android batches it).
         if (before.playlistRefreshHours !== prefs.playlistRefreshHours) {
             this.startPeriodicRefresh();
+        }
+        if (before.reminderLeadMin !== prefs.reminderLeadMin && this.reminders) {
+            this.reminderClock.restart();
         }
     }
 
@@ -2756,10 +2774,10 @@ export class AppModel {
         await Promise.all([next(), next()]);
     }
 
-    /** What the grid keeps of a channel's guide: from as far back as it keeps recordings (or 2 hours) to 2 days ahead. */
+    /** What the grid keeps of a channel's guide: from as far back as it keeps recordings (or 2 hours) to `guideDays` ahead. */
     private window(list: GuideProgramme[], channel: Channel, now = Date.now()): GuideProgramme[] {
         const from = Math.min(now - 2 * 3600_000, keepFrom(now, channel.catchUp?.days ?? 0));
-        const to = now + GUIDE_DAYS * 24 * 3600_000;
+        const to = now + this.state.prefs.guideDays * 24 * 3600_000;
         return list.filter((p) => p.stop > from && p.start < to);
     }
 
@@ -2791,7 +2809,7 @@ export class AppModel {
                     name: login.name ?? "",
                 },
                 guideIds,
-                GUIDE_DAYS * 24,
+                this.state.prefs.guideDays * 24,
             );
             if (generation !== this.generation) return;
             const byGuide = new Map<string, GuideProgramme[]>();
@@ -2828,7 +2846,7 @@ export class AppModel {
         const now = Date.now();
         const longest = lineup.channels.reduce((m, c) => Math.max(m, c.catchUp?.days ?? 0), 0);
         const from = Math.min(now - 2 * 3600_000, keepFrom(now, Math.min(longest, MAX_CATCH_UP_DAYS)));
-        const to = now + GUIDE_DAYS * 24 * 3600_000;
+        const to = now + this.state.prefs.guideDays * 24 * 3600_000;
         const label = t.gettingGuide;
         const startedAt = Date.now();
         this.set({ gridLoad: { busy: true, progress: { step: 1, steps: 1, label }, result: null } });
@@ -3380,11 +3398,14 @@ export class AppModel {
         });
         if (!result.ok) return false;
         // Keys touched while the run was in flight keep the device's newer choice.
-        const prefs = applyTvSettings(this.state.prefs, result.settings, this.settingsChanged);
+        const beforePrefs = this.state.prefs;
+        const prefs = applyTvSettings(beforePrefs, result.settings, this.settingsChanged);
         this.settingsChanged.clear();
-        if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
+        if (JSON.stringify(prefs) !== JSON.stringify(beforePrefs)) {
             this.set({ prefs });
             await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+            if (beforePrefs.playlistRefreshHours !== prefs.playlistRefreshHours) this.startPeriodicRefresh();
+            if (beforePrefs.reminderLeadMin !== prefs.reminderLeadMin && this.reminders) this.reminderClock.restart();
         }
         await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
         if (result.copyText) await this.takeBackup(result.copyText, false);
@@ -3549,11 +3570,12 @@ export class AppModel {
         const first = this.state.profiles.profiles[0]?.id;
         const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(this.state.lists.edits);
         // Join TV settings from the backup without a push (push waits for Back up now / QuietStart sync).
-        let prefs = this.state.prefs;
+        const beforePrefs = this.state.prefs;
+        let prefs = beforePrefs;
         try {
             const copy = syncCopyOf(parseKeepingIds(text));
-            prefs = applyTvSettings(this.state.prefs, tvSettingsFromBackup(copy?.settings), this.settingsChanged);
-            if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
+            prefs = applyTvSettings(beforePrefs, tvSettingsFromBackup(copy?.settings), this.settingsChanged);
+            if (JSON.stringify(prefs) !== JSON.stringify(beforePrefs)) {
                 await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
             }
             const { introsFromCopy } = await import("@tuned/shared/backup-sync");
@@ -3567,6 +3589,8 @@ export class AppModel {
             lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits },
             prefs,
         });
+        if (beforePrefs.playlistRefreshHours !== prefs.playlistRefreshHours) this.startPeriodicRefresh();
+        if (beforePrefs.reminderLeadMin !== prefs.reminderLeadMin && this.reminders) this.reminderClock.restart();
         const still = read.profiles.length > 1 && read.profiles.some((p) => p.id === before) ? before : null;
         if (still !== before || first !== read.profiles[0]?.id) await this.switchProfile(still);
         else {

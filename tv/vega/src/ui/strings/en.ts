@@ -601,6 +601,16 @@ export const en = {
     regionsLanguagePartial: (tags: string, streams: string) => `Only ${tags} on · ${streams}`,
     regionsStreams: (n: number) => plural("en", n, { one: `${n} stream`, other: `${n} streams` }),
     regionsNothing: (query: string) => `Nothing found for "${query}"`,
+    recordPadding: "Start recordings early and end late",
+    recordPaddingOff: "On time",
+    recordPaddingMin: (n: number) => plural("en", n, { one: `${n} minute each side`, other: `${n} minutes each side` }),
+    reminderLead: "Remind me before a programme",
+    reminderAtStart: "When it starts",
+    reminderMinBefore: (n: number) => plural("en", n, { one: `${n} minute before`, other: `${n} minutes before` }),
+    guideDays: "Guide days to keep",
+    days: (n: number) => plural("en", n, { one: `${n} day`, other: `${n} days` }),
+    searchSettings: "Search settings",
+    searchSettingsNothing: (query: string) => `Nothing found for "${query}"`,
 };
 
 export type Strings = typeof en;
