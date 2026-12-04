@@ -18,6 +18,7 @@ import { LazyHealth } from "./lazy-health.tsx";
 import { LazyLog } from "./lazy-log.tsx";
 import { LazyPerson } from "./lazy-person.tsx";
 import { LazyRegions } from "./lazy-regions.tsx";
+import { LazyWhatsNew } from "./lazy-whats-new.tsx";
 import { routes, type Route } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
@@ -48,6 +49,8 @@ function screenFor(route: Route) {
             return <LazyRegions />;
         case "calibrate":
             return <LazyCalibrateScreen />;
+        case "whats-new":
+            return <LazyWhatsNew />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":

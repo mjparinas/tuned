@@ -4,6 +4,7 @@
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import type { ImportProgress } from "@tuned/shared/history-import";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
+import { WHATS_NEW } from "@tuned/shared/whats-new-copy";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextColour, nextLanguage, nextNear } from "../app/captions";
@@ -12,14 +13,15 @@ import { eta } from "../core/progress";
 import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, OneLineCode, Screen, Spinner } from "./parts";
+import { BUNDLED_WHATS_NEW } from "../platform/releaseNotes";
 import { ManageLists } from "./AddToList";
 import { regionsSummary } from "./RegionsScreen";
 import { Avatar, PinPad } from "./ProfilesScreen";
 import { TopBar } from "./TopBar";
-import { t } from "./strings";
+import { language, t } from "./strings";
 import { useColours, useDp } from "./theme";
 
-export const VERSION = "0.1.0";
+export const VERSION = BUNDLED_WHATS_NEW.version;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
     const dp = useDp();
@@ -684,6 +686,11 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     <Choice label={t.healthTitle} value={t.healthSummary} onPress={() => model.go("health")} />
                     <Choice label={t.log} value="" onPress={() => model.go("log")} />
                 </Section>
+                <Choice
+                    label={WHATS_NEW[language].version}
+                    value={`${VERSION} · ${WHATS_NEW[language].whatsNew}`}
+                    onPress={() => model.go("whats-new")}
+                />
                 <Line text={t.about(VERSION)} />
                 {model.tmdb.enabled ? <Line text={t.tmdbNotice} /> : null}
                 <Line text={t.noContent} />

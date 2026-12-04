@@ -61,7 +61,9 @@
     "./channel-dial": "./src/channel-dial.ts",
     "./opensubtitles": "./src/opensubtitles.ts",
     "./channel-scan": "./src/channel-scan.ts",
-    "./diagnostics-report": "./src/diagnostics-report.ts"
+    "./diagnostics-report": "./src/diagnostics-report.ts",
+    "./release-notes": "./src/release-notes.ts",
+    "./whats-new-copy": "./src/whats-new-copy.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts",

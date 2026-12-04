@@ -1770,3 +1770,162 @@ button.row:focus {
         inset 0 0 0 2px var(--ink),
         0 0 0 3px var(--text);
 }
+
+/* Settings › Version › What's new: full-screen page inside overscan, header + Done on the left, change cards on the right. */
+.whats-new {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.whats-new-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 56px;
+}
+
+.whats-new-rail {
+    width: 520px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.whats-new-rail .btn {
+    width: 100%;
+    justify-content: center;
+}
+
+.whats-new-header {
+    background: var(--violet);
+    color: var(--text);
+    border-radius: 32px;
+    padding: 36px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.whats-new-kicker {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
+    opacity: 0.92;
+}
+
+.whats-new-header h1 {
+    font-size: 46px;
+    line-height: 1.15;
+    margin: 0;
+}
+
+.whats-new-counts {
+    font-size: 24px;
+    margin: 4px 0 0;
+    opacity: 0.94;
+}
+
+.whats-new-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 8px 32px 4px;
+}
+
+.whats-new-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 12px;
+}
+
+.whats-new-pill {
+    display: inline-block;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    padding: 8px 22px;
+    border-radius: 999px;
+    margin: 8px 0 0;
+}
+
+.whats-new-pill.kind-new {
+    color: #5eead4;
+    background: rgba(94, 234, 212, 0.16);
+}
+
+.whats-new-pill.kind-improved {
+    color: #93c5fd;
+    background: rgba(147, 197, 253, 0.16);
+}
+
+.whats-new-pill.kind-fixed {
+    color: #fcd34d;
+    background: rgba(252, 211, 77, 0.16);
+}
+
+.whats-new-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 24px 28px;
+    border-radius: 24px;
+    border: 3px solid transparent;
+    background: var(--card-high);
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.whats-new-card:focus,
+.whats-new-card.focused {
+    outline: none;
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px var(--ring);
+}
+
+.whats-new-badge {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.whats-new-badge.kind-new {
+    color: #5eead4;
+    background: rgba(94, 234, 212, 0.18);
+}
+
+.whats-new-badge.kind-improved {
+    color: #93c5fd;
+    background: rgba(147, 197, 253, 0.18);
+}
+
+.whats-new-badge.kind-fixed {
+    color: #fcd34d;
+    background: rgba(252, 211, 77, 0.18);
+}
+
+.whats-new-text {
+    flex: 1;
+    line-height: 1.35;
+}
+
+.whats-new-empty {
+    padding: 24px 0;
+}
