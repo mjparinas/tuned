@@ -129,7 +129,7 @@ describe("GuideIndex", () => {
             keys: () => inner.keys(),
         };
         // Tiny cache: fits at most ~1 shard, forcing eviction across shards.
-        const index = new GuideIndex(store, "current", { cacheChars: 120, maxChars: 1_000_000 });
+        const index = new GuideIndex(store, "current", 120);
         const keys = Array.from({ length: 120 }, (_, i) => `k${i}`);
         const plan = await index.plan(keys, NOW);
         expect(plan.length).toBeGreaterThanOrEqual(3);
@@ -148,29 +148,8 @@ describe("GuideIndex", () => {
         expect(reads).toBeGreaterThan(plan.length);
     });
 
-    it("refuses writes past maxChars and stops cleanly when cancelled", async () => {
+    it("stops cleanly when cancelled", async () => {
         const store = memoryStore();
-        const index = new GuideIndex(store, "small", { cacheChars: 1000, maxChars: 60 });
-        const [shard] = await index.plan(["c1"], NOW);
-        const ok = await index.write(
-            shard.shard,
-            new Map([
-                [
-                    "c1",
-                    [
-                        {
-                            title: "A Very Long Programme Title That Exceeds Sixty Characters Easily",
-                            start: NOW + HOUR,
-                            stop: NOW + 2 * HOUR,
-                        },
-                    ],
-                ],
-            ]),
-            NOW,
-        );
-        expect(ok).toBe(false);
-        expect((await index.coverage()).filled).toBe(0);
-
         const index2 = new GuideIndex(store, "cancel");
         const plan = await index2.plan(
             Array.from({ length: 80 }, (_, i) => `c${i}`),
@@ -205,11 +184,16 @@ describe("GuideIndex", () => {
             add("c1", "Other Playlist", NOW + HOUR, NOW + 2 * HOUR);
         });
         // Second replace immediately (not stale) still replaces everything cleanly.
-        await a.replace(["c1", "c2"], NOW + 1000, async (add) => {
+        await a.replace(["c1", "c2"], NOW + 1000, async (add, flush) => {
             add("c2", "Second Pass", NOW + 2 * HOUR, NOW + 3 * HOUR);
+            await flush();
+            add("c2", "Later Pass", NOW + 3 * HOUR, NOW + 4 * HOUR);
         });
         expect((await a.search("first", NOW, () => true)) ?? []).toEqual([]);
         expect((await a.search("second", NOW, () => true))?.map((h) => h.title)).toEqual(["Second Pass"]);
+
+        expect((await a.search("later", NOW, () => true))?.map((h) => h.title)).toEqual(["Later Pass"]);
+        expect(await a.plan(["c1", "c2"], NOW + 2000)).toEqual([]);
 
         await a.clear();
         expect(await store.get(guideIndexHead("a"))).toBeNull();

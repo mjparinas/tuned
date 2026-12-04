@@ -32,6 +32,7 @@ const SCENES = [
     "movie-player",
     "live-favourites",
     "search",
+    "search-guide",
     "movie-details",
     "movie-trailer",
     "movies-sorted",
@@ -97,6 +98,7 @@ for (const scene of SCENES) {
         await page.getByText(below, { exact: true }).evaluate((e) => e.scrollIntoView({ block: "start" }));
         await page.waitForTimeout(100);
     }
+    if (scene === "search-guide") await page.getByText("Harbour Finals", { exact: true }).waitFor();
     await page.screenshot({ path: join(shots, `vega-${scene}.png`) });
 }
 for (const { scene, lang } of LANGUAGE_SCENES) {

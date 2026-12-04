@@ -24,12 +24,6 @@ export const GUIDE_INDEX_STALE_MS = 24 * 3600_000;
  * this is searched without touching the store after its first query.
  */
 export const GUIDE_INDEX_CACHE_CHARS = 6_000_000;
-/**
- * The most the index may take of the stick's store, in characters (~64 MB on disk; room for 10,000+ channels with a
- * full 7-day guide, even with mostly unique titles).
- */
-export const GUIDE_INDEX_MAX_CHARS = 64_000_000;
-
 const DAY = 24 * 3600_000;
 
 export const guideIndexHead = (playlistId: string) => `${PREFIX}guideIndex.${playlistId}`;
@@ -60,6 +54,7 @@ interface Head {
     /** Shards where a channel's guide couldn't be read, so they're asked for again at the next fill. */
     bad: number[];
     chars: number[];
+    keys?: number[];
 }
 
 /** A guide key is one field of a tab-separated line. */
@@ -67,14 +62,14 @@ export function guideKey(raw: string): string {
     return raw.replace(/[\t\n\r]+/g, " ");
 }
 
-function shardOf(key: string, shards: number): number {
+function hashKey(key: string): number {
     // FNV-1a: the same key lands in the same shard every time, on any engine.
     let hash = 0x811c9dc5;
     for (let i = 0; i < key.length; i++) {
         hash ^= key.charCodeAt(i);
         hash = Math.imul(hash, 0x01000193);
     }
-    return (hash >>> 0) % shards;
+    return hash >>> 0;
 }
 
 /** A shard being put together: titles once, each with its showings per key. */
@@ -175,7 +170,7 @@ export class GuideIndex {
     constructor(
         private readonly store: Store,
         private readonly playlistId: string,
-        private readonly limits = { cacheChars: GUIDE_INDEX_CACHE_CHARS, maxChars: GUIDE_INDEX_MAX_CHARS },
+        private readonly cacheChars = GUIDE_INDEX_CACHE_CHARS,
     ) {}
 
     private shardKey(shard: number): string {
@@ -184,13 +179,13 @@ export class GuideIndex {
 
     private async readHead(): Promise<Head | null> {
         if (this.headRead) return this.head;
-        this.headRead = true;
         try {
             const parsed = JSON.parse((await this.store.get(guideIndexHead(this.playlistId))) ?? "null");
-            if (parsed?.v === 1 && Array.isArray(parsed.at) && parsed.at.length === parsed.shards) this.head = parsed;
-        } catch {
-            this.head = null;
+            if (!this.headRead && parsed?.v === 1 && Array.isArray(parsed.at) && parsed.at.length === parsed.shards) this.head = parsed;
+        } catch (error) {
+            if (!(error instanceof SyntaxError)) throw error;
         }
+        this.headRead = true;
         return this.head;
     }
 
@@ -230,7 +225,7 @@ export class GuideIndex {
         }
         const byShard = new Map<number, string[]>();
         for (const key of keys) {
-            const shard = shardOf(key, head.shards);
+            const shard = hashKey(key) % head.shards;
             const list = byShard.get(shard);
             if (list) list.push(key);
             else byShard.set(shard, [key]);
@@ -241,14 +236,17 @@ export class GuideIndex {
             if (!list) continue;
             const at = head.at[shard];
             // A clock set back makes a shard look written in the future; read it again rather than trust it forever.
-            if (!at || now - at >= GUIDE_INDEX_STALE_MS || at > now || head.bad.includes(shard)) due.push({ shard, keys: list });
+            const membership = hashKey(list.join("\t"));
+            if (!at || now - at >= GUIDE_INDEX_STALE_MS || at > now || head.bad.includes(shard) || head.keys?.[shard] !== membership) {
+                due.push({ shard, keys: list });
+            }
         }
         return due;
     }
 
     /**
      * Write one shard whole. A key whose guide couldn't be read (null) keeps the rows it had, and marks the shard to be
-     * asked for again. False, with nothing written, when the index is at its size limit or the store refused.
+     * asked for again. A store failure propagates to the caller for retry.
      */
     async write(shard: number, rows: ReadonlyMap<string, readonly IndexProgramme[] | null>, now: number): Promise<boolean> {
         const head = await this.readHead();
@@ -277,39 +275,58 @@ export class GuideIndex {
     async replace(
         keys: readonly string[],
         now: number,
-        fill: (add: (key: string, title: string, start: number, stop: number) => void) => Promise<void>,
+        fill: (add: (key: string, title: string, start: number, stop: number) => void, flush: () => Promise<void>) => Promise<void>,
         cancelled: () => boolean = () => false,
     ): Promise<boolean> {
+        if (cancelled()) return false;
         await this.clear();
         if (cancelled()) return false;
         const plan = await this.plan(keys, now);
         const head = this.head!;
         const until = now + GUIDE_SEARCH_DAYS * DAY;
-        const place = new Map<string, { draft: Draft; index: number }>();
-        const drafts = new Map<number, { draft: Draft; keys: string[] }>();
-        for (const { shard, keys: list } of plan) {
-            const draft = new Draft();
-            drafts.set(shard, { draft, keys: list });
-            list.forEach((key, index) => place.set(key, { draft, index }));
-        }
+        const place = new Map<string, { shard: number; index: number }>();
+        for (const { shard, keys: list } of plan) list.forEach((key, index) => place.set(key, { shard, index }));
+        const drafts = new Map<number, Draft>();
+        const flush = async () => {
+            for (const { shard, keys: list } of plan) {
+                if (cancelled()) return;
+                const draft = drafts.get(shard);
+                if (!draft) continue;
+                const chunk = draft.text(list);
+                const firstProgramme = chunk.indexOf("\n");
+                if (firstProgramme < 0) continue;
+                const previous = head.at[shard] ? await this.store.get(this.shardKey(shard)) : null;
+                if (cancelled()) return;
+                const text = previous ? previous + chunk.slice(firstProgramme) : chunk;
+                await this.put(head, shard, text, now, true);
+            }
+            drafts.clear();
+        };
         await fill((key, title, start, stop) => {
             const at = place.get(key);
-            if (at && stop > now && start < until) at.draft.add(at.index, title, start, stop);
-        });
-        if (cancelled()) return false;
-        for (const [shard, { draft, keys: list }] of drafts) {
+            if (!at || stop <= now || start >= until) return;
+            let draft = drafts.get(at.shard);
+            if (!draft) drafts.set(at.shard, (draft = new Draft()));
+            draft.add(at.index, title, start, stop);
+        }, flush);
+        await flush();
+        for (const { shard, keys: list } of plan) {
             if (cancelled()) return false;
-            if (!(await this.put(head, shard, draft.text(list), now, false))) return false;
+            if (!head.at[shard]) await this.put(head, shard, list.join("\t"), now, true);
         }
+        if (cancelled()) return false;
+        head.bad = [];
+        await this.saveHead();
         return true;
     }
 
     private async put(head: Head, shard: number, text: string, now: number, failed: boolean): Promise<boolean> {
-        const total = head.chars.reduce((a, b) => a + b, 0) - head.chars[shard] + text.length;
-        if (total > this.limits.maxChars) return false;
         await this.store.set(this.shardKey(shard), text);
         head.at[shard] = now;
         head.chars[shard] = text.length;
+        head.keys ??= new Array(head.shards).fill(0);
+        const end = text.indexOf("\n");
+        head.keys[shard] = hashKey(end < 0 ? text : text.slice(0, end));
         head.bad = head.bad.filter((s) => s !== shard);
         if (failed) head.bad.push(shard);
         await this.saveHead();
@@ -323,11 +340,11 @@ export class GuideIndex {
             this.cached -= before.length;
             this.cache.delete(shard);
         }
-        if (text.length > this.limits.cacheChars) return;
+        if (text.length > this.cacheChars) return;
         this.cache.set(shard, text);
         this.cached += text.length;
         for (const [oldest, kept] of this.cache) {
-            if (this.cached <= this.limits.cacheChars) break;
+            if (this.cached <= this.cacheChars) break;
             this.cache.delete(oldest);
             this.cached -= kept.length;
         }

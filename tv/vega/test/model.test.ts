@@ -1084,6 +1084,12 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
             { kind: "guide", title: "Day Five Finals", channel: { id: String(targetId) } },
         ]);
 
+        const hit = model.results().find((r) => r.kind === "guide")!;
+        if (hit.kind !== "guide") throw new Error("Expected a programme");
+        await model.openGuideHit(hit);
+        expect(model.state.guideFocus).toEqual({ channelId: hit.channel.id, start: hit.start });
+        expect(model.state.grid[hit.channel.id]).toContainEqual(expect.objectContaining({ title: hit.title, start: hit.start }));
+
         // After restart, search finds the day-5 hit from the persisted index with zero provider requests,
         // and background fill waits until quietStart resolves.
         let releaseQuiet!: () => void;
