@@ -136,7 +136,7 @@ export function GuideGrid({
     const load = state.gridLoad;
     return (
         <View style={{ flex: 1 }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-            <Details state={state} focus={shownFocus} now={now} message={message} onRecord={recordFocused} />
+            <Details model={model} state={state} focus={shownFocus} now={now} message={message} onRecord={recordFocused} />
             {load.busy ? (
                 <Spinner line={[t.gettingGuide, load.progress ? detailLine(load.progress) : null].filter(Boolean).join(" · ")} />
             ) : load.result && !load.result.ok ? (
@@ -372,12 +372,14 @@ function Cell({
 
 /** The focused programme above the grid: its channel and times, title, description, and what OK does with it. */
 function Details({
+    model,
     state,
     focus,
     now,
     message,
     onRecord,
 }: {
+    model: AppModel;
     state: State;
     focus: Focus | null;
     now: number;
@@ -409,11 +411,32 @@ function Details({
                 </Text>
             ) : null}
             <Text style={{ color: message ? colours.danger : colours.teal, fontSize: dp(13) }}>{message ?? action}</Text>
-            {p && p.start > now ? (
+            <View style={{ flexDirection: "row", gap: dp(8), flexWrap: "wrap" }}>
+                {p && p.start > now ? (
+                    <Focusable
+                        onPress={onRecord}
+                        accessibilityRole="button"
+                        accessibilityLabel={willRecord ? t.recordingSetHint : t.record}
+                        style={{
+                            alignSelf: "flex-start",
+                            paddingHorizontal: dp(12),
+                            paddingVertical: dp(6),
+                            borderRadius: dp(8),
+                            backgroundColor: colours.card2,
+                        }}
+                        focusedStyle={{ backgroundColor: colours.primarySoft }}
+                    >
+                        {() => (
+                            <Text style={{ color: colours.text, fontSize: dp(13), fontWeight: "600" }}>
+                                {willRecord ? t.recordingSetHint : t.record}
+                            </Text>
+                        )}
+                    </Focusable>
+                ) : null}
                 <Focusable
-                    onPress={onRecord}
+                    onPress={() => model.openGuideFix(channel)}
                     accessibilityRole="button"
-                    accessibilityLabel={willRecord ? t.recordingSetHint : t.record}
+                    accessibilityLabel={t.guideFixHint}
                     style={{
                         alignSelf: "flex-start",
                         paddingHorizontal: dp(12),
@@ -423,13 +446,9 @@ function Details({
                     }}
                     focusedStyle={{ backgroundColor: colours.primarySoft }}
                 >
-                    {() => (
-                        <Text style={{ color: colours.text, fontSize: dp(13), fontWeight: "600" }}>
-                            {willRecord ? t.recordingSetHint : t.record}
-                        </Text>
-                    )}
+                    {() => <Text style={{ color: colours.text, fontSize: dp(13), fontWeight: "600" }}>{t.guideFixTitle}</Text>}
                 </Focusable>
-            ) : null}
+            </View>
         </View>
     );
 }

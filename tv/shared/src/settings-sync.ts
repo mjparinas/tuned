@@ -1,6 +1,7 @@
 // Settings the TV apps join with the Tuned account backup (docs/decisions/accounts.md), as Android/`SettingFields` do:
 // stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
 // Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
+import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import {
     DEFAULT_SMALL_SETTINGS,
@@ -56,6 +57,8 @@ export interface TvSettings extends PlayerPrefs, SmallSettings {
     readonly accent: Accent;
     /** Settings › Appearance › Pure black, for OLED. */
     readonly pureBlack: boolean;
+    /** Settings › Guide › Guide time offset (Android `guide_offset_minutes`), whole guide in minutes. */
+    readonly guideOffsetMinutes: number;
 }
 
 export const DEFAULT_TV_SETTINGS: TvSettings = {
@@ -76,6 +79,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
+    guideOffsetMinutes: 0,
     ...DEFAULT_PLAYER_PREFS,
     ...DEFAULT_SMALL_SETTINGS,
 };
@@ -121,6 +125,7 @@ export const TV_SETTING_KEYS = [
     "auto_subtitles",
     "accent",
     "pure_black",
+    "guide_offset_minutes",
     ...PLAYER_PREF_KEYS,
     ...SMALL_SETTINGS.map((name) => SMALL_SETTING_KEYS[name]),
 ] as const;
@@ -245,6 +250,8 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (isAccent(accent)) out.accent = accent;
     const pureBlack = decode(map.pure_black);
     if (typeof pureBlack === "boolean") out.pureBlack = pureBlack;
+    const guideOffset = decode(map.guide_offset_minutes);
+    if (isOffset(guideOffset)) out.guideOffsetMinutes = guideOffset;
     Object.assign(out, playerPrefsFromBackup(map));
     // A number the TV's row doesn't offer is left out, so the TV keeps its own.
     for (const name of SMALL_SETTINGS) {
@@ -274,6 +281,7 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         auto_subtitles: { b: prefs.autoSubtitles },
         accent: { s: prefs.accent },
         pure_black: { b: prefs.pureBlack },
+        guide_offset_minutes: { i: prefs.guideOffsetMinutes },
         ...encodePlayerPrefs(prefs),
         ...Object.fromEntries(SMALL_SETTINGS.map((name) => [SMALL_SETTING_KEYS[name], { i: prefs[name] }])),
     };
@@ -311,6 +319,7 @@ export function joinTvSettings(
         autoSubtitles: pick("autoSubtitles", "auto_subtitles"),
         accent: pick("accent", "accent"),
         pureBlack: pick("pureBlack", "pure_black"),
+        guideOffsetMinutes: pick("guideOffsetMinutes", "guide_offset_minutes"),
         ...joinPlayerPrefs(local, fromBackup, changedSince),
         ...smallSettings(Object.fromEntries(SMALL_SETTINGS.map((name) => [name, pick(name, SMALL_SETTING_KEYS[name])]))),
     };

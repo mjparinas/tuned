@@ -91,42 +91,67 @@ export function keepMixedPlaylists(local: Obj[], remote: unknown): Obj[] {
     const remoteList = Array.isArray(remote) ? remote.filter((p): p is Obj => !!p && typeof p === "object" && !Array.isArray(p)) : [];
     if (!local.length) return remoteList;
     const byKey = new Map(remoteList.map((p) => [playlistKey(p), p] as const));
-    for (const p of local) byKey.set(playlistKey(p), p);
+    for (const p of local) {
+        const key = playlistKey(p);
+        const previous = byKey.get(key);
+        // Extra guide links are edited on the phone/website; a TV push must not wipe them (tv.md › Watch-first admin).
+        const extras = Array.isArray(p.extraGuides)
+            ? p.extraGuides
+            : previous && Array.isArray(previous.extraGuides)
+              ? previous.extraGuides
+              : undefined;
+        byKey.set(key, extras !== undefined ? { ...p, extraGuides: extras } : p);
+    }
     const order = [...new Set([...remoteList.map(playlistKey), ...local.map(playlistKey)])];
     return order.map((k) => byKey.get(k)!);
+}
+
+function withExtraGuides(row: Obj, login: PlaylistLogin): Obj {
+    return login.extraGuides?.length ? { ...row, extraGuides: [...login.extraGuides] } : row;
 }
 
 export function playlistRows(logins: PlaylistLogin[]): Obj[] {
     // Local file playlists stay on this device and never join the account backup (onboarding.md / tv-parity.md).
     return logins.flatMap((l) => {
         if (l.kind === "xtream") {
-            return [{ server: l.server, username: l.username, password: l.password, playlistUrl: "", guideUrl: "", name: l.name }];
+            return [
+                withExtraGuides(
+                    { server: l.server, username: l.username, password: l.password, playlistUrl: "", guideUrl: "", name: l.name },
+                    l,
+                ),
+            ];
         }
         if (l.kind === "m3u") {
-            return [{ server: "", username: "", password: "", playlistUrl: l.url, guideUrl: l.guideUrl, name: l.name }];
+            return [withExtraGuides({ server: "", username: "", password: "", playlistUrl: l.url, guideUrl: l.guideUrl, name: l.name }, l)];
         }
         if (l.kind === "stalker") {
             return [
-                {
-                    server: l.portal,
-                    username: l.mac,
-                    password: "",
-                    playlistUrl: "stalker:",
-                    guideUrl: l.guideUrl,
-                    name: l.name,
-                },
+                withExtraGuides(
+                    {
+                        server: l.portal,
+                        username: l.mac,
+                        password: "",
+                        playlistUrl: "stalker:",
+                        guideUrl: l.guideUrl,
+                        name: l.name,
+                    },
+                    l,
+                ),
             ];
         }
         if (l.kind === "media") {
             return [
-                {
-                    server: l.server,
-                    username: l.username,
-                    password: l.password,
-                    playlistUrl: mediaMarker(l.product),
-                    guideUrl: l.guideUrl,
-                    name: l.name,
-                },
+                withExtraGuides(
+                    {
+                        server: l.server,
+                        username: l.username,
+                        password: l.password,
+                        playlistUrl: mediaMarker(l.product),
+                        guideUrl: l.guideUrl,
+                        name: l.name,
+                    },
+                    l,
+                ),
             ];
         }
         return [];
@@ -156,7 +181,7 @@ export function buildLocalCopy(deps: {
     const localIntros = deps.intros ?? {};
     if (Object.keys(localIntros).length) out.intros = localIntros;
     else if (deps.remoteCopy?.intros !== undefined) out.intros = deps.remoteCopy.intros;
-    for (const key of ["channelEdits", "accounts", "trakt", "simkl", "traktScrobble", "simklScrobble"] as const) {
+    for (const key of ["channelEdits", "guideFixes", "accounts", "trakt", "simkl", "traktScrobble", "simklScrobble"] as const) {
         if (deps.remoteCopy?.[key] !== undefined) out[key] = deps.remoteCopy[key];
     }
     return out;

@@ -41,6 +41,7 @@ const SCENES = [
     "movies-continue-clear",
     "settings-playlists",
     "live-guide",
+    "guide-fix",
     "reminder",
     "events",
     "events-reading",
