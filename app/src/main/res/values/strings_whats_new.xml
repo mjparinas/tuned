@@ -5,7 +5,7 @@
     <string name="settings_section_watching">Watching</string>
     <string name="settings_section_app">App</string>
     <string name="settings_version_title">Version</string>
-    <!-- What's new sheet, from the version's GitHub release notes -->
+    <!-- What's new sheet, from the version's bundled release notes -->
     <string name="whats_new">What\'s new</string>
     <string name="whats_new_kicker">Tuned · Update</string>
     <string name="whats_new_title">What\'s new in %1$s</string>
@@ -24,9 +24,6 @@
     <string name="whats_new_kind_new">New</string>
     <string name="whats_new_kind_improved">Improved</string>
     <string name="whats_new_kind_fixed">Fixed</string>
-    <string name="whats_new_loading">Loading this version\'s changes…</string>
-    <string name="whats_new_failed">Couldn\'t load this version\'s changes. Check the connection and try again.</string>
     <string name="whats_new_empty">This version has no changes to list.</string>
-    <string name="whats_new_retry">Try again</string>
     <string name="whats_new_done">Done</string>
 </resources>

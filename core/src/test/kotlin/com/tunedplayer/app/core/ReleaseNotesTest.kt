@@ -50,4 +50,55 @@ class ReleaseNotesTest {
         assertTrue(ReleaseNotes.parse("").isEmpty())
         assertTrue(ReleaseNotes.parse("**Full Changelog**: https://example.com").isEmpty())
     }
+
+    @Test
+    fun parsesReleasePostMarkdownAndKeepsItStoreSafe() {
+        val post =
+            """
+            ---
+            title: What's new in Tuned 2.22.0
+            description: "Faster channel switching."
+            date: 2026-11-29
+            kind: release
+            version: 2.22.0
+            ---
+
+            Tuned 2.22.0 is out.
+
+            ## Moving from 1.13
+
+            - Ignored section bullet
+
+            ## Fixed
+
+            - Fix `EPG` sync
+            - Update GitHub release script
+
+            ## Changed
+
+            - **Faster** channel switching
+
+            ## Faster
+
+            - Shorter cold start
+
+            ## New
+
+            - [Speed trace](/blog/guides/) in Settings
+            """.trimIndent()
+        assertEquals(
+            listOf(
+                Change(Kind.NEW, "Speed trace in Settings"),
+                Change(Kind.IMPROVED, "Faster channel switching"),
+                Change(Kind.IMPROVED, "Shorter cold start"),
+                Change(Kind.FIXED, "Fix EPG sync"),
+            ),
+            ReleaseNotes.parseMarkdown(post),
+        )
+        assertEquals(Kind.NEW, ReleaseNotes.kindOf("new"))
+        assertEquals(Kind.IMPROVED, ReleaseNotes.kindOf("changed"))
+        assertEquals(Kind.IMPROVED, ReleaseNotes.kindOf("faster"))
+        assertEquals(Kind.FIXED, ReleaseNotes.kindOf("fixed"))
+        assertEquals(null, ReleaseNotes.kindOf("other"))
+    }
 }

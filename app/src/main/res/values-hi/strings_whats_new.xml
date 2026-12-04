@@ -22,9 +22,6 @@
     <string name="whats_new_kind_new">नया</string>
     <string name="whats_new_kind_improved">बेहतर</string>
     <string name="whats_new_kind_fixed">ठीक किया</string>
-    <string name="whats_new_loading">इस वर्ज़न के बदलाव लोड हो रहे हैं…</string>
-    <string name="whats_new_failed">इस वर्ज़न के बदलाव लोड नहीं हो सके। कनेक्शन जांचें और फिर से कोशिश करें।</string>
     <string name="whats_new_empty">इस वर्ज़न में बताने लायक कोई बदलाव नहीं है।</string>
-    <string name="whats_new_retry">फिर से कोशिश करें</string>
     <string name="whats_new_done">हो गया</string>
 </resources>

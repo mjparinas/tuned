@@ -506,10 +506,8 @@ private fun VersionRow() {
                 )
             }
         }
-        if (BuildConfig.GITHUB_UPDATES) {
-            Spacer(Modifier.width(16.dp))
-            FilledTonalButton(onClick = { notes = true }) { Text(stringResource(R.string.whats_new)) }
-        }
+        Spacer(Modifier.width(16.dp))
+        FilledTonalButton(onClick = { notes = true }) { Text(stringResource(R.string.whats_new)) }
     }
     if (notes) WhatsNewSheet(onDismiss = { notes = false })
 }

@@ -1,0 +1,1847 @@
+{
+  "releases": [
+    {
+      "version": "2.34.0",
+      "date": "2026-12-02",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Remove films and episodes from Continue watching"
+        }
+      ]
+    },
+    {
+      "version": "2.33.1",
+      "date": "2026-12-02",
+      "changes": []
+    },
+    {
+      "version": "2.33.0",
+      "date": "2026-12-02",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Quiet loading skeletons and Guides in the header"
+        },
+        {
+          "kind": "new",
+          "text": "Switch website downloads to Google Play and add footer store badges"
+        },
+        {
+          "kind": "new",
+          "text": "Finish Samsung TV parity with Android"
+        },
+        {
+          "kind": "new",
+          "text": "Lazy M3U episodes on Tizen and Vega"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop grid guide clipping times at large fonts"
+        }
+      ]
+    },
+    {
+      "version": "2.32.0",
+      "date": "2026-12-02",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Simplify player controls with one-tap extras"
+        }
+      ]
+    },
+    {
+      "version": "2.31.0",
+      "date": "2026-12-01",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add artwork placeholders"
+        },
+        {
+          "kind": "new",
+          "text": "Sync Continue Watching and resume times across all devices"
+        },
+        {
+          "kind": "improved",
+          "text": "Speed up VOD and show resume playback"
+        },
+        {
+          "kind": "fixed",
+          "text": "Allow Continue watching widget to grow to 3 cells and default Favourites to 3 cells"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop false offline status"
+        },
+        {
+          "kind": "fixed",
+          "text": "Add diagnostics for refresh and metadata failures"
+        }
+      ]
+    },
+    {
+      "version": "2.30.1",
+      "date": "2026-12-01",
+      "changes": []
+    },
+    {
+      "version": "2.30.0",
+      "date": "2026-12-01",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Purge hidden countries, groups and 24/7 from the database at once"
+        }
+      ]
+    },
+    {
+      "version": "2.29.0",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Compact the database after a refresh that frees a lot of space"
+        }
+      ]
+    },
+    {
+      "version": "2.28.7",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Re-import when country filters change despite same M3U"
+        }
+      ]
+    },
+    {
+      "version": "2.28.6",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Keep the player audio button visible when disabled"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drop version number from website CTA cards"
+        }
+      ]
+    },
+    {
+      "version": "2.28.5",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Stop Top rated shared-cache hammering after 429s"
+        }
+      ]
+    },
+    {
+      "version": "2.28.4",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Harden reclaim database space against mid-VACUUM kills"
+        }
+      ]
+    },
+    {
+      "version": "2.28.3",
+      "date": "2026-11-30",
+      "changes": []
+    },
+    {
+      "version": "2.28.2",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Drop Room-rejected partial items indexes after 2.28.0"
+        }
+      ]
+    },
+    {
+      "version": "2.28.1",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Show progress when picking a profile after an update"
+        }
+      ]
+    },
+    {
+      "version": "2.28.0",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Shrink large playlists with lazy M3U episodes and import skip"
+        }
+      ]
+    },
+    {
+      "version": "2.27.0",
+      "date": "2026-11-30",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Stop squashing the Fire TV home icon"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop Android ICU rejecting Live Events time patterns"
+        }
+      ]
+    },
+    {
+      "version": "2.26.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Shared TMDB cache and account VOD catalog"
+        }
+      ]
+    },
+    {
+      "version": "2.25.1",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Keep What's new sheet fully expanded on phones"
+        }
+      ]
+    },
+    {
+      "version": "2.25.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add audio language picker beside player CC"
+        }
+      ]
+    },
+    {
+      "version": "2.24.4",
+      "date": "2026-11-29",
+      "changes": []
+    },
+    {
+      "version": "2.24.3",
+      "date": "2026-11-29",
+      "changes": []
+    },
+    {
+      "version": "2.24.2",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "YouTube trailers on the Vega stick via WebView embed"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fill the Fire TV home tile with the 16:9 Tuned banner"
+        }
+      ]
+    },
+    {
+      "version": "2.24.1",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "YouTube trailers on the Vega stick via WebView embed"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fill the Fire TV home tile with the 16:9 Tuned banner"
+        }
+      ]
+    },
+    {
+      "version": "2.24.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "YouTube trailers on the Vega stick via WebView embed"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fill the Fire TV home tile with the 16:9 Tuned banner"
+        }
+      ]
+    },
+    {
+      "version": "2.23.2",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Restore Tuned account playlists and channel backup reliably"
+        }
+      ]
+    },
+    {
+      "version": "2.23.1",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Show Top rated progress on TV and skip Cast sender there"
+        }
+      ]
+    },
+    {
+      "version": "2.23.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Speed up VOD resume and show loading feedback in the player"
+        }
+      ]
+    },
+    {
+      "version": "2.22.3",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Drop Movies/Shows preview pane on Android TV"
+        }
+      ]
+    },
+    {
+      "version": "2.22.2",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Default Continue watching widget to 3 cells high"
+        }
+      ]
+    },
+    {
+      "version": "2.22.1",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Make screen navigation instant"
+        },
+        {
+          "kind": "fixed",
+          "text": "Constrain home screen widget layouts"
+        },
+        {
+          "kind": "fixed",
+          "text": "Format widget screenshot test"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide Android TV guide toggle during first download"
+        }
+      ]
+    },
+    {
+      "version": "2.22.0",
+      "date": "2026-11-29",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Settings › Updates and advanced › Troubleshooting › Record a speed trace. If Tuned feels slow on your device, tap it: Tuned restarts, times its first 20 seconds and each channel change, and puts the timings in Logs, so a problem report can say exactly where the time went"
+        },
+        {
+          "kind": "improved",
+          "text": "Changing channels is quicker. The channel's logo, number, name and what's on show the moment you flip, and if you flip several times in a row, Tuned waits until you stop and opens only the channel you land on. It still uses one connection, and the last channel's rewind is cleared out of the way instead of holding up the next one"
+        },
+        {
+          "kind": "improved",
+          "text": "Film and show pages open ready. When the remote rests on a poster, or your finger comes down on one, Tuned fetches its details and pictures, so the page is filled in by the time it opens. It never does this while something plays"
+        },
+        {
+          "kind": "improved",
+          "text": "Refreshing a big playlist or guide takes less time: the playlist is sorted on more than one core while it downloads, and the guide is saved while it's still being read"
+        }
+      ]
+    },
+    {
+      "version": "2.21.0",
+      "date": "2026-11-28",
+      "changes": [
+        {
+          "kind": "improved",
+          "text": "Live TV, Movies and Shows show their first rows at once, even with tens of thousands of channels. Tuned no longer counts the whole list before drawing it: the rest fills in as you scroll, and the count is kept for next time, so going back to a tab, a sort or a filter shows the full list straight away"
+        },
+        {
+          "kind": "improved",
+          "text": "Each tab keeps its place: switch from Movies to Live TV and back, and you're where you left off, with the remote on the same poster on a TV"
+        },
+        {
+          "kind": "fixed",
+          "text": "Going back from a screen fades like every other screen change, instead of shrinking away"
+        }
+      ]
+    },
+    {
+      "version": "2.20.0",
+      "date": "2026-11-28",
+      "changes": [
+        {
+          "kind": "improved",
+          "text": "Watch later is now part of Favourites. The two did the same job, so the bookmark button is gone from film and show pages and poster menus, and the heart does it instead. Everything you had saved to Watch later moves into Favourites by itself the first time you open 2.20.0, on every profile, keeping when you added it. Nothing is lost, and the Watch later row on Movies and Shows is now a Favourites row, newest first"
+        }
+      ]
+    },
+    {
+      "version": "2.19.0",
+      "date": "2026-11-27",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Favourite a whole show: the heart on a show's page, or in its poster's menu, saves the show itself, and Shows › Favourites lists it"
+        },
+        {
+          "kind": "fixed",
+          "text": "Changing a playlist, a setting, a favourite or a list on the website no longer loses favourites, lists or renamed channels in the app"
+        },
+        {
+          "kind": "fixed",
+          "text": "The account sign-in page sits in the centre of the screen, and the Google and Apple buttons match"
+        }
+      ]
+    },
+    {
+      "version": "2.18.0",
+      "date": "2026-11-27",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Tuned runs on Fire TV: the same TV app, with the rail, focus and remote keys you know from Android TV, on every Fire TV from Fire OS 7 on"
+        },
+        {
+          "kind": "new",
+          "text": "On a Fire TV, Premium comes with your Tuned account: sign in and an account with Premium unlocks it on that TV"
+        },
+        {
+          "kind": "new",
+          "text": "27 new guides on the blog, each with real screenshots: setting up M3U, Xtream and MAC portal playlists, fixing a playlist that won't load, parental controls, Trakt and Simkl, offline downloads, the guide, casting and more"
+        },
+        {
+          "kind": "improved",
+          "text": "Every blog post and post card has a picture of its own"
+        },
+        {
+          "kind": "fixed",
+          "text": "An example in Settings now uses a made-up channel name"
+        }
+      ]
+    },
+    {
+      "version": "2.17.0",
+      "date": "2026-11-26",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Getting to know Tuned: after you make a Tuned account, a short email each day shows one feature with a picture of it, from the guide and your own lists to the TV app and how Tuned stays fast. Premium features are marked Premium"
+        },
+        {
+          "kind": "new",
+          "text": "Your account has a Daily tips by email switch, and every email has a one-click unsubscribe link"
+        },
+        {
+          "kind": "improved",
+          "text": "Tuned's emails now share the app's dark look"
+        }
+      ]
+    },
+    {
+      "version": "2.16.1",
+      "date": "2026-11-26",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "On a copy of Tuned installed from Google Play, the link for signing in on a TV with your phone now opens Tuned straight away instead of the website"
+        }
+      ]
+    },
+    {
+      "version": "2.16.0",
+      "date": "2026-11-25",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Live events show up even when a pay-per-view or sports channel's guide is empty: Tuned reads the event and its start time from the channel's name, such as \"PPV 7: UFC 312 10PM ET\", and lists it with the rest of today's games and fights"
+        },
+        {
+          "kind": "new",
+          "text": "An event whose name gives no time is listed under Later today with Tune, since it may already be on"
+        },
+        {
+          "kind": "new",
+          "text": "Settings › Simkl › Import watched history marks the films and episodes you've watched on Simkl as watched in Tuned, for the profile in use, with each step shown as it goes"
+        },
+        {
+          "kind": "new",
+          "text": "Report a problem is wider, and Send to Tuned now sends the whole log, recent crash reports and your device's details along with what you wrote, so a fix needs no back and forth. It never sends your account's email; it only includes an email if you type one for a reply"
+        },
+        {
+          "kind": "fixed",
+          "text": "Built with the latest Android and Compose libraries"
+        }
+      ]
+    },
+    {
+      "version": "2.15.0",
+      "date": "2026-11-24",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Turn the blog index into a help desk"
+        }
+      ]
+    },
+    {
+      "version": "2.14.0",
+      "date": "2026-11-24",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Quiet the website homepage for conversion"
+        }
+      ]
+    },
+    {
+      "version": "2.13.5",
+      "date": "2026-11-24",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Stop Top rated using provider scores after TMDB misses"
+        },
+        {
+          "kind": "fixed",
+          "text": "Sort Top rated by TMDB only"
+        },
+        {
+          "kind": "fixed",
+          "text": "Run Prettier before commit and format remaining drift"
+        }
+      ]
+    },
+    {
+      "version": "2.13.4",
+      "date": "2026-11-24",
+      "changes": []
+    },
+    {
+      "version": "2.13.3",
+      "date": "2026-11-23",
+      "changes": []
+    },
+    {
+      "version": "2.13.2",
+      "date": "2026-11-23",
+      "changes": []
+    },
+    {
+      "version": "2.13.1",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Top rated puts unrated titles last, highest scores first"
+        }
+      ]
+    },
+    {
+      "version": "2.13.0",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add a public M3U for Play Console app review"
+        }
+      ]
+    },
+    {
+      "version": "2.12.1",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Resume Top rated TMDB lookups after 429s"
+        }
+      ]
+    },
+    {
+      "version": "2.12.0",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Keep account side nav on /check when signed in"
+        }
+      ]
+    },
+    {
+      "version": "2.11.0",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Speculative warm of next browse screens"
+        }
+      ]
+    },
+    {
+      "version": "2.10.0",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add Sign in with Apple on the Tuned account"
+        }
+      ]
+    },
+    {
+      "version": "2.9.0",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add Premium web player at /watch"
+        },
+        {
+          "kind": "new",
+          "text": "Import Trakt watched history into Tuned"
+        },
+        {
+          "kind": "new",
+          "text": "Add Plex, Jellyfin and Emby as playlist sources"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep TV guide timeline still when scrolling channels"
+        },
+        {
+          "kind": "fixed",
+          "text": "Open Live TV Filters instantly on Android TV"
+        }
+      ]
+    },
+    {
+      "version": "2.8.2",
+      "date": "2026-11-23",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Highlight Backup and settings sections in account nav"
+        }
+      ]
+    },
+    {
+      "version": "2.8.1",
+      "date": "2026-11-23",
+      "changes": []
+    },
+    {
+      "version": "2.8.0",
+      "date": "2026-11-22",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add Simkl sign-in and scrobbling alongside Trakt"
+        }
+      ]
+    },
+    {
+      "version": "2.7.0",
+      "date": "2026-11-22",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Manage lists in Settings; drop rename/delete chips on browse"
+        },
+        {
+          "kind": "new",
+          "text": "Cinematic full-screen TV show page with season tabs"
+        },
+        {
+          "kind": "new",
+          "text": "Website channel edits and lists; hide logo change on TV"
+        },
+        {
+          "kind": "new",
+          "text": "Calibrate TV overscan with tighter default margins"
+        },
+        {
+          "kind": "new",
+          "text": "Dedicated TV layouts for Movies and Shows"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide channel rename on Android TV"
+        },
+        {
+          "kind": "fixed",
+          "text": "Remove downloads from Android TV"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep TV channel chips horizontal"
+        },
+        {
+          "kind": "fixed",
+          "text": "TV search uses Tuned keyboard and inline voice"
+        },
+        {
+          "kind": "fixed",
+          "text": "Soften Who's watching focus ring on TV"
+        },
+        {
+          "kind": "fixed",
+          "text": "Streamline Android TV for remote-first watching"
+        }
+      ]
+    },
+    {
+      "version": "2.6.0",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "A click on a channel or show opens VLC or copies its link"
+        },
+        {
+          "kind": "new",
+          "text": "Tuned's logo in the upper left on TV, slimmer side margins and dark by default"
+        },
+        {
+          "kind": "new",
+          "text": "Send the log and device details from Logs with one press; no Report a problem on a TV"
+        },
+        {
+          "kind": "new",
+          "text": "Keep films and episodes in the mini player"
+        }
+      ]
+    },
+    {
+      "version": "2.5.6",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Clarify mini player connection behaviour so Back to browse never opens a second stream"
+        }
+      ]
+    },
+    {
+      "version": "2.5.3",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Can you mix the fix the merge conflicts…"
+        }
+      ]
+    },
+    {
+      "version": "2.5.1",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Backups stop failing as a conflict, and the channels page says when a playlist has no copy"
+        }
+      ]
+    },
+    {
+      "version": "2.5.0",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Turn the phone into a remote while casting"
+        },
+        {
+          "kind": "new",
+          "text": "Show progress for installing updates and for every refresh, download and sync"
+        },
+        {
+          "kind": "new",
+          "text": "Make the website's channel page a full guide like the app"
+        },
+        {
+          "kind": "fixed",
+          "text": "Say why Install does nothing on a TV, and log every install step"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make TV search boxes work with the remote"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make Zoom and Stretch change the picture on a TV"
+        },
+        {
+          "kind": "fixed",
+          "text": "Build the first download's channel list in one go, much faster on TV boxes"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fit the first download's steps on a TV screen"
+        },
+        {
+          "kind": "fixed",
+          "text": "Put the mic first on TV search and focus it when search opens"
+        },
+        {
+          "kind": "fixed",
+          "text": "No bottom sheets on a TV: What's new and Live TV's Filters fill the screen, remote-friendly"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make every Settings screen work with a TV remote"
+        }
+      ]
+    },
+    {
+      "version": "2.4.1",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Channels, films and shows load again on TVs and phones running Android 12 or older, such as the NVIDIA Shield, instead of stopping at \"Couldn't load your channels\""
+        },
+        {
+          "kind": "fixed",
+          "text": "Top rated on Movies and Shows sorts by the star rating each poster shows, filling in ratings in the background with progress above the grid, instead of staying in playlist order when the provider sends no rating"
+        }
+      ]
+    },
+    {
+      "version": "2.4.0",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "The category and filters you pick on Live TV, Movies and Shows stay picked until you change them, even after closing Tuned or restarting your device"
+        },
+        {
+          "kind": "new",
+          "text": "Each profile keeps its own filters, so switching to another profile shows the ones it chose, and a new profile starts with nothing picked"
+        },
+        {
+          "kind": "new",
+          "text": "A category that has gone since, such as one you hid, goes back to All, so a tab never opens empty"
+        }
+      ]
+    },
+    {
+      "version": "2.3.1",
+      "date": "2026-11-21",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Home no longer freezes for a few seconds while Movies and Shows are sorted and grouped, because that work now runs off the screen"
+        },
+        {
+          "kind": "fixed",
+          "text": "Filling in sort details for an older library waits until the first screen is up, so opening Tuned stays quick"
+        }
+      ]
+    },
+    {
+      "version": "2.3.0",
+      "date": "2026-11-20",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Who's watching shows up at once when you open Tuned, with background work waiting until the first screen is up"
+        },
+        {
+          "kind": "new",
+          "text": "On a TV, the remote starts on the first profile in Who's watching, so one press of OK picks it"
+        },
+        {
+          "kind": "fixed",
+          "text": "A sort you pick on Movies or Shows stays picked, even while your account's backup runs"
+        }
+      ]
+    },
+    {
+      "version": "2.2.1",
+      "date": "2026-11-20",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Redeeming a code on your Tuned account works again"
+        }
+      ]
+    },
+    {
+      "version": "2.2.0",
+      "date": "2026-11-20",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "See real progress and numbered steps while your channels load"
+        },
+        {
+          "kind": "new",
+          "text": "Start watching Live TV from your Tuned account when your provider doesn't answer, then get the rest from the provider later"
+        },
+        {
+          "kind": "new",
+          "text": "Keep your channel list in your Tuned account, so a new or reset device can start from it"
+        },
+        {
+          "kind": "fixed",
+          "text": "\"Getting your channels ready\" can no longer spin forever: it says what went wrong and offers Retry"
+        },
+        {
+          "kind": "fixed",
+          "text": "Retry on that screen now always starts over"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep sign-in codes on one line and widen the TV code dialog"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fill the whole TV screen behind Who's watching"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep the favourites widget's tiles their size, showing more channels when it's made bigger"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop setting choices from being cut off"
+        }
+      ]
+    },
+    {
+      "version": "2.1.0",
+      "date": "2026-11-20",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Put Premium above Devices on the account page and confirm deleting the backup"
+        },
+        {
+          "kind": "new",
+          "text": "Clearer home page: app first on phones, badges once, TV install help, guides in From the blog"
+        },
+        {
+          "kind": "new",
+          "text": "Widen the account page on desktop"
+        },
+        {
+          "kind": "new",
+          "text": "Search the whole guide"
+        },
+        {
+          "kind": "new",
+          "text": "Films and shows for MAC portals"
+        },
+        {
+          "kind": "new",
+          "text": "Manage playlists and settings from the website, synced both ways"
+        },
+        {
+          "kind": "new",
+          "text": "Pause, rewind and record live HLS channels"
+        },
+        {
+          "kind": "new",
+          "text": "More Live TV filters (quality, on now, guide, catch-up, watched)"
+        },
+        {
+          "kind": "new",
+          "text": "Show covers on the Shows grid instead of episode stills"
+        },
+        {
+          "kind": "new",
+          "text": "Translate the app into 11 languages"
+        },
+        {
+          "kind": "new",
+          "text": "Play Dolby and DTS sound on devices that can't decode it"
+        },
+        {
+          "kind": "new",
+          "text": "Switch back to a recent playlist instantly"
+        },
+        {
+          "kind": "new",
+          "text": "Record programmes from the guide"
+        },
+        {
+          "kind": "new",
+          "text": "Sort Movies and Shows by newest, year, rating or A to Z"
+        },
+        {
+          "kind": "new",
+          "text": "Better search titles, social cards, breadcrumbs and links between posts on the website"
+        },
+        {
+          "kind": "new",
+          "text": "Lay out the web account like a desktop app, with a side menu and an overview"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show every sample show's poster in the screenshots"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show a show's wide picture whole over a blurred backdrop instead of cropping it"
+        },
+        {
+          "kind": "fixed",
+          "text": "Let Stripe Tax read a returning customer's address at checkout"
+        }
+      ]
+    },
+    {
+      "version": "2.0.1",
+      "date": "2026-11-19",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "The home page's hero shows Opens straight to your channels instead of the version number"
+        },
+        {
+          "kind": "fixed",
+          "text": "Grey out subtitle timing while subtitles are off"
+        },
+        {
+          "kind": "fixed",
+          "text": "Films and shows filed under EN show with only Canada and the United States on"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show the logo on a dark splash screen in light mode"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fit every welcome option on a TV screen"
+        },
+        {
+          "kind": "fixed",
+          "text": "Settings on a TV no longer crashes while channels load"
+        },
+        {
+          "kind": "fixed",
+          "text": "Harden Google sign-in, Play checks, code redemption and the website's CSP"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep the app running after failures it didn't handle, and restart it instead of crashing"
+        },
+        {
+          "kind": "fixed",
+          "text": "The privacy policy gets its own page on the website at /privacy"
+        }
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "date": "2026-11-19",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Report a problem asks what happened, then sends it straight to us with Send to Tuned, or lets you share it yourself"
+        },
+        {
+          "kind": "new",
+          "text": "Anonymous usage stats help us see what to fix first. Switch them off any time in Settings › Updates and advanced › Privacy"
+        },
+        {
+          "kind": "new",
+          "text": "Tuned's website is now www.tunedplayer.com, with guides, how-tos and comparisons to help you set up your playlist"
+        },
+        {
+          "kind": "fixed",
+          "text": "Sign-in, backups and signing in on a TV with your phone now use www.tunedplayer.com"
+        }
+      ]
+    },
+    {
+      "version": "1.13.0",
+      "date": "2026-11-19",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Closing the player ends the cast"
+        },
+        {
+          "kind": "new",
+          "text": "Dots on the app icon only for reminders, alerts and new versions"
+        },
+        {
+          "kind": "new",
+          "text": "Favourites widget with channel logos, and a Continue watching widget"
+        },
+        {
+          "kind": "new",
+          "text": "Tuned accounts: sign in with Google, and a backup keeps every device the same, in place of Google Drive sync"
+        },
+        {
+          "kind": "new",
+          "text": "Devices per Tuned account, extra devices from Google Play, and Send to a TV signs the TV in to your account"
+        }
+      ]
+    },
+    {
+      "version": "1.12.0",
+      "date": "2026-11-19",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Player clock, stream info pills and accent seek bar"
+        },
+        {
+          "kind": "new",
+          "text": "Sign in on a TV with your phone"
+        },
+        {
+          "kind": "new",
+          "text": "Settings on the side rail; no menu on TV"
+        },
+        {
+          "kind": "new",
+          "text": "Replace the player's three-dot menu with fit and lock buttons"
+        },
+        {
+          "kind": "new",
+          "text": "Switch the app icon to the channel stack"
+        },
+        {
+          "kind": "new",
+          "text": "No hidden menus: every long-press action is a button, Settings in the phone bar"
+        },
+        {
+          "kind": "new",
+          "text": "TV remote focus, Live TV for the big screen, and Settings side by side on tablets"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop Skip intro following you past the intro"
+        },
+        {
+          "kind": "fixed",
+          "text": "The TV welcome screen fits four cards without scrolling"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make the profile button as tall as the search box"
+        },
+        {
+          "kind": "fixed",
+          "text": "Colour the profile names on Who's watching themselves, so they read on the dark theme"
+        },
+        {
+          "kind": "fixed",
+          "text": "The bottom bar stays on Downloads"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show each show's main poster on Downloads and the Shows tab"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep dialogs off the screen's edges and fit every accent swatch"
+        }
+      ]
+    },
+    {
+      "version": "1.11.0",
+      "date": "2026-11-18",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "News, Kids, Movie channels, Music, Documentaries and Adult filters in Live TV"
+        },
+        {
+          "kind": "new",
+          "text": "Playback speed for films and episodes, never on live TV"
+        },
+        {
+          "kind": "new",
+          "text": "Sound delay setting for lip sync"
+        },
+        {
+          "kind": "new",
+          "text": "Tuned logo on Who's watching, and at most six profiles"
+        },
+        {
+          "kind": "new",
+          "text": "Tunnelled playback on Android TV"
+        },
+        {
+          "kind": "new",
+          "text": "Keep playing in the background, with a setting to turn it off"
+        },
+        {
+          "kind": "new",
+          "text": "Say to check the date and time when the device's clock is wrong"
+        },
+        {
+          "kind": "new",
+          "text": "Your own lists beside Favourites, like a music app's playlists"
+        },
+        {
+          "kind": "new",
+          "text": "Check every theme colour reads at 4.5:1, and deepen Blue's light tone"
+        },
+        {
+          "kind": "new",
+          "text": "Settings in headed cards with coloured badges, and What's new"
+        },
+        {
+          "kind": "new",
+          "text": "Limit Premium to three devices per purchase"
+        },
+        {
+          "kind": "new",
+          "text": "Save a report when the app freezes"
+        },
+        {
+          "kind": "new",
+          "text": "Pin groups to the front, and shortcuts on the app icon"
+        },
+        {
+          "kind": "new",
+          "text": "Rename channels and change their logos"
+        },
+        {
+          "kind": "new",
+          "text": "Report a problem in one tap"
+        },
+        {
+          "kind": "new",
+          "text": "Screenshots of every screen drawn on the JVM, on demand"
+        },
+        {
+          "kind": "new",
+          "text": "Show casting progress with a spinner"
+        },
+        {
+          "kind": "new",
+          "text": "Control the TV from the player while casting, with subtitles"
+        },
+        {
+          "kind": "new",
+          "text": "User agent picklist with a custom option"
+        },
+        {
+          "kind": "new",
+          "text": "Restore from Google Drive on the welcome screen, and sync profiles and every setting"
+        },
+        {
+          "kind": "new",
+          "text": "Lighter mode for weak TV boxes"
+        },
+        {
+          "kind": "new",
+          "text": "Sign in to a MAC (Stalker) portal"
+        },
+        {
+          "kind": "new",
+          "text": "Sign out resets the app to how it was installed"
+        },
+        {
+          "kind": "fixed",
+          "text": "Readable text on Who's watching in the dark theme"
+        },
+        {
+          "kind": "fixed",
+          "text": "TV sign-in fixes: screens inside a TV's edges, visible password, no default server, update offer on welcome"
+        },
+        {
+          "kind": "fixed",
+          "text": "A cast stopped on the TV no longer takes the next show"
+        }
+      ]
+    },
+    {
+      "version": "1.10.0",
+      "date": "2026-11-18",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Cast saved films and episodes as a stream the phone makes while the TV plays"
+        }
+      ]
+    },
+    {
+      "version": "1.9.1",
+      "date": "2026-11-18",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Keep the cast copy between casts, say when the TV can't play, and log each track's details"
+        }
+      ]
+    },
+    {
+      "version": "1.9.0",
+      "date": "2026-11-18",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Avatars and a fresher look for Who's watching, with Premium-only pictures"
+        },
+        {
+          "kind": "new",
+          "text": "Quick filters on Live TV for sports, PPV, country and language"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide streams with no country through their own switch"
+        }
+      ]
+    },
+    {
+      "version": "1.8.0",
+      "date": "2026-11-18",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Cleaner episode names, undo a hidden group, search everything from an empty search"
+        },
+        {
+          "kind": "new",
+          "text": "Roomier home search, a More menu in the player, and search in Settings"
+        },
+        {
+          "kind": "fixed",
+          "text": "Catch-up kept on an unchanged playlist, event alerts tap their own event, Trakt hears where Next left off"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make the player, guide and settings work with TalkBack and large text"
+        },
+        {
+          "kind": "fixed",
+          "text": "The player honours the parental lock and kids profiles from the tile, widget and TV cards"
+        }
+      ]
+    },
+    {
+      "version": "1.7.0",
+      "date": "2026-11-18",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Cleaner player title, subtitle buttons beside CC, logos in Channels"
+        },
+        {
+          "kind": "new",
+          "text": "Catch-up for plain M3U playlists"
+        },
+        {
+          "kind": "new",
+          "text": "Media buttons and the Assistant control the player"
+        },
+        {
+          "kind": "fixed",
+          "text": "Sharp channel logos in Movies and read a stream's own country tag first"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep half-downloaded films when the player opens, and never download while it plays"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make hidden countries stay hidden (category wins, native names, Nordic) and clean grid titles"
+        },
+        {
+          "kind": "fixed",
+          "text": "A channel picked while the player is open plays instead of being ignored"
+        },
+        {
+          "kind": "fixed",
+          "text": "A running download no longer reads as every connection in use elsewhere"
+        },
+        {
+          "kind": "fixed",
+          "text": "Start on the last channel waits for Who's watching"
+        },
+        {
+          "kind": "fixed",
+          "text": "A hidden channel opened from Favourites or Search plays itself, not its category's first"
+        },
+        {
+          "kind": "fixed",
+          "text": "Downloads wait while anything is watched, casting included, and hang up before the stream opens"
+        }
+      ]
+    },
+    {
+      "version": "1.6.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Search Countries and languages as you type"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drive sync signs in with drive.file, and a public privacy policy"
+        },
+        {
+          "kind": "fixed",
+          "text": "Remove developer mode and the Downloads row from Settings"
+        }
+      ]
+    },
+    {
+      "version": "1.5.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "A Google Play version, coming soon"
+        },
+        {
+          "kind": "new",
+          "text": "Copy button beside the Trakt and Google sign-in codes"
+        },
+        {
+          "kind": "new",
+          "text": "Tuned Premium with Play Billing in the store build, locks on Premium features, and one Premium screen"
+        },
+        {
+          "kind": "new",
+          "text": "Hide 24/7 in Movies and Shows too"
+        },
+        {
+          "kind": "new",
+          "text": "Scroll bar with drag-to-jump on Live TV, Movies and Shows"
+        },
+        {
+          "kind": "new",
+          "text": "Show downloaded shows and films as posters"
+        },
+        {
+          "kind": "new",
+          "text": "Jump to live button on paused live TV"
+        },
+        {
+          "kind": "new",
+          "text": "HQ button switches between a channel's 4K, FHD, HD and SD copies, hidden when there are none"
+        },
+        {
+          "kind": "new",
+          "text": "Time zone setting for guide and event times"
+        },
+        {
+          "kind": "new",
+          "text": "Sync between devices without a passphrase"
+        },
+        {
+          "kind": "fixed",
+          "text": "Sort countries alphabetically in Settings"
+        },
+        {
+          "kind": "fixed",
+          "text": "Skip saving an unchanged playlist and keep scheduled refreshes out of sight"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show Google's real reason when Drive sync sign-in fails"
+        },
+        {
+          "kind": "fixed",
+          "text": "A tap hides the player controls without them popping back up"
+        },
+        {
+          "kind": "fixed",
+          "text": "Cast saved MKV episodes as MP4 with AAC sound, send each load once, and keep 0% spots from Trakt"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep other countries out when only some are chosen"
+        }
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Live Events page with Tune, following and alerts"
+        },
+        {
+          "kind": "new",
+          "text": "Hide 24/7 channels, honour per-stream headers, and Xtream's adult flag"
+        },
+        {
+          "kind": "new",
+          "text": "TMDB episode names in Continue Watching, the player and Downloads"
+        },
+        {
+          "kind": "new",
+          "text": "Read the Xtream API when a provider blocks the M3U download or leaves shows out"
+        },
+        {
+          "kind": "new",
+          "text": "Move a channel's guide times by its tvg-shift"
+        },
+        {
+          "kind": "new",
+          "text": "Profiles with their own favourites and history, kids profiles and profile PIN locks"
+        },
+        {
+          "kind": "new",
+          "text": "Guide fixes: time offsets, extra guide links, and picking a channel's guide entry"
+        },
+        {
+          "kind": "new",
+          "text": "Channel numbers, typing a number on the remote, and flip back"
+        },
+        {
+          "kind": "new",
+          "text": "Welcome screen and Settings › Playlists for any number of Xtream, M3U link and M3U file playlists"
+        },
+        {
+          "kind": "new",
+          "text": "Open the stream in another player"
+        },
+        {
+          "kind": "new",
+          "text": "Start on the last channel at launch"
+        },
+        {
+          "kind": "new",
+          "text": "Android TV home screen rows"
+        },
+        {
+          "kind": "new",
+          "text": "Settings split into pages by area"
+        },
+        {
+          "kind": "new",
+          "text": "Find subtitles on OpenSubtitles for films and episodes that have none"
+        },
+        {
+          "kind": "new",
+          "text": "Build the TMDB key in from a release secret instead of Settings"
+        },
+        {
+          "kind": "new",
+          "text": "Record the live channel being watched"
+        },
+        {
+          "kind": "new",
+          "text": "Trakt sign-in with a code, and scrobbling films and episodes"
+        },
+        {
+          "kind": "new",
+          "text": "Sync playlists, settings and favourites between phone and TV through Google Drive"
+        },
+        {
+          "kind": "fixed",
+          "text": "Casting to a TV works for saved episodes, closes the phone's stream first, and logs every step"
+        },
+        {
+          "kind": "fixed",
+          "text": "Sign in to Trakt without a client secret"
+        }
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Switch to a backup copy when a channel dies, and hide channels that won't play"
+        },
+        {
+          "kind": "new",
+          "text": "Group the Downloads page by show and season"
+        },
+        {
+          "kind": "new",
+          "text": "Account status in Settings, and hold playback when every connection is in use"
+        },
+        {
+          "kind": "new",
+          "text": "Crash reports, developer mode with a log viewer, and crash guards everywhere"
+        },
+        {
+          "kind": "new",
+          "text": "Match the TV's frame rate to the video, and pick a playable audio track on silent channels"
+        },
+        {
+          "kind": "new",
+          "text": "Auto-tune finds \"UFC 335\" however it's written, tries US and Canada first, and has a Next stream button"
+        },
+        {
+          "kind": "new",
+          "text": "Offline banner and offline playback, with cache-first artwork and details"
+        },
+        {
+          "kind": "new",
+          "text": "A full grid TV guide on Live TV"
+        },
+        {
+          "kind": "new",
+          "text": "Tap an actor to see their films and shows, oldest first"
+        },
+        {
+          "kind": "new",
+          "text": "Downloads lists each show once, then its seasons and episodes, with space left"
+        },
+        {
+          "kind": "new",
+          "text": "Pause and rewind live TV"
+        },
+        {
+          "kind": "new",
+          "text": "Episode screenshots and names from TMDB on show pages"
+        },
+        {
+          "kind": "improved",
+          "text": "Faster Live TV and Shows tabs, skeletons, database upkeep"
+        },
+        {
+          "kind": "fixed",
+          "text": "Fast search, search during refresh, instant favourites"
+        },
+        {
+          "kind": "fixed",
+          "text": "Make the new-version prompt reliable"
+        },
+        {
+          "kind": "fixed",
+          "text": "Play finished downloads from the device instead of failing"
+        },
+        {
+          "kind": "fixed",
+          "text": "Never hide sports, PPV and event channels, and let auto-tune reach empty event slots"
+        },
+        {
+          "kind": "fixed",
+          "text": "Read countries, languages, adult categories and sections the way other providers write them"
+        }
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Hide channel groups"
+        },
+        {
+          "kind": "new",
+          "text": "Adjust subtitle timing in the player"
+        },
+        {
+          "kind": "new",
+          "text": "Tag releases with the plain version, no build number"
+        },
+        {
+          "kind": "new",
+          "text": "Watch later list and mark as watched"
+        },
+        {
+          "kind": "new",
+          "text": "Make pull to refresh a setting, off by default"
+        },
+        {
+          "kind": "new",
+          "text": "Filter channels by language"
+        },
+        {
+          "kind": "new",
+          "text": "Show brightness and volume as edge bars while swiping"
+        },
+        {
+          "kind": "new",
+          "text": "Show new episodes since a show was last opened"
+        },
+        {
+          "kind": "new",
+          "text": "Skip intro on episodes, learned per show"
+        },
+        {
+          "kind": "new",
+          "text": "Scan channels and hide the ones that keep failing, with a health report"
+        },
+        {
+          "kind": "new",
+          "text": "Tablet layouts with a navigation rail, side-by-side panes and the guide beside the player"
+        },
+        {
+          "kind": "new",
+          "text": "A favourite heart on every channel row, readable film pages and titles without language tags"
+        },
+        {
+          "kind": "new",
+          "text": "Hide empty event channels (\"no event streaming\") by default"
+        },
+        {
+          "kind": "fixed",
+          "text": "Offer new releases while Tuned stays open, and add Check for updates"
+        },
+        {
+          "kind": "fixed",
+          "text": "A close button and tap-outside to put the player's channel guide away"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep search and lists working while the guide or playlist refreshes"
+        },
+        {
+          "kind": "fixed",
+          "text": "Tapping the cast button no longer crashes the player"
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Encrypted backup and restore"
+        },
+        {
+          "kind": "new",
+          "text": "Chromecast from the player"
+        },
+        {
+          "kind": "new",
+          "text": "Favourites widget and last-channel quick-settings tile"
+        },
+        {
+          "kind": "new",
+          "text": "Cast to DLNA TVs from the same picker"
+        },
+        {
+          "kind": "new",
+          "text": "Catch-up on channels that keep recordings"
+        },
+        {
+          "kind": "new",
+          "text": "Ratings, summaries and trailers from TMDB"
+        },
+        {
+          "kind": "new",
+          "text": "Switch between saved playlists"
+        },
+        {
+          "kind": "new",
+          "text": "Film details page, poster ratings and an on-device cache"
+        },
+        {
+          "kind": "new",
+          "text": "Download films and episodes to watch offline"
+        },
+        {
+          "kind": "new",
+          "text": "Android TV launcher, focus outlines and remote keys in the player"
+        },
+        {
+          "kind": "new",
+          "text": "Downloads page in the bottom bar and download a whole season"
+        },
+        {
+          "kind": "fixed",
+          "text": "Only a BREAKING CHANGE footer bumps the major version"
+        },
+        {
+          "kind": "fixed",
+          "text": "Details page, offline downloads, Android TV"
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Accent colour choices in Settings"
+        },
+        {
+          "kind": "new",
+          "text": "Continue Watching and recently watched channels"
+        },
+        {
+          "kind": "new",
+          "text": "Parental PIN for adult categories"
+        },
+        {
+          "kind": "new",
+          "text": "Player gestures and automatic reconnect"
+        },
+        {
+          "kind": "new",
+          "text": "Guide reminders"
+        },
+        {
+          "kind": "new",
+          "text": "Search everywhere, with voice"
+        },
+        {
+          "kind": "new",
+          "text": "Order favourites"
+        },
+        {
+          "kind": "new",
+          "text": "Player tools: mini guide, aspect and zoom, quality, stream info, screen lock"
+        },
+        {
+          "kind": "fixed",
+          "text": "Back button on the full-screen player"
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-11-17",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Tuned: a native IPTV player for Android"
+        },
+        {
+          "kind": "new",
+          "text": "Auto-tune: find a working English stream for a live event"
+        },
+        {
+          "kind": "new",
+          "text": "New versions offered in the app"
+        },
+        {
+          "kind": "new",
+          "text": "A rounded look"
+        },
+        {
+          "kind": "new",
+          "text": "Big playlist downloads that survive a dropped connection, with a progress bar"
+        }
+      ]
+    }
+  ]
+}
