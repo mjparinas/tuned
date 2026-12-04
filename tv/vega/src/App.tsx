@@ -17,6 +17,7 @@ import { Button, Screen, Spinner } from "./ui/parts";
 import { t } from "./ui/strings";
 import { AppearanceProvider, colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
+import { GuideFixScreen } from "./ui/GuideFixScreen";
 import { RegionsScreen } from "./ui/RegionsScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
@@ -227,6 +228,15 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <FavouriteOrderScreen model={model} state={state} />;
         case "regions":
             return <RegionsScreen model={model} state={state} />;
+        case "guide-fix": {
+            const channel =
+                (state.channelId && state.lineup?.channels.find((c) => c.id === state.channelId)) || state.lineup?.channels[0] || null;
+            if (!channel) {
+                model.go("live");
+                return null;
+            }
+            return <GuideFixScreen model={model} state={state} channel={channel} />;
+        }
         case "calibrate":
             return <CalibrateScreen model={model} state={state} />;
     }

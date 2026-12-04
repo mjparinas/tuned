@@ -33,6 +33,7 @@ test("reads TV settings from Android's wire form", () => {
             auto_subtitles: { b: false },
             accent: { s: "TEAL" },
             pure_black: { b: true },
+            guide_offset_minutes: { i: 60 },
             theme: { s: "DARK" },
         }),
         {
@@ -53,6 +54,7 @@ test("reads TV settings from Android's wire form", () => {
             autoSubtitles: false,
             accent: "TEAL",
             pureBlack: true,
+            guideOffsetMinutes: 60,
         },
     );
 });
@@ -92,6 +94,7 @@ test("encodes TV settings back with stable Android key names", () => {
             auto_subtitles: { b: true },
             accent: { s: "BLUE" },
             pure_black: { b: false },
+            guide_offset_minutes: { i: 0 },
         },
     );
     for (const key of TV_SETTING_KEYS) assert.ok(key in encodeTvSettings(DEFAULT_TV_SETTINGS));

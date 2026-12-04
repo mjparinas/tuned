@@ -574,6 +574,33 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         on={state.prefs.hide247}
                         onChange={(hide247) => void model.setPrefs({ hide247 })}
                     />
+                    <Choice
+                        label={t.settingsGuideOffset}
+                        value={
+                            state.prefs.guideOffsetMinutes === 0
+                                ? t.guideFixNoOffset
+                                : (() => {
+                                      const m = state.prefs.guideOffsetMinutes;
+                                      const sign = m > 0 ? "+" : m < 0 ? "−" : "";
+                                      const abs = Math.abs(m);
+                                      return `${sign}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`;
+                                  })()
+                        }
+                        onPress={() => {
+                            const offsets = [
+                                ...Array.from({ length: 12 }, (_, i) => -(12 - i) * 60),
+                                -30,
+                                0,
+                                30,
+                                ...Array.from({ length: 12 }, (_, i) => (i + 1) * 60),
+                            ];
+                            const at = offsets.indexOf(state.prefs.guideOffsetMinutes);
+                            const next = offsets[(at >= 0 ? at + 1 : offsets.indexOf(0) + 1) % offsets.length] ?? 0;
+                            void model.setPrefs({ guideOffsetMinutes: next });
+                        }}
+                    />
+                    <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.settingsGuideOffsetHint}</Text>
+                    <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.settingsExtraGuidesPhone}</Text>
                     <Choice label={t.regionsTitle} value={regionsSummary(state.prefs.hiddenRegions)} onPress={() => model.go("regions")} />
                     <Line
                         text={

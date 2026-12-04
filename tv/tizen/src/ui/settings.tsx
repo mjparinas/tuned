@@ -37,6 +37,7 @@ import {
 import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
 import { ago, t } from "../strings.ts";
+import { GuideOffsetRow } from "./guide-fix.tsx";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
 import { h as healthCopy } from "./channel-health-copy.ts";
@@ -254,6 +255,7 @@ export function Settings(props: { height: number }) {
                 />
                 <Toggle label={t.hide247} on={s.hide247} onChange={(on) => void saveSettings({ hide247: on })} />
                 <p class="muted small">{t.hide247Hint}</p>
+                <GuideOffsetRow />
                 <button type="button" class="row" data-focus onClick={() => open({ name: "regions" })}>
                     <span class="grow">{rc.regionsTitle}</span>
                     <span>{regionsSummary(s.hiddenRegions)}</span>

@@ -45,7 +45,7 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 | Whole-show favourites                                                        | Complete   | Complete | Complete             | Complete             | `StableId.show` / `showFavouriteId` through the backup.                                                                                                                                                                                                                                                            |
 | Custom lists and synced channel names/logos                                  | Complete   | Complete | Complete             | Complete             | Rename/logo edits stay on phone/web.                                                                                                                                                                                                                                                                               |
 | Guide grid and provider catch-up                                             | Complete   | Complete | Complete             | Complete             | When the provider supplies recordings / a compatible link.                                                                                                                                                                                                                                                         |
-| Guide fixes (channel offset or remap, whole-guide offset, extra guide links) | Complete   | Complete | Partial (incomplete) | Partial (incomplete) | `GuideFixDialog` / `GuideFixUi` / `guide_offset_minutes`; nothing on either TV, and phone-made fixes don't reach the TV guide.                                                                                                                                                                                     |
+| Guide fixes (channel offset or remap, whole-guide offset, extra guide links) | Complete   | Complete | Complete             | Complete             | Shared `@tuned/shared/guide-fixes` + `guide_offset_minutes` in settings sync; phone fixes reach the TV guide from the account backup; TVs edit per-channel offset/remap and the whole-guide offset (extra guide links stay on the phone/website — [below](#guide-fixes-2026-12-03)).                               |
 | Now and Next in channel lists                                                | Complete   | Complete | Complete             | Complete             | Vega puts both lines under each row (no Android/Tizen side pane — layout only).                                                                                                                                                                                                                                    |
 | Guide and live-event reminders                                               | Complete   | Complete | Partial (OS-limited) | Partial (OS-limited) | Both ports: guide-grid programme and live-event reminders while open, through `@tuned/shared/reminders` (`ReminderClock`). Tizen comes the phone's Remind me before a programme lead early (5 min by default, from the account); Vega at the start. Waking a closed/suspended app is not available on either port. |
 | Live events, following and auto-tune                                         | Complete   | Complete | Complete             | Complete             | Android still has richer quality / recovery options.                                                                                                                                                                                                                                                               |
@@ -105,11 +105,10 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 
 1. **Full settings sync** for phone-only SettingFields keys (TV-meaningful keys, SharedChannels / SharedCatalog upload, Live filters pin/hide, and accent / pure black already ship; overscan stays device-local).
 2. **Vega guide programme search** beyond the session warm ceilings (500 channels / ~2 days).
-3. **Guide fixes** (per-channel offset or remap, whole-guide offset, extra guide links).
-4. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
-5. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
-6. **What's new** on the TVs: Melvin to decide.
-7. Smaller leftovers: titles with no show in the playlist at all still do not match on Trakt/Simkl import (pending marks cover deferred rows).
+3. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
+4. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
+5. **What's new** on the TVs: Melvin to decide.
+6. Smaller leftovers: titles with no show in the playlist at all still do not match on Trakt/Simkl import (pending marks cover deferred rows).
 
 ### Partial (OS-limited) — closest subset already shipped; Android remainder blocked
 
@@ -230,6 +229,21 @@ Android TV's Live TV Filters sheet (`LiveFilters` / `LiveQuick`), pinned categor
 | Shared modules                                                            | `:core`                              | `@tuned/shared/live-filters`, `/pinned-groups`; `pinned_groups` / `hidden_groups` in settings-sync | Same                                                                                                      |
 
 **Honest leftover:** guide-backed "On now" genre offers are warmer when short EPG rows are already loaded (Vega list rows / Tizen now-and-next); without that, topic / country / language / quality / catch-up / watched / guide still apply. Hidden **countries** (`hidden_regions`) are Settings › Countries and languages on both TVs since 2026-12-03 (below), and the sheet only offers countries that aren't hidden there.
+
+## Guide fixes (2026-12-03)
+
+Android's guide fixes ([playlist](playlist.md): per-channel offset or remap in `guide_fixes` / the account backup's `guideFixes`, whole-guide `guide_offset_minutes`, and encrypted extra guide links on the playlist) did not reach either TV port. Both now apply phone-made fixes to the grid, now and next, the mini guide, catch-up, reminders and guide search through `@tuned/shared/guide-fixes`, and can set the channel and whole-guide offsets on the remote. Extra guide links stay on the phone and website ([tv](tv.md#watch-first-admin): typing a URL on a TV remote is poor); the TV still _reads_ them from the account playlist and fills gaps on the next guide refresh.
+
+| Behaviour                                             | Android TV                        | Samsung Tizen                                                               | Vega OS                                             |
+| ----------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
+| `guideFixes` from and to the account backup           | Yes                               | **Complete** (`guideFixesFromBackup` / `pushGuideFixChange`)                | **Complete** (same)                                 |
+| `guide_offset_minutes` synced                         | Yes                               | **Complete** (`settings-sync`)                                              | **Complete** (same)                                 |
+| Fixes applied to grid / now-next / search / reminders | Materialised as `fix:<id>` copies | **Complete** — apply at read (`programmesForChannel`)                       | **Complete** — `withGuideFixes` on the session grid |
+| Per-channel offset / remap on the TV                  | Guide calendar button             | **Complete** — Yellow on the grid opens Fix guide                           | **Complete** — Fix guide from the grid details      |
+| Whole-guide offset on the TV                          | Settings › Guide                  | **Complete** — Settings row                                                 | **Complete** — Settings row                         |
+| Extra guide links                                     | Settings (phones/tablets)         | **Phone/website** — TV loads them when present; no URL editor on the remote | **Phone/website** — same                            |
+
+**Honest leftovers:** a remap whose source programmes are not on the TV yet fills on the next guide refresh (same as Android when the source was never kept). Xtream short-EPG rows on Vega only remap to another channel that already has a guide list in the session. Extra guide URL editing stays off the TVs by design.
 
 ## Countries and languages (2026-12-03)
 

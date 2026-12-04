@@ -19,6 +19,7 @@ import { LoadingScreen } from "../src/ui/LoadingScreen";
 import { ManualScreen } from "../src/ui/ManualScreen";
 import { PlayerScreen } from "../src/ui/PlayerScreen";
 import { SearchScreen } from "../src/ui/SearchScreen";
+import { GuideFixScreen } from "../src/ui/GuideFixScreen";
 import { SettingsScreen } from "../src/ui/SettingsScreen";
 import { SignInScreen } from "../src/ui/SignInScreen";
 import { TitleScreen } from "../src/ui/TitleScreen";
@@ -295,6 +296,17 @@ function Scene({ name }: { name: string }) {
                 },
             });
             return <LiveScreen model={m} state={m.state} focusChannel="c101" fixedNow={at(18, 40)} />;
+        }
+        case "guide-fix": {
+            const channel = { ...lineup.channels[0], guideId: "news.north" };
+            const m = model({
+                route: "guide-fix",
+                lineup: { ...lineup, channels: lineup.channels.map((c, i) => ({ ...c, guideId: c.guideId ?? `guide.${i}` })) },
+                account,
+                channelId: channel.id,
+                prefs: { ...DEFAULT_PREFS, guideOffsetMinutes: 60 },
+            });
+            return <GuideFixScreen model={m} state={m.state} channel={channel} />;
         }
         case "live-guide":
         case "reminder": {

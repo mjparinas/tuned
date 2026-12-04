@@ -28,6 +28,7 @@ export interface SyncSettings {
     autoSubtitles: boolean;
     accent: Accent;
     pureBlack: boolean;
+    guideOffsetMinutes: number;
 }
 
 export function settingsToTv(s: SyncSettings): TvSettings {
@@ -49,6 +50,7 @@ export function settingsToTv(s: SyncSettings): TvSettings {
         autoSubtitles: s.autoSubtitles,
         accent: s.accent,
         pureBlack: s.pureBlack,
+        guideOffsetMinutes: s.guideOffsetMinutes,
     };
 }
 
@@ -77,6 +79,7 @@ export function applyTvToSettings<T extends SyncSettings>(
         autoSubtitles: joined.autoSubtitles,
         accent: joined.accent,
         pureBlack: joined.pureBlack,
+        guideOffsetMinutes: joined.guideOffsetMinutes,
     };
 }
 
