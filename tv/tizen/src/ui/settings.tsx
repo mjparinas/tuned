@@ -14,6 +14,7 @@ import {
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
+import { WHATS_NEW } from "@tuned/shared/whats-new-copy";
 import {
     account,
     backup,
@@ -38,7 +39,7 @@ import {
 } from "../app.ts";
 import { TUNE_WAITS } from "../browse.ts";
 import { useStore } from "../state.ts";
-import { ago, t } from "../strings.ts";
+import { ago, language, t } from "../strings.ts";
 import { GuideOffsetRow } from "./guide-offset-row.tsx";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
@@ -463,6 +464,12 @@ export function Settings(props: { height: number }) {
                 </button>
                 <button type="button" class="row danger" data-focus onClick={() => setConfirming(true)}>
                     {t.signOut}
+                </button>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "whats-new" })}>
+                    <span class="grow">{WHATS_NEW[language].version}</span>
+                    <span class="muted">
+                        {typeof __VERSION__ === "string" ? __VERSION__ : ""} · {WHATS_NEW[language].whatsNew}
+                    </span>
                 </button>
                 <p class="muted small">
                     Tuned {typeof __VERSION__ === "string" ? __VERSION__ : ""} · {t.noContent}

@@ -3,6 +3,7 @@
 // Shows and Settings. A local stand-in serves the playlist, the guide, three short clips and the sign-in relay. It
 // checks there was never more than one stream connection, in the app and at the server, and saves a picture of each
 // screen in test/out/.
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { pbkdf2Sync } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -431,6 +432,25 @@ try {
         await page.getByText('Nothing found for "no such setting"').waitFor();
         await search.fill("");
         await page.getByText("Channel numbers").waitFor();
+    });
+    await step("Settings › What's new", async () => {
+        const versionRow = page.locator("button.row", { hasText: "What's new" });
+        await versionRow.scrollIntoViewIfNeeded();
+        await versionRow.click();
+        await page.locator(".whats-new-header").waitFor({ timeout: 5_000 });
+        const cards = page.locator(".whats-new-card");
+        await page.waitForFunction(() => document.activeElement === document.querySelector(".whats-new-card"));
+        await shot("7c-whats-new");
+        await key("ArrowDown");
+        assert.equal(await cards.nth(1).evaluate((card) => card === document.activeElement), true);
+        await key("ArrowLeft");
+        assert.equal(await focused(), "Done");
+        await key("Enter");
+        await versionRow.waitFor();
+        await versionRow.click();
+        await page.locator(".whats-new-header").waitFor();
+        await key("Escape");
+        await page.locator(".whats-new-header").waitFor({ state: "detached", timeout: 5_000 });
     });
     // The same TV in other languages (docs/decisions/languages.md): German for long words, Arabic drawn right to left,
     // Chinese for another script. Each adds the playlist by its link, as above, then shows Live TV and Settings.

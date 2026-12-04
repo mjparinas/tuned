@@ -21,6 +21,7 @@ import { GuideFixScreen } from "./ui/GuideFixScreen";
 import { RegionsScreen } from "./ui/RegionsScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
+import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { HealthScreen } from "./ui/HealthScreen";
 import { LogScreen } from "./ui/LogScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
@@ -127,22 +128,16 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                     if (!playerRef.current?.back()) launchSafely("back.player", () => model.stopPlaying());
                     return true;
                 case "settings":
+                    model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                    return true;
                 case "health":
                 case "log":
                 case "account":
                 case "favourite-order":
                 case "regions":
                 case "calibrate":
-                    if (
-                        model.state.route === "account" ||
-                        model.state.route === "favourite-order" ||
-                        model.state.route === "regions" ||
-                        model.state.route === "calibrate" ||
-                        model.state.route === "health" ||
-                        model.state.route === "log"
-                    )
-                        model.go("settings");
-                    else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                case "whats-new":
+                    model.go("settings");
                     return true;
                 case "signin":
                     if (!model.state.adding) {
@@ -239,6 +234,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
         }
         case "calibrate":
             return <CalibrateScreen model={model} state={state} />;
+        case "whats-new":
+            return <WhatsNewScreen model={model} />;
     }
 }
 

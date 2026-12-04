@@ -239,6 +239,7 @@ export type Route =
     | "regions"
     | "guide-fix"
     | "calibrate"
+    | "whats-new"
     | "profiles";
 
 /** Where a credit is in the playlist, to open it from the actor's page. */
