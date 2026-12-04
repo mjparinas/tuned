@@ -17,9 +17,11 @@ import { Button, Screen, Spinner } from "./ui/parts";
 import { t } from "./ui/strings";
 import { AppearanceProvider, colours, useDp } from "./ui/theme";
 import { SearchScreen } from "./ui/SearchScreen";
+import { GuideFixScreen } from "./ui/GuideFixScreen";
 import { RegionsScreen } from "./ui/RegionsScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
+import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { HealthScreen } from "./ui/HealthScreen";
 import { LogScreen } from "./ui/LogScreen";
 import { SettingsScreen } from "./ui/SettingsScreen";
@@ -126,22 +128,16 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                     if (!playerRef.current?.back()) launchSafely("back.player", () => model.stopPlaying());
                     return true;
                 case "settings":
+                    model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                    return true;
                 case "health":
                 case "log":
                 case "account":
                 case "favourite-order":
                 case "regions":
                 case "calibrate":
-                    if (
-                        model.state.route === "account" ||
-                        model.state.route === "favourite-order" ||
-                        model.state.route === "regions" ||
-                        model.state.route === "calibrate" ||
-                        model.state.route === "health" ||
-                        model.state.route === "log"
-                    )
-                        model.go("settings");
-                    else model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                case "whats-new":
+                    model.go("settings");
                     return true;
                 case "signin":
                     if (!model.state.adding) {
@@ -227,8 +223,19 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <FavouriteOrderScreen model={model} state={state} />;
         case "regions":
             return <RegionsScreen model={model} state={state} />;
+        case "guide-fix": {
+            const channel =
+                (state.channelId && state.lineup?.channels.find((c) => c.id === state.channelId)) || state.lineup?.channels[0] || null;
+            if (!channel) {
+                model.go("live");
+                return null;
+            }
+            return <GuideFixScreen model={model} state={state} channel={channel} />;
+        }
         case "calibrate":
             return <CalibrateScreen model={model} state={state} />;
+        case "whats-new":
+            return <WhatsNewScreen model={model} />;
     }
 }
 

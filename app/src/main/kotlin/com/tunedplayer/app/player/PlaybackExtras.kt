@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -33,6 +34,7 @@ internal class PlaybackExtras(
     goLive: () -> Unit,
 ) {
     val title = PlayerTitle(activity, container, settings, ::focusColour)
+    private lateinit var sleep: PlayerSleepTimer
     private val next = NextEpisode(activity, { playerView.player }, ::hasNextEpisode, ::focusColour, casting)
     private val jump = JumpToLive(activity, { !casting() && timeshiftBehind() }, goLive, ::focusColour)
     private var controls = false
@@ -47,16 +49,42 @@ internal class PlaybackExtras(
             ) {
                 if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) update()
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) sleep.onItemEnded()
+            }
+
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int,
+            ) {
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) sleep.onItemEnded()
+            }
+
+            override fun onMediaItemTransition(
+                mediaItem: MediaItem?,
+                reason: Int,
+            ) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) sleep.onItemEnded()
+            }
         }
 
-    fun attach(root: FrameLayout) {
+    fun attach(
+        root: FrameLayout,
+        addButton: (View) -> Unit,
+        say: (String) -> Unit,
+    ) {
+        sleep = PlayerSleepTimer(activity, container, ::activeItem, settings, casting, ::focusColour, say)
+        addButton(sleep.button)
         title.attach(root)
+        sleep.attach(root)
         root.placePlaybackAction(next.button)
         root.placePlaybackAction(jump.button)
     }
 
     fun onControls(visibility: Int) {
         controls = visibility == View.VISIBLE
+        sleep.onControls(visibility)
         refresh?.cancel()
         update()
         if (controls) {
@@ -70,15 +98,20 @@ internal class PlaybackExtras(
         }
     }
 
-    fun localActions(player: ExoPlayer): ViewPlayer.LocalActions = LocalPlaybackActions(
-        activity,
-        activity.lifecycleScope,
-        container.appScope,
-        player,
-        show = { currentEpisode()?.showKey?.let { "${settings().profileId}|$it" } },
-        settings = settings,
-        casting = casting,
-    )
+    fun localActions(player: ExoPlayer): ViewPlayer.LocalActions {
+        sleep.attachPlayer(player)
+        return LocalPlaybackActions(
+            activity,
+            activity.lifecycleScope,
+            container.appScope,
+            player,
+            show = { currentEpisode()?.showKey?.let { "${settings().profileId}|$it" } },
+            settings = settings,
+            casting = casting,
+        )
+    }
+
+    private fun activeItem(): ItemEntity? = playerView.player?.let(::currentItem) ?: queue().firstOrNull()
 
     private fun currentEpisode(): ItemEntity? = playerView.player?.let { shown ->
         currentItem(shown)?.takeIf { it.kind == ContentKind.SERIES.code }

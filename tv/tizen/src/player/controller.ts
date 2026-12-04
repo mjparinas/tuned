@@ -42,6 +42,7 @@ import { store } from "../state.ts";
 import { account, accountHistoryEntry, accountProfile, current, currentProfile, rememberLastChannel, redactor, settings } from "../app.ts";
 import { changeAccount } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
+import { bindSleepStop, sleepItemEnded, sleepWatchingEnded } from "../sleep-bridge.ts";
 import { remember } from "../watching.ts";
 import type { PlayerTrack } from "./avplay.ts";
 import { backupSearching, bindReconnect, handleLiveDrop, pictureShown, releaseReconnect, resetReconnect } from "./reconnect.ts";
@@ -193,6 +194,7 @@ export const playerEvents = {
         const length = player?.duration() ?? 0;
         savePosition(true, true);
         tell("stop", p.item, length, length);
+        if (sleepItemEnded()) return;
         // Auto-play next episode of the same show when Settings says so (Android's pauseAtEndOfMediaItems).
         if (p.item.kind === "series" && settings.get().autoPlayNext && nextEpisodeItem()) {
             void playNextEpisode();
@@ -404,6 +406,7 @@ export async function stop(): Promise<void> {
 
 async function finish(sync = true): Promise<void> {
     if (playback.get().state === "idle") return;
+    sleepWatchingEnded();
     try {
         stoppedHook?.();
     } catch (error) {
@@ -420,6 +423,8 @@ async function finish(sync = true): Promise<void> {
     playback.set({ ...IDLE, previous });
     await guard?.stop().catch((error: unknown) => log("Player", `Close failed: ${String(error)}`));
 }
+
+bindSleepStop(stop);
 
 /** Channel up (+1) or down (-1) through the list, wrapping round. */
 export function step(by: 1 | -1): void {

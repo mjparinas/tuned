@@ -7,11 +7,13 @@ import type { ImportProgress } from "@tuned/shared/history-import";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
+import { WHATS_NEW } from "@tuned/shared/whats-new-copy";
 import * as React from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextColour, nextLanguage, nextNear } from "../app/captions";
 import { CAPTION_LANGUAGES, hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
 import { eta } from "../core/progress";
+import { BUNDLED_WHATS_NEW } from "../platform/releaseNotes";
 import { CaptionPreview, languageName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button as ActionButton, Focusable, OneLineCode, Screen, Spinner } from "./parts";
@@ -20,10 +22,10 @@ import { ManageLists } from "./AddToList";
 import { regionsSummary } from "./RegionsScreen";
 import { Avatar, PinPad } from "./ProfilesScreen";
 import { TopBar } from "./TopBar";
-import { t } from "./strings";
+import { language, t } from "./strings";
 import { useColours, useDp } from "./theme";
 
-export const VERSION = "0.1.0";
+export const VERSION = BUNDLED_WHATS_NEW.version;
 
 /**
  * Search in Settings, mirroring Android's SettingsSearch.kt: each row widget checks the query itself and reports its
@@ -784,6 +786,33 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             onChange={(hide247) => void model.setPrefs({ hide247 })}
                         />
                         <Choice
+                            label={t.settingsGuideOffset}
+                            value={
+                                state.prefs.guideOffsetMinutes === 0
+                                    ? t.guideFixNoOffset
+                                    : (() => {
+                                          const m = state.prefs.guideOffsetMinutes;
+                                          const sign = m > 0 ? "+" : m < 0 ? "−" : "";
+                                          const abs = Math.abs(m);
+                                          return `${sign}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`;
+                                      })()
+                            }
+                            onPress={() => {
+                                const offsets = [
+                                    ...Array.from({ length: 12 }, (_, i) => -(12 - i) * 60),
+                                    -30,
+                                    0,
+                                    30,
+                                    ...Array.from({ length: 12 }, (_, i) => (i + 1) * 60),
+                                ];
+                                const at = offsets.indexOf(state.prefs.guideOffsetMinutes);
+                                const next = offsets[(at >= 0 ? at + 1 : offsets.indexOf(0) + 1) % offsets.length] ?? 0;
+                                void model.setPrefs({ guideOffsetMinutes: next });
+                            }}
+                        />
+                        <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.settingsGuideOffsetHint}</Text>
+                        <Text style={{ color: colours.muted, fontSize: dp(13) }}>{t.settingsExtraGuidesPhone}</Text>
+                        <Choice
                             label={t.regionsTitle}
                             value={regionsSummary(state.prefs.hiddenRegions)}
                             onPress={() => model.go("regions")}
@@ -916,6 +945,11 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <Choice label={t.healthTitle} value={t.healthSummary} onPress={() => model.go("health")} />
                         <Choice label={t.log} value="" onPress={() => model.go("log")} />
                     </Section>
+                    <Choice
+                        label={WHATS_NEW[language].version}
+                        value={`${VERSION} · ${WHATS_NEW[language].whatsNew}`}
+                        onPress={() => model.go("whats-new")}
+                    />
                     <Line text={t.about(VERSION)} />
                     {model.tmdb.enabled ? <Line text={t.tmdbNotice} /> : null}
                     <Line text={t.noContent} />

@@ -20,6 +20,9 @@
     "./platform": "./src/platform.ts",
     "./i18n": "./src/i18n.ts",
     "./guide": "./src/guide.ts",
+    "./guide-apply": "./src/guide-apply.ts",
+    "./guide-picker": "./src/guide-picker.ts",
+    "./guide-fixes": "./src/guide-fixes.ts",
     "./profiles": "./src/profiles.ts",
     "./lists": "./src/lists.ts",
     "./search": "./src/search.ts",
@@ -49,6 +52,8 @@
     "./events": "./src/events.ts",
     "./failover": "./src/failover.ts",
     "./last-channel": "./src/last-channel.ts",
+    "./sleep-timer": "./src/sleep-timer.ts",
+    "./sleep-timer-strings": "./src/sleep-timer-strings.ts",
     "./xmltv": "./src/xmltv.ts",
     "./stableid": "./src/stableid.ts",
     "./simkl": "./src/simkl.ts",
@@ -66,7 +71,9 @@
     "./channel-dial": "./src/channel-dial.ts",
     "./opensubtitles": "./src/opensubtitles.ts",
     "./channel-scan": "./src/channel-scan.ts",
-    "./diagnostics-report": "./src/diagnostics-report.ts"
+    "./diagnostics-report": "./src/diagnostics-report.ts",
+    "./release-notes": "./src/release-notes.ts",
+    "./whats-new-copy": "./src/whats-new-copy.ts"
   },
   "scripts": {
     "test": "node --experimental-strip-types --no-warnings --test src/*.test.ts",

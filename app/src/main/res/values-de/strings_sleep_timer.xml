@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">Sleep-Timer</string>
+    <string name="sleep_timer_turn_off">Ausschalten</string>
+    <string name="sleep_timer_extend">+15 Min.</string>
+    <string name="sleep_timer_preset_15">15 Minuten</string>
+    <string name="sleep_timer_preset_30">30 Minuten</string>
+    <string name="sleep_timer_preset_45">45 Minuten</string>
+    <string name="sleep_timer_preset_60">1 Stunde</string>
+    <string name="sleep_timer_preset_90">1 Stunde 30 Minuten</string>
+    <string name="sleep_timer_preset_120">2 Stunden</string>
+    <string name="sleep_timer_end_programme">Ende der Sendung</string>
+    <string name="sleep_timer_end_programme_at">Ende der Sendung (%1$s)</string>
+    <string name="sleep_timer_end_episode">Ende der Folge</string>
+    <string name="sleep_timer_end_movie">Ende des Films</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="one">Stoppt in %1$d Minute</item>
+        <item quantity="other">Stoppt in %1$d Minuten</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">Stoppt am Ende dieser Folge</string>
+    <string name="sleep_timer_stopping_movie">Stoppt am Ende dieses Films</string>
+    <string name="sleep_timer_stopping_soon">Sleep-Timer: stoppt in 1 Min.</string>
+    <string name="sleep_timer_stopped">Wiedergabe durch Sleep-Timer gestoppt</string>
+    <string name="sleep_timer_turned_off">Sleep-Timer aus</string>
+    <string name="sleep_timer_badge_min">%1$d Min.</string>
+    <string name="sleep_timer_badge_end">Ende</string>
+    <string name="sleep_timer_button_active">Sleep-Timer: %1$s</string>
+</resources>

@@ -76,12 +76,24 @@ import {
     searchGuideProgrammes,
     type GuideSearchProgramme,
 } from "@tuned/shared/guide";
+import {
+    NO_FIXES,
+    guideFixesFromBackup,
+    isOffset,
+    programmesForChannel,
+    pushGuideFixChange,
+    shiftProgrammes,
+    type GuideFixChange,
+    type GuideFixMap,
+    type GuideFixProblem,
+} from "@tuned/shared/guide-fixes";
 import { ReminderClock, Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
 import { RecordingController } from "../recording";
 import { ChannelHealthRunner, filterDeadChannels } from "../channelHealth";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
+import { SleepTimer, type SleepState } from "@tuned/shared/sleep-timer";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import {
     applyPendingImports,
@@ -218,7 +230,9 @@ export type Route =
     | "account"
     | "favourite-order"
     | "regions"
+    | "guide-fix"
     | "calibrate"
+    | "whats-new"
     | "profiles";
 
 /** Where a credit is in the playlist, to open it from the actor's page. */
@@ -287,6 +301,8 @@ export interface Prefs extends Hiding, PlayerPrefs {
     hideFailedOnPlay: boolean;
     /** Settings › Channel health › Hide empty event channels. */
     hidePlaceholders: boolean;
+    /** Settings › Guide › Guide time offset (Android `guide_offset_minutes`). */
+    guideOffsetMinutes: number;
     /** Scheduled recordings start this many minutes early and end this many late (Android `record_padding_minutes`). */
     recordPaddingMin: SmallSettings["recordPaddingMin"];
     /** Minutes before a programme its reminder comes; 0 is at the start (Android `reminder_lead_minutes`). */
@@ -325,6 +341,7 @@ export const DEFAULT_PREFS: Prefs = {
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
+    guideOffsetMinutes: 0,
     ...DEFAULT_PLAYER_PREFS,
     recordPaddingMin: DEFAULT_SMALL_SETTINGS.recordPaddingMin,
     reminderLeadMin: DEFAULT_SMALL_SETTINGS.reminderLeadMin,
@@ -369,6 +386,7 @@ export interface Tune {
 }
 
 const PREFS_KEY = "settings";
+const GUIDE_FIXES_KEY = "guide.fixes";
 /** The account's profiles and the one last used, and the teams followed, as last read from its backup. */
 const PROFILES_KEY = "profiles";
 const PROFILE_KEY = "profile.current";
@@ -432,6 +450,8 @@ export interface State {
     vod: Playable | null;
     /** VOD playback rate (1 = Normal); ignored for live. */
     vodSpeed: number;
+    sleepTimer: SleepState;
+    sleepWarning: boolean;
     /** Where each movie and episode was left, in seconds. */
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
@@ -443,6 +463,8 @@ export interface State {
     /** Episode ids that were new when a show was opened this session (New badges on the page). */
     freshEpisodes: ReadonlySet<string>;
     prefs: Prefs;
+    /** Per-channel guide fixes from the Tuned account (`copy.guideFixes`). */
+    guideFixes: GuideFixMap;
     /** Settings › Captions and the audio language, kept on the stick (docs/decisions/vega.md#captions). */
     captions: CaptionPrefs;
     /** The ids starred, channels, movies and shows alike (insertion order is Favourites order). */
@@ -591,12 +613,15 @@ export class AppModel {
         episodesLoad: { id: null, busy: false, failed: false },
         vod: null,
         vodSpeed: 1,
+        sleepTimer: null,
+        sleepWarning: false,
         positions: {},
         watching: [],
         watchedIds: new Set(),
         seen: [],
         freshEpisodes: new Set(),
         prefs: DEFAULT_PREFS,
+        guideFixes: NO_FIXES,
         captions: DEFAULT_CAPTION_PREFS,
         favourites: new Set(),
         recent: [],
@@ -845,6 +870,11 @@ export class AppModel {
                 log.error("AppModel", "listener", error);
             }
         }
+    }
+
+    /** Opens the per-channel guide fix screen for [channel]. */
+    openGuideFix(channel: Channel): void {
+        this.set({ channelId: channel.id, route: "guide-fix" });
     }
 
     go(route: Route): void {
@@ -1389,6 +1419,7 @@ export class AppModel {
                         ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
                         : DEFAULT_PREFS.hiddenGroups,
                     hiddenRegions: hiddenRegionsFrom(saved.hiddenRegions),
+                    guideOffsetMinutes: isOffset(saved.guideOffsetMinutes) ? saved.guideOffsetMinutes : DEFAULT_PREFS.guideOffsetMinutes,
                     accent: isAccent(saved.accent) ? saved.accent : DEFAULT_PREFS.accent,
                     pureBlack: saved.pureBlack === true,
                     ...(() => {
@@ -1413,6 +1444,13 @@ export class AppModel {
         }
         const captions = await loadCaptionPrefs(this.shared).catch((e) => void log.warn("AppModel", "captions", e));
         this.set({ captions: captions ?? DEFAULT_CAPTION_PREFS });
+        try {
+            const rawFixes = await this.shared.get(GUIDE_FIXES_KEY);
+            const kept = rawFixes ? (JSON.parse(rawFixes) as GuideFixMap) : null;
+            if (kept && typeof kept === "object") this.set({ guideFixes: kept });
+        } catch (error) {
+            log.warn("AppModel", "guide fixes", error);
+        }
         await this.readOpensubtitlesUser();
     }
 
@@ -1501,6 +1539,9 @@ export class AppModel {
         this.set({ prefs, captions: nextCaptions });
         // Track Android backup keys so a sync that started before this tap doesn't put the old value back.
         for (const key of changedSettingKeys(patch as Record<string, unknown>)) this.settingsChanged.add(key);
+        if (prefs.guideOffsetMinutes !== before.guideOffsetMinutes) {
+            this.set({ grid: this.withGuideFixes(this.state.grid) });
+        }
         // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
@@ -2608,6 +2649,46 @@ export class AppModel {
         this.set({ vodSpeed: next });
     }
 
+    /** Sleep timer shared with Samsung Tizen (@tuned/shared/sleep-timer). */
+    private readonly sleep = new SleepTimer({
+        onFire: () => {
+            log.info("SleepTimer", "Sleep timer ended; stopping playback");
+            this.set({ sleepWarning: false });
+            void this.stopPlaying();
+        },
+        onWarn: () => {
+            this.set({ sleepWarning: true });
+        },
+        onChange: (sleepTimer) => {
+            this.set({ sleepTimer, sleepWarning: sleepTimer?.kind === "at" ? this.state.sleepWarning : false });
+        },
+    });
+
+    setSleepMinutes(minutes: number): void {
+        this.set({ sleepWarning: false });
+        this.sleep.set(minutes);
+    }
+
+    setSleepUntil(deadlineMs: number): void {
+        this.set({ sleepWarning: false });
+        this.sleep.setUntil(deadlineMs);
+    }
+
+    setSleepEndOfItem(): void {
+        this.set({ sleepWarning: false });
+        this.sleep.setEndOfItem();
+    }
+
+    extendSleep(): boolean {
+        this.set({ sleepWarning: false });
+        return this.sleep.extend();
+    }
+
+    cancelSleep(): void {
+        this.set({ sleepWarning: false });
+        this.sleep.cancel();
+    }
+
     /** Stream ended: live reconnects / backups; VOD may auto-play the next episode. */
     async streamEnded(): Promise<void> {
         if (this.state.vod) return this.vodEnded();
@@ -2618,6 +2699,7 @@ export class AppModel {
     async vodEnded(): Promise<void> {
         const vod = this.state.vod;
         if (!vod) return;
+        if (this.sleep.itemEnded()) return;
         if (vod.titleId && this.state.prefs.autoPlayNext && this.nextEpisodePlayable()) {
             const where = this.services.player.position?.();
             if (where) this.pushHistory(vod, where.length || where.at, where.length);
@@ -2828,6 +2910,7 @@ export class AppModel {
     }
 
     async stopPlaying(): Promise<void> {
+        this.sleep.watchingEnded();
         const vod = this.state.vod;
         this.scrobbleEnd();
         const where = vod
@@ -2963,7 +3046,7 @@ export class AppModel {
                 const stored = this.state.grid[channel.id] ?? [];
                 const starts = new Set(programmes.map((p) => p.start));
                 const row = [...programmes, ...stored.filter((p) => !starts.has(p.start))].sort((a, b) => a.start - b.start);
-                this.set({ grid: { ...this.state.grid, [channel.id]: row } });
+                this.set({ grid: this.withGuideFixes({ ...this.state.grid, [channel.id]: row }) });
             } else this.gridAsked.delete(channel.id);
             await next();
         };
@@ -2975,6 +3058,48 @@ export class AppModel {
         const from = Math.min(now - 2 * 3600_000, keepFrom(now, channel.catchUp?.days ?? 0));
         const to = now + this.state.prefs.guideDays * 24 * 3600_000;
         return list.filter((p) => p.stop > from && p.start < to);
+    }
+
+    /**
+     * Applies account guide remaps and offsets onto a channel-id grid. Raw programmes stay keyed by each channel's
+     * guide id so a hand-picked entry can pull from another channel's list.
+     */
+    private withGuideFixes(
+        grid: Record<string, GuideProgramme[]>,
+        fixes: GuideFixMap = this.state.guideFixes,
+        whole = this.state.prefs.guideOffsetMinutes,
+    ): Record<string, GuideProgramme[]> {
+        if (!Object.keys(fixes).length && !whole) return grid;
+        const byGuideId = new Map<string, GuideProgramme[]>();
+        for (const c of this.state.lineup?.channels ?? []) {
+            const list = grid[c.id];
+            if (c.guideId && list?.length && !byGuideId.has(c.guideId)) byGuideId.set(c.guideId, list);
+        }
+        const out: Record<string, GuideProgramme[]> = { ...grid };
+        for (const c of this.state.lineup?.channels ?? []) {
+            const androidId = this.androidIdOf(c.id) ?? "";
+            const fixed = programmesForChannel({ androidId, tvgId: c.guideId ?? null }, byGuideId, fixes, whole);
+            out[c.id] = fixed.length ? fixed : shiftProgrammes(grid[c.id] ?? [], whole);
+        }
+        return out;
+    }
+
+    /** Saves a per-channel guide fix to the Tuned account and applies it on this stick at once. */
+    async saveGuideFix(change: GuideFixChange): Promise<GuideFixProblem | null> {
+        const problem = await pushGuideFixChange(this.account, change);
+        if (problem) return problem;
+        const next = { ...this.state.guideFixes };
+        if (change.op === "clear" || (change.op === "set" && !change.guideId && change.offsetMinutes === 0)) delete next[change.itemId];
+        else if (change.op === "set")
+            next[change.itemId] = {
+                itemId: change.itemId,
+                guideId: change.guideId,
+                offsetMinutes: change.offsetMinutes,
+                playlistTvgId: change.playlistTvgId,
+            };
+        await this.shared.set(GUIDE_FIXES_KEY, JSON.stringify(next)).catch((e) => log.warn("AppModel", "guide fixes", e));
+        this.set({ guideFixes: next, grid: this.withGuideFixes(this.state.grid, next) });
+        return null;
     }
 
     /** A Plex / Jellyfin / Emby Live TV guide from the server's own API, once a session. */
@@ -3040,7 +3165,10 @@ export class AppModel {
                 if (!indexed && generation === this.generation) throw new Error("Guide index unavailable");
             }
             if (generation !== this.generation) return;
-            this.set({ grid, gridLoad: { busy: false, progress: null, result: { ok: true, text: t.refreshed } } });
+            this.set({
+                grid: this.withGuideFixes(grid),
+                gridLoad: { busy: false, progress: null, result: { ok: true, text: t.refreshed } },
+            });
             if (this.state.query.trim()) void this.refreshGuideHits();
         } catch (error) {
             log.warn("AppModel", "media guide", error);
@@ -3124,7 +3252,7 @@ export class AppModel {
             }
             for (const list of Object.values(grid)) list.sort((a, b) => a.start - b.start);
             for (const c of lineup.channels) grid[c.id] ??= [];
-            this.set({ grid, gridLoad: { busy: false, result: { ok: true, text: t.refreshed } } });
+            this.set({ grid: this.withGuideFixes(grid), gridLoad: { busy: false, result: { ok: true, text: t.refreshed } } });
             if (this.state.query.trim()) void this.refreshGuideHits();
         } catch (error) {
             log.warn("AppModel", "link guide", error);
@@ -3313,7 +3441,7 @@ export class AppModel {
                 const stored = this.state.grid[channel.id] ?? [];
                 const starts = new Set(programmes.map((p) => p.start));
                 const row = [...programmes, ...stored.filter((p) => !starts.has(p.start))].sort((a, b) => a.start - b.start);
-                this.set({ grid: { ...this.state.grid, [channel.id]: row } });
+                this.set({ grid: this.withGuideFixes({ ...this.state.grid, [channel.id]: row }) });
             } else {
                 failed++;
                 this.gridAsked.delete(channel.id);
@@ -3646,11 +3774,12 @@ export class AppModel {
         });
         if (!result.ok) return false;
         // Keys touched while the run was in flight keep the device's newer choice.
+        const previousGuideOffset = this.state.prefs.guideOffsetMinutes;
         const savingSettings = this.adoptBackupSettings(result.settings);
         this.settingsChanged.clear();
         await savingSettings;
         await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
-        if (result.copyText) await this.takeBackup(result.copyText, { settingsAlreadyApplied: true });
+        if (result.copyText) await this.takeBackup(result.copyText, { settingsAlreadyApplied: true, previousGuideOffset });
         // With the backup run, keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
         await this.shareChannelsNow(true);
         await this.shareCatalogNow(true);
@@ -3818,12 +3947,16 @@ export class AppModel {
     }
 
     /** The profiles, lists, renamed channels and followed teams in the backup, as read or as the stick just saved it. */
-    private async takeBackup(text: string, { opening = false, settingsAlreadyApplied = false } = {}): Promise<void> {
+    private async takeBackup(
+        text: string,
+        { opening = false, settingsAlreadyApplied = false, previousGuideOffset = this.state.prefs.guideOffsetMinutes } = {},
+    ): Promise<void> {
         const read = profilesFromBackup(text);
         const follows = followsFromBackup(text);
         const lists = listsFromBackup(text);
         const history = historyFromBackup(text);
         const seen = seenFromBackup(text);
+        const guideFixes = guideFixesFromBackup(text);
         this.accountHistory = history;
         this.accountSeen = seen;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
@@ -3833,10 +3966,12 @@ export class AppModel {
             this.shared.set(FOLLOWS_KEY, JSON.stringify(follows)),
             this.shared.set(LISTS_KEY, JSON.stringify(lists)),
             this.shared.set(HISTORY_KEY, JSON.stringify(history)),
+            this.shared.set(GUIDE_FIXES_KEY, JSON.stringify(guideFixes)),
         ]).catch((e) => log.warn("AppModel", "save profiles", e));
         const before = this.state.profileId;
         const first = this.state.profiles.profiles[0]?.id;
         const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(this.state.lists.edits);
+        const fixesChanged = JSON.stringify(guideFixes) !== JSON.stringify(this.state.guideFixes);
         // Join TV settings and captions from the backup without a push (push waits for Back up now / QuietStart sync).
         if (!settingsAlreadyApplied) {
             try {
@@ -3848,10 +3983,13 @@ export class AppModel {
                 log.warn("AppModel", "settings from backup", error);
             }
         }
+        const offsetChanged = previousGuideOffset !== this.state.prefs.guideOffsetMinutes;
         this.set({
             profiles: read,
             follows,
             lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits },
+            guideFixes,
+            grid: fixesChanged || offsetChanged ? this.withGuideFixes(this.state.grid, guideFixes) : this.state.grid,
         });
         const still = read.profiles.length > 1 && read.profiles.some((p) => p.id === before) ? before : null;
         if (still !== before || first !== read.profiles[0]?.id) await this.switchProfile(still);

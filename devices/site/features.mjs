@@ -116,6 +116,7 @@ export const FEATURE_GROUPS = [
             { title: "Reconnects on its own", body: "A dropped stream comes back by itself." },
             { title: "Fit, zoom and lock", body: "Fit, fill or stretch the picture, and lock the screen against pockets." },
             { title: "Quality button", body: "Switch between a channel's 4K, FHD, HD and SD copies." },
+            { title: "Sleep timer", body: "Stop playback after a set time or when the current programme, episode or film ends." },
             { title: "Playback speed", body: "Faster or slower films and episodes." },
         ],
     },

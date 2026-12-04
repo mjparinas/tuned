@@ -38,7 +38,7 @@ class WhatsNewTvTest {
 
     private fun open(notes: List<ReleaseNotes.Change> = changes) {
         compose.setContent {
-            TunedTheme(mode = ThemeMode.DARK) { WhatsNew(WhatsNewNotes.Loaded(notes), onRetry = {}, onDismiss = {}) }
+            TunedTheme(mode = ThemeMode.DARK) { WhatsNew(notes, onDismiss = {}) }
         }
         compose.waitForIdle()
     }
@@ -84,5 +84,13 @@ class WhatsNewTvTest {
         compose.waitForIdle()
         val headerTop = compose.onNodeWithText("Tuned · Update", ignoreCase = true).getUnclippedBoundsInRoot().top
         assertTrue("header at ${headerTop.value} dp; sheet settled halfway instead of staying expanded", headerTop < 200.dp)
+    }
+
+    /** An unreleased version with no bundled changes shows the empty message and focuses Done on a TV. */
+    @Test
+    fun emptyChangesShowsEmptyStateAndFocusesDoneOnTv() {
+        open(emptyList())
+        compose.onNodeWithText("This version has no changes to list.").assertExists()
+        compose.onNodeWithText("Done").assertIsFocused()
     }
 }

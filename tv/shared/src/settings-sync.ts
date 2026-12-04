@@ -13,6 +13,7 @@ import {
     type CaptionPrefs,
     type CaptionStyle,
 } from "./captions.ts";
+import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import {
     CONTROLS_TIMEOUT_CHOICES,
@@ -92,7 +93,7 @@ export interface TvSettings {
     readonly reminderLeadMin?: number;
     readonly recordPaddingMin?: number;
     readonly guideDays?: number;
-    readonly guideOffsetMin?: number;
+    readonly guideOffsetMinutes?: number;
 
     // ---- Player preferences ----
     readonly resumePlayback?: boolean;
@@ -123,6 +124,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
+    guideOffsetMinutes: 0,
     ...DEFAULT_PLAYER_PREFS,
     ...DEFAULT_SMALL_SETTINGS,
 };
@@ -200,10 +202,6 @@ function strVal(v: unknown): string | undefined {
 
 function numberChoice(choices: readonly number[]): (v: unknown) => number | undefined {
     return (v) => (typeof v === "number" && choices.includes(v) ? v : undefined);
-}
-
-function intInRange(min: number, max: number): (v: unknown) => number | undefined {
-    return (v) => (typeof v === "number" && Number.isFinite(v) && Math.trunc(v) >= min && Math.trunc(v) <= max ? Math.trunc(v) : undefined);
 }
 
 function floatInRange(min: number, max: number): (v: unknown) => number | undefined {
@@ -291,9 +289,8 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     }),
     field({
         key: "guide_offset_minutes",
-        prop: "guideOffsetMin",
-        aliases: ["guideOffsetMinutes"],
-        fromWire: intInRange(-720, 720),
+        prop: "guideOffsetMinutes",
+        fromWire: (v) => (isOffset(v) ? v : undefined),
         toWire: (i) => ({ i }),
     }),
     // Player

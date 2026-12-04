@@ -10,6 +10,8 @@ import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-ke
 import { NUMBER_WAIT_MS, typeDigit } from "@tuned/shared/channel-dial";
 import type { OfferedTrack } from "@tuned/shared/playbackTracks";
 import { VIDEO_FITS, nextOf, type VideoFit } from "@tuned/shared/player-prefs";
+import { sleepMinutesLeft } from "@tuned/shared/sleep-timer";
+import { SLEEP_TIMER_WORDS } from "@tuned/shared/sleep-timer-strings";
 import { EMPTY_STREAM_PILLS, hasAnyPill, type StreamPills } from "@tuned/shared/stream-info";
 import { BIG_STEP_MS, SMALL_STEP_MS, step } from "@tuned/shared/subtitleOffset";
 import * as React from "react";
@@ -22,8 +24,9 @@ import type { Playable } from "../core/models";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
 import { CaptionLine, TimingPanel, type TimingRow } from "./Captions";
 import { MiniGuide } from "./MiniGuide";
+import { SleepTimerPanel } from "./SleepTimerPanel";
 import { Button, Focusable, ProgressBar, Spinner } from "./parts";
-import { locale, t } from "./strings";
+import { language, locale, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
 import { clockTime } from "../core/progress";
 
@@ -82,6 +85,7 @@ export const PlayerScreen = React.forwardRef<
     const [position, setPosition] = React.useState(shown?.position ?? { at: 0, length: 0 });
     const [paused, setPaused] = React.useState(!!shown?.paused);
     const [searchOpen, setSearchOpen] = React.useState(false);
+    const [sleepOpen, setSleepOpen] = React.useState(false);
     const tune = vod ? null : state.tune;
     const [cue, setCue] = React.useState(shown?.caption ?? "");
     const [captionsOn, setCaptionsOn] = React.useState(!!shown?.caption);
@@ -284,12 +288,25 @@ export const PlayerScreen = React.forwardRef<
         showControls();
     };
 
+    const sleepWords = SLEEP_TIMER_WORDS[language];
+    const sleepLabel =
+        state.sleepTimer?.kind === "at"
+            ? sleepWords.buttonActive(sleepWords.badgeMin(sleepMinutesLeft(state.sleepTimer.deadline, Date.now())))
+            : state.sleepTimer?.kind === "end"
+              ? sleepWords.buttonActive(sleepWords.badgeEnd)
+              : sleepWords.title;
+    const nowMs = Date.now();
+    const programmeEndMs = guide.find((p) => p.start <= nowMs && p.end > nowMs)?.end ?? null;
     const audioLabel = audioTracks.length >= 2 ? `${t.audio}: ${trackName(audioTracks[audioAt] ?? audioTracks[0], audioAt)}` : t.audio;
     const textLabel =
         textTracks.length >= 1 ? `${t.captions}: ${textAt < 0 ? t.captionsOff : trackName(textTracks[textAt], textAt)}` : t.captions;
 
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (sleepOpen) {
+                setSleepOpen(false);
+                return true;
+            }
             if (timing) {
                 setTiming(false);
                 return true;
@@ -311,7 +328,7 @@ export const PlayerScreen = React.forwardRef<
     const canLiveRewind = !vod && hasPremium(state.account) && !!player.liveWindow();
 
     useTVEventHandler((event: HWEvent) => {
-        if (shown || event.eventKeyAction === 1 || searchOpen) return;
+        if (shown || event.eventKeyAction === 1 || searchOpen || sleepOpen) return;
         const type = event.eventType;
         if (timing) {
             if (type === "up") setTimingRow((r) => (r > 0 ? ((r - 1) as TimingRow) : r));
@@ -525,8 +542,41 @@ export const PlayerScreen = React.forwardRef<
                 </Text>
             ) : null}
             {searchOpen && vod ? <SubtitleSearchPanel model={model} vod={vod} onClose={() => setSearchOpen(false)} /> : null}
-            {controls && !guideOpen && !searchOpen ? (
-                // Top row: OpenSubtitles → Timing (when captions are on) → Audio → CC → speed.
+            {sleepOpen ? (
+                <SleepTimerPanel
+                    model={model}
+                    sleep={state.sleepTimer}
+                    live={!vod}
+                    isEpisode={!!vod?.titleId}
+                    programmeEndMs={programmeEndMs}
+                    onClose={() => {
+                        setSleepOpen(false);
+                        showControls();
+                    }}
+                />
+            ) : null}
+            {state.sleepWarning && !sleepOpen ? (
+                <View
+                    style={{
+                        position: "absolute",
+                        bottom: dp(SAFE.top + 36),
+                        alignSelf: "center",
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: dp(12),
+                        backgroundColor: colours.card,
+                        paddingHorizontal: dp(20),
+                        paddingVertical: dp(12),
+                        borderRadius: dp(12),
+                    }}
+                >
+                    <Text style={{ color: colours.text, fontSize: dp(16), fontWeight: "600" }}>{sleepWords.stoppingSoon}</Text>
+                    <Button label={sleepWords.extend} filled start onPress={() => model.extendSleep()} />
+                    <Button label={sleepWords.turnOff} onPress={() => model.cancelSleep()} />
+                </View>
+            ) : null}
+            {controls && !guideOpen && !searchOpen && !sleepOpen ? (
+                // Top row: OpenSubtitles → Timing (when captions are on) → Audio → CC → speed → Sleep timer.
                 <View
                     style={{
                         position: "absolute",
@@ -555,6 +605,15 @@ export const PlayerScreen = React.forwardRef<
                             }}
                         />
                     ) : null}
+                    <Button
+                        label={sleepLabel}
+                        filled={!!state.sleepTimer}
+                        onPress={() => {
+                            if (hideTimer.current) clearTimeout(hideTimer.current);
+                            setControls(false);
+                            setSleepOpen(true);
+                        }}
+                    />
                 </View>
             ) : null}
             {controls && !guideOpen && channel ? (

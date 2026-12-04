@@ -185,7 +185,7 @@ test("buildLocalCopy carries through guideFixes, subtitles and 64-bit ids untouc
             settings: {
                 theme: { s: "LIGHT" },
                 tv_offset_x: { i: 6 },
-                guide_offset_minutes: { i: 60 },
+                cc_bold: { b: true },
                 refresh_requested_at: { l: 1_700_000_000_000 },
             },
             guideFixes: [{ itemId: "\u00019007199254740993", offsetMinutes: 60 }],
@@ -198,5 +198,5 @@ test("buildLocalCopy carries through guideFixes, subtitles and 64-bit ids untouc
     assert.deepEqual(copy.favourites, [{ itemId: "\u00019007199254740995", addedAt: 1, position: 0 }]);
     assert.equal((copy.settings as { theme: { s: string } }).theme.s, "LIGHT");
     assert.equal((copy.settings as { tv_offset_x: { i: number } }).tv_offset_x.i, 6);
-    assert.equal((copy.settings as { guide_offset_minutes: { i: number } }).guide_offset_minutes.i, 60);
+    assert.equal((copy.settings as { cc_bold: { b: boolean } }).cc_bold.b, true);
 });

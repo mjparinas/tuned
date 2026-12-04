@@ -48,6 +48,7 @@ test("reads TV settings from Android's wire form", () => {
             auto_subtitles: { b: false },
             accent: { s: "TEAL" },
             pure_black: { b: true },
+            guide_offset_minutes: { i: 60 },
             theme: { s: "DARK" },
             tv_offset_x: { i: 10 },
         }),
@@ -72,6 +73,7 @@ test("reads TV settings from Android's wire form", () => {
             autoSubtitles: false,
             accent: "TEAL",
             pureBlack: true,
+            guideOffsetMinutes: 60,
         },
     );
 });
@@ -111,6 +113,7 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         channel_numbers: { b: true },
         controls_timeout_ms: { i: 3000 },
         guide_days: { i: 3 },
+        guide_offset_minutes: { i: 0 },
         playlist_refresh_hours: { i: 12 },
         record_padding_minutes: { i: 2 },
         reminder_lead_minutes: { i: 5 },
@@ -134,7 +137,6 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         tune_timeout_ms: { i: 5000 },
     });
     // Optional keys not present on the TV are omitted rather than overwriting the backup.
-    assert.equal("guide_offset_minutes" in encoded, false);
     assert.equal("cc_language" in encoded, false);
 });
 
@@ -194,7 +196,7 @@ test("player, guide, refresh and recording keys flow through without extra plumb
         reminderLeadMin: 10,
         recordPaddingMin: 5,
         guideDays: 7,
-        guideOffsetMin: -60,
+        guideOffsetMinutes: -60,
         resumePlayback: false,
         videoFit: "ZOOM",
         controlsTimeoutMs: 5000,
@@ -203,7 +205,7 @@ test("player, guide, refresh and recording keys flow through without extra plumb
     });
     assert.deepEqual(encodeTvSettings(parsed), wire);
 
-    // Local objects with aliased names (guideGrid, reminderLeadMinutes, recordPaddingMinutes, guideOffsetMinutes) work automatically.
+    // Local aliases (guideGrid, reminderLeadMinutes, recordPaddingMinutes) work with canonical fields.
     const local = {
         guideGrid: false,
         reminderLeadMinutes: 5,
@@ -215,7 +217,7 @@ test("player, guide, refresh and recording keys flow through without extra plumb
     const picked = pickTvSettings(local);
     assert.equal(picked.reminderLeadMin, 5);
     assert.equal(picked.recordPaddingMin, 2);
-    assert.equal(picked.guideOffsetMin, 0);
+    assert.equal(picked.guideOffsetMinutes, 0);
     assert.equal(picked.videoFit, "FIT");
 
     const applied = applyTvSettingsTo(local, parsed, new Set(["video_fit"]));
@@ -238,7 +240,7 @@ test("joining keeps keys changed during a sync run and never invents absent opti
         hide247: true,
         liveGrid: true,
         startOnLastChannel: false,
-        guideOffsetMin: -60,
+        ccBold: true,
     };
     const joined = joinTvSettings(local, fromBackup, new Set(["movie_sort"]));
     assert.deepEqual(joined, {
@@ -248,7 +250,7 @@ test("joining keeps keys changed during a sync run and never invents absent opti
         liveGrid: true,
         startOnLastChannel: false,
     });
-    assert.equal("guideOffsetMin" in joined, false);
+    assert.equal("ccBold" in joined, false);
 });
 
 test("applyTvCaptions and changedCaptionKeys track individual caption edits", () => {
@@ -268,7 +270,7 @@ test("merging into a copy keeps phone-only, overscan, and unknown future keys un
             theme: { s: "DARK" },
             tv_offset_x: { i: 8 },
             tv_zoom: { f: 0.96 },
-            guide_offset_minutes: { i: -60 },
+            cc_bold: { b: true },
             future_long: { l: "\u00019007199254740993" },
             hide_247: { b: false },
         },
@@ -277,7 +279,7 @@ test("merging into a copy keeps phone-only, overscan, and unknown future keys un
     assert.equal((merged.theme as { s: string }).s, "DARK");
     assert.equal((merged.tv_offset_x as { i: number }).i, 8);
     assert.equal((merged.tv_zoom as { f: number }).f, 0.96);
-    assert.equal((merged.guide_offset_minutes as { i: number }).i, -60);
+    assert.equal((merged.cc_bold as { b: boolean }).b, true);
     assert.equal((merged.future_long as { l: string }).l, "\u00019007199254740993");
     assert.equal((merged.hide_247 as { b: boolean }).b, true);
     assert.ok(DEVICE_ONLY_SETTING_KEYS.includes("theme"));
