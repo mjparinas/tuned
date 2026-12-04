@@ -639,4 +639,26 @@ export const ru: Strings = {
     regionsLanguagePartial: (tags: string, streams: string) => `Включено только ${tags} · ${streams}`,
     regionsStreams: (n: number) => plural("ru", n, { one: `${n} поток`, few: `${n} потока`, many: `${n} потоков`, other: `${n} потока` }),
     regionsNothing: (query: string) => `Ничего не найдено по запросу «${query}»`,
+    recordPadding: "Начинать записи раньше и заканчивать позже",
+    recordPaddingOff: "Точно по времени",
+    recordPaddingMin: (n: number) =>
+        plural("ru", n, {
+            one: `${n} минута с каждой стороны`,
+            few: `${n} минуты с каждой стороны`,
+            many: `${n} минут с каждой стороны`,
+            other: `${n} минуты с каждой стороны`,
+        }),
+    reminderLead: "Напоминать до начала передачи",
+    reminderAtStart: "В момент начала",
+    reminderMinBefore: (n: number) =>
+        plural("ru", n, {
+            one: `За ${n} минуту`,
+            few: `За ${n} минуты`,
+            many: `За ${n} минут`,
+            other: `За ${n} минуты`,
+        }),
+    guideDays: "Сколько дней телегида хранить",
+    days: (n: number) => plural("ru", n, { one: `${n} день`, few: `${n} дня`, many: `${n} дней`, other: `${n} дня` }),
+    searchSettings: "Поиск в настройках",
+    searchSettingsNothing: (query: string) => `По запросу «${query}» ничего не найдено`,
 };

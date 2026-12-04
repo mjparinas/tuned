@@ -3,15 +3,25 @@
 // Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
 import { isOffset } from "./guide-fixes.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
-import { isReminderLead } from "./reminders.ts";
+import {
+    DEFAULT_SMALL_SETTINGS,
+    isSmallSetting,
+    SMALL_SETTING_KEYS,
+    SMALL_SETTINGS,
+    smallSettings,
+    type SmallSettings,
+} from "./small-settings.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
 export type SettingWire = { b: boolean } | { i: number } | { l: number } | { f: number } | { s: string } | { set: string[] };
 
-/** What both TV apps keep that also lives in the account backup. */
-export interface TvSettings {
+/**
+ * What both TV apps keep that also lives in the account backup. The smaller number settings (recording padding,
+ * reminder lead, guide days, refresh hours) come from `@tuned/shared/small-settings`.
+ */
+export interface TvSettings extends SmallSettings {
     readonly hide247: boolean;
     readonly sortMovies: SortOrder;
     readonly sortShows: SortOrder;
@@ -61,6 +71,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     accent: "VIOLET",
     pureBlack: false,
     guideOffsetMinutes: 0,
+    ...DEFAULT_SMALL_SETTINGS,
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -105,6 +116,7 @@ export const TV_SETTING_KEYS = [
     "accent",
     "pure_black",
     "guide_offset_minutes",
+    ...SMALL_SETTINGS.map((name) => SMALL_SETTING_KEYS[name]),
 ] as const;
 
 /**
@@ -229,6 +241,11 @@ export function tvSettingsFromBackup(settings: unknown): Partial<TvSettings> {
     if (typeof pureBlack === "boolean") out.pureBlack = pureBlack;
     const guideOffset = decode(map.guide_offset_minutes);
     if (isOffset(guideOffset)) out.guideOffsetMinutes = guideOffset;
+    // A number the TV's row doesn't offer is left out, so the TV keeps its own.
+    for (const name of SMALL_SETTINGS) {
+        const value = decode(map[SMALL_SETTING_KEYS[name]]);
+        if (isSmallSetting(name, value)) out[name] = value;
+    }
     return out;
 }
 
@@ -253,6 +270,7 @@ export function encodeTvSettings(prefs: TvSettings): Record<string, SettingWire>
         accent: { s: prefs.accent },
         pure_black: { b: prefs.pureBlack },
         guide_offset_minutes: { i: prefs.guideOffsetMinutes },
+        ...Object.fromEntries(SMALL_SETTINGS.map((name) => [SMALL_SETTING_KEYS[name], { i: prefs[name] }])),
     };
 }
 
@@ -289,6 +307,7 @@ export function joinTvSettings(
         accent: pick("accent", "accent"),
         pureBlack: pick("pureBlack", "pure_black"),
         guideOffsetMinutes: pick("guideOffsetMinutes", "guide_offset_minutes"),
+        ...smallSettings(Object.fromEntries(SMALL_SETTINGS.map((name) => [name, pick(name, SMALL_SETTING_KEYS[name])]))),
     };
 }
 
@@ -300,16 +319,6 @@ export function mergeSettingsIntoCopy(
     prefs: TvSettings,
 ): Record<string, SettingWire | unknown> {
     return { ...(remoteSettings ?? {}), ...encodeTvSettings(prefs) };
-}
-
-/**
- * Android's Settings › Guide › Remind me before a programme (`reminder_lead_minutes`), in minutes, or null when the
- * backup has none the TV offers. The TVs read it and leave it to the phone to change, so it isn't in `TV_SETTING_KEYS`.
- */
-export function reminderLeadFromBackup(settings: unknown): number | null {
-    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
-    const value = decode((settings as Record<string, unknown>).reminder_lead_minutes);
-    return isReminderLead(value) ? value : null;
 }
 
 /** When the website asked every device to refresh (`refresh_requested_at`), or 0 when it hasn't. */

@@ -7,7 +7,6 @@ import {
     joinTvSettings,
     mergeSettingsIntoCopy,
     refreshRequestedAt,
-    reminderLeadFromBackup,
     TV_SETTING_KEYS,
     tvSettingsFromBackup,
 } from "./settings-sync.ts";
@@ -95,6 +94,10 @@ test("encodes TV settings back with stable Android key names", () => {
             accent: { s: "BLUE" },
             pure_black: { b: false },
             guide_offset_minutes: { i: 0 },
+            record_padding_minutes: { i: 2 },
+            reminder_lead_minutes: { i: 5 },
+            guide_days: { i: 3 },
+            playlist_refresh_hours: { i: 12 },
         },
     );
     for (const key of TV_SETTING_KEYS) assert.ok(key in encodeTvSettings(DEFAULT_TV_SETTINGS));
@@ -134,10 +137,26 @@ test("countries hidden on the phone reach the TV; seen_regions stays on each dev
     assert.deepEqual(kept.hiddenRegions, ["FR"]);
 });
 
-test("the phone's reminder lead is read from the backup, and only a lead the TVs offer", () => {
-    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 10 } }), 10);
-    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 0 } }), 0);
-    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 7 } }), null);
-    assert.equal(reminderLeadFromBackup({}), null);
-    assert.equal(reminderLeadFromBackup(null), null);
+test("the smaller settings sync under Android's keys, and only a choice the TVs offer is taken", () => {
+    for (const key of ["record_padding_minutes", "reminder_lead_minutes", "guide_days", "playlist_refresh_hours"]) {
+        assert.ok((TV_SETTING_KEYS as readonly string[]).includes(key), key);
+    }
+    const phone = {
+        record_padding_minutes: { i: 5 },
+        reminder_lead_minutes: { i: 10 },
+        guide_days: { i: 7 },
+        playlist_refresh_hours: { i: 0 },
+    };
+    assert.deepEqual(tvSettingsFromBackup(phone), { recordPaddingMin: 5, reminderLeadMin: 10, guideDays: 7, playlistRefreshHours: 0 });
+    assert.deepEqual(tvSettingsFromBackup({ reminder_lead_minutes: { i: 7 }, guide_days: { s: "3" } }), {});
+    const joined = joinTvSettings(DEFAULT_TV_SETTINGS, tvSettingsFromBackup(phone), new Set(["guide_days"]));
+    assert.equal(joined.recordPaddingMin, 5);
+    assert.equal(joined.reminderLeadMin, 10);
+    assert.equal(joined.guideDays, 3);
+    assert.equal(joined.playlistRefreshHours, 0);
+    const wire = encodeTvSettings({ ...DEFAULT_TV_SETTINGS, recordPaddingMin: 10, guideDays: 1 });
+    assert.deepEqual(wire.record_padding_minutes, { i: 10 });
+    assert.deepEqual(wire.reminder_lead_minutes, { i: 5 });
+    assert.deepEqual(wire.guide_days, { i: 1 });
+    assert.deepEqual(wire.playlist_refresh_hours, { i: 12 });
 });

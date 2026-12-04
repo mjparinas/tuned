@@ -2,7 +2,7 @@
 // and the preferred audio language, OpenSubtitles, recordings, channel numbers, adult groups, the app log and signing out of everything.
 // Every button answers at once (settings.md).
 import type { CSSProperties } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import {
     CAPTION_EDGES,
     CAPTION_FONTS,
@@ -11,6 +11,8 @@ import {
     resetCaptionStyle,
     type CaptionStyle,
 } from "@tuned/shared/captions";
+import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
+import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
 import {
     account,
@@ -41,7 +43,7 @@ import { GuideOffsetRow } from "./guide-fix.tsx";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
 import { tmdb } from "../tmdb-client.ts";
 import { h as healthCopy } from "./channel-health-copy.ts";
-import { open } from "./nav.ts";
+import { open, useKeys } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
 import { Avatar, PinPad } from "./profiles.tsx";
@@ -49,6 +51,7 @@ import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
 import { rc } from "./regions-copy.ts";
+import { sc } from "./small-settings-copy.ts";
 
 /** What Settings › Countries and languages hides, in a few words, as Android's row says it. */
 function regionsSummary(hidden: readonly string[]): string {
@@ -67,6 +70,49 @@ function Toggle(props: { label: string; on: boolean; onChange: (on: boolean) => 
     );
 }
 
+/** A number row that steps with Left/Right (stopping at the ends so Left at the start still reaches the rail) and cycles on OK. */
+function Stepper(props: {
+    label: string;
+    choices: readonly number[];
+    value: number;
+    format: (value: number) => string;
+    onChange: (value: number) => void;
+}) {
+    const ref = useRef<HTMLButtonElement>(null);
+    useKeys((press) => {
+        if (!ref.current || document.activeElement !== ref.current) return false;
+        if (press.action === "right") {
+            const next = stepChoice(props.choices, props.value, 1);
+            if (next !== props.value) props.onChange(next);
+            return true;
+        }
+        if (press.action === "left") {
+            const next = stepChoice(props.choices, props.value, -1);
+            if (next === props.value) return false;
+            props.onChange(next);
+            return true;
+        }
+        return false;
+    });
+    const atMin = stepChoice(props.choices, props.value, -1) === props.value;
+    const atMax = stepChoice(props.choices, props.value, 1) === props.value;
+    return (
+        <button ref={ref} type="button" class="row" data-focus onClick={() => props.onChange(cycleChoice(props.choices, props.value))}>
+            <span class="grow">{props.label}</span>
+            <span>
+                <span class={atMin ? "muted" : ""} aria-hidden="true">
+                    ‹{" "}
+                </span>
+                {props.format(props.value)}
+                <span class={atMax ? "muted" : ""} aria-hidden="true">
+                    {" "}
+                    ›
+                </span>
+            </span>
+        </button>
+    );
+}
+
 export function Settings(props: { height: number }) {
     const acc = useStore(account);
     const lists = useStore(playlists);
@@ -77,14 +123,98 @@ export function Settings(props: { height: number }) {
     const [checking, setChecking] = useState(false);
     const [askingPin, setAskingPin] = useState(false);
     const [hiddenOpen, setHiddenOpen] = useState(false);
+    const [typed, setTyped] = useState("");
+    const [listening, setListening] = useState(false);
+    const [mic, setMic] = useState(false);
+    const [noMatches, setNoMatches] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
     const accountProfiles = useStore(profiles);
     const backupState = useStore(backup);
     const shareState = useStore(share);
     useStore(profileId);
     const who = currentProfile();
     const usingList = lists.find((p) => p.id === using);
+
+    useEffect(() => {
+        let live = true;
+        void import("../voice.ts").then((voice) => {
+            if (live) setMic(voice.voiceSearchAvailable());
+        });
+        return () => {
+            live = false;
+        };
+    }, []);
+
+    // Filter Settings straight from the rendered sections and rows so new rows are searchable with no second list.
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!root) return;
+        const words = settingsWords(typed);
+        const filter = () => {
+            let anyMatch = false;
+            for (const section of Array.from(root.children).filter((el): el is HTMLElement => el.tagName === "SECTION")) {
+                const heading = section.querySelector("h2")?.textContent ?? "";
+                const showSection = matchesSettingsQuery(words, heading);
+                let rowMatches = false;
+                for (const child of Array.from(section.children) as HTMLElement[]) {
+                    const isRow = child.matches(".row, .buttons");
+                    const hit = isRow && matchesSettingsQuery(words, heading, child.textContent);
+                    child.hidden = !showSection && !hit && child.tagName !== "H2";
+                    rowMatches ||= hit;
+                }
+                section.hidden = !showSection && !rowMatches;
+                anyMatch ||= !section.hidden;
+            }
+            setNoMatches(words.length > 0 && !anyMatch);
+        };
+        filter();
+        if (!words.length) return;
+        const changes = new MutationObserver(filter);
+        changes.observe(root, { childList: true, characterData: true, subtree: true });
+        return () => changes.disconnect();
+    }, [typed]);
+
+    const startDictate = () => {
+        if (listening) return;
+        setListening(true);
+        void import("../voice.ts").then((voice) => {
+            voice.dictate(
+                (text) => {
+                    const said = text.trim();
+                    if (said) setTyped(said);
+                },
+                () => setListening(false),
+            );
+        });
+    };
+
     return (
-        <div class="settings" style={{ height: `${props.height}px` }}>
+        <div ref={rootRef} class="settings" style={{ height: `${props.height}px` }}>
+            <div class="search-bar" data-row>
+                {mic ? (
+                    <button
+                        type="button"
+                        class="search-mic"
+                        data-focus
+                        aria-label={t.voiceSearch}
+                        aria-busy={listening ? "true" : undefined}
+                        title={t.voicePrompt}
+                        onClick={startDictate}
+                    >
+                        {listening ? <Spinner small /> : <span aria-hidden="true">🎙</span>}
+                    </button>
+                ) : null}
+                <input
+                    type="text"
+                    class="field"
+                    data-focus
+                    value={typed}
+                    placeholder={sc.searchSettings}
+                    aria-label={sc.searchSettings}
+                    onInput={(e) => setTyped((e.target as HTMLInputElement).value)}
+                />
+            </div>
+            {noMatches ? <p class="muted">{sc.searchSettingsNothing(typed.trim())}</p> : null}
             <section>
                 <h2>{t.account}</h2>
                 {acc.signedIn ? (
@@ -180,6 +310,13 @@ export function Settings(props: { height: number }) {
                     </div>
                 ) : null}
                 {!r.running && !r.error && usingList?.refreshedAt ? <p class="muted">{t.upToDate(ago(usingList.refreshedAt))}</p> : null}
+                <Stepper
+                    label={sc.refreshEvery}
+                    choices={SMALL_SETTING_CHOICES.playlistRefreshHours}
+                    value={s.playlistRefreshHours}
+                    format={(h) => (h === 0 ? sc.refreshOff : sc.refreshEveryHours(h))}
+                    onChange={(h) => void saveSettings({ playlistRefreshHours: h })}
+                />
                 {lists.map((p) => (
                     <div class="row" key={p.id} data-row>
                         <span class="grow">{nameOf(p.login)}</span>
@@ -301,6 +438,20 @@ export function Settings(props: { height: number }) {
                     <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
                 </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
+                <Stepper
+                    label={sc.guideDays}
+                    choices={SMALL_SETTING_CHOICES.guideDays}
+                    value={s.guideDays}
+                    format={(d) => sc.days(d)}
+                    onChange={(d) => void saveSettings({ guideDays: d })}
+                />
+                <Stepper
+                    label={sc.reminderLead}
+                    choices={SMALL_SETTING_CHOICES.reminderLeadMin}
+                    value={s.reminderLeadMin}
+                    format={(m) => (m === 0 ? sc.reminderAtStart : sc.reminderMinBefore(m))}
+                    onChange={(m) => void saveSettings({ reminderLeadMin: m })}
+                />
                 <button type="button" class="row" data-focus onClick={() => open({ name: "health" })}>
                     <span class="grow">{healthCopy.healthTitle}</span>
                     <span class="muted">{healthCopy.healthSummary}</span>
@@ -482,11 +633,19 @@ function SubtitlesSection(props: { s: ReturnType<typeof settings.get> }) {
 }
 
 function RecordingsSection() {
+    const s = useStore(settings);
     const list = useStore(recordings).filter((r) => !r.writing && r.durationMs > 0);
     return (
         <section>
             <h2>{t.recordings}</h2>
             <p class="muted small">{t.recordingAlarmNote}</p>
+            <Stepper
+                label={sc.recordPadding}
+                choices={SMALL_SETTING_CHOICES.recordPaddingMin}
+                value={s.recordPaddingMin}
+                format={(m) => (m === 0 ? sc.recordPaddingOff : sc.recordPaddingMin(m))}
+                onChange={(m) => void saveSettings({ recordPaddingMin: m })}
+            />
             {!list.length ? <p class="muted">{t.noRecordings}</p> : null}
             {list.map((r) => (
                 <div class="row" key={r.id} data-row>

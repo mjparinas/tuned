@@ -631,4 +631,19 @@ export const it: Strings = {
     regionsLanguagePartial: (tags: string, streams: string) => `Solo ${tags} attivo · ${streams}`,
     regionsStreams: (n: number) => plural("it", n, { one: `${n} stream`, many: `${n} stream`, other: `${n} stream` }),
     regionsNothing: (query: string) => `Nessun risultato per "${query}"`,
+    recordPadding: "Inizia le registrazioni prima e finiscile dopo",
+    recordPaddingOff: "In orario",
+    recordPaddingMin: (n: number) =>
+        plural("it", n, {
+            one: `${n} minuto prima e dopo`,
+            many: `${n} minuti prima e dopo`,
+            other: `${n} minuti prima e dopo`,
+        }),
+    reminderLead: "Avvisami prima di un programma",
+    reminderAtStart: "All'inizio",
+    reminderMinBefore: (n: number) => plural("it", n, { one: `${n} minuto prima`, many: `${n} minuti prima`, other: `${n} minuti prima` }),
+    guideDays: "Giorni di guida da conservare",
+    days: (n: number) => plural("it", n, { one: `${n} giorno`, many: `${n} giorni`, other: `${n} giorni` }),
+    searchSettings: "Cerca nelle impostazioni",
+    searchSettingsNothing: (query: string) => `Nessun risultato per "${query}"`,
 };

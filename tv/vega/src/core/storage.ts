@@ -242,11 +242,15 @@ async function catalogueKeys(store: Store, playlistId: string): Promise<string[]
     const last = KEYS.lastChannel(playlistId);
     const deferred = KEYS.deferredPrefix(playlistId);
     const lineupChunks = lineupChunkPrefix(playlistId);
+    const guideHead = `${PREFIX}guideIndex.${playlistId}`;
+    const guideShards = `${guideHead}:`;
     return (await store.keys()).filter(
         (k) =>
             k === head ||
             k === library ||
             k === last ||
+            k === guideHead ||
+            k.startsWith(guideShards) ||
             k.startsWith(lineupChunks) ||
             k.startsWith(deferred) ||
             (playlistId === FIRST_PLAYLIST ? /^tuned:library:[ms]:\d+$/.test(k) : k.startsWith(`${PREFIX}library.${playlistId}:`)),

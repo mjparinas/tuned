@@ -60,7 +60,8 @@ import {
 } from "@tuned/shared/lists";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
-import { reminderLeadFromBackup, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { refreshDue, smallSettingKeysIn } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
@@ -129,9 +130,6 @@ function storedSettings(s: Settings): Record<string, unknown> {
     const { captions, audioLanguage, ...rest } = s;
     return { ...rest, ...captionPrefsToSettings({ captions, audioLanguage }) };
 }
-
-/** Days of guide kept ahead, and how far the grid scrolls. */
-export const GUIDE_DAYS = 3;
 
 export const playlists = store<SavedPlaylist[]>([]);
 export const currentId = store<string | null>(null);
@@ -301,16 +299,13 @@ export async function start(): Promise<void> {
             undefined,
         );
         const p = current();
-        if (p && Date.now() - p.refreshedAt > REFRESH_EVERY) void refreshNow();
+        if (p && refreshDue(p.refreshedAt, settings.get().playlistRefreshHours)) void refreshNow();
     }, 1500);
     setInterval(() => {
         const p = current();
-        if (p && !refresh.get().running && Date.now() - p.refreshedAt > REFRESH_EVERY) void refreshNow();
+        if (p && !refresh.get().running && refreshDue(p.refreshedAt, settings.get().playlistRefreshHours)) void refreshNow();
     }, 15 * 60_000);
 }
-
-/** The playlist and guide refresh when the app opens and every few hours while it's open: Tizen has no background. */
-const REFRESH_EVERY = 6 * 3_600_000;
 
 export async function saveSettings(next: Partial<Settings>): Promise<void> {
     const before = settings.get();
@@ -343,6 +338,7 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
         guide.clear();
         guideVersion.set((v) => v + 1);
     }
+    for (const key of smallSettingKeysIn(next)) settingsChanged.add(key);
     applyAppearance({ accent: now.accent, pureBlack: now.pureBlack, calibration: calibrationOf(now) });
     await kv.set(KEYS.settings, JSON.stringify(storedSettings(now)));
     libraryVersion.set((v) => v + 1);
@@ -702,7 +698,8 @@ async function refreshGuide(p: SavedPlaylist): Promise<void> {
         }
     }
     if (!from.size) return;
-    const to = now + GUIDE_DAYS * 86_400_000;
+    const days = settings.get().guideDays;
+    const to = now + days * 86_400_000;
     const redact = redactor(p.login);
     refresh.set((r) => ({ ...r, step: { id: "guide", number: 1, count: 1, progress: null } }));
     await safely(
@@ -710,7 +707,7 @@ async function refreshGuide(p: SavedPlaylist): Promise<void> {
         async () => {
             await clearGuide(p.id);
             if (p.login.kind === "media" && !p.guideUrl) {
-                const hours = GUIDE_DAYS * 24;
+                const hours = days * 24;
                 const programmes = (await loadMediaGuide(tvFetch, p.login, itemIds, hours)).filter((prog) => {
                     const since = from.get(prog.channel);
                     return since !== undefined && prog.stop > since && prog.start < to;
@@ -1024,9 +1021,7 @@ export async function takeBackup(text: string): Promise<void> {
     await kv.set(KEYS.guideFixes, JSON.stringify(fixes));
     try {
         const copy = syncCopyOf(parseKeepingIds(text));
-        const joined = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
-        // The reminder lead is changed on the phone only, so the account's always wins (playlist.md › Guide reminders).
-        const next = { ...joined, reminderLeadMin: reminderLeadFromBackup(copy?.settings) ?? joined.reminderLeadMin };
+        const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
         const offsetChanged = next.guideOffsetMinutes !== settings.get().guideOffsetMinutes;
         if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
             settings.set(next);
