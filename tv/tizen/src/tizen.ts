@@ -58,6 +58,7 @@ export interface AvPlay {
     getStreamingProperty?(name: string): string;
     setListener(listener: Record<string, (...args: unknown[]) => void>): void;
     getTotalTrackInfo?(): { index: number; type: string; extra_info: string }[];
+    getCurrentStreamInfo?(): { index: number; type: string; extra_info: string }[];
     setSelectTrack?(type: string, index: number): void;
     setSilentSubtitle?(silent: boolean): void;
     setSubtitlePosition?(ms: number): void;

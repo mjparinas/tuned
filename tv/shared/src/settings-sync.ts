@@ -14,28 +14,20 @@ import {
     type CaptionStyle,
 } from "./captions.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
-import { isReminderLead } from "./reminders.ts";
+import {
+    CONTROLS_TIMEOUT_CHOICES,
+    DEFAULT_PLAYER_PREFS,
+    isVideoFit,
+    SEEK_BACK_CHOICES,
+    SEEK_FORWARD_CHOICES,
+    type VideoFit,
+} from "./player-prefs.ts";
+import { DEFAULT_SMALL_SETTINGS, SMALL_SETTING_CHOICES } from "./small-settings.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
 export type SettingWire = { b: boolean } | { i: number } | { l: number } | { f: number } | { s: string } | { set: string[] };
-
-/** Android `VideoFit` enum names (`data/Settings.kt`). */
-export type VideoFit = "FIT" | "ZOOM" | "STRETCH";
-export const VIDEO_FITS: readonly VideoFit[] = ["FIT", "ZOOM", "STRETCH"];
-
-export function isVideoFit(value: unknown): value is VideoFit {
-    return typeof value === "string" && (VIDEO_FITS as readonly string[]).includes(value);
-}
-
-/** Android Settings › Guide and refresh interval choices (hours); 0 turns periodic refresh off. */
-export const REFRESH_HOURS = [0, 3, 6, 12, 24, 48] as const;
-export type RefreshHours = (typeof REFRESH_HOURS)[number];
-
-export function isRefreshHours(value: unknown): value is RefreshHours {
-    return typeof value === "number" && (REFRESH_HOURS as readonly number[]).includes(value);
-}
 
 /**
  * Every TV-meaningful setting that flows through `copy.settings`.
@@ -96,7 +88,7 @@ export interface TvSettings {
     readonly ccBottom?: number;
 
     // ---- Refresh, guide & recording ----
-    readonly playlistRefreshHours?: RefreshHours;
+    readonly playlistRefreshHours?: number;
     readonly reminderLeadMin?: number;
     readonly recordPaddingMin?: number;
     readonly guideDays?: number;
@@ -131,6 +123,8 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
+    ...DEFAULT_PLAYER_PREFS,
+    ...DEFAULT_SMALL_SETTINGS,
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
@@ -204,6 +198,10 @@ function strVal(v: unknown): string | undefined {
     return typeof v === "string" ? v : undefined;
 }
 
+function numberChoice(choices: readonly number[]): (v: unknown) => number | undefined {
+    return (v) => (typeof v === "number" && choices.includes(v) ? v : undefined);
+}
+
 function intInRange(min: number, max: number): (v: unknown) => number | undefined {
     return (v) => (typeof v === "number" && Number.isFinite(v) && Math.trunc(v) >= min && Math.trunc(v) <= max ? Math.trunc(v) : undefined);
 }
@@ -275,20 +273,20 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     field({
         key: "playlist_refresh_hours",
         prop: "playlistRefreshHours",
-        fromWire: (v) => (isRefreshHours(v) ? v : undefined),
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.playlistRefreshHours),
         toWire: (i) => ({ i }),
     }),
     field({
         key: "reminder_lead_minutes",
         prop: "reminderLeadMin",
         aliases: ["reminderLeadMinutes"],
-        fromWire: (v) => (isReminderLead(v) ? v : undefined),
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.reminderLeadMin),
         toWire: (i) => ({ i }),
     }),
     field({
         key: "guide_days",
         prop: "guideDays",
-        fromWire: intInRange(1, 14),
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.guideDays),
         toWire: (i) => ({ i }),
     }),
     field({
@@ -307,7 +305,7 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         key: "record_padding_minutes",
         prop: "recordPaddingMin",
         aliases: ["recordPaddingMinutes"],
-        fromWire: intInRange(0, 60),
+        fromWire: numberChoice(SMALL_SETTING_CHOICES.recordPaddingMin),
         toWire: (i) => ({ i }),
     }),
     field({ key: "auto_reconnect", prop: "autoReconnect", fromWire: boolVal, toWire: (b) => ({ b }) }),
@@ -315,19 +313,19 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     field({
         key: "controls_timeout_ms",
         prop: "controlsTimeoutMs",
-        fromWire: intInRange(0, 60_000),
+        fromWire: numberChoice(CONTROLS_TIMEOUT_CHOICES),
         toWire: (i) => ({ i }),
     }),
     field({
         key: "seek_back_ms",
         prop: "seekBackMs",
-        fromWire: intInRange(1_000, 300_000),
+        fromWire: numberChoice(SEEK_BACK_CHOICES),
         toWire: (l) => ({ l }),
     }),
     field({
         key: "seek_forward_ms",
         prop: "seekForwardMs",
-        fromWire: intInRange(1_000, 300_000),
+        fromWire: numberChoice(SEEK_FORWARD_CHOICES),
         toWire: (l) => ({ l }),
     }),
     field({
@@ -658,16 +656,6 @@ export function changedCaptionKeys(after: CaptionPrefs, before?: CaptionPrefs): 
         if (after.captions[m.style] !== before.captions[m.style]) keys.push(m.key);
     }
     return keys;
-}
-
-/**
- * Android's Settings › Guide › Remind me before a programme (`reminder_lead_minutes`), in minutes, or null when the
- * backup has none the TV offers.
- */
-export function reminderLeadFromBackup(settings: unknown): number | null {
-    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
-    const value = decodeWire((settings as Record<string, unknown>).reminder_lead_minutes);
-    return isReminderLead(value) ? value : null;
 }
 
 /** When the website asked every device to refresh (`refresh_requested_at`), or 0 when it hasn't. */

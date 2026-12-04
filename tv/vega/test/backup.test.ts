@@ -53,7 +53,7 @@ describe("Vega general settings sync wiring", () => {
         expect(wire.cc_enabled).toEqual({ b: true });
         expect(wire.cc_text).toEqual({ i: -256 });
         expect("tv_offset_x" in wire).toBe(false);
-        expect("video_fit" in wire).toBe(false);
+        expect(wire.video_fit).toEqual({ s: "STRETCH" });
     });
 
     it("captionsFromBackup reads Android wire-encoded backup envelopes as well as flat fixtures", () => {

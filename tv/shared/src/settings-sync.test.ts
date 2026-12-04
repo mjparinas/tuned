@@ -19,7 +19,6 @@ import {
     pickTvSettings,
     READ_ONLY_BACKUP_SETTING_KEYS,
     refreshRequestedAt,
-    reminderLeadFromBackup,
     TV_SETTING_KEYS,
     tvSettingsFromBackup,
     type TvSettings,
@@ -110,6 +109,15 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         auto_subtitles: { b: true },
         backup_copies: { b: true },
         channel_numbers: { b: true },
+        controls_timeout_ms: { i: 3000 },
+        guide_days: { i: 3 },
+        playlist_refresh_hours: { i: 12 },
+        record_padding_minutes: { i: 2 },
+        reminder_lead_minutes: { i: 5 },
+        resume_playback: { b: true },
+        seek_back_ms: { l: 10000 },
+        seek_forward_ms: { l: 30000 },
+        video_fit: { s: "FIT" },
         hidden_groups: { set: ["g:0:XXX", "g:2:24/7"] },
         hidden_regions: { set: ["UK", "US"] },
         hide_247: { b: true },
@@ -126,8 +134,8 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         tune_timeout_ms: { i: 5000 },
     });
     // Optional keys not present on the TV are omitted rather than overwriting the backup.
-    assert.equal("video_fit" in encoded, false);
-    assert.equal("guide_days" in encoded, false);
+    assert.equal("guide_offset_minutes" in encoded, false);
+    assert.equal("cc_language" in encoded, false);
 });
 
 test("captions and audio_language round-trip with signed 32-bit Android ARGB ints", () => {
@@ -178,7 +186,7 @@ test("player, guide, refresh and recording keys flow through without extra plumb
         video_fit: { s: "ZOOM" },
         controls_timeout_ms: { i: 5000 },
         seek_back_ms: { l: 15_000 },
-        seek_forward_ms: { l: 45_000 },
+        seek_forward_ms: { l: 60_000 },
     };
     const parsed = tvSettingsFromBackup(wire);
     assert.deepEqual(parsed, {
@@ -191,13 +199,12 @@ test("player, guide, refresh and recording keys flow through without extra plumb
         videoFit: "ZOOM",
         controlsTimeoutMs: 5000,
         seekBackMs: 15_000,
-        seekForwardMs: 45_000,
+        seekForwardMs: 60_000,
     });
     assert.deepEqual(encodeTvSettings(parsed), wire);
 
     // Local objects with aliased names (guideGrid, reminderLeadMinutes, recordPaddingMinutes, guideOffsetMinutes) work automatically.
     const local = {
-        ...DEFAULT_TV_SETTINGS,
         guideGrid: false,
         reminderLeadMinutes: 5,
         recordPaddingMinutes: 2,
@@ -231,7 +238,7 @@ test("joining keeps keys changed during a sync run and never invents absent opti
         hide247: true,
         liveGrid: true,
         startOnLastChannel: false,
-        videoFit: "ZOOM",
+        guideOffsetMin: -60,
     };
     const joined = joinTvSettings(local, fromBackup, new Set(["movie_sort"]));
     assert.deepEqual(joined, {
@@ -241,7 +248,7 @@ test("joining keeps keys changed during a sync run and never invents absent opti
         liveGrid: true,
         startOnLastChannel: false,
     });
-    assert.equal("videoFit" in joined, false);
+    assert.equal("guideOffsetMin" in joined, false);
 });
 
 test("applyTvCaptions and changedCaptionKeys track individual caption edits", () => {
@@ -261,7 +268,7 @@ test("merging into a copy keeps phone-only, overscan, and unknown future keys un
             theme: { s: "DARK" },
             tv_offset_x: { i: 8 },
             tv_zoom: { f: 0.96 },
-            video_fit: { s: "ZOOM" },
+            guide_offset_minutes: { i: -60 },
             future_long: { l: "\u00019007199254740993" },
             hide_247: { b: false },
         },
@@ -270,7 +277,7 @@ test("merging into a copy keeps phone-only, overscan, and unknown future keys un
     assert.equal((merged.theme as { s: string }).s, "DARK");
     assert.equal((merged.tv_offset_x as { i: number }).i, 8);
     assert.equal((merged.tv_zoom as { f: number }).f, 0.96);
-    assert.equal((merged.video_fit as { s: string }).s, "ZOOM");
+    assert.equal((merged.guide_offset_minutes as { i: number }).i, -60);
     assert.equal((merged.future_long as { l: string }).l, "\u00019007199254740993");
     assert.equal((merged.hide_247 as { b: boolean }).b, true);
     assert.ok(DEVICE_ONLY_SETTING_KEYS.includes("theme"));
@@ -291,12 +298,28 @@ test("countries hidden on the phone reach the TV; seen_regions stays on each dev
     assert.deepEqual(kept.hiddenRegions, ["FR"]);
 });
 
-test("the phone's reminder lead is read from the backup, and only a lead the TVs offer", () => {
-    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 10 } }), 10);
-    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 0 } }), 0);
-    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 7 } }), null);
-    assert.equal(reminderLeadFromBackup({}), null);
-    assert.equal(reminderLeadFromBackup(null), null);
+test("the smaller settings sync under Android's keys, and only a choice the TVs offer is taken", () => {
+    for (const key of ["record_padding_minutes", "reminder_lead_minutes", "guide_days", "playlist_refresh_hours"]) {
+        assert.ok((TV_SETTING_KEYS as readonly string[]).includes(key), key);
+    }
+    const phone = {
+        record_padding_minutes: { i: 5 },
+        reminder_lead_minutes: { i: 10 },
+        guide_days: { i: 7 },
+        playlist_refresh_hours: { i: 0 },
+    };
+    assert.deepEqual(tvSettingsFromBackup(phone), { recordPaddingMin: 5, reminderLeadMin: 10, guideDays: 7, playlistRefreshHours: 0 });
+    assert.deepEqual(tvSettingsFromBackup({ reminder_lead_minutes: { i: 7 }, guide_days: { s: "3" } }), {});
+    const joined = joinTvSettings(DEFAULT_TV_SETTINGS, tvSettingsFromBackup(phone), new Set(["guide_days"]));
+    assert.equal(joined.recordPaddingMin, 5);
+    assert.equal(joined.reminderLeadMin, 10);
+    assert.equal(joined.guideDays, 3);
+    assert.equal(joined.playlistRefreshHours, 0);
+    const wire = encodeTvSettings({ ...DEFAULT_TV_SETTINGS, recordPaddingMin: 10, guideDays: 1 });
+    assert.deepEqual(wire.record_padding_minutes, { i: 10 });
+    assert.deepEqual(wire.reminder_lead_minutes, { i: 5 });
+    assert.deepEqual(wire.guide_days, { i: 1 });
+    assert.deepEqual(wire.playlist_refresh_hours, { i: 12 });
 });
 
 test("every Android SETTING_FIELDS key is classified into exactly one sync category", () => {

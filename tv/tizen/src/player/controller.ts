@@ -15,10 +15,13 @@ import {
     type StreamPlayer,
 } from "@tuned/shared";
 import { isLink as isStalkerLink, requestHeaders } from "@tuned/shared/stalker";
+import { checkAudioTracks, type AudioTrackSupport } from "@tuned/shared/audio-check";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, type Intro } from "@tuned/shared/intro";
+import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
+import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
 import {
     PlaybackTrackMemory,
     TRACK_TYPE_AUDIO,
@@ -62,6 +65,12 @@ export interface TvPlayer extends StreamPlayer {
     liveWindow?(): LiveWindow | null;
     /** VOD only; false when the platform refused the rate (AVPlay integer limits). */
     setPlaybackRate?(rate: number): boolean;
+    /** Picture scaling: Fit to screen, Zoom to fill, or Stretch. */
+    setVideoFit?(fit: VideoFit): void;
+    /** Stream info pills (resolution, fps, sound codec, speakers); unknown fields stay null. */
+    streamInfo?(selectedAudioIndex?: number): StreamPills;
+    /** Audio tracks with codec and support flag for silent-channel fallback. */
+    audioSupport?(selectedAudioIndex?: number): AudioTrackSupport[];
 }
 
 export interface Playback {
@@ -85,6 +94,8 @@ export interface Playback {
     readonly note: string | null;
     /** VOD playback rate (1 = Normal); ignored for live. */
     readonly speed: number;
+    /** Codec name when no playable audio track exists (silent-channel fallback), warned once per item. */
+    readonly noSound: string | null;
 }
 
 const IDLE: Playback = {
@@ -100,6 +111,7 @@ const IDLE: Playback = {
     offsetMs: 0,
     note: null,
     speed: 1,
+    noSound: null,
 };
 export const playback = store<Playback>(IDLE);
 /** The caption on screen now, painted by the player in Tuned's style; "" for none. */
@@ -266,11 +278,12 @@ export async function savedPosition(item: Item): Promise<number> {
     if (item.kind === "live" || isReplay(item)) return 0;
     const local = parseLocalPosition(await kv.get(positionKey(item)).catch(() => null));
     const remote = accountHistoryEntry(item.androidId);
+    let saved = local.at;
     if (remote && remote.watchedAt > local.watchedAt) {
         const finished = remote.durationMs > 0 && remote.positionMs >= remote.durationMs * 0.95;
-        return finished || remote.positionMs < 30_000 ? 0 : remote.positionMs;
+        saved = finished || remote.positionMs < 30_000 ? 0 : remote.positionMs;
     }
-    return local.at;
+    return resumeFrom(settings.get(), saved);
 }
 
 function savePosition(sync = false, ended = false): void {
@@ -330,6 +343,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
             isStalkerLink(item.url) && login?.kind === "stalker"
                 ? requestHeaders(login.portal, login.mac)
                 : Object.fromEntries(core.headers(resolved).map(([k, v]) => [k, v]));
+        player?.setVideoFit?.(settings.get().videoFit);
         await guard.play(url, { headers, startAt });
         if (mine !== ticket) return;
         playback.set((p) => ({ ...p, state: "playing", note: null }));
@@ -561,6 +575,16 @@ export const position = (): { at: number; length: number } => {
 };
 export const tracks = (): PlayerTrack[] => player?.tracks() ?? [];
 
+/** Updates the open player's picture scaling immediately. */
+export function applyVideoFit(fit: VideoFit): void {
+    player?.setVideoFit?.(fit);
+}
+
+/** Stream info pills for the active stream (resolution, fps, sound codec, speakers). */
+export function streamInfo(): StreamPills {
+    return player?.streamInfo?.(playback.get().audio) ?? EMPTY_STREAM_PILLS;
+}
+
 const offered = (type: "AUDIO" | "TEXT"): OfferedTrack[] =>
     tracks()
         .filter((t) => t.type === type)
@@ -652,9 +676,18 @@ async function chooseStartTracks(item: Item, mine: number): Promise<void> {
     if (savedText?.off) text = null;
     else if (savedText) text = matchSavedTrack(savedText, texts);
     if (!text && !savedText?.off && captions.enabled) text = pickReplayTrack(texts, captions.language, audio?.language ?? audioLanguage);
+    let chosenAudio = audio?.index ?? -1;
     if (audio) player.selectTrack("AUDIO", audio.index);
+    let noSound: string | null = null;
+    const check = checkAudioTracks(player.audioSupport?.(chosenAudio) ?? []);
+    if (check.action === "switch") {
+        player.selectTrack("AUDIO", check.index);
+        chosenAudio = check.index;
+    } else if (check.action === "no-sound") {
+        noSound = check.codec;
+    }
     if (text) player.selectTrack("TEXT", text.index);
-    playback.set((p) => ({ ...p, audio: audio?.index ?? -1, text: text?.index ?? -1 }));
+    playback.set((p) => ({ ...p, audio: chosenAudio, text: text?.index ?? -1, noSound }));
 }
 
 /** The Audio or Captions button: plays that track (-1 turns captions off) and remembers it for the show. */

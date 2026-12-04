@@ -46,10 +46,15 @@ test("browse settings fall back to the defaults", () => {
         hideDeadChannels: true,
         hideFailedOnPlay: true,
         hidePlaceholders: true,
+        recordPaddingMin: 2,
         reminderLeadMin: 5,
+        guideDays: 3,
+        playlistRefreshHours: 12,
     });
     assert.equal(browsePrefs({ reminderLeadMin: 10 }).reminderLeadMin, 10);
     assert.equal(browsePrefs({ reminderLeadMin: 7 }).reminderLeadMin, 5);
+    assert.equal(browsePrefs({ recordPaddingMin: 5, guideDays: 7, playlistRefreshHours: 0 }).guideDays, 7);
+    assert.equal(browsePrefs({ recordPaddingMin: 3, guideDays: 4, playlistRefreshHours: -1 }).recordPaddingMin, 2);
     assert.equal(browsePrefs({ tuneWaitS: 3, sortMovies: "nope" as never }).tuneWaitS, 8);
     assert.equal(browsePrefs({ hideAdult: false, hide247: true, sortShows: "title", tuneWaitS: 12 }).sortShows, "title");
     assert.equal(browsePrefs({ autoReconnect: false, backupCopies: false }).autoReconnect, false);
