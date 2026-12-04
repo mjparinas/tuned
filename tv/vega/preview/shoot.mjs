@@ -99,6 +99,10 @@ for (const scene of SCENES) {
     }
     await page.screenshot({ path: join(shots, `vega-${scene}.png`) });
 }
+await page.goto(`http://localhost:${port}/?scene=movie-player-captions`);
+await page.getByRole("button", { name: "Sleep timer", exact: true }).click();
+await page.getByRole("button", { name: "15 min", exact: true }).waitFor();
+await page.screenshot({ path: join(shots, "vega-sleep-timer.png") });
 for (const { scene, lang } of LANGUAGE_SCENES) {
     await page.goto(`http://localhost:${port}/?scene=${scene}&lang=${lang}`);
     await page.waitForTimeout(400);
@@ -110,4 +114,4 @@ if (failures.length) {
     console.error(failures.join("\n"));
     process.exit(1);
 }
-console.log(`${SCENES.length + LANGUAGE_SCENES.length} screenshots in ${shots}`);
+console.log(`${SCENES.length + LANGUAGE_SCENES.length + 1} screenshots in ${shots}`);

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">Timer di spegnimento</string>
+    <string name="sleep_timer_turn_off">Disattiva</string>
+    <string name="sleep_timer_extend">+15 min</string>
+    <string name="sleep_timer_preset_15">15 minuti</string>
+    <string name="sleep_timer_preset_30">30 minuti</string>
+    <string name="sleep_timer_preset_45">45 minuti</string>
+    <string name="sleep_timer_preset_60">1 ora</string>
+    <string name="sleep_timer_preset_90">1 ora e 30 minuti</string>
+    <string name="sleep_timer_preset_120">2 ore</string>
+    <string name="sleep_timer_end_programme">Fine del programma</string>
+    <string name="sleep_timer_end_programme_at">Fine del programma (%1$s)</string>
+    <string name="sleep_timer_end_episode">Fine dell\'episodio</string>
+    <string name="sleep_timer_end_movie">Fine del film</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="one">Arresto tra %1$d minuto</item>
+        <item quantity="other">Arresto tra %1$d minuti</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">Arresto alla fine di questo episodio</string>
+    <string name="sleep_timer_stopping_movie">Arresto alla fine di questo film</string>
+    <string name="sleep_timer_stopping_soon">Timer di spegnimento: arresto tra 1 min</string>
+    <string name="sleep_timer_stopped">Riproduzione interrotta dal timer di spegnimento</string>
+    <string name="sleep_timer_turned_off">Timer di spegnimento disattivato</string>
+    <string name="sleep_timer_badge_min">%1$dm</string>
+    <string name="sleep_timer_badge_end">Fine</string>
+    <string name="sleep_timer_button_active">Timer di spegnimento: %1$s</string>
+</resources>

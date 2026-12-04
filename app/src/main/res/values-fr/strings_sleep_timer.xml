@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">Minuterie de veille</string>
+    <string name="sleep_timer_turn_off">Désactiver</string>
+    <string name="sleep_timer_extend">+15 min</string>
+    <string name="sleep_timer_preset_15">15 minutes</string>
+    <string name="sleep_timer_preset_30">30 minutes</string>
+    <string name="sleep_timer_preset_45">45 minutes</string>
+    <string name="sleep_timer_preset_60">1 heure</string>
+    <string name="sleep_timer_preset_90">1 heure 30 minutes</string>
+    <string name="sleep_timer_preset_120">2 heures</string>
+    <string name="sleep_timer_end_programme">Fin de l\'émission</string>
+    <string name="sleep_timer_end_programme_at">Fin de l\'émission (%1$s)</string>
+    <string name="sleep_timer_end_episode">Fin de l\'épisode</string>
+    <string name="sleep_timer_end_movie">Fin du film</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="one">Arrêt dans %1$d minute</item>
+        <item quantity="other">Arrêt dans %1$d minutes</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">Arrêt à la fin de cet épisode</string>
+    <string name="sleep_timer_stopping_movie">Arrêt à la fin de ce film</string>
+    <string name="sleep_timer_stopping_soon">Minuterie de veille : arrêt dans 1 min</string>
+    <string name="sleep_timer_stopped">Lecture arrêtée par la minuterie de veille</string>
+    <string name="sleep_timer_turned_off">Minuterie de veille désactivée</string>
+    <string name="sleep_timer_badge_min">%1$dm</string>
+    <string name="sleep_timer_badge_end">Fin</string>
+    <string name="sleep_timer_button_active">Minuterie de veille : %1$s</string>
+</resources>

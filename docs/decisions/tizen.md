@@ -59,7 +59,7 @@ The `.wgt` CI builds is unsigned. Samsung's store and a TV in developer mode tak
 - **One stream connection, ever** ([scope](scope.md)): every player sits behind `OneConnection` (`tv/shared/src/player.ts`), which closes the old stream, and waits for the close, before the next opens. Its test changes channel three times at once and checks there were never two.
 - **Waiting is never a mystery**: reading a playlist names each numbered step ("2 of 4: Live TV") with bytes so far and of how many, and `core.remaining` gives the same "about 3 min left" as Android's `Eta`.
 - **Never log a login**: everything that reaches an error message goes through Xtream's `redact` from :core, and an M3U link is never shown whole.
-- **No sleep timer and no second video**, as everywhere ([scope](scope.md)).
+- **No second video**, as everywhere ([scope](scope.md)). _(Sleep timer is supported via `@tuned/shared/sleep-timer`; [player](player.md).)_
 
 ## Live pause and rewind (2026-12-02)
 

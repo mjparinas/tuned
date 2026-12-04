@@ -102,17 +102,9 @@ test("each series email has a unique id, a picture, a link and a few points", ()
 });
 
 test("the words keep Tuned's rules", () => {
-    // Never a provider, channel or sports brand, never GitHub (website.md), never a sleep timer or a second stream on
+    // Never a provider, channel or sports brand, never GitHub (website.md), never a second stream on
     // screen (scope.md), Canadian spelling.
-    const banned = [
-        /github/i,
-        /sleep timer/i,
-        /multi-?view/i,
-        /picture[- ]in[- ]picture.*second/i,
-        /\bcolor/i,
-        /\bfavorite/i,
-        /\bcenter\b/i,
-    ];
+    const banned = [/github/i, /multi-?view/i, /picture[- ]in[- ]picture.*second/i, /\bcolor/i, /\bfavorite/i, /\bcenter\b/i];
     const brands = /\b(ESPN|DAZN|Sky|NHL|NBA|NFL|UFC|CBC|CTV|TSN|BBC|HBO|Netflix|TiviMate|IPTV Smarters)\b/;
     for (const item of [WELCOME, ...SERIES]) {
         const words = [item.title, item.intro, ...item.points, item.dyk ?? ""].join(" ");

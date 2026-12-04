@@ -284,6 +284,17 @@ try {
         await page.waitForTimeout(500);
         await shot("4-player");
     });
+    await step("Sleep timer opens, starts and turns off", async () => {
+        await key("ArrowUp");
+        await page.getByRole("button", { name: "Sleep timer", exact: true }).click();
+        await page.getByRole("button", { name: "15 min", exact: true }).click();
+        await page.getByRole("button", { name: "Sleep timer: 15m", exact: true }).click();
+        const turnOff = page.getByRole("button", { name: "Turn off", exact: true });
+        await turnOff.waitFor();
+        await shot("4a-sleep-timer");
+        await turnOff.click();
+        await page.getByRole("button", { name: "Sleep timer", exact: true }).waitFor();
+    });
     await step("Channel up changes channel", async () => {
         await key("PageUp");
         await page.locator(".banner").getByText("TSN 1").waitFor();

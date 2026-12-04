@@ -458,6 +458,7 @@ export const SERIES = [
             "Leave the app for a small picture-in-picture window, or keep listening with the screen off.",
             "Audio and speed have their own buttons beside CC, and Next Episode and Go Live appear when they apply.",
             "Pause and tap the title to see any programme summary or cast saved on your device.",
+            "Set a sleep timer from the player's top row when you want playback to stop on its own.",
         ],
         cta: { label: "See the player", path: "/#fg-player" },
     },

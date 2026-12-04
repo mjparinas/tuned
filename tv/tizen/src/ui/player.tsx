@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
 import type { ComponentType } from "preact";
 import { captionOverlayStyle } from "@tuned/shared/captions";
+import { sleepMinutesLeft } from "@tuned/shared/sleep-timer";
+import { SLEEP_TIMER_WORDS } from "@tuned/shared/sleep-timer-strings";
 import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
 import {
@@ -31,8 +33,9 @@ import {
     togglePause,
     tracks,
 } from "../player/controller.ts";
+import { cancelSleep, extendSleep, sleepState, sleepWarning } from "../sleep-timer.ts";
 import { store, useStore } from "../state.ts";
-import { clock, t, timeOfDay } from "../strings.ts";
+import { clock, language, t, timeOfDay } from "../strings.ts";
 import { clearExternal, externalLine, externalSubs, loadSaved, maybeAutoFind, onDemand, subtitleSearchOn } from "../subtitles.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
 import { LazyMiniGuide } from "./lazy-mini-guide.tsx";
@@ -74,6 +77,17 @@ export function Player() {
     timingOpen.current = timing && p.text >= 0;
     const [TimingPanel, setTimingPanel] = useState<ComponentType<{ offsetMs: number; onClose: () => void }> | null>(null);
     useTimingPanel(timingOpen.current, setTimingPanel);
+    const [sleepOpen, setSleepOpen] = useState(false);
+    const sleepOpenRef = useRef(false);
+    sleepOpenRef.current = sleepOpen;
+    const [SleepPanel, setSleepPanel] = useState<ComponentType<{
+        live: boolean;
+        isEpisode: boolean;
+        programmeEndMs: number | null;
+        onClose: () => void;
+    }> | null>(null);
+    useSleepPanel(sleepOpen, setSleepPanel);
+    const sleepWarn = useStore(sleepWarning);
     const [guideOpen, setGuideOpen] = useState(false);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
@@ -86,8 +100,8 @@ export function Player() {
     const show = () => {
         setShown(true);
         clearTimeout(hideTimer.current);
-        // The controls stay up while Subtitle timing is open, so the remote never lands on nothing.
-        hideTimer.current = setTimeout(() => !timingOpen.current && setShown(false), HIDE_AFTER);
+        // The controls stay up while Subtitle timing or Sleep timer is open, so the remote never lands on nothing.
+        hideTimer.current = setTimeout(() => !timingOpen.current && !sleepOpenRef.current && setShown(false), HIDE_AFTER);
     };
     const closeGuide = () => setGuideOpen(false);
     const toggleGuide = () => {
@@ -302,6 +316,10 @@ export function Player() {
                             setTiming(true);
                             show();
                         }}
+                        onSleep={() => {
+                            setSleepOpen(true);
+                            show();
+                        }}
                     />
                     <div class="banner">
                         <div class="banner-head">
@@ -380,8 +398,48 @@ export function Player() {
                     }}
                 />
             ) : null}
+            {sleepOpen && SleepPanel ? (
+                <SleepPanel
+                    live={item?.kind === "live" || !!rec}
+                    isEpisode={item?.kind === "series"}
+                    programmeEndMs={on.now?.stop ?? null}
+                    onClose={() => {
+                        setSleepOpen(false);
+                        show();
+                    }}
+                />
+            ) : null}
+            {sleepWarn && !sleepOpen ? (
+                <div class="tune-line" role="status" aria-live="polite">
+                    <span>{SLEEP_TIMER_WORDS[language].stoppingSoon}</span>
+                    <div class="buttons" data-row>
+                        <Button kind="primary" label={SLEEP_TIMER_WORDS[language].extend} onClick={() => extendSleep()} />
+                        <Button label={SLEEP_TIMER_WORDS[language].turnOff} onClick={() => cancelSleep()} />
+                    </div>
+                </div>
+            ) : null}
         </div>
     );
+}
+
+function useSleepPanel(
+    open: boolean,
+    setPanel: (
+        update: (
+            prev: ComponentType<{ live: boolean; isEpisode: boolean; programmeEndMs: number | null; onClose: () => void }> | null,
+        ) => ComponentType<{ live: boolean; isEpisode: boolean; programmeEndMs: number | null; onClose: () => void }> | null,
+    ) => void,
+) {
+    useEffect(() => {
+        if (!open) return;
+        let live = true;
+        void import("./sleep-panel.tsx").then((mod) => {
+            if (live) setPanel(() => mod.SleepPanel);
+        });
+        return () => {
+            live = false;
+        };
+    }, [open, setPanel]);
 }
 
 /** Timing panel loads when the button is pressed (same budget pattern as Settings / Find subtitles). */
@@ -417,8 +475,17 @@ function TopRow(props: {
     speed: number;
     onChannels?: () => void;
     onTiming: () => void;
+    onSleep: () => void;
 }) {
     const p = useStore(playback);
+    const sleep = useStore(sleepState);
+    const sleepWords = SLEEP_TIMER_WORDS[language];
+    const sleepLabel =
+        sleep?.kind === "at"
+            ? sleepWords.buttonActive(sleepWords.badgeMin(sleepMinutesLeft(sleep.deadline, Date.now())))
+            : sleep?.kind === "end"
+              ? sleepWords.buttonActive(sleepWords.badgeEnd)
+              : sleepWords.title;
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
@@ -442,7 +509,6 @@ function TopRow(props: {
             live = false;
         };
     }, [searchOpen, SearchDialog]);
-    if (!props.onChannels && audio.length < 2 && !text.length && !showSearch && !props.live && !recording && !showSpeed) return null;
     const audioAt = Math.max(
         0,
         audio.findIndex((x) => x.index === p.audio),
@@ -476,6 +542,7 @@ function TopRow(props: {
                     />
                 ) : null}
                 {showSpeed ? <Button key="speed" label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
+                <Button key="sleep" kind={sleep ? "primary" : undefined} label={sleepLabel} onClick={props.onSleep} />
             </div>
             {searchOpen && props.item && SearchDialog ? (
                 <SearchDialog item={props.item} onClose={() => setSearchOpen(false)} onBusy={props.onBusy} />

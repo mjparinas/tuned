@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">Temporizador</string>
+    <string name="sleep_timer_turn_off">Desativar</string>
+    <string name="sleep_timer_extend">+15 min</string>
+    <string name="sleep_timer_preset_15">15 minutos</string>
+    <string name="sleep_timer_preset_30">30 minutos</string>
+    <string name="sleep_timer_preset_45">45 minutos</string>
+    <string name="sleep_timer_preset_60">1 hora</string>
+    <string name="sleep_timer_preset_90">1 hora e 30 minutos</string>
+    <string name="sleep_timer_preset_120">2 horas</string>
+    <string name="sleep_timer_end_programme">Fim do programa</string>
+    <string name="sleep_timer_end_programme_at">Fim do programa (%1$s)</string>
+    <string name="sleep_timer_end_episode">Fim do episódio</string>
+    <string name="sleep_timer_end_movie">Fim do filme</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="one">A parar em %1$d minuto</item>
+        <item quantity="other">A parar em %1$d minutos</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">A parar no fim deste episódio</string>
+    <string name="sleep_timer_stopping_movie">A parar no fim deste filme</string>
+    <string name="sleep_timer_stopping_soon">Temporizador: a parar em 1 min</string>
+    <string name="sleep_timer_stopped">Reprodução parada pelo temporizador</string>
+    <string name="sleep_timer_turned_off">Temporizador desativado</string>
+    <string name="sleep_timer_badge_min">%1$dm</string>
+    <string name="sleep_timer_badge_end">Fim</string>
+    <string name="sleep_timer_button_active">Temporizador: %1$s</string>
+</resources>
