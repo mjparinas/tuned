@@ -137,6 +137,9 @@ android {
         unitTests.all { test ->
             // The whole failure in the log, not just its class and line, since the test report is only an artifact.
             test.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            // The tests start the real app: keep its crash reports, usage stats and flag checks off tunedplayer.com
+            // (AppContainer.SERVER_URL_PROPERTY). Port 9 on the loopback refuses at once.
+            test.systemProperty("tuned.serverUrl", "http://127.0.0.1:9")
             // Screenshots (docs/decisions/screenshots.md): `./gradlew :app:testGithubDebugUnitTest -Pscreenshots` draws every
             // screen with sample data into build/outputs/roborazzi, and runs nothing else. Ordinary runs compile them (so a
             // broken one fails CI) but skip them, since drawing takes longer than the other tests.
