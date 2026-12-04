@@ -23,18 +23,11 @@ import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.R
-import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ReleaseNotes
 import com.tunedplayer.app.core.ReleaseNotes.Kind
 import com.tunedplayer.app.ui.common.StartFocus
@@ -58,45 +50,41 @@ import com.tunedplayer.app.ui.common.TvFullScreen
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.startFocus
+import com.tunedplayer.app.updates.BundledReleaseNotes
 import kotlinx.coroutines.launch
 
 /**
- * What's new in this version (Melvin, 2026-11-19, after Horizon Maps' screenshots): its GitHub release notes as cards,
- * new first, then improved, then fixed, each kind under a labelled pill. Opened from the Version row in Settings only,
- * never by itself, because Tuned has no pop-ups. The notes are fetched when it opens; nothing is stored. A phone or
- * tablet shows it as a bottom sheet; a TV as a full-screen page ([WhatsNewTv]).
+ * What's new in this version (Melvin, 2026-11-19, after Horizon Maps' screenshots; bundled in-repo notes from
+ * 2026-12-03): the installed version's release notes as cards, new first, then improved, then fixed, each kind under a
+ * labelled pill. Opened from the Version row in Settings only, never by itself, because Tuned has no pop-ups. Notes
+ * are read directly from the build's bundled asset so they open instantly and offline on every flavour (`github`,
+ * `play`, `amazon`). A phone or tablet shows it as a bottom sheet; a TV as a full-screen page ([WhatsNewTv]).
  */
 @Composable
 internal fun WhatsNewSheet(onDismiss: () -> Unit) {
-    val updates = LocalContext.current.container.updates
-    var attempt by remember { mutableIntStateOf(0) }
-    var notes by remember { mutableStateOf<WhatsNewNotes>(WhatsNewNotes.Loading) }
-    LaunchedEffect(attempt) {
-        notes = WhatsNewNotes.Loading
-        notes = updates.releaseNotes()?.let { WhatsNewNotes.Loaded(ReleaseNotes.parse(it)) } ?: WhatsNewNotes.Failed
-    }
-    WhatsNew(notes, onRetry = { attempt++ }, onDismiss = onDismiss)
+    val context = LocalContext.current
+    val changes = remember(context) { BundledReleaseNotes.read(context) }
+    WhatsNew(changes, onDismiss = onDismiss)
 }
 
-/** What's new for [notes]: a bottom sheet, or the full-screen page on a TV. */
+/** What's new for [changes]: a bottom sheet, or the full-screen page on a TV. */
 @Composable
 internal fun WhatsNew(
-    notes: WhatsNewNotes,
-    onRetry: () -> Unit,
+    changes: List<ReleaseNotes.Change>,
     onDismiss: () -> Unit,
 ) {
     if (isTelevision()) {
-        WhatsNewTv(notes, onRetry, onDismiss)
+        WhatsNewTv(changes, onDismiss)
         return
     }
     TunedSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
-            NotesHeader((notes as? WhatsNewNotes.Loaded)?.changes)
+            NotesHeader(changes)
             LazyColumn(
                 Modifier.weight(1f, fill = false).padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                notesItems(notes, onRetry) { change, _ -> ChangeCard(change) }
+                notesItems(changes) { change, _ -> ChangeCard(change) }
             }
             Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 52.dp)) {
                 Text(stringResource(R.string.whats_new_done))
@@ -110,24 +98,22 @@ internal fun WhatsNew(
  * show the entire set of updates... it should be easy to scroll using the remote"). A bottom sheet opened half way up
  * with a drag handle a remote can't drag, so a TV gets the whole screen instead, inside the overscan margin: the header
  * and Done on the left, always in view, and every change on the right. Each change takes focus with an outline, so
- * Up and Down step through them and the list scrolls with the remote; focus starts on the first. Left reaches Done,
- * and Back closes it too.
+ * Up and Down step through them and the list scrolls with the remote; focus starts on the first (or Done when empty).
+ * Left reaches Done, and Back closes it too.
  */
 @Composable
 private fun WhatsNewTv(
-    notes: WhatsNewNotes,
-    onRetry: () -> Unit,
+    changes: List<ReleaseNotes.Change>,
     onDismiss: () -> Unit,
 ) {
     TvFullScreen(onDismiss) {
-        val hasChanges = (notes as? WhatsNewNotes.Loaded)?.changes?.isNotEmpty() == true
-        // Done holds focus while the notes load; once they show, the first change takes it.
+        val hasChanges = changes.isNotEmpty()
         val start = remember(hasChanges) { StartFocus(enabled = true) }
         val list = rememberLazyListState()
         val scope = rememberCoroutineScope()
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.width(TV_HEADER_WIDTH).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                NotesHeader((notes as? WhatsNewNotes.Loaded)?.changes)
+                NotesHeader(changes)
                 Button(
                     onClick = onDismiss,
                     modifier =
@@ -145,7 +131,7 @@ private fun WhatsNewTv(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
-                notesItems(notes, onRetry) { change, first ->
+                notesItems(changes) { change, first ->
                     val shape = RoundedCornerShape(20.dp)
                     ChangeCard(
                         change,
@@ -167,48 +153,25 @@ private fun WhatsNewTv(
 /** The header card's width on a TV, leaving the rest of a 960 dp screen to the changes. */
 private val TV_HEADER_WIDTH = 300.dp
 
-/** The list's rows for [notes]: loading, a failure with Try again, or each kind's pill and its changes. */
+/** The list's rows for [changes]: an empty-state note, or each kind's pill and its changes. */
 private fun LazyListScope.notesItems(
-    notes: WhatsNewNotes,
-    onRetry: () -> Unit,
+    changes: List<ReleaseNotes.Change>,
     card: @Composable (change: ReleaseNotes.Change, first: Boolean) -> Unit,
 ) {
-    when (notes) {
-        WhatsNewNotes.Loading -> {
-            item { Loading() }
-        }
-
-        WhatsNewNotes.Failed -> {
-            item {
-                Message(stringResource(R.string.whats_new_failed))
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.whats_new_retry)) }
-            }
-        }
-
-        is WhatsNewNotes.Loaded -> {
-            if (notes.changes.isEmpty()) item { Message(stringResource(R.string.whats_new_empty)) }
-            val first = notes.changes.firstOrNull()
-            notes.changes.groupBy { it.kind }.forEach { (kind, changes) ->
-                item(key = "k:$kind") { KindPill(kind) }
-                items(changes, key = { "c:${it.kind}:${it.text}" }) { card(it, it === first) }
-            }
-        }
+    if (changes.isEmpty()) {
+        item { Message(stringResource(R.string.whats_new_empty)) }
+        return
     }
-}
-
-internal sealed interface WhatsNewNotes {
-    data object Loading : WhatsNewNotes
-
-    data object Failed : WhatsNewNotes
-
-    data class Loaded(
-        val changes: List<ReleaseNotes.Change>,
-    ) : WhatsNewNotes
+    val first = changes.first()
+    changes.groupBy { it.kind }.forEach { (kind, group) ->
+        item(key = "k:$kind") { KindPill(kind) }
+        items(group, key = { "c:${it.kind}:${it.text}" }) { card(it, it === first) }
+    }
 }
 
 /** The coloured card on top: "Tuned · Update", the version, and how many changes of each kind. */
 @Composable
-private fun NotesHeader(changes: List<ReleaseNotes.Change>?) {
+private fun NotesHeader(changes: List<ReleaseNotes.Change>) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -229,21 +192,19 @@ private fun NotesHeader(changes: List<ReleaseNotes.Change>?) {
             color = on,
             modifier = Modifier.semantics { heading() },
         )
-        if (changes != null) {
-            val counts = ReleaseNotes.counts(changes)
-            val new = counts.getValue(Kind.NEW)
-            val improved = counts.getValue(Kind.IMPROVED)
-            val fixed = counts.getValue(Kind.FIXED)
-            Text(
-                listOf(
-                    pluralStringResource(R.plurals.whats_new_count_new, new, new),
-                    pluralStringResource(R.plurals.whats_new_count_improved, improved, improved),
-                    pluralStringResource(R.plurals.whats_new_count_fixed, fixed, fixed),
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = on,
-            )
-        }
+        val counts = ReleaseNotes.counts(changes)
+        val new = counts.getValue(Kind.NEW)
+        val improved = counts.getValue(Kind.IMPROVED)
+        val fixed = counts.getValue(Kind.FIXED)
+        Text(
+            listOf(
+                pluralStringResource(R.plurals.whats_new_count_new, new, new),
+                pluralStringResource(R.plurals.whats_new_count_improved, improved, improved),
+                pluralStringResource(R.plurals.whats_new_count_fixed, fixed, fixed),
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodyLarge,
+            color = on,
+        )
     }
 }
 
@@ -280,14 +241,6 @@ private fun ChangeCard(
     ) {
         IconBadge(change.kind.icon(), change.kind.hue())
         Text(change.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp))
-    }
-}
-
-@Composable
-private fun Loading() {
-    Row(Modifier.fillMaxWidth().padding(vertical = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator()
-        Text(stringResource(R.string.whats_new_loading), modifier = Modifier.padding(start = 16.dp))
     }
 }
 

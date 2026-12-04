@@ -22,9 +22,6 @@
     <string name="whats_new_kind_new">Neu</string>
     <string name="whats_new_kind_improved">Verbessert</string>
     <string name="whats_new_kind_fixed">Behoben</string>
-    <string name="whats_new_loading">Änderungen dieser Version werden geladen…</string>
-    <string name="whats_new_failed">Die Änderungen dieser Version konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.</string>
     <string name="whats_new_empty">Diese Version hat keine Änderungen zum Auflisten.</string>
-    <string name="whats_new_retry">Erneut versuchen</string>
     <string name="whats_new_done">Fertig</string>
 </resources>
