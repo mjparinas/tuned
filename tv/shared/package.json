@@ -20,6 +20,7 @@
     "./platform": "./src/platform.ts",
     "./i18n": "./src/i18n.ts",
     "./guide": "./src/guide.ts",
+    "./guide-apply": "./src/guide-apply.ts",
     "./guide-fixes": "./src/guide-fixes.ts",
     "./profiles": "./src/profiles.ts",
     "./lists": "./src/lists.ts",

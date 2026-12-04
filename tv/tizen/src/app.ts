@@ -33,16 +33,8 @@ import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type 
 import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
-import {
-    NO_FIXES,
-    guideFixesFromBackup,
-    isOffset,
-    programmesForChannel,
-    pushGuideFixChange,
-    type GuideFixChange,
-    type GuideFixMap,
-    type GuideFixProblem,
-} from "@tuned/shared/guide-fixes";
+import { NO_FIXES, isOffset, programmesForChannel, type GuideFixMap } from "@tuned/shared/guide-apply";
+import type { GuideFixChange, GuideFixProblem } from "@tuned/shared/guide-fixes";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { hiddenRegionSet, regionKey, withoutHiddenRegions } from "@tuned/shared/regions";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
@@ -1010,6 +1002,7 @@ export async function takeBackup(text: string): Promise<void> {
     const lists = listsFromBackup(text);
     const history = historyFromBackup(text);
     const followed = followsFromBackup(text);
+    const { guideFixesFromBackup } = await import("@tuned/shared/guide-fixes");
     const fixes = guideFixesFromBackup(text);
     const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(accountLists.get().edits);
     const fixesChanged = JSON.stringify(fixes) !== JSON.stringify(guideFixes.get());
@@ -1218,6 +1211,7 @@ export async function programmes(item: Item): Promise<Programme[]> {
 
 /** Saves a per-channel guide fix to the Tuned account and applies it here at once. */
 export async function saveGuideFix(change: GuideFixChange): Promise<GuideFixProblem | null> {
+    const { pushGuideFixChange } = await import("@tuned/shared/guide-fixes");
     const problem = await pushGuideFixChange(tunedAccount, change);
     if (problem) return problem;
     const next = { ...guideFixes.get() };

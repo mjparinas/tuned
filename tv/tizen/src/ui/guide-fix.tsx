@@ -2,7 +2,7 @@
 // account. Up/down between rows, left/right step the offset, focus starts on Save. Extra guide links stay on the phone.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
-import { OFFSETS, guideChannelChoices, isFixed, label, searchGuideChannels } from "@tuned/shared/guide-fixes";
+import { OFFSETS, guideChannelChoices, isFixed, label, searchGuideChannels } from "@tuned/shared/guide-apply";
 import { guideByChannel, guideFixes, saveGuideFix, saveSettings, settings } from "../app.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";

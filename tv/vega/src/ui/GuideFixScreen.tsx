@@ -1,7 +1,7 @@
 // Per-channel guide fix on the Fire TV remote (playlist.md › Guide fixes): offset and remap, written back to the
 // Tuned account. Up/down between rows, left/right adjust the offset, focus starts on Save. Extra guide links stay on
 // the phone or website.
-import { OFFSETS, guideChannelChoices, isFixed, label, searchGuideChannels } from "@tuned/shared/guide-fixes";
+import { OFFSETS, guideChannelChoices, isFixed, label, searchGuideChannels } from "@tuned/shared/guide-apply";
 import * as React from "react";
 import { FlatList, Text, TextInput, View } from "react-native";
 import type { AppModel, State } from "../app/model";

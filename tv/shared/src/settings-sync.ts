@@ -1,7 +1,7 @@
 // Settings the TV apps join with the Tuned account backup (docs/decisions/accounts.md), as Android/`SettingFields` do:
 // stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
 // Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
-import { isOffset } from "./guide-fixes.ts";
+import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import {
     DEFAULT_SMALL_SETTINGS,
