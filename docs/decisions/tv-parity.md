@@ -97,7 +97,8 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 | App updates                                                                      | Complete      | Complete             | Complete      | Complete             | Play/GitHub vs Amazon vs Samsung store — each store’s path.                                                                                                                                                                                                                                             |
 | Android APK installation                                                         | Complete      | Complete             | Not possible  | Not possible         | Samsung `.wgt` and Vega `.vpkg` only.                                                                                                                                                                                                                                                                   |
 | Offline title downloads and phone widgets                                        | Off by design | Off by design        | Off by design | Off by design        | TV product scope (not an OS ban on every form of local file use).                                                                                                                                                                                                                                       |
-| Sleep timer, multiview and live preview                                          | Off by design | Off by design        | Off by design | Off by design        | Product / one-connection rule. Multiview and live preview would also need a second provider stream.                                                                                                                                                                                                     |
+| Sleep timer                                                                      | Complete      | Complete             | Complete      | Complete             | Presets (15–120 min), end of programme/item, +15 min, 1-min warning; shared `@tuned/shared/sleep-timer` on Tizen and Vega; releases the one connection ([player](player.md)).                                                                                                                           |
+| Multiview and live preview                                                       | Off by design | Off by design        | Off by design | Off by design        | Product / one-connection rule. Multiview and live preview would also need a second provider stream.                                                                                                                                                                                                     |
 
 ## Outstanding after this re-audit
 
@@ -130,7 +131,7 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 
 ### Off by design (not OS)
 
-Sleep timer, multiview, live preview, offline title downloads and phone widgets, Cast-from-TV on Android TV, account-only Premium on non-Play builds.
+Multiview, live preview, offline title downloads and phone widgets, Cast-from-TV on Android TV, account-only Premium on non-Play builds.
 
 ## Code audit at 628c40d0 (2026-12-03)
 

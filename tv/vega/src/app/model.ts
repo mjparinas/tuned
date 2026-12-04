@@ -93,6 +93,7 @@ import { RecordingController } from "../recording";
 import { ChannelHealthRunner, filterDeadChannels } from "../channelHealth";
 import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
+import { SleepTimer, type SleepState } from "@tuned/shared/sleep-timer";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import {
     applyPendingImports,
@@ -456,6 +457,8 @@ export interface State {
     vod: Playable | null;
     /** VOD playback rate (1 = Normal); ignored for live. */
     vodSpeed: number;
+    sleepTimer: SleepState;
+    sleepWarning: boolean;
     /** Where each movie and episode was left, in seconds. */
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
@@ -617,6 +620,8 @@ export class AppModel {
         episodesLoad: { id: null, busy: false, failed: false },
         vod: null,
         vodSpeed: 1,
+        sleepTimer: null,
+        sleepWarning: false,
         positions: {},
         watching: [],
         watchedIds: new Set(),
@@ -2662,6 +2667,46 @@ export class AppModel {
         this.set({ vodSpeed: next });
     }
 
+    /** Sleep timer shared with Samsung Tizen (@tuned/shared/sleep-timer). */
+    private readonly sleep = new SleepTimer({
+        onFire: () => {
+            log.info("SleepTimer", "Sleep timer ended; stopping playback");
+            this.set({ sleepWarning: false });
+            void this.stopPlaying();
+        },
+        onWarn: () => {
+            this.set({ sleepWarning: true });
+        },
+        onChange: (sleepTimer) => {
+            this.set({ sleepTimer, sleepWarning: sleepTimer?.kind === "at" ? this.state.sleepWarning : false });
+        },
+    });
+
+    setSleepMinutes(minutes: number): void {
+        this.set({ sleepWarning: false });
+        this.sleep.set(minutes);
+    }
+
+    setSleepUntil(deadlineMs: number): void {
+        this.set({ sleepWarning: false });
+        this.sleep.setUntil(deadlineMs);
+    }
+
+    setSleepEndOfItem(): void {
+        this.set({ sleepWarning: false });
+        this.sleep.setEndOfItem();
+    }
+
+    extendSleep(): boolean {
+        this.set({ sleepWarning: false });
+        return this.sleep.extend();
+    }
+
+    cancelSleep(): void {
+        this.set({ sleepWarning: false });
+        this.sleep.cancel();
+    }
+
     /** Stream ended: live reconnects / backups; VOD may auto-play the next episode. */
     async streamEnded(): Promise<void> {
         if (this.state.vod) return this.vodEnded();
@@ -2672,6 +2717,7 @@ export class AppModel {
     async vodEnded(): Promise<void> {
         const vod = this.state.vod;
         if (!vod) return;
+        if (this.sleep.itemEnded()) return;
         if (vod.titleId && this.state.prefs.autoPlayNext && this.nextEpisodePlayable()) {
             const where = this.services.player.position?.();
             if (where) this.pushHistory(vod, where.length || where.at, where.length);
@@ -2882,6 +2928,7 @@ export class AppModel {
     }
 
     async stopPlaying(): Promise<void> {
+        this.sleep.watchingEnded();
         const vod = this.state.vod;
         this.scrobbleEnd();
         const where = vod

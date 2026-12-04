@@ -351,7 +351,7 @@ class PlayerActivity : FragmentActivity() {
         tools.attach(root)
         recorder.attach(root)
         skipIntro.attach(root)
-        extras.attach(root)
+        extras.attach(root, tools::addButton, loading::flash)
         tuneNext.attach(root)
         zap.attach(root)
         levelBars.attach(root)
@@ -492,6 +492,7 @@ class PlayerActivity : FragmentActivity() {
                 val built = buildPlayer(live)
                 Triple(built, localDeferred.await(), resumeDeferred.await())
             }
+        exo.pauseAtEndOfMediaItems = kind == ContentKind.SERIES && !settings.autoPlayNext
         player = exo
         scrobblers.attach(exo)
         val shown =
@@ -527,7 +528,6 @@ class PlayerActivity : FragmentActivity() {
         val mediaItems = subtitleSearch.withSaved(exo, queue, item.id, queue.map { it.toMediaItem(local[it.id], streamHeaders) })
         val index = queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
         exo.setMediaItems(mediaItems, index, resumeAt)
-        exo.pauseAtEndOfMediaItems = kind == ContentKind.SERIES && !settings.autoPlayNext
         val castNow = cast?.takeIf { it.casting }
         // Every connection on the account is in use on another device: opening one more could go over the limit, so
         // wait for the person to press play. A saved file opens no connection, so it never waits.

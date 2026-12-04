@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">مؤقت النوم</string>
+    <string name="sleep_timer_turn_off">إيقاف</string>
+    <string name="sleep_timer_extend">+15 د</string>
+    <string name="sleep_timer_preset_15">15 دقيقة</string>
+    <string name="sleep_timer_preset_30">30 دقيقة</string>
+    <string name="sleep_timer_preset_45">45 دقيقة</string>
+    <string name="sleep_timer_preset_60">ساعة واحدة</string>
+    <string name="sleep_timer_preset_90">ساعة و30 دقيقة</string>
+    <string name="sleep_timer_preset_120">ساعتان</string>
+    <string name="sleep_timer_end_programme">نهاية البرنامج</string>
+    <string name="sleep_timer_end_programme_at">نهاية البرنامج (%1$s)</string>
+    <string name="sleep_timer_end_episode">نهاية الحلقة</string>
+    <string name="sleep_timer_end_movie">نهاية الفيلم</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="zero">سيتوقف خلال %1$d دقيقة</item>
+        <item quantity="one">سيتوقف خلال دقيقة واحدة</item>
+        <item quantity="two">سيتوقف خلال دقيقتين</item>
+        <item quantity="few">سيتوقف خلال %1$d دقائق</item>
+        <item quantity="many">سيتوقف خلال %1$d دقيقة</item>
+        <item quantity="other">سيتوقف خلال %1$d دقيقة</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">سيتوقف عند نهاية هذه الحلقة</string>
+    <string name="sleep_timer_stopping_movie">سيتوقف عند نهاية هذا الفيلم</string>
+    <string name="sleep_timer_stopping_soon">مؤقت النوم: سيتوقف خلال دقيقة</string>
+    <string name="sleep_timer_stopped">توقف التشغيل بواسطة مؤقت النوم</string>
+    <string name="sleep_timer_turned_off">تم إيقاف مؤقت النوم</string>
+    <string name="sleep_timer_badge_min">%1$dد</string>
+    <string name="sleep_timer_badge_end">نهاية</string>
+    <string name="sleep_timer_button_active">مؤقت النوم: %1$s</string>
+</resources>

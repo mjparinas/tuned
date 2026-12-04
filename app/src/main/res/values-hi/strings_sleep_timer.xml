@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">स्लीप टाइमर</string>
+    <string name="sleep_timer_turn_off">बंद करें</string>
+    <string name="sleep_timer_extend">+15 मि</string>
+    <string name="sleep_timer_preset_15">15 मिनट</string>
+    <string name="sleep_timer_preset_30">30 मिनट</string>
+    <string name="sleep_timer_preset_45">45 मिनट</string>
+    <string name="sleep_timer_preset_60">1 घंटा</string>
+    <string name="sleep_timer_preset_90">1 घंटा 30 मिनट</string>
+    <string name="sleep_timer_preset_120">2 घंटे</string>
+    <string name="sleep_timer_end_programme">कार्यक्रम के अंत में</string>
+    <string name="sleep_timer_end_programme_at">कार्यक्रम के अंत में (%1$s)</string>
+    <string name="sleep_timer_end_episode">एपिसोड के अंत में</string>
+    <string name="sleep_timer_end_movie">फ़िल्म के अंत में</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="one">%1$d मिनट में बंद होगा</item>
+        <item quantity="other">%1$d मिनट में बंद होगा</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">इस एपिसोड के अंत में बंद होगा</string>
+    <string name="sleep_timer_stopping_movie">इस फ़िल्म के अंत में बंद होगा</string>
+    <string name="sleep_timer_stopping_soon">स्लीप टाइमर: 1 मिनट में बंद होगा</string>
+    <string name="sleep_timer_stopped">स्लीप टाइमर द्वारा प्लेबैक रोका गया</string>
+    <string name="sleep_timer_turned_off">स्लीप टाइमर बंद</string>
+    <string name="sleep_timer_badge_min">%1$dमि</string>
+    <string name="sleep_timer_badge_end">अंत</string>
+    <string name="sleep_timer_button_active">स्लीप टाइमर: %1$s</string>
+</resources>
