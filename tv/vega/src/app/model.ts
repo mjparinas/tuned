@@ -111,14 +111,7 @@ import { search as searchItems, searchText } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
 import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
-import {
-    OpenSubtitlesClient,
-    SubtitleFailed,
-    subtitlePrefsFromBackup,
-    subtitlesFromBackup,
-    type Result,
-    type Search,
-} from "@tuned/shared/opensubtitles";
+import { OpenSubtitlesClient, SubtitleFailed, subtitlesFromBackup, type Result, type Search } from "@tuned/shared/opensubtitles";
 import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
@@ -136,9 +129,10 @@ import { t } from "../ui/strings";
 import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
-import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
 import {
+    applyTvCaptions,
     applyTvSettings,
     fillLineupFromAccount,
     forgetBackupSync,
@@ -162,7 +156,6 @@ import { backupLogins, playlistName, sameLogin } from "./logins";
 import type { CaptionPrefs } from "@tuned/shared/captions";
 import { PlaybackTrackMemory, TRACK_TYPE_AUDIO, TRACK_TYPE_TEXT, type OfferedTrack } from "@tuned/shared/playbackTracks";
 import {
-    captionsFromBackup,
     DEFAULT_CAPTION_PREFS,
     loadCaptionPrefs,
     rememberTrack,
@@ -1394,16 +1387,19 @@ export class AppModel {
 
     /** Settings › Captions: on screen at once, then kept. */
     async setCaptions(captions: CaptionPrefs): Promise<void> {
-        this.set({ captions });
+        const before = this.state.captions;
+        const language = captions.captions.language;
+        const prefs = language === before.captions.language ? this.state.prefs : { ...this.state.prefs, captionLanguage: language };
+        const savePrefs = prefs !== this.state.prefs;
+        this.set({ captions, prefs });
+        for (const key of changedCaptionKeys(captions, before)) this.settingsChanged.add(key);
         if (!captions.captions.replay) this.replay.cancel();
-        await saveCaptionPrefs(this.shared, captions).catch((e) => log.warn("AppModel", "save captions", e));
-    }
-
-    /** The phone's caption settings, taken only while the stick has none of its own. */
-    private async adoptCaptions(backup: string): Promise<void> {
-        const theirs = captionsFromBackup(backup);
-        if (!theirs || (await loadCaptionPrefs(this.shared).catch(() => null))) return;
-        await this.setCaptions(theirs);
+        await Promise.all([
+            saveCaptionPrefs(this.shared, captions).catch((e) => log.warn("AppModel", "save captions", e)),
+            savePrefs
+                ? this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e))
+                : undefined,
+        ]);
     }
 
     private trackScope() {
@@ -1464,25 +1460,14 @@ export class AppModel {
         }
         if ("accent" in patch && !isAccent(prefs.accent)) prefs = { ...prefs, accent: "VIOLET" };
         const category = (kind: "movies" | "shows") => (kind === "movies" ? this.state.movieCategory : this.state.showCategory);
-        this.set({ prefs });
+        const captions = this.state.captions;
+        const nextCaptions =
+            patch.captionLanguage === undefined
+                ? captions
+                : { ...captions, captions: { ...captions.captions, language: patch.captionLanguage } };
+        this.set({ prefs, captions: nextCaptions });
         // Track Android backup keys so a sync that started before this tap doesn't put the old value back.
-        if ("hide247" in patch) this.settingsChanged.add("hide_247");
-        if ("sortMovies" in patch) this.settingsChanged.add("movie_sort");
-        if ("sortShows" in patch) this.settingsChanged.add("show_sort");
-        if ("liveGrid" in patch) this.settingsChanged.add("live_grid");
-        if ("channelNumbers" in patch) this.settingsChanged.add("channel_numbers");
-        if ("tuneWaitS" in patch) this.settingsChanged.add("tune_timeout_ms");
-        if ("pinnedGroups" in patch) this.settingsChanged.add("pinned_groups");
-        if ("hiddenGroups" in patch) this.settingsChanged.add("hidden_groups");
-        if ("hiddenRegions" in patch) this.settingsChanged.add("hidden_regions");
-        if ("startOnLastChannel" in patch) this.settingsChanged.add("start_on_last_channel");
-        if ("autoReconnect" in patch) this.settingsChanged.add("auto_reconnect");
-        if ("backupCopies" in patch) this.settingsChanged.add("backup_copies");
-        if ("autoPlayNext" in patch) this.settingsChanged.add("auto_play_next");
-        if ("skipIntroMs" in patch) this.settingsChanged.add("skip_intro_ms");
-        if ("autoSubtitles" in patch) this.settingsChanged.add("auto_subtitles");
-        if ("accent" in patch) this.settingsChanged.add("accent");
-        if ("pureBlack" in patch) this.settingsChanged.add("pure_black");
+        for (const key of changedSettingKeys(patch as Record<string, unknown>)) this.settingsChanged.add(key);
         // Overscan stays on this stick (each TV crops differently); not tracked for backup join.
         // A category that just got hidden can't stay picked.
         if (this.state.category && !this.shownCategories("live").some((c) => c.id === this.state.category)) this.set({ category: null });
@@ -1492,7 +1477,12 @@ export class AppModel {
                 this.pickBrowseCategory(kind, null);
             }
         }
-        await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+        await Promise.all([
+            this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e)),
+            nextCaptions !== captions
+                ? saveCaptionPrefs(this.shared, nextCaptions).catch((e) => log.warn("AppModel", "save captions", e))
+                : undefined,
+        ]);
         if ("hideDeadChannels" in patch) void this.channelScan.refreshDead().then(() => this.set({}));
         // An M3U import left hidden rows out. Turning a filter off refreshes so they can load.
         const reveal = (before.hideAdult && !prefs.hideAdult) || (before.hide247 && !prefs.hide247);
@@ -2313,11 +2303,6 @@ export class AppModel {
 
     private async adoptSubtitles(text: string): Promise<void> {
         await this.opensubtitles.adopt(subtitlesFromBackup(text));
-        const prefs = subtitlePrefsFromBackup(text);
-        const patch: Partial<Prefs> = {};
-        if (prefs.captionLanguage !== null) patch.captionLanguage = prefs.captionLanguage;
-        if (prefs.autoSubtitles !== null) patch.autoSubtitles = prefs.autoSubtitles;
-        if (Object.keys(patch).length) await this.setPrefs(patch);
         await this.readOpensubtitlesUser();
     }
 
@@ -3373,6 +3358,7 @@ export class AppModel {
             store: this.shared,
             crypto: nobleCrypto(this.services.random),
             prefs: this.state.prefs,
+            captions: this.state.captions,
             playlists: this.saved_playlists.map((p) => p.login),
             intros: () => loadIntros(this.shared),
             changedSince: this.settingsChanged,
@@ -3380,19 +3366,40 @@ export class AppModel {
         });
         if (!result.ok) return false;
         // Keys touched while the run was in flight keep the device's newer choice.
-        const prefs = applyTvSettings(this.state.prefs, result.settings, this.settingsChanged);
+        const savingSettings = this.adoptBackupSettings(result.settings);
         this.settingsChanged.clear();
-        if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
-            this.set({ prefs });
-            await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
-        }
+        await savingSettings;
         await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
-        if (result.copyText) await this.takeBackup(result.copyText, false);
+        if (result.copyText) await this.takeBackup(result.copyText, { settingsAlreadyApplied: true });
         // With the backup run, keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
         await this.shareChannelsNow(true);
         await this.shareCatalogNow(true);
         if (result.refreshAt > 0) launchSafely("backup.refresh", () => this.refreshNow());
         return true;
+    }
+
+    private async adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>): Promise<void> {
+        const beforePrefs = this.state.prefs;
+        const beforeCaptions = this.state.captions;
+        const prefs = applyTvSettings(beforePrefs, fromBackup, this.settingsChanged);
+        const captions = applyTvCaptions(beforeCaptions, fromBackup, this.settingsChanged);
+        const prefsChanged = JSON.stringify(prefs) !== JSON.stringify(beforePrefs);
+        const captionsChanged = JSON.stringify(captions) !== JSON.stringify(beforeCaptions);
+        if (prefsChanged || captionsChanged) {
+            this.set({ ...(prefsChanged ? { prefs } : {}), ...(captionsChanged ? { captions } : {}) });
+            if (prefsChanged) {
+                await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+                if (prefs.hideDeadChannels !== beforePrefs.hideDeadChannels) {
+                    void this.channelScan.refreshDead().then(() => this.set({}));
+                }
+                if (prefs.playlistRefreshHours !== beforePrefs.playlistRefreshHours) {
+                    this.startPeriodicRefresh();
+                }
+            }
+            if (captionsChanged) {
+                await saveCaptionPrefs(this.shared, captions).catch((e) => log.warn("AppModel", "save captions", e));
+            }
+        }
     }
 
     /** Uploads SharedChannels for the playlist in use. */
@@ -3524,11 +3531,11 @@ export class AppModel {
         if (!this.state.account) return;
         const text = await this.account.backup().catch(() => null);
         if (!text) return;
-        await this.takeBackup(text, true);
+        await this.takeBackup(text, { opening: true });
     }
 
     /** The profiles, lists, renamed channels and followed teams in the backup, as read or as the stick just saved it. */
-    private async takeBackup(text: string, opening = false): Promise<void> {
+    private async takeBackup(text: string, { opening = false, settingsAlreadyApplied = false } = {}): Promise<void> {
         const read = profilesFromBackup(text);
         const follows = followsFromBackup(text);
         const lists = listsFromBackup(text);
@@ -3537,7 +3544,6 @@ export class AppModel {
         this.accountHistory = history;
         this.accountSeen = seen;
         launchSafely("trackers.adopt", () => this.adoptTrackers(text));
-        launchSafely("captions.adopt", () => this.adoptCaptions(text));
         launchSafely("opensubtitles.adopt", () => this.adoptSubtitles(text));
         await Promise.all([
             this.shared.set(PROFILES_KEY, JSON.stringify(read)),
@@ -3548,24 +3554,21 @@ export class AppModel {
         const before = this.state.profileId;
         const first = this.state.profiles.profiles[0]?.id;
         const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(this.state.lists.edits);
-        // Join TV settings from the backup without a push (push waits for Back up now / QuietStart sync).
-        let prefs = this.state.prefs;
-        try {
-            const copy = syncCopyOf(parseKeepingIds(text));
-            prefs = applyTvSettings(this.state.prefs, tvSettingsFromBackup(copy?.settings), this.settingsChanged);
-            if (JSON.stringify(prefs) !== JSON.stringify(this.state.prefs)) {
-                await this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save settings", e));
+        // Join TV settings and captions from the backup without a push (push waits for Back up now / QuietStart sync).
+        if (!settingsAlreadyApplied) {
+            try {
+                const copy = syncCopyOf(parseKeepingIds(text));
+                await this.adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
+                const { introsFromCopy } = await import("@tuned/shared/backup-sync");
+                await replaceIntros(this.shared, introsFromCopy(copy)).catch((e) => log.warn("AppModel", "intros from backup", e));
+            } catch (error) {
+                log.warn("AppModel", "settings from backup", error);
             }
-            const { introsFromCopy } = await import("@tuned/shared/backup-sync");
-            await replaceIntros(this.shared, introsFromCopy(copy)).catch((e) => log.warn("AppModel", "intros from backup", e));
-        } catch (error) {
-            log.warn("AppModel", "settings from backup", error);
         }
         this.set({
             profiles: read,
             follows,
             lists: editsChanged ? lists : { ...lists, edits: this.state.lists.edits },
-            prefs,
         });
         const still = read.profiles.length > 1 && read.profiles.some((p) => p.id === before) ? before : null;
         if (still !== before || first !== read.profiles[0]?.id) await this.switchProfile(still);

@@ -31,7 +31,7 @@ export type BackupRunResult =
           readonly ok: true;
           readonly step: SyncStep;
           readonly copyText: string | null;
-          readonly settings: TvSettings;
+          readonly settings: Partial<TvSettings>;
           /** Learned Skip-intro offsets from the joined copy (Android `copy.intros`). */
           readonly intros: Record<string, string>;
           readonly refreshAt: number;
@@ -42,8 +42,8 @@ export interface BackupSyncDeps {
     readonly account: BackupAccess & { backup?(): Promise<string | null> };
     readonly store: KeyValueStore;
     readonly crypto: CryptoLike;
-    /** This TV's settings right now. */
-    readonly settings: () => TvSettings;
+    /** This TV's settings right now (only keys this TV exposes; omitted keys pass through untouched). */
+    readonly settings: () => Partial<TvSettings>;
     /** Playlists this TV can open, as Android sync-copy rows (server/username/password/playlistUrl/guideUrl/name). */
     readonly playlists: () => Obj[];
     /** Learned intros on this TV (showKey → `startMs:endMs`), as Android's IntroStore. */
@@ -139,7 +139,7 @@ export function playlistRows(logins: PlaylistLogin[]): Obj[] {
  * Learned intros follow Android's IntroStore map: this device's rows go in, and a still-empty TV keeps the remote's.
  */
 export function buildLocalCopy(deps: {
-    settings: TvSettings;
+    settings: Partial<TvSettings>;
     playlists: Obj[];
     remoteCopy: Obj | null;
     intros?: Record<string, string>;
@@ -156,8 +156,13 @@ export function buildLocalCopy(deps: {
     const localIntros = deps.intros ?? {};
     if (Object.keys(localIntros).length) out.intros = localIntros;
     else if (deps.remoteCopy?.intros !== undefined) out.intros = deps.remoteCopy.intros;
-    for (const key of ["channelEdits", "accounts", "trakt", "simkl", "traktScrobble", "simklScrobble"] as const) {
-        if (deps.remoteCopy?.[key] !== undefined) out[key] = deps.remoteCopy[key];
+    // Carry through every other top-level field from the remote copy (guideFixes, subtitles, channelEdits,
+    // favourites, watchLater, lists, trakt, simkl, accounts, or future Android fields) so a TV push never drops them.
+    if (deps.remoteCopy) {
+        const owned = new Set(["version", "playlists", "settings", "profiles", "intros", PARTIAL]);
+        for (const [key, value] of Object.entries(deps.remoteCopy)) {
+            if (!owned.has(key) && value !== undefined) out[key] = value;
+        }
     }
     return out;
 }
@@ -372,7 +377,7 @@ async function joinAndMaybePush(
     remoteFp: string,
     remoteChangedAt: number,
     localChangedAt: number,
-    settingsSnap: TvSettings,
+    settingsSnap: Partial<TvSettings>,
     now: () => number,
 ): Promise<BackupRunResult> {
     const base = await loadBase(deps.store);

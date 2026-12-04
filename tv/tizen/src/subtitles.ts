@@ -9,7 +9,6 @@ import {
     OpenSubtitlesClient,
     parseSrt,
     SubtitleFailed,
-    subtitlePrefsFromBackup,
     subtitlesFromBackup,
     type Cue,
     type Result,
@@ -150,18 +149,10 @@ export async function maybeAutoFind(
     }
 }
 
-/** OpenSubtitles account and caption prefs from the phone's backup. */
+/** OpenSubtitles account from the phone's backup; `cc_language` and `auto_subtitles` join via settings-sync. */
 export async function takeSubtitlesFromBackup(text: string): Promise<void> {
     try {
         await opensubtitles.adopt(subtitlesFromBackup(text));
-        const prefs = subtitlePrefsFromBackup(text);
-        const patch: { captionLanguage?: string; autoSubtitles?: boolean } = {};
-        if (prefs.captionLanguage !== null) patch.captionLanguage = prefs.captionLanguage;
-        if (prefs.autoSubtitles !== null) patch.autoSubtitles = prefs.autoSubtitles;
-        if (Object.keys(patch).length) {
-            const { saveSettings } = await import("./app.ts");
-            await saveSettings(patch);
-        }
     } catch (error) {
         log("SubtitleSearch", `Couldn't take OpenSubtitles from the account: ${String((error as Error)?.message ?? error)}`);
     }

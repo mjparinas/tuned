@@ -6,50 +6,13 @@ import { forgetBackupSync, playlistRows, runBackupSync, type BackupRunResult } f
 import { hashText, type Item, type Programme } from "@tuned/shared";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
-import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
-import type { Accent } from "@tuned/shared/tv-calibrate";
-import type { SortOrder } from "@tuned/shared/sort";
+import { applyTvSettingsTo, pickTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
 
-export interface SyncSettings {
-    hide247: boolean;
-    sortMovies: SortOrder;
-    sortShows: SortOrder;
-    guideGrid: boolean;
-    channelNumbers: boolean;
-    tuneWaitS: number;
-    pinnedGroups: string;
-    hiddenGroups: readonly string[];
-    hiddenRegions: readonly string[];
-    startOnLastChannel: boolean;
-    autoReconnect: boolean;
-    backupCopies: boolean;
-    autoPlayNext: boolean;
-    skipIntroMs: number;
-    autoSubtitles: boolean;
-    accent: Accent;
-    pureBlack: boolean;
-}
+/** Any TV settings object whose keys match `@tuned/shared/settings-sync` (`TV_SETTING_FIELDS` or its aliases). */
+export type SyncSettings = object;
 
-export function settingsToTv(s: SyncSettings): TvSettings {
-    return {
-        hide247: s.hide247,
-        sortMovies: s.sortMovies,
-        sortShows: s.sortShows,
-        liveGrid: s.guideGrid,
-        channelNumbers: s.channelNumbers,
-        tuneWaitS: s.tuneWaitS,
-        pinnedGroups: s.pinnedGroups,
-        hiddenGroups: s.hiddenGroups,
-        hiddenRegions: s.hiddenRegions,
-        startOnLastChannel: s.startOnLastChannel,
-        autoReconnect: s.autoReconnect,
-        backupCopies: s.backupCopies,
-        autoPlayNext: s.autoPlayNext,
-        skipIntroMs: s.skipIntroMs,
-        autoSubtitles: s.autoSubtitles,
-        accent: s.accent,
-        pureBlack: s.pureBlack,
-    };
+export function settingsToTv(s: SyncSettings): Partial<TvSettings> {
+    return pickTvSettings(s as Record<string, unknown>);
 }
 
 export function applyTvToSettings<T extends SyncSettings>(
@@ -57,27 +20,7 @@ export function applyTvToSettings<T extends SyncSettings>(
     fromBackup: Partial<TvSettings>,
     changedSince?: ReadonlySet<string>,
 ): T {
-    const joined = joinTvSettings(settingsToTv(local), fromBackup, changedSince);
-    return {
-        ...local,
-        hide247: joined.hide247,
-        sortMovies: joined.sortMovies,
-        sortShows: joined.sortShows,
-        guideGrid: joined.liveGrid,
-        channelNumbers: joined.channelNumbers,
-        tuneWaitS: joined.tuneWaitS,
-        pinnedGroups: joined.pinnedGroups,
-        hiddenGroups: [...joined.hiddenGroups],
-        hiddenRegions: [...joined.hiddenRegions],
-        startOnLastChannel: joined.startOnLastChannel,
-        autoReconnect: joined.autoReconnect,
-        backupCopies: joined.backupCopies,
-        autoPlayNext: joined.autoPlayNext,
-        skipIntroMs: joined.skipIntroMs,
-        autoSubtitles: joined.autoSubtitles,
-        accent: joined.accent,
-        pureBlack: joined.pureBlack,
-    };
+    return applyTvSettingsTo(local as Record<string, unknown>, fromBackup, changedSince) as T;
 }
 
 export async function syncAccountBackup(deps: {
