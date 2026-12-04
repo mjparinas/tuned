@@ -15,6 +15,7 @@
     <string name="sleep_timer_end_movie">Fin du film</string>
     <plurals name="sleep_timer_left">
         <item quantity="one">Arrêt dans %1$d minute</item>
+        <item quantity="many">Arrêt dans %1$d minutes</item>
         <item quantity="other">Arrêt dans %1$d minutes</item>
     </plurals>
     <string name="sleep_timer_stopping_episode">Arrêt à la fin de cet épisode</string>
