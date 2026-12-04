@@ -123,3 +123,26 @@ test("reminders are given once when their programme starts, and late ones and en
     assert.equal(await again.toggle({ ...news, start: 200_000_000, stop: 201_000_000, title: "Off" }, 0), false);
     assert.equal(again.all.length, 0);
 });
+
+test("a reminder comes its lead before the programme, and the clock hands over the newest one due", async () => {
+    const { Reminders, ReminderClock, remindersKey } = await import("./reminders.ts");
+    const r = new Reminders(new MemoryStore(), remindersKey("lead"));
+    await r.load(0);
+    const film = { channelId: "7", channelName: "Movie Max", title: "Late Film", start: 600_000, stop: 6_000_000 };
+    await r.toggle(film, 0);
+    assert.equal(r.next(300_000), 300_000);
+    assert.deepEqual(await r.due(200_000, 300_000), []);
+    assert.deepEqual(
+        (await r.due(300_000, 300_000)).map((x) => x.title),
+        ["Late Film"],
+    );
+
+    await r.toggle({ ...film, start: 1_000_000, title: "First" }, 0);
+    await r.toggle({ ...film, start: 1_100_000, title: "Second" }, 0);
+    const told: string[] = [];
+    const clock = new ReminderClock({ box: () => r, lead: () => 300_000, onDue: (x) => told.push(x.title) });
+    await clock.fire(900_000);
+    clock.stop();
+    assert.deepEqual(told, ["Second"]);
+    assert.equal(r.all.length, 0);
+});

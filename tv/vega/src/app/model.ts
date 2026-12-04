@@ -73,7 +73,7 @@ import {
     searchGuideProgrammes,
     type GuideSearchProgramme,
 } from "@tuned/shared/guide";
-import { Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
+import { ReminderClock, Reminders, remindersKey, type Reminder } from "@tuned/shared/reminders";
 import type { RecordingMeta, ScheduledRecording } from "@tuned/shared/recording";
 import { RecordingController } from "../recording";
 import { ChannelHealthRunner, filterDeadChannels } from "../channelHealth";
@@ -656,7 +656,12 @@ export class AppModel {
     private backups: BackupSearch | null = null;
     /** Bumped when a reconnect wait is cancelled by a channel change. */
     private reconnectGen = 0;
-    private reminderTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Waits for the next reminder, then shows it over whatever is on screen (`@tuned/shared/reminders`). */
+    private readonly reminderClock = new ReminderClock({
+        box: () => this.reminders ?? null,
+        onDue: (due) => this.set({ due }),
+        onError: (e) => log.warn("AppModel", "reminders", e),
+    });
     /** Channels whose guide is being read, so a row scrolled past twice is asked for once. */
     private gridAsked = new Set<string>();
     /** Channels whose short EPG was asked for the Live TV list, same spirit as [gridAsked]. */
@@ -2813,20 +2818,8 @@ export class AppModel {
         await this.recording.delete(id);
     }
 
-    /** Waits for the next reminder (at most an hour at a time), then shows it over whatever is on screen. */
     private scheduleReminders(): void {
-        if (this.reminderTimer) clearTimeout(this.reminderTimer);
-        this.reminderTimer = null;
-        const next = this.reminders.next();
-        if (next === null) return;
-        const wait = Math.max(1000, Math.min(next - Date.now(), 3600_000));
-        this.reminderTimer = setTimeout(() => {
-            launchSafely("reminders", async () => {
-                const due = await this.reminders.due();
-                if (due.length) this.set({ due: due[due.length - 1] });
-                this.scheduleReminders();
-            });
-        }, wait);
+        this.reminderClock.restart();
     }
 
     /** Watch on a reminder: its channel, through the one connection. */
@@ -4289,7 +4282,7 @@ export class AppModel {
         this.gridAsked.clear();
         this.listAsked.clear();
         this.linkGuideRead = false;
-        if (this.reminderTimer) clearTimeout(this.reminderTimer);
+        this.reminderClock.stop();
         this.generation++;
         this.saved_playlists = [];
         this.keepFor(FIRST);

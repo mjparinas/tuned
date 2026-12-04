@@ -16,7 +16,8 @@ import {
     type LiveEvent,
     type TuneCandidate,
 } from "@tuned/shared/events";
-import { remindersKey, Reminders, type Reminder } from "@tuned/shared/reminders";
+import type { Programme } from "@tuned/shared";
+import { ReminderClock, remindersKey, Reminders, type Reminder } from "@tuned/shared/reminders";
 import { currentId, guideByChannel, kindItems, settings, visibleItems } from "./app.ts";
 import { kv } from "./db.ts";
 import { log } from "./log.ts";
@@ -37,7 +38,8 @@ export interface TuneSession {
 
 export const tune = store<TuneSession | null>(null);
 export const liveEvents = store<LiveEvent[]>([]);
-export const eventReminders = store<readonly Reminder[]>([]);
+/** Every reminder set on this playlist: live events' and guide programmes' (playlist.md › Guide reminders). */
+export const reminders = store<readonly Reminder[]>([]);
 export const dueReminder = store<Reminder | null>(null);
 
 let health: ChannelHealth | null = null;
@@ -45,7 +47,23 @@ let reminderBox: Reminders | null = null;
 let bound = "";
 let generation = 0;
 let waitTimer: ReturnType<typeof setTimeout> | undefined;
-let reminderTimer: ReturnType<typeof setTimeout> | undefined;
+/** Waits for the next reminder, its lead before it starts (Android's Remind me before a programme). */
+const reminderClock = new ReminderClock({
+    box: () => reminderBox,
+    lead: () => settings.get().reminderLeadMin * 60_000,
+    onDue: (due) => {
+        reminders.set([...(reminderBox?.all ?? [])]);
+        dueReminder.set(due);
+    },
+    onError: (error) => log("Reminders", String(error)),
+});
+// The lead changed on the phone and came with the account: wait for the right moment again.
+let lead = -1;
+settings.subscribe((s) => {
+    if (s.reminderLeadMin === lead) return;
+    lead = s.reminderLeadMin;
+    if (reminderBox) reminderClock.restart();
+});
 
 export async function bindPlaylist(id: string | null): Promise<void> {
     if (!id || id === bound) return;
@@ -54,8 +72,8 @@ export async function bindPlaylist(id: string | null): Promise<void> {
     reminderBox = new Reminders(kv, remindersKey(id));
     await health.load().catch((error: unknown) => log("Events", String(error)));
     const list = await reminderBox.load().catch(() => []);
-    eventReminders.set(list);
-    scheduleReminders();
+    reminders.set([...list]);
+    reminderClock.restart();
 }
 
 /** The sports and pay-per-view channels that aren't hidden. */
@@ -200,15 +218,24 @@ export function cancelTune(): void {
 }
 
 export function reminderOn(channelId: string, start: number): boolean {
-    return eventReminders.get().some((reminder) => reminder.channelId === channelId && reminder.start === start);
+    return reminders.get().some((reminder) => reminder.channelId === channelId && reminder.start === start);
+}
+
+/** Sets or clears a reminder and says which, over whatever is on screen. */
+async function toggleReminder(reminder: Reminder): Promise<void> {
+    const box = reminderBox;
+    if (!box) return;
+    const on = await box.toggle(reminder);
+    reminders.set([...box.all]);
+    notice.set(on ? t.reminderAdded(reminder.title) : t.reminderRemoved(reminder.title));
+    reminderClock.restart();
 }
 
 export async function toggleEventReminder(event: LiveEvent): Promise<void> {
-    const box = reminderBox;
     const channelId = event.channels[0];
-    if (!box || !channelId || !event.timeKnown) return;
+    if (!channelId || !event.timeKnown) return;
     const channel = (await kindItems("live")).find((item) => item.id === channelId);
-    const on = await box.toggle({
+    await toggleReminder({
         channelId,
         channelName: channel?.name ?? "",
         title: event.title,
@@ -216,25 +243,20 @@ export async function toggleEventReminder(event: LiveEvent): Promise<void> {
         stop: event.stop,
         tune: true,
     });
-    eventReminders.set([...box.all]);
-    notice.set(on ? t.reminderAdded(event.title) : t.reminderRemoved(event.title));
-    scheduleReminders();
 }
 
-function scheduleReminders(): void {
-    clearTimeout(reminderTimer);
-    const next = reminderBox?.next() ?? null;
-    if (next === null) return;
-    const wait = Math.max(1000, Math.min(next - Date.now(), 3600_000));
-    reminderTimer = setTimeout(() => {
-        void (async () => {
-            const due = (await reminderBox?.due()) ?? [];
-            eventReminders.set([...(reminderBox?.all ?? [])]);
-            const last = due[due.length - 1];
-            if (last) dueReminder.set(last);
-            scheduleReminders();
-        })();
-    }, wait);
+/** The guide grid's OK on a programme that hasn't started: Watch on its reminder plays the channel. */
+export async function toggleProgrammeReminder(
+    channel: Item,
+    programme: Pick<Programme, "start" | "stop"> & { title: string | null },
+): Promise<void> {
+    await toggleReminder({
+        channelId: channel.id,
+        channelName: channel.name,
+        title: programme.title ?? channel.name,
+        start: programme.start,
+        stop: programme.stop,
+    });
 }
 
 export async function watchDue(): Promise<void> {

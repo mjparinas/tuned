@@ -7,6 +7,7 @@ import {
     joinTvSettings,
     mergeSettingsIntoCopy,
     refreshRequestedAt,
+    reminderLeadFromBackup,
     TV_SETTING_KEYS,
     tvSettingsFromBackup,
 } from "./settings-sync.ts";
@@ -114,4 +115,12 @@ test("merging into a copy keeps phone-only settings", () => {
 test("refresh_requested_at is read for Refresh on my devices", () => {
     assert.equal(refreshRequestedAt({ refresh_requested_at: { l: 1_700_000_000_000 } }), 1_700_000_000_000);
     assert.equal(refreshRequestedAt({}), 0);
+});
+
+test("the phone's reminder lead is read from the backup, and only a lead the TVs offer", () => {
+    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 10 } }), 10);
+    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 0 } }), 0);
+    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 7 } }), null);
+    assert.equal(reminderLeadFromBackup({}), null);
+    assert.equal(reminderLeadFromBackup(null), null);
 });
