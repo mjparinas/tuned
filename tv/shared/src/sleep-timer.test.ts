@@ -163,3 +163,16 @@ test("a timed stop doesn't fire on an item's end, and watching ending turns the 
     clock.advance(60 * MINUTE);
     assert.deepEqual(log, []);
 });
+
+// Regression: browsers throw Illegal invocation when setTimeout/clearTimeout are taken off the global and called as
+// methods on an object (the Tizen e2e saw that when picking 15 min). The default timers must go through wrappers.
+test("default timers set and cancel without Illegal invocation", async () => {
+    let fired = false;
+    const timer = new SleepTimer({ onFire: () => (fired = true) });
+    timer.set(15);
+    assert.equal(timer.minutesLeft(), 15);
+    timer.cancel();
+    assert.equal(timer.active, false);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(fired, false);
+});

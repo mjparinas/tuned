@@ -27,10 +27,17 @@ export interface SleepTimers {
     clearTimeout(handle: unknown): void;
 }
 
-// Use the timer globals directly so this also works on older Tizen versions without globalThis.
+// Call the timer globals through wrappers. Taking setTimeout/clearTimeout off the global and calling them as
+// methods on an object throws Illegal invocation in browsers (and in the Tizen Chromium e2e), so never pass the
+// unbound functions. Declare them so this also works on older Tizen versions without globalThis.
 declare function setTimeout(fn: () => void, delay: number): unknown;
 declare function clearTimeout(handle: unknown): void;
-const globalTimers: SleepTimers = { setTimeout, clearTimeout };
+const globalTimers: SleepTimers = {
+    setTimeout: (fn, delay) => setTimeout(fn, delay),
+    clearTimeout: (handle) => {
+        clearTimeout(handle);
+    },
+};
 
 export class SleepTimer {
     private current: SleepState = null;
