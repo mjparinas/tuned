@@ -2,6 +2,7 @@
 // stored key names stay stable; only fields that make sense on a TV are applied. Phone-only behaviour is never invented.
 // Overscan calibration stays on the device (each TV crops differently); accent and pure black sync with the account.
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { isReminderLead } from "./reminders.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 import { isSortOrder, type SortOrder } from "./sort.ts";
 
@@ -279,6 +280,16 @@ export function mergeSettingsIntoCopy(
     prefs: TvSettings,
 ): Record<string, SettingWire | unknown> {
     return { ...(remoteSettings ?? {}), ...encodeTvSettings(prefs) };
+}
+
+/**
+ * Android's Settings › Guide › Remind me before a programme (`reminder_lead_minutes`), in minutes, or null when the
+ * backup has none the TV offers. The TVs read it and leave it to the phone to change, so it isn't in `TV_SETTING_KEYS`.
+ */
+export function reminderLeadFromBackup(settings: unknown): number | null {
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return null;
+    const value = decode((settings as Record<string, unknown>).reminder_lead_minutes);
+    return isReminderLead(value) ? value : null;
 }
 
 /** When the website asked every device to refresh (`refresh_requested_at`), or 0 when it hasn't. */
