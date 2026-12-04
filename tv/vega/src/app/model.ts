@@ -67,6 +67,8 @@ import {
 import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
 import {
     catchUpLink,
+    GUIDE_SEARCH_DAYS,
+    GUIDE_SEARCH_LIMIT,
     keepFrom,
     MAX_CATCH_UP_DAYS,
     nowNext,
@@ -174,6 +176,7 @@ import {
 } from "./captions";
 import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
+import { GuideIndex, guideKey, type IndexProgramme } from "../core/guideIndex";
 import { StalkerLinks } from "@tuned/shared/stalker-portal";
 import { isLink as isStalkerLink } from "@tuned/shared/stalker";
 import { sha256 } from "@noble/hashes/sha2";
@@ -357,12 +360,6 @@ export const CAPTION_LANGUAGES = [
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
 export const MAX_EVENT_ROWS = 300;
 
-/**
- * At most this many Live TV channels' guides are warmed into the session for Search's "In the guide" on Xtream, so a
- * stick never holds a whole huge playlist's EPG. Already-loaded grid rows and short EPG still search without waiting.
- */
-export const MAX_SEARCH_GUIDE_ROWS = 500;
-
 /** Auto-tune working through the channels that may show an event, one at a time (docs/decisions/auto-tune.md). */
 export interface Tune {
     title: string;
@@ -469,11 +466,13 @@ export interface State {
     query: string;
     /** The grid guide per channel id, read as rows come on screen (Xtream) or from the link's guide. */
     grid: Record<string, GuideProgramme[]>;
+    /** Search's "In the guide" matches from the on-device sharded index (all channels, 7 days). */
+    guideHits: Extract<Found, { kind: "guide" }>[];
     /** Search's "In the guide": open Live TV's grid on this channel and programme start. */
     guideFocus: { channelId: string; start: number } | null;
     /** A link's guide downloading, with its progress, and how it ended. */
     gridLoad: Busy;
-    /** Warming Xtream guides into the session for Search's "In the guide", with progress. */
+    /** Filling the on-device guide search index, with progress. */
     searchGuideLoad: Busy;
     /** Programmes to be told about, this playlist's. */
     reminders: readonly Reminder[];
@@ -616,6 +615,7 @@ export class AppModel {
         playlistId: FIRST,
         adding: false,
         grid: {},
+        guideHits: [],
         guideFocus: null,
         gridLoad: { busy: false },
         searchGuideLoad: { busy: false },
@@ -717,6 +717,11 @@ export class AppModel {
     readonly trail = new ChannelTrail();
     /** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
     private didAutoStart = false;
+    /** On-device sharded programme-title index for whole-guide Search (all channels, 7 days). */
+    private guideIndex!: GuideIndex;
+    private guideIndexPlaylist: string | null = null;
+    private guideSearchSeq = 0;
+    private searchGuideGeneration: number | null = null;
     private listeners = new Set<() => void>();
 
     constructor(readonly services: Services) {
@@ -766,6 +771,8 @@ export class AppModel {
             trakt: new Trakt({ fetch: services.fetch, store: shared, clientId: services.traktId ?? "", log: say }),
             simkl: new Simkl({ fetch: services.fetch, store: shared, clientId: services.simklId ?? "", appVersion: "vega", log: say }),
         };
+        this.guideSearchSeq++;
+        this.guideIndexPlaylist = null;
         this.keepFor(FIRST);
     }
 
@@ -799,6 +806,10 @@ export class AppModel {
         this.seenRead = null;
         this.reminders = new Reminders(this.shared, remindersKey(id));
         this.reminders.onChange((reminders) => this.set({ reminders }));
+        if (this.guideIndexPlaylist !== id) {
+            this.guideIndex = new GuideIndex(this.services.store, id);
+            this.guideIndexPlaylist = id;
+        }
         this.recording = new RecordingController({
             store: this.shared,
             playlistId: () => this.state.playlistId,
@@ -882,6 +893,7 @@ export class AppModel {
             else if (!this.state.library || isDue(this.state.library.savedAt, hours)) await this.refreshLibrary();
             if (account) await this.checkAccount();
             this.startPeriodicRefresh();
+            if (this.services.quietStart) await this.loadSearchGuide();
         });
     }
 
@@ -1064,6 +1076,7 @@ export class AppModel {
         await this.saved.touchCatalogue(id).catch((e) => log.warn("AppModel", "touch catalogue", e));
         const cleared = {
             grid: {},
+            guideHits: [] as Extract<Found, { kind: "guide" }>[],
             guideFocus: null,
             gridLoad: { busy: false as const },
             searchGuideLoad: { busy: false as const },
@@ -1096,6 +1109,7 @@ export class AppModel {
             launchSafely("switch.refresh", async () => {
                 await this.refreshNow();
                 if (!this.state.library || isStale(this.state.library)) await this.refreshLibrary();
+                this.warmGuideSearch();
             });
             return;
         }
@@ -1166,6 +1180,7 @@ export class AppModel {
                 channelId: lineup.channels[0]?.id ?? null,
                 loading: { progress: null, error: null },
             });
+            this.warmGuideSearch();
             launchSafely("first.favourites", () => this.seedFavourites());
             if (login.kind === "xtream" || login.kind === "stalker" || login.kind === "media")
                 launchSafely("first.library", () => this.refreshLibrary());
@@ -1221,6 +1236,7 @@ export class AppModel {
                 loading: { progress: null, error: null },
             });
             this.say({ on: true, name: "", text: t.fromAccountCopy });
+            this.warmGuideSearch();
             launchSafely("first.favourites", () => this.seedFavourites());
             // Still try the real provider shortly after, as Android does.
             launchSafely("account.fill.retry", async () => {
@@ -1829,13 +1845,91 @@ export class AppModel {
     async openSearch(): Promise<void> {
         this.go("search");
         await this.readSavedLibrary();
-        // Widen Xtream session guides beyond scrolled grid rows so "In the guide" matches more of the playlist.
         void this.loadSearchGuide();
     }
 
     /** Search across channels, movies and shows, channels first, as Android's search lists them. */
     setQuery(query: string): void {
+        const seq = ++this.guideSearchSeq;
+        if (!query.trim()) {
+            this.set({ query, guideHits: [] });
+            return;
+        }
+        const cached = this.searchGuideIndexSync(query);
+        if (cached !== null) {
+            this.set({ query, guideHits: cached });
+            return;
+        }
         this.set({ query });
+        launchSafely("search.guide", () => this.refreshGuideHits(seq));
+    }
+
+    /** Best visible channel for each guide key (favourite first, then lowest playlist number). */
+    private guideChannelMap(): Map<string, { channel: Channel; fav: boolean }> {
+        const best = new Map<string, { channel: Channel; fav: boolean }>();
+        for (const channel of this.shownChannels()) {
+            const key = guideKey(channel.guideId ?? channel.id);
+            const fav = this.state.favourites.has(channel.id);
+            const prev = best.get(key);
+            if (!prev || (fav && !prev.fav) || (fav === prev.fav && channel.number < prev.channel.number)) {
+                best.set(key, { channel, fav });
+            }
+        }
+        return best;
+    }
+
+    private searchGuideIndexSync(query: string): Extract<Found, { kind: "guide" }>[] | null {
+        const best = this.guideChannelMap();
+        const hits = this.guideIndex.searchCached(
+            query,
+            Date.now(),
+            (k) => best.has(k),
+            GUIDE_SEARCH_LIMIT,
+            (k) => {
+                const row = best.get(k);
+                return row ? (row.fav ? -1_000_000_000 + row.channel.number : row.channel.number) : Number.MAX_SAFE_INTEGER;
+            },
+        );
+        if (hits === null) return null;
+        return hits.map((h) => ({
+            kind: "guide" as const,
+            title: h.title,
+            start: h.start,
+            stop: h.stop,
+            channel: best.get(h.key)!.channel,
+        }));
+    }
+
+    /** Search the on-device guide index asynchronously and publish matching hits into [State.guideHits]. */
+    async refreshGuideHits(seq = ++this.guideSearchSeq): Promise<void> {
+        const q = this.state.query;
+        if (!q.trim()) {
+            if (this.state.guideHits.length) this.set({ guideHits: [] });
+            return;
+        }
+        const generation = this.generation;
+        const best = this.guideChannelMap();
+        const hits = await this.guideIndex.search(
+            q,
+            Date.now(),
+            (k) => best.has(k),
+            GUIDE_SEARCH_LIMIT,
+            () => seq !== this.guideSearchSeq || generation !== this.generation,
+            (k) => {
+                const row = best.get(k);
+                return row ? (row.fav ? -1_000_000_000 + row.channel.number : row.channel.number) : Number.MAX_SAFE_INTEGER;
+            },
+        );
+        if (hits === null || seq !== this.guideSearchSeq || generation !== this.generation) return;
+        this.set({
+            guideHits: hits.map((h) => ({
+                kind: "guide" as const,
+                title: h.title,
+                start: h.start,
+                stop: h.stop,
+                channel: best.get(h.key)!.channel,
+            })),
+        });
     }
 
     results(): Found[] {
@@ -1846,7 +1940,7 @@ export class AppModel {
         const channels = searchItems(live, q, (c) => (c.was ? `${c.name} ${c.was}` : c.name), 25);
         const movies = searchItems(this.shownTitles("movies"), q, (t) => t.name, 25);
         const shows = searchItems(this.shownTitles("shows"), q, (t) => t.name, 25);
-        // Whole-guide titles from the session guide: full grid rows first, then short EPG for channels not yet warmed.
+        // Whole-guide titles: on-device GuideIndex hits (all channels, 7 days) merged with in-memory grid/short EPG.
         const programmes = new Map<string, readonly GuideSearchProgramme[]>();
         for (const [id, list] of Object.entries(this.state.grid)) programmes.set(id, list);
         const at = Date.now();
@@ -1857,7 +1951,8 @@ export class AppModel {
                 list.filter((p) => p.end > at).map((p) => ({ title: p.title, start: p.start, stop: p.end })),
             );
         }
-        const guide = searchGuideProgrammes(
+        const liveById = new Set(live.map((c) => c.id));
+        const memoryGuide = searchGuideProgrammes(
             q,
             live.map((c) => ({
                 channel: c,
@@ -1866,45 +1961,130 @@ export class AppModel {
                 order: c.number,
             })),
             programmes,
-            Date.now(),
+            at,
         );
+        const mergedGuide: Extract<Found, { kind: "guide" }>[] = [];
+        const seen = new Set<string>();
+        const pushGuide = (hit: { title: string; start: number; stop: number; channel: Channel }) => {
+            if (!liveById.has(hit.channel.id)) return;
+            const k = `${guideKey(hit.channel.guideId ?? hit.channel.id)}:${hit.start}:${hit.title}`;
+            if (seen.has(k)) return;
+            seen.add(k);
+            mergedGuide.push({ kind: "guide", title: hit.title, start: hit.start, stop: hit.stop, channel: hit.channel });
+        };
+        for (const hit of this.state.guideHits) pushGuide(hit);
+        for (const hit of memoryGuide) pushGuide(hit);
+        mergedGuide.sort((a, b) => {
+            if (a.start !== b.start) return a.start - b.start;
+            const fa = this.state.favourites.has(a.channel.id) ? 0 : 1;
+            const fb = this.state.favourites.has(b.channel.id) ? 0 : 1;
+            if (fa !== fb) return fa - fb;
+            return a.channel.number - b.channel.number;
+        });
+        const guide = mergedGuide.slice(0, GUIDE_SEARCH_LIMIT);
         return [
             ...channels.map((channel) => ({ kind: "live" as const, channel })),
-            ...guide.map((hit) => ({ kind: "guide" as const, title: hit.title, start: hit.start, stop: hit.stop, channel: hit.channel })),
+            ...guide,
             ...movies.map((title) => ({ kind: "movie" as const, title })),
             ...shows.map((title) => ({ kind: "show" as const, title })),
         ];
     }
 
+    private warmGuideSearch(): void {
+        const quietStart = this.services.quietStart;
+        if (!quietStart) return;
+        const generation = this.generation;
+        launchSafely("search.guide.warm", async () => {
+            await quietStart();
+            if (generation === this.generation) await this.loadSearchGuide();
+        });
+    }
+
     /**
-     * Warm guides into the session for Search. An Xtream server's come a channel at a time (`get_simple_data_table`),
-     * two at once, at most [MAX_SEARCH_GUIDE_ROWS] channels still missing from the grid, with progress; a link or media
-     * server uses its one-session guide file. Never opens a stream. Safe to call again while busy (no-op) or after a
-     * failure (Try again).
+     * Fill the on-device sharded guide index for whole-guide Search (all channels, 7 days ahead, without holding the
+     * whole guide in memory). Xtream reads each due shard's channels two at once (`get_simple_data_table`), writing
+     * each shard to the stick's store as it finishes; a link or media server fills the index from its guide file once.
+     * Never opens a stream. Safe to call again while busy (no-op) or after a failure (Try again).
      */
     async loadSearchGuide(): Promise<void> {
         const login = this.state.login;
-        if (!login || this.state.searchGuideLoad.busy) return;
+        const generation = this.generation;
+        if (!login || this.searchGuideGeneration === generation) return;
+        this.searchGuideGeneration = generation;
+        this.set({ searchGuideLoad: { busy: true, result: null } });
+        try {
+            await this.fillSearchGuide(login, generation);
+        } catch (error) {
+            log.warn("AppModel", "search guide index", error);
+            if (generation === this.generation) {
+                this.set({ searchGuideLoad: { busy: false, result: { ok: false, text: t.guideFailed } } });
+            }
+        } finally {
+            if (this.searchGuideGeneration === generation) this.searchGuideGeneration = null;
+            if (generation === this.generation && this.state.searchGuideLoad.busy) {
+                this.set({ searchGuideLoad: { busy: false, result: null } });
+            }
+        }
+    }
+
+    private async fillSearchGuide(login: Login, generation: number): Promise<void> {
+        const channels = this.state.lineup?.channels ?? [];
         if (login.kind === "media") {
-            await this.loadMediaServerGuide();
+            const keys = [
+                ...new Set(
+                    channels
+                        .map((c) => c.guideId)
+                        .filter((g): g is string => !!g)
+                        .map(guideKey),
+                ),
+            ];
+            const due = keys.length ? await this.guideIndex.plan(keys, Date.now()) : [];
+            if (due.length && generation === this.generation) {
+                await this.loadMediaServerGuide(true);
+                if (generation === this.generation) this.set({ searchGuideLoad: this.state.gridLoad });
+            }
             return;
         }
         if (login.kind !== "xtream") {
-            await this.loadLinkGuide();
+            if (login.kind === "link") {
+                const keys = [
+                    ...new Set(
+                        channels
+                            .map((c) => c.guideId)
+                            .filter((g): g is string => !!g)
+                            .map(guideKey),
+                    ),
+                ];
+                const due = keys.length ? await this.guideIndex.plan(keys, Date.now()) : [];
+                if (generation !== this.generation || (!due.length && keys.length)) return;
+            }
+            await this.loadLinkGuide(true);
+            if (generation === this.generation) this.set({ searchGuideLoad: this.state.gridLoad });
             return;
         }
-        const wanted = this.shownChannels()
-            .filter((c) => c.streamId !== undefined && !(c.id in this.state.grid))
-            .slice(0, MAX_SEARCH_GUIDE_ROWS);
-        if (!wanted.length) {
+        // One representative stream per unique guide key so HD/SD copies sharing epg_channel_id only fetch once.
+        const byKey = new Map<string, Channel>();
+        for (const c of channels) {
+            if (c.streamId === undefined) continue;
+            const key = guideKey(c.guideId ?? c.id);
+            if (!byKey.has(key)) byKey.set(key, c);
+        }
+        if (!byKey.size) {
             this.set({ searchGuideLoad: { busy: false, result: null } });
             return;
         }
-        const generation = this.generation;
-        const total = wanted.length;
+        const due = await this.guideIndex.plan([...byKey.keys()], Date.now());
+        if (generation !== this.generation) return;
+        if (!due.length) {
+            this.set({ searchGuideLoad: { busy: false, result: null } });
+            if (this.state.query.trim()) void this.refreshGuideHits();
+            return;
+        }
+        const total = due.reduce((sum, s) => sum + s.keys.length, 0);
         const startedAt = Date.now();
         let done = 0;
         let failed = 0;
+        let lastSearch = 0;
         const show = () =>
             this.set({
                 searchGuideLoad: {
@@ -1921,32 +2101,47 @@ export class AppModel {
                 },
             });
         show();
-        const queue = [...wanted];
-        const next = async (): Promise<void> => {
-            const channel = queue.shift();
-            if (!channel || generation !== this.generation) return;
-            this.gridAsked.add(channel.id);
-            let programmes: GuideProgramme[] | null = null;
-            try {
-                const answer = await this.services.http.getJson(epgTableUrl(login, channel.streamId!));
-                if (answer.status >= 200 && answer.status < 300) programmes = this.window(parseEpgTable(answer.body), channel);
-            } catch (error) {
-                log.warn("AppModel", "search guide", error);
-            }
+        for (const shard of due) {
             if (generation !== this.generation) return;
-            done++;
-            if (programmes) this.set({ grid: { ...this.state.grid, [channel.id]: programmes } });
-            else {
-                failed++;
-                this.gridAsked.delete(channel.id);
+            const rows = new Map<string, IndexProgramme[] | null>();
+            const queue = [...shard.keys];
+            const next = async (): Promise<void> => {
+                const key = queue.shift();
+                if (!key || generation !== this.generation) return;
+                const channel = byKey.get(key);
+                let programmes: IndexProgramme[] | null = null;
+                if (channel?.streamId !== undefined) {
+                    try {
+                        const answer = await this.services.http.getJson(epgTableUrl(login, channel.streamId));
+                        if (answer.status >= 200 && answer.status < 300) programmes = parseEpgTable(answer.body);
+                    } catch (error) {
+                        log.warn("AppModel", "search guide", error);
+                    }
+                }
+                if (generation !== this.generation) return;
+                done++;
+                if (programmes) rows.set(key, programmes);
+                else {
+                    failed++;
+                    rows.set(key, null);
+                }
+                show();
+                await next();
+            };
+            await Promise.all([next(), next()]);
+            if (generation !== this.generation) return;
+            const wrote = await this.guideIndex.write(shard.shard, rows, Date.now());
+            if (generation !== this.generation) return;
+            if (this.state.query.trim() && Date.now() - lastSearch >= 5000) {
+                lastSearch = Date.now();
+                launchSafely("search.guide.partial", () => this.refreshGuideHits());
             }
-            show();
-            await next();
-        };
-        await Promise.all([next(), next()]);
+            if (!wrote) throw new Error("Guide index unavailable");
+        }
         if (generation !== this.generation) return;
-        const ok = failed < total;
+        const ok = failed === 0;
         this.set({ searchGuideLoad: { busy: false, progress: null, result: { ok, text: ok ? t.refreshed : t.guideFailed } } });
+        if (this.state.query.trim()) await this.refreshGuideHits();
     }
 
     /**
@@ -1958,7 +2153,16 @@ export class AppModel {
         if (hit.start <= now && hit.stop > now) return void this.play(hit.channel);
         await this.setPrefs({ liveGrid: true });
         this.pickCategory(null);
-        this.set({ guideFocus: { channelId: hit.channel.id, start: hit.start } });
+        const row = this.state.grid[hit.channel.id] ?? [];
+        const grid = row.some((p) => p.start === hit.start)
+            ? this.state.grid
+            : {
+                  ...this.state.grid,
+                  [hit.channel.id]: [...row, { title: hit.title, start: hit.start, stop: hit.stop, desc: "" }].sort(
+                      (a, b) => a.start - b.start,
+                  ),
+              };
+        this.set({ grid, guideFocus: { channelId: hit.channel.id, start: hit.start } });
         this.go("live");
         void this.loadGridRows([hit.channel]);
     }
@@ -2767,8 +2971,12 @@ export class AppModel {
                 log.warn("AppModel", "guide row", error);
             }
             if (generation !== this.generation) return;
-            if (programmes) this.set({ grid: { ...this.state.grid, [channel.id]: programmes } });
-            else this.gridAsked.delete(channel.id);
+            if (programmes) {
+                const stored = this.state.grid[channel.id] ?? [];
+                const starts = new Set(programmes.map((p) => p.start));
+                const row = [...programmes, ...stored.filter((p) => !starts.has(p.start))].sort((a, b) => a.start - b.start);
+                this.set({ grid: { ...this.state.grid, [channel.id]: row } });
+            } else this.gridAsked.delete(channel.id);
             await next();
         };
         await Promise.all([next(), next()]);
@@ -2809,7 +3017,7 @@ export class AppModel {
                     name: login.name ?? "",
                 },
                 guideIds,
-                this.state.prefs.guideDays * 24,
+                Math.max(GUIDE_SEARCH_DAYS, this.state.prefs.guideDays) * 24,
             );
             if (generation !== this.generation) return;
             const byGuide = new Map<string, GuideProgramme[]>();
@@ -2821,9 +3029,31 @@ export class AppModel {
             const grid = { ...this.state.grid };
             for (const c of lineup.channels) {
                 const rows = (c.guideId && byGuide.get(c.guideId)) || [];
-                if (rows.length) grid[c.id] = this.window(rows, c);
+                if (rows.length) {
+                    const until = Date.now() + this.state.prefs.guideDays * 24 * 3600_000;
+                    grid[c.id] = [...this.window(rows, c), ...(grid[c.id] ?? []).filter((p) => p.start >= until)];
+                }
             }
+            const indexKeys = [...new Set([...guideIds.keys()].map(guideKey))];
+            if (indexKeys.length) {
+                const indexed = await this.guideIndex.replace(
+                    indexKeys,
+                    Date.now(),
+                    async (add, flush) => {
+                        for (let i = 0; i < programmes.length; i++) {
+                            if (generation !== this.generation) return;
+                            const p = programmes[i];
+                            add(guideKey(p.channel), p.title, p.start, p.stop);
+                            if ((i + 1) % 16_384 === 0) await flush();
+                        }
+                    },
+                    () => generation !== this.generation,
+                );
+                if (!indexed && generation === this.generation) throw new Error("Guide index unavailable");
+            }
+            if (generation !== this.generation) return;
             this.set({ grid, gridLoad: { busy: false, progress: null, result: { ok: true, text: t.refreshed } } });
+            if (this.state.query.trim()) void this.refreshGuideHits();
         } catch (error) {
             log.warn("AppModel", "media guide", error);
             if (generation !== this.generation) return;
@@ -2865,24 +3095,49 @@ export class AppModel {
                 },
             });
             if (generation !== this.generation) return;
-            const reader = new XmltvReader((channel, start, stop) => byGuideId.has(channel) && stop > from && start < to);
+            const indexTo = now + GUIDE_SEARCH_DAYS * 24 * 3600_000;
+            const reader = new XmltvReader((channel, start, stop) => byGuideId.has(channel) && stop > from && start < indexTo);
             const grid: Record<string, GuideProgramme[]> = {};
-            const take = (piece: ReturnType<XmltvReader["feed"]>) => {
-                for (const p of piece.programmes) {
-                    for (const c of byGuideId.get(p.channel) ?? []) {
-                        (grid[c.id] ??= []).push({ start: p.start, stop: p.stop, title: p.title, desc: p.desc });
+            const indexKeys = [...new Set([...byGuideId.keys()].map(guideKey))];
+            const indexed = await this.guideIndex.replace(
+                indexKeys,
+                now,
+                async (add, flush) => {
+                    let indexed = 0;
+                    const take = (piece: ReturnType<XmltvReader["feed"]>) => {
+                        for (const p of piece.programmes) {
+                            add(guideKey(p.channel), p.title, p.start, p.stop);
+                            indexed++;
+                            if (p.stop > from && p.start < to) {
+                                for (const c of byGuideId.get(p.channel) ?? []) {
+                                    (grid[c.id] ??= []).push({ start: p.start, stop: p.stop, title: p.title, desc: p.desc });
+                                }
+                            }
+                        }
+                    };
+                    for (let at = 0; at < text.length; at += 256 * 1024) {
+                        take(reader.feed(text.slice(at, at + 256 * 1024)));
+                        if (indexed >= 16_384) {
+                            await flush();
+                            indexed = 0;
+                        }
+                        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+                        if (generation !== this.generation) return;
                     }
-                }
-            };
-            for (let at = 0; at < text.length; at += 256 * 1024) {
-                take(reader.feed(text.slice(at, at + 256 * 1024)));
-                await new Promise<void>((resolve) => setTimeout(resolve, 0));
-                if (generation !== this.generation) return;
+                    take(reader.end());
+                },
+                () => generation !== this.generation,
+            );
+            if (generation !== this.generation) return;
+            if (!indexed) throw new Error("Guide index unavailable");
+            for (const [id, rows] of Object.entries(this.state.grid)) {
+                const later = rows.filter((p) => p.start >= to);
+                if (later.length) (grid[id] ??= []).push(...later);
             }
-            take(reader.end());
             for (const list of Object.values(grid)) list.sort((a, b) => a.start - b.start);
             for (const c of lineup.channels) grid[c.id] ??= [];
             this.set({ grid, gridLoad: { busy: false, result: { ok: true, text: t.refreshed } } });
+            if (this.state.query.trim()) void this.refreshGuideHits();
         } catch (error) {
             log.warn("AppModel", "link guide", error);
             if (generation !== this.generation) return;
@@ -3066,8 +3321,12 @@ export class AppModel {
             }
             if (generation !== this.generation) return;
             done++;
-            if (programmes) this.set({ grid: { ...this.state.grid, [channel.id]: programmes } });
-            else {
+            if (programmes) {
+                const stored = this.state.grid[channel.id] ?? [];
+                const starts = new Set(programmes.map((p) => p.start));
+                const row = [...programmes, ...stored.filter((p) => !starts.has(p.start))].sort((a, b) => a.start - b.start);
+                this.set({ grid: { ...this.state.grid, [channel.id]: row } });
+            } else {
                 failed++;
                 this.gridAsked.delete(channel.id);
             }
@@ -4408,6 +4667,7 @@ export class AppModel {
             query: "",
             adding: false,
             grid: {},
+            guideHits: [],
             guideFocus: null,
             gridLoad: { busy: false },
             searchGuideLoad: { busy: false },
@@ -4441,6 +4701,8 @@ export class AppModel {
         this.reminderClock.stop();
         this.generation++;
         this.saved_playlists = [];
+        this.guideSearchSeq++;
+        this.guideIndexPlaylist = null;
         this.keepFor(FIRST);
         this.showPlaylists(FIRST);
         await Promise.all([this.loadKept(), this.loadPrefs()]);
