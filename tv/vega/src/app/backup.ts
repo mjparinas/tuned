@@ -48,6 +48,7 @@ export interface SyncPrefs extends PlayerPrefs, SmallSettings {
     autoSubtitles: boolean;
     accent: Accent;
     pureBlack: boolean;
+    guideOffsetMinutes: number;
 }
 
 export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
@@ -69,6 +70,7 @@ export function prefsToTvSettings(prefs: SyncPrefs): TvSettings {
         autoSubtitles: prefs.autoSubtitles,
         accent: prefs.accent,
         pureBlack: prefs.pureBlack,
+        guideOffsetMinutes: prefs.guideOffsetMinutes,
         ...pickPlayerPrefs(prefs),
         ...smallSettings(prefs),
     };
@@ -95,6 +97,7 @@ export function applyTvSettings<T extends SyncPrefs>(prefs: T, fromBackup: Parti
         autoSubtitles: joined.autoSubtitles,
         accent: joined.accent,
         pureBlack: joined.pureBlack,
+        guideOffsetMinutes: joined.guideOffsetMinutes,
         ...pickPlayerPrefs(joined),
         ...smallSettings(joined),
     };

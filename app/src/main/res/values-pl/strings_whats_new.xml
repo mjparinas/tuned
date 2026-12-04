@@ -28,9 +28,6 @@
     <string name="whats_new_kind_new">Nowość</string>
     <string name="whats_new_kind_improved">Ulepszone</string>
     <string name="whats_new_kind_fixed">Poprawione</string>
-    <string name="whats_new_loading">Wczytujemy zmiany w tej wersji…</string>
-    <string name="whats_new_failed">Nie udało się wczytać zmian w tej wersji. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="whats_new_empty">Ta wersja nie ma zmian do pokazania.</string>
-    <string name="whats_new_retry">Spróbuj ponownie</string>
     <string name="whats_new_done">Gotowe</string>
 </resources>

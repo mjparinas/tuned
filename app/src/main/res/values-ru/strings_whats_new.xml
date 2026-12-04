@@ -28,9 +28,6 @@
     <string name="whats_new_kind_new">Новое</string>
     <string name="whats_new_kind_improved">Улучшено</string>
     <string name="whats_new_kind_fixed">Исправлено</string>
-    <string name="whats_new_loading">Загружаем изменения этой версии…</string>
-    <string name="whats_new_failed">Не удалось загрузить изменения этой версии. Проверьте подключение и попробуйте снова.</string>
     <string name="whats_new_empty">В этой версии нет изменений для показа.</string>
-    <string name="whats_new_retry">Повторить</string>
     <string name="whats_new_done">Готово</string>
 </resources>

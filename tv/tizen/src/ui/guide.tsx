@@ -27,6 +27,8 @@ import { scheduled, toggleScheduledRecording } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { reminders, toggleProgrammeReminder } from "../tune.ts";
 import { language, t, timeOfDay } from "../strings.ts";
+import { GuideFixDialog } from "./guide-fix.tsx";
+import { gfc } from "./guide-fix-copy.ts";
 import { px } from "./lists.tsx";
 import { Logo } from "./live.tsx";
 import { useKeys } from "./nav.ts";
@@ -59,6 +61,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
     const [time, setTime] = useState(now);
     const [viewStart, setViewStart] = useState(slotStart(now));
     const [message, setMessage] = useState<string | null>(null);
+    const [fixing, setFixing] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -149,6 +152,9 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
             case "red":
                 void record();
                 return true;
+            case "yellow":
+                if (channel?.androidId) setFixing(true);
+                return true;
             case "up":
                 if (row === 0) return false;
                 moveTo(row - 1, Math.max(time, cellAt(row, time).start));
@@ -189,6 +195,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
     return (
         <div class="guide" style={{ width: px(props.width), height: px(props.height) }}>
             <Details channel={channel ?? null} cell={cell} now={now} message={message} recording={recording} reminders={reminding} />
+            {fixing && channel ? <GuideFixDialog channel={channel} onClose={() => setFixing(false)} /> : null}
             <div
                 class="grid"
                 ref={box}
@@ -282,7 +289,9 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                     <div class="now-line" style={{ left: px(CHANNEL_WIDTH + x(now)), top: px(HEADER), height: px(shown.length * ROW) }} />
                 ) : null}
             </div>
-            <p class="hint">{t.gridHint}</p>
+            <p class="hint">
+                {t.gridHint} · {gfc.guideFixHint}
+            </p>
         </div>
     );
 }

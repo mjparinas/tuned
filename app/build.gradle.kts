@@ -156,6 +156,111 @@ android {
     }
 }
 
+/**
+ * Bundles the installed version's release notes into `assets/whats_new.json` at build time from the repo's single
+ * source of truth (`devices/site/posts/whats-new/tuned-<version>.md`, Melvin, 2026-12-03). All flavours (`github`,
+ * `play`, `amazon`) get the same offline-first asset, with GitHub mentions filtered out so store builds stay store-safe.
+ * An unreleased dev version without a post emits an empty list cleanly.
+ */
+abstract class GenerateWhatsNewTask : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.Input
+    abstract val versionName: org.gradle.api.provider.Property<String>
+
+    @get:org.gradle.api.tasks.InputDirectory
+    @get:org.gradle.api.tasks.PathSensitive(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    @get:org.gradle.api.tasks.Optional
+    abstract val postsDir: org.gradle.api.file.DirectoryProperty
+
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val outputDir: org.gradle.api.file.DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun generate() {
+        val version = versionName.get().trim()
+        val post =
+            postsDir.orNull
+                ?.asFile
+                ?.resolve("tuned-${version.replace('.', '-')}.md")
+                ?.takeIf { it.isFile }
+        val raw = post?.readText(Charsets.UTF_8).orEmpty()
+        val normalized = raw.replace("\r\n", "\n")
+        val date =
+            Regex("""(?m)^date:\s*(\d{4}-\d{2}-\d{2})\s*$""")
+                .find(normalized)
+                ?.groupValues
+                ?.get(1)
+                .orEmpty()
+        val body = normalized.replaceFirst(Regex("""^---\n[\s\S]*?\n---\n?"""), "")
+        val heading = Regex("""^##\s+(.+?)\s*$""")
+        val bullet = Regex("""^\s*[*-]\s+(.+)$""")
+        val inlineCode = Regex("""`([^`]+)`""")
+        val inlineLink = Regex("""\[([^\]]+)\]\([^)\s]+\)""")
+        val inlineBold = Regex("""\*\*([^*]+)\*\*""")
+        val inlineItalic = Regex("""(^|[^*\w])\*([^*\s][^*]*)\*""")
+        val github = Regex("""\bgithub\b""", RegexOption.IGNORE_CASE)
+        val order = mapOf("new" to 0, "improved" to 1, "fixed" to 2)
+        var current: String? = null
+        val changes = mutableListOf<Pair<String, String>>()
+        for (line in body.lineSequence()) {
+            val h = heading.find(line)
+            if (h != null) {
+                current =
+                    when (h.groupValues[1].trim().lowercase()) {
+                        "new" -> "new"
+                        "improved", "changed", "faster" -> "improved"
+                        "fixed" -> "fixed"
+                        else -> null
+                    }
+                continue
+            }
+            val kind = current ?: continue
+            val item = bullet.find(line)?.groupValues?.get(1) ?: continue
+            val text =
+                item
+                    .replace(inlineCode, "$1")
+                    .replace(inlineLink, "$1")
+                    .replace(inlineBold, "$1")
+                    .replace(inlineItalic, "$1$2")
+                    .trim()
+            if (text.isNotEmpty() && !github.containsMatchIn(text)) {
+                changes += kind to text
+            }
+        }
+        val sorted = changes.distinct().sortedBy { order[it.first] ?: Int.MAX_VALUE }
+        val esc: (String) -> String = { s ->
+            buildString(s.length) {
+                for (ch in s) {
+                    when (ch) {
+                        '"' -> append("\\\"")
+                        '\\' -> append("\\\\")
+                        '\n' -> append("\\n")
+                        '\r' -> append("\\r")
+                        '\t' -> append("\\t")
+                        else -> append(ch)
+                    }
+                }
+            }
+        }
+        val entries = sorted.joinToString(",") { (k, t) -> """{"kind":"${esc(k)}","text":"${esc(t)}"}""" }
+        val dateField = if (date.isNotEmpty()) ""","date":"${esc(date)}"""" else ""
+        val out = outputDir.get().asFile
+        out.mkdirs()
+        out.resolve("whats_new.json").writeText("""{"version":"${esc(version)}"$dateField,"changes":[$entries]}""", Charsets.UTF_8)
+    }
+}
+
+val whatsNewVersionName = System.getenv("VERSION_NAME") ?: "0.1.0"
+val whatsNewPostsDir = rootProject.layout.projectDirectory.dir("devices/site/posts/whats-new")
+androidComponents.onVariants { variant ->
+    val taskName = "generate${variant.name.replaceFirstChar { it.uppercaseChar() }}WhatsNew"
+    val task =
+        tasks.register<GenerateWhatsNewTask>(taskName) {
+            versionName.set(whatsNewVersionName)
+            if (whatsNewPostsDir.asFile.isDirectory) postsDir.set(whatsNewPostsDir)
+        }
+    variant.sources.assets?.addGeneratedSourceDirectory(task, GenerateWhatsNewTask::outputDir)
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {

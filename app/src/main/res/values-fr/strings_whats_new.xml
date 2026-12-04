@@ -25,9 +25,6 @@
     <string name="whats_new_kind_new">Nouveau</string>
     <string name="whats_new_kind_improved">Amélioré</string>
     <string name="whats_new_kind_fixed">Corrigé</string>
-    <string name="whats_new_loading">Chargement des changements de cette version…</string>
-    <string name="whats_new_failed">Impossible de charger les changements de cette version. Vérifiez la connexion et réessayez.</string>
     <string name="whats_new_empty">Cette version n\'a aucun changement à lister.</string>
-    <string name="whats_new_retry">Réessayer</string>
     <string name="whats_new_done">OK</string>
 </resources>

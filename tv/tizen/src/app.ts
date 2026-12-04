@@ -33,6 +33,8 @@ import { DEFAULT_CAPTION_PREFS, captionPrefsToSettings, parseCaptionPrefs, type 
 import { DEFAULT_PLAYER_PREFS, changedPlayerPrefKeys, playerPrefs, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { followsFromBackup } from "@tuned/shared/events";
 import { keepFrom, nowNext as pickNowNext } from "@tuned/shared/guide";
+import { NO_FIXES, isOffset, programmesForChannel, type GuideFixMap } from "@tuned/shared/guide-apply";
+import type { GuideFixChange, GuideFixProblem } from "@tuned/shared/guide-fixes";
 import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { hiddenRegionSet, regionKey, withoutHiddenRegions } from "@tuned/shared/regions";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
@@ -112,6 +114,8 @@ export interface Settings extends BrowsePrefs, CaptionPrefs, PlayerPrefs {
     readonly tvOffsetY: number;
     /** Settings › Appearance › Calibrate screen: stretch/shrink (device-local). */
     readonly tvZoom: number;
+    /** Settings › Guide › Guide time offset (Android `guide_offset_minutes`). */
+    readonly guideOffsetMinutes: number;
 }
 
 /** Captions are kept under Android's own keys (`cc_*`, `audio_language`), the rest as they always were. */
@@ -133,10 +137,13 @@ export const settings = store<Settings>({
     tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
     tvOffsetY: DEFAULT_TV_CALIBRATION.offsetY,
     tvZoom: DEFAULT_TV_CALIBRATION.zoom,
+    guideOffsetMinutes: 0,
     ...browsePrefs(null),
     ...DEFAULT_CAPTION_PREFS,
     ...DEFAULT_PLAYER_PREFS,
 });
+/** Per-channel guide fixes from the Tuned account (`copy.guideFixes`). */
+export const guideFixes = store<GuideFixMap>(NO_FIXES);
 /** Last live channel per playlist and profile (`@tuned/shared/last-channel`). */
 export const lastChannels = new LastChannels(kv);
 /** One auto-start attempt per app open, like Android's fresh ACTION_MAIN launch. */
@@ -199,6 +206,7 @@ const KEYS = {
     lists: "lists.account",
     history: "history.account",
     follows: "follows.names",
+    guideFixes: "guide.fixes",
     /** Each playlist's favourites, and with profiles each profile's own. */
     favourites: (id: string, profile?: string | null) => (profile ? `favourites.${id}.${profile}` : `favourites.${id}`),
 };
@@ -238,11 +246,14 @@ export async function start(): Promise<void> {
                     tvOffsetX: cal.offsetX,
                     tvOffsetY: cal.offsetY,
                     tvZoom: cal.zoom,
+                    guideOffsetMinutes: isOffset(parsed.guideOffsetMinutes) ? parsed.guideOffsetMinutes : 0,
                     ...browsePrefs(parsed),
                     ...parseCaptionPrefs(parsed),
                     ...playerPrefs(parsed),
                 });
             }
+            const keptFixes = JSON.parse((await kv.get(KEYS.guideFixes)) ?? "null") as GuideFixMap | null;
+            if (keptFixes && typeof keptFixes === "object") guideFixes.set(keptFixes);
             applyAppearance({
                 accent: settings.get().accent,
                 pureBlack: settings.get().pureBlack,
@@ -317,6 +328,11 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     if ("autoSubtitles" in next) settingsChanged.add("auto_subtitles");
     if ("accent" in next) settingsChanged.add("accent");
     if ("pureBlack" in next) settingsChanged.add("pure_black");
+    if ("guideOffsetMinutes" in next) {
+        settingsChanged.add("guide_offset_minutes");
+        guide.clear();
+        guideVersion.set((v) => v + 1);
+    }
     for (const key of changedPlayerPrefKeys(next)) settingsChanged.add(key);
     for (const key of smallSettingKeysIn(next)) settingsChanged.add(key);
     applyAppearance({ accent: now.accent, pureBlack: now.pureBlack, calibration: calibrationOf(now) });
@@ -696,17 +712,34 @@ async function refreshGuide(p: SavedPlaylist): Promise<void> {
                 log("Guide", `${programmes.length} programmes`);
                 return;
             }
-            if (!p.guideUrl) return;
-            const count = await loadGuide(
-                tvFetch,
-                p.guideUrl,
-                (channel, start, stop) => {
-                    const since = from.get(channel);
-                    return since !== undefined && stop > since && start < to;
-                },
-                (piece) => (piece.programmes.length ? putProgrammes(p.id, piece.programmes) : undefined),
-                { redact, onProgress: (progress) => refresh.set((r) => ({ ...r, step: { id: "guide", number: 1, count: 1, progress } })) },
-            );
+            const keep = (channel: string, start: number, stop: number) => {
+                const since = from.get(channel);
+                return since !== undefined && stop > since && start < to;
+            };
+            const onPiece = async (piece: { programmes: Programme[] }) => {
+                if (piece.programmes.length) await putProgrammes(p.id, piece.programmes);
+            };
+            const urls = [p.guideUrl, ...(p.login.extraGuides ?? [])].filter((u) => !!u);
+            if (!urls.length) return;
+            // Extra guide links only fill gaps: skip channels already written by an earlier URL.
+            const filled = new Set<string>();
+            let count = 0;
+            for (const url of urls) {
+                const before = new Set(filled);
+                count += await loadGuide(
+                    tvFetch,
+                    url,
+                    (channel, start, stop) => !before.has(channel) && keep(channel, start, stop),
+                    async (piece) => {
+                        for (const prog of piece.programmes) filled.add(prog.channel);
+                        await onPiece(piece);
+                    },
+                    {
+                        redact,
+                        onProgress: (progress) => refresh.set((r) => ({ ...r, step: { id: "guide", number: 1, count: 1, progress } })),
+                    },
+                );
+            }
             log("Guide", `${count} programmes`);
         },
         undefined,
@@ -969,22 +1002,52 @@ export async function takeBackup(text: string): Promise<void> {
     const lists = listsFromBackup(text);
     const history = historyFromBackup(text);
     const followed = followsFromBackup(text);
+    const { guideFixesFromBackup } = await import("@tuned/shared/guide-fixes");
+    const fixes = guideFixesFromBackup(text);
     const editsChanged = JSON.stringify(lists.edits) !== JSON.stringify(accountLists.get().edits);
+    const fixesChanged = JSON.stringify(fixes) !== JSON.stringify(guideFixes.get());
     profiles.set(read);
     accountLists.set(lists);
     accountHistory.set(history);
     follows.set(followed);
+    guideFixes.set(fixes);
     await kv.set(KEYS.profiles, await seal(JSON.stringify(read)));
     await kv.set(KEYS.lists, await seal(JSON.stringify(lists)));
     await kv.set(KEYS.history, await seal(JSON.stringify(history)));
     await kv.set(KEYS.follows, JSON.stringify(followed));
+    await kv.set(KEYS.guideFixes, JSON.stringify(fixes));
     try {
         const copy = syncCopyOf(parseKeepingIds(text));
         const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
+        const offsetChanged = next.guideOffsetMinutes !== settings.get().guideOffsetMinutes;
         if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
             settings.set(next);
             applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
-            await kv.set(KEYS.settings, JSON.stringify(next));
+            await kv.set(KEYS.settings, JSON.stringify(storedSettings(next)));
+        }
+        if (offsetChanged || fixesChanged) {
+            guide.clear();
+            guideVersion.set((v) => v + 1);
+        }
+        // Extra guide links from the phone: keep them on matching playlists so the next guide refresh fills gaps.
+        if (Array.isArray(copy?.playlists)) {
+            const fromBackup = (await import("@tuned/shared/backup-sync")).compatiblePlaylists(copy);
+            if (fromBackup.length) {
+                let changed = false;
+                const nextPlaylists = playlists.get().map((p) => {
+                    const match = fromBackup.find((l) => samePlaylist(l, p.login));
+                    if (!match) return p;
+                    const extras = match.extraGuides ?? [];
+                    const had = p.login.extraGuides ?? [];
+                    if (extras.join("\n") === had.join("\n")) return p;
+                    changed = true;
+                    return { ...p, login: { ...p.login, extraGuides: extras } };
+                });
+                if (changed) {
+                    playlists.set(nextPlaylists);
+                    await savePlaylists();
+                }
+            }
         }
         const { introsFromCopy } = await import("@tuned/shared/backup-sync");
         const { replaceIntros } = await import("@tuned/shared/intro");
@@ -1022,6 +1085,8 @@ async function forgetProfiles(): Promise<void> {
     accountLists.set(NO_LISTS);
     accountHistory.set(NO_HISTORY);
     follows.set([]);
+    guideFixes.set(NO_FIXES);
+    await kv.remove(KEYS.guideFixes);
     await kv.remove(KEYS.profiles);
     await kv.remove(KEYS.lists);
     await kv.remove(KEYS.history);
@@ -1109,23 +1174,60 @@ function guideFor(listId: string): Promise<Map<string, Programme[]>> {
     return found;
 }
 
-/** What's on a channel now and next, from the guide on the device. */
+/** What's on a channel now and next, from the guide on the device (with account guide fixes applied). */
 export async function nowNext(item: Item, now = Date.now()): Promise<{ now: Programme | null; next: Programme | null }> {
-    const id = currentId.get();
-    if (!id || !item.tvgId) return { now: null, next: null };
-    return pickNowNext((await guideFor(id)).get(item.tvgId) ?? [], now);
+    return pickNowNext(await programmes(item), now);
 }
 
-/** Every channel's programmes by guide id, sorted, for the grid guide to read without waiting row by row. */
+/**
+ * Every channel's programmes by playlist guide id, sorted, with remaps and offsets from the account applied so the
+ * grid, search, mini guide and reminders all see the same times as the phone.
+ */
 export async function guideByChannel(): Promise<Map<string, Programme[]>> {
     const id = currentId.get();
-    return id ? guideFor(id) : new Map();
+    if (!id) return new Map();
+    const raw = await guideFor(id);
+    const live = await kindItems("live");
+    const fixes = guideFixes.get();
+    const whole = settings.get().guideOffsetMinutes;
+    if (!Object.keys(fixes).length && !whole) return raw;
+    const out = new Map<string, Programme[]>();
+    for (const item of live) {
+        const key = item.tvgId?.trim();
+        if (!key || out.has(key)) continue;
+        out.set(key, programmesForChannel(item, raw, fixes, whole));
+    }
+    // Keep unmapped guide ids (remap picker / search) so a hand-picked entry is still findable.
+    for (const [key, list] of raw)
+        if (!out.has(key)) out.set(key, whole ? programmesForChannel({ androidId: "", tvgId: key }, raw, NO_FIXES, whole) : list);
+    return out;
 }
 
 export async function programmes(item: Item): Promise<Programme[]> {
     const id = currentId.get();
-    if (!id || !item.tvgId) return [];
-    return (await guideFor(id)).get(item.tvgId) ?? [];
+    if (!id) return [];
+    return programmesForChannel(item, await guideFor(id), guideFixes.get(), settings.get().guideOffsetMinutes);
+}
+
+/** Saves a per-channel guide fix to the Tuned account and applies it here at once. */
+export async function saveGuideFix(change: GuideFixChange): Promise<GuideFixProblem | null> {
+    const { pushGuideFixChange } = await import("@tuned/shared/guide-fixes");
+    const problem = await pushGuideFixChange(tunedAccount, change);
+    if (problem) return problem;
+    const next = { ...guideFixes.get() };
+    if (change.op === "clear" || (!change.guideId && change.offsetMinutes === 0)) delete next[change.itemId];
+    else
+        next[change.itemId] = {
+            itemId: change.itemId,
+            guideId: change.guideId,
+            offsetMinutes: change.offsetMinutes,
+            playlistTvgId: change.playlistTvgId,
+        };
+    guideFixes.set(next);
+    await kv.set(KEYS.guideFixes, JSON.stringify(next));
+    guide.clear();
+    guideVersion.set((v) => v + 1);
+    return null;
 }
 
 export const nameOf = playlistName;

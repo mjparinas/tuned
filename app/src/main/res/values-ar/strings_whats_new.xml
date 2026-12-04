@@ -34,9 +34,6 @@
     <string name="whats_new_kind_new">جديد</string>
     <string name="whats_new_kind_improved">محسّن</string>
     <string name="whats_new_kind_fixed">مُصلَح</string>
-    <string name="whats_new_loading">جارٍ تحميل تغييرات هذا الإصدار…</string>
-    <string name="whats_new_failed">تعذّر تحميل تغييرات هذا الإصدار. تحقّق من الاتصال وحاول مرة أخرى.</string>
     <string name="whats_new_empty">لا توجد تغييرات في هذا الإصدار.</string>
-    <string name="whats_new_retry">إعادة المحاولة</string>
     <string name="whats_new_done">تم</string>
 </resources>

@@ -255,7 +255,16 @@ export function readPost(path, text) {
     for (const key of ["title", "description", "date"]) if (!data[key]) throw new Error(`${path}: frontmatter needs ${key}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(data.date)) throw new Error(`${path}: date must be YYYY-MM-DD`);
     if (data.updated && !/^\d{4}-\d{2}-\d{2}$/.test(data.updated)) throw new Error(`${path}: updated must be YYYY-MM-DD`);
-    return { ...data, kind: data.kind || "post", path, url, folder: parts.slice(0, -1).join("/"), html: markdown(body) };
+    const kind = data.kind || "post";
+    return {
+        ...data,
+        kind,
+        path,
+        url,
+        folder: parts.slice(0, -1).join("/"),
+        html: markdown(body),
+        ...(kind === "release" ? { changes: parseReleaseChanges(body) } : {}),
+    };
 }
 
 /** Newest first, then by title. */
@@ -269,17 +278,74 @@ export const byDate = (a, b) =>
 const DROP_TYPES = new Set(["ci", "test", "docs", "chore", "build", "refactor", "style", "revert"]);
 // Work that only the developer or the server's admin sees.
 const BEHIND_THE_SCENES =
-    /\b(admin|vercel|github|ci|decision record|smoke test|lint|baseline profile|commit hash)\b|^promote |^bring main|^bump |first contribution/i;
+    /\b(admin|vercel|github|ci|decision record|smoke test|lint|baseline profile|commit hash)\b|^promote |^bring main|^bump |^merge |first contribution/i;
 
-/** One line of GitHub's generated notes ("* feat: x by @y in url") as { type, text }, or null. */
+/** One line of GitHub's generated notes or `git log` ("* feat: x (#1) by @y in url") as { type, text }, or null. */
 export function noteLine(line) {
-    const m = /^\s*\*\s+(.*?)(?:\s+by\s+@\S+\s+in\s+\S+)?\s*$/.exec(line);
+    const m = /^\s*[*-]\s+(.*?)(?:\s+by\s+@\S+(?:\s+in\s+\S+)?)?(?:\s+in\s+https?:\/\/\S+)?\s*$/.exec(line);
     if (!m || /made their first contribution/.test(m[1])) return null;
-    const typed = /^(\w+)(?:\([^)]*\))?!?:\s*(.*)$/.exec(m[1]);
+    const cleaned = m[1].replace(/\s*\(#\d+\)\s*$/, "").trim();
+    if (!cleaned || cleaned.startsWith("@")) return null;
+    const typed = /^(\w+)(?:\([^)]*\))?!?:\s*(.*)$/.exec(cleaned);
     const type = typed ? typed[1].toLowerCase() : "feat";
-    const text = (typed ? typed[2] : m[1]).trim();
+    const text = (typed ? typed[2] : cleaned).trim();
     if (DROP_TYPES.has(type) || BEHIND_THE_SCENES.test(text) || !text) return null;
     return { type, text: text.charAt(0).toUpperCase() + text.slice(1) };
+}
+
+const RELEASE_SECTION_KIND = {
+    new: "new",
+    improved: "improved",
+    changed: "improved",
+    faster: "improved",
+    fixed: "fixed",
+};
+
+const plainInline = (text) =>
+    text
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, "$1$2")
+        .replace(/(^|[^_\w])_([^_\s][^_]*)_(?!\w)/g, "$1$2")
+        .trim();
+
+/**
+ * Structured changes from a release post's Markdown body: `## New`, `## Improved` / `## Changed` / `## Faster`, and
+ * `## Fixed` bullet items as `{ kind: "new" | "improved" | "fixed", text }`, ordered new, improved, fixed.
+ */
+export function parseReleaseChanges(body) {
+    const order = { new: 0, improved: 1, fixed: 2 };
+    const changes = [];
+    let kind = null;
+    for (const raw of String(body ?? "")
+        .replace(/\r\n/g, "\n")
+        .split("\n")) {
+        const h = /^##\s+(.+?)\s*$/.exec(raw);
+        if (h) {
+            kind = RELEASE_SECTION_KIND[h[1].toLowerCase()] ?? null;
+            continue;
+        }
+        if (!kind) continue;
+        const item = /^\s*[-*]\s+(.+)$/.exec(raw);
+        if (!item) continue;
+        const text = plainInline(item[1]);
+        if (text) changes.push({ kind, text });
+    }
+    return changes.sort((a, b) => order[a.kind] - order[b.kind]);
+}
+
+/** Structured release notes for `/releases.json`, newest version first. */
+export function releasesJson(posts) {
+    const releases = posts
+        .filter((p) => p.kind === "release" && p.version)
+        .sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }) || b.date.localeCompare(a.date))
+        .map((p) => ({
+            version: p.version,
+            date: p.date,
+            changes: p.changes ?? parseReleaseChanges(p.body),
+        }));
+    return `${JSON.stringify({ releases }, null, 2)}\n`;
 }
 
 /** "v1.13.0" -> "1.13.0"; "v1.1.0-build.4" -> "1.1.0". */
@@ -1011,6 +1077,7 @@ export function buildSite(site, { template, groups, posts: sources, privacy }) {
         "blog/feed.xml": feed(site, posts),
         "sitemap.xml": sitemap(site, { posts, folders }),
         "features.json": `${JSON.stringify({ groups }, null, 2)}\n`,
+        "releases.json": releasesJson(posts),
         "chrome.js": chromeScript(site),
     };
     for (const f of folders) files[`blog/${f}/index.html`] = indexPage(site, { posts: posts.filter((p) => p.folder === f), folder: f });

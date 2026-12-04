@@ -19,9 +19,6 @@
     <string name="whats_new_kind_new">新增</string>
     <string name="whats_new_kind_improved">改进</string>
     <string name="whats_new_kind_fixed">修复</string>
-    <string name="whats_new_loading">正在加载此版本的更新内容…</string>
-    <string name="whats_new_failed">无法加载此版本的更新内容。请检查网络连接后重试。</string>
     <string name="whats_new_empty">此版本没有可列出的更新内容。</string>
-    <string name="whats_new_retry">重试</string>
     <string name="whats_new_done">完成</string>
 </resources>

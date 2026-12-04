@@ -20,6 +20,7 @@ import {
     navIsCurrent,
     noteLine,
     parseFrontmatter,
+    parseReleaseChanges,
     postPage,
     postCard,
     readPost,
@@ -27,6 +28,7 @@ import {
     releaseDescription,
     releasePost,
     releasePostPath,
+    releasesJson,
     sitemap,
 } from "./site-build.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
@@ -137,9 +139,14 @@ test("release notes become a post with only what people see", () => {
         type: "feat",
         text: "Favourites widget",
     });
+    assert.deepEqual(noteLine("* fix: guide midnight rollover (#412)"), {
+        type: "fix",
+        text: "Guide midnight rollover",
+    });
     assert.equal(noteLine("* ci: faster CI by @mjparinas in https://x"), null);
     assert.equal(noteLine("* feat: admin at /admin with reports by @mjparinas in https://x"), null);
     assert.equal(noteLine("* @dependabot[bot] made their first contribution in https://x"), null);
+    assert.equal(noteLine("* Merge pull request #99 from mjparinas/staging"), null);
     const md = releasePost({
         tag: "v1.14.0",
         date: "2026-11-20",
@@ -149,6 +156,62 @@ test("release notes become a post with only what people see", () => {
     assert.match(md, /## New\n\n- A thing\n\n## Fixed\n\n- A bug\n$/);
     assert.equal(releasePostPath("v1.14.0"), "whats-new/tuned-1-14-0.md");
     assert.equal(releasePostPath("v1.1.0-build.4"), "whats-new/tuned-1-1-0.md");
+});
+
+test("parseReleaseChanges and releasesJson emit structured release notes for /releases.json", () => {
+    const body = `Tuned 2.0 is out.
+
+## Moving from 1.13
+
+1. Back up first.
+
+## Fixed
+
+- Fix \`EPG\` sync
+
+## Changed
+
+- **Faster** channel switching
+
+## New
+
+- [Live guide](/blog/guides/) improvements
+`;
+    assert.deepEqual(parseReleaseChanges(body), [
+        { kind: "new", text: "Live guide improvements" },
+        { kind: "improved", text: "Faster channel switching" },
+        { kind: "fixed", text: "Fix EPG sync" },
+    ]);
+    const posts = [
+        readPost(
+            "whats-new/tuned-1-9-0.md",
+            "---\ntitle: 1.9\ndescription: D\ndate: 2026-11-18\nkind: release\nversion: 1.9.0\n---\n\n## Fixed\n\n- A bug\n",
+        ),
+        readPost(
+            "whats-new/tuned-1-10-0.md",
+            "---\ntitle: 1.10\ndescription: D\ndate: 2026-11-19\nkind: release\nversion: 1.10.0\n---\n\n## New\n\n- A feature\n",
+        ),
+        readPost("guides/start.md", "---\ntitle: Start\ndescription: D\ndate: 2026-11-19\nkind: guide\n---\nHi"),
+    ];
+    const parsed = JSON.parse(releasesJson(posts));
+    assert.deepEqual(parsed, {
+        releases: [
+            { version: "1.10.0", date: "2026-11-19", changes: [{ kind: "new", text: "A feature" }] },
+            { version: "1.9.0", date: "2026-11-18", changes: [{ kind: "fixed", text: "A bug" }] },
+        ],
+    });
+    const built = buildSite(SITE, {
+        template: "<!-- @cta -->",
+        groups: [],
+        posts: [
+            {
+                path: "whats-new/tuned-1-10-0.md",
+                text: "---\ntitle: 1.10\ndescription: D\ndate: 2026-11-19\nkind: release\nversion: 1.10.0\n---\n\n## New\n\n- A feature\n",
+            },
+        ],
+    });
+    assert.ok(built["releases.json"]);
+    assert.equal(JSON.parse(built["releases.json"]).releases[0].version, "1.10.0");
 });
 
 test("every page carries the Google Play link, and the sitemap lists every post", () => {
