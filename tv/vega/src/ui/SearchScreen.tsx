@@ -143,7 +143,7 @@ export function SearchScreen({ model, state, focusFirst }: { model: AppModel; st
     }, [model, typed]);
     const results = React.useMemo(
         () => model.results(),
-        [model, state.query, state.lineup, state.library, state.grid, state.guide, state.favourites],
+        [model, state.query, state.lineup, state.library, state.grid, state.guide, state.guideHits, state.favourites],
     );
     const rows = React.useMemo(() => rowsOf(results), [results]);
     const [focused, setFocused] = React.useState(false);
