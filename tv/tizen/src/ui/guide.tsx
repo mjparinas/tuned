@@ -20,7 +20,7 @@ import {
     slotStart,
     ticks,
 } from "@tuned/shared/guide";
-import { GUIDE_DAYS, guideByChannel, guideFocus, guideVersion } from "../app.ts";
+import { guideByChannel, guideFocus, guideVersion, settings } from "../app.ts";
 import { log } from "../log.ts";
 import { play, playReplay } from "../player/controller.ts";
 import { scheduled, toggleScheduledRecording } from "../recording.ts";
@@ -49,6 +49,7 @@ interface Slot {
 export function GuideGrid(props: { channels: readonly Item[]; width: number; height: number; resetKey: string; numbers: boolean }) {
     const box = useRef<HTMLDivElement>(null);
     const version = useStore(guideVersion);
+    const guideDays = useStore(settings).guideDays;
     const recording = useStore(scheduled);
     const reminding = useStore(reminders);
     const jump = useStore(guideFocus);
@@ -89,7 +90,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
     const top = Math.min(Math.max(0, row - Math.floor(rows / 2)), Math.max(0, props.channels.length - rows));
     const longest = useMemo(() => props.channels.reduce((m, c) => Math.max(m, c.catchUpDays), 0), [props.channels]);
     const first = earliest(now, longest);
-    const last = latest(now, GUIDE_DAYS);
+    const last = latest(now, guideDays);
 
     const listOf = (item: Item | undefined): Programme[] => (item?.tvgId ? (guide.get(item.tvgId) ?? []) : []);
     /** What the remote is on in [r] at [when]: the programme then, or the half hour itself when the guide has none. */

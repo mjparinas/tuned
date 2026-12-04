@@ -5,7 +5,6 @@
 import type { Item } from "@tuned/shared";
 import {
     captureLiveTs,
-    DEFAULT_RECORDING_PADDING_MINUTES,
     RecordingsIndex,
     ScheduledRecordings,
     scheduledRecordingsKey,
@@ -13,7 +12,7 @@ import {
     type RecordingMeta,
     type ScheduledRecording,
 } from "@tuned/shared/recording";
-import { account, currentId } from "./app.ts";
+import { account, currentId, settings } from "./app.ts";
 import { kv } from "./db.ts";
 import { log, safely } from "./log.ts";
 import { play, playback, stop as stopPlayback } from "./player/controller.ts";
@@ -122,7 +121,7 @@ export async function toggleScheduledRecording(
         logo: channel.logo,
         start: programme.start,
         stop: programme.stop,
-        paddingMinutes: DEFAULT_RECORDING_PADDING_MINUTES,
+        paddingMinutes: settings.get().recordPaddingMin,
     };
     const clash = await scheduleBox.set(entry);
     if (clash) return t.recordingClash;

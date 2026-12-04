@@ -1021,11 +1021,135 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
                 .filter((r) => r.kind === "guide")
                 .map((r) => (r.kind === "guide" ? r.title : "")),
         ).toEqual(["City Later"]);
-        // A second open asks nothing again for channels already in the session grid.
+        // A second open asks nothing again for channels already indexed on the stick.
         asked.length = 0;
         await model.openSearch();
         await until(() => !model.state.searchGuideLoad.busy);
         expect(asked).toEqual([]);
+    });
+
+    it("indexes beyond 500 channels and 2 days ahead on disk without bloating grid, survives restart, and waits for quietStart", async () => {
+        const count = 520;
+        const targetId = 515;
+        const day5Start = sec(now + 5 * 24 * hour);
+        const day5Stop = sec(now + 5 * 24 * hour + hour);
+        const streams = Array.from({ length: count }, (_, i) => ({
+            stream_id: i + 1,
+            name: `Channel ${i + 1}`,
+            category_id: "1",
+        }));
+        const asked: string[] = [];
+        const http: Http = {
+            async getJson(url) {
+                const u = new URL(url);
+                const action = u.searchParams.get("action") ?? "account";
+                if (action === "get_live_streams") return { status: 200, body: streams };
+                if (action === "get_live_categories") return { status: 200, body: [{ category_id: "1", category_name: "All" }] };
+                if (action === "get_simple_data_table") {
+                    const id = u.searchParams.get("stream_id") ?? "";
+                    asked.push(id);
+                    if (id === String(targetId)) {
+                        return {
+                            status: 200,
+                            body: {
+                                epg_listings: [{ title: b64("Day Five Finals"), start_timestamp: day5Start, stop_timestamp: day5Stop }],
+                            },
+                        };
+                    }
+                    return { status: 200, body: { epg_listings: [] } };
+                }
+                return { status: 200, body: answers[action] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                const action = new URL(url).searchParams.get("action") ?? "";
+                if (action === "get_live_streams") return JSON.stringify(streams);
+                if (action === "get_live_categories") return JSON.stringify([{ category_id: "1", category_name: "All" }]);
+                return JSON.stringify(answers[action] ?? []);
+            },
+        };
+        const store = memoryStore();
+        const model = new AppModel(services(http, store));
+        await model.useLogin(login);
+        asked.length = 0;
+        await model.loadSearchGuide();
+        // Every channel past the old 500-channel cap was indexed, without holding them in memory in state.grid.
+        expect(asked).toHaveLength(count);
+        expect(Object.keys(model.state.grid)).toHaveLength(0);
+        model.setQuery("day five");
+        await until(() => model.results().some((r) => r.kind === "guide"));
+        expect(model.results().filter((r) => r.kind === "guide")).toMatchObject([
+            { kind: "guide", title: "Day Five Finals", channel: { id: String(targetId) } },
+        ]);
+
+        const hit = model.results().find((r) => r.kind === "guide")!;
+        if (hit.kind !== "guide") throw new Error("Expected a programme");
+        await model.openGuideHit(hit);
+        expect(model.state.guideFocus).toEqual({ channelId: hit.channel.id, start: hit.start });
+        expect(model.state.grid[hit.channel.id]).toContainEqual(expect.objectContaining({ title: hit.title, start: hit.start }));
+
+        // After restart, search finds the day-5 hit from the persisted index with zero provider requests,
+        // and background fill waits until quietStart resolves.
+        let releaseQuiet!: () => void;
+        const quietStart = () => new Promise<void>((resolve) => (releaseQuiet = resolve));
+        asked.length = 0;
+        const again = new AppModel({ ...services(http, store), quietStart });
+        await again.boot();
+        expect(asked).toEqual([]);
+        again.setQuery("day five");
+        await until(() => again.results().some((r) => r.kind === "guide"));
+        expect(again.results().filter((r) => r.kind === "guide")).toMatchObject([
+            { kind: "guide", title: "Day Five Finals", channel: { id: String(targetId) } },
+        ]);
+        expect(asked).toEqual([]);
+        releaseQuiet();
+        await new Promise((r) => setTimeout(r, 20));
+        // Fresh shards are not re-fetched on boot.
+        expect(asked).toEqual([]);
+
+        // Sign-out clears every guideIndex key from the stick's store.
+        await again.signOut();
+        expect((await store.keys()).filter((k) => k.includes("guideIndex"))).toEqual([]);
+    });
+
+    it("indexes 7 days of an XMLTV link guide for Search while keeping the grid at 2 days", async () => {
+        const fmt = (ms: number) => {
+            const d = new Date(ms);
+            const pad = (n: number) => String(n).padStart(2, "0");
+            return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())} +0000`;
+        };
+        const m3u = `#EXTM3U url-tvg="http://tv.example/guide.xml"\n#EXTINF:-1 tvg-id="ch1" group-title="News",News One\nhttp://tv.example/1.ts\n`;
+        const xml = `<tv>
+            <programme start="${fmt(now + hour)}" stop="${fmt(now + 2 * hour)}" channel="ch1"><title>Today Show</title></programme>
+            <programme start="${fmt(now + 5 * 24 * hour)}" stop="${fmt(now + 5 * 24 * hour + hour)}" channel="ch1"><title>Friday Special</title></programme>
+        </tv>`;
+        const http: Http = {
+            async getJson() {
+                return { status: 404, body: null };
+            },
+            async postJson() {
+                return { status: 404, body: null };
+            },
+            async text(url) {
+                return url.includes("guide.xml") ? xml : m3u;
+            },
+        };
+        const model = new AppModel(services(http));
+        await model.useLogin({ kind: "link", playlistUrl: "http://tv.example/list.m3u" });
+        await model.loadLinkGuide();
+        // Grid stays clipped to 2 days (only Today Show); Search finds Friday Special (day 5) via GuideIndex.
+        const [ch] = model.visibleChannels();
+        expect(model.state.grid[ch.id].map((p) => p.title)).toEqual(["Today Show"]);
+        model.setQuery("friday spec");
+        await until(() => model.results().some((r) => r.kind === "guide"));
+        expect(
+            model
+                .results()
+                .filter((r) => r.kind === "guide")
+                .map((r) => (r.kind === "guide" ? r.title : "")),
+        ).toEqual(["Friday Special"]);
     });
 
     it("plays a past programme from its recording through the one connection, and keeps no position for it", async () => {

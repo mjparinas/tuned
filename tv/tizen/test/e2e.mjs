@@ -415,6 +415,22 @@ try {
         await page.locator(".caption-preview .caption-overlay").scrollIntoViewIfNeeded();
         await page.waitForTimeout(200);
         await shot("7b-captions");
+        const search = page.getByRole("textbox", { name: "Search settings" });
+        await search.fill("guide days");
+        const days = page.getByRole("button", { name: /Guide days to keep/ });
+        await days.waitFor();
+        await page.getByText("Channel numbers").waitFor({ state: "hidden" });
+        if (!(await days.innerText()).includes("3 days")) throw new Error("Guide days must default to 3");
+        await days.focus();
+        await key("ArrowRight");
+        if (!(await days.innerText()).includes("5 days")) throw new Error("Right did not step guide days");
+        await key("ArrowLeft");
+        if (!(await days.innerText()).includes("3 days")) throw new Error("Left did not step guide days");
+        await shot("7c-settings-search");
+        await search.fill("no such setting");
+        await page.getByText('Nothing found for "no such setting"').waitFor();
+        await search.fill("");
+        await page.getByText("Channel numbers").waitFor();
     });
     // The same TV in other languages (docs/decisions/languages.md): German for long words, Arabic drawn right to left,
     // Chinese for another script. Each adds the playlist by its link, as above, then shows Live TV and Settings.

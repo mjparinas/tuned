@@ -205,7 +205,11 @@ internal class PlayerSleepTimer(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                ).apply { bottomMargin = (BANNER_BOTTOM_DP * density).toInt(); marginStart = margin; marginEnd = margin },
+                ).apply {
+                    bottomMargin = (BANNER_BOTTOM_DP * density).toInt()
+                    marginStart = margin
+                    marginEnd = margin
+                },
         )
         refreshButton()
     }

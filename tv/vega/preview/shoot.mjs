@@ -32,6 +32,7 @@ const SCENES = [
     "movie-player",
     "live-favourites",
     "search",
+    "search-guide",
     "movie-details",
     "movie-trailer",
     "movies-sorted",
@@ -97,7 +98,14 @@ for (const scene of SCENES) {
         await page.getByText(below, { exact: true }).evaluate((e) => e.scrollIntoView({ block: "start" }));
         await page.waitForTimeout(100);
     }
+    if (scene === "search-guide") await page.getByText("Harbour Finals", { exact: true }).waitFor();
     await page.screenshot({ path: join(shots, `vega-${scene}.png`) });
+    if (scene === "settings") {
+        await page.getByLabel("Search settings", { exact: true }).fill("guide days");
+        await page.getByText("Guide days to keep", { exact: true }).waitFor();
+        await page.getByText("Start recordings early and end late", { exact: true }).waitFor({ state: "hidden" });
+        await page.screenshot({ path: join(shots, "vega-settings-search.png") });
+    }
 }
 await page.goto(`http://localhost:${port}/?scene=movie-player-captions`);
 await page.getByRole("button", { name: "Sleep timer", exact: true }).click();

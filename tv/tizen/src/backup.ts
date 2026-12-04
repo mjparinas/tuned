@@ -7,10 +7,11 @@ import { hashText, type Item, type Programme } from "@tuned/shared";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
 import { joinTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
+import { smallSettings, type SmallSettings } from "@tuned/shared/small-settings";
 import type { Accent } from "@tuned/shared/tv-calibrate";
 import type { SortOrder } from "@tuned/shared/sort";
 
-export interface SyncSettings {
+export interface SyncSettings extends SmallSettings {
     hide247: boolean;
     sortMovies: SortOrder;
     sortShows: SortOrder;
@@ -49,6 +50,7 @@ export function settingsToTv(s: SyncSettings): TvSettings {
         autoSubtitles: s.autoSubtitles,
         accent: s.accent,
         pureBlack: s.pureBlack,
+        ...smallSettings(s),
     };
 }
 
@@ -77,6 +79,7 @@ export function applyTvToSettings<T extends SyncSettings>(
         autoSubtitles: joined.autoSubtitles,
         accent: joined.accent,
         pureBlack: joined.pureBlack,
+        ...smallSettings(joined),
     };
 }
 
