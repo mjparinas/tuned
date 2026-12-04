@@ -65,6 +65,7 @@ Melvin: auto-get crash and error logs to the backend so issues can be fixed or s
 - **ERROR digest**: when the app leaves the screen, if there were ERROR lines this session and no crash or freeze was uploaded this sitting, one digest goes up with the same scrubbed log and device details. Not every ERROR as its own POST (network blips and expected failures would drown the inbox).
 - **Cap**: at most five automatic uploads per calendar day on the device (`AutoReportRules.DAY_CAP`), under the server's ten-per-window report limit. Usage stats still send only the anonymous `crash` kind ping ([admin](admin.md)); that is separate.
 - **Setting**: Settings › Updates and advanced › Privacy › **Send crash and error reports automatically**, on by default, stored per device (`auto_report`, not in the backup). Off stops uploads; signing out clears the upload bookkeeping (`AppReset`). Manual Send to Tuned is unchanged. Privacy policy: [privacy](../privacy.md#problem-reports).
+- **Never from the tests** (2026-12-03): the unit tests start the real app under Robolectric, and its auto-reports reached the live admin as a "robolectric" device. Gradle sets `tuned.serverUrl` to a dead loopback address for every unit test (`AppContainer.SERVER_URL_PROPERTY`), so reports, usage stats and flag checks from a test never leave the machine; `TestServerUrlTest` pins it.
 
 ## Device smoke test (2026-11-18)
 

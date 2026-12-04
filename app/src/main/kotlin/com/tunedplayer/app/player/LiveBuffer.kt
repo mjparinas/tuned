@@ -209,7 +209,7 @@ internal class LiveBuffer(
         stopRecording()
         closePiece()
         dir.deleteRecursively()
-        leftovers().forEach { it.deleteRecursively() }
+        leftovers().forEach { deleteTree(it) }
     }
 
     /**
@@ -222,7 +222,7 @@ internal class LiveBuffer(
         if (old.isEmpty()) return
         val trash = File(dir.parentFile, "${dir.name}$TRASH${System.nanoTime()}")
         if (dir.renameTo(trash)) {
-            trashCan.execute { trash.deleteRecursively() }
+            trashCan.execute { deleteTree(trash) }
         } else {
             old.forEach { it.delete() }
         }
@@ -371,6 +371,16 @@ internal class LiveBuffer(
                     priority = Thread.MIN_PRIORITY
                 }
             }
+
+        /**
+         * Deletes a folder of old pieces that [release] on another thread may be deleting at the same moment. Kotlin's
+         * `deleteRecursively` throws an AssertionError when the folder vanishes between its own checks (reported from the
+         * LiveBufferTrash thread, 2026-12-03); this treats a file already gone as deleted.
+         */
+        internal fun deleteTree(file: File) {
+            file.listFiles()?.forEach(::deleteTree)
+            file.delete()
+        }
 
         const val PLAYLIST = "live.m3u8"
         const val GATE_WAIT_S = 5L
