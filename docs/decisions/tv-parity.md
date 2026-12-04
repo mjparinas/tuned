@@ -105,18 +105,11 @@ Other labels used only where they are not the four above: **Off by design** (Tun
 
 1. **Full settings sync** for phone-only SettingFields keys (TV-meaningful keys, SharedChannels / SharedCatalog upload, Live filters pin/hide, and accent / pure black already ship; overscan stays device-local).
 2. **Vega guide programme search** beyond the session warm ceilings (500 channels / ~2 days).
-   <<<<<<< HEAD
-3. **Continue watching Edit / Clear all** on Tizen and Vega.
-   \=======
-4. **Hidden countries and languages** (`hidden_regions`) synced and applied on both TVs.
-
-> > > > > > > origin/staging
-
-4. **Guide fixes** (per-channel offset or remap, whole-guide offset, extra guide links).
-5. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
-6. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
-7. **What's new** on the TVs: Melvin to decide.
-8. Smaller leftovers: titles with no show in the playlist at all still do not match on Trakt/Simkl import (pending marks cover deferred rows).
+3. **Guide fixes** (per-channel offset or remap, whole-guide offset, extra guide links).
+4. **Stream info pills**, the **silent-channel fallback**, and **player preferences** (seek steps, controls timeout, video fit, resume prompt).
+5. **Settings search** and the smaller settings (recording padding, reminder lead — Tizen reads the phone's from the account, Vega reminds at the start — guide days, Samsung refresh interval).
+6. **What's new** on the TVs: Melvin to decide.
+7. Smaller leftovers: titles with no show in the playlist at all still do not match on Trakt/Simkl import (pending marks cover deferred rows).
 
 ### Partial (OS-limited) — closest subset already shipped; Android remainder blocked
 
