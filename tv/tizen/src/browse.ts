@@ -7,6 +7,7 @@ import { forKids } from "@tuned/shared/profiles";
 import { hiddenRegionsFrom } from "@tuned/shared/regions";
 import type { Watched } from "@tuned/shared/progress";
 import { search as searchItems } from "@tuned/shared/search";
+import { DEFAULT_REMINDER_LEAD, isReminderLead } from "@tuned/shared/reminders";
 import { isSortOrder, sortItems, type SortOrder } from "@tuned/shared/sort";
 
 /** The Movies and Shows category of titles started and not finished. */
@@ -48,6 +49,8 @@ export interface BrowsePrefs {
     hideFailedOnPlay: boolean;
     /** Settings › Channel health › Hide empty event channels (on by default). */
     hidePlaceholders: boolean;
+    /** Minutes before a programme its reminder comes: the phone's Remind me before a programme, from the account. */
+    reminderLeadMin: number;
 }
 
 export const DEFAULT_BROWSE: BrowsePrefs = {
@@ -68,6 +71,7 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
+    reminderLeadMin: DEFAULT_REMINDER_LEAD,
 };
 
 /** Saved settings, with anything missing or unreadable put back to the default. */
@@ -94,6 +98,7 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         hideDeadChannels: saved?.hideDeadChannels !== false,
         hideFailedOnPlay: saved?.hideFailedOnPlay !== false,
         hidePlaceholders: saved?.hidePlaceholders !== false,
+        reminderLeadMin: isReminderLead(saved?.reminderLeadMin) ? saved.reminderLeadMin : DEFAULT_BROWSE.reminderLeadMin,
     };
 }
 

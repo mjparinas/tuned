@@ -7,6 +7,7 @@ import {
     joinTvSettings,
     mergeSettingsIntoCopy,
     refreshRequestedAt,
+    reminderLeadFromBackup,
     TV_SETTING_KEYS,
     tvSettingsFromBackup,
 } from "./settings-sync.ts";
@@ -128,4 +129,12 @@ test("countries hidden on the phone reach the TV; seen_regions stays on each dev
     assert.deepEqual(joined.hiddenRegions, ["IN", "none"]);
     const kept = joinTvSettings({ ...DEFAULT_TV_SETTINGS, hiddenRegions: ["FR"] }, { hiddenRegions: [] }, new Set(["hidden_regions"]));
     assert.deepEqual(kept.hiddenRegions, ["FR"]);
+});
+
+test("the phone's reminder lead is read from the backup, and only a lead the TVs offer", () => {
+    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 10 } }), 10);
+    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 0 } }), 0);
+    assert.equal(reminderLeadFromBackup({ reminder_lead_minutes: { i: 7 } }), null);
+    assert.equal(reminderLeadFromBackup({}), null);
+    assert.equal(reminderLeadFromBackup(null), null);
 });

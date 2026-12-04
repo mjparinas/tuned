@@ -50,7 +50,7 @@ import {
 } from "@tuned/shared/lists";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
-import { tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import { reminderLeadFromBackup, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
@@ -979,7 +979,9 @@ export async function takeBackup(text: string): Promise<void> {
     await kv.set(KEYS.follows, JSON.stringify(followed));
     try {
         const copy = syncCopyOf(parseKeepingIds(text));
-        const next = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
+        const joined = applyTvToSettings(settings.get(), tvSettingsFromBackup(copy?.settings), settingsChanged);
+        // The reminder lead is changed on the phone only, so the account's always wins (playlist.md › Guide reminders).
+        const next = { ...joined, reminderLeadMin: reminderLeadFromBackup(copy?.settings) ?? joined.reminderLeadMin };
         if (JSON.stringify(next) !== JSON.stringify(settings.get())) {
             settings.set(next);
             applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });

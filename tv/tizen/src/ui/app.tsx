@@ -122,7 +122,7 @@ export function App() {
     );
 }
 
-/** A live-event reminder that has come due, while the app is open. */
+/** A reminder (a guide programme or a live event) that has come due, while the app is open. */
 function DueReminder() {
     const due = useStore(dueReminder);
     if (!due) return null;
