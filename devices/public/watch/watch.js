@@ -6,6 +6,21 @@ import { enhanceSelect } from "/select.js";
 import { isPreviewHost } from "/check/verdict.mjs";
 import { ago, applyFilters, fromAppCopy, NO_FILTERS, nowNext, parseWholeIds, platformOf, vlcLink } from "/account/channels/core.mjs";
 import { playStream } from "/watch/player.mjs";
+import {
+    favouriteIds,
+    focusedRow,
+    focusRow,
+    logo,
+    nextChannel,
+    openShortcuts,
+    ownsKeys,
+    profileOf,
+    saveFavourite,
+    shortcutFor,
+    starButton,
+    stepRow,
+    withFavourite,
+} from "/account/channels/channel-ui.mjs";
 
 const $ = (id) => document.getElementById(id);
 const HOUR = 3_600_000;
@@ -24,7 +39,14 @@ const state = {
     playing: null,
     browserId: null,
     leaseTimer: null,
+    // Favourites, renames and logos from the account backup, as Channels and guide shows them (docs/decisions/web.md).
+    profiles: [],
+    profileId: 1,
+    channelEdits: {},
+    favouritesOnly: false,
 };
+
+const FAVOURITES_KEY = "tuned.watch.favourites";
 
 let stopPlay = () => {};
 
@@ -146,23 +168,42 @@ function onNow(channel) {
     return now?.title ?? "";
 }
 
+/** A channel as the account shows it: renamed, its logo changed, and whether it's a favourite of the profile chosen. */
+function display(c) {
+    const edit = c.id ? state.channelEdits[c.id] : null;
+    const favourites = favouriteIds(profileOf(state.profiles, state.profileId));
+    return { ...c, name: edit?.name || c.name, logo: edit?.logo || c.logo, favourite: Boolean(c.id && favourites.has(c.id)) };
+}
+
 function drawList() {
     const nowOf = (c) => {
         if (!c.epgId) return null;
         return nowNext(state.guide.get(c.epgId), Date.now()).now;
     };
-    state.items = applyFilters(state.channels, { ...NO_FILTERS, query: state.query }, nowOf);
+    // A redraw replaces the rows, so the focus goes back to the same place in the list (↑ ↓ and F keep working).
+    const focused = focusedRow();
+    state.items = applyFilters(
+        state.channels.map(display),
+        { ...NO_FILTERS, query: state.query, favourites: state.favouritesOnly && canFavourite() },
+        nowOf,
+    );
     const slice = state.items.slice(0, state.shown);
     $("count").textContent = state.items.length
         ? `${Math.min(state.shown, state.items.length).toLocaleString("en-CA")} of ${state.items.length.toLocaleString("en-CA")} channels`
-        : state.channels.length
-          ? "No channels match."
-          : "";
+        : state.favouritesOnly && state.channels.length && !state.query
+          ? "No favourites yet. Press the star beside a channel to add it."
+          : state.channels.length
+            ? "No channels match."
+            : "";
+    $("fav-toggle").hidden = !canFavourite();
+    $("fav-toggle").setAttribute("aria-pressed", String(state.favouritesOnly && canFavourite()));
     $("list").replaceChildren(
-        ...slice.map((c) => {
+        ...slice.map((c, index) => {
             const li = document.createElement("li");
+            li.dataset.channel = String(index);
             const btn = document.createElement("button");
             btn.type = "button";
+            btn.dataset.row = "";
             if (state.playing && state.playing.url === c.url) btn.setAttribute("aria-current", "true");
             const num = Object.assign(document.createElement("span"), { className: "num", textContent: c.number || "" });
             const meta = Object.assign(document.createElement("span"), { className: "meta" });
@@ -170,12 +211,129 @@ function drawList() {
                 Object.assign(document.createElement("span"), { className: "name", textContent: c.name }),
                 Object.assign(document.createElement("span"), { className: "on-now", textContent: onNow(c) }),
             );
-            btn.append(num, meta);
+            btn.append(num, logo(c, "small"), meta);
             btn.onclick = () => play(c);
             li.append(btn);
+            if (c.id) li.append(starButton(c, c.favourite, () => toggleFavourite(c)));
             return li;
         }),
     );
+    if (focused >= 0 && slice.length) focusRow(Math.min(focused, slice.length - 1));
+}
+
+// ---------- favourites ----------
+
+/** Favourites need the app's channel ids (newer apps send them with the copy). */
+function canFavourite() {
+    return state.channels.some((c) => c.id);
+}
+
+function setFavouritesOnly(on) {
+    state.favouritesOnly = on;
+    state.shown = PAGE;
+    try {
+        localStorage.setItem(FAVOURITES_KEY, on ? "1" : "");
+    } catch {
+        // Private browsing: the choice lasts until the page closes.
+    }
+    drawList();
+}
+
+/** Stars a channel at once, then saves it into the account backup so the app gets it; puts it back if that fails. */
+async function toggleFavourite(c) {
+    if (!c?.id) return;
+    const profile = profileOf(state.profiles, state.profileId);
+    const on = !favouriteIds(profile).has(c.id);
+    const before = state.profiles;
+    state.profiles = withFavourite(state.profiles, state.profileId, c.id, on);
+    drawList();
+    const saved = await saveFavourite({ profileId: profile?.id, itemId: c.id, on });
+    if (!saved.ok) {
+        state.profiles = before;
+        drawList();
+        tell("list-message", saved.text, "error");
+        return;
+    }
+    takeLibrary(saved.library);
+    drawList();
+    tell("list-message", on ? `${c.name} added to favourites.` : `${c.name} removed from favourites.`, "ok");
+}
+
+function takeLibrary(library) {
+    state.profiles = library.profiles ?? state.profiles;
+    state.channelEdits = library.channelEdits ?? state.channelEdits;
+    if (!state.profiles.some((p) => p.id === state.profileId)) state.profileId = state.profiles[0]?.id ?? 1;
+}
+
+/** A profile picker beside the playlist when the account has more than one, so the stars are that profile's. */
+function drawProfiles() {
+    const many = state.profiles.length > 1;
+    $("profile-field").hidden = !many;
+    if (!many) return;
+    $("profile").replaceChildren(...state.profiles.map((p) => new Option(p.name, String(p.id))));
+    $("profile").value = String(state.profileId);
+    enhanceSelect($("profile"));
+    $("profile").onchange = () => {
+        state.profileId = Number($("profile").value);
+        drawList();
+    };
+}
+
+// ---------- keyboard shortcuts (? lists them) ----------
+
+function moveRow(delta) {
+    const to = stepRow(focusedRow(), delta, state.items.length);
+    if (to < 0) return;
+    if (to >= state.shown) {
+        state.shown = to + PAGE;
+        drawList();
+    }
+    focusRow(to);
+}
+
+/** Channel up and down from the one playing, through the list as filtered; play() closes the old stream first. */
+function zap(delta) {
+    const next = nextChannel(state.items, state.playing, delta, (a, b) => a.url === b.url);
+    if (!next) return;
+    play(next);
+    const at = state.items.indexOf(next);
+    if (at >= 0 && at < state.shown) document.querySelector(`[data-channel="${at}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+function onKey(e) {
+    if (e.defaultPrevented || e.isComposing || !state.channels.length) return;
+    if (document.querySelector("dialog[open]")) return; // A dialog keeps its own keys; Esc closes it.
+    const search = $("search");
+    const action = shortcutFor(e, "watch", ownsKeys(e.target), e.target === search);
+    if (!action) return;
+    const video = $("video");
+    if (action === "search") search.focus();
+    else if (action === "help") openShortcuts("watch");
+    else if (action === "down") moveRow(1);
+    else if (action === "up") moveRow(-1);
+    else if (action === "next") zap(1);
+    else if (action === "previous") zap(-1);
+    else if (action === "favourite") {
+        const at = focusedRow();
+        const c = at >= 0 ? state.items[at] : state.playing && display(state.playing);
+        if (!c?.id) return;
+        toggleFavourite(c);
+    } else if (action === "mute") {
+        if (!state.playing) return;
+        video.muted = !video.muted;
+        tell("play-status", video.muted ? "Muted." : "Sound on.", "ok");
+    } else if (action === "playpause") {
+        if (!state.playing) return;
+        if (video.paused) video.play().catch(() => {});
+        else video.pause();
+    } else if (action === "escape") {
+        if (!search.value) return;
+        search.value = "";
+        state.query = "";
+        state.shown = PAGE;
+        drawList();
+    }
+    e.preventDefault();
 }
 
 function setChannelsLoading(on) {
@@ -336,6 +494,12 @@ async function start() {
         finishLoading();
         return showGate("signed-out");
     }
+    takeLibrary(library);
+    try {
+        state.favouritesOnly = localStorage.getItem(FAVOURITES_KEY) === "1";
+    } catch {
+        state.favouritesOnly = false;
+    }
     const playlists = (library.playlists ?? []).filter((p) => p.kind === "xtream" || p.kind === "link" || p.kind === "file");
     state.playlists = playlists;
     if (!playlists.length) {
@@ -354,6 +518,10 @@ async function start() {
     $("playlist").replaceChildren(...playlists.map((p) => new Option(p.name || p.detail || p.kind, p.id)));
     $("playlist").value = first.id;
     enhanceSelect($("playlist"));
+    drawProfiles();
+    $("fav-toggle").onclick = () => setFavouritesOnly(!state.favouritesOnly);
+    $("keys-button").onclick = () => openShortcuts("watch");
+    document.addEventListener("keydown", onKey);
     $("playlist").onchange = () => {
         const p = state.playlists.find((x) => x.id === $("playlist").value);
         if (p) openPlaylist(p);
