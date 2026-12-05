@@ -692,6 +692,9 @@ class SyncRepository(
     /** Where the guide named in the last playlist's `#EXTM3U` line is kept, for plain playlists without a guide link. */
     private val headerGuide get() = File(dir, "header-guide")
 
+    /** The guide link the playlist's own first line names, or null: what Export as M3U writes for a plain playlist. */
+    fun headerGuideLink(): String? = headerGuide.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }
+
     /** Peeks at the first line for `x-tvg-url` and puts the reader back, so the parser still sees every line. */
     private fun rememberHeaderGuide(reader: BufferedReader) {
         reader.mark(HEADER_PEEK)

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">निर्यात करें</string>
+    <string name="export_title">M3U के रूप में निर्यात करें</string>
+    <string name="export_intro">इस प्लेलिस्ट को एक M3U फ़ाइल के रूप में सहेजता है जिसे कोई दूसरा प्लेयर खोल सकता है, आपके बदले हुए चैनल नामों, बदले हुए लोगो और गाइड सुधारों के साथ।</string>
+    <string name="export_warning_title">इस फ़ाइल में आपका लॉगिन है</string>
+    <string name="export_warning">इसके हर स्ट्रीम लिंक में आपके खाते की जानकारी है। जिसके पास भी यह फ़ाइल है वह आपका खाता इस्तेमाल कर सकता है, इसलिए इसे ऐसी जगह रखें जहाँ केवल आप पहुँच सकें और इसे साझा न करें।</string>
+    <string name="export_live_summary">हमेशा शामिल</string>
+    <string name="export_shows_summary">केवल वे एपिसोड जो पहले से इस डिवाइस पर हैं। जो शो आपने नहीं खोला, उसके अभी कोई एपिसोड नहीं हैं।</string>
+    <string name="export_skip_hidden">जो छिपा है उसे छोड़ दें</string>
+    <string name="export_skip_hidden_summary">छिपे हुए समूह, देश और भाषाएँ, और स्कैन द्वारा छिपाए गए चैनल</string>
+    <string name="export_count">लिखी जाने वाली स्ट्रीम: %1$s</string>
+    <string name="export_counting">गिनती हो रही है…</string>
+    <string name="export_save">सहेजने की जगह चुनें</string>
+    <string name="export_starting">शुरू हो रहा है…</string>
+    <string name="export_progress">%2$s में से %1$s लिखी जा रही हैं</string>
+    <string name="export_saved">आपकी चुनी हुई फ़ाइल में सहेजा गया। लिखी गई स्ट्रीम: %1$s</string>
+    <string name="export_failed">फ़ाइल लिखी नहीं जा सकी। जो लिखा गया था उसे हटा दिया गया।</string>
+    <string name="export_cancelled">निर्यात रद्द किया गया। अधूरी फ़ाइल हटा दी गई।</string>
+    <string name="export_nothing">इन विकल्पों के साथ निर्यात करने के लिए कुछ नहीं है।</string>
+    <string name="export_refused_portal">MAC पोर्टल हर बार चैनल चलने पर एक नया लिंक बनाता है, जो जल्द ही काम करना बंद कर देता है, इसलिए ऐसे लिंक की फ़ाइल कहीं नहीं चलेगी। यह प्लेलिस्ट निर्यात नहीं की जा सकती।</string>
+    <string name="export_refused_media">Plex, Jellyfin और Emby हर बार कुछ चलने पर एक नया लिंक बनाते हैं, इसलिए ऐसे लिंक की फ़ाइल कहीं नहीं चलेगी। यह प्लेलिस्ट निर्यात नहीं की जा सकती।</string>
+</resources>

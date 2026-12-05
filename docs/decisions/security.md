@@ -4,6 +4,8 @@
 
 **Never in chat, logs or the repo.** Nobody asks for the login outside the app. Errors that might contain a URL pass through `XtreamUrls.redact`. `.gitignore` blocks playlists, guides and `.env` files. Testing against the real server uses a local `.env` on Melvin's machine.
 
+**Export as M3U is a secret** (Melvin, 2026-12-05; [playlist](playlist.md#export-as-m3u-melvin-2026-12-05)). An exported `.m3u` holds the login inside every Xtream stream link (and often the guide link). The person chooses where it is saved; Tuned never uploads the file, never keeps a second copy, never logs a stream row or a line of it (failures are a kind of error with the message redacted), and the screen and website warn before writing that anyone with the file can use the account.
+
 **Masking the login in logs** also covers its link form (`p%40ss` for `p@ss`, 2026-11-18): an Xtream playlist's live links are `http://host/<user>/<pass>/<id>`, with no `/live/` for the pattern scrubber to spot, so a password with symbols in it reached the log in Settings.
 
 **Third-party CI actions that receive a secret are pinned to a commit**, not a tag (2026-11-18), so a moved tag can't swap in other code: today that is the Play upload action, which holds the Play service account.

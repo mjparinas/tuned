@@ -24,6 +24,7 @@ import com.tunedplayer.app.data.PeopleRepository
 import com.tunedplayer.app.data.PhoneSignIn
 import com.tunedplayer.app.data.Picks
 import com.tunedplayer.app.data.PlaylistCache
+import com.tunedplayer.app.data.PlaylistExport
 import com.tunedplayer.app.data.PlaylistSession
 import com.tunedplayer.app.data.ProfileRepository
 import com.tunedplayer.app.data.Recordings
@@ -189,6 +190,9 @@ class AppContainer(
     val recordings by lazy { Recordings(context) }
     val lists by lazy { OwnLists(db) }
     val channelEditor by lazy { ChannelEditor(db) }
+
+    /** Settings › Playlists › Export as M3U: the playlist in use written to a file the person picks (it holds the login). */
+    val playlistExport by lazy { PlaylistExport(db, credentials::load) { sync.headerGuideLink() } }
     val picks by lazy { Picks(db, appScope) { TvHome.schedule(context) } }
     val connectivity by lazy { Connectivity(context, appScope) }
 
