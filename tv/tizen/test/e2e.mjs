@@ -323,6 +323,23 @@ try {
         for (let i = 0; i < 6 && !(await focused()).includes("CBC News"); i++) await key("ArrowDown");
         if (!(await focused()).includes("CBC News")) throw new Error(`Back from events left focus on "${await focused()}"`);
     });
+    await step("Live TV switches between Guide and List using ordinary remote keys", async () => {
+        await key("ArrowUp");
+        for (let i = 0; i < 8 && (await focused()).trim() !== "Guide"; i++) await key("ArrowLeft");
+        if ((await focused()).trim() !== "Guide") throw new Error(`Cannot reach Guide. Focus is on "${await focused()}"`);
+        await key("Enter");
+        await page.locator(".grid").waitFor();
+        await page.getByRole("button", { name: "List", exact: true }).waitFor();
+        // The grid takes focus when it opens; climb back to the List chip before OK.
+        for (let i = 0; i < 12 && (await focused()).trim() !== "List"; i++) await key("ArrowUp");
+        for (let i = 0; i < 8 && (await focused()).trim() !== "List"; i++) await key("ArrowLeft");
+        if ((await focused()).trim() !== "List") throw new Error(`Cannot reach List. Focus is on "${await focused()}"`);
+        await key("Enter");
+        await page.locator(".channel").first().waitFor();
+        await page.getByRole("button", { name: "Guide", exact: true }).waitFor();
+        for (let i = 0; i < 6 && !(await focused()).includes("CBC News"); i++) await key("ArrowDown");
+        if (!(await focused()).includes("CBC News")) throw new Error(`Focus is on "${await focused()}"`);
+    });
     await step("Green shows the guide grid, and a past programme replays from its recording", async () => {
         await remote(GREEN);
         await page.locator(".grid").waitFor();

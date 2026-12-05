@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">Exporter</string>
+    <string name="export_title">Exporter en M3U</string>
+    <string name="export_intro">Enregistre cette playlist dans un fichier M3U qu\'un autre lecteur peut ouvrir, avec vos chaînes renommées, vos logos modifiés et vos corrections du guide.</string>
+    <string name="export_warning_title">Ce fichier contient vos identifiants</string>
+    <string name="export_warning">Chaque lien de flux qu\'il contient porte les informations de votre compte. Toute personne qui a le fichier peut utiliser votre compte : gardez-le dans un endroit accessible à vous seul et ne le partagez pas.</string>
+    <string name="export_live_summary">Toujours incluse</string>
+    <string name="export_shows_summary">Seulement les épisodes déjà sur cet appareil. Une série que vous n\'avez pas ouverte n\'en a pas encore.</string>
+    <string name="export_skip_hidden">Laisser de côté ce qui est masqué</string>
+    <string name="export_skip_hidden_summary">Groupes, pays et langues masqués, et chaînes masquées par une analyse</string>
+    <string name="export_count">Flux à écrire : %1$s</string>
+    <string name="export_counting">Comptage…</string>
+    <string name="export_save">Choisir où enregistrer</string>
+    <string name="export_starting">Démarrage…</string>
+    <string name="export_progress">Écriture de %1$s sur %2$s</string>
+    <string name="export_saved">Enregistré dans le fichier choisi. Flux écrits : %1$s</string>
+    <string name="export_failed">Le fichier n\'a pas pu être écrit. Ce qui avait été écrit a été supprimé.</string>
+    <string name="export_cancelled">Exportation annulée. Le fichier inachevé a été supprimé.</string>
+    <string name="export_nothing">Il n\'y a rien à exporter avec ces choix.</string>
+    <string name="export_refused_portal">Un portail MAC crée un nouveau lien à chaque lecture d\'une chaîne, et ce lien cesse vite de fonctionner : un fichier de ces liens ne se lirait nulle part. Cette playlist ne peut pas être exportée.</string>
+    <string name="export_refused_media">Plex, Jellyfin et Emby créent un nouveau lien à chaque lecture : un fichier de ces liens ne se lirait nulle part. Cette playlist ne peut pas être exportée.</string>
+</resources>

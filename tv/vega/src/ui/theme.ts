@@ -35,29 +35,19 @@ export type Colours = {
     scrim: string;
 };
 
-const BASE: Omit<Colours, "bg" | "glow" | "primary" | "onPrimary" | "focus" | "violet"> = {
+const BASE: Omit<Colours, "bg" | "glow" | "primary" | "onPrimary" | "focus" | "violet" | "primarySoft" | "onPrimarySoft"> = {
     card: "#1e1c25",
     card2: "#29262f",
     line: "#34313a",
     text: "#e6e1ea",
     muted: "#cac4d0",
-    primarySoft: "#4325d6",
-    onPrimarySoft: "#e6deff",
     teal: "#5fdcc3",
     danger: "#ffb4ab",
     scrim: "rgba(14, 11, 26, 0.78)",
 };
 
 /** Default violet look before Settings have loaded. */
-export const colours: Colours = {
-    ...BASE,
-    bg: DEFAULT_BG,
-    glow: ACCENT_LOOK.VIOLET.glow,
-    primary: ACCENT_LOOK.VIOLET.primary,
-    onPrimary: ACCENT_LOOK.VIOLET.onPrimary,
-    violet: ACCENT_LOOK.VIOLET.swatch,
-    focus: ACCENT_LOOK.VIOLET.primary,
-};
+export const colours: Colours = coloursFor("VIOLET", false);
 
 export function coloursFor(accent: Accent, pureBlack: boolean): Colours {
     const look = ACCENT_LOOK[accent] ?? ACCENT_LOOK.VIOLET;
@@ -69,8 +59,8 @@ export function coloursFor(accent: Accent, pureBlack: boolean): Colours {
         onPrimary: look.onPrimary,
         violet: look.swatch,
         focus: look.primary,
-        primarySoft: look.swatch,
-        onPrimarySoft: look.primary,
+        primarySoft: look.container,
+        onPrimarySoft: look.onContainer,
     };
 }
 

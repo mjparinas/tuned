@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">录制剧集</string>
+    <string name="series_record_once">只录一次</string>
+    <string name="series_recorded">每次播出都会录制 %1$s</string>
+    <string name="series_already">该剧集已在录制</string>
+    <string name="series_rules">剧集录制</string>
+    <string name="series_rules_empty">还没有剧集录制规则。在节目指南中长按某个节目的“录制”。</string>
+    <string name="series_rule_channel">在 %1$s</string>
+    <string name="series_rule_any_channel">任意频道</string>
+    <string name="series_rule_this_channel">仅此频道</string>
+    <string name="series_rule_skip_repeats">跳过重播</string>
+    <string name="series_rule_keep">保留录制</string>
+    <string name="series_rule_keep_all">全部保留</string>
+    <string name="series_rule_remove">停止录制剧集</string>
+    <string name="series_rule_removed">不再录制 %1$s</string>
+    <string name="series_working">正在更新剧集录制…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="other">保留最新 %1$d 个</item>
+    </plurals>
+</resources>

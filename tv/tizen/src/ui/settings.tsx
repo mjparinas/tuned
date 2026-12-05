@@ -11,6 +11,7 @@ import {
     resetCaptionStyle,
     type CaptionStyle,
 } from "@tuned/shared/captions";
+import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
@@ -456,6 +457,18 @@ export function Settings(props: { height: number }) {
                     <span class="grow">{t.skipIntroSetting}</span>
                     <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
                 </button>
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        const at = SKIP_CREDITS_MS.indexOf(s.skipCreditsMs as (typeof SKIP_CREDITS_MS)[number]);
+                        void saveSettings({ skipCreditsMs: SKIP_CREDITS_MS[(at + 1) % SKIP_CREDITS_MS.length] ?? 30_000 });
+                    }}
+                >
+                    <span class="grow">{t.skipCreditsSetting}</span>
+                    <span>{s.skipCreditsMs === 0 ? t.skipIntroOff : t.seconds(s.skipCreditsMs / 1000)}</span>
+                </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
                 <Stepper
                     label={sc.guideDays}
@@ -671,6 +684,7 @@ function RecordingsSection() {
                 format={(m) => (m === 0 ? sc.recordPaddingOff : sc.recordPaddingMin(m))}
                 onChange={(m) => void saveSettings({ recordPaddingMin: m })}
             />
+            <SeriesRulesBlock />
             {!list.length ? <p class="muted">{t.noRecordings}</p> : null}
             {list.map((r) => (
                 <div class="row" key={r.id} data-row>
@@ -683,6 +697,48 @@ function RecordingsSection() {
                 </div>
             ))}
         </section>
+    );
+}
+
+function SeriesRulesBlock() {
+    const [rules, setRules] = useState<{ id: number; title: string; channelName: string; anyChannel?: boolean }[]>([]);
+    useEffect(() => {
+        let alive = true;
+        void import("@tuned/shared/series-rules").then(async ({ activeSeriesRules }) => {
+            const { kv } = await import("../db.ts");
+            const list = await activeSeriesRules(kv);
+            if (alive) setRules([...list]);
+        });
+        return () => {
+            alive = false;
+        };
+    }, []);
+    return (
+        <div>
+            <h3>{t.seriesRules}</h3>
+            <p class="muted small">{t.seriesRulesNote}</p>
+            {!rules.length ? <p class="muted">{t.seriesRulesEmpty}</p> : null}
+            {rules.map((r) => (
+                <div class="row" key={r.id} data-row>
+                    <span class="grow">
+                        {r.title}
+                        <span class="muted"> · {r.anyChannel ? t.seriesRuleAnyChannel : r.channelName}</span>
+                    </span>
+                    <Button
+                        label={t.seriesRuleRemove}
+                        onClick={() => {
+                            void import("@tuned/shared/series-rules").then(async ({ removeSeriesRule }) => {
+                                const { kv } = await import("../db.ts");
+                                await removeSeriesRule(kv, r.id);
+                                setRules((prev) => prev.filter((x) => x.id !== r.id));
+                                const { runBackupSync } = await import("../app.ts");
+                                void runBackupSync();
+                            });
+                        }}
+                    />
+                </div>
+            ))}
+        </div>
     );
 }
 

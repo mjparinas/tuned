@@ -217,9 +217,13 @@ test("every click says what it did", () => {
 
 test("a channel's .m3u file opens in any player, and names are safe for files", () => {
     const text = m3uFor([{ name: 'A, "B"\nC', group: "News", epgId: "a.ca", logo: "", url: "http://p/1.ts\n" }]);
-    assert.equal(text, '#EXTM3U\n#EXTINF:-1 tvg-id="a.ca" group-title="News",A   B C\nhttp://p/1.ts\n');
+    assert.equal(text, '#EXTM3U\n#EXTINF:-1 tvg-id="a.ca" tvg-name="A,  B C" group-title="News",A,  B C\nhttp://p/1.ts\n');
+    assert.equal(
+        m3uFor([{ name: "CBC", url: "http://p/1.ts", epgId: "fix:7" }]),
+        '#EXTM3U\n#EXTINF:-1 tvg-name="CBC",CBC\nhttp://p/1.ts\n',
+    );
     assert.equal(fileName('TSN 1: "HD"/East'), "TSN 1 HD East.m3u");
-    assert.equal(fileName(""), "channel.m3u");
+    assert.equal(fileName(""), "Tuned playlist.m3u");
 });
 
 test("the app's copy becomes channels and a guide, with the login put back", () => {

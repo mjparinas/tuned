@@ -218,9 +218,25 @@
                         <p class="message" id="lists-message" role="status" aria-live="polite"></p>
                     </section>
 
+                    <section class="card span" id="export-card" aria-labelledby="export-title" hidden>
+                        <h2 id="export-title">Export as M3U</h2>
+                        <p class="small">
+                            Saves the channels Tuned has for this playlist — with your renamed channels and changed logos — as an M3U file
+                            another player can open. The file never leaves this browser: Tuned does not upload or keep a copy.
+                        </p>
+                        <p class="export-warning" role="status">
+                            <strong>This file contains your login.</strong> Every stream link in it holds your account details. Anyone who
+                            has the file can use your account, so keep it somewhere only you can reach and don't share it.
+                        </p>
+                        <div class="actions">
+                            <button type="button" id="export-m3u">Download M3U</button>
+                        </div>
+                        <p class="message" id="export-message" role="status" aria-live="polite"></p>
+                    </section>
+
                     <section class="card span" id="whole-card" aria-labelledby="whole-title">
                         <h2 id="whole-title">The whole playlist in VLC</h2>
-                        <p class="small">VLC reads every channel itself, without the guide.</p>
+                        <p class="small">VLC reads every channel itself from the provider's own playlist link, without Tuned's edits.</p>
                         <div class="whole" role="group" aria-labelledby="whole-title">
                             <a class="button quiet" id="whole-vlc" hidden>Open the whole playlist in VLC</a>
                             <button type="button" class="quiet" id="whole-file">Playlist file for VLC</button>

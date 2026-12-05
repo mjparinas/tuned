@@ -14,6 +14,7 @@ import {
     type CaptionStyle,
 } from "./captions.ts";
 import { isOffset } from "./guide-apply.ts";
+import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "./credits.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
 import { locksFromWire } from "./locks.ts";
 import {
@@ -68,6 +69,8 @@ export interface TvSettings {
     readonly backupCopies: boolean;
     readonly autoPlayNext: boolean;
     readonly skipIntroMs: number;
+    /** Settings › Skip credits button length in ms (0 = Off). */
+    readonly skipCreditsMs: number;
     readonly autoSubtitles: boolean;
     /** Settings › Appearance › Accent colour; Android stores the enum name (`VIOLET`…). */
     readonly accent: Accent;
@@ -124,6 +127,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     backupCopies: true,
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
@@ -333,6 +337,12 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         key: "skip_intro_ms",
         prop: "skipIntroMs",
         fromWire: (v) => (typeof v === "number" && isSkipIntroMs(v) ? v : undefined),
+        toWire: (l) => ({ l }),
+    }),
+    field({
+        key: "skip_credits_ms",
+        prop: "skipCreditsMs",
+        fromWire: (v) => (typeof v === "number" && isSkipCreditsMs(v) ? v : undefined),
         toWire: (l) => ({ l }),
     }),
     // Auto-tune

@@ -555,6 +555,7 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
 export async function runBackupSync(): Promise<boolean> {
     if (!account.get().signedIn) return false;
     const { loadIntros, replaceIntros } = await import("@tuned/shared/intro");
+    const { loadSeriesRules, saveSeriesRules } = await import("@tuned/shared/series-rules");
     const result = await syncAccountBackup({
         account: tunedAccount,
         store: kv,
@@ -562,6 +563,7 @@ export async function runBackupSync(): Promise<boolean> {
         settings: settings.get(),
         playlists: playlists.get().map((p) => p.login),
         intros: () => loadIntros(kv),
+        seriesRules: () => loadSeriesRules(kv),
         changedSince: settingsChanged,
         log,
     });
@@ -570,6 +572,7 @@ export async function runBackupSync(): Promise<boolean> {
     settingsChanged.clear();
     await savingSettings;
     await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
+    await safely("Backup", () => saveSeriesRules(kv, result.seriesRules), undefined);
     if (result.copyText) await takeBackup(result.copyText, { settingsAlreadyApplied: true });
     // With the backup run, also keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
     await shareChannelsNow(true);
@@ -1036,7 +1039,9 @@ export async function takeBackup(text: string, { settingsAlreadyApplied = false 
             await adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
             const { introsFromCopy } = await import("@tuned/shared/backup-sync");
             const { replaceIntros } = await import("@tuned/shared/intro");
+            const { saveSeriesRules, seriesRulesFromCopy } = await import("@tuned/shared/series-rules");
             await replaceIntros(kv, introsFromCopy(copy));
+            await saveSeriesRules(kv, seriesRulesFromCopy(copy));
         }
         // Extra guide links from the phone: keep them on matching playlists so the next guide refresh fills gaps.
         if (Array.isArray(copy?.playlists)) {

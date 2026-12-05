@@ -3,4 +3,6 @@
     <string name="skip_intro">इंट्रो छोड़ें</string>
     <string name="settings_skip_intro">इंट्रो छोड़ें बटन</string>
     <string name="settings_skip_intro_off">बंद</string>
+    <string name="skip_credits">क्रेडिट छोड़ें</string>
+    <string name="settings_skip_credits">क्रेडिट छोड़ें बटन</string>
 </resources>

@@ -12,6 +12,7 @@ import com.tunedplayer.app.data.BufferMode
 import com.tunedplayer.app.premium.LockedRow
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.offline.SeriesRulesSection
 import com.tunedplayer.app.work.TvHome
 
 @Composable
@@ -44,6 +45,18 @@ internal fun PlaybackPage(
             }
         },
     ) { ms -> vm.update { it.copy(skipIntroMs = ms) } }
+    ChoiceRow(
+        stringResource(R.string.settings_skip_credits),
+        listOf(0L, 15_000L, 30_000L, 45_000L, 60_000L, 90_000L, 120_000L),
+        settings.skipCreditsMs,
+        label = { ms ->
+            if (ms == 0L) {
+                stringResource(R.string.settings_skip_intro_off)
+            } else {
+                pluralStringResource(R.plurals.seconds, (ms / 1000).toInt(), (ms / 1000).toInt())
+            }
+        },
+    ) { ms -> vm.update { it.copy(skipCreditsMs = ms) } }
     // Pause and rewind live TV is Premium (docs/decisions/premium.md).
     if (!premiumUnlocked()) {
         LockedRow(stringResource(R.string.settings_live_rewind))
@@ -72,6 +85,8 @@ internal fun PlaybackPage(
                 }
             },
         ) { m -> vm.update { it.copy(recordPaddingMinutes = m) } }
+        // On a TV there is no Downloads page; series rules live here beside the padding. Phones use Downloads.
+        if (isTelevision()) SeriesRulesSection()
     }
     ChoiceRow(
         stringResource(R.string.settings_buffer),

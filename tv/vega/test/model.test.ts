@@ -261,6 +261,52 @@ describe("Movies and Shows on Vega", () => {
         expect(model.state.vodSpeed).toBe(1.25);
     });
 
+    it("offers Skip credits for Settings' length, then the length learned from Next by hand", async () => {
+        let at = 10;
+        const length = 600;
+        const player = {
+            open: async () => {},
+            close: async () => {},
+            position: () => ({ at, length }),
+            seekTo: (seconds: number) => {
+                at = seconds;
+            },
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            { id: "e42", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/42.mp4" },
+            { id: "e43", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/43.mp4" },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        // Settings' 30 s: nothing at 50 s left, the button at 25 s left, and not while paused.
+        expect(model.skipCreditsVisible(550, 600, false, false)).toBe(false);
+        expect(model.skipCreditsVisible(575, 600, false, false)).toBe(true);
+        expect(model.skipCreditsVisible(575, 600, true, false)).toBe(false);
+        // With the controls up near the end, Next episode is the button.
+        expect(model.skipCreditsVisible(575, 600, false, true)).toBe(false);
+        // Next by hand with 50 s left teaches this show's credits.
+        at = 550;
+        await model.playNextEpisode();
+        expect(model.state.vod?.id).toBe("e42");
+        expect(model.skipCreditsVisible(550, 600, false, false)).toBe(true);
+        expect(model.skipCreditsVisible(540, 600, false, false)).toBe(false);
+        // The button starts the next episode on the one connection, and teaches nothing.
+        at = 590;
+        model.skipCredits();
+        await until(() => model.state.vod?.id === "e43");
+        expect(model.stream.open).toBe(1);
+        // The last episode has nothing to skip to.
+        expect(model.skipCreditsVisible(575, 600, false, false)).toBe(false);
+        await model.setPrefs({ skipCreditsMs: 0 });
+        expect(model.state.prefs.skipCreditsMs).toBe(0);
+    });
+
     it("says when a show's episodes couldn't be read, with Try again", async () => {
         const broken = xtream();
         const model = new AppModel({ ...services(broken), player: { open: async () => {}, close: async () => {} } });

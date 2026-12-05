@@ -19,6 +19,7 @@ import { checkAudioTracks, type AudioTrackSupport } from "@tuned/shared/audio-ch
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
+import { creditsLength, getLearnedCredits, learnCredits, setLearnedCredits, showCreditsButton } from "@tuned/shared/credits";
 import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, type Intro } from "@tuned/shared/intro";
 import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
 import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
@@ -151,6 +152,8 @@ let dialTimer: ReturnType<typeof setTimeout> | undefined;
 let saveTimer: ReturnType<typeof setInterval> | undefined;
 /** Learned intro for the current episode's show, and this episode's manual-skip lesson. */
 let learnedIntro: Intro | null = null;
+/** How long this show's credits run, learned from going to the next episode by hand. */
+let learnedCredits: number | null = null;
 let lesson = new Lesson();
 let skippingIntro = false;
 let showKey: string | null = null;
@@ -211,7 +214,7 @@ export const playerEvents = {
         if (sleepItemEnded()) return;
         // Auto-play next episode of the same show when Settings says so (Android's pauseAtEndOfMediaItems).
         if (p.item.kind === "series" && settings.get().autoPlayNext && nextEpisodeItem()) {
-            void playNextEpisode();
+            void playNextEpisode(false);
             return;
         }
         void finish(false);
@@ -357,6 +360,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     lesson = new Lesson();
     skippingIntro = false;
     learnedIntro = await loadLearned(showKey);
+    learnedCredits = showKey ? await getLearnedCredits(kv, showKey).catch(() => null) : null;
     if (mine !== ticket) return;
     playback.set({ ...IDLE, item, list, state: "opening", previous, note });
     rememberLastChannel(item);
@@ -561,11 +565,37 @@ export function nextEpisodeVisible(): boolean {
     return !!nextEpisodeItem() && nearEpisodeEnd(player.duration(), player.position());
 }
 
-/** Starts the next episode; the old stream closes first through OneConnection. */
-export async function playNextEpisode(): Promise<void> {
+/**
+ * Whether Skip credits should show: an episode with a next one, in its credits (the show's learned length, else
+ * Settings'). With the controls up near the end, the labelled Next episode button is already there.
+ */
+export function skipCreditsVisible(controlsUp: boolean): boolean {
+    const p = playback.get();
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || !nextEpisodeItem()) return false;
+    const at = player.position();
+    const length = player.duration();
+    if (controlsUp && nearEpisodeEnd(length, at)) return false;
+    return showCreditsButton(at, length, creditsLength(learnedCredits, settings.get().skipCreditsMs, length));
+}
+
+/** Skip credits: the next episode, without teaching anything (only a press of Next by hand does). */
+export function skipCredits(): void {
+    void playNextEpisode(false);
+}
+
+/**
+ * Starts the next episode; the old stream closes first through OneConnection. Going there by hand near the end
+ * teaches how long this show's credits run, for Skip credits on its next episodes.
+ */
+export async function playNextEpisode(byHand = true): Promise<void> {
     const next = nextEpisodeItem();
     const p = playback.get();
     if (!next || !p.item) return;
+    if (byHand && player && p.state === "playing" && showKey) {
+        const length = learnCredits(player.position(), player.duration());
+        // Saved before the next episode opens, so that episode already reads it.
+        if (length != null) await setLearnedCredits(kv, showKey, length).catch(() => undefined);
+    }
     await play(next, p.list, 0);
 }
 

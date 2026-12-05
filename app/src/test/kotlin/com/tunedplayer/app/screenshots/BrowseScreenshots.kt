@@ -376,6 +376,9 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun downloads() = shot("browse-downloads", DownloadsRoute, wait = text(R.string.downloads))
 
+    /** Series recording rules on Downloads (Melvin, 2026-12-05). */
+    @Test fun seriesRules() = shot("browse-series-rules", DownloadsRoute, wait = text(R.string.series_rules))
+
     /** Downloads from the bar on Home, which stays below it. */
     @Test
     fun downloadsOnHome() = shot(

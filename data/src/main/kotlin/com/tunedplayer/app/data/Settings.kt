@@ -200,6 +200,8 @@ data class AppSettings(
     val seekForwardMs: Long = 30_000,
     /** How far "Skip intro" jumps on a show it hasn't learned yet; 0 hides the button. */
     val skipIntroMs: Long = 85_000,
+    /** How long before an episode's end "Skip credits" shows on a show it hasn't learned yet; 0 hides the button. */
+    val skipCreditsMs: Long = 30_000,
     val userAgent: String = "",
     /** With captions on, a film or episode with no subtitles of its own fetches the best match by itself. */
     val autoSubtitles: Boolean = true,

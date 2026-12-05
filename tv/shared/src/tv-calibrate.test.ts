@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+    ACCENT_LOOK,
     DEFAULT_TV_CALIBRATION,
     TV_OFFSET_MAX,
     TV_SIDE_MARGIN,
@@ -69,4 +70,23 @@ test("pixel conversion uses the canvas scale", () => {
         end: 24,
         bottom: 32,
     });
+});
+
+test("every TV accent keeps text readable on actions and selections", () => {
+    const luminance = (hex: string) => {
+        const channels = [1, 3, 5].map((offset) => {
+            const channel = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255;
+            return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    for (const [accent, look] of Object.entries(ACCENT_LOOK)) {
+        for (const [fill, foreground] of [
+            [look.primary, look.onPrimary],
+            [look.container, look.onContainer],
+        ]) {
+            const [dark, light] = [luminance(fill), luminance(foreground)].sort((a, b) => a - b);
+            assert.ok((light + 0.05) / (dark + 0.05) >= 4.5, `${accent}: ${foreground} on ${fill}`);
+        }
+    }
 });

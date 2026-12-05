@@ -176,6 +176,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         long("seek_back_ms", { seekBackMs }) { copy(seekBackMs = it) },
         long("seek_forward_ms", { seekForwardMs }) { copy(seekForwardMs = it) },
         long("skip_intro_ms", { skipIntroMs }) { copy(skipIntroMs = it) },
+        long("skip_credits_ms", { skipCreditsMs }) { copy(skipCreditsMs = it) },
         // Auto-tune
         int("tune_timeout_ms", { tuneTimeoutMs }) { copy(tuneTimeoutMs = it) },
         int("tune_min_height", { tuneMinHeight }) { copy(tuneMinHeight = it) },

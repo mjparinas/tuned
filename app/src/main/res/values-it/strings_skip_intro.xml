@@ -3,4 +3,6 @@
     <string name="skip_intro">Salta intro</string>
     <string name="settings_skip_intro">Pulsante Salta intro</string>
     <string name="settings_skip_intro_off">Disattivato</string>
+    <string name="skip_credits">Salta titoli di coda</string>
+    <string name="settings_skip_credits">Pulsante Salta titoli di coda</string>
 </resources>
