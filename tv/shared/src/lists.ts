@@ -156,6 +156,19 @@ export type AccountHistory = Readonly<Record<string, readonly HistoryEntry[]>>;
 
 export const NO_HISTORY: AccountHistory = {};
 
+/** A seen-episode row from Android's `ProfileSync.Seen` in the account's backup. */
+export interface SeenEntry {
+    /** Android's id for the episode, as decimal text. */
+    readonly itemId: string;
+    /** Android's show key. */
+    readonly showKey: string;
+}
+
+/** Each profile's seen episodes by profile id (for new-episode badges). */
+export type AccountSeen = Readonly<Record<string, readonly SeenEntry[]>>;
+
+export const NO_SEEN: AccountSeen = {};
+
 /** Each profile's watch history from the backup's text; empty when it can't be read. */
 export function historyFromBackup(text: string | null): AccountHistory {
     let copy: Row | null;
@@ -186,6 +199,31 @@ export function historyFromBackup(text: string | null): AccountHistory {
     return out;
 }
 
+/** Each profile's seen episodes from the backup's text; empty when it can't be read. */
+export function seenFromBackup(text: string | null): AccountSeen {
+    let copy: Row | null;
+    try {
+        copy = text ? copyOf(parseKeepingIds(text)) : null;
+    } catch {
+        copy = null;
+    }
+    if (!copy) return NO_SEEN;
+    const out: Record<string, SeenEntry[]> = {};
+    for (const p of rows(copy.profiles)) {
+        const id = idText(p.id);
+        if (!id) continue;
+        const entries: SeenEntry[] = [];
+        for (const s of rows(p.seen)) {
+            const itemId = idText(s.itemId);
+            const showKey = typeof s.showKey === "string" ? s.showKey : "";
+            if (!itemId || !showKey) continue;
+            entries.push({ itemId, showKey });
+        }
+        out[id] = entries;
+    }
+    return out;
+}
+
 /** A list's items on this TV, matched by Android's id: channels in the order they were added, the rest in `items`' order. */
 export function listOnTv<T extends Pick<ListItem, "androidId" | "kind">>(list: UserList, items: readonly T[]): T[] {
     const wanted = new Set(list.items);
@@ -205,11 +243,13 @@ export function withEdit<T extends Pick<ListItem, "androidId" | "name" | "logo">
 /** A change the TV makes to the account's backup. Ids are Android's, as decimal text. */
 export type ListChange =
     | { readonly op: "favourite"; readonly profileId: string; readonly itemId: string; readonly on: boolean }
+    /** Settings › Order favourites: `itemIds` first to last (Android ids). Unknown ids are ignored. */
+    | { readonly op: "favourite_order"; readonly profileId: string; readonly itemIds: readonly string[] }
     /** A new list, with `itemId` already inside when given ("Add to list" › New list). */
     | { readonly op: "list_add"; readonly profileId: string; readonly name: string; readonly itemId?: string }
     | { readonly op: "list_delete"; readonly profileId: string; readonly listId: string }
     | { readonly op: "list_item"; readonly profileId: string; readonly listId: string; readonly itemId: string; readonly on: boolean }
-    /** Watch progress (resume time or watched) for a movie or episode. */
+    /** Watch progress (resume time or watched) for a movie or episode. Live Recent uses 0 / 0. */
     | {
           readonly op: "history";
           readonly profileId: string;
@@ -217,7 +257,15 @@ export type ListChange =
           readonly positionMs: number;
           readonly durationMs: number;
           readonly watchedAt: number;
-      };
+      }
+    /**
+     * Continue watching › Edit or Clear all: takes these movies' and episodes' rows out of the history, as Android's
+     * ContinueEdits deletes them, so every device drops them. A row that is finished (95%) by now stays, so a watched
+     * check made elsewhere isn't lost.
+     */
+    | { readonly op: "continue_remove"; readonly profileId: string; readonly itemIds: readonly string[] }
+    /** Episodes seen on a show's page (new-episode badges); adds without removing older ones. */
+    | { readonly op: "seen"; readonly profileId: string; readonly showKey: string; readonly itemIds: readonly string[] };
 
 /** Why a change didn't stick, for the screen to say. */
 export type ListProblem = "offline" | "gone" | "too many lists" | "bad name" | "busy";
@@ -244,6 +292,26 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
         case "favourite":
             toggle(profile, "favourites", change.itemId, change.on);
             return null;
+        case "favourite_order": {
+            const favourites = keyed(profile, "favourites");
+            const byId = new Map(favourites.map((f) => [idText(f.itemId), f] as const).filter((x): x is [string, Row] => !!x[0]));
+            const ordered: Row[] = [];
+            const seen = new Set<string>();
+            for (const id of change.itemIds) {
+                const row = byId.get(id);
+                if (!row || seen.has(id)) continue;
+                seen.add(id);
+                ordered.push(row);
+            }
+            for (const f of favourites) {
+                const id = idText(f.itemId);
+                if (!id || seen.has(id)) continue;
+                seen.add(id);
+                ordered.push(f);
+            }
+            profile.favourites = ordered.map((f, i) => ({ ...f, position: i }));
+            return null;
+        }
         case "list_add": {
             const name = change.name.trim().slice(0, MAX_LIST_NAME);
             if (!name) return "bad name";
@@ -282,6 +350,30 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
             ];
             return null;
         }
+        case "continue_remove": {
+            const gone = new Set(change.itemIds);
+            const finished = (h: Row) => num(h.durationMs) > 0 && num(h.positionMs) >= num(h.durationMs) * 0.95;
+            profile.history = keyed(profile, "history").filter((h) => finished(h) || !gone.has(idText(h.itemId) ?? ""));
+            return null;
+        }
+        case "seen": {
+            if (!change.showKey || !change.itemIds.length) return null;
+            const seen = keyed(profile, "seen");
+            const known = new Set(
+                seen
+                    .filter((s) => s.showKey === change.showKey)
+                    .map((s) => idText(s.itemId))
+                    .filter(Boolean),
+            );
+            const additions: Row[] = [];
+            for (const itemId of change.itemIds) {
+                if (!itemId || known.has(itemId)) continue;
+                known.add(itemId);
+                additions.push({ itemId: idValue(itemId), showKey: change.showKey });
+            }
+            if (additions.length) profile.seen = [...seen, ...additions];
+            return null;
+        }
     }
 }
 
@@ -300,15 +392,18 @@ export function randomListId(random: (bytes: Uint8Array) => Uint8Array): string 
 }
 
 /**
- * Makes `change` in the account's backup and saves it, trying again on the newer copy when another device saved first.
+ * Makes `change` (or several) in the account's backup and saves it, trying again on the newer copy when another device
+ * saved first. Several changes share one read and one write, so a history import can land many watched rows at once.
  * Returns the backup's new text, to read the profiles and lists from, or why it didn't stick.
  */
 export async function changeBackup(
     account: BackupAccess,
-    change: ListChange,
+    change: ListChange | readonly ListChange[],
     deps: { now?: () => number; random: (bytes: Uint8Array) => Uint8Array },
 ): Promise<{ text: string } | { problem: ListProblem }> {
     const now = deps.now ?? Date.now;
+    const changes: readonly ListChange[] = Array.isArray(change) ? change : [change as ListChange];
+    if (!changes.length) return { problem: "gone" };
     for (let attempt = 0; attempt < 3; attempt++) {
         const found = await account.backupToChange();
         if (found === null) return { problem: "offline" };
@@ -323,8 +418,10 @@ export async function changeBackup(
         }
         // Android keeps `{fingerprint, changedAt, copy}`; a copy on its own is wrapped so the phones read it.
         const copy = whole.copy && typeof whole.copy === "object" ? (whole.copy as Row) : whole;
-        const problem = applyListChange(copy, change, now(), () => randomListId(deps.random));
-        if (problem) return { problem };
+        for (const one of changes) {
+            const problem = applyListChange(copy, one, now(), () => randomListId(deps.random));
+            if (problem) return { problem };
+        }
         const hex = Array.from(deps.random(new Uint8Array(12)), (x) => x.toString(16).padStart(2, "0")).join("");
         const text = stringifyKeepingIds({ ...(copy === whole ? {} : whole), fingerprint: `tv-${hex}`, changedAt: now(), copy });
         const saved = await account.saveBackup(text, found.version);

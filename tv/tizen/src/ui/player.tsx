@@ -1,38 +1,142 @@
 // The player: only the picture until a key is pressed (player.md › get out of the way). OK or Info shows the banner
 // (channel, what's on now and next, the time) and the top row's buttons; they hide again after a few seconds. Live:
-// up and down or channel up and down change channel, number keys type one, the flip-back key returns to the last.
-// Movies: left and right skip 10 seconds, play/pause pauses. Back hides the controls, then stops and closes the stream.
+// up and down or channel up and down change channel, number keys type one, the flip-back key returns to the last,
+// Guide opens the mini guide overlay. Movies: left and right skip 10 seconds, play/pause pauses. Back hides the
+// controls or the mini guide, then stops and closes the stream.
+import type { CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Programme } from "@tuned/shared";
-import { kindItems, nowNext, settings, visibleItems } from "../app.ts";
+import type { Item, Programme } from "@tuned/shared";
+import type { ComponentType } from "preact";
+import { captionOverlayStyle } from "@tuned/shared/captions";
+import { VIDEO_FITS, nextOf } from "@tuned/shared/player-prefs";
+import { hasAnyPill, type StreamPills } from "@tuned/shared/stream-info";
+import { kindItems, nowNext, saveSettings, settings, visibleItems } from "../app.ts";
 import { focus } from "../focus.ts";
-import { dial, flipBack, playback, position, retry, seekBy, selectTrack, step, stop, togglePause, tracks } from "../player/controller.ts";
-import { useStore } from "../state.ts";
+import {
+    applyVideoFit,
+    bumpSpeed,
+    chooseTrack,
+    cue,
+    dial,
+    flipBack,
+    goLive,
+    liveBehind,
+    nextEpisodeVisible,
+    playNextEpisode,
+    playback,
+    position,
+    retry,
+    seekBy,
+    skipIntro,
+    skipIntroVisible,
+    step,
+    stop,
+    streamInfo,
+    togglePause,
+    tracks,
+} from "../player/controller.ts";
+import { ensureSleepTimer } from "../sleep-bridge.ts";
+import { sleepState, sleepWarning } from "../sleep-stores.ts";
+import { store, useStore } from "../state.ts";
 import { clock, t, timeOfDay } from "../strings.ts";
+import { clearExternal, externalLine, externalSubs, loadSaved, maybeAutoFind, onDemand, subtitleSearchOn } from "../subtitles.ts";
 import { skipTune, stepTune, tune } from "../tune.ts";
+import { LazyMiniGuide } from "./lazy-mini-guide.tsx";
 import { useKeys } from "./nav.ts";
 import { Bar, Button, Spinner } from "./parts.tsx";
 
-const HIDE_AFTER = 5000;
+const FIT_NOTE_MS = 2500;
+
+type RecordingApi = typeof import("../recording.ts");
+
+// Placeholders until the recording chunk loads (keeps `@tuned/shared/recording` out of first paint).
+const idleRecordingBusy = store<{ kind: "instant" | "scheduled"; title: string } | null>(null);
+const idleRecordingMessage = store<string | null>(null);
+
+/** Recording (and `@tuned/shared/recording`) stay out of the first-paint `index-*` chunk. */
+function useRecordingApi(): RecordingApi | null {
+    const [api, setApi] = useState<RecordingApi | null>(null);
+    useEffect(() => {
+        let live = true;
+        void import("../recording.ts").then((mod) => {
+            if (live) setApi(mod);
+        });
+        return () => {
+            live = false;
+        };
+    }, []);
+    return api;
+}
 
 export function Player() {
     const p = useStore(playback);
     const session = useStore(tune);
-    const numbers = useStore(settings).channelNumbers;
+    const s = useStore(settings);
+    const numbers = s.channelNumbers;
+    const caption = useStore(cue);
     const [shown, setShown] = useState(true);
+    const [timing, setTiming] = useState(false);
+    const timingOpen = useRef(false);
+    timingOpen.current = timing && p.text >= 0;
+    const [TimingPanel, setTimingPanel] = useState<ComponentType<{ offsetMs: number; onClose: () => void }> | null>(null);
+    useTimingPanel(timingOpen.current, setTimingPanel);
+    const [sleepOpen, setSleepOpen] = useState(false);
+    const sleepOpenRef = useRef(false);
+    sleepOpenRef.current = sleepOpen;
+    const [SleepPanel, setSleepPanel] = useState<ComponentType<{
+        live: boolean;
+        isEpisode: boolean;
+        programmeEndMs: number | null;
+        onClose: () => void;
+    }> | null>(null);
+    useSleepPanel(sleepOpen, setSleepPanel);
+    const sleepWarn = useStore(sleepWarning);
+    const [guideOpen, setGuideOpen] = useState(false);
+    const [fitNote, setFitNote] = useState<string | null>(null);
+    const fitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
     const [, tick] = useState(0);
     const root = useRef<HTMLDivElement>(null);
+    const ext = useStore(externalSubs);
+    const { at } = position();
+    const line = ext && p.item && ext.itemId === p.item.id ? externalLine(at) : null;
 
     const show = () => {
         setShown(true);
         clearTimeout(hideTimer.current);
-        hideTimer.current = setTimeout(() => setShown(false), HIDE_AFTER);
+        // The controls stay up while Subtitle timing or Sleep timer is open, so the remote never lands on nothing.
+        hideTimer.current = setTimeout(
+            () => !timingOpen.current && !sleepOpenRef.current && setShown(false),
+            settings.get().controlsTimeoutMs,
+        );
+    };
+    const cycleFit = () => {
+        const next = nextOf(VIDEO_FITS, settings.get().videoFit);
+        applyVideoFit(next);
+        void saveSettings({ videoFit: next });
+        setFitNote(t.fitModes[next]);
+        clearTimeout(fitTimer.current);
+        fitTimer.current = setTimeout(() => setFitNote(null), FIT_NOTE_MS);
+        show();
+    };
+    const closeGuide = () => setGuideOpen(false);
+    const toggleGuide = () => {
+        if (p.item?.kind !== "live" || p.list.length < 2) return;
+        setGuideOpen((open) => !open);
+        setShown(false);
+        clearTimeout(hideTimer.current);
     };
     useEffect(() => {
+        if (p.text < 0) setTiming(false);
+    }, [p.text]);
+    useEffect(() => {
         show();
-        return () => clearTimeout(hideTimer.current);
+        setGuideOpen(false);
+        return () => {
+            clearTimeout(hideTimer.current);
+            clearTimeout(fitTimer.current);
+        };
     }, [p.item?.id]);
     useEffect(() => {
         let live = true;
@@ -51,12 +155,43 @@ export function Player() {
         if (p.state === "failed") {
             clearTimeout(hideTimer.current);
             setShown(true);
+            setGuideOpen(false);
             requestAnimationFrame(() => focus(root.current?.querySelector<HTMLElement>("[data-start]")));
         }
     }, [p.state]);
 
+    // Saved OpenSubtitles for this film/episode, then quiet auto-find when the stream has no captions.
+    useEffect(() => {
+        const item = p.item;
+        if (!item || p.state !== "playing" || !onDemand(item) || !subtitleSearchOn()) {
+            if (!item || !onDemand(item)) clearExternal();
+            return;
+        }
+        let cancelled = false;
+        void (async () => {
+            const s = settings.get();
+            if (externalSubs.get()?.itemId === item.id) return;
+            const saved = await loadSaved(item);
+            if (cancelled) return;
+            if (saved) return;
+            const hasText = tracks().some((x) => x.type === "TEXT");
+            await maybeAutoFind(item, hasText, { autoSubtitles: s.autoSubtitles, captionLanguage: s.captionLanguage });
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [p.item?.id, p.state]);
+
     useKeys((press) => {
         const live = p.item?.kind === "live";
+        if (guideOpen) {
+            if (press.action === "back" || press.action === "guide") {
+                closeGuide();
+                return true;
+            }
+            // Arrows move the mini guide's list; everything else stays with it.
+            return false;
+        }
         if (press.digit !== null) {
             if (live) void kindItems("live").then((all) => dial(press.digit as number, visibleItems(all)));
             show();
@@ -80,6 +215,13 @@ export function Player() {
             case "previousChannel":
                 flipBack();
                 return true;
+            case "guide":
+                if (live && p.list.length > 1) {
+                    toggleGuide();
+                    return true;
+                }
+                show();
+                return true;
             case "info":
                 if (shown) setShown(false);
                 else show();
@@ -92,7 +234,7 @@ export function Player() {
                 return true;
             case "forward":
             case "rewind":
-                seekBy(press.action === "forward" ? 30_000 : -10_000);
+                seekBy(press.action === "forward" ? settings.get().seekForwardMs : -settings.get().seekBackMs);
                 show();
                 return true;
             case "up":
@@ -106,8 +248,9 @@ export function Player() {
                 return false;
             case "left":
             case "right":
-                if (!shown && !live) {
-                    seekBy(press.action === "right" ? 10_000 : -10_000);
+                // Movies always; live only when Premium and the provider keeps a DVR window.
+                if (!shown && (!live || position().length > 0)) {
+                    seekBy(press.action === "right" ? settings.get().seekForwardMs : -settings.get().seekBackMs);
                     show();
                     return true;
                 }
@@ -125,23 +268,60 @@ export function Player() {
         }
     });
 
-    if (!p.item) return null;
+    const recordingApi = useRecordingApi();
+    const rec = useStore(recordingApi?.recordingBusy ?? idleRecordingBusy);
+    const recNote = useStore(recordingApi?.recordingMessage ?? idleRecordingMessage);
+    if (!p.item && !rec) return null;
     const item = p.item;
     const busy = p.state === "opening" || p.buffering;
-    const { at, length } = position();
+    const length = position().length;
     return (
-        <div ref={root} class={shown ? "player shown" : "player"} data-layer>
+        <div ref={root} class={shown || guideOpen ? "player shown" : "player"} data-layer>
+            {caption ? (
+                <div class="caption-layer" aria-live="polite">
+                    <span class="caption-overlay" style={captionOverlayStyle(s.captions) as CSSProperties}>
+                        {caption}
+                    </span>
+                </div>
+            ) : null}
+            {rec ? (
+                <div class="rec-mark" role="status" aria-live="polite">
+                    REC · {rec.title}
+                </div>
+            ) : null}
+            {recNote ? (
+                <div class="tune-line" role="status">
+                    {recNote}
+                </div>
+            ) : fitNote ? (
+                <div class="tune-line" role="status">
+                    {fitNote}
+                </div>
+            ) : p.noSound && p.state === "playing" ? (
+                <div class="tune-line" role="status">
+                    {t.noSound(p.noSound)}
+                </div>
+            ) : null}
             {session && !session.found ? (
                 <div class="tune-line" role="status">
                     {t.tuning(session.at + 1, session.ids.length)}
                 </div>
+            ) : p.note ? (
+                <div class="tune-line" role="status">
+                    {p.note}
+                </div>
             ) : null}
-            {busy ? (
-                <div class="player-spinner" aria-label={t.opening}>
+            {busy || p.note ? (
+                <div class="player-spinner" aria-label={p.note ?? t.opening}>
                     <Spinner />
                 </div>
             ) : null}
             {p.dial ? <div class="dial">{p.dial}</div> : null}
+            {line ? (
+                <div class="subtitle-overlay" role="status">
+                    {line}
+                </div>
+            ) : null}
             {p.state === "failed" && !session ? (
                 <div class="player-failed">
                     <p>{t.playFailed}</p>
@@ -151,20 +331,45 @@ export function Player() {
                     </div>
                 </div>
             ) : null}
-            {shown && p.state !== "failed" ? (
+            {guideOpen && item?.kind === "live" ? <LazyMiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
+            {shown && !guideOpen && p.state !== "failed" && (item || rec) ? (
                 <>
-                    <TopRow />
+                    <TopRow
+                        item={item}
+                        onBusy={show}
+                        live={item?.kind === "live" || !!rec}
+                        speed={p.speed}
+                        fit={s.videoFit}
+                        onFit={cycleFit}
+                        onChannels={item?.kind === "live" && p.list.length > 1 ? toggleGuide : undefined}
+                        onTiming={() => {
+                            setTiming(true);
+                            show();
+                        }}
+                        onSleep={() => {
+                            setSleepOpen(true);
+                            show();
+                        }}
+                    />
                     <div class="banner">
                         <div class="banner-head">
-                            <h2>{item.kind === "live" ? t.channelLine(numbers ? item.number : 0, item.name) : item.name}</h2>
+                            <h2>
+                                {rec
+                                    ? `${t.recording} · ${rec.title}`
+                                    : item!.kind === "live"
+                                      ? t.channelLine(numbers ? item!.number : 0, item!.name)
+                                      : item!.name}
+                            </h2>
                             <span class="time">{timeOfDay(Date.now())}</span>
                         </div>
+                        {p.state === "playing" && !rec ? <PillsRow pills={streamInfo()} /> : null}
+                        {rec ? <p class="muted">{t.recordingInstantNote}</p> : null}
                         {session?.found ? (
                             <div class="buttons" data-row>
                                 <Button label={t.nextStream} onClick={() => skipTune()} />
                             </div>
                         ) : null}
-                        {item.kind === "live" ? (
+                        {item?.kind === "live" ? (
                             <>
                                 {on.now ? (
                                     <div class="programme">
@@ -182,52 +387,238 @@ export function Player() {
                                         {t.nextOn} · {timeOfDay(on.next.start)} {on.next.title}
                                     </div>
                                 ) : null}
+                                {p.paused ? <p class="muted">{t.paused}</p> : null}
+                                {length > 0 ? (
+                                    <div class="seek">
+                                        <span>{clock(at)}</span>
+                                        <Bar done={at} total={length} />
+                                        <span>{t.liveEdge}</span>
+                                        {liveBehind() ? <Button kind="primary" label={t.goLive} onClick={() => goLive()} /> : null}
+                                    </div>
+                                ) : null}
                             </>
-                        ) : (
-                            <div class="seek">
-                                <span>{clock(at)}</span>
-                                <Bar done={at} total={length} />
-                                <span>{length ? clock(length) : ""}</span>
-                                {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
-                            </div>
-                        )}
+                        ) : item ? (
+                            <>
+                                {nextEpisodeVisible() ? (
+                                    <div class="buttons" data-row>
+                                        <Button kind="primary" start label={t.nextEpisode} onClick={() => void playNextEpisode()} />
+                                    </div>
+                                ) : null}
+                                <div class="seek">
+                                    <span>{clock(at)}</span>
+                                    <Bar done={at} total={length} />
+                                    <span>{length ? clock(length) : ""}</span>
+                                    {p.paused ? <span aria-label={t.paused}>❚❚</span> : null}
+                                </div>
+                            </>
+                        ) : null}
                     </div>
                 </>
+            ) : null}
+            {skipIntroVisible() && !timingOpen.current ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
+            ) : null}
+            {timingOpen.current && TimingPanel ? (
+                <TimingPanel
+                    offsetMs={p.offsetMs}
+                    onClose={() => {
+                        setTiming(false);
+                        show();
+                    }}
+                />
+            ) : null}
+            {sleepOpen && SleepPanel ? (
+                <SleepPanel
+                    live={item?.kind === "live" || !!rec}
+                    isEpisode={item?.kind === "series"}
+                    programmeEndMs={on.now?.stop ?? null}
+                    onClose={() => {
+                        setSleepOpen(false);
+                        show();
+                    }}
+                />
+            ) : null}
+            {sleepWarn && !sleepOpen ? (
+                <div class="tune-line" role="status" aria-live="polite">
+                    <span>{t.sleepTimerStoppingSoon}</span>
+                    <div class="buttons" data-row>
+                        <Button
+                            kind="primary"
+                            label={t.sleepTimerExtend}
+                            onClick={() => void ensureSleepTimer().then((sleep) => sleep.extendSleep())}
+                        />
+                        <Button label={t.sleepTimerTurnOff} onClick={() => void ensureSleepTimer().then((sleep) => sleep.cancelSleep())} />
+                    </div>
+                </div>
             ) : null}
         </div>
     );
 }
 
-/** Audio and captions as buttons in the top row, never behind a menu (Melvin, 2026-11-19). */
-function TopRow() {
+function useSleepPanel(
+    open: boolean,
+    setPanel: (
+        update: (
+            prev: ComponentType<{ live: boolean; isEpisode: boolean; programmeEndMs: number | null; onClose: () => void }> | null,
+        ) => ComponentType<{ live: boolean; isEpisode: boolean; programmeEndMs: number | null; onClose: () => void }> | null,
+    ) => void,
+) {
+    useEffect(() => {
+        // Warm the SleepTimer engine while the player is up so a preset starts without waiting on the network chunk.
+        void ensureSleepTimer();
+    }, []);
+    useEffect(() => {
+        if (!open) return;
+        let live = true;
+        void import("./sleep-panel.tsx").then((mod) => {
+            if (live) setPanel(() => mod.SleepPanel);
+        });
+        return () => {
+            live = false;
+        };
+    }, [open, setPanel]);
+}
+
+/** Timing panel loads when the button is pressed (same budget pattern as Settings / Find subtitles). */
+function useTimingPanel(
+    open: boolean,
+    setPanel: (
+        update: (
+            prev: ComponentType<{ offsetMs: number; onClose: () => void }> | null,
+        ) => ComponentType<{ offsetMs: number; onClose: () => void }> | null,
+    ) => void,
+) {
+    useEffect(() => {
+        if (!open) return;
+        let live = true;
+        void import("./timing-panel.tsx").then((mod) => {
+            if (live) setPanel(() => mod.TimingPanel);
+        });
+        return () => {
+            live = false;
+        };
+    }, [open, setPanel]);
+}
+
+function PillsRow(props: { pills: StreamPills }) {
+    const { pills } = props;
+    if (!hasAnyPill(pills)) return null;
+    const speakers =
+        pills.speakers === "MONO"
+            ? { text: t.pillMono, spoken: t.pillMonoSpoken }
+            : pills.speakers === "STEREO"
+              ? { text: t.pillStereo, spoken: t.pillStereoSpoken }
+              : pills.speakers === "SURROUND_5_1"
+                ? { text: t.pill51, spoken: t.pill51Spoken }
+                : pills.speakers === "SURROUND_7_1"
+                  ? { text: t.pill71, spoken: t.pill71Spoken }
+                  : pills.speakers === "OTHER"
+                    ? { text: t.pillChannels(pills.channels), spoken: t.pillChannelsSpoken(pills.channels) }
+                    : null;
+    const entries: { text: string; spoken?: string }[] = [];
+    if (pills.resolution) entries.push({ text: pills.resolution });
+    if (pills.frameRate) entries.push({ text: t.pillFps(pills.frameRate), spoken: t.pillFpsSpoken(pills.frameRate) });
+    if (pills.codec) entries.push({ text: pills.codec });
+    if (speakers) entries.push(speakers);
+    return (
+        <div class="stream-pills">
+            {entries.map((entry) => (
+                <span key={entry.text} class="stream-pill" aria-label={entry.spoken}>
+                    {entry.text}
+                </span>
+            ))}
+        </div>
+    );
+}
+
+/**
+ * Player tools as buttons in the top row, never behind a menu (Melvin, 2026-11-19): OpenSubtitles search first (when the
+ * key is built in), Subtitle timing while captions are on, Channels / Record on live, Fit, then Audio, Captions and VOD speed.
+ * Keyed, so the remote stays on Captions when Subtitle timing appears beside it.
+ */
+function TopRow(props: {
+    item: Item | null;
+    onBusy: () => void;
+    live: boolean;
+    speed: number;
+    fit: "FIT" | "ZOOM" | "STRETCH";
+    onFit: () => void;
+    onChannels?: () => void;
+    onTiming: () => void;
+    onSleep: () => void;
+}) {
+    const p = useStore(playback);
+    const sleep = useStore(sleepState);
+    const sleepLabel =
+        sleep?.kind === "at"
+            ? t.sleepTimerActive(t.sleepTimerBadgeMin(Math.max(1, Math.ceil((sleep.deadline - Date.now()) / 60_000))))
+            : sleep?.kind === "end"
+              ? t.sleepTimerActive(t.sleepTimerBadgeEnd)
+              : t.sleepTimer;
     const list = tracks();
     const audio = list.filter((x) => x.type === "AUDIO");
     const text = list.filter((x) => x.type === "TEXT");
-    const [audioAt, setAudioAt] = useState(0);
-    const [textAt, setTextAt] = useState(-1);
-    if (audio.length < 2 && !text.length) return null;
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [SearchDialog, setSearchDialog] = useState<ComponentType<{
+        item: Item;
+        onClose: () => void;
+        onBusy: () => void;
+    }> | null>(null);
+    const recordingApi = useRecordingApi();
+    const recording = recordingApi?.isRecordingInstant() ?? false;
+    const showSearch = !!props.item && subtitleSearchOn() && onDemand(props.item);
+    const showSpeed = !props.live && !recording;
+    useEffect(() => {
+        if (!searchOpen || SearchDialog) return;
+        let live = true;
+        void import("./subtitle-search.tsx").then((mod) => {
+            if (live) setSearchDialog(() => mod.SubtitleSearchDialog);
+        });
+        return () => {
+            live = false;
+        };
+    }, [searchOpen, SearchDialog]);
+    const audioAt = Math.max(
+        0,
+        audio.findIndex((x) => x.index === p.audio),
+    );
+    const textAt = text.findIndex((x) => x.index === p.text);
     return (
-        <div class="top-row" data-row>
-            {audio.length > 1 ? (
-                <Button
-                    label={`${t.audio}: ${audio[audioAt]?.label || t.track(audioAt)}`}
-                    onClick={() => {
-                        const next = (audioAt + 1) % audio.length;
-                        setAudioAt(next);
-                        selectTrack("AUDIO", audio[next].index);
-                    }}
-                />
+        <>
+            <div class="top-row" data-row>
+                {showSearch ? <Button key="search" start label={t.subtitleSearch} onClick={() => setSearchOpen(true)} /> : null}
+                {textAt >= 0 ? <Button key="timing" label={t.subtitleTiming} onClick={props.onTiming} /> : null}
+                {props.onChannels ? <Button key="channels" label={t.channels} onClick={props.onChannels} /> : null}
+                {props.live || recording ? (
+                    <Button
+                        key="record"
+                        label={recording ? t.stopRecording : t.record}
+                        onClick={() => void recordingApi?.toggleInstantRecord()}
+                    />
+                ) : null}
+                {!recording ? <Button key="fit" label={`${t.fitButton}: ${t.fitModes[props.fit]}`} onClick={props.onFit} /> : null}
+                {audio.length > 1 ? (
+                    <Button
+                        key="audio"
+                        label={`${t.audio}: ${audio[audioAt]?.label || t.track(audioAt)}`}
+                        onClick={() => chooseTrack("AUDIO", audio[(audioAt + 1) % audio.length].index)}
+                    />
+                ) : null}
+                {text.length ? (
+                    <Button
+                        key="captions"
+                        label={`${t.captions}: ${textAt < 0 ? t.captionsOff : text[textAt]?.label || t.track(textAt)}`}
+                        onClick={() => chooseTrack("TEXT", textAt + 1 >= text.length ? -1 : text[textAt + 1].index)}
+                    />
+                ) : null}
+                {showSpeed ? <Button key="speed" label={`${t.speed}: ${t.speedLabel(props.speed)}`} onClick={() => bumpSpeed()} /> : null}
+                <Button key="sleep" kind={sleep ? "primary" : undefined} label={sleepLabel} onClick={props.onSleep} />
+            </div>
+            {searchOpen && props.item && SearchDialog ? (
+                <SearchDialog item={props.item} onClose={() => setSearchOpen(false)} onBusy={props.onBusy} />
             ) : null}
-            {text.length ? (
-                <Button
-                    label={`${t.captions}: ${textAt < 0 ? t.captionsOff : text[textAt]?.label || t.track(textAt)}`}
-                    onClick={() => {
-                        const next = textAt + 1 >= text.length ? -1 : textAt + 1;
-                        setTextAt(next);
-                        selectTrack("TEXT", next >= 0 ? text[next].index : -1);
-                    }}
-                />
-            ) : null}
-        </div>
+        </>
     );
 }

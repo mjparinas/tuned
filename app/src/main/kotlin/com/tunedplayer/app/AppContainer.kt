@@ -267,8 +267,12 @@ class AppContainer(
     /** Signing in on a TV with a phone (docs/decisions/onboarding.md): the relay, and taking what arrives. */
     val tvRelay by lazy { TvRelay(http, tvSignInUrl) }
 
-    /** Where [tvRelay] lives; tests point it at a stand-in before first use. */
-    var tvSignInUrl: String = BuildConfig.TV_SIGNIN_URL
+    /**
+     * Where [tvRelay] lives; tests point it at a stand-in before first use. The unit tests start the real app, so Gradle
+     * sets `tuned.serverUrl` to a dead loopback address for them: their crash reports and usage stats once reached the
+     * live admin (2026-12-03).
+     */
+    var tvSignInUrl: String = System.getProperty(SERVER_URL_PROPERTY)?.takeIf { it.isNotBlank() } ?: BuildConfig.TV_SIGNIN_URL
 
     /** Anonymous usage stats for the admin (docs/decisions/admin.md), sent to the same site as [tvRelay]. */
     val usage by lazy { UsageStats(context, { http }, settings, appScope, { tvSignInUrl }) { ServerFlags.now.value.usageBatchMinutes } }
@@ -286,4 +290,9 @@ class AppContainer(
         )
     }
     val phoneSignIn by lazy { PhoneSignIn(credentials, syncCopy, session) { premium.unlocked.value } }
+
+    companion object {
+        /** Overrides [tvSignInUrl]'s default; set only by the unit tests (app/build.gradle.kts). */
+        const val SERVER_URL_PROPERTY = "tuned.serverUrl"
+    }
 }

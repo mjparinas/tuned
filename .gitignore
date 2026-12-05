@@ -22,3 +22,7 @@ app/libs/*.aar
 aarch64-release/
 armv7-release/
 x86_64-release/
+kotlin-js-store/
+
+# Bundled Vega release notes generated from its manifest at build time.
+/tv/vega/src/platform/releaseNotes.ts

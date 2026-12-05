@@ -19,6 +19,9 @@ describe("the stick's languages", () => {
                 s.readingChannels(1500),
                 s.stepLine(2, 4, s.downloadingMovies),
                 s.refreshStep(s.refreshing, 2, 3, s.downloadingChannels),
+                s.refreshEveryValue(0),
+                s.refreshEveryValue(1),
+                s.refreshEveryValue(12),
                 s.bytesOf("4.2 MB", "18 MB"),
                 s.bytesSoFar("4.2 MB"),
                 s.minutesLeft(3),
@@ -28,6 +31,13 @@ describe("the stick's languages", () => {
                 s.resume("12:34"),
                 s.rating(7.4),
                 s.about("1.0.0"),
+                s.percent(60),
+                s.timingEarlier("1.5"),
+                s.timingLater("0.1"),
+                s.timingOpen(s.timingInSync),
+                ...Object.values(s.captionFonts),
+                ...Object.values(s.captionEdges),
+                ...Object.values(s.captionColours),
                 ...Object.values(s.failed),
             ];
             for (const line of lines) expect(line).not.toMatch(/undefined|NaN|\$\{|^\s*$/);

@@ -2,7 +2,8 @@
 // and the day in the corner. The remote moves programme by programme: up and down keep the time, left and right step
 // through a channel's programmes and scroll time just enough to show them. OK on what's on now plays the channel; on a
 // past programme of a channel that keeps recordings it plays the recording from the start (catch-up), through the same
-// one connection. One focusable box holds the whole grid and draws only the rows and hours on screen, so a group of
+// one connection. OK on a later programme sets or clears its reminder (⏰), and the red key its scheduled recording (●).
+// One focusable box holds the whole grid and draws only the rows and hours on screen, so a group of
 // 2,000 channels moves like one of 20.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
@@ -19,11 +20,15 @@ import {
     slotStart,
     ticks,
 } from "@tuned/shared/guide";
-import { GUIDE_DAYS, guideByChannel, guideVersion } from "../app.ts";
+import { guideByChannel, guideFocus, guideVersion, settings } from "../app.ts";
 import { log } from "../log.ts";
 import { play, playReplay } from "../player/controller.ts";
+import { scheduled, toggleScheduledRecording } from "../recording.ts";
 import { useStore } from "../state.ts";
+import { reminders, toggleProgrammeReminder } from "../tune.ts";
 import { language, t, timeOfDay } from "../strings.ts";
+import { GuideFixDialog } from "./guide-fix.tsx";
+import { gfc } from "./guide-fix-copy.ts";
 import { px } from "./lists.tsx";
 import { Logo } from "./live.tsx";
 import { useKeys } from "./nav.ts";
@@ -46,12 +51,17 @@ interface Slot {
 export function GuideGrid(props: { channels: readonly Item[]; width: number; height: number; resetKey: string; numbers: boolean }) {
     const box = useRef<HTMLDivElement>(null);
     const version = useStore(guideVersion);
+    const guideDays = useStore(settings).guideDays;
+    const recording = useStore(scheduled);
+    const reminding = useStore(reminders);
+    const jump = useStore(guideFocus);
     const [guide, setGuide] = useState<Map<string, Programme[]>>(new Map());
     const [now, setNow] = useState(Date.now());
     const [row, setRow] = useState(0);
     const [time, setTime] = useState(now);
     const [viewStart, setViewStart] = useState(slotStart(now));
     const [message, setMessage] = useState<string | null>(null);
+    const [fixing, setFixing] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -70,10 +80,11 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         setTime(Date.now());
         setViewStart(slotStart(Date.now()));
     }, [props.resetKey]);
-    // Opening Live TV with nothing focused yet: the remote lands on the grid, as it would on the list's first row.
+    // Opening Live TV (or finishing a lazy load of this grid): the remote lands on the grid, as it would on the list's
+    // first row. Take focus even when a chip or the rail held it while the spinner stood in.
     useEffect(() => {
-        const active = document.activeElement;
-        if (box.current && props.channels.length && (!active || active === document.body)) box.current.focus({ preventScroll: true });
+        if (!box.current || !props.channels.length) return;
+        box.current.focus({ preventScroll: true });
     }, [props.channels.length > 0]);
 
     const timeline = props.width - CHANNEL_WIDTH;
@@ -82,7 +93,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
     const top = Math.min(Math.max(0, row - Math.floor(rows / 2)), Math.max(0, props.channels.length - rows));
     const longest = useMemo(() => props.channels.reduce((m, c) => Math.max(m, c.catchUpDays), 0), [props.channels]);
     const first = earliest(now, longest);
-    const last = latest(now, GUIDE_DAYS);
+    const last = latest(now, guideDays);
 
     const listOf = (item: Item | undefined): Programme[] => (item?.tvgId ? (guide.get(item.tvgId) ?? []) : []);
     /** What the remote is on in [r] at [when]: the programme then, or the half hour itself when the guide has none. */
@@ -104,11 +115,21 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         setViewStart((v) => clampStart(reveal(target.start, target.stop, v, VISIBLE), first, last, VISIBLE));
     };
 
+    // Search's "In the guide": land the remote on the matching programme, then clear so a later open starts at now.
+    useEffect(() => {
+        if (!jump || !props.channels.length) return;
+        const at = props.channels.findIndex((c) => c.id === jump.channelId);
+        if (at < 0) return;
+        moveTo(at, jump.start);
+        box.current?.focus({ preventScroll: true });
+        guideFocus.set(null);
+    }, [jump, props.channels]);
+
     const pick = async () => {
         if (!channel || !cell) return;
         const at = Date.now();
         if (cell.start <= at && cell.stop > at) return void play(channel, props.channels);
-        if (cell.start > at) return;
+        if (cell.start > at) return void toggleProgrammeReminder(channel, cell);
         if ("title" in cell && cell.title !== null && replayable(cell.start, at, channel.catchUpDays)) {
             const ok = await playReplay(channel, cell as Programme).catch((error: unknown) => {
                 log("Guide", String((error as Error)?.message ?? error));
@@ -118,9 +139,22 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
         }
     };
 
+    /** The red key on a programme that hasn't started: sets or clears its scheduled recording. */
+    const record = async () => {
+        if (!channel || !cell || cell.start <= Date.now()) return;
+        const note = await toggleScheduledRecording(channel, { title: cell.title, start: cell.start, stop: cell.stop });
+        if (note) setMessage(note);
+    };
+
     useKeys((press) => {
         if (!box.current || document.activeElement !== box.current || !props.channels.length) return false;
         switch (press.action) {
+            case "red":
+                void record();
+                return true;
+            case "yellow":
+                if (channel?.androidId) setFixing(true);
+                return true;
             case "up":
                 if (row === 0) return false;
                 moveTo(row - 1, Math.max(time, cellAt(row, time).start));
@@ -160,7 +194,8 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
 
     return (
         <div class="guide" style={{ width: px(props.width), height: px(props.height) }}>
-            <Details channel={channel ?? null} cell={cell} now={now} message={message} />
+            <Details channel={channel ?? null} cell={cell} now={now} message={message} recording={recording} reminders={reminding} />
+            {fixing && channel ? <GuideFixDialog channel={channel} onClose={() => setFixing(false)} /> : null}
             <div
                 class="grid"
                 ref={box}
@@ -198,6 +233,8 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                 const focused = r === row && cell !== null && p.start === cell.start;
                                 const past = p.stop <= now;
                                 const replay = past && replayable(p.start, now, item.catchUpDays);
+                                const willRecord = recording.some((x) => x.channelId === item.id && x.start === p.start);
+                                const reminded = !past && reminding.some((x) => x.channelId === item.id && x.start === p.start);
                                 return (
                                     <div
                                         key={p.start}
@@ -209,6 +246,16 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                         {replay ? (
                                             <span class="replay" aria-label={t.catchUp}>
                                                 ↺
+                                            </span>
+                                        ) : null}
+                                        {willRecord ? (
+                                            <span class="replay" aria-label={t.recordingSetRedHint}>
+                                                ●
+                                            </span>
+                                        ) : null}
+                                        {reminded ? (
+                                            <span class="replay" aria-label={t.reminderSetHint}>
+                                                ⏰
                                             </span>
                                         ) : null}
                                         {p.title}
@@ -242,19 +289,30 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                     <div class="now-line" style={{ left: px(CHANNEL_WIDTH + x(now)), top: px(HEADER), height: px(shown.length * ROW) }} />
                 ) : null}
             </div>
-            <p class="hint">{t.gridHint}</p>
+            <p class="hint">
+                {t.gridHint} · {gfc.guideFixHint}
+            </p>
         </div>
     );
 }
 
 /** The focused programme above the grid: its time, title and description, and what OK does with it. */
-function Details(props: { channel: Item | null; cell: Programme | Slot | null; now: number; message: string | null }) {
+function Details(props: {
+    channel: Item | null;
+    cell: Programme | Slot | null;
+    now: number;
+    message: string | null;
+    recording: readonly { channelId: string; start: number }[];
+    reminders: readonly { channelId: string; start: number }[];
+}) {
     const { channel, cell, now } = props;
     if (!channel || !cell) return <div class="guide-info" style={{ height: px(INFO) }} />;
     const title = cell.title ?? channel.name;
+    const same = (x: { channelId: string; start: number }) => x.channelId === channel.id && x.start === cell.start;
     let action: string;
     if (cell.start <= now && cell.stop > now) action = t.watchLiveHint;
-    else if (cell.start > now) action = t.startsAt(timeOfDay(cell.start));
+    else if (cell.start > now)
+        action = `${props.reminders.some(same) ? t.reminderSetHint : t.remindHint} · ${props.recording.some(same) ? t.recordingSetRedHint : t.recordRedHint}`;
     else if (cell.title !== null && replayable(cell.start, now, channel.catchUpDays)) action = t.replayHint;
     else action = t.aired;
     return (

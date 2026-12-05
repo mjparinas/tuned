@@ -32,12 +32,16 @@ const SCENES = [
     "movie-player",
     "live-favourites",
     "search",
+    "search-guide",
     "movie-details",
     "movie-trailer",
     "movies-sorted",
     "movies-continue",
+    "movies-continue-edit",
+    "movies-continue-clear",
     "settings-playlists",
     "live-guide",
+    "guide-fix",
     "reminder",
     "events",
     "events-reading",
@@ -56,6 +60,10 @@ const SCENES = [
     "settings-lists",
     "settings-simkl-code",
     "settings-trakt-code",
+    "settings-captions",
+    "whats-new",
+    "movie-player-captions",
+    "movie-player-timing",
 ];
 // A few scenes in other languages: German for long words, Arabic right to left, Chinese for another script.
 const LANGUAGE_SCENES = ["de-DE", "ar-EG", "zh-CN"].flatMap((lang) =>
@@ -82,13 +90,29 @@ for (const scene of SCENES) {
     await page.goto(`http://localhost:${port}/?scene=${scene}`);
     await page.waitForTimeout(400);
     // Settings › Your lists is further down the page: scroll to it, as the remote would.
-    const below = { "settings-lists": "Your lists", "settings-simkl-code": "Trakt", "settings-trakt-code": "Trakt" }[scene];
+    const below = {
+        "settings-lists": "Your lists",
+        "settings-simkl-code": "Trakt",
+        "settings-trakt-code": "Trakt",
+        "settings-captions": "Captions",
+    }[scene];
     if (below) {
         await page.getByText(below, { exact: true }).evaluate((e) => e.scrollIntoView({ block: "start" }));
         await page.waitForTimeout(100);
     }
+    if (scene === "search-guide") await page.getByText("Harbour Finals", { exact: true }).waitFor();
     await page.screenshot({ path: join(shots, `vega-${scene}.png`) });
+    if (scene === "settings") {
+        await page.getByLabel("Search settings", { exact: true }).fill("guide days");
+        await page.getByText("Guide days to keep", { exact: true }).waitFor();
+        await page.getByText("Start recordings early and end late", { exact: true }).waitFor({ state: "hidden" });
+        await page.screenshot({ path: join(shots, "vega-settings-search.png") });
+    }
 }
+await page.goto(`http://localhost:${port}/?scene=movie-player-captions`);
+await page.getByRole("button", { name: "Sleep timer", exact: true }).click();
+await page.getByRole("button", { name: "15 min", exact: true }).waitFor();
+await page.screenshot({ path: join(shots, "vega-sleep-timer.png") });
 for (const { scene, lang } of LANGUAGE_SCENES) {
     await page.goto(`http://localhost:${port}/?scene=${scene}&lang=${lang}`);
     await page.waitForTimeout(400);
@@ -100,4 +124,4 @@ if (failures.length) {
     console.error(failures.join("\n"));
     process.exit(1);
 }
-console.log(`${SCENES.length + LANGUAGE_SCENES.length} screenshots in ${shots}`);
+console.log(`${SCENES.length + LANGUAGE_SCENES.length + 1} screenshots in ${shots}`);

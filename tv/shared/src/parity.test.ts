@@ -53,7 +53,7 @@ test("sorting keeps items without a value last, in playlist order", () => {
     assert.equal(nextSort("provider"), "added");
 });
 
-test("Continue Watching has the newest unfinished one per title, and finished ones leave it", async () => {
+test("Continue Watching has the newest unfinished one per title, and finished ones leave it but keep a watched mark", async () => {
     const store = new MemoryStore();
     let clock = 1000;
     const p = new WatchProgress(store, progressKey("current"), () => clock++);
@@ -69,7 +69,9 @@ test("Continue Watching has the newest unfinished one per title, and finished on
     );
     await p.save("m1", "m1", 5900, 6000);
     assert.equal(p.position("m1"), 0);
+    assert.equal(p.watched("m1"), true);
     assert.equal(p.position("e1"), 600);
+    assert.deepEqual([...p.watchedIds()], ["m1"]);
 
     const again = new WatchProgress(store, progressKey("current"));
     await again.load();
@@ -77,6 +79,12 @@ test("Continue Watching has the newest unfinished one per title, and finished on
         again.continueWatching().map((w) => w.id),
         ["e2"],
     );
+    assert.equal(again.watched("m1"), true);
+    await again.markUnwatched("m1");
+    assert.equal(again.watched("m1"), false);
+    await again.markWatched("m1", "m1");
+    assert.equal(again.watched("m1"), true);
+    assert.equal(again.position("m1"), 0);
 
     const fresh = new WatchProgress(new MemoryStore(), "progress.x", () => 50);
     await fresh.load();
@@ -114,4 +122,27 @@ test("reminders are given once when their programme starts, and late ones and en
     await again.toggle({ ...news, start: 200_000_000, stop: 201_000_000, title: "Off" }, 0);
     assert.equal(await again.toggle({ ...news, start: 200_000_000, stop: 201_000_000, title: "Off" }, 0), false);
     assert.equal(again.all.length, 0);
+});
+
+test("a reminder comes its lead before the programme, and the clock hands over the newest one due", async () => {
+    const { Reminders, ReminderClock, remindersKey } = await import("./reminders.ts");
+    const r = new Reminders(new MemoryStore(), remindersKey("lead"));
+    await r.load(0);
+    const film = { channelId: "7", channelName: "Movie Max", title: "Late Film", start: 600_000, stop: 6_000_000 };
+    await r.toggle(film, 0);
+    assert.equal(r.next(300_000), 300_000);
+    assert.deepEqual(await r.due(200_000, 300_000), []);
+    assert.deepEqual(
+        (await r.due(300_000, 300_000)).map((x) => x.title),
+        ["Late Film"],
+    );
+
+    await r.toggle({ ...film, start: 1_000_000, title: "First" }, 0);
+    await r.toggle({ ...film, start: 1_100_000, title: "Second" }, 0);
+    const told: string[] = [];
+    const clock = new ReminderClock({ box: () => r, lead: () => 300_000, onDue: (x) => told.push(x.title) });
+    await clock.fire(900_000);
+    clock.stop();
+    assert.deepEqual(told, ["Second"]);
+    assert.equal(r.all.length, 0);
 });

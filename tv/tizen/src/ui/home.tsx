@@ -9,8 +9,8 @@ import { t } from "../strings.ts";
 import { Brand, Screen } from "./parts.tsx";
 import { LiveTv } from "./live.tsx";
 import { Posters } from "./posters.tsx";
-import { Search } from "./search.tsx";
-import { Settings } from "./settings.tsx";
+import { LazySearch } from "./lazy-search.tsx";
+import { LazySettings } from "./lazy-settings.tsx";
 
 const TABS: { tab: Tab; label: string; icon: string }[] = [
     { tab: "live", label: t.live, icon: "▶" },
@@ -20,8 +20,8 @@ const TABS: { tab: Tab; label: string; icon: string }[] = [
     { tab: "settings", label: t.settings, icon: "⚙" },
 ];
 
-/** The content's height inside the overscan margin. */
-const HEIGHT = 1080 - 2 * 48;
+/** The content's height inside the default overscan margin (16 dp × 2 px = 32 px top and bottom). */
+const HEIGHT = 1080 - 2 * 32;
 
 export function Home(props: { tab: Tab }) {
     useStore(profileId);
@@ -69,8 +69,8 @@ export function Home(props: { tab: Tab }) {
                 {tab === "live" ? <LiveTv height={HEIGHT} /> : null}
                 {tab === "movie" ? <Posters kind="movie" height={HEIGHT} /> : null}
                 {tab === "series" ? <Posters kind="series" height={HEIGHT} /> : null}
-                {tab === "search" ? <Search height={HEIGHT} /> : null}
-                {tab === "settings" ? <Settings height={HEIGHT} /> : null}
+                {tab === "search" ? <LazySearch height={HEIGHT} /> : null}
+                {tab === "settings" ? <LazySettings height={HEIGHT} /> : null}
             </main>
         </Screen>
     );

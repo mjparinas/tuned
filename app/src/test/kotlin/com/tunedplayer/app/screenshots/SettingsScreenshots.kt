@@ -40,7 +40,6 @@ import com.tunedplayer.app.ui.settings.SettingsPage
 import com.tunedplayer.app.ui.settings.SignOutDialog
 import com.tunedplayer.app.ui.settings.SignOutDownloadsDialog
 import com.tunedplayer.app.ui.settings.WhatsNew
-import com.tunedplayer.app.ui.settings.WhatsNewNotes
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -233,6 +232,15 @@ class SettingsScreenshots : Screenshots() {
         settings = DARK.copy(hiddenRegions = SampleData.allButUsCanada, seenRegions = SampleData.regions),
     )
 
+    /** Australia has no stored streams and can still be turned back on. */
+    @Test
+    fun countriesWithPurgedRegion() = shot(
+        "settings-countries-purged-region",
+        RegionSettingsRoute,
+        wait = "(AU)",
+        settings = DARK.copy(hiddenRegions = setOf("AU"), seenRegions = SampleData.regions + "AU"),
+    )
+
     @Test
     fun signOut() = shot(
         "settings-sign-out",
@@ -286,7 +294,7 @@ class SettingsScreenshots : Screenshots() {
         "settings-whats-new",
         SettingsRoute,
         wait = "filters chosen on each tab",
-        overlay = { WhatsNew(WhatsNewNotes.Loaded(SAMPLE_CHANGES), onRetry = {}, onDismiss = {}) },
+        overlay = { WhatsNew(SAMPLE_CHANGES, onDismiss = {}) },
     )
 
     /** What's new on a TV: the whole screen, no drag handle, the first change focused and Done always in view. */
@@ -296,7 +304,7 @@ class SettingsScreenshots : Screenshots() {
         "settings-whats-new-tv",
         SettingsRoute,
         wait = "filters chosen on each tab",
-        overlay = { WhatsNew(WhatsNewNotes.Loaded(SAMPLE_CHANGES), onRetry = {}, onDismiss = {}) },
+        overlay = { WhatsNew(SAMPLE_CHANGES, onDismiss = {}) },
     )
 
     /** Settings › Guide and refresh › Notifications, which opens Android's page for the dot on the app icon. */

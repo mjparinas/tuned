@@ -5,12 +5,36 @@ declare global {
     interface Window {
         tizen?: {
             tvinputdevice?: { registerKey(name: string): void; getSupportedKeys?(): { name: string; code: number }[] };
-            application?: { getCurrentApplication(): { exit(): void; hide(): void } };
+            application?: {
+                getCurrentApplication(): { exit(): void; hide(): void };
+                launch(id: string, successCallback?: () => void, errorCallback?: (error: unknown) => void): void;
+                launchAppControl(
+                    appControl: unknown,
+                    id?: string | null,
+                    successCallback?: () => void,
+                    errorCallback?: (error: unknown) => void,
+                ): void;
+            };
+            ApplicationControl?: new (
+                operation: string,
+                uri: string | null,
+                mime: string | null,
+                category: string | null,
+                data: unknown[] | null,
+            ) => unknown;
+            ApplicationControlData?: new (key: string, value: string[]) => unknown;
             systeminfo?: unknown;
         };
         webapis?: {
             avplay?: AvPlay;
             productinfo?: { getRealModel?(): string; getModel?(): string; getFirmware?(): string };
+            /** Samsung Voice Interaction (Bixby / remote mic); Tizen 6.0+. */
+            voiceinteraction?: {
+                getVersion?(): string;
+                setCallback(callback: Record<string, (...args: unknown[]) => unknown>): void;
+                listen(): void;
+                getDataFromSearchTerm?(term: unknown, key: string): string | undefined;
+            };
         };
     }
 }
@@ -30,10 +54,16 @@ export interface AvPlay {
     setDisplayRect(x: number, y: number, width: number, height: number): void;
     setDisplayMethod?(method: string): void;
     setStreamingProperty?(name: string, value: string): void;
+    /** Live DVR window as `"startMs|endMs"` when the provider keeps past segments (Samsung GET_LIVE_DURATION). */
+    getStreamingProperty?(name: string): string;
     setListener(listener: Record<string, (...args: unknown[]) => void>): void;
     getTotalTrackInfo?(): { index: number; type: string; extra_info: string }[];
+    getCurrentStreamInfo?(): { index: number; type: string; extra_info: string }[];
     setSelectTrack?(type: string, index: number): void;
     setSilentSubtitle?(silent: boolean): void;
+    setSubtitlePosition?(ms: number): void;
+    /** Playback rate multiplier for VOD (1, 2, …); live streams leave this alone. */
+    setSpeed?(playbackSpeed: number): void;
 }
 
 export const onTv = (): boolean => typeof window !== "undefined" && Boolean(window.tizen);

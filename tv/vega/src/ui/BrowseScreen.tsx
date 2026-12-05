@@ -2,10 +2,12 @@
 // Sort button says (Playlist order by default, as on Android; docs/decisions/playlist.md), with Continue watching first
 // when something is half watched. Both are windowed lists, so only the posters
 // on screen exist. The saved ones show at once; with none saved yet, the download's steps fill the screen.
+import { episodesWithNew } from "@tuned/shared/seen";
 import * as React from "react";
 import { FlatList, Image, Text, View } from "react-native";
 import { CONTINUE, FAVOURITES, LIST, type AppModel, type State } from "../app/model";
 import type { Category, Title } from "../core/models";
+import { ContinueEdit } from "./ContinueEdit";
 import { CategoryRow } from "./LiveScreen";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, Focusable, Screen, Spinner } from "./parts";
@@ -19,7 +21,7 @@ const POSTER_H = 165;
 const ROW = POSTER_H + 58;
 
 /** The poster, or the name on a card when the provider has no picture (or it doesn't load). */
-export function Poster({ title, width, height }: { title: Title; width: number; height: number }) {
+export function Poster({ title, width, height, watched }: { title: Title; width: number; height: number; watched?: boolean }) {
     const dp = useDp();
     const [broken, setBroken] = React.useState(false);
     return (
@@ -44,6 +46,24 @@ export function Poster({ title, width, height }: { title: Title; width: number; 
                     {title.name}
                 </Text>
             )}
+            {watched ? (
+                <View
+                    accessibilityLabel={t.watched}
+                    style={{
+                        position: "absolute",
+                        top: dp(6),
+                        left: dp(6),
+                        width: dp(22),
+                        height: dp(22),
+                        borderRadius: dp(11),
+                        backgroundColor: "rgba(0,0,0,0.55)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                    }}
+                >
+                    <Text style={{ color: "#fff", fontSize: dp(13), fontWeight: "700" }}>✓</Text>
+                </View>
+            ) : null}
         </View>
     );
 }
@@ -51,32 +71,37 @@ export function Poster({ title, width, height }: { title: Title; width: number; 
 function PosterCard({
     title,
     favourite,
+    watched,
+    subtitle,
     onPress,
     start,
     showFocused,
 }: {
     title: Title;
     favourite: boolean;
+    watched?: boolean;
+    subtitle?: string | null;
     onPress: () => void;
     start?: boolean;
     showFocused?: boolean;
 }) {
     const dp = useDp();
-    const meta = [title.year, title.rating ? t.rating(title.rating) : null].filter(Boolean).join("  ·  ");
+    const meta = subtitle ?? [title.year, title.rating ? t.rating(title.rating) : null].filter(Boolean).join("  ·  ");
+    const label = [title.name, title.year ? String(title.year) : null, watched ? t.watched : null, subtitle].filter(Boolean).join(", ");
     return (
         <Focusable
             start={start}
             showFocused={showFocused}
             onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={title.year ? `${title.name}, ${title.year}` : title.name}
+            accessibilityLabel={label}
             style={{ width: dp(POSTER_W + 12), height: dp(ROW - 6), padding: dp(4), marginRight: dp(4), marginBottom: dp(6) }}
             focusedStyle={{ backgroundColor: colours.card2 }}
         >
             {() => (
                 <View style={{ gap: dp(4) }}>
                     <View>
-                        <Poster title={title} width={dp(POSTER_W)} height={dp(POSTER_H)} />
+                        <Poster title={title} width={dp(POSTER_W)} height={dp(POSTER_H)} watched={watched} />
                         {favourite ? (
                             <Text
                                 accessibilityLabel={t.favourites}
@@ -127,6 +152,9 @@ export function BrowseScreen({
     const category = kind === "movies" ? state.movieCategory : state.showCategory;
     const order = kind === "movies" ? state.prefs.sortMovies : state.prefs.sortShows;
     const watching = React.useMemo(() => model.continueTitles(kind), [model, all, state.watching]);
+    // Continue watching › Edit, with Edit where the other categories have Sort, as on Android TV (ContinueHeader).
+    const [editing, setEditing] = React.useState(false);
+    const closeEdit = React.useCallback(() => setEditing(false), []);
     const counts = React.useMemo(() => {
         const out = new Map<string, number>();
         for (const title of all) out.set(title.categoryId, (out.get(title.categoryId) ?? 0) + 1);
@@ -239,7 +267,9 @@ export function BrowseScreen({
                             {heading}
                         </Text>
                         <Text style={{ color: colours.muted, fontSize: dp(13), flex: 1 }}>{count}</Text>
-                        {category === CONTINUE ? null : (
+                        {category === CONTINUE ? (
+                            <Button label={t.continueEdit} onPress={() => setEditing(true)} />
+                        ) : (
                             <Button label={t.sortButton(t.sortNames[order])} onPress={() => void model.nextSort(kind)} />
                         )}
                     </View>
@@ -256,16 +286,35 @@ export function BrowseScreen({
                             removeClippedSubviews
                             renderItem={({ item: row }) => (
                                 <View style={{ flexDirection: "row", height: dp(ROW) }}>
-                                    {row.map((title) => (
-                                        <PosterCard
-                                            key={title.id}
-                                            title={title}
-                                            favourite={state.favourites.has(title.id)}
-                                            start={title.id === startId}
-                                            showFocused={title.id === focusTitle}
-                                            onPress={() => void model.openTitle(title)}
-                                        />
-                                    ))}
+                                    {row.map((title) => {
+                                        const n = kind === "shows" ? model.newEpisodesFor(title) : 0;
+                                        const count =
+                                            kind === "shows"
+                                                ? (state.library?.deferredEpisodes?.[title.id]?.length ??
+                                                  title.episodes?.length ??
+                                                  state.episodes[title.id]?.length ??
+                                                  0)
+                                                : 0;
+                                        const countText = count > 0 ? t.episodeCount(count) : null;
+                                        const subtitle =
+                                            kind === "shows"
+                                                ? countText && n > 0
+                                                    ? episodesWithNew(countText, t.newEpisodes(n))
+                                                    : (countText ?? (n > 0 ? t.newEpisodes(n) : null))
+                                                : null;
+                                        return (
+                                            <PosterCard
+                                                key={title.id}
+                                                title={title}
+                                                favourite={state.favourites.has(title.id)}
+                                                watched={kind === "movies" ? state.watchedIds.has(title.id) : false}
+                                                subtitle={subtitle}
+                                                start={title.id === startId}
+                                                showFocused={title.id === focusTitle}
+                                                onPress={() => void model.openTitle(title)}
+                                            />
+                                        );
+                                    })}
                                 </View>
                             )}
                         />
@@ -277,6 +326,7 @@ export function BrowseScreen({
         );
     }
 
+    if (editing) return <ContinueEdit model={model} state={state} kind={kind} titles={watching} onClose={closeEdit} />;
     return (
         <Screen>
             <TopBar model={model} state={state} tab={kind} status={status} />

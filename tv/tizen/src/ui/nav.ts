@@ -12,10 +12,16 @@ export type Route =
     | { readonly name: "home"; readonly tab: Tab }
     | { readonly name: "movie"; readonly item: Item }
     | { readonly name: "show"; readonly item: Item }
+    | { readonly name: "person"; readonly personId: number; readonly personName: string }
     | { readonly name: "signin"; readonly purpose: "playlist" | "account" }
     | { readonly name: "manual" }
     | { readonly name: "profiles" }
     | { readonly name: "log" }
+    | { readonly name: "health" }
+    | { readonly name: "favourite-order" }
+    | { readonly name: "regions" }
+    | { readonly name: "calibrate" }
+    | { readonly name: "whats-new" }
     | { readonly name: "events" };
 
 export const routes = store<Route[]>([{ name: "home", tab: "live" }]);

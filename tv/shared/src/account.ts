@@ -1,7 +1,7 @@
 // The Tuned account on a TV (docs/decisions/tizen.md): the TV signs in by showing a code that a phone or the website
 // answers (the relay in devices/lib/tv.mjs), never by typing a Google password with a remote. Premium on a TV comes
 // only from the account (Melvin, 2026-11-26, as on Fire TV): there is no purchase on the TV.
-import { b64, hex, unb64 } from "./bytes.ts";
+import { b64, hex, unb64, utf8Decode } from "./bytes.ts";
 import { checkDigits, displayCode, newKeys, openBox, unpack, type TvKeys } from "./handoff.ts";
 import { fromHandoff, handoffAccountLink, type PlaylistLogin } from "./login.ts";
 import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "./platform.ts";
@@ -199,6 +199,89 @@ export class TunedAccount {
         } catch (error) {
             this.log(`Couldn't check the account: ${String((error as Error)?.message ?? error)}`);
             return kept;
+        }
+    }
+
+    /** This device's bearer token, or null when signed out. For channel-list and catalog calls. */
+    async token(): Promise<string | null> {
+        return (await this.deps.store.get(KEYS.token)) || null;
+    }
+
+    /**
+     * The account's shared channel list for a playlist (`GET /api/account/channels`), as ChannelShare JSON text, or
+     * null when there is none or the server can't be asked. Used to fill Live TV when the provider download fails.
+     */
+    async channelList(playlistId: string): Promise<string | null> {
+        const token = await this.token();
+        if (!token) return null;
+        try {
+            const response = await this.deps.fetch(`${this.base}/api/account/channels?playlist=${encodeURIComponent(playlistId)}`, {
+                headers: { Authorization: `Bearer ${token}` },
+            });
+            if (response.status === 404) return null;
+            if (!response.ok) {
+                this.log(`The channel list answered ${response.status}`);
+                return null;
+            }
+            const text = await response.text();
+            if (text.trimStart().startsWith("{")) return text;
+            try {
+                const bytes = Uint8Array.from(text, (c) => c.charCodeAt(0));
+                return utf8Decode(await this.deps.gunzip(bytes));
+            } catch {
+                return null;
+            }
+        } catch (error) {
+            this.log(`Couldn't read the channel list: ${String((error as Error)?.message ?? error)}`);
+            return null;
+        }
+    }
+
+    /**
+     * Saves a playlist's channel list (gzipped ChannelShare JSON) in the account. Returns whether it stuck.
+     */
+    async shareChannels(gzipped: Uint8Array): Promise<boolean> {
+        const token = await this.token();
+        if (!token) return false;
+        try {
+            const response = await this.deps.fetch(`${this.base}/api/account/channels`, {
+                method: "PUT",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/gzip",
+                    "Content-Length": String(gzipped.byteLength),
+                },
+                body: gzipped,
+            });
+            if (!response.ok) this.log(`Sharing channels answered ${response.status}`);
+            return response.ok;
+        } catch (error) {
+            this.log(`Couldn't share channels: ${String((error as Error)?.message ?? error)}`);
+            return false;
+        }
+    }
+
+    /**
+     * Saves a playlist's movies and show cards (gzipped CatalogShare JSON) in the account. Returns whether it stuck.
+     */
+    async shareCatalog(gzipped: Uint8Array): Promise<boolean> {
+        const token = await this.token();
+        if (!token) return false;
+        try {
+            const response = await this.deps.fetch(`${this.base}/api/account/catalog`, {
+                method: "PUT",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/gzip",
+                    "Content-Length": String(gzipped.byteLength),
+                },
+                body: gzipped,
+            });
+            if (!response.ok) this.log(`Sharing catalog answered ${response.status}`);
+            return response.ok;
+        } catch (error) {
+            this.log(`Couldn't share catalog: ${String((error as Error)?.message ?? error)}`);
+            return false;
         }
     }
 

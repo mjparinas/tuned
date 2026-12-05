@@ -1,5 +1,6 @@
 // The preview's scenes: each of the stick's screens with made-up sample data (no real provider, channel or brand,
 // as store screenshots require), picked by ?scene=. preview/shoot.mjs draws every one at 1920 × 1080.
+import { DEFAULT_CAPTION_PREFS } from "@tuned/shared/captions";
 import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { View } from "react-native";
@@ -9,6 +10,7 @@ import type { Channel, Library, Lineup, Title } from "../src/core/models";
 import { memoryStore } from "../src/core/storage";
 import { ReminderBanner, Shell } from "../src/App";
 import { AddToList } from "../src/ui/AddToList";
+import { ContinueEdit } from "../src/ui/ContinueEdit";
 import { BrowseScreen } from "../src/ui/BrowseScreen";
 import { PinPad, ProfilesScreen } from "../src/ui/ProfilesScreen";
 import { EventsScreen } from "../src/ui/EventsScreen";
@@ -17,7 +19,9 @@ import { LoadingScreen } from "../src/ui/LoadingScreen";
 import { ManualScreen } from "../src/ui/ManualScreen";
 import { PlayerScreen } from "../src/ui/PlayerScreen";
 import { SearchScreen } from "../src/ui/SearchScreen";
+import { GuideFixScreen } from "../src/ui/GuideFixScreen";
 import { SettingsScreen } from "../src/ui/SettingsScreen";
+import { WhatsNewScreen } from "../src/ui/WhatsNewScreen";
 import { SignInScreen } from "../src/ui/SignInScreen";
 import { TitleScreen } from "../src/ui/TitleScreen";
 import { TrailerScreen } from "../src/ui/TrailerScreen";
@@ -197,6 +201,10 @@ const hour = 3600_000;
 const at = (h: number, m: number) => new Date(2026, 10, 27, h, m).getTime();
 const lineup = sampleLineup();
 const account = { email: "you@example.com", premium: true, seat: "active" as const, checkedAt: Date.now() };
+const previewCaptions = {
+    audioLanguage: "",
+    captions: { ...DEFAULT_CAPTION_PREFS.captions, enabled: true, replay: true, language: "en", textColor: 0xffffff00, textScale: 1.25 },
+};
 
 const PROFILES = {
     profiles: [
@@ -278,11 +286,28 @@ function Scene({ name }: { name: string }) {
                 lineup,
                 channelId: "c101",
                 guide: {
-                    c101: [{ title: "Evening Headlines", start: at(18, 0), end: at(19, 0) }],
-                    c102: [{ title: "The Week Ahead", start: at(18, 30), end: at(19, 30) }],
+                    c101: [
+                        { title: "Evening Headlines", start: at(18, 0), end: at(19, 0) },
+                        { title: "Weather Watch", start: at(19, 0), end: at(19, 30) },
+                    ],
+                    c102: [
+                        { title: "The Week Ahead", start: at(18, 30), end: at(19, 30) },
+                        { title: "City Desk", start: at(19, 30), end: at(20, 0) },
+                    ],
                 },
             });
-            return <LiveScreen model={m} state={m.state} focusChannel="c101" />;
+            return <LiveScreen model={m} state={m.state} focusChannel="c101" fixedNow={at(18, 40)} />;
+        }
+        case "guide-fix": {
+            const channel = { ...lineup.channels[0], guideId: "news.north" };
+            const m = model({
+                route: "guide-fix",
+                lineup: { ...lineup, channels: lineup.channels.map((c, i) => ({ ...c, guideId: c.guideId ?? `guide.${i}` })) },
+                account,
+                channelId: channel.id,
+                prefs: { ...DEFAULT_PREFS, guideOffsetMinutes: 60 },
+            });
+            return <GuideFixScreen model={m} state={m.state} channel={channel} />;
         }
         case "live-guide":
         case "reminder": {
@@ -562,6 +587,23 @@ function Scene({ name }: { name: string }) {
             const m = model({ route: "movies", lineup, library, watching, movieCategory: CONTINUE });
             return <BrowseScreen model={m} state={m.state} kind="movies" />;
         }
+        case "movies-continue-edit":
+        case "movies-continue-clear": {
+            const watching = library.movies
+                .slice(2, 5)
+                .map((x, i) => ({ id: x.id, titleId: x.id, at: 1200 + 900 * i, length: 6000, watchedAt: 10 - i }));
+            const m = model({ route: "movies", lineup, library, watching, movieCategory: CONTINUE });
+            return (
+                <ContinueEdit
+                    model={m}
+                    state={m.state}
+                    kind="movies"
+                    titles={m.continueTitles("movies")}
+                    onClose={() => undefined}
+                    confirming={name === "movies-continue-clear"}
+                />
+            );
+        }
         case "movies-loading": {
             const m = model({
                 route: "movies",
@@ -596,6 +638,21 @@ function Scene({ name }: { name: string }) {
         }
         case "search": {
             const m = model({ route: "search", lineup, library, query: "harbour" });
+            return <SearchScreen model={m} state={m.state} focusFirst />;
+        }
+        case "search-guide": {
+            const start = Date.now() + 5 * 24 * 3600_000;
+            const m = model({
+                route: "search",
+                lineup,
+                library,
+                query: "Harbour Finals",
+                guideHits: [{ kind: "guide", title: "Harbour Finals", start, stop: start + 3600_000, channel: lineup.channels[0] }],
+                searchGuideLoad: {
+                    busy: true,
+                    progress: { step: 1, steps: 1, label: tr0.searchGuide(2460, 5000), loaded: 2460, total: 5000 },
+                },
+            });
             return <SearchScreen model={m} state={m.state} focusFirst />;
         }
         case "movie-details": {
@@ -683,7 +740,55 @@ function Scene({ name }: { name: string }) {
                     model={m}
                     state={m.state}
                     player={player}
-                    shown={{ controls: true, playback: "playing", position: { at: 1262, length: 2880 } }}
+                    shown={{
+                        controls: true,
+                        playback: "playing",
+                        position: { at: 1262, length: 2880 },
+                        // Sample tracks so the Audio / CC top-row pickers show enabled; live URL mode often greys them.
+                        tracks: {
+                            audio: [
+                                { index: 0, language: "en", label: "English", selected: true },
+                                { index: 1, language: "fr", label: "Français", selected: false },
+                            ],
+                            text: [
+                                { index: 0, language: "en", label: "English", selected: false },
+                                { index: 1, language: "es", label: "Español", selected: true },
+                            ],
+                        },
+                    }}
+                />
+            );
+        }
+        case "settings-captions": {
+            const m = model({ route: "settings", lineup, account, captions: previewCaptions });
+            return <SettingsScreen model={m} state={m.state} />;
+        }
+        case "whats-new": {
+            const m = model({ route: "whats-new", lineup, account });
+            return <WhatsNewScreen model={m} />;
+        }
+        case "movie-player-captions":
+        case "movie-player-timing": {
+            const m = model({
+                route: "player",
+                lineup,
+                library,
+                captions: previewCaptions,
+                vod: { id: "e13", title: "Harbour Street", subtitle: "Season 1, episode 3: Low Tide", url: "x" },
+            });
+            const timing = name === "movie-player-timing";
+            return (
+                <PlayerScreen
+                    model={m}
+                    state={m.state}
+                    player={player}
+                    shown={{
+                        controls: !timing,
+                        playback: "playing",
+                        position: { at: 1262, length: 2880 },
+                        caption: "The tide's turning. We leave at first light.",
+                        timing: timing ? 1500 : undefined,
+                    }}
                 />
             );
         }

@@ -1,9 +1,17 @@
 import type { Fetch } from "@tuned/shared/platform";
 import { pbkdf2Sync } from "node:crypto";
+import { showFavouriteId } from "@tuned/shared/favourites";
+import { searchText } from "@tuned/shared/search";
 import { fnv64 } from "@tuned/shared/stableid";
-import { AppModel, CONTINUE, FAVOURITES, hasPremium } from "../src/app/model";
+import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
+
+function foundName(f: Found): string {
+    if (f.kind === "live") return f.channel.name;
+    if (f.kind === "guide") return f.title;
+    return f.title.name;
+}
 
 function http(routes: Record<string, (body: any) => { status: number; body: any } | Promise<never>>): Http {
     const answer = async (url: string, body?: any) => {
@@ -25,7 +33,8 @@ function http(routes: Record<string, (body: any) => { status: number; body: any 
 const fetchFrom =
     (h: Http): Fetch =>
     async (url, init) => {
-        const answer = init?.method === "POST" ? await h.postJson(url, JSON.parse(init.body ?? "{}")) : await h.getJson(url);
+        const bodyText = typeof init?.body === "string" ? init.body : "{}";
+        const answer = init?.method === "POST" ? await h.postJson(url, JSON.parse(bodyText)) : await h.getJson(url);
         return {
             ok: answer.status >= 200 && answer.status < 300,
             status: answer.status,
@@ -211,6 +220,45 @@ describe("Movies and Shows on Vega", () => {
         expect(model.state.positions[episode.id]).toBeUndefined();
     });
 
+    it("queues the next episode and skips the intro with Settings' length", async () => {
+        const open: string[] = [];
+        let at = 10;
+        const length = 600;
+        const player = {
+            open: async (url: string) => void open.push(url),
+            close: async () => {},
+            position: () => ({ at, length }),
+            seekTo: (seconds: number) => {
+                at = seconds;
+            },
+            setPlaybackRate: () => true,
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            { id: "e42", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/42.mp4" },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        expect(model.nextEpisodeVisible(540, 600)).toBe(true);
+        expect(model.skipIntroVisible(5, 600, false)).toBe(true);
+        model.skipIntro();
+        expect(at).toBe(85);
+        await model.playNextEpisode();
+        expect(model.state.vod?.id).toBe(queue[1].id);
+        expect(open.at(-1)).toBe(queue[1].url);
+        expect(model.stream.open).toBe(1);
+        await model.setPrefs({ skipIntroMs: 0, autoPlayNext: false });
+        expect(model.state.prefs.skipIntroMs).toBe(0);
+        expect(model.skipIntroVisible(5, 600, false)).toBe(false);
+        model.bumpSpeed();
+        expect(model.state.vodSpeed).toBe(1.25);
+    });
+
     it("says when a show's episodes couldn't be read, with Try again", async () => {
         const broken = xtream();
         const model = new AppModel({ ...services(broken), player: { open: async () => {}, close: async () => {} } });
@@ -279,7 +327,7 @@ describe("search, favourites and TMDB details on Vega", () => {
                   : u.pathname === "/3/tv/44"
                     ? { id: 44, name: "Harbour Street" }
                     : u.pathname === "/3/tv/44/season/1"
-                      ? { episodes: [{ episode_number: 1, name: "A Ship Comes In" }] }
+                      ? { episodes: [{ episode_number: 1, name: "A Ship Comes In", still_path: "/still.jpg" }] }
                       : null;
         return {
             ok: tmdbUp && body !== null,
@@ -302,7 +350,7 @@ describe("search, favourites and TMDB details on Vega", () => {
         await model.useLogin(login);
         await until(() => !!model.state.library);
         model.setQuery("tele que");
-        expect(model.results().map((f) => (f.kind === "live" ? f.channel.name : f.title.name))).toEqual(["Télé-Québec"]);
+        expect(model.results().map(foundName)).toEqual(["Télé-Québec"]);
         model.setQuery("harbour");
         expect(model.results().map((f) => f.kind)).toEqual(["live", "show"]);
         model.setQuery("  ");
@@ -330,6 +378,33 @@ describe("search, favourites and TMDB details on Vega", () => {
         expect(again.state.favourites.size).toBe(0);
     });
 
+    it("records Recent channels newest first and reorders Favourites with up and down", async () => {
+        const store = memoryStore();
+        const model = make(store);
+        await model.useLogin(login);
+        await until(() => !!model.state.lineup);
+        const a = model.state.lineup!.channels[0]!;
+        const b = model.state.lineup!.channels[1]!;
+        await model.play(a);
+        await model.play(b);
+        expect(model.state.recent.map((w) => w.id)).toEqual([b.id, a.id]);
+        model.pickCategory(RECENT);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+
+        await model.toggleFavourite(a.id, a.name);
+        await model.toggleFavourite(b.id, b.name);
+        model.pickCategory(FAVOURITES);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([a.id, b.id]);
+        await model.moveFavouriteChannel(1, -1);
+        expect(model.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+
+        const again = make(store);
+        await again.boot();
+        expect(again.state.recent.map((w) => w.id)).toEqual([b.id, a.id]);
+        again.pickCategory(FAVOURITES);
+        expect(again.visibleChannels().map((c) => c.id)).toEqual([b.id, a.id]);
+    });
+
     it("fills a page from TMDB, with real episode names, and keeps the playlist's own when TMDB is down", async () => {
         const model = make();
         await model.useLogin(login);
@@ -352,10 +427,13 @@ describe("search, favourites and TMDB details on Vega", () => {
 
         const show = model.visibleTitles("shows")[0];
         await model.openTitle(show);
+        await until(() => !model.state.detailsLoad.busy && show.id in model.state.details);
+        await model.loadSeason(show, 1);
         await until(() => Object.keys(model.state.seasons).length > 0);
         const [episode] = model.episodesOf(show)!;
         expect(episode.name).toBeNull();
         expect(model.episodeName(show, episode)).toBe("A Ship Comes In");
+        expect(model.episodeInfo(show, episode)?.still).toBe("https://image.tmdb.org/t/p/w300/still.jpg");
 
         // A stick that can't reach TMDB says so and keeps the playlist's own details.
         const asked = tmdbAsked.length;
@@ -412,14 +490,14 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         await model.boot();
         await model.useLogin(login);
         await until(() => !!model.state.library);
-        expect(model.state.prefs).toMatchObject({ hideAdult: true, hide247: false });
+        expect(model.state.prefs).toMatchObject({ hideAdult: true, hide247: false, channelNumbers: true });
         expect(model.shownCategories("live").map((c) => c.name)).toEqual(["News"]);
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News", "24/7 Harbour Street"]);
 
         await model.setPrefs({ hide247: true });
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News"]);
         model.setQuery("harbour");
-        expect(model.results().map((r) => (r.kind === "live" ? r.channel.name : r.title.name))).toEqual(["Harbour News", "Harbour Street"]);
+        expect(model.results().map(foundName)).toEqual(["Harbour News", "Harbour Street"]);
 
         await model.setPrefs({ hideAdult: false, hide247: false });
         model.pickCategory("9");
@@ -430,6 +508,60 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         const again = new AppModel(services(xtream, store));
         await again.boot();
         expect(again.state.prefs).toMatchObject({ hideAdult: true, hide247: false });
+    });
+
+    it("keeps the channel numbers setting and jumps by number among what's shown", async () => {
+        const store = memoryStore();
+        const opened: string[] = [];
+        const model = new AppModel({
+            ...services(xtream, store),
+            player: {
+                open: async (url: string) => void opened.push(url),
+                close: async () => {},
+            },
+        });
+        await model.useLogin(login);
+        const [news, loop] = model.shownChannels();
+        expect(news.number).toBe(1);
+        expect(loop.number).toBe(2);
+        expect(await model.jumpToNumber("2")).toBe("jumped");
+        expect(model.state.channelId).toBe(loop.id);
+        expect(await model.jumpToNumber("2")).toBe("same");
+        expect(await model.jumpToNumber("99")).toBe("missing");
+        expect(await model.jumpToNumber("0")).toBe("none");
+        // Adult channel 3 stays out while Hide adult is on.
+        expect(await model.jumpToNumber("3")).toBe("missing");
+        await model.setPrefs({ channelNumbers: false });
+        const again = new AppModel(services(xtream, store));
+        await again.boot();
+        expect(again.state.prefs.channelNumbers).toBe(false);
+        expect(opened.length).toBeGreaterThan(0);
+        expect(model.stream.open).toBe(1);
+    });
+
+    it("flips back to the previous live channel and never opens two streams", async () => {
+        const opened: string[] = [];
+        const model = new AppModel({
+            ...services(xtream),
+            player: {
+                open: async (url: string) => void opened.push(url),
+                close: async () => {},
+            },
+        });
+        await model.useLogin(login);
+        const [news, loop] = model.shownChannels();
+        expect(model.canFlipBack()).toBe(false);
+        await model.play(news);
+        expect(model.canFlipBack()).toBe(false);
+        await model.play(loop);
+        expect(model.canFlipBack()).toBe(true);
+        expect(await model.flipBack()).toBe(true);
+        expect(model.state.channelId).toBe(news.id);
+        expect(model.canFlipBack()).toBe(true);
+        expect(await model.flipBack()).toBe(true);
+        expect(model.state.channelId).toBe(loop.id);
+        expect(model.stream.open).toBe(1);
+        expect(opened.length).toBe(4);
     });
 
     it("sorts each tab its own way and keeps it", async () => {
@@ -493,6 +625,62 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         await until(() => !!model.state.library);
         await model.openBrowse("movies");
         expect(model.continueTitles("movies").map((x) => x.name)).toEqual(["A Quiet Bay"]);
+    });
+});
+
+describe("Settings › Countries and languages on Vega", () => {
+    const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+    const answers: Record<string, unknown> = {
+        account: { user_info: { auth: 1, status: "Active" } },
+        get_live_categories: [
+            { category_id: "1", category_name: "US| News" },
+            { category_id: "2", category_name: "FR| Info" },
+            { category_id: "3", category_name: "Sports" },
+        ],
+        get_live_streams: [
+            { stream_id: 5, name: "Harbour News", category_id: "1" },
+            { stream_id: 6, name: "Le Port", category_id: "2" },
+            { stream_id: 7, name: "Harbour Sports", category_id: "3" },
+        ],
+        get_vod_categories: [{ category_id: "4", category_name: "EN - Action" }],
+        get_vod_streams: [{ stream_id: 8, name: "Harbour Chase", category_id: "4", year: "2020", rating: "7", added: "1700000000" }],
+        get_series_categories: [],
+        get_series: [],
+    };
+    const xtream: Http = {
+        async getJson(url) {
+            return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+        },
+        async postJson() {
+            return { status: 500, body: null };
+        },
+        async text(url) {
+            return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+        },
+    };
+
+    it("hides a country, No country and English films with their countries, everywhere, and keeps the choice", async () => {
+        const store = memoryStore();
+        const model = new AppModel(services(xtream, store));
+        await model.boot();
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        expect(Object.fromEntries(model.regionCounts())).toEqual({ US: 1, FR: 1, none: 1, EN: 1 });
+
+        await model.setPrefs({ hiddenRegions: ["FR", "none"] });
+        expect(model.shownChannels().map((c) => c.name)).toEqual(["Harbour News"]);
+        expect(model.shownTitles("movies").map((x) => x.name)).toEqual(["Harbour Chase"]);
+        model.setQuery("le port");
+        expect(model.results()).toEqual([]);
+
+        // EN follows the English-speaking countries: with the United States off, films filed under "EN" go too.
+        await model.setPrefs({ hiddenRegions: ["US"] });
+        expect(model.shownChannels().map((c) => c.name)).toEqual(["Le Port", "Harbour Sports"]);
+        expect(model.shownTitles("movies")).toEqual([]);
+
+        const again = new AppModel(services(xtream, store));
+        await again.boot();
+        expect(again.state.prefs.hiddenRegions).toEqual(["US"]);
     });
 });
 
@@ -563,6 +751,42 @@ describe("more than one playlist on Vega", () => {
         expect(model.state.playlists).toHaveLength(2);
         await model.removePlaylist(second);
         expect(model.state.playlists.map((p) => p.name)).toEqual(["one.example"]);
+    });
+
+    it("paints a cached playlist before the network answers, and keeps it when refresh fails", async () => {
+        let release: (() => void) | null = null;
+        let holdRefresh = false;
+        const slow = both(true);
+        const text = slow.text;
+        slow.text = async (url, options) => {
+            if (holdRefresh && url.includes("get_live_streams")) {
+                await new Promise<void>((r) => {
+                    release = r;
+                });
+                throw new Error("offline");
+            }
+            return text(url, options);
+        };
+        const store = memoryStore();
+        const model = new AppModel(services(slow, store));
+        await model.boot();
+        await model.useLogin(one);
+        await model.accountLinked("link");
+        await model.useLogin(two);
+        expect(model.visibleChannels().map((c) => c.name)).toEqual(["Two Kids"]);
+
+        holdRefresh = true;
+        await model.switchPlaylist("current");
+        expect(model.state.route).toBe("live");
+        expect(model.visibleChannels().map((c) => c.name)).toEqual(["One News"]);
+        expect(model.state.refresh.busy).toBe(true);
+        for (let i = 0; i < 40 && !release; i++) await new Promise((r) => setTimeout(r, 5));
+        expect(release).toBeTruthy();
+        release!();
+        for (let i = 0; i < 40 && model.state.refresh.busy; i++) await new Promise((r) => setTimeout(r, 5));
+        expect(model.state.refresh.busy).toBe(false);
+        expect(model.state.refresh.result?.ok).toBe(false);
+        expect(model.visibleChannels().map((c) => c.name)).toEqual(["One News"]);
     });
 
     it("keeps only the playlist picked without Premium, and the same login reopens rather than adding", async () => {
@@ -654,6 +878,278 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         expect(model.state.grid[quiet.id]).toEqual([]);
         await model.setPrefs({ liveGrid: true });
         expect(model.state.prefs.liveGrid).toBe(true);
+    });
+
+    it("loads short EPG for visible Live TV list rows and picks now and next", async () => {
+        const short: Http = {
+            async getJson(url) {
+                const u = new URL(url);
+                const action = u.searchParams.get("action") ?? "account";
+                asked.push(action === "get_short_epg" ? `short:${u.searchParams.get("stream_id")}` : action);
+                if (action === "get_short_epg") {
+                    if (u.searchParams.get("stream_id") === "5") {
+                        return {
+                            status: 200,
+                            body: {
+                                epg_listings: [
+                                    { title: b64("Now"), start_timestamp: sec(now - hour / 2), stop_timestamp: sec(now + hour / 2) },
+                                    { title: b64("Later"), start_timestamp: sec(now + hour), stop_timestamp: sec(now + 2 * hour) },
+                                ],
+                            },
+                        };
+                    }
+                    return { status: 200, body: { epg_listings: [] } };
+                }
+                return { status: 200, body: answers[action] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const model = new AppModel(services(short));
+        await model.useLogin(login);
+        const [news, quiet] = model.visibleChannels();
+        asked.length = 0;
+        expect(model.listNowNext(news.id, now)).toEqual({ now: null, next: null, known: false });
+        await model.loadListRows([news]);
+        await model.loadListRows([news, quiet]);
+        expect(asked).toEqual(["short:5", "short:6"]);
+        expect(model.listNowNext(news.id, now)).toEqual({ now: "Now", next: "Later", known: true });
+        expect(model.listNowNext(quiet.id, now)).toEqual({ now: null, next: null, known: true });
+        // After the current programme ends, next becomes now without another request.
+        expect(model.listNowNext(news.id, now + hour + 1)).toEqual({ now: "Later", next: null, known: true });
+    });
+
+    it("seeds the list's now and next from the grid when short EPG was not needed", async () => {
+        const model = new AppModel(services(xtream));
+        await model.useLogin(login);
+        const [news] = model.visibleChannels();
+        await model.loadGridRows([news]);
+        asked.length = 0;
+        await model.loadListRows([news]);
+        expect(asked).toEqual([]);
+        expect(model.listNowNext(news.id, now)).toEqual({ now: "Now", next: "Later", known: true });
+    });
+
+    it("finds a programme by title in the guide already on the stick, and opens the grid on a later one", async () => {
+        const model = new AppModel(services(xtream));
+        await model.useLogin(login);
+        const [news] = model.visibleChannels();
+        await model.loadGridRows([news]);
+        model.setQuery("lat");
+        const hits = model.results().filter((r) => r.kind === "guide");
+        expect(hits.map((h) => (h.kind === "guide" ? h.title : ""))).toEqual(["Later"]);
+        expect(hits[0]).toMatchObject({ kind: "guide", channel: { id: news.id } });
+        await model.openGuideHit(hits[0] as Extract<(typeof hits)[number], { kind: "guide" }>);
+        expect(model.state.route).toBe("live");
+        expect(model.state.prefs.liveGrid).toBe(true);
+        expect(model.state.guideFocus).toEqual({ channelId: news.id, start: hits[0].kind === "guide" ? hits[0].start : 0 });
+        model.setQuery("now");
+        const onNow = model.results().find((r) => r.kind === "guide");
+        expect(onNow).toMatchObject({ kind: "guide", title: "Now" });
+    });
+
+    it("warms Xtream guides for search without scrolling the grid, and searches short EPG meanwhile", async () => {
+        const sports: Record<string, unknown> = {
+            ...answers,
+            get_live_streams: [
+                { stream_id: 5, name: "Harbour News", category_id: "1", tv_archive: 1, tv_archive_duration: 2 },
+                { stream_id: 6, name: "Quiet Channel", category_id: "1" },
+                { stream_id: 7, name: "City News", category_id: "1" },
+            ],
+        };
+        const tables: Record<string, unknown> = {
+            "5": table,
+            "7": {
+                epg_listings: [{ title: b64("City Later"), start_timestamp: sec(now + hour), stop_timestamp: sec(now + 2 * hour) }],
+            },
+        };
+        const http: Http = {
+            async getJson(url) {
+                const u = new URL(url);
+                const action = u.searchParams.get("action") ?? "account";
+                if (action === "get_simple_data_table") {
+                    const id = u.searchParams.get("stream_id") ?? "";
+                    asked.push(`table:${id}`);
+                    return { status: 200, body: tables[id] ?? { epg_listings: [] } };
+                }
+                if (action === "get_short_epg") {
+                    asked.push(`short:${u.searchParams.get("stream_id")}`);
+                    return {
+                        status: 200,
+                        body: {
+                            epg_listings: [
+                                { title: b64("Quiet Now"), start_timestamp: sec(now - hour / 2), stop_timestamp: sec(now + hour / 2) },
+                            ],
+                        },
+                    };
+                }
+                return { status: 200, body: sports[action] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(sports[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const model = new AppModel(services(http));
+        await model.useLogin(login);
+        const quiet = model.visibleChannels().find((c) => c.name === "Quiet Channel")!;
+        asked.length = 0;
+        await model.loadListRows([quiet]);
+        expect(asked).toEqual(["short:6"]);
+        model.setQuery("quiet now");
+        expect(
+            model
+                .results()
+                .filter((r) => r.kind === "guide")
+                .map((r) => (r.kind === "guide" ? r.title : "")),
+        ).toEqual(["Quiet Now"]);
+        asked.length = 0;
+        await model.openSearch();
+        await until(() => !model.state.searchGuideLoad.busy && !!model.state.searchGuideLoad.result);
+        expect(asked.sort()).toEqual(["table:5", "table:6", "table:7"]);
+        expect(model.state.searchGuideLoad).toMatchObject({ busy: false, result: { ok: true } });
+        model.setQuery("city lat");
+        expect(
+            model
+                .results()
+                .filter((r) => r.kind === "guide")
+                .map((r) => (r.kind === "guide" ? r.title : "")),
+        ).toEqual(["City Later"]);
+        // A second open asks nothing again for channels already indexed on the stick.
+        asked.length = 0;
+        await model.openSearch();
+        await until(() => !model.state.searchGuideLoad.busy);
+        expect(asked).toEqual([]);
+    });
+
+    it("indexes beyond 500 channels and 2 days ahead on disk without bloating grid, survives restart, and waits for quietStart", async () => {
+        const count = 520;
+        const targetId = 515;
+        const day5Start = sec(now + 5 * 24 * hour);
+        const day5Stop = sec(now + 5 * 24 * hour + hour);
+        const streams = Array.from({ length: count }, (_, i) => ({
+            stream_id: i + 1,
+            name: `Channel ${i + 1}`,
+            category_id: "1",
+        }));
+        const asked: string[] = [];
+        const http: Http = {
+            async getJson(url) {
+                const u = new URL(url);
+                const action = u.searchParams.get("action") ?? "account";
+                if (action === "get_live_streams") return { status: 200, body: streams };
+                if (action === "get_live_categories") return { status: 200, body: [{ category_id: "1", category_name: "All" }] };
+                if (action === "get_simple_data_table") {
+                    const id = u.searchParams.get("stream_id") ?? "";
+                    asked.push(id);
+                    if (id === String(targetId)) {
+                        return {
+                            status: 200,
+                            body: {
+                                epg_listings: [{ title: b64("Day Five Finals"), start_timestamp: day5Start, stop_timestamp: day5Stop }],
+                            },
+                        };
+                    }
+                    return { status: 200, body: { epg_listings: [] } };
+                }
+                return { status: 200, body: answers[action] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                const action = new URL(url).searchParams.get("action") ?? "";
+                if (action === "get_live_streams") return JSON.stringify(streams);
+                if (action === "get_live_categories") return JSON.stringify([{ category_id: "1", category_name: "All" }]);
+                return JSON.stringify(answers[action] ?? []);
+            },
+        };
+        const store = memoryStore();
+        const model = new AppModel(services(http, store));
+        await model.useLogin(login);
+        asked.length = 0;
+        await model.loadSearchGuide();
+        // Every channel past the old 500-channel cap was indexed, without holding them in memory in state.grid.
+        expect(asked).toHaveLength(count);
+        expect(Object.keys(model.state.grid)).toHaveLength(0);
+        model.setQuery("day five");
+        await until(() => model.results().some((r) => r.kind === "guide"));
+        expect(model.results().filter((r) => r.kind === "guide")).toMatchObject([
+            { kind: "guide", title: "Day Five Finals", channel: { id: String(targetId) } },
+        ]);
+
+        const hit = model.results().find((r) => r.kind === "guide")!;
+        if (hit.kind !== "guide") throw new Error("Expected a programme");
+        await model.openGuideHit(hit);
+        expect(model.state.guideFocus).toEqual({ channelId: hit.channel.id, start: hit.start });
+        expect(model.state.grid[hit.channel.id]).toContainEqual(expect.objectContaining({ title: hit.title, start: hit.start }));
+
+        // After restart, search finds the day-5 hit from the persisted index with zero provider requests,
+        // and background fill waits until quietStart resolves.
+        let releaseQuiet!: () => void;
+        const quietStart = () => new Promise<void>((resolve) => (releaseQuiet = resolve));
+        asked.length = 0;
+        const again = new AppModel({ ...services(http, store), quietStart });
+        await again.boot();
+        expect(asked).toEqual([]);
+        again.setQuery("day five");
+        await until(() => again.results().some((r) => r.kind === "guide"));
+        expect(again.results().filter((r) => r.kind === "guide")).toMatchObject([
+            { kind: "guide", title: "Day Five Finals", channel: { id: String(targetId) } },
+        ]);
+        expect(asked).toEqual([]);
+        releaseQuiet();
+        await new Promise((r) => setTimeout(r, 20));
+        // Fresh shards are not re-fetched on boot.
+        expect(asked).toEqual([]);
+
+        // Sign-out clears every guideIndex key from the stick's store.
+        await again.signOut();
+        expect((await store.keys()).filter((k) => k.includes("guideIndex"))).toEqual([]);
+    });
+
+    it("indexes 7 days of an XMLTV link guide for Search while keeping the grid at 2 days", async () => {
+        const fmt = (ms: number) => {
+            const d = new Date(ms);
+            const pad = (n: number) => String(n).padStart(2, "0");
+            return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())} +0000`;
+        };
+        const m3u = `#EXTM3U url-tvg="http://tv.example/guide.xml"\n#EXTINF:-1 tvg-id="ch1" group-title="News",News One\nhttp://tv.example/1.ts\n`;
+        const xml = `<tv>
+            <programme start="${fmt(now + hour)}" stop="${fmt(now + 2 * hour)}" channel="ch1"><title>Today Show</title></programme>
+            <programme start="${fmt(now + 5 * 24 * hour)}" stop="${fmt(now + 5 * 24 * hour + hour)}" channel="ch1"><title>Friday Special</title></programme>
+        </tv>`;
+        const http: Http = {
+            async getJson() {
+                return { status: 404, body: null };
+            },
+            async postJson() {
+                return { status: 404, body: null };
+            },
+            async text(url) {
+                return url.includes("guide.xml") ? xml : m3u;
+            },
+        };
+        const model = new AppModel(services(http));
+        await model.useLogin({ kind: "link", playlistUrl: "http://tv.example/list.m3u" });
+        await model.loadLinkGuide();
+        // Grid stays clipped to 2 days (only Today Show); Search finds Friday Special (day 5) via GuideIndex.
+        const [ch] = model.visibleChannels();
+        expect(model.state.grid[ch.id].map((p) => p.title)).toEqual(["Today Show"]);
+        model.setQuery("friday spec");
+        await until(() => model.results().some((r) => r.kind === "guide"));
+        expect(
+            model
+                .results()
+                .filter((r) => r.kind === "guide")
+                .map((r) => (r.kind === "guide" ? r.title : "")),
+        ).toEqual(["Friday Special"]);
     });
 
     it("plays a past programme from its recording through the one connection, and keeps no position for it", async () => {
@@ -757,6 +1253,36 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         guideUp = false;
         await model.loadLinkGuide(true);
         expect(model.state.gridLoad).toMatchObject({ busy: false, result: { ok: false } });
+    });
+});
+
+describe("local M3U file playlists on Vega", () => {
+    it("stores a copy, loads channels from it, and refreshes without the network", async () => {
+        const m3u =
+            '#EXTM3U url-tvg="http://guide.example/epg.xml"\n#EXTINF:-1 tvg-id="news" group-title="News",News\nhttp://tv.example/live/1.ts\n';
+        const store = memoryStore();
+        const model = new AppModel(
+            services(
+                http({
+                    "/api/auth/token": () => ({ status: 200, body: { status: "ok", token: "tok", email: "" } }),
+                    "/api/account/seat": () => ({ status: 200, body: { seat: "none" } }),
+                    "/api/backup": () => ({ status: 404, body: null }),
+                }),
+                store,
+            ),
+        );
+        await model.usePlaylistFile(m3u, "", "Home file");
+        expect(model.state.login).toMatchObject({ kind: "file", name: "Home file" });
+        expect(model.state.lineup?.channels).toEqual([expect.objectContaining({ name: "News", url: "http://tv.example/live/1.ts" })]);
+        expect(model.state.lineup?.guideUrl).toBe("http://guide.example/epg.xml");
+        const id = model.state.login && model.state.login.kind === "file" ? model.state.login.storageId : "";
+        expect(await store.get(`tuned:playlist-file:${id}`)).toContain("#EXTM3U");
+
+        await expect(model.usePlaylistFile("not a playlist")).rejects.toThrow(/bad playlist file/i);
+
+        await model.refreshNow();
+        expect(model.state.lineup?.channels[0]?.name).toBe("News");
+        expect(model.state.refresh).toMatchObject({ busy: false, result: { ok: true } });
     });
 });
 
@@ -1022,8 +1548,8 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
             { stream_id: 7, name: "Paper Boats", category_id: "3" },
             { stream_id: 8, name: "Quiet Orchard", category_id: "3" },
         ],
-        get_series_categories: [],
-        get_series: [],
+        get_series_categories: [{ category_id: "4", category_name: "Shows" }],
+        get_series: [{ series_id: 9, name: "Harbour Town", category_id: "4" }],
     };
     const xtream: Http = {
         async getJson(url) {
@@ -1040,8 +1566,9 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
     const weather = fnv64("0|6|Puffin Weather");
     const boats = fnv64("1|7|Paper Boats");
     const orchard = fnv64("1|8|Quiet Orchard");
+    const harbourShow = showFavouriteId(searchText("Harbour Town"));
     const start = `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
-        "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[{"itemId":${orchard},"position":0}],
+        "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[{"itemId":${orchard},"position":0},{"itemId":${harbourShow},"position":1}],
             "lists":[{"id":7340000000000000099,"name":"Weekend","position":0,"createdAt":1,"items":[
                 {"itemId":${weather},"addedAt":2,"position":1},{"itemId":${news},"addedAt":1,"position":0},{"itemId":${boats},"addedAt":3,"position":2}]}]}],
         "channelEdits":[{"itemId":${news},"name":"Harbour 24","logo":"https://logos.example/h.png"}],
@@ -1062,7 +1589,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
                 if (s.down) return reply(503, "{}");
                 const wanted = (init.headers as Record<string, string>)["If-Match"];
                 if (wanted !== `"${s.version}"`) return reply(409, "{}");
-                s.text = init.body ?? "";
+                s.text = typeof init.body === "string" ? init.body : "";
                 s.version += 1;
                 s.puts += 1;
                 return reply(200, "{}");
@@ -1086,7 +1613,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
     it("shows the account's lists after Favourites, a renamed channel under its new name, and finds it by either", async () => {
         const { model } = await ready();
         expect(model.canUseLists()).toBe(true);
-        expect([...model.state.favourites]).toEqual(["m8"]);
+        expect([...model.state.favourites].sort()).toEqual(["m8", "s9"]);
         expect(model.shownChannels().map((c) => c.name)).toEqual(["Harbour 24", "Puffin Weather"]);
         expect(model.shownChannels()[0].logo).toBe("https://logos.example/h.png");
         // Channels in the order they were added; movies in the playlist's.
@@ -1097,7 +1624,7 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
         expect(model.listCategories("movies")).toMatchObject([{ name: "Weekend", count: 1 }]);
         for (const q of ["harbour 24", "harbour news"]) {
             model.setQuery(q);
-            expect(model.results().map((f) => (f.kind === "live" ? f.channel.name : f.title.name))).toEqual(["Harbour 24"]);
+            expect(model.results().map(foundName)).toEqual(["Harbour 24"]);
         }
     });
 
@@ -1122,9 +1649,27 @@ describe("your own lists, account Favourites and renamed channels on Vega", () =
         expect(model.myLists().map((l) => l.name)).toEqual(["Weekend"]);
 
         await model.toggleFavourite("5", "Harbour 24");
-        expect([...model.state.favourites].sort()).toEqual(["5", "m8"]);
+        expect([...model.state.favourites].sort()).toEqual(["5", "m8", "s9"]);
         expect(s.text).toContain(`"itemId":${news}`);
         expect(s.puts).toBe(4);
+    });
+
+    it("stars a whole show into the account with Android's showFavouriteId, and clears it again", async () => {
+        const { model, s } = await ready();
+        expect(model.state.favourites.has("s9")).toBe(true);
+        model.pickBrowseCategory("shows", FAVOURITES);
+        expect(model.visibleTitles("shows").map((t) => t.id)).toEqual(["s9"]);
+
+        await model.toggleFavourite("s9", "Harbour Town");
+        expect(model.state.favourites.has("s9")).toBe(false);
+        expect(s.text).not.toContain(`"itemId":${harbourShow}`);
+        expect(s.puts).toBe(1);
+
+        await model.toggleFavourite("s9", "Harbour Town");
+        expect(model.state.favourites.has("s9")).toBe(true);
+        expect(s.text).toContain(`"itemId":${harbourShow}`);
+        expect(model.favouriteAndroidIdOf("s9")).toBe(harbourShow);
+        expect(model.androidIdOf("s9")).toBeNull();
     });
 
     it("puts a star back and says why when the account didn't take it", async () => {
@@ -1183,7 +1728,10 @@ describe("Trakt and Simkl on Vega", () => {
                 json: async () => body,
             });
             if (u.host === "api.simkl.com") {
-                sent.push({ path: u.pathname, body: init?.body?.startsWith("{") ? JSON.parse(init.body) : init?.body });
+                sent.push({
+                    path: u.pathname,
+                    body: typeof init?.body === "string" && init.body.startsWith("{") ? JSON.parse(init.body) : init?.body,
+                });
                 if (u.pathname === "/oauth2/device")
                     return reply(200, {
                         device_code: "d",
@@ -1200,7 +1748,10 @@ describe("Trakt and Simkl on Vega", () => {
                 return reply(201, {});
             }
             if (u.host === "api.trakt.tv") {
-                sent.push({ path: `trakt${u.pathname}`, body: init?.body ? JSON.parse(init.body) : null });
+                sent.push({
+                    path: `trakt${u.pathname}`,
+                    body: typeof init?.body === "string" ? JSON.parse(init.body) : null,
+                });
                 if (u.pathname === "/oauth/device/code")
                     return reply(200, {
                         device_code: "td",
@@ -1412,6 +1963,88 @@ describe("Continue Watching and resume sync on Vega", () => {
     });
 });
 
+describe("Continue watching › Edit and Clear all on Vega", () => {
+    it("removes a title here and from the account, drops one removed on the phone, and clears the tab", async () => {
+        const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+        const answers: Record<string, unknown> = {
+            account: { user_info: { auth: 1, status: "Active" } },
+            get_live_categories: [],
+            get_live_streams: [],
+            get_vod_categories: [{ category_id: "3", category_name: "Drama" }],
+            get_vod_streams: [
+                { stream_id: 7, name: "Paper Boats", category_id: "3" },
+                { stream_id: 8, name: "Long Field", category_id: "3" },
+                { stream_id: 9, name: "Harbour Town", category_id: "3" },
+            ],
+            get_series_categories: [],
+            get_series: [],
+        };
+        const xtream: Http = {
+            async getJson(url) {
+                return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+            },
+            async postJson() {
+                return { status: 500, body: null };
+            },
+            async text(url) {
+                return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+            },
+        };
+        const id = (n: number, name: string) => fnv64(`1|${n}|${name}`);
+        const row = (n: number, name: string, at: number) =>
+            `{"itemId":${id(n, name)},"positionMs":600000,"durationMs":3600000,"watchedAt":${at}}`;
+        const backupWith = (rows: string[]) => `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
+            "profiles":[{"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[],
+                "history":[${rows.join(",")}]}],"settings":{}}}`;
+        let savedBackup = backupWith([row(7, "Paper Boats", 5000), row(8, "Long Field", 4000), row(9, "Harbour Town", 3000)]);
+        let version = 1;
+        const accountFetch: Fetch = async (url, init) => {
+            const path = new URL(url).pathname;
+            if (path === "/api/backup" && init?.method === "PUT") {
+                savedBackup = String(init.body ?? "");
+                version++;
+                return { ok: true, status: 200, headers: { get: () => String(version) }, text: async () => "{}", json: async () => ({}) };
+            }
+            const body =
+                path === "/api/backup"
+                    ? savedBackup
+                    : path === "/api/auth/token"
+                      ? '{"status":"ok","token":"tok","email":""}'
+                      : '{"seat":"active"}';
+            return {
+                ok: true,
+                status: 200,
+                headers: { get: (k) => (k.toLowerCase() === "x-backup-version" ? String(version) : null) },
+                text: async () => body,
+                json: async () => JSON.parse(body),
+            };
+        };
+        const model = new AppModel({ ...services(xtream, memoryStore()), fetch: accountFetch });
+        await model.useLogin(login);
+        await model.refreshLibrary();
+        await model.accountLinked("link");
+        expect(model.continueTitles("movies").map((x) => x.id)).toEqual(["m7", "m8", "m9"]);
+
+        // Edit › Paper Boats: gone here and from the account's history.
+        await model.removeFromContinue("m7");
+        expect(model.continueTitles("movies").map((x) => x.id)).toEqual(["m8", "m9"]);
+        expect(model.state.continueSave).toEqual({ busy: false, problem: null });
+        expect(savedBackup).not.toContain(`"itemId":${id(7, "Paper Boats")}`);
+        expect(savedBackup).toContain(`"itemId":${id(8, "Long Field")}`);
+
+        // The phone takes Long Field out (Android deletes its row): the stick drops it on its next read.
+        savedBackup = backupWith([row(9, "Harbour Town", 3000)]);
+        version++;
+        await model.refreshProfiles();
+        expect(model.continueTitles("movies").map((x) => x.id)).toEqual(["m9"]);
+
+        // Clear all on Movies empties the row and the account's unfinished films.
+        await model.clearContinue("movies");
+        expect(model.continueTitles("movies")).toEqual([]);
+        expect(savedBackup).not.toContain(`"itemId":${id(9, "Harbour Town")}`);
+    });
+});
+
 describe("lazy M3U episodes on Vega", () => {
     const m3u = [
         "#EXTM3U",
@@ -1457,5 +2090,94 @@ describe("lazy M3U episodes on Vega", () => {
             [1, 1, null],
             [1, 2, "The Night Shift"],
         ]);
+    });
+});
+
+describe("last channel and mini-guide tune on Vega", () => {
+    const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+    const answers: Record<string, unknown> = {
+        account: { user_info: { auth: 1, status: "Active" } },
+        get_live_categories: [{ category_id: "1", category_name: "News" }],
+        get_live_streams: [
+            { stream_id: 5, name: "Harbour News", category_id: "1" },
+            { stream_id: 6, name: "City Night", category_id: "1" },
+        ],
+        get_vod_categories: [],
+        get_vod_streams: [],
+        get_series_categories: [],
+        get_series: [],
+    };
+    const xtream: Http = {
+        async getJson(url) {
+            return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+        },
+        async postJson() {
+            return { status: 500, body: null };
+        },
+        async text(url) {
+            return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+        },
+    };
+
+    it("remembers the last channel per playlist, starts on it when the setting is on, and flips back without a second stream", async () => {
+        let open = 0;
+        let highest = 0;
+        const player = {
+            open: async () => {
+                open += 1;
+                highest = Math.max(highest, open);
+            },
+            close: async () => {
+                open = Math.max(0, open - 1);
+            },
+        };
+        const store = memoryStore();
+        const model = new AppModel({ ...services(xtream, store), player });
+        await model.useLogin(login);
+        await until(() => (model.state.lineup?.channels.length ?? 0) >= 2);
+        const [first, second] = model.visibleChannels();
+        expect(first && second).toBeTruthy();
+        await model.play(first);
+        await model.play(second);
+        expect(model.trail.previousId).toBe(first.id);
+        expect(highest).toBe(1);
+
+        await model.flipBack();
+        expect(model.state.channelId).toBe(first.id);
+        expect(highest).toBe(1);
+
+        await model.setPrefs({ startOnLastChannel: true });
+        await model.stopPlaying();
+
+        const again = new AppModel({ ...services(xtream, store), player });
+        await again.boot();
+        // Setting on and no Who's watching: boot auto-starts the last watched channel.
+        await until(() => again.state.route === "player");
+        expect(again.state.channelId).toBe(first.id);
+        expect(highest).toBe(1);
+    });
+
+    it("waits for Who's watching before starting on the last channel", async () => {
+        const store = memoryStore();
+        const model = new AppModel(services(xtream, store));
+        await model.useLogin(login);
+        await until(() => (model.state.lineup?.channels.length ?? 0) >= 1);
+        const [first] = model.visibleChannels();
+        await model.play(first);
+        await model.stopPlaying();
+        await model.setPrefs({ startOnLastChannel: true });
+        // Two profiles and none picked yet: start-on-last must wait (StartUp.startsOnLastChannel on Android).
+        (model as unknown as { set: (p: object) => void; picked: boolean }).set({
+            profiles: {
+                profiles: [
+                    { id: "a", name: "Ada", kids: false, pinHash: null, avatar: null },
+                    { id: "b", name: "Bea", kids: false, pinHash: null, avatar: null },
+                ],
+                parentalPin: null,
+            },
+        });
+        (model as unknown as { picked: boolean }).picked = false;
+        expect(await model.maybeStartLastChannel()).toBe(false);
+        expect(model.state.route).not.toBe("player");
     });
 });

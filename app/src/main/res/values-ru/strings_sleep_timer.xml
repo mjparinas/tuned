@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleep_timer">Таймер сна</string>
+    <string name="sleep_timer_turn_off">Выключить</string>
+    <string name="sleep_timer_extend">+15 мин</string>
+    <string name="sleep_timer_preset_15">15 минут</string>
+    <string name="sleep_timer_preset_30">30 минут</string>
+    <string name="sleep_timer_preset_45">45 минут</string>
+    <string name="sleep_timer_preset_60">1 час</string>
+    <string name="sleep_timer_preset_90">1 час 30 минут</string>
+    <string name="sleep_timer_preset_120">2 часа</string>
+    <string name="sleep_timer_end_programme">Конец программы</string>
+    <string name="sleep_timer_end_programme_at">Конец программы (%1$s)</string>
+    <string name="sleep_timer_end_episode">Конец серии</string>
+    <string name="sleep_timer_end_movie">Конец фильма</string>
+    <plurals name="sleep_timer_left">
+        <item quantity="one">Остановка через %1$d минуту</item>
+        <item quantity="few">Остановка через %1$d минуты</item>
+        <item quantity="many">Остановка через %1$d минут</item>
+        <item quantity="other">Остановка через %1$d минуты</item>
+    </plurals>
+    <string name="sleep_timer_stopping_episode">Остановка в конце этой серии</string>
+    <string name="sleep_timer_stopping_movie">Остановка в конце этого фильма</string>
+    <string name="sleep_timer_stopping_soon">Таймер сна: остановка через 1 мин</string>
+    <string name="sleep_timer_stopped">Воспроизведение остановлено таймером сна</string>
+    <string name="sleep_timer_turned_off">Таймер сна выключен</string>
+    <string name="sleep_timer_badge_min">%1$dм</string>
+    <string name="sleep_timer_badge_end">Конец</string>
+    <string name="sleep_timer_button_active">Таймер сна: %1$s</string>
+</resources>

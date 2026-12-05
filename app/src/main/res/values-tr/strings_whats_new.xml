@@ -22,9 +22,6 @@
     <string name="whats_new_kind_new">Yeni</string>
     <string name="whats_new_kind_improved">İyileştirildi</string>
     <string name="whats_new_kind_fixed">Düzeltildi</string>
-    <string name="whats_new_loading">Bu sürümdeki değişiklikler yükleniyor…</string>
-    <string name="whats_new_failed">Bu sürümdeki değişiklikler yüklenemedi. Bağlantıyı kontrol edip tekrar dene.</string>
     <string name="whats_new_empty">Bu sürümde listelenecek değişiklik yok.</string>
-    <string name="whats_new_retry">Tekrar dene</string>
     <string name="whats_new_done">Bitti</string>
 </resources>

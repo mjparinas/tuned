@@ -3,6 +3,7 @@
 // Shows and Settings. A local stand-in serves the playlist, the guide, three short clips and the sign-in relay. It
 // checks there was never more than one stream connection, in the app and at the server, and saves a picture of each
 // screen in test/out/.
+import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { pbkdf2Sync } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
@@ -64,7 +65,9 @@ const backup = (base) =>
     `"simkl":{"access":"s-acc","refresh":"s-ref","expiresAt":${now + 90 * 86400_000},"username":"Robin"},` +
     `"channelEdits":[{"itemId":${androidId(0, `${base}/live/0.webm`, "CBC News")},"name":"CBC National","logo":null}],"profiles":[` +
     `{"id":1,"name":"Sam","colour":1,"kids":false,"pinHash":"${pinHash("1234")}","createdAt":1,"avatar":"fox",` +
-    `"lists":[{"id":31,"name":"Game night","position":1,"createdAt":1,"items":[{"itemId":${androidId(0, `${base}/live/1.webm`, "TSN 1")},"addedAt":1,"position":1}]}]},` +
+    `"lists":[{"id":31,"name":"Game night","position":1,"createdAt":1,"items":[{"itemId":${androidId(0, `${base}/live/1.webm`, "TSN 1")},"addedAt":1,"position":1}]}],` +
+    `"history":[{"itemId":${androidId(1, `${base}/movie/1.mp4`, "Northern Lights (2019)")},"positionMs":600000,"durationMs":6000000,"watchedAt":${now - 60_000}},` +
+    `{"itemId":${androidId(1, `${base}/movie/2.mp4`, "Harbour Town (2023)")},"positionMs":1200000,"durationMs":6000000,"watchedAt":${now - 120_000}}]},` +
     `{"id":2,"name":"Robin","colour":5,"kids":true,"createdAt":2,"avatar":"dragon","favourites":[{"itemId":${androidId(0, `${base}/live/2.webm`, "Treehouse")},"addedAt":1,"position":0}]}]}}`;
 /** The backup as saved last (the TV saves its changes on top), and its version. */
 let saved = null;
@@ -116,6 +119,10 @@ function guide() {
         xml += `<programme channel="${id}" start="${xmltvTime(now - 1800_000)}" stop="${xmltvTime(now + 1800_000)}"><title>${a}</title><desc>Tonight's top stories from across the country.</desc></programme>`;
         xml += `<programme channel="${id}" start="${xmltvTime(now + 1800_000)}" stop="${xmltvTime(now + 5400_000)}"><title>${b}</title></programme>`;
     }
+    // A documentary starting in two minutes, so a reminder set on it in the grid comes at once (five minutes' lead).
+    xml += `<channel id="docs.ca"><display-name>docs.ca</display-name></channel>`;
+    xml += `<programme channel="docs.ca" start="${xmltvTime(now - 3600_000)}" stop="${xmltvTime(now + 120_000)}"><title>Nature Hour</title></programme>`;
+    xml += `<programme channel="docs.ca" start="${xmltvTime(now + 120_000)}" stop="${xmltvTime(now + 3720_000)}"><title>Arctic Wild</title></programme>`;
     return xml + "</tv>";
 }
 
@@ -248,6 +255,7 @@ try {
         await page.keyboard.type(`${base}/get.m3u`);
         await key("ArrowDown");
         await page.keyboard.type(`${base}/guide.xml`);
+        await key("ArrowDown"); // optional name
         await shot("2-type-login");
         await key("ArrowDown");
         if (!(await focused()).includes("Add playlist")) throw new Error(`Focus is on "${await focused()}"`);
@@ -276,6 +284,17 @@ try {
         await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
         await page.waitForTimeout(500);
         await shot("4-player");
+    });
+    await step("Sleep timer opens, starts and turns off", async () => {
+        await key("ArrowUp");
+        await page.getByRole("button", { name: "Sleep timer", exact: true }).click();
+        await page.getByRole("button", { name: "15 min", exact: true }).click();
+        await page.getByRole("button", { name: "Sleep timer: 15m", exact: true }).click();
+        const turnOff = page.getByRole("button", { name: "Turn off", exact: true });
+        await turnOff.waitFor();
+        await shot("4a-sleep-timer");
+        await turnOff.click();
+        await page.getByRole("button", { name: "Sleep timer", exact: true }).waitFor();
     });
     await step("Channel up changes channel", async () => {
         await key("PageUp");
@@ -322,13 +341,54 @@ try {
         await page.waitForTimeout(5500);
         await key("Escape");
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
+    });
+    await step("OK on a later programme in the grid sets a reminder, which comes due with Watch", async () => {
+        await page.locator(".grid").waitFor();
+        await key("ArrowRight");
+        await page.locator(".prog.on").getByText("The National").waitFor({ timeout: 5000 });
+        for (let i = 0; i < 4 && !(await page.locator(".prog.on").innerText()).includes("Nature Hour"); i++) await key("ArrowDown");
+        await key("ArrowRight");
+        await page.locator(".prog.on").getByText("Arctic Wild").waitFor({ timeout: 5000 });
+        await page.getByText("OK reminds you when it starts · Red records it").waitFor();
+        await key("Enter");
+        await page.locator(".prog").filter({ hasText: "Arctic Wild" }).getByText("⏰").waitFor({ timeout: 5000 });
+        // It starts within the five minutes' lead, so it comes due at once, over the grid.
+        await page.getByText("Arctic Wild is starting on Documentary Channel.").waitFor({ timeout: 5000 });
+        await page.waitForTimeout(300);
+        await shot("9b-guide-reminder");
+        await key("Enter");
+        await page.locator(".player").waitFor({ timeout: 5000 });
+        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await page.waitForTimeout(5500);
+        await key("Escape");
+        await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
         await remote(GREEN);
         await page.locator(".channel").first().waitFor();
         await page.waitForTimeout(300);
     });
-    await step("Movies", async () => {
+    await step("Search finds a programme title in the guide", async () => {
         await key("ArrowLeft", 3);
+        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowDown");
+        // Land on the box itself; the rail can stay focused after ArrowDown onto Search.
+        const box = page.locator("input[type=search]");
+        await box.waitFor();
+        await box.click();
+        await page.keyboard.type("National");
+        await page.getByText("In the guide").waitFor({ timeout: 10_000 });
+        await page.getByText("The National").waitFor();
+        await page.getByText(/On now/).waitFor();
+        await page.waitForTimeout(300);
+        await shot("4b-search-guide");
         await key("ArrowDown");
+        await key("Enter");
+        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await page.waitForTimeout(5500);
+        await key("Escape");
+        await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
+    });
+    await step("Movies", async () => {
+        await key("ArrowLeft", 4);
+        for (let i = 0; i < 4 && !(await focused()).includes("Movies"); i++) await key("ArrowUp");
         await page.locator(".poster").first().waitFor();
         await page.waitForTimeout(400);
         await shot("5-movies");
@@ -352,6 +412,45 @@ try {
         await page.getByText("Channel numbers").waitFor();
         await page.waitForTimeout(300);
         await shot("7-settings");
+        // Settings › Captions with its preview, drawn in the caption style.
+        await page.locator(".caption-preview .caption-overlay").scrollIntoViewIfNeeded();
+        await page.waitForTimeout(200);
+        await shot("7b-captions");
+        const search = page.getByRole("textbox", { name: "Search settings" });
+        await search.fill("guide days");
+        const days = page.getByRole("button", { name: /Guide days to keep/ });
+        await days.waitFor();
+        await page.getByText("Channel numbers").waitFor({ state: "hidden" });
+        if (!(await days.innerText()).includes("3 days")) throw new Error("Guide days must default to 3");
+        await days.focus();
+        await key("ArrowRight");
+        if (!(await days.innerText()).includes("5 days")) throw new Error("Right did not step guide days");
+        await key("ArrowLeft");
+        if (!(await days.innerText()).includes("3 days")) throw new Error("Left did not step guide days");
+        await shot("7c-settings-search");
+        await search.fill("no such setting");
+        await page.getByText('Nothing found for "no such setting"').waitFor();
+        await search.fill("");
+        await page.getByText("Channel numbers").waitFor();
+    });
+    await step("Settings › What's new", async () => {
+        const versionRow = page.locator("button.row", { hasText: "What's new" });
+        await versionRow.scrollIntoViewIfNeeded();
+        await versionRow.click();
+        await page.locator(".whats-new-header").waitFor({ timeout: 5_000 });
+        const cards = page.locator(".whats-new-card");
+        await page.waitForFunction(() => document.activeElement === document.querySelector(".whats-new-card"));
+        await shot("7c-whats-new");
+        await key("ArrowDown");
+        assert.equal(await cards.nth(1).evaluate((card) => card === document.activeElement), true);
+        await key("ArrowLeft");
+        assert.equal(await focused(), "Done");
+        await key("Enter");
+        await versionRow.waitFor();
+        await versionRow.click();
+        await page.locator(".whats-new-header").waitFor();
+        await key("Escape");
+        await page.locator(".whats-new-header").waitFor({ state: "detached", timeout: 5_000 });
     });
     // The same TV in other languages (docs/decisions/languages.md): German for long words, Arabic drawn right to left,
     // Chinese for another script. Each adds the playlist by its link, as above, then shows Live TV and Settings.
@@ -381,6 +480,7 @@ try {
             await page.keyboard.type(`${base}/get.m3u`);
             await key("ArrowDown");
             await page.keyboard.type(`${base}/guide.xml`);
+            await key("ArrowDown"); // optional name
             await key("ArrowDown");
             await key("Enter");
             await page.locator(".channel").first().waitFor({ timeout: 20_000 });
@@ -410,6 +510,7 @@ try {
         await page.keyboard.type(`${base}/get.m3u`);
         await key("ArrowDown");
         await page.keyboard.type(`${base}/guide.xml`);
+        await key("ArrowDown"); // optional name
         await key("ArrowDown");
         await key("Enter");
         await page.getByText("Who's watching?").waitFor({ timeout: 20_000 });
@@ -483,6 +584,54 @@ try {
         await page.getByText("Your lists").waitFor();
         await page.waitForTimeout(300);
         await shot("15-your-lists");
+    });
+    await step("Continue watching: Edit removes a film, Clear all asks first, and the account drops them", async () => {
+        await key("Escape");
+        await key("ArrowLeft", 4);
+        for (let i = 0; i < 6 && !(await focused()).includes("Movies"); i++) await key("ArrowUp");
+        await page.locator(".chip", { hasText: "Continue watching" }).waitFor({ timeout: 10_000 });
+        await key("ArrowRight");
+        for (let i = 0; i < 4 && !(await focused()).includes("Continue watching"); i++) await key("ArrowUp");
+        for (let i = 0; i < 4 && !(await focused()).includes("Continue watching"); i++) await key("ArrowLeft");
+        // Landing on a group picks it after a short pause; then Edit sits where Sort was.
+        await page.locator(".chip", { hasText: "Edit" }).waitFor({ timeout: 5000 });
+        await key("ArrowRight");
+        if ((await focused()) !== "Edit") throw new Error(`Right of Continue watching is "${await focused()}"`);
+        await key("Enter");
+        await page.locator(".dialog.continue-edit").waitFor();
+        await page.waitForTimeout(300);
+        if (!(await focused()).includes("Northern Lights")) throw new Error(`Edit opened on "${await focused()}"`);
+        await shot("15b-continue-edit");
+        const northern = androidId(1, `${base}/movie/1.mp4`, "Northern Lights (2019)");
+        const harbour = androidId(1, `${base}/movie/2.mp4`, "Harbour Town (2023)");
+        await key("Enter");
+        await page.locator(".dialog.continue-edit .row", { hasText: "Northern Lights" }).waitFor({ state: "detached" });
+        await page.waitForFunction(() => !document.querySelector(".dialog.continue-edit [aria-busy], .dialog.continue-edit .spinner"));
+        await page.waitForTimeout(500);
+        if (saved.includes(`"itemId":${northern},`)) throw new Error("Northern Lights is still in the account's history");
+        if (!(await focused()).includes("Harbour Town")) throw new Error(`After removing, focus is on "${await focused()}"`);
+        await key("ArrowUp");
+        if ((await focused()) !== "Clear all") throw new Error(`Up from the list is "${await focused()}"`);
+        await key("Enter");
+        await page.getByText("Clear Continue watching?").waitFor();
+        await page.waitForTimeout(300);
+        await shot("15c-continue-clear");
+        if ((await focused()) !== "Cancel") throw new Error(`The question opened on "${await focused()}"`);
+        await key("Escape");
+        await page.getByText("Clear Continue watching?").waitFor({ state: "detached" });
+        await page.locator(".dialog.continue-edit .row", { hasText: "Harbour Town" }).waitFor();
+        await key("ArrowUp");
+        await key("Enter");
+        await key("ArrowRight");
+        await key("Enter");
+        await page.locator(".dialog.continue-edit").waitFor({ state: "detached", timeout: 5000 });
+        await page.waitForTimeout(1000);
+        if (saved.includes(`"itemId":${harbour},`)) throw new Error("Clear all left Harbour Town in the account's history");
+        if (await page.locator(".chip", { hasText: "Edit" }).count()) throw new Error("Continue watching is still there");
+        await key("ArrowLeft", 4);
+        for (let i = 0; i < 6 && !(await focused()).includes("Settings"); i++) await key("ArrowDown");
+        await key("Enter");
+        await page.getByText("Your lists").waitFor();
     });
     await step("Trakt with a code, Simkl from the phone, and what plays sent to both", async () => {
         // Stand-ins for Trakt and Simkl: nothing leaves the machine.

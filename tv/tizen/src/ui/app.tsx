@@ -1,18 +1,24 @@
 // The app's screens: the welcome (sign in with a phone) until there's a playlist, its first download, then Home.
 // Screens opened from there stack above it and keep their place underneath; the player sits on top of everything.
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { currentId, playlists, profilePicked, ready } from "../app.ts";
+import { currentId, maybeStartLastChannel, playlists, profilePicked, ready } from "../app.ts";
 import { focus } from "../focus.ts";
 import { notice } from "../my-lists.ts";
-import { playback } from "../player/controller.ts";
+import { play, playback } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { dismissDue, dueReminder, watchDue } from "../tune.ts";
-import { FilmPage, ShowPage } from "./details.tsx";
-import { EventsScreen } from "./events.tsx";
 import { FirstLoad } from "./loading.tsx";
 import { Home } from "./home.tsx";
-import { LogScreen } from "./log.tsx";
+import { LazyFilmPage, LazyShowPage } from "./lazy-details.tsx";
+import { LazyEvents } from "./lazy-events.tsx";
+import { LazyCalibrateScreen } from "./lazy-calibrate.tsx";
+import { LazyFavouriteOrder } from "./lazy-favourite-order.tsx";
+import { LazyHealth } from "./lazy-health.tsx";
+import { LazyLog } from "./lazy-log.tsx";
+import { LazyPerson } from "./lazy-person.tsx";
+import { LazyRegions } from "./lazy-regions.tsx";
+import { LazyWhatsNew } from "./lazy-whats-new.tsx";
 import { routes, type Route } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
@@ -24,19 +30,31 @@ function screenFor(route: Route) {
         case "home":
             return <Home tab={route.tab} />;
         case "movie":
-            return <FilmPage item={route.item} />;
+            return <LazyFilmPage item={route.item} />;
         case "show":
-            return <ShowPage item={route.item} />;
+            return <LazyShowPage item={route.item} />;
+        case "person":
+            return <LazyPerson personId={route.personId} name={route.personName} />;
         case "signin":
             return <SignIn purpose={route.purpose} />;
         case "manual":
             return <Manual />;
         case "log":
-            return <LogScreen />;
+            return <LazyLog />;
+        case "health":
+            return <LazyHealth />;
+        case "favourite-order":
+            return <LazyFavouriteOrder />;
+        case "regions":
+            return <LazyRegions />;
+        case "calibrate":
+            return <LazyCalibrateScreen />;
+        case "whats-new":
+            return <LazyWhatsNew />;
         case "profiles":
             return <WhoIsWatching closable />;
         case "events":
-            return <EventsScreen />;
+            return <LazyEvents />;
     }
 }
 
@@ -49,6 +67,12 @@ export function App() {
     const playing = p.state !== "idle";
     const using = lists.find((x) => x.id === id);
     const picked = useStore(profilePicked);
+
+    // Settings › Start on the last channel: once Who's watching is answered, open the player like a cable box.
+    useEffect(() => {
+        if (!isReady || !picked || !using?.gen) return;
+        void maybeStartLastChannel(play);
+    }, [isReady, picked, using?.id, using?.gen]);
 
     const base = !lists.length ? (
         <SignIn purpose="playlist" welcome />
@@ -101,7 +125,7 @@ export function App() {
     );
 }
 
-/** A live-event reminder that has come due, while the app is open. */
+/** A reminder (a guide programme or a live event) that has come due, while the app is open. */
 function DueReminder() {
     const due = useStore(dueReminder);
     if (!due) return null;

@@ -21,6 +21,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.SleepTimer
 import com.tunedplayer.app.data.Accent
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.ThemeMode
@@ -33,6 +34,8 @@ import com.tunedplayer.app.player.NextEpisode
 import com.tunedplayer.app.player.PlaybackButtons
 import com.tunedplayer.app.player.PlayerDetailsContent
 import com.tunedplayer.app.player.PlayerDetailsDialog
+import com.tunedplayer.app.player.SleepTimerDialog
+import com.tunedplayer.app.player.SleepTimerDialogState
 import com.tunedplayer.app.player.StatusNote
 import com.tunedplayer.app.player.StreamInfo
 import com.tunedplayer.app.player.TvControls
@@ -404,6 +407,42 @@ class PlayerScreenshots {
         zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("player-channel-card.png")
+    }
+
+    /** The sleep timer picker with a running timer: shows time left, +15 min, Turn off, End of programme and presets. */
+    @Test
+    fun sleepTimerDialog() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
+        val now = 1_700_000_000_000L
+        root.addView(
+            ComposeView(activity).apply {
+                setContent {
+                    TunedTheme(ThemeMode.DARK, dynamicColour = false, pureBlack = false, accent = Accent.VIOLET) {
+                        SleepTimerDialog(
+                            ui =
+                                SleepTimerDialogState(
+                                    state = SleepTimer.State.At(now + 15 * MINUTE),
+                                    nowMs = now,
+                                    isEpisode = false,
+                                    showEndOfItem = false,
+                                    programmeEndMs = now + 28 * MINUTE,
+                                    programmeEndLabel = "10:30 PM",
+                                ),
+                            onPickMinutes = {},
+                            onPickEndOfProgramme = {},
+                            onPickEndOfItem = {},
+                            onExtend = {},
+                            onTurnOff = {},
+                            onDismiss = {},
+                        )
+                    }
+                }
+            },
+        )
+        activity.setContentView(root)
+        shadowOf(Looper.getMainLooper()).idle()
+        captureScreenRoboImage("player-sleep-timer.png")
     }
 
     /** The casting screen over [playerView], as `PlayerActivity` shows it while a TV plays. */
