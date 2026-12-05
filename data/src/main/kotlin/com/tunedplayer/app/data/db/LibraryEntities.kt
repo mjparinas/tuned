@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.tunedplayer.app.core.PlayGate
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.lockedNow
 
 /**
  * Favourites and watch history survive refreshes because they hold the stable id, not a row. Each profile keeps its
