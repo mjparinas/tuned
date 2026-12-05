@@ -66,7 +66,9 @@ import com.tunedplayer.app.player.PlayerActivity
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.orPlay
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScheduledRecordings
@@ -189,6 +191,7 @@ fun GuideScreen(
     val favourite by vm.favourite.collectAsStateWithLifecycle()
     val catchUpDays by vm.catchUpDays.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val locks = LocalChannelLocks.current
     val resources = LocalResources.current
     val times = rememberTimeLabels()
     val now = System.currentTimeMillis()
@@ -288,7 +291,8 @@ fun GuideScreen(
             items(rows, key = { it.first.rowId }) { (p, label, header) ->
                 val onNow = p.start <= now && p.stop > now
                 val replay = !onNow && CatchUp.available(p.start, now, catchUpDays)
-                val watchAgain = { PlayerActivity.catchUp(context, itemId, p.title, p.start, p.stop) }
+                // A locked channel's recordings sit behind the same PIN as the channel.
+                val watchAgain = { locks.orPlay(itemId) { PlayerActivity.catchUp(context, itemId, p.title, p.start, p.stop) } }
                 Column {
                     if (header) {
                         Text(

@@ -34,8 +34,15 @@ data class FavouriteRow(
     val groupName: String = "",
     val adult: Boolean = false,
 ) {
-    fun allowed(settings: AppSettings): Boolean =
-        PlayGate.allowed(adult, groupName, name, live = true, showAdult = settings.showAdult, kidsProfile = settings.kidsProfile)
+    fun allowed(settings: AppSettings): Boolean = PlayGate.allowed(
+        adult,
+        groupName,
+        name,
+        live = true,
+        showAdult = settings.showAdult,
+        kidsProfile = settings.kidsProfile,
+        locked = settings.lockedNow(id, groupName),
+    )
 }
 
 @Entity(

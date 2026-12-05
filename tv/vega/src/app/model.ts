@@ -46,6 +46,17 @@ import {
     type SavedBrowseFilters,
 } from "@tuned/shared/live-filters";
 import { hideGroup, isPinned, KIND, orderPinned, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
+import {
+    blocks,
+    isChannelLocked,
+    isGroupLocked,
+    isLocked,
+    isLockKey,
+    LockSession,
+    setChannelLock,
+    setGroupLock,
+    stepPast,
+} from "@tuned/shared/locks";
 import { hiddenRegionSet, hiddenRegionsFrom, regionCounts, regionKey } from "@tuned/shared/regions";
 import {
     ChannelHealth,
@@ -283,6 +294,8 @@ export interface Prefs extends Hiding, PlayerPrefs {
     pinnedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
+    /** Channels (`c:<Android id>`) and Live TV groups (`g:0:<group>`) locked behind the parental PIN, synced as `locks`. */
+    locks: string[];
     /** Settings › Countries and languages: tags turned off (`none` for no country), synced as `hidden_regions`. */
     hiddenRegions: string[];
     /** Settings › Appearance › Accent colour (Android `Accent` name). */
@@ -332,6 +345,7 @@ export const DEFAULT_PREFS: Prefs = {
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
+    locks: [],
     hiddenRegions: [],
     accent: "VIOLET",
     pureBlack: false,
@@ -532,7 +546,14 @@ export interface State {
     externalSubs: ExternalSubs | null;
     /** OpenSubtitles username from the phone's backup, when signed in there. */
     opensubtitlesUser: string | null;
+    /** The parental PIN has opened every channel lock, until the app closes or the profile switches (`LockSession`). */
+    locksOpen: boolean;
+    /** The parental PIN asked before a locked channel opens (`open`) or a lock changes, over whatever is on screen. */
+    lockAsk: { open: boolean } | null;
 }
+
+/** What a channel's row shows: nothing, a padlock, or an open padlock while the PIN has opened the locks. */
+export type LockMark = "none" | "locked" | "open";
 
 export interface Services {
     store: Store;
@@ -658,9 +679,15 @@ export class AppModel {
         trackers: NO_TRACKERS,
         externalSubs: null,
         opensubtitlesUser: null,
+        locksOpen: false,
+        lockAsk: null,
     };
     /** One guard for every PIN on the stick, so switching between a profile's and the parental PIN doesn't reset it. */
     readonly pins = new PinThrottle();
+    /** Whether the parental PIN has opened the channel locks; in memory only, so the stick starts locked. */
+    readonly lockSession = new LockSession();
+    /** What runs once the parental PIN asked for in `lockAsk` is right. */
+    private lockThen: (() => Promise<void>) | null = null;
     private readonly trackers: Record<Tracker, Simkl | Trakt>;
     /** Each Connect counts up, so going back stops its polling. */
     private trackerRun: Record<Tracker, number> = { trakt: 0, simkl: 0 };
@@ -794,6 +821,7 @@ export class AppModel {
         this.guideSearchSeq++;
         this.guideIndexPlaylist = null;
         this.keepFor(FIRST);
+        this.lockSession.subscribe(() => this.set({ locksOpen: this.lockSession.open }));
     }
 
     /**
@@ -932,7 +960,8 @@ export class AppModel {
         if (!startsOnLastChannel({ startOnLastChannel: this.state.prefs.startOnLastChannel, waitingForProfile: waiting })) {
             return false;
         }
-        const channels = this.visibleChannels();
+        // A locked channel never starts by itself: it waits for someone to pick it and type the PIN.
+        const channels = this.visibleChannels().filter((c) => !this.refused(c));
         if (!channels.length) return false;
         this.didAutoStart = true;
         const saved = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
@@ -1418,6 +1447,9 @@ export class AppModel {
                     hiddenGroups: Array.isArray(saved.hiddenGroups)
                         ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
                         : DEFAULT_PREFS.hiddenGroups,
+                    locks: Array.isArray(saved.locks)
+                        ? saved.locks.filter((k): k is string => typeof k === "string" && isLockKey(k))
+                        : DEFAULT_PREFS.locks,
                     hiddenRegions: hiddenRegionsFrom(saved.hiddenRegions),
                     guideOffsetMinutes: isOffset(saved.guideOffsetMinutes) ? saved.guideOffsetMinutes : DEFAULT_PREFS.guideOffsetMinutes,
                     accent: isAccent(saved.accent) ? saved.accent : DEFAULT_PREFS.accent,
@@ -2758,6 +2790,121 @@ export class AppModel {
         await this.setPrefs({ hiddenGroups: unhideGroup(this.state.prefs.hiddenGroups, code, categoryName) });
     }
 
+    // ---- Channel and group locks (docs/decisions/profiles.md, `@tuned/shared/locks`) ----
+
+    private lockMemo: { list: readonly string[]; set: ReadonlySet<string> } | null = null;
+    private lockIds: { lineup: Lineup | null; ids: Map<string, string | null>; groups: Map<string, string> } | null = null;
+
+    private lockSet(): ReadonlySet<string> {
+        const list = this.state.prefs.locks;
+        let memo = this.lockMemo;
+        if (!memo || memo.list !== list) memo = this.lockMemo = { list, set: new Set(list) };
+        return memo.set;
+    }
+
+    /** A channel's Android id and group name, which its locks are kept by; worked out once per channel per download. */
+    private lockable(channel: Channel): { androidId: string | null; group: string } {
+        const lineup = this.state.lineup;
+        let memo = this.lockIds;
+        if (!memo || memo.lineup !== lineup) {
+            memo = this.lockIds = { lineup, ids: new Map(), groups: new Map((lineup?.categories ?? []).map((c) => [c.id, c.name])) };
+        }
+        if (!memo.ids.has(channel.id)) memo.ids.set(channel.id, this.androidIdOf(channel.id));
+        return { androidId: memo.ids.get(channel.id) ?? null, group: memo.groups.get(channel.categoryId) ?? "" };
+    }
+
+    /** Whether a live channel is locked, by itself or through its group. */
+    channelLocked(channel: Channel): boolean {
+        if (!this.state.prefs.locks.length) return false;
+        return isLocked(this.lockSet(), this.lockable(channel));
+    }
+
+    /** Whether a locked channel is refused right now: until the PIN opens the locks, and always on a kids profile. */
+    refused(channel: Channel): boolean {
+        if (!this.state.prefs.locks.length) return false;
+        return blocks(this.channelLocked(channel), this.lockSession.open, this.kids());
+    }
+
+    /** The padlock a channel's row shows. */
+    lockMark(channel: Channel): LockMark {
+        if (!this.channelLocked(channel)) return "none";
+        return this.lockSession.open && !this.kids() ? "open" : "locked";
+    }
+
+    /** Whether the channel carries a lock of its own (not only its group's), for its Lock or Unlock button. */
+    channelLockedItself(channel: Channel): boolean {
+        return isChannelLocked(this.lockSet(), this.lockable(channel).androidId);
+    }
+
+    groupLocked(group: string): boolean {
+        return isGroupLocked(this.lockSet(), group);
+    }
+
+    /** Locking is offered to a grown-up profile once the account has a parental PIN to hold it, or to undo one. */
+    canChangeLocks(): boolean {
+        return !this.kids() && (!!this.state.profiles.parentalPin || this.state.prefs.locks.length > 0);
+    }
+
+    async setChannelLocked(channel: Channel, locked: boolean): Promise<void> {
+        const androidId = this.lockable(channel).androidId;
+        if (!androidId) return;
+        await this.changeLocks((locks) => setChannelLock(locks, androidId, locked));
+    }
+
+    async setGroupLocked(group: string, locked: boolean): Promise<void> {
+        await this.changeLocks((locks) => setGroupLock(locks, group, locked));
+    }
+
+    /** Settings › Remove every channel lock: after the PIN, or at once when the account has no parental PIN to ask for. */
+    async clearLocks(): Promise<void> {
+        await this.changeLocks(() => [], true);
+    }
+
+    /** Settings › Lock channels again: shuts what the PIN opened, before the app closes. */
+    relockChannels(): void {
+        this.lockSession.relock();
+    }
+
+    /**
+     * Locking and unlocking need the PIN too, unless it has opened the locks since the app started. Typing it here
+     * changes the lock and opens nothing, so a channel locked a moment ago stays shut. A kids profile changes none.
+     */
+    private async changeLocks(edit: (locks: readonly string[]) => string[], clearing = false): Promise<void> {
+        if (this.kids()) return this.say({ on: false, name: "", text: t.lockRefused });
+        const save = () => this.setPrefs({ locks: edit(this.state.prefs.locks) });
+        if (this.lockSession.open || (clearing && !this.state.profiles.parentalPin)) return save();
+        if (!this.state.profiles.parentalPin) return this.say({ on: false, name: "", text: t.lockNoPin });
+        this.askPin(false, save);
+    }
+
+    /** A locked channel picked: the PIN pad, which opens every lock; a kids profile is refused without being asked. */
+    private async askToOpen(channel: Channel, go: () => Promise<void>): Promise<void> {
+        if (this.kids()) return this.say({ on: false, name: channel.name, text: t.lockRefused });
+        if (!this.state.profiles.parentalPin) return this.say({ on: false, name: channel.name, text: t.lockNoPin });
+        this.askPin(true, async () => {
+            this.lockSession.unlock();
+            await go();
+        });
+    }
+
+    private askPin(open: boolean, then: () => Promise<void>): void {
+        this.lockThen = then;
+        this.set({ lockAsk: { open } });
+    }
+
+    /** The PIN pad took the parental PIN: what it was asked for goes ahead. */
+    async lockAnswered(): Promise<void> {
+        const then = this.lockThen;
+        this.lockThen = null;
+        this.set({ lockAsk: null });
+        await then?.();
+    }
+
+    lockCancelled(): void {
+        this.lockThen = null;
+        if (this.state.lockAsk) this.set({ lockAsk: null });
+    }
+
     private liveFilterInfo(channel: Channel): LiveFilterItem {
         const categories = this.state.lineup?.categories ?? [];
         const group = categories.find((c) => c.id === channel.categoryId)?.name ?? "";
@@ -2843,8 +2990,9 @@ export class AppModel {
         }
     }
 
-    /** Plays a channel: the old stream closes before this one opens. */
+    /** Plays a channel: the old stream closes before this one opens. A locked one asks for the parental PIN first. */
     async play(channel: Channel, opts: { keepRetries?: boolean; keepTune?: boolean } = {}): Promise<void> {
+        if (this.refused(channel)) return this.askToOpen(channel, () => this.play(channel, opts));
         this.scrobbleEnd();
         if (!opts.keepTune) this.endTune();
         if (!opts.keepRetries && this.state.channelId !== channel.id) {
@@ -2876,26 +3024,30 @@ export class AppModel {
         if (!id || this.state.vod) return false;
         // Kids and hidden filters: only a channel still shown can come back, as the list the person can reach.
         const channel = this.shownChannels().find((c) => c.id === id);
-        if (!channel) return false;
+        if (!channel || this.refused(channel)) return false;
         await this.play(channel);
         return true;
     }
 
     /**
      * A settled channel-number dial: jump to that playlist number among the filtered live list (kids, adult, 24/7).
-     * Returns whether it jumped, found nothing, or stayed (same channel / empty / zero).
+     * Returns whether it jumped, found nothing, stayed (same channel / empty / zero), or met a lock.
      */
-    async jumpToNumber(typed: string): Promise<"jumped" | "missing" | "same" | "none"> {
+    async jumpToNumber(typed: string): Promise<"jumped" | "missing" | "same" | "none" | "locked"> {
         const number = dialNumber(typed);
         if (number == null) return "none";
         const channel = findByNumber(this.shownChannels(), number);
         if (!channel) return "missing";
         if (channel.id === this.state.channelId && !this.state.vod) return "same";
+        if (this.refused(channel)) return "locked";
         await this.play(channel);
         return "jumped";
     }
 
-    /** Up and down in the player: the next or previous channel in the list being shown, wrapping round. */
+    /**
+     * Up and down in the player: the next or previous channel in the list being shown, wrapping round and stepping past
+     * locked ones until the PIN opens them.
+     */
     async zap(step: 1 | -1): Promise<void> {
         const tune = this.state.tune;
         // While auto-tune has a list, up and down move through it, as Android's next and previous do.
@@ -2906,7 +3058,8 @@ export class AppModel {
             0,
             list.findIndex((c) => c.id === this.state.channelId),
         );
-        await this.play(list[(at + step + list.length) % list.length]);
+        const next = stepPast(list, at, step, (c) => this.refused(c));
+        if (next) await this.play(next);
     }
 
     async stopPlaying(): Promise<void> {
@@ -3264,11 +3417,15 @@ export class AppModel {
 
     /**
      * A past programme on a channel that keeps recordings, from its start (catch-up), through the same one connection.
-     * False, with nothing playing, when there's no link to be made.
+     * False, with nothing playing, when there's no link to be made. A locked channel's recordings ask for the PIN first.
      */
     async playReplay(channel: Channel, programme: GuideProgramme): Promise<boolean> {
         const now = Date.now();
         if (!channel.catchUp || !replayable(programme.start, now, channel.catchUp.days)) return false;
+        if (this.refused(channel)) {
+            await this.askToOpen(channel, () => this.playReplay(channel, programme).then(() => undefined));
+            return true;
+        }
         const url = catchUpLink(channel.url, channel.catchUp, programme.start, programme.stop, now, this.state.lineup?.timezone ?? null);
         if (!url) return false;
         this.set({ title: null, channelId: channel.id });
@@ -3469,6 +3626,7 @@ export class AppModel {
         const soon = now + 3600_000;
         const candidates: TuneCandidate[] = [];
         for (const c of this.shownChannels()) {
+            if (this.refused(c)) continue;
             const nameMatch = hasWords(c.name, words);
             const guideMatch =
                 listed.has(c.id) || (this.state.grid[c.id] ?? []).some((p) => p.start < soon && p.stop > now && hasWords(p.title, words));
@@ -3502,7 +3660,7 @@ export class AppModel {
             return;
         }
         const channel = this.state.lineup?.channels.find((c) => c.id === tune.ids[at]);
-        if (!channel) return this.tryTune(at + 1);
+        if (!channel || this.refused(channel)) return this.tryTune(at + 1);
         this.set({ tune: { ...tune, at, found: false, failed: false }, channelId: channel.id, vod: null, route: "player" });
         this.tuneTimer = setTimeout(() => {
             if (mine === this.tuneTry) launchSafely("tune.wait", () => this.tuneFailed(channel.id));
@@ -4062,6 +4220,9 @@ export class AppModel {
     }
 
     private async switchProfile(id: string | null): Promise<void> {
+        // What the PIN opened stays open for the profile that typed it only.
+        this.lockSession.relock();
+        this.lockCancelled();
         this.set({ profileId: id, category: null, movieCategory: null, showCategory: null, liveQuick: {} });
         this.memo.clear();
         this.keepFor(this.state.playlistId);
@@ -4768,6 +4929,8 @@ export class AppModel {
         await this.saved.reset();
         clearSecrets();
         this.settingsChanged.clear();
+        this.lockSession.relock();
+        this.lockCancelled();
         this.set({
             route: "signin",
             login: null,

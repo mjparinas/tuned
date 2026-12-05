@@ -23,6 +23,7 @@ import { lineAt, onDemand, problemMessage, resultLabel } from "../app/subtitles"
 import type { Playable } from "../core/models";
 import type { PlaybackState, VegaPlayer } from "../platform/VegaPlayer";
 import { CaptionLine, TimingPanel, type TimingRow } from "./Captions";
+import { LockPin } from "./Locks";
 import { MiniGuide } from "./MiniGuide";
 import { SleepTimerPanel } from "./SleepTimerPanel";
 import { Button, Focusable, ProgressBar, Spinner } from "./parts";
@@ -168,7 +169,8 @@ export const PlayerScreen = React.forwardRef<
         (typed: string) => {
             setDigits("");
             void model.jumpToNumber(typed).then((result) => {
-                if (result === "missing") {
+                if (result === "locked") flash(t.lockRefused);
+                else if (result === "missing") {
                     const n = Number(typed);
                     if (Number.isFinite(n) && n > 0) flash(t.noChannel(n));
                 }
@@ -328,7 +330,7 @@ export const PlayerScreen = React.forwardRef<
     const canLiveRewind = !vod && hasPremium(state.account) && !!player.liveWindow();
 
     useTVEventHandler((event: HWEvent) => {
-        if (shown || event.eventKeyAction === 1 || searchOpen || sleepOpen) return;
+        if (shown || event.eventKeyAction === 1 || searchOpen || sleepOpen || state.lockAsk) return;
         const type = event.eventType;
         if (timing) {
             if (type === "up") setTimingRow((r) => (r > 0 ? ((r - 1) as TimingRow) : r));
@@ -505,19 +507,21 @@ export const PlayerScreen = React.forwardRef<
                     {`REC · ${state.recordingBusy.title}`}
                 </Text>
             ) : null}
-            {digits || dialNote ? (
+            {digits || dialNote || state.notice?.text ? (
                 <Text
                     style={{
                         position: "absolute",
                         top: dp(SAFE.top + 12),
                         right: dp(SAFE.side + 24),
+                        maxWidth: dp(560),
+                        textAlign: "right",
                         color: colours.text,
                         fontSize: digits ? dp(40) : dp(22),
                         fontWeight: "700",
                         fontVariant: ["tabular-nums"],
                     }}
                 >
-                    {digits || dialNote}
+                    {digits || dialNote || state.notice?.text}
                 </Text>
             ) : null}
             {guideOpen && channel ? <MiniGuide model={model} state={state} channel={channel} onClose={() => setGuideOpen(false)} /> : null}
@@ -753,6 +757,11 @@ export const PlayerScreen = React.forwardRef<
                 </View>
             ) : null}
             {timing ? <TimingPanel offsetMs={offsetMs} row={timingRow} /> : null}
+            {state.lockAsk ? (
+                <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>
+                    <LockPin model={model} state={state} />
+                </View>
+            ) : null}
         </View>
     );
 });

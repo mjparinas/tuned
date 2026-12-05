@@ -7,7 +7,7 @@ Melvin: "go through settings and figure out how to improve and reduce the comple
 The first Settings screen is a short list of pages, each with an icon and a line saying what's inside, so a person finds a setting by its area instead of scrolling past sixty rows:
 
 - **Playlists and account**: playlists, the account's status, Trakt (only in builds with its key: sign in, scrobble, import watched history; [trakt](trakt.md)) and Simkl (only in builds with its key: sign in, scrobble, import watched history; [simkl](simkl.md)), the Tuned account and its backup ([accounts](accounts.md)), sign out.
-- **Profiles and parental controls**: profiles, adult categories and the parental PIN.
+- **Profiles and parental controls**: profiles, adult categories, the parental PIN, and locked channels / Live TV groups (relock and clear once something is locked; [profiles](profiles.md)).
 - **Channels and lists**: start screen, starting on the last channel, the guide in the list, the grid guide, channel numbers, always showing the scroll bar, favourite order, managing (renaming and deleting) the current profile's own lists, and what's hidden (countries, groups, 24/7 channels, and Don't store what's hidden so a refresh leaves those out of the database).
 - **Guide and refresh** also has Load episodes when you open a show (and Load all episodes now when deferred rows exist), so big M3U libraries stay smaller ([speed](speed.md#database-size-melvin-2026-11-30)).
 - **Updates and advanced › Troubleshooting** can clear the artwork cache, clear TMDB title details, and reclaim leftover database free pages (`VACUUM`) on demand. A refresh that frees a lot of space Compacts itself; Reclaim is the manual fallback (2026-11-30).

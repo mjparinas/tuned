@@ -20,8 +20,11 @@ import {
     backup,
     backupNow,
     canAddPlaylist,
+    clearLocks,
     currentId,
     currentProfile,
+    lockSession,
+    locksOpen,
     nameOf,
     playlists,
     profileId,
@@ -134,6 +137,7 @@ export function Settings(props: { height: number }) {
     const backupState = useStore(backup);
     const shareState = useStore(share);
     useStore(profileId);
+    const unlocked = useStore(locksOpen);
     const who = currentProfile();
     const usingList = lists.find((p) => p.id === using);
 
@@ -408,6 +412,18 @@ export function Settings(props: { height: number }) {
                             : t.settingsHiddenGroupsNone}
                     </span>
                 </button>
+                {s.locks.length && unlocked && !who?.kids ? (
+                    <button type="button" class="row" data-focus onClick={() => lockSession.relock()}>
+                        <span class="grow">{t.settingsLocksRelock}</span>
+                        <span class="muted">{t.settingsLocksRelockSummary}</span>
+                    </button>
+                ) : null}
+                {s.locks.length && !who?.kids ? (
+                    <button type="button" class="row" data-focus onClick={clearLocks}>
+                        <span class="grow">{t.settingsLocksClear}</span>
+                        <span class="muted">{t.settingsLocksCount(s.locks.length)}</span>
+                    </button>
+                ) : null}
                 <button
                     type="button"
                     class="row"

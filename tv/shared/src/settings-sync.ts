@@ -15,6 +15,7 @@ import {
 } from "./captions.ts";
 import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { locksFromWire } from "./locks.ts";
 import {
     CONTROLS_TIMEOUT_CHOICES,
     DEFAULT_PLAYER_PREFS,
@@ -49,6 +50,8 @@ export interface TvSettings {
     readonly pinnedGroups: string;
     /** Hidden category chips, Android `hidden_groups` (`g:<kind>:<group>` keys). */
     readonly hiddenGroups: readonly string[];
+    /** Channels and Live TV groups locked behind the parental PIN, Android `locks` (`@tuned/shared/locks` keys). */
+    readonly locks?: readonly string[];
     /**
      * Settings › Countries and languages, Android `hidden_regions`: country, language and area tags turned off, and
      * `none` for streams with no country (`@tuned/shared/regions`).
@@ -263,6 +266,7 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         fromWire: (v) => (Array.isArray(v) ? v.map(String).filter((k) => k.startsWith("g:")) : undefined),
         toWire: sortedSet,
     }),
+    field({ key: "locks", prop: "locks", fromWire: locksFromWire, toWire: sortedSet }),
     field({ key: "hide_dead_channels", prop: "hideDeadChannels", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "hide_failed_on_play", prop: "hideFailedOnPlay", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "hide_placeholders", prop: "hidePlaceholders", fromWire: boolVal, toWire: (b) => ({ b }) }),

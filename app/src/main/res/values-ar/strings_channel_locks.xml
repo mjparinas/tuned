@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">هذه القناة مقفلة. افتحها في Tuned وأدخل رقم PIN.</string>
+    <string name="lock_refused">هذه القناة مقفلة.</string>
+    <string name="lock_channel">قفل القناة</string>
+    <string name="lock_channel_off">إلغاء قفل القناة</string>
+    <string name="lock_group">قفل هذه المجموعة</string>
+    <string name="lock_group_off">إلغاء قفل هذه المجموعة</string>
+    <string name="lock_locked">مقفلة</string>
+    <string name="lock_open">مقفلة، مفتوحة حتى إغلاق Tuned</string>
+    <string name="lock_pin_open">أدخل رقم PIN للمشاهدة</string>
+    <string name="lock_pin_change">أدخل رقم PIN لتغيير هذا القفل</string>
+    <string name="settings_locks_relock">قفل القنوات من جديد</string>
+    <string name="settings_locks_relock_summary">تبقى القنوات المقفلة مفتوحة حتى إغلاق Tuned أو تغيير الملف الشخصي</string>
+    <string name="settings_locks_clear">إزالة كل أقفال القنوات</string>
+    <plurals name="settings_locks_count">
+        <item quantity="zero">%1$d من القنوات والمجموعات مقفلة برقم PIN</item>
+        <item quantity="one">%1$d من القنوات والمجموعات مقفلة برقم PIN</item>
+        <item quantity="two">%1$d من القنوات والمجموعات مقفلة برقم PIN</item>
+        <item quantity="few">%1$d من القنوات والمجموعات مقفلة برقم PIN</item>
+        <item quantity="many">%1$d من القنوات والمجموعات مقفلة برقم PIN</item>
+        <item quantity="other">%1$d من القنوات والمجموعات مقفلة برقم PIN</item>
+    </plurals>
+</resources>

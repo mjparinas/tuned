@@ -31,6 +31,7 @@ import com.tunedplayer.app.data.BrowseFilterStore
 import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.ui.AppNav
 import com.tunedplayer.app.ui.browseScreens
+import com.tunedplayer.app.ui.common.ChannelLocksHost
 import com.tunedplayer.app.ui.common.LocalTimeZone
 import com.tunedplayer.app.ui.common.LocalTvCalibration
 import com.tunedplayer.app.ui.common.TvSafeArea
@@ -102,13 +103,16 @@ abstract class Screenshots {
                     LocalTimeZone provides TimeZones.resolve(settings.timeZone),
                     LocalTvCalibration provides settings.tvCalibration(),
                 ) {
-                    TvSafeArea {
-                        val nav = rememberNavController()
-                        val appNav = AppNav(nav, settings, play = {}, tune = {}, openPerson = {}, openHome = {}, openWelcome = {})
-                        NavHost(navController = nav, startDestination = route) {
-                            playlistScreens(appNav)
-                            browseScreens(appNav)
-                            settingsScreens(appNav)
+                    // Same gate as MainActivity, so locked channels show their padlock in these pictures.
+                    ChannelLocksHost(settings) {
+                        TvSafeArea {
+                            val nav = rememberNavController()
+                            val appNav = AppNav(nav, settings, play = {}, tune = {}, openPerson = {}, openHome = {}, openWelcome = {})
+                            NavHost(navController = nav, startDestination = route) {
+                                playlistScreens(appNav)
+                                browseScreens(appNav)
+                                settingsScreens(appNav)
+                            }
                         }
                     }
                     overlay?.invoke()

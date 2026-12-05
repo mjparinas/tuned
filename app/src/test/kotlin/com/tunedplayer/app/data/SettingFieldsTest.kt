@@ -152,6 +152,7 @@ private val KNOWN_KEYS =
         "last_tab",
         "hidden_regions",
         "hidden_groups",
+        "locks",
         "pinned_groups",
         "app_shortcuts",
         "followed_events",

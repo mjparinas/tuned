@@ -11,6 +11,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.hiddenKeys
+import com.tunedplayer.app.data.lockedNow
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +29,20 @@ suspend fun playerSiblings(
 ): List<ItemEntity> {
     val items = db.items()
     return when (ContentKind.fromCode(item.kind)) {
-        ContentKind.LIVE -> items.channelsInGroup(item.groupName, settings.hiddenKeys(), settings.showAdult)
-        ContentKind.SERIES -> item.showKey?.let { items.episodesNow(it) }.orEmpty()
-        ContentKind.MOVIE -> emptyList()
+        // Channel up and down skip a locked channel while the locks are shut (docs/decisions/profiles.md).
+        ContentKind.LIVE -> {
+            items
+                .channelsInGroup(item.groupName, settings.hiddenKeys(), settings.showAdult)
+                .filter { it.id == item.id || !settings.lockedNow(it.id, it.groupName) }
+        }
+
+        ContentKind.SERIES -> {
+            item.showKey?.let { items.episodesNow(it) }.orEmpty()
+        }
+
+        ContentKind.MOVIE -> {
+            emptyList()
+        }
     }.let { siblings ->
         // A channel its category hides (one the scan found dead, a 24/7 channel, a hidden country) can still be opened
         // from Favourites, Search, the guide or the widget. Without it in the queue the player fell back to the first

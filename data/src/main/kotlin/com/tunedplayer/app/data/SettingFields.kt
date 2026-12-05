@@ -92,7 +92,7 @@ private fun AppSettings.cc(change: CaptionStyle.() -> CaptionStyle) = copy(capti
 /**
  * Every stored setting, grouped by area. Add a new one inside its area rather than at the end, so features in
  * different areas don't touch the same lines. Key names are on people's phones and in synced copies: never rename one.
- * `showAdult` isn't here: it lives in memory only (see [SettingsRepository]).
+ * `showAdult` and `locksOpen` aren't here: they live in memory only (see [SettingsRepository]).
  */
 val SETTING_FIELDS: List<SettingField<*, *>> =
     listOf(
@@ -126,6 +126,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         stringSet("hidden_regions", { hiddenRegions }) { copy(hiddenRegions = it) },
         stringSet("seen_regions", { seenRegions }) { copy(seenRegions = it) }.notBackedUp(),
         stringSet("hidden_groups", { hiddenGroups }) { copy(hiddenGroups = it) },
+        stringSet("locks", { locks }) { copy(locks = it) },
         bool("hide_dead_channels", { hideDeadChannels }) { copy(hideDeadChannels = it) },
         bool("hide_failed_on_play", { hideFailedOnPlay }) { copy(hideFailedOnPlay = it) },
         bool("hide_placeholders", { hidePlaceholders }) { copy(hidePlaceholders = it) },

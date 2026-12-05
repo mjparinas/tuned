@@ -53,6 +53,9 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
+import com.tunedplayer.app.ui.common.LocalChannelLocks
+import com.tunedplayer.app.ui.common.LockBadge
+import com.tunedplayer.app.ui.common.LockMark
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
 import com.tunedplayer.app.ui.common.firstLoad
 import com.tunedplayer.app.ui.common.focusRing
@@ -211,6 +214,7 @@ private fun ChannelRow(
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val locks = LocalChannelLocks.current
     // A TV never opens a long-press menu: favourite and guide are on the row, add to list on the channel page.
     val longPress = !isTelevision()
     // Each channel is a rounded card, like a row on a modern website.
@@ -246,6 +250,8 @@ private fun ChannelRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    // A locked channel stays in the list with a padlock; opening it asks for the PIN.
+                    LockBadge(locks?.mark(channel.id, channel.groupName) ?: LockMark.None, Modifier.padding(start = 6.dp))
                 }
                 val now = channel.nowTitle
                 if (showGuide && now != null) {
@@ -312,6 +318,16 @@ private fun ChannelRow(
                         onClick = {
                             menu = false
                             onChangeLogo()
+                        },
+                    )
+                }
+                if (locks?.canChange == true) {
+                    val locked = locks.channelLocked(channel.id)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (locked) R.string.lock_channel_off else R.string.lock_channel)) },
+                        onClick = {
+                            menu = false
+                            locks.setChannel(channel.id, !locked)
                         },
                     )
                 }

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
@@ -58,6 +59,15 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 class BrowseScreenshots : Screenshots() {
     @Test fun liveTv() = shot("browse-live-tv", HomeRoute, wait = "Maple News 24")
+
+    /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
+    @Test
+    fun liveTvLocked() = shot(
+        "browse-live-tv-locked",
+        HomeRoute,
+        wait = text(R.string.lock_locked),
+        settings = DARK.copy(locks = setOf(Locks.channelKey(1L))),
+    )
 
     /** A group pinned to the front of the chips, with its pin showing. */
     @Test

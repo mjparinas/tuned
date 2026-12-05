@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">Este canal está bloqueado. Abra-o no Tuned e digite o PIN.</string>
+    <string name="lock_refused">Este canal está bloqueado.</string>
+    <string name="lock_channel">Bloquear canal</string>
+    <string name="lock_channel_off">Desbloquear canal</string>
+    <string name="lock_group">Bloquear este grupo</string>
+    <string name="lock_group_off">Desbloquear este grupo</string>
+    <string name="lock_locked">Bloqueado</string>
+    <string name="lock_open">Bloqueado, aberto até o Tuned fechar</string>
+    <string name="lock_pin_open">Digite o PIN para assistir</string>
+    <string name="lock_pin_change">Digite o PIN para alterar este bloqueio</string>
+    <string name="settings_locks_relock">Bloquear os canais de novo</string>
+    <string name="settings_locks_relock_summary">Os canais bloqueados ficam abertos até o Tuned fechar ou o perfil mudar</string>
+    <string name="settings_locks_clear">Remover todos os bloqueios de canais</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d canal ou grupo bloqueado com o PIN</item>
+        <item quantity="many">%1$d canais e grupos bloqueados com o PIN</item>
+        <item quantity="other">%1$d canais e grupos bloqueados com o PIN</item>
+    </plurals>
+</resources>

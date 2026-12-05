@@ -4,8 +4,10 @@ import { showFavouriteId } from "@tuned/shared/favourites";
 import { searchText } from "@tuned/shared/search";
 import { fnv64 } from "@tuned/shared/stableid";
 import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
+import { prefsToTvSettings } from "../src/app/backup";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
+import { t } from "../src/ui/strings";
 
 function foundName(f: Found): string {
     if (f.kind === "live") return f.channel.name;
@@ -1532,6 +1534,145 @@ describe("profiles, kids and PINs on Vega", () => {
         expect(model.kids()).toBe(false);
         expect(model.shownChannels().length).toBe(2);
     });
+});
+
+describe("channel and group locks on Vega", () => {
+    const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+    const answers: Record<string, unknown> = {
+        account: { user_info: { auth: 1, status: "Active" } },
+        get_live_categories: [
+            { category_id: "1", category_name: "News" },
+            { category_id: "2", category_name: "Kids" },
+        ],
+        get_live_streams: [
+            { stream_id: 5, name: "Harbour News", category_id: "1", num: 1 },
+            { stream_id: 6, name: "City Night", category_id: "1", num: 2 },
+            { stream_id: 7, name: "Lake Weather", category_id: "1", num: 3 },
+            { stream_id: 8, name: "Puffin Cartoons", category_id: "2", num: 4 },
+        ],
+        get_vod_categories: [],
+        get_vod_streams: [],
+        get_series_categories: [],
+        get_series: [],
+    };
+    const xtream: Http = {
+        async getJson(url) {
+            return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+        },
+        async postJson() {
+            return { status: 500, body: null };
+        },
+        async text(url) {
+            return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+        },
+    };
+    const hashed = (pin: string) => {
+        const salt = Buffer.alloc(16, 3);
+        return `v1:${salt.toString("base64")}:${pbkdf2Sync(pin, salt, 120_000, 32, "sha256").toString("base64")}`;
+    };
+    const city = `c:${fnv64("0|6|City Night")}`;
+    // The phone locked City Night: the lock comes with the account's settings, beside the parental PIN.
+    const backup = `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
+        "profiles":[
+            {"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[]},
+            {"id":7340000000000000002,"name":"Pip","colour":3,"kids":true,"favourites":[]}],
+        "settings":{"adult_pin":{"s":"${hashed("4321")}"},"locks":{"set":["${city}"]}}}}`;
+    const accountFetch: Fetch = async (url) => {
+        const path = new URL(url).pathname;
+        const body =
+            path === "/api/backup" ? backup : path === "/api/auth/token" ? '{"status":"ok","token":"tok","email":""}' : '{"seat":"active"}';
+        return { ok: true, status: 200, headers: { get: () => null }, text: async () => body, json: async () => JSON.parse(body) };
+    };
+
+    it("asks the parental PIN for a locked channel, which opens every lock until the profile switches, and kids never open", async () => {
+        let open = 0;
+        let highest = 0;
+        const player = {
+            open: async () => {
+                open += 1;
+                highest = Math.max(highest, open);
+            },
+            close: async () => {
+                open = Math.max(0, open - 1);
+            },
+        };
+        const store = memoryStore();
+        const model = new AppModel({ ...services(xtream, store), fetch: accountFetch, player });
+        await model.useLogin(login);
+        await model.accountLinked("link");
+        const [mel, pip] = model.state.profiles.profiles;
+        await model.useProfile(mel.id);
+        expect(model.state.prefs.locks).toEqual([city]);
+        const named = (name: string) => model.shownChannels().find((c) => c.name === name)!;
+        const [harbour, night, lake] = [named("Harbour News"), named("City Night"), named("Lake Weather")];
+        // Locked channels stay in the list, with a padlock.
+        expect(model.visibleChannels().map((c) => c.name)).toContain("City Night");
+        expect([model.lockMark(harbour), model.lockMark(night)]).toEqual(["none", "locked"]);
+
+        // Up and down and a typed number step past it.
+        await model.play(harbour);
+        await model.zap(1);
+        expect(model.state.channelId).toBe(lake.id);
+        await model.zap(-1);
+        expect(model.state.channelId).toBe(harbour.id);
+        expect(await model.jumpToNumber(String(night.number))).toBe("locked");
+        expect(model.state.channelId).toBe(harbour.id);
+
+        // Picking it asks for the PIN and plays nothing; Back leaves it shut.
+        await model.play(night);
+        expect(model.state.lockAsk).toEqual({ open: true });
+        expect(model.state.channelId).toBe(harbour.id);
+        model.lockCancelled();
+        expect(model.state).toMatchObject({ lockAsk: null, locksOpen: false });
+
+        // The PIN plays it and opens every lock, on the one connection.
+        await model.play(night);
+        expect(await model.checkPin("4321", model.state.profiles.parentalPin)).toBe("ok");
+        await model.lockAnswered();
+        expect(model.state).toMatchObject({ channelId: night.id, lockAsk: null, locksOpen: true });
+        expect(model.lockMark(night)).toBe("open");
+        await model.zap(-1);
+        await model.zap(1);
+        expect(model.state.channelId).toBe(night.id);
+        expect(highest).toBe(1);
+
+        // While open, a lock changes without the PIN.
+        await model.setGroupLocked("Kids", true);
+        expect(model.state.lockAsk).toBeNull();
+        expect(model.state.prefs.locks).toEqual([city, "g:0:Kids"]);
+
+        // Shut again, changing one asks for the PIN, and typing it opens nothing.
+        model.relockChannels();
+        expect(model.state.locksOpen).toBe(false);
+        await model.setChannelLocked(harbour, true);
+        expect(model.state.lockAsk).toEqual({ open: false });
+        await model.lockAnswered();
+        expect(model.state.prefs.locks).toContain(`c:${fnv64("0|5|Harbour News")}`);
+        expect(model.state.locksOpen).toBe(false);
+        expect(model.lockMark(harbour)).toBe("locked");
+
+        // Switching profile shuts them; a kids profile is refused without being asked, and can't change a lock.
+        model.lockSession.unlock();
+        await model.stopPlaying();
+        await model.useProfile(pip.id);
+        expect(model.state.locksOpen).toBe(false);
+        const puffin = named("Puffin Cartoons");
+        await model.play(puffin);
+        expect(model.state).toMatchObject({ lockAsk: null, notice: { text: t.lockRefused } });
+        expect(model.state.route).not.toBe("player");
+        model.lockSession.unlock();
+        expect(model.refused(puffin)).toBe(true);
+        await model.setGroupLocked("Kids", false);
+        expect(model.state.prefs.locks).toContain("g:0:Kids");
+        expect(model.canChangeLocks()).toBe(false);
+
+        // Kept on the stick and in the backup's settings; the stick starts shut.
+        expect(prefsToTvSettings(model.state.prefs).locks).toEqual(model.state.prefs.locks);
+        const again = new AppModel({ ...services(xtream, store), fetch: accountFetch, player });
+        await again.boot();
+        expect(again.state.prefs.locks).toEqual(model.state.prefs.locks);
+        expect(again.state.locksOpen).toBe(false);
+    }, 30_000);
 });
 
 describe("your own lists, account Favourites and renamed channels on Vega", () => {

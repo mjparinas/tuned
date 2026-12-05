@@ -22,7 +22,7 @@ import { LazyWhatsNew } from "./lazy-whats-new.tsx";
 import { routes, type Route } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Player } from "./player.tsx";
-import { WhoIsWatching } from "./profiles.tsx";
+import { LockPin, WhoIsWatching } from "./profiles.tsx";
 import { Manual, SignIn } from "./signin.tsx";
 
 function screenFor(route: Route) {
@@ -119,6 +119,7 @@ export function App() {
                 </div>
             ))}
             {playing ? <Player /> : null}
+            <LockPin />
             <DueReminder />
             <Notice />
         </>

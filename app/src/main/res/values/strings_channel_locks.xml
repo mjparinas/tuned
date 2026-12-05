@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">This channel is locked. Open it in Tuned and enter the PIN.</string>
+    <string name="lock_refused">This channel is locked.</string>
+    <string name="lock_channel">Lock channel</string>
+    <string name="lock_channel_off">Unlock channel</string>
+    <string name="lock_group">Lock this group</string>
+    <string name="lock_group_off">Unlock this group</string>
+    <string name="lock_locked">Locked</string>
+    <string name="lock_open">Locked, open until Tuned closes</string>
+    <string name="lock_pin_open">Enter the PIN to watch</string>
+    <string name="lock_pin_change">Enter the PIN to change this lock</string>
+    <string name="settings_locks_relock">Lock channels again</string>
+    <string name="settings_locks_relock_summary">Locked channels are open until Tuned closes or the profile changes</string>
+    <string name="settings_locks_clear">Remove every channel lock</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d channel or group is locked behind the PIN</item>
+        <item quantity="other">%1$d channels and groups are locked behind the PIN</item>
+    </plurals>
+</resources>

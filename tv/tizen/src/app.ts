@@ -57,7 +57,8 @@ import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@t
 import { refreshDue } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
-import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
+import { LockSession, isLocked, setChannelLock, setGroupLock } from "@tuned/shared/locks";
+import { applyHiding, browsePrefs, lockRefused, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import { deadIds, filterHealth } from "./channel-health-filter.ts";
 import {
     clearEverything,
@@ -419,6 +420,7 @@ export async function signOutEverything(): Promise<void> {
         undefined,
     );
     settingsChanged.clear();
+    lockSession.relock();
     backup.set({ busy: false, result: null });
     await safely("SignOut", clearEverything, undefined);
     await safely("SignOut", forgetServices, undefined);
@@ -1114,6 +1116,7 @@ export async function refreshProfiles(): Promise<void> {
 
 /** Watches as `id` from now on: its favourites, and kids mode for a kids profile. The PIN was asked already. */
 export async function useProfile(id: string | null): Promise<void> {
+    if (id !== profileId.get()) lockSession.relock();
     profileId.set(id);
     profilePicked.set(true);
     if (id) await kv.set(KEYS.profile, id);
@@ -1144,12 +1147,74 @@ export async function maybeStartLastChannel(play: (item: Item, list: readonly It
     const all = visibleItems(await kindItems("live"));
     const saved = await lastChannels.load(playlist.id, profileId.get()).catch(() => null);
     const channel = resolveStartChannel(saved, all);
-    if (!channel) return null;
+    // A locked channel waits for someone to pick it, rather than asking for the PIN as the app opens.
+    if (!channel || refused(channel)) return null;
     // Open in the channel's own group so up/down walk that list, as picking it from Live TV would.
     const group = channel.group ? inGroup(all, channel.group) : all;
     const list = group.some((c) => c.id === channel.id) ? group : all;
     await play(channel, list);
     return channel;
+}
+
+// ---- Channel and group locks (profiles.md) ----
+
+/** The parental PIN opening every lock until the app closes or the profile switches; never stored. */
+export const lockSession = new LockSession();
+/** Whether the PIN has opened the locks, for screens to redraw their padlocks. */
+export const locksOpen = store(false);
+lockSession.subscribe(() => locksOpen.set(lockSession.open));
+
+/** A parental PIN a screen should ask for: to open the locks and watch, or to change a lock (which opens nothing). */
+export interface LockAsk {
+    readonly toOpen: boolean;
+    readonly then: () => void;
+}
+export const lockAsk = store<LockAsk | null>(null);
+
+let lockSetFrom: readonly string[] | null = null;
+let lockSetNow: ReadonlySet<string> = new Set();
+
+/** The synced `locks` setting as a set, built again only when it changes. */
+export function lockSet(): ReadonlySet<string> {
+    const { locks } = settings.get();
+    if (locks !== lockSetFrom) {
+        lockSetFrom = locks;
+        lockSetNow = new Set(locks);
+    }
+    return lockSetNow;
+}
+
+/** Whether opening `item` needs the parental PIN first, or is refused outright on a kids profile. */
+export const refused = (item: Item): boolean => lockRefused(item, lockSet(), { open: lockSession.open, kids: !!currentProfile()?.kids });
+
+/** The padlock a channel shows: none, shut, or open while the PIN has opened the locks. */
+export function lockMark(item: Item): "none" | "locked" | "open" {
+    if (item.kind !== "live" || !isLocked(lockSet(), item)) return "none";
+    return lockSession.open && !currentProfile()?.kids ? "open" : "locked";
+}
+
+/** Locks are changed with the parental PIN, so a kids profile, or an account with no PIN to hold them, isn't offered it. */
+export const canChangeLocks = (): boolean => !currentProfile()?.kids && !!profiles.get().parentalPin;
+
+/** Changing a lock takes the PIN unless it has opened the locks already; typing it here opens nothing. */
+function changeLocks(edit: (locks: readonly string[]) => string[]): void {
+    if (currentProfile()?.kids) return;
+    const save = () => void saveSettings({ locks: edit(settings.get().locks) });
+    if (lockSession.open || !profiles.get().parentalPin) return save();
+    lockAsk.set({ toOpen: false, then: save });
+}
+
+export function setChannelLocked(item: Item, locked: boolean): void {
+    if (item.androidId) changeLocks((locks) => setChannelLock(locks, item.androidId, locked));
+}
+
+export function setGroupLocked(group: string, locked: boolean): void {
+    changeLocks((locks) => setGroupLock(locks, group, locked));
+}
+
+/** Settings › Remove every channel lock. */
+export function clearLocks(): void {
+    changeLocks(() => []);
 }
 
 // ---- The guide ----

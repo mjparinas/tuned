@@ -1,10 +1,10 @@
 // "Who's watching?" (profiles.md): the account's profiles in a row, the remote on the first, as on Android TV. A
 // profile with its own PIN asks for it; leaving a kids profile for a grown-up one asks for the parental PIN. Profiles
 // are added and changed on the phone or the website; the TV shows them.
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { focus } from "../focus.ts";
 import { PinThrottle, avatarGlyph, lockFor, profileGradient, verifyPin, type Profile } from "@tuned/shared/profiles";
-import { currentProfile, pbkdf2, profiles, useProfile } from "../app.ts";
+import { currentProfile, lockAsk, lockSession, pbkdf2, profiles, useProfile } from "../app.ts";
 import { log } from "../log.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
@@ -84,6 +84,38 @@ export function WhoIsWatching(props: { closable?: boolean }) {
                 />
             ) : null}
         </Screen>
+    );
+}
+
+/**
+ * The parental PIN for a locked channel or a lock being changed, over whatever screen asked, the player included. To
+ * watch, the PIN opens every lock until the app closes or the profile switches; to change a lock, it opens nothing.
+ */
+export function LockPin() {
+    const asked = useStore(lockAsk);
+    const { parentalPin } = useStore(profiles);
+    // Where the remote was before the pad took it, read as the pad first draws (it takes the focus a frame later).
+    const seen = useRef<typeof asked>(null);
+    const from = useRef<HTMLElement | null>(null);
+    if (asked && asked !== seen.current) from.current = document.activeElement as HTMLElement | null;
+    seen.current = asked;
+    if (!asked || !parentalPin) return null;
+    const close = () => {
+        lockAsk.set(null);
+        const el = from.current;
+        requestAnimationFrame(() => el?.isConnected && focus(el));
+    };
+    return (
+        <PinPad
+            title={asked.toOpen ? t.lockPinOpen : t.lockPinChange}
+            hash={parentalPin}
+            onCancel={close}
+            onOk={() => {
+                close();
+                if (asked.toOpen) lockSession.unlock();
+                asked.then();
+            }}
+        />
     );
 }
 

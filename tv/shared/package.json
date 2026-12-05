@@ -32,6 +32,7 @@
     "./filters": "./src/filters.ts",
     "./live-filters": "./src/live-filters.ts",
     "./pinned-groups": "./src/pinned-groups.ts",
+    "./locks": "./src/locks.ts",
     "./regions": "./src/regions.ts",
     "./region-names": "./src/region-names.ts",
     "./lazy": "./src/lazy.ts",
