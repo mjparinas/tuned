@@ -104,6 +104,14 @@ function newerHistory(l: Json, r: Json, remoteWins: boolean): Json {
     return remoteWins ? r : l;
 }
 
+/** When two devices changed the same series recording rule, the later change wins (`series-rules.ts`). */
+function newerRule(l: Json, r: Json, remoteWins: boolean): Json {
+    const lt = longField(l, "updatedAt");
+    const rt = longField(r, "updatedAt");
+    if (lt != null && rt != null && lt !== rt) return rt > lt ? r : l;
+    return remoteWins ? r : l;
+}
+
 function mergeList(b: Json | undefined, l: Json, r: Json, remoteWins: boolean): Json {
     if (!isObj(l) || !isObj(r)) return remoteWins ? r : l;
     const base = isObj(b) ? b : undefined;
@@ -166,6 +174,8 @@ export function mergeCopy(base: Obj, local: Obj, remote: Obj, remoteWins: boolea
                 case "settings":
                 case "intros":
                     return fields(isObj(b) ? b : undefined, isObj(l) ? l : undefined, isObj(r) ? r : undefined, remoteWins);
+                case "seriesRules":
+                    return keyed(b, l, r, remoteWins, idKey, (_b, li, ri) => newerRule(li, ri, remoteWins));
                 default:
                     return remoteWins ? r : l;
             }

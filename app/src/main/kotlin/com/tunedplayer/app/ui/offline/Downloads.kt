@@ -379,6 +379,7 @@ private fun DownloadGrid(
             item(key = "movies", span = full) { SectionTitle(stringResource(R.string.tab_movies), inset = GRID_INSET) }
             items(library.movies, key = { it.download.itemId }) { row -> MoviePoster(row, vm, onPlay) }
         }
+        item(key = "series-rules", span = full) { SeriesRulesSection(inset = GRID_INSET) }
         if (recorded.isNotEmpty()) {
             item(key = "recordings", span = full) {
                 val size = Formatter.formatShortFileSize(context, recorded.sumOf { it.bytes })

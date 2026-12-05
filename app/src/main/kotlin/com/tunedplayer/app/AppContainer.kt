@@ -28,6 +28,7 @@ import com.tunedplayer.app.data.PlaylistSession
 import com.tunedplayer.app.data.ProfileRepository
 import com.tunedplayer.app.data.Recordings
 import com.tunedplayer.app.data.SavedArtwork
+import com.tunedplayer.app.data.SeriesRuleStore
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.SettingsRepository
 import com.tunedplayer.app.data.SharedCatalog
@@ -54,11 +55,13 @@ import com.tunedplayer.app.premium.DeviceSeatsClient
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.updates.GitHubUpdates
 import com.tunedplayer.app.work.BrowseWarm
+import com.tunedplayer.app.work.CloudSyncWorker
 import com.tunedplayer.app.work.OfflineWorker
 import com.tunedplayer.app.work.QuietStart
 import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScanWorker
 import com.tunedplayer.app.work.ScheduledRecordings
+import com.tunedplayer.app.work.SeriesRecordings
 import com.tunedplayer.app.work.SyncScheduler
 import com.tunedplayer.app.work.TitlePrefetch
 import com.tunedplayer.app.work.TvHome
@@ -161,7 +164,10 @@ class AppContainer(
     val updates by lazy { GitHubUpdates(context, http, scope = appScope) }
     val trakt by lazy { TraktAccount(context, http) }
     val simkl by lazy { SimklAccount(context, http) }
-    val syncCopy by lazy { SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context)) }
+
+    /** Series recording rules (Melvin, 2026-12-05; docs/decisions/player.md), synced through the Tuned account. */
+    val seriesRules by lazy { SeriesRuleStore(context) }
+    val syncCopy by lazy { SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context), seriesRules) }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }
     val cloudSync by lazy {
         CloudSyncRepository(
@@ -222,6 +228,24 @@ class AppContainer(
 
     /** Programmes set to record from the guide. */
     val scheduledRecordings by lazy { ScheduledRecordings(context) }
+
+    /**
+     * Series recording rules at work: after each guide refresh every matching programme is set through
+     * [scheduledRecordings], with the same one-connection limits.
+     */
+    val seriesRecordings by lazy {
+        SeriesRecordings(
+            db,
+            seriesRules,
+            scheduledRecordings,
+            recordings,
+            settings,
+            premium = premium.unlocked,
+            scope = appScope,
+            quietStart = quietStart,
+            onRulesChanged = { CloudSyncWorker.schedule(context) },
+        ).also { it.watch() }
+    }
 
     /** A TV playing Tuned's stream, which carries on while the app is in the background; downloads and scans wait for it too. */
     val tvCasting by lazy { TvCasting(context) { appScope.launch { offline.start() } } }

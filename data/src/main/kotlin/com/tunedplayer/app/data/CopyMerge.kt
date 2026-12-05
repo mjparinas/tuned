@@ -39,6 +39,7 @@ object CopyMerge {
                         "playlists" -> keyed(b, l, r, remoteWins, ::playlistKey)
                         "profiles" -> keyed(b, l, r, remoteWins, ::idKey) { bi, li, ri -> mergeProfile(bi, li, ri, remoteWins) }
                         "settings", "intros" -> fields(b as? JsonObject, l as? JsonObject, r as? JsonObject, remoteWins)
+                        "seriesRules" -> keyed(b, l, r, remoteWins, ::idKey) { _, li, ri -> newerRule(li, ri, remoteWins) }
                         else -> if (remoteWins) r else l
                     }
                 }
@@ -136,6 +137,20 @@ object CopyMerge {
     ): JsonElement {
         val lt = l.longField("watchedAt")
         val rt = r.longField("watchedAt")
+        return when {
+            lt != null && rt != null && lt != rt -> if (rt > lt) r else l
+            else -> if (remoteWins) r else l
+        }
+    }
+
+    /** When two devices changed the same series recording rule, the later change wins ([SeriesRuleStore]). */
+    private fun newerRule(
+        l: JsonElement,
+        r: JsonElement,
+        remoteWins: Boolean,
+    ): JsonElement {
+        val lt = l.longField("updatedAt")
+        val rt = r.longField("updatedAt")
         return when {
             lt != null && rt != null && lt != rt -> if (rt > lt) r else l
             else -> if (remoteWins) r else l
