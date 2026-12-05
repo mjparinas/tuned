@@ -29,6 +29,7 @@ class SavedArtwork(
                 add(item.logo)
                 add(details?.poster)
                 add(details?.backdrop)
+                add(details?.logo)
                 details?.cast?.forEach { add(it.photo) }
             }.filterNotNull().filter { it.isNotBlank() }.distinct()
         val loader = SingletonImageLoader.get(context)

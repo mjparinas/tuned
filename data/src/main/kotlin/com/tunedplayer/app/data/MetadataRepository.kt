@@ -20,6 +20,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /** Someone in the cast, with the part they play. [id] is TMDB's, null for cast saved before it was kept. */
@@ -58,6 +59,8 @@ data class Metadata(
     val cast: List<CastMember>,
     /** A YouTube video id. */
     val trailer: String?,
+    /** TMDB's title logo, drawn over the backdrop in place of the title; null when there is none or not yet known. */
+    val logo: String? = null,
 )
 
 /**
@@ -238,12 +241,18 @@ class MetadataRepository(
     private fun decide(
         row: MetadataEntity?,
         full: Boolean,
-    ) = MetadataCache.decide(
-        row = row?.let { MetadataCache.Row(found = it.found, full = it.full, fetchedAt = it.fetchedAt) },
-        wantFull = full,
-        now = System.currentTimeMillis(),
-        online = online(),
-    )
+    ): MetadataCache.Use {
+        val use =
+            MetadataCache.decide(
+                row = row?.let { MetadataCache.Row(found = it.found, full = it.full, fetchedAt = it.fetchedAt) },
+                wantFull = full,
+                now = System.currentTimeMillis(),
+                online = online(),
+            )
+        // A page saved before title logos were kept shows at once and asks once more behind it, for the logo.
+        val missingLogo = full && row != null && row.found && row.full && row.logo == null
+        return if (use == MetadataCache.Use.CACHED && missingLogo && online()) MetadataCache.Use.CACHED_THEN_REFRESH else use
+    }
 
     private suspend fun fetch(
         cacheKey: String,
@@ -321,7 +330,8 @@ class MetadataRepository(
         val hit =
             get<Results<Hit>>(Tmdb.search(query, tv, key), key).results.firstOrNull()
                 ?: return MetadataEntity(cacheKey, false, false, 0, query.title, null, null, null, null, null, "", null, "", null, now)
-        val more = if (full) get<Details>(Tmdb.details(hit.id, tv, key), key) else null
+        val language = Locale.getDefault().language
+        val more = if (full) get<Details>(Tmdb.details(hit.id, tv, key, language), key) else null
         val videos =
             more
                 ?.videos
@@ -357,6 +367,17 @@ class MetadataRepository(
                     },
             trailer = Tmdb.trailer(videos),
             fetchedAt = now,
+            logo =
+                more?.let { d ->
+                    Tmdb
+                        .logo(
+                            d.images
+                                ?.logos
+                                .orEmpty()
+                                .map { Tmdb.Logo(it.filePath, it.language, it.aspectRatio, it.voteAverage) },
+                            language,
+                        ).orEmpty()
+                },
         )
     }
 
@@ -483,6 +504,7 @@ class MetadataRepository(
                 CastMember(p[0], p.getOrNull(1)?.ifBlank { null }, p.getOrNull(2)?.ifBlank { null }, p.getOrNull(3)?.toLongOrNull())
             },
         trailer = trailer,
+        logo = logo?.ifBlank { null },
     )
 
     private fun cacheKey(
@@ -558,6 +580,20 @@ class MetadataRepository(
         @SerialName("episode_run_time") val episodeRunTime: List<Int> = emptyList(),
         val videos: Results<VideoJson>? = null,
         val credits: Credits? = null,
+        val images: Images? = null,
+    )
+
+    @Serializable
+    private data class Images(
+        val logos: List<LogoJson> = emptyList(),
+    )
+
+    @Serializable
+    private data class LogoJson(
+        @SerialName("file_path") val filePath: String,
+        @SerialName("iso_639_1") val language: String? = null,
+        @SerialName("aspect_ratio") val aspectRatio: Double = 0.0,
+        @SerialName("vote_average") val voteAverage: Double = 0.0,
     )
 
     @Serializable

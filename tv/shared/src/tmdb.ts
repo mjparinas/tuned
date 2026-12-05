@@ -38,6 +38,46 @@ export interface Details {
     seasons: number | null;
     /** YouTube video id of the trailer to offer, or null when TMDB has none (core/Tmdb.trailer). */
     trailer: string | null;
+    /**
+     * TMDB's title logo (clearlogo), drawn over the backdrop in place of the title text, or null when TMDB has none the
+     * TV can draw. Missing (undefined) on an answer saved before logos were kept, which is refreshed behind the page.
+     */
+    logo?: string | null;
+}
+
+/** A details answer saved before title logos were kept: shown at once, then asked for again behind the page. */
+const noLogoYet = (saved: Details) => saved.logo === undefined;
+
+/** Title logos: about 500 pixels wide is sharp at 110 dp tall (core/Tmdb.LOGOS). */
+export const LOGOS = "https://image.tmdb.org/t/p/w500";
+
+/** One of TMDB's title logos as `images.logos` lists it; `language` is null for a language-neutral one. */
+export interface Logo {
+    path: string;
+    language: string | null;
+    aspect: number;
+    votes?: number;
+}
+
+/**
+ * The title logo to draw as a full link, or null for none (core/Tmdb.logo on Android): the TV's language first, then
+ * English, then language-neutral; within each, a PNG of a sensible shape (between square and 10:1), best voted first.
+ * SVGs are skipped because Vega's image view can't draw them, and the title in text beats a blank.
+ */
+export function pickLogo(logos: readonly Logo[], language: string | null): string | null {
+    const lang = language?.toLowerCase().split(/[-_]/)[0] || null;
+    const usable = logos.filter((l) => /\.png$/i.test(l.path) && l.aspect > 0);
+    const tiers: ((l: Logo) => boolean)[] = [
+        (l) => !!lang && l.language?.toLowerCase() === lang,
+        (l) => l.language?.toLowerCase() === "en",
+        (l) => !l.language || l.language === "xx",
+    ];
+    const shaped = (l: Logo) => (l.aspect >= 1 && l.aspect <= 10 ? 1 : 0);
+    for (const tier of tiers) {
+        const pick = usable.filter(tier).sort((a, b) => shaped(b) - shaped(a) || (b.votes ?? 0) - (a.votes ?? 0))[0];
+        if (pick) return LOGOS + pick.path;
+    }
+    return null;
 }
 
 /** One video TMDB lists on a title (site + type + official), for picking a YouTube trailer. */
@@ -258,20 +298,36 @@ export class Tmdb {
         return (await answer.json()) as Json;
     }
 
-    private async cached<T>(key: string, load: () => Promise<T | null>): Promise<T | null> {
+    /**
+     * The saved answer while it is fresh, otherwise `load`'s. A saved answer `stale` says is missing something newer
+     * (a details page from before title logos) is still returned at once and asked for again behind it, so the page
+     * never waits on the network.
+     */
+    private async cached<T>(key: string, load: () => Promise<T | null>, stale?: (value: T) => boolean): Promise<T | null> {
         const storeKey = `tmdb.${key}`;
+        const save = async () => {
+            const value = await load();
+            await this.store.set(storeKey, JSON.stringify({ at: this.now(), value })).catch(() => undefined);
+            return value;
+        };
         try {
             const raw = await this.store.get(storeKey);
             if (raw) {
                 const saved = JSON.parse(raw) as { at: number; value: T | null };
-                if (this.now() - saved.at < (saved.value === null ? MISS_MS : KEEP_MS)) return saved.value;
+                if (this.now() - saved.at < (saved.value === null ? MISS_MS : KEEP_MS)) {
+                    if (saved.value !== null && stale?.(saved.value)) void save().catch(() => undefined);
+                    return saved.value;
+                }
             }
         } catch {
             // An unreadable saved answer is asked for again.
         }
-        const value = await load();
-        await this.store.set(storeKey, JSON.stringify({ at: this.now(), value })).catch(() => undefined);
-        return value;
+        return save();
+    }
+
+    /** `cached` for an answer that can go stale while still fresh (`stale` says so), loader last. */
+    private refreshing<T>(key: string, stale: (value: T) => boolean, load: () => Promise<T | null>): Promise<T | null> {
+        return this.cached(key, load, stale);
     }
 
     /**
@@ -304,7 +360,7 @@ export class Tmdb {
         const wantYear = query.year ?? year;
         const tv = kind === "show";
         const cacheKey = `${kind}.${query.title.toLowerCase()}.${wantYear ?? ""}.${this.language}`;
-        return this.cached(cacheKey, async () => {
+        return this.refreshing(cacheKey, noLogoYet, async () => {
             const params: Record<string, string> = { query: query.title, include_adult: "false" };
             if (wantYear) params[tv ? "first_air_date_year" : "primary_release_year"] = String(wantYear);
             let results = ((await this.get(this.url(`/search/${tv ? "tv" : "movie"}`, params))).results ?? []) as Json[];
@@ -314,7 +370,26 @@ export class Tmdb {
             }
             const hit = results[0];
             if (!hit?.id) return null;
-            const d = await this.get(this.url(`/${tv ? "tv" : "movie"}/${hit.id}`, { append_to_response: "credits,videos" }));
+            // Title logos ride on the same request: the TV's language, English and language-neutral.
+            const lang = this.language.toLowerCase().split(/[-_]/)[0];
+            const d = await this.get(
+                this.url(`/${tv ? "tv" : "movie"}/${hit.id}`, {
+                    append_to_response: "credits,videos,images",
+                    include_image_language: [...new Set([lang, "en"])]
+                        .filter((l) => /^[a-z]{2}$/.test(l))
+                        .concat("null")
+                        .join(","),
+                }),
+            );
+            const logos = ((d.images?.logos ?? []) as Json[]).map(
+                (l) =>
+                    ({
+                        path: String(l.file_path ?? ""),
+                        language: typeof l.iso_639_1 === "string" && l.iso_639_1 ? l.iso_639_1 : null,
+                        aspect: Number(l.aspect_ratio) || 0,
+                        votes: Number(l.vote_average) || 0,
+                    }) satisfies Logo,
+            );
             const runtime = tv ? Number((d.episode_run_time ?? [])[0]) : Number(d.runtime);
             const rating = Number(d.vote_average);
             const videos = ((d.videos?.results ?? []) as Json[]).map(
@@ -344,6 +419,7 @@ export class Tmdb {
                 })),
                 seasons: tv && Number.isFinite(Number(d.number_of_seasons)) ? Number(d.number_of_seasons) : null,
                 trailer: trailer(videos),
+                logo: pickLogo(logos, lang),
             } satisfies Details;
         });
     }

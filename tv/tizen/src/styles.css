@@ -1425,6 +1425,34 @@ button.row:focus {
     background: linear-gradient(90deg, var(--ink) 0%, rgba(10, 8, 16, 0.72) 42%, rgba(10, 8, 16, 0.2) 100%);
 }
 
+/* TMDB's title logo in place of the name (title-art.tsx): the heading keeps the logo's height while it loads. */
+.title-art.has-logo {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: 170px;
+}
+
+.title-logo {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    max-width: 680px;
+    max-height: 170px;
+    object-fit: contain;
+    object-position: left bottom;
+    visibility: hidden;
+}
+
+.title-logo.drawn {
+    visibility: visible;
+}
+
+/* Hidden by sight only: the name is still read aloud. */
+.title-text.behind-logo {
+    opacity: 0;
+}
+
 .plot {
     max-width: 920px;
     font-size: 26px;

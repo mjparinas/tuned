@@ -1,6 +1,6 @@
 // A movie's page (Play, or Resume where it was left, Trailer, Favourite, Mark watched) and a show's (its seasons and
 // episodes, with the episode's real name from TMDB when the build has a key, else the playlist's). Watched checks and
-// New badges match Android TV. Summary, genres, running time, rating, backdrop and cast fill in once TMDB answers; the
+// New badges match Android TV. Summary, genres, running time, rating, backdrop, title logo and cast fill in once TMDB answers; the
 // playlist's own details stay up meanwhile (player.md). Trailer opens the official YouTube app (or the watch URL in the
 // browser harness); never AVPlay (tizen.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -21,6 +21,7 @@ import { VirtualList } from "./lists.tsx";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Poster } from "./posters.tsx";
+import { TitleArt } from "./title-art.tsx";
 
 function FavouriteButton(props: { item: Item }) {
     const favs = useStore(favourites);
@@ -158,7 +159,7 @@ export function FilmPage(props: { item: Item }) {
                 <Poster item={item} watched={watched} />
             </div>
             <div class="detail-text">
-                <h1>{details?.title || item.name}</h1>
+                <TitleArt title={details?.title || item.name} logo={details?.logo} />
                 <Meta item={item} details={details} />
                 <Plot details={details} />
                 <DetailsStatus busy={busy} failed={failed} />
@@ -244,7 +245,7 @@ export function ShowPage(props: { item: Item }) {
                 </div>
             </div>
             <div class="detail-text">
-                <h1>{details?.title || name}</h1>
+                <TitleArt title={details?.title || name} logo={details?.logo} />
                 <Meta item={props.item} details={details} />
                 <Plot details={details} />
                 <DetailsStatus busy={busy} failed={failed} />
