@@ -304,6 +304,7 @@ try {
     const targets = [
         ...(await pages()).map((p) => ({ name: p, url: `http://localhost:4190${p}` })),
         { name: "/account (signed in)", url: "http://localhost:4191/account/" },
+        { name: "/account (welcome to Premium)", url: "http://localhost:4191/account/?bought=premium_yearly&n=1" },
         { name: "/account/playlists (signed in)", url: "http://localhost:4191/account/playlists/" },
         { name: "/account/channels (signed in)", url: "http://localhost:4191/account/channels/" },
         { name: "/admin", url: "http://localhost:4173/admin", sections: true },

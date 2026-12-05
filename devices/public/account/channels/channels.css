@@ -467,22 +467,6 @@ main.account .logo img {
     margin-top: 8px;
 }
 
-/* What a click did, at the bottom of the screen wherever the page is scrolled (Melvin, 2026-11-21). */
-.toast {
-    position: fixed;
-    left: 50%;
-    bottom: 24px;
-    z-index: 30;
-    width: max-content;
-    max-width: min(560px, calc(100vw - 32px));
-    margin: 0;
-    transform: translateX(-50%);
-    box-shadow: var(--shadow);
-}
-.toast[hidden] {
-    display: none;
-}
-
 /* Manage lists on the channels page (docs/decisions/lists.md). */
 #lists .row {
     display: flex;
