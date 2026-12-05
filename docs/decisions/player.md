@@ -114,6 +114,7 @@ From the app audit, Melvin picked "backup streams per channel". Providers list o
 - **One connection.** The old stream is stopped before a copy starts; nothing is fetched ahead.
 - Settings › Player › **Switch to a backup copy**, on by default. Not used for auto-tune (which has its own list), recordings or while casting.
 - **Samsung Tizen and Vega OS** (2026-12-02): the same reconnect and backup-copy rules run through `@tuned/shared/failover` (copy keying, ranking, try-next), with each app's one-connection player. Settings toggles match Android. Neither TV has ConnectivityManager, so there is no separate reconnect-when-online; Vega still ranks copies by name quality only (no picture height). See [tizen](tizen.md) and [vega](vega.md).
+- **Marketing** (Melvin, 2026-12-05): claim the behaviour ("when a channel dies, Tuned switches to another copy — one connection at a time, in the player, with no home server"), not "only Tuned has failover". OTT Navigator's Premium fold-duplicates already auto-switches to the next source on error; same-stream reconnect and engine fallback elsewhere are near-misses ([website](website.md)).
 
 ## TV playback (2026-11-17)
 

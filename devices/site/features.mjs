@@ -48,12 +48,18 @@ export const FEATURE_GROUPS = [
                 body: "Sports, PPV, News, Kids, quality, on now, guide, catch-up and watched — kept per profile until you change them.",
             },
             { title: "Channel numbers and flip back", body: "Type a number on the remote, and jump back to the last channel." },
-            { title: "Live events", body: "Today's games and fights from the guide, with Tune to find a working stream." },
+            {
+                title: "Live events",
+                body: "Today's games and fights from the guide and from pay-per-view slots whose guide is empty. Tap Tune and Tuned tries streams one at a time until one plays.",
+            },
             { title: "Follow teams and get alerts", body: "Follow a team, league or fighter and hear when they're on.", premium: true },
             { title: "Pause and rewind live TV", body: "Go back in time on a live channel, then jump to live.", premium: true },
             { title: "Record what you're watching", body: "Save the channel on screen to the device.", premium: true },
             { title: "Record from the guide", body: "Schedule a programme from its row before it starts.", premium: true },
-            { title: "Backup copies", body: "When a channel dies, Tuned switches to another copy of it." },
+            {
+                title: "Backup copies",
+                body: "When a channel dies, Tuned switches to another copy of it — one connection at a time, in the player, with no home server.",
+            },
             { title: "Channel health", body: "A scan finds channels that never play and hides them, without blaming your internet." },
             { title: "Guide reminders", body: "A reminder before a programme starts." },
             {
