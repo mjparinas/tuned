@@ -106,6 +106,16 @@ class CopyMergeTest {
     }
 
     @Test
+    fun `the later series recording rule wins when both devices changed it`() {
+        val older = """{"id":10,"title":"Harbour Town","channelId":7,"updatedAt":1000,"removed":false}"""
+        val newer = """{"id":10,"title":"Harbour Town","channelId":7,"anyChannel":true,"updatedAt":2000,"removed":false}"""
+        val base = copy("""{"seriesRules":[$older]}""")
+        val local = copy("""{"seriesRules":[$older]}""")
+        val remote = copy("""{"seriesRules":[$newer]}""")
+        assertEquals(copy("""{"seriesRules":[$newer]}"""), CopyMerge.merge(base, local, remote, remoteWins = false))
+    }
+
+    @Test
     fun `favouriting on one device and watching on another in the same profile both stay`() {
         val fav = """{"itemId":50,"addedAt":100,"position":1}"""
         val prog = """{"itemId":101,"positionMs":120000,"durationMs":3600000,"watchedAt":2000}"""

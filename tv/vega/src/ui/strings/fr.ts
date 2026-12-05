@@ -397,6 +397,18 @@ export const fr: Strings = {
         "Quand Tuned est fermé, Vega ne peut capturer que par courts segments en arrière-plan (environ cinq minutes chacun).",
     recordings: "Enregistrements",
     noRecordings: "Aucun enregistrement sur cette TV pour l'instant.",
+    seriesRecord: "Enregistrer la série",
+    seriesRecordOnce: "Enregistrer une fois",
+    seriesRecorded: (title: string) => `${title} sera enregistré à chaque diffusion`,
+    seriesAlready: "Cette série est déjà en enregistrement",
+    seriesRules: "Enregistrements de séries",
+    seriesRulesEmpty:
+        "Aucune règle d’enregistrement de série pour l’instant. Appuyez longuement sur Enregistrer sur un programme du guide.",
+    seriesRulesNote:
+        "Les règles se synchronisent avec votre compte Tuned. Sur cette TV, elles ne planifient que tant que Tuned est ouvert — la même limite que les autres enregistrements.",
+    seriesRuleAnyChannel: "N’importe quelle chaîne",
+    seriesRuleRemove: "Arrêter d’enregistrer la série",
+    seriesWorking: "Mise à jour des enregistrements de séries…",
     deleteRecording: "Supprimer",
     playRecording: "Lire",
     movieDidntStart: "La lecture n'a pas démarré. Le serveur est peut-être occupé, ou le fichier manque.",

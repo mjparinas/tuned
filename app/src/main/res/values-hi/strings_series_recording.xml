@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">सीरीज़ रिकॉर्ड करें</string>
+    <string name="series_record_once">एक बार रिकॉर्ड करें</string>
+    <string name="series_recorded">%1$s जब भी प्रसारित होगा, रिकॉर्ड होगा</string>
+    <string name="series_already">वह सीरीज़ पहले से रिकॉर्ड हो रही है</string>
+    <string name="series_rules">सीरीज़ रिकॉर्डिंग</string>
+    <string name="series_rules_empty">अभी कोई सीरीज़ रिकॉर्डिंग नियम नहीं। गाइड में किसी कार्यक्रम पर रिकॉर्ड को देर तक दबाएँ।</string>
+    <string name="series_rule_channel">%1$s पर</string>
+    <string name="series_rule_any_channel">कोई भी चैनल</string>
+    <string name="series_rule_this_channel">केवल यह चैनल</string>
+    <string name="series_rule_skip_repeats">दोहराव छोड़ें</string>
+    <string name="series_rule_keep">रिकॉर्डिंग रखें</string>
+    <string name="series_rule_keep_all">सभी रखें</string>
+    <string name="series_rule_remove">सीरीज़ रिकॉर्ड करना बंद करें</string>
+    <string name="series_rule_removed">%1$s अब रिकॉर्ड नहीं हो रहा</string>
+    <string name="series_skip_overlap">छोड़ा गया: उस समय कोई और रिकॉर्डिंग है</string>
+    <string name="series_skip_repeat">छोड़ा गया: पहले से रिकॉर्ड है</string>
+    <string name="series_skip_cancelled">रद्द</string>
+    <string name="series_working">सीरीज़ रिकॉर्डिंग अपडेट हो रही हैं…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">नवीनतम रखें</item>
+        <item quantity="other">नवीनतम %1$d रखें</item>
+    </plurals>
+</resources>

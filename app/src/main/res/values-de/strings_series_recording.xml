@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Serie aufnehmen</string>
+    <string name="series_record_once">Einmal aufnehmen</string>
+    <string name="series_recorded">%1$s wird bei jeder Ausstrahlung aufgenommen</string>
+    <string name="series_already">Diese Serie wird bereits aufgenommen</string>
+    <string name="series_rules">Serienaufnahmen</string>
+    <string name="series_rules_empty">Noch keine Serienaufnahme-Regeln. Tippe lange auf Aufnehmen bei einer Sendung im Guide.</string>
+    <string name="series_rule_channel">Auf %1$s</string>
+    <string name="series_rule_any_channel">Jeder Sender</string>
+    <string name="series_rule_this_channel">Nur dieser Sender</string>
+    <string name="series_rule_skip_repeats">Wiederholungen überspringen</string>
+    <string name="series_rule_keep">Aufnahmen behalten</string>
+    <string name="series_rule_keep_all">Alle behalten</string>
+    <string name="series_rule_remove">Serienaufnahme beenden</string>
+    <string name="series_rule_removed">%1$s wird nicht mehr aufgenommen</string>
+    <string name="series_skip_overlap">Übersprungen: eine andere Aufnahme ist für dann geplant</string>
+    <string name="series_skip_repeat">Übersprungen: bereits aufgenommen</string>
+    <string name="series_skip_cancelled">Abgebrochen</string>
+    <string name="series_working">Serienaufnahmen werden aktualisiert…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Neueste behalten</item>
+        <item quantity="other">%1$d neueste behalten</item>
+    </plurals>
+</resources>

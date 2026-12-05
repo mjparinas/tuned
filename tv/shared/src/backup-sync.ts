@@ -15,6 +15,7 @@ import {
     tvSettingsFromBackup,
     type TvSettings,
 } from "./settings-sync.ts";
+import { seriesRulesFromCopy, type SeriesRule } from "./series-rules.ts";
 
 const KEYS = {
     synced: "backup.synced",
@@ -34,6 +35,8 @@ export type BackupRunResult =
           readonly settings: Partial<TvSettings>;
           /** Learned Skip-intro offsets from the joined copy (Android `copy.intros`). */
           readonly intros: Record<string, string>;
+          /** Series recording rules from the joined copy (Android `copy.seriesRules`). */
+          readonly seriesRules: readonly SeriesRule[];
           readonly refreshAt: number;
       }
     | { readonly ok: false; readonly problem: "offline" | "signed out" | "conflict" | "paused" };
@@ -48,6 +51,8 @@ export interface BackupSyncDeps {
     readonly playlists: () => Obj[];
     /** Learned intros on this TV (showKey → `startMs:endMs`), as Android's IntroStore. */
     readonly intros?: () => Record<string, string> | Promise<Record<string, string>>;
+    /** Series recording rules on this TV (Android `SeriesRuleStore`). */
+    readonly seriesRules?: () => readonly SeriesRule[] | Promise<readonly SeriesRule[]>;
     /** Settings keys the person changed since this run took its snapshot (skip restoring those). */
     readonly changedSince?: () => ReadonlySet<string>;
     readonly log?: Log;
@@ -168,6 +173,7 @@ export function buildLocalCopy(deps: {
     playlists: Obj[];
     remoteCopy: Obj | null;
     intros?: Record<string, string>;
+    seriesRules?: readonly SeriesRule[];
 }): Obj {
     const remoteProfiles = Array.isArray(deps.remoteCopy?.profiles) ? deps.remoteCopy!.profiles : undefined;
     const remoteSettings = asObj(deps.remoteCopy?.settings);
@@ -181,10 +187,13 @@ export function buildLocalCopy(deps: {
     const localIntros = deps.intros ?? {};
     if (Object.keys(localIntros).length) out.intros = localIntros;
     else if (deps.remoteCopy?.intros !== undefined) out.intros = deps.remoteCopy.intros;
+    const localRules = deps.seriesRules ?? [];
+    if (localRules.length) out.seriesRules = localRules;
+    else if (deps.remoteCopy?.seriesRules !== undefined) out.seriesRules = deps.remoteCopy.seriesRules;
     // Carry through every other top-level field from the remote copy (guideFixes, subtitles, channelEdits,
     // favourites, watchLater, lists, trakt, simkl, accounts, or future Android fields) so a TV push never drops them.
     if (deps.remoteCopy) {
-        const owned = new Set(["version", "playlists", "settings", "profiles", "intros", PARTIAL]);
+        const owned = new Set(["version", "playlists", "settings", "profiles", "intros", "seriesRules", PARTIAL]);
         for (const [key, value] of Object.entries(deps.remoteCopy)) {
             if (!owned.has(key) && value !== undefined) out[key] = value;
         }
@@ -246,19 +255,29 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
     const settingsSnap = deps.settings();
     const playlistsSnap = deps.playlists();
     const introsSnap = (await deps.intros?.()) ?? {};
+    const seriesSnap = [...((await deps.seriesRules?.()) ?? [])];
     try {
         const found = await deps.account.backupToChange();
         if (found === null) return { ok: false, problem: "offline" };
         if (found === "none") {
             if (!playlistsSnap.length) {
                 log?.("Backup", "No playlist on this device yet; waiting to start the backup");
-                return { ok: true, step: "nothing", copyText: null, settings: settingsSnap, intros: introsSnap, refreshAt: 0 };
+                return {
+                    ok: true,
+                    step: "nothing",
+                    copyText: null,
+                    settings: settingsSnap,
+                    intros: introsSnap,
+                    seriesRules: seriesSnap,
+                    refreshAt: 0,
+                };
             }
             const local = buildLocalCopy({
                 settings: settingsSnap,
                 playlists: playlistsSnap,
                 remoteCopy: null,
                 intros: introsSnap,
+                seriesRules: seriesSnap,
             });
             const plain = stringifyKeepingIds(local);
             const fp = await fingerprint(plain, deps.crypto);
@@ -274,6 +293,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
                 copyText: text,
                 settings: settingsSnap,
                 intros: introsFromCopy(local),
+                seriesRules: seriesRulesFromCopy(local),
                 refreshAt: 0,
             };
         }
@@ -293,6 +313,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
             playlists: playlistsSnap,
             remoteCopy,
             intros: introsSnap,
+            seriesRules: seriesSnap,
         });
         const localPlain = stringifyKeepingIds(local);
         const localFp = await fingerprint(localPlain, deps.crypto);
@@ -346,6 +367,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
                 copyText: found.text,
                 settings: joinedSettings,
                 intros: introsFromCopy(remoteCopy),
+                seriesRules: seriesRulesFromCopy(remoteCopy),
                 refreshAt: refreshRequestedAt(remoteCopy.settings),
             };
         }
@@ -384,6 +406,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
             copyText: text,
             settings: settingsSnap,
             intros: introsFromCopy(local),
+            seriesRules: seriesRulesFromCopy(local),
             refreshAt: refreshRequestedAt(remoteCopy.settings),
         };
     } catch (error) {
@@ -448,6 +471,7 @@ async function joinAndMaybePush(
         copyText,
         settings: mergedSettings,
         intros: introsFromCopy(merged),
+        seriesRules: seriesRulesFromCopy(merged),
         refreshAt: refreshRequestedAt(merged.settings),
     };
 }
@@ -462,6 +486,7 @@ export async function restoreFromBackup(deps: Pick<BackupSyncDeps, "account" | "
           readonly playlists: PlaylistLogin[];
           readonly settings: Partial<TvSettings>;
           readonly intros: Record<string, string>;
+          readonly seriesRules: readonly SeriesRule[];
           readonly copyText: string;
           readonly refreshAt: number;
       }
@@ -490,6 +515,7 @@ export async function restoreFromBackup(deps: Pick<BackupSyncDeps, "account" | "
         playlists,
         settings: tvSettingsFromBackup(copy.settings),
         intros: introsFromCopy(copy),
+        seriesRules: seriesRulesFromCopy(copy),
         copyText: found.text,
         refreshAt: refreshRequestedAt(copy.settings),
     };

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Diziyi kaydet</string>
+    <string name="series_record_once">Bir kez kaydet</string>
+    <string name="series_recorded">%1$s her yayınlandığında kaydedilecek</string>
+    <string name="series_already">Bu dizi zaten kaydediliyor</string>
+    <string name="series_rules">Dizi kayıtları</string>
+    <string name="series_rules_empty">Henüz dizi kayıt kuralı yok. Rehberde bir programa Kayıt’a uzun bas.</string>
+    <string name="series_rule_channel">%1$s üzerinde</string>
+    <string name="series_rule_any_channel">Herhangi bir kanal</string>
+    <string name="series_rule_this_channel">Yalnızca bu kanal</string>
+    <string name="series_rule_skip_repeats">Tekrarları atla</string>
+    <string name="series_rule_keep">Kayıtları tut</string>
+    <string name="series_rule_keep_all">Hepsini tut</string>
+    <string name="series_rule_remove">Dizi kaydını durdur</string>
+    <string name="series_rule_removed">%1$s artık kaydedilmiyor</string>
+    <string name="series_skip_overlap">Atlandı: o saatte başka bir kayıt var</string>
+    <string name="series_skip_repeat">Atlandı: zaten kaydedildi</string>
+    <string name="series_skip_cancelled">İptal edildi</string>
+    <string name="series_working">Dizi kayıtları güncelleniyor…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">En yenisini tut</item>
+        <item quantity="other">En yeni %1$d tanesini tut</item>
+    </plurals>
+</resources>

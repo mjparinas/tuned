@@ -473,6 +473,18 @@ export const fr: Strings = {
     recordingAlarmNote: "Un enregistrement programmé peut rouvrir Tuned à l'heure dite. Il ne peut pas tourner tant que Tuned reste caché.",
     recordings: "Enregistrements",
     noRecordings: "Aucun enregistrement sur cette TV pour l'instant.",
+    seriesRecord: "Enregistrer la série",
+    seriesRecordOnce: "Enregistrer une fois",
+    seriesRecorded: (title) => `${title} sera enregistré à chaque diffusion`,
+    seriesAlready: "Cette série est déjà en enregistrement",
+    seriesRules: "Enregistrements de séries",
+    seriesRulesEmpty:
+        "Aucune règle d’enregistrement de série pour l’instant. Appuyez longuement sur Enregistrer sur un programme du guide.",
+    seriesRulesNote:
+        "Les règles se synchronisent avec votre compte Tuned. Sur cette TV, elles ne planifient que tant que Tuned est ouvert — la même limite que les autres enregistrements.",
+    seriesRuleAnyChannel: "N’importe quelle chaîne",
+    seriesRuleRemove: "Arrêter d’enregistrer la série",
+    seriesWorking: "Mise à jour des enregistrements de séries…",
     deleteRecording: "Supprimer",
     playRecording: "Lire",
     playerSettings: "Lecture",

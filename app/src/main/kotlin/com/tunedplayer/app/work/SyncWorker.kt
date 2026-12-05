@@ -96,8 +96,9 @@ class SyncWorker(
                     container.sync.refreshAll(::report)
                 }
             }
-            // New guide data: alerts for followed teams' next games, and the widgets' "on now" lines move on too.
+            // New guide data: alerts for followed teams' next games, series recording rules, and the widgets' "on now".
             attempt(TAG, "Couldn't set event alerts") { container.events.scheduleAlerts() }
+            attempt(TAG, "Couldn't apply series recording rules") { container.seriesRecordings.sync() }
             Widgets.refresh(applicationContext)
             // Keep the account's playlist backup current after every successful refresh, so a new device can fill from
             // it and the website's Channels page has something to show (clients that never shared yet upload here).

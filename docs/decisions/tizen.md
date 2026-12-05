@@ -79,6 +79,7 @@ Instant and scheduled live recording ported as far as Tizen allows (`@tuned/shar
 - **Scheduled recordings** from the guide (OK on a future programme) clash like Android, pad two minutes each side by default, and run while Tuned is open when nothing plays. Watching comes first.
 - **Unattended**: Samsung's Alarm API can relaunch Tuned into the foreground when a window starts (`http://tizen.org/privilege/alarm`). A hidden/suspended web app still cannot keep capturing; `background-support` stays disabled (Samsung's rule since 2015).
 - Recordings are listed under Settings › Recordings and play like a film through the same one connection.
+- **Series recording rules** (2026-12-05; [player](player.md) › Recording, [tv-parity](tv-parity.md)): rules sync with the Tuned account (`@tuned/shared/series-rules`, `copy.seriesRules`) and list under Settings › Recordings. Matching and clash rules match Android. Scheduling from a rule only runs while Tuned is open — the same OS limit as one-shot scheduled recordings; unattended series capture while the web app stays hidden is not possible.
 
 ## Left out on a TV web app
 

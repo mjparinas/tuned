@@ -12,6 +12,7 @@ import com.tunedplayer.app.data.BufferMode
 import com.tunedplayer.app.premium.LockedRow
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.offline.SeriesRulesSection
 import com.tunedplayer.app.work.TvHome
 
 @Composable
@@ -72,6 +73,8 @@ internal fun PlaybackPage(
                 }
             },
         ) { m -> vm.update { it.copy(recordPaddingMinutes = m) } }
+        // On a TV there is no Downloads page; series rules live here beside the padding. Phones use Downloads.
+        if (isTelevision()) SeriesRulesSection()
     }
     ChoiceRow(
         stringResource(R.string.settings_buffer),

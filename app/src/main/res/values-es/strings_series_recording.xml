@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Grabar serie</string>
+    <string name="series_record_once">Grabar una vez</string>
+    <string name="series_recorded">Se grabará %1$s cada vez que se emita</string>
+    <string name="series_already">Esa serie ya se está grabando</string>
+    <string name="series_rules">Grabaciones de series</string>
+    <string name="series_rules_empty">Aún no hay reglas de grabación de series. Mantén pulsado Grabar en un programa de la guía.</string>
+    <string name="series_rule_channel">En %1$s</string>
+    <string name="series_rule_any_channel">Cualquier canal</string>
+    <string name="series_rule_this_channel">Solo este canal</string>
+    <string name="series_rule_skip_repeats">Omitir repeticiones</string>
+    <string name="series_rule_keep">Conservar grabaciones</string>
+    <string name="series_rule_keep_all">Conservar todas</string>
+    <string name="series_rule_remove">Dejar de grabar la serie</string>
+    <string name="series_rule_removed">Ya no se graba %1$s</string>
+    <string name="series_skip_overlap">Omitido: hay otra grabación a esa hora</string>
+    <string name="series_skip_repeat">Omitido: ya grabado</string>
+    <string name="series_skip_cancelled">Cancelado</string>
+    <string name="series_working">Actualizando grabaciones de series…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Conservar la más reciente</item>
+        <item quantity="other">Conservar las %1$d más recientes</item>
+    </plurals>
+</resources>

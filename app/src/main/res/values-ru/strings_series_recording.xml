@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Записать сериал</string>
+    <string name="series_record_once">Записать один раз</string>
+    <string name="series_recorded">%1$s будет записываться при каждом показе</string>
+    <string name="series_already">Этот сериал уже записывается</string>
+    <string name="series_rules">Записи сериалов</string>
+    <string name="series_rules_empty">Пока нет правил записи сериалов. Долго нажмите «Запись» на передаче в гиде.</string>
+    <string name="series_rule_channel">На %1$s</string>
+    <string name="series_rule_any_channel">Любой канал</string>
+    <string name="series_rule_this_channel">Только этот канал</string>
+    <string name="series_rule_skip_repeats">Пропускать повторы</string>
+    <string name="series_rule_keep">Хранить записи</string>
+    <string name="series_rule_keep_all">Хранить все</string>
+    <string name="series_rule_remove">Прекратить запись сериала</string>
+    <string name="series_rule_removed">%1$s больше не записывается</string>
+    <string name="series_skip_overlap">Пропущено: на это время уже есть запись</string>
+    <string name="series_skip_repeat">Пропущено: уже записано</string>
+    <string name="series_skip_cancelled">Отменено</string>
+    <string name="series_working">Обновление записей сериалов…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Хранить новейшую</item>
+        <item quantity="few">Хранить %1$d новейших</item>
+        <item quantity="many">Хранить %1$d новейших</item>
+        <item quantity="other">Хранить %1$d новейших</item>
+    </plurals>
+</resources>
