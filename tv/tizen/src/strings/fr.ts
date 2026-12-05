@@ -265,6 +265,8 @@ export const fr: Strings = {
               : `environ ${value} h restantes`;
     },
     guideGrid: "Afficher la télé en direct en grille de programmes",
+    guideView: "Guide",
+    listView: "Liste",
     gridHint: "Vert bascule entre la liste et la grille de programmes",
     today: "Aujourd'hui",
     catchUp: "Revoir",

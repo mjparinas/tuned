@@ -264,6 +264,8 @@ export const pl: Strings = {
         return unit === "s" ? left(n, "s", false) : unit === "m" ? left(n, "min", true) : left(n, "godz.", true);
     },
     guideGrid: "Pokazuj telewizję na żywo jako siatkę programu",
+    guideView: "Przewodnik",
+    listView: "Lista",
     gridHint: "Zielony przełącza między listą a siatką programu",
     today: "Dzisiaj",
     catchUp: "Archiwum",
