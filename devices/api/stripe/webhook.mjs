@@ -1,9 +1,12 @@
 // POST /api/stripe/webhook: Stripe's events, checked against STRIPE_WEBHOOK_SECRET. Every change is a save keyed
-// by Stripe's own ids, so an event Stripe sends twice changes nothing the second time.
+// by Stripe's own ids, so an event Stripe sends twice changes nothing the second time. A new Premium purchase also
+// gets the thank-you email, once.
 // Subscribe the endpoint to checkout.session.completed, customer.subscription.created, .updated, .deleted and
 // charge.refunded.
 import { eventChange, signatureValid } from "../../lib/stripe.mjs";
 import { recordEvent, markRefunded, saveEntitlement, setStripeCustomer } from "../../lib/account-store.mjs";
+import { thanksStore } from "../../lib/email-store.mjs";
+import { sendThanks } from "../../lib/premium-thanks.mjs";
 
 export async function POST(request) {
     const payload = await request.text();
@@ -19,7 +22,11 @@ export async function POST(request) {
         const change = eventChange(event);
         if (change) {
             if (change.customer) await setStripeCustomer(change.customer.account, change.customer.id);
-            if (change.entitlement) await saveEntitlement(change.entitlement);
+            if (change.entitlement) {
+                await saveEntitlement(change.entitlement);
+                // Once per purchase (lib/premium-thanks.mjs); a failed send throws, so Stripe's retry tries again.
+                await sendThanks(change.entitlement, { store: thanksStore });
+            }
             if (change.refund) await markRefunded(change.refund.source, change.refund.ref);
             await recordEvent(event.id);
         }
