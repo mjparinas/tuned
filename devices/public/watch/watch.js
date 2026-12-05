@@ -548,7 +548,15 @@ async function start() {
     await openPlaylist(first);
 }
 
-start().catch(() => {
+start().catch((e) => {
+    console.error("Watch didn't load:", e);
     finishLoading();
-    tell("status", "Something went wrong loading Watch.", "error");
+    tell("status", "Watch didn't load. That's usually a dropped connection.", "error");
+    const again = document.createElement("button");
+    again.type = "button";
+    again.className = "quiet try-again";
+    again.textContent = "Try again";
+    again.onclick = () => location.reload();
+    $("status").after(again);
+    again.focus();
 });

@@ -96,7 +96,8 @@ export function checkoutFields({ product, quantity, price, account, email, custo
         "line_items[0][price]": price,
         "line_items[0][quantity]": String(quantity),
         client_reference_id: account,
-        success_url: `${origin}/account?bought=1`,
+        // What was bought rides back, so the account can welcome it by name (docs/decisions/accounts.md).
+        success_url: `${origin}/account?bought=${encodeURIComponent(product)}&n=${encodeURIComponent(String(quantity))}`,
         cancel_url: `${origin}/account`,
     };
     for (const [k, v] of Object.entries(meta)) {

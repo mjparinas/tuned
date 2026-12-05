@@ -10,6 +10,7 @@
 
 import { drawNav, finishLoading } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
+import { toast } from "/toast.js";
 import { access, httpsVariant, isMixed, parseServer } from "/check/verdict.mjs";
 import {
     ago,
@@ -317,16 +318,7 @@ async function copyText(text) {
     }
 }
 
-let toastTimer = 0;
-/** A line at the bottom of the screen that every click leaves, wherever the page is scrolled to. */
-function toast(text, tone = "ok") {
-    const box = $("toast");
-    clearTimeout(toastTimer);
-    box.textContent = text;
-    box.dataset.tone = tone;
-    box.hidden = false;
-    toastTimer = setTimeout(() => (box.hidden = true), 7000);
-}
+// What every click leaves at the bottom of the screen is the website's one toast (/toast.js).
 
 async function copy(text, where, what) {
     const copied = await copyText(text);

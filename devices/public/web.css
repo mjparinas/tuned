@@ -1173,3 +1173,84 @@ body:has(> footer.foot) > main {
 body > footer.foot {
     margin-top: auto;
 }
+
+/*
+ * The 404 (docs/decisions/website.md#the-404): "No signal on this channel" under a drawn TV with
+ * rabbit ears and test bars, centred, with the way back in below. The static over the bars flickers unless motion is
+ * turned down.
+ */
+.no-signal {
+    text-align: center;
+}
+.no-signal ul {
+    display: inline-grid;
+    gap: 4px;
+    text-align: left;
+}
+.no-signal-art {
+    display: block;
+    width: min(240px, 70vw);
+    height: auto;
+    margin: 24px auto 8px;
+}
+.no-signal-art .set {
+    fill: var(--card);
+    stroke: var(--text);
+    stroke-width: 4;
+}
+.no-signal-art .screen-edge {
+    fill: none;
+    stroke: var(--line);
+    stroke-width: 2;
+}
+.no-signal-art .ears,
+.no-signal-art .feet {
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 4;
+    stroke-linecap: round;
+}
+.no-signal-art .ears-tip {
+    fill: var(--primary);
+}
+.no-signal-art .bar-low {
+    fill: #0b0a10;
+}
+.no-signal-art .wave {
+    fill: none;
+    stroke: #5ff5da;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.no-signal-art .static {
+    fill: var(--bg);
+    opacity: 0;
+    animation: no-signal-static 3.2s steps(1, end) infinite;
+}
+@keyframes no-signal-static {
+    0%,
+    86% {
+        opacity: 0;
+    }
+    88% {
+        opacity: 0.55;
+    }
+    91% {
+        opacity: 0.15;
+    }
+    94% {
+        opacity: 0.45;
+    }
+}
+.no-signal-code {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+.no-signal > h1 {
+    margin-top: 4px;
+}
