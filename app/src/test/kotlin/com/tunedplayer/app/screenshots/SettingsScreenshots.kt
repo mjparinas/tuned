@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.AccountSeats
+import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.ReleaseNotes
 import com.tunedplayer.app.data.AppReset
 import com.tunedplayer.app.data.AppSettings
@@ -68,6 +69,15 @@ class SettingsScreenshots : Screenshots() {
 
     /** The cards and coloured badges in the light theme, where the badge colours are deepest. */
     @Test fun settingsLight() = shot("settings-light", SettingsRoute, wait = text(R.string.settings_playback), settings = LIGHT)
+
+    /** Profiles and parental controls with channel locks set (docs/decisions/profiles.md). */
+    @Test
+    fun settingsChannelLocks() = shot(
+        "settings-profiles-locks",
+        SettingsPageRoute(SettingsPage.PROFILES.name),
+        wait = text(R.string.settings_locks_clear),
+        settings = DARK.copy(locks = setOf(Locks.channelKey(1L), Locks.groupKey("CA | News"))),
+    )
 
     /** Lighter mode turned on, so its row says what it does. */
     @Test

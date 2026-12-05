@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Item } from "@tuned/shared";
 import type { Watched } from "@tuned/shared/progress";
-import { applyHiding, browsePrefs, continueItems, CONTINUE, ordered, searchLibrary, showTitleId } from "./browse.ts";
+import { applyHiding, browsePrefs, continueItems, CONTINUE, lockRefused, ordered, searchLibrary, showTitleId } from "./browse.ts";
 
 function item(partial: Partial<Item> & Pick<Item, "id" | "name" | "group">): Item {
     return {
@@ -43,6 +43,7 @@ test("browse settings fall back to the defaults", () => {
         autoPlayNext: true,
         pinnedGroups: "",
         hiddenGroups: [],
+        locks: [],
         hiddenRegions: [],
         hideDeadChannels: true,
         hideFailedOnPlay: true,
@@ -66,6 +67,32 @@ test("browse settings fall back to the defaults", () => {
     assert.equal(browsePrefs({ skipIntroMs: 99 as never }).skipIntroMs, 85_000);
     assert.equal(browsePrefs({ skipCreditsMs: 60_000 }).skipCreditsMs, 60_000);
     assert.equal(browsePrefs({ skipCreditsMs: 99 as never }).skipCreditsMs, 30_000);
+});
+
+test("saved locks keep only lock keys, and survive a settings round-trip", () => {
+    const saved = { locks: ["c:-6917529027641081857", "g:0:UK Sports", "g:1:Films", "c:abc", 7] as never };
+    assert.deepEqual(browsePrefs(saved).locks, ["c:-6917529027641081857", "g:0:UK Sports"]);
+    assert.deepEqual(browsePrefs(JSON.parse(JSON.stringify(browsePrefs(saved)))).locks, ["c:-6917529027641081857", "g:0:UK Sports"]);
+    assert.deepEqual(browsePrefs({ locks: "c:1" as never }).locks, []);
+});
+
+test("a locked channel needs the PIN, opens with it, and is always refused on a kids profile", () => {
+    const locks = new Set(["c:7", "g:0:Sports"]);
+    const byId = item({ id: "7", name: "News", group: "News" });
+    const byGroup = item({ id: "8", name: "Match", group: "Sports" });
+    const free = item({ id: "9", name: "Weather", group: "News" });
+    const film = item({ id: "7", name: "Film", group: "Sports", kind: "movie" });
+    const shut = { open: false, kids: false };
+    assert.equal(lockRefused(byId, locks, shut), true);
+    assert.equal(lockRefused(byGroup, locks, shut), true);
+    assert.equal(lockRefused(free, locks, shut), false);
+    assert.equal(lockRefused(film, locks, shut), false);
+    assert.equal(lockRefused(byId, locks, { ...shut, open: true }), false);
+    assert.equal(lockRefused(byId, locks, { open: true, kids: true }), true);
+    // Phone locks hold without a PIN on the TV: a grown-up still can't open one until the PIN is set on the phone.
+    assert.equal(lockRefused(byId, locks, { open: false, kids: false }), true);
+    assert.equal(lockRefused(byId, locks, { open: false, kids: true }), true);
+    assert.equal(lockRefused(byId, new Set(), shut), false);
 });
 
 test("adult and 24/7 rows drop when those settings are on, and a kids profile sees kids only", () => {

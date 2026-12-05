@@ -4,11 +4,12 @@
 // it. A refresh shows its step in the corner while the saved channels stay usable.
 import * as React from "react";
 import { FlatList, Image, Text, View, type ViewToken } from "react-native";
-import { FAVOURITES, LIST, RECENT, type AppModel, type State } from "../app/model";
+import { FAVOURITES, LIST, RECENT, type AppModel, type LockMark, type State } from "../app/model";
 import type { Category, Channel } from "../core/models";
 import { liveQuickEmpty } from "@tuned/shared/live-filters";
 import { GuideGrid } from "./GuideGrid";
 import { LiveFiltersPanel, liveQuickChipLabel } from "./LiveFilters";
+import { LockBadge, lockWords } from "./Locks";
 import { Button, Focusable, Screen, Spinner } from "./parts";
 import { TopBar } from "./TopBar";
 import { t } from "./strings";
@@ -74,6 +75,7 @@ function ChannelRow({
     onPress,
     onLongPress,
     favourite,
+    lock,
     start,
     showFocused,
     showNumber,
@@ -85,13 +87,20 @@ function ChannelRow({
     onPress: () => void;
     onLongPress: () => void;
     favourite: boolean;
+    lock: LockMark;
     start?: boolean;
     showFocused?: boolean;
     showNumber: boolean;
 }) {
     const dp = useDp();
     const guideBits = [now ? `${t.now} ${now}` : pending ? "…" : null, next ? `${t.next} ${next}` : null].filter(Boolean).join(", ");
-    const label = [showNumber ? String(channel.number) : null, channel.name, favourite ? t.favourites : null, guideBits || null]
+    const label = [
+        showNumber ? String(channel.number) : null,
+        channel.name,
+        lockWords(lock),
+        favourite ? t.favourites : null,
+        guideBits || null,
+    ]
         .filter(Boolean)
         .join(", ");
     return (
@@ -139,9 +148,12 @@ function ChannelRow({
                         )}
                     </View>
                     <View style={{ flex: 1, justifyContent: "center", minHeight: dp(44) }}>
-                        <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(16), fontWeight: "500" }}>
-                            {channel.name}
-                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: dp(6) }}>
+                            <Text numberOfLines={1} style={{ flexShrink: 1, color: colours.text, fontSize: dp(16), fontWeight: "500" }}>
+                                {channel.name}
+                            </Text>
+                            <LockBadge mark={lock} />
+                        </View>
                         {now || pending ? (
                             <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(12) }}>
                                 {now ? `${t.now} · ${now}` : "…"}
@@ -303,9 +315,10 @@ export function LiveScreen({
                                 item.id !== RECENT &&
                                 !item.id.startsWith(LIST) &&
                                 model.categoryPinned(item.name);
+                            const locked = !!item && !item.id.startsWith("__") && model.groupLocked(item.name);
                             return (
                                 <CategoryRow
-                                    name={item ? (pinned ? `📌 ${item.name}` : item.name) : t.allChannels}
+                                    name={item ? `${pinned ? "📌 " : ""}${locked ? "🔒 " : ""}${item.name}` : t.allChannels}
                                     count={
                                         item
                                             ? item.id === FAVOURITES
@@ -338,6 +351,16 @@ export function LiveScreen({
                                     void model.hideCategory(name).then(() => setHiddenNotice(name));
                                 }}
                             />
+                            {model.canChangeLocks() ? (
+                                <CategoryRow
+                                    name={model.groupLocked(selectedCategory!.name) ? t.lockGroupOff : t.lockGroup}
+                                    selected={false}
+                                    onPress={() => {
+                                        const name = selectedCategory!.name;
+                                        void model.setGroupLocked(name, !model.groupLocked(name));
+                                    }}
+                                />
+                            ) : null}
                         </>
                     ) : null}
                     {hiddenNotice ? (
@@ -387,7 +410,7 @@ export function LiveScreen({
                             removeClippedSubviews
                             onViewableItemsChanged={onViewable}
                             viewabilityConfig={{ itemVisiblePercentThreshold: 10 }}
-                            extraData={{ guide: state.guide, now }}
+                            extraData={{ guide: state.guide, now, locks: state.prefs.locks, open: state.locksOpen }}
                             renderItem={({ item }) => {
                                 const on = model.listNowNext(item.id, now);
                                 return (
@@ -399,10 +422,11 @@ export function LiveScreen({
                                         start={item.id === startId}
                                         showFocused={item.id === focusChannel}
                                         favourite={state.favourites.has(item.id)}
+                                        lock={model.lockMark(item)}
                                         showNumber={state.prefs.channelNumbers}
                                         onPress={() => void model.play(item)}
                                         onLongPress={() =>
-                                            model.canUseLists()
+                                            model.canUseLists() || model.canChangeLocks()
                                                 ? model.openAddToList(item.id, item.name)
                                                 : void model.toggleFavourite(item.id, item.name)
                                         }

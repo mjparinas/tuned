@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Radar
@@ -108,6 +110,7 @@ import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.diagnostics.DeviceClock
+import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LocalTvBrandShown
 import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
@@ -563,6 +566,8 @@ private fun CategoryChips(
     val filterFlow = vm.filter(kind)
     val filter by filterFlow.collectAsStateWithLifecycle()
     val pins by vm.pins.collectAsStateWithLifecycle()
+    // Live TV's groups can be locked behind the PIN; a kids profile sees the padlock but not the chip that changes it.
+    val locks = LocalChannelLocks.current.takeIf { kind == ContentKind.LIVE }
     val content: LazyListScope.() -> Unit = {
         if (onOpenEvents != null) {
             item(key = "events") {
@@ -621,6 +626,7 @@ private fun CategoryChips(
             val pinned = PinnedGroups.isPinned(pins, kind.code, g.groupName)
             val pinLabel = stringResource(if (pinned) R.string.group_unpin else R.string.group_pin)
             val pin = { vm.togglePin(kind, g.groupName) }
+            val locked = locks?.groupLocked(g.groupName) == true
             // A flow row lets Pin and Hide sit beside the selected group without shrinking their tap targets.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -631,7 +637,15 @@ private fun CategoryChips(
                     onClick = { filterFlow.value = if (on) Filter.All else Filter.Group(g.groupName) },
                     label = { Text(g.groupName) },
                     leadingIcon =
-                        if (pinned && !on) {
+                        if (locked) {
+                            {
+                                Icon(
+                                    Icons.Filled.Lock,
+                                    contentDescription = stringResource(R.string.lock_locked),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        } else if (pinned && !on) {
                             {
                                 Icon(
                                     Icons.Filled.PushPin,
@@ -662,6 +676,19 @@ private fun CategoryChips(
                         leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = { Text(hideLabel) },
                     )
+                    if (locks?.canChange == true) {
+                        AssistChip(
+                            onClick = { locks.setGroup(g.groupName, !locked) },
+                            leadingIcon = {
+                                Icon(
+                                    if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = { Text(stringResource(if (locked) R.string.lock_group_off else R.string.lock_group)) },
+                        )
+                    }
                 }
             }
         }

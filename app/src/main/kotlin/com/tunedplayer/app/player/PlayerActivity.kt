@@ -186,8 +186,18 @@ class PlayerActivity : FragmentActivity() {
             scope = lifecycleScope,
             hooks =
                 ChannelDial.Hooks(
-                    find = { n -> container.db.channelNumbers().liveByNumber(n) },
-                    get = { id -> container.db.items().get(id) },
+                    find = { n ->
+                        container.db
+                            .channelNumbers()
+                            .liveByNumber(n)
+                            ?.takeIf { settings.mayPlay(it) }
+                    },
+                    get = { id ->
+                        container.db
+                            .items()
+                            .get(id)
+                            ?.takeIf { settings.mayPlay(it) }
+                    },
                     jump = { item ->
                         val exo = player
                         val index = queue.indexOfFirst { it.id == item.id }
@@ -283,7 +293,7 @@ class PlayerActivity : FragmentActivity() {
             }
             val item = launch.item ?: return@launchSafely finish()
             if (!launch.allowed) {
-                Toast.makeText(this@PlayerActivity, R.string.player_not_allowed, Toast.LENGTH_LONG).show()
+                Toast.makeText(this@PlayerActivity, launch.refusal, Toast.LENGTH_LONG).show()
                 finish()
                 return@launchSafely
             }

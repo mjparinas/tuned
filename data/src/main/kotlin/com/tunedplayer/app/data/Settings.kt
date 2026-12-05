@@ -15,6 +15,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tunedplayer.app.core.ChannelScan
 import com.tunedplayer.app.core.KidsContent
+import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinHash
 import com.tunedplayer.app.core.Placeholders
 import com.tunedplayer.app.core.RegionLanguages
@@ -123,6 +124,10 @@ data class AppSettings(
     /** Teams, leagues and fighters followed on Live Events ("Canucks", "UFC"), as typed. */
     val followedEvents: Set<String> = emptySet(),
     val showAdult: Boolean = false,
+    /** Channels and Live TV groups locked behind the parental PIN, as [com.tunedplayer.app.core.Locks] keys. */
+    val locks: Set<String> = emptySet(),
+    /** Whether the PIN has opened the locks since the app started; in memory only, like [showAdult]. */
+    val locksOpen: Boolean = false,
     val playlistRefreshHours: Int = 12,
     val guideRefreshHours: Int = 6,
     /** How long before a programme starts its reminder goes off. */
@@ -250,6 +255,13 @@ data class AppSettings(
  */
 fun AppSettings.hiddenCountries(): Set<String> = RegionLanguages.effectiveHidden(hiddenRegions, seenRegions)
 
+/** Whether the live channel [id] in [group] is locked and the PIN hasn't opened it (always, on a kids profile). */
+fun AppSettings.lockedNow(
+    id: Long,
+    group: String,
+    live: Boolean = true,
+): Boolean = locks.isNotEmpty() && Locks.blocks(Locks.isLocked(locks, id, group, live), locksOpen, kidsProfile)
+
 /** Hidden countries, hidden groups and the channel filters together: the one list every query filters by. */
 fun AppSettings.hiddenKeys(): List<String> {
     val filters =
@@ -291,9 +303,13 @@ class SettingsRepository(
      */
     private val adultUnlocked = MutableStateFlow(false)
 
+    /** Locked channels open the same way: the PIN opens them until the app closes or the profile switches. */
+    private val locksUnlocked = MutableStateFlow(false)
+
     val settings: Flow<AppSettings> =
-        combine(context.storedPreferences.map(::read), adultUnlocked) { s, unlocked -> s.copy(showAdult = unlocked && !s.kidsProfile) }
-            .distinctUntilChanged()
+        combine(context.storedPreferences.map(::read), adultUnlocked, locksUnlocked) { s, adult, locks ->
+            s.copy(showAdult = adult && !s.kidsProfile, locksOpen = locks && !s.kidsProfile)
+        }.distinctUntilChanged()
 
     /** Whether a parental PIN has been set. */
     val hasAdultPin: Flow<Boolean> =
@@ -301,11 +317,27 @@ class SettingsRepository(
             .map { !it[K.adultPin].isNullOrEmpty() }
             .distinctUntilChanged()
 
-    /** Sets (or replaces) the PIN and unlocks. The caller has already checked the old PIN, if there was one. */
-    suspend fun setAdultPin(pin: String) {
+    /**
+     * Sets (or replaces) the PIN and unlocks. The caller has already checked the old PIN, if there was one. Setting it
+     * to lock a channel passes [unlock] false, so adult categories don't appear with the first lock.
+     */
+    suspend fun setAdultPin(
+        pin: String,
+        unlock: Boolean = true,
+    ) {
         val hash = withContext(Dispatchers.Default) { PinHash.create(pin) }
         context.dataStore.edit { it[K.adultPin] = hash }
-        adultUnlocked.value = true
+        if (unlock) adultUnlocked.value = true
+    }
+
+    /** The PIN was typed for a locked channel: every lock is open until [lockAdult]. */
+    fun unlockChannels() {
+        locksUnlocked.value = true
+    }
+
+    /** Locks the locked channels again, leaving adult categories as they are. */
+    fun lockChannels() {
+        locksUnlocked.value = false
     }
 
     /** Unlocks adult categories when [pin] matches. A kids profile never unlocks them. */
@@ -321,14 +353,17 @@ class SettingsRepository(
         return withContext(Dispatchers.Default) { PinHash.verify(pin, stored) }
     }
 
+    /** Ends every unlock: adult categories and locked channels both, as each belongs to whoever typed the PIN. */
     fun lockAdult() {
         adultUnlocked.value = false
+        locksUnlocked.value = false
     }
 
     /** Signing out: every setting back to its default and the parental PIN gone, as on a fresh install. */
     suspend fun reset() {
         context.dataStore.edit { it.clear() }
         adultUnlocked.value = false
+        locksUnlocked.value = false
     }
 
     /** Records the profile in use (see [AppSettings.profileId]); only [ProfileRepository] calls this. */

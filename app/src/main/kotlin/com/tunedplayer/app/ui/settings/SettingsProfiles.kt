@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.ui.ProfilesRoute
+import com.tunedplayer.app.ui.common.LocalChannelLocks
 
 @Composable
 internal fun ProfilesPage(
@@ -49,4 +50,27 @@ internal fun ProfilesPage(
         )
     }
     pinDialog?.let { mode -> PinDialog(mode, vm, onDone = { pinDialog = null }) }
+    LockRows()
+}
+
+/**
+ * Locked channels and groups (docs/decisions/profiles.md): shown once something is locked. While the PIN has opened
+ * them, one row shuts them again without closing Tuned; the other takes every lock off, after the PIN.
+ */
+@Composable
+private fun LockRows() {
+    val locks = LocalChannelLocks.current ?: return
+    if (locks.count == 0 || !locks.canChange) return
+    if (locks.openNow) {
+        SettingRow(
+            stringResource(R.string.settings_locks_relock),
+            stringResource(R.string.settings_locks_relock_summary),
+            onClick = locks::relock,
+        )
+    }
+    SettingRow(
+        stringResource(R.string.settings_locks_clear),
+        pluralStringResource(R.plurals.settings_locks_count, locks.count, locks.count),
+        onClick = locks::clear,
+    )
 }

@@ -326,6 +326,22 @@ export const fr: Strings = {
     groupHide: "Masquer ce groupe",
     groupHidden: (name: string) => `${name} masqué`,
     groupHiddenUndo: "Annuler",
+    lockRefused: "Cette chaîne est verrouillée.",
+    lockChannel: "Verrouiller la chaîne",
+    lockChannelOff: "Déverrouiller la chaîne",
+    lockGroup: "Verrouiller ce groupe",
+    lockGroupOff: "Déverrouiller ce groupe",
+    lockLocked: "Verrouillée",
+    lockOpen: "Verrouillée, ouverte jusqu'à la fermeture de Tuned",
+    lockPinOpen: "Saisissez le code pour regarder",
+    lockPinChange: "Saisissez le code pour modifier ce verrou",
+    lockNoPin:
+        "Définissez un code parental dans l'app Tuned sur votre téléphone, ou sur tunedplayer.com/account, pour verrouiller des chaînes.",
+    settingsLocksRelock: "Verrouiller de nouveau les chaînes",
+    settingsLocksRelockSummary: "Les chaînes verrouillées restent ouvertes jusqu'à la fermeture de Tuned ou au changement de profil",
+    settingsLocksClear: "Retirer tous les verrous de chaînes",
+    settingsLocksCount: (n: number) =>
+        `${num(n)} ${plural("fr", n, { one: "chaîne ou groupe verrouillé par le code", other: "chaînes et groupes verrouillés par le code" })}`,
     settingsHiddenGroups: "Groupes masqués",
     settingsHiddenGroupsNone: "Aucun groupe masqué",
     hiddenGroupsHelp:

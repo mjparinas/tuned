@@ -2,10 +2,12 @@ package com.tunedplayer.app.player
 
 import android.content.Intent
 import com.tunedplayer.app.AppContainer
+import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.PlayGate
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.lockedNow
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -34,6 +36,8 @@ internal data class PlayLaunch(
     val item: ItemEntity?,
     val allowed: Boolean,
     val hasSiblings: Boolean,
+    /** What to say when [allowed] is false: a locked channel says so, since the PIN in the app opens it. */
+    val refusal: Int = R.string.player_not_allowed,
 )
 
 /**
@@ -70,7 +74,9 @@ internal suspend fun resolvePlayLaunch(
     val allowed = channel == null || req.recording != 0L || settings.mayPlay(channel)
     val hasSiblings =
         item != null && item.id != CatchUpLinks.ID && req.recording == 0L && ContentKind.fromCode(item.kind) != ContentKind.MOVIE
-    return PlayLaunch(settings, tune = null, item = item, allowed = allowed, hasSiblings = hasSiblings)
+    val locked = channel != null && req.recording == 0L && settings.lockedNow(channel.id, channel.groupName, channel.isLive())
+    val refusal = if (locked && !settings.kidsProfile) R.string.player_channel_locked else R.string.player_not_allowed
+    return PlayLaunch(settings, tune = null, item = item, allowed = allowed, hasSiblings = hasSiblings, refusal = refusal)
 }
 
 /**
@@ -84,4 +90,7 @@ internal fun AppSettings.mayPlay(item: ItemEntity): Boolean = PlayGate.allowed(
     live = item.kind == ContentKind.LIVE.code,
     showAdult = showAdult,
     kidsProfile = kidsProfile,
+    locked = lockedNow(item.id, item.groupName, item.isLive()),
 )
+
+private fun ItemEntity.isLive(): Boolean = kind == ContentKind.LIVE.code

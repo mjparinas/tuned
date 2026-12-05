@@ -782,6 +782,18 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 }
                             />
                         )}
+                        {!kids && state.prefs.locks.length > 0 ? (
+                            <>
+                                <Line text={t.settingsLocksCount(state.prefs.locks.length)} />
+                                {state.locksOpen ? <Line text={t.settingsLocksRelockSummary} /> : null}
+                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: dp(12) }}>
+                                    {state.locksOpen ? (
+                                        <Button label={t.settingsLocksRelock} onPress={() => model.relockChannels()} />
+                                    ) : null}
+                                    <Button label={t.settingsLocksClear} onPress={() => void model.clearLocks()} />
+                                </View>
+                            </>
+                        ) : null}
                         <Toggle
                             label={t.hide247}
                             hint={t.hide247Hint}

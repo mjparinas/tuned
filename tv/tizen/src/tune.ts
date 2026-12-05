@@ -18,7 +18,7 @@ import {
 } from "@tuned/shared/events";
 import type { Programme } from "@tuned/shared";
 import { ReminderClock, remindersKey, Reminders, type Reminder } from "@tuned/shared/reminders";
-import { currentId, guideByChannel, kindItems, settings, visibleItems } from "./app.ts";
+import { currentId, guideByChannel, kindItems, refused, settings, visibleItems } from "./app.ts";
 import { kv } from "./db.ts";
 import { log } from "./log.ts";
 import { notice } from "./my-lists.ts";
@@ -128,6 +128,8 @@ export async function tuneEvent(title: string, channelIds: readonly string[] = [
     const soon = now + 3600_000;
     const candidates: TuneCandidate[] = [];
     for (const channel of channels) {
+        // Auto-tune tries channels unattended, so it never stops on a locked one to ask for the PIN.
+        if (refused(channel)) continue;
         const programmes = channel.tvgId ? (guide.get(channel.tvgId) ?? []) : [];
         const nameMatch = hasWords(channel.name, words);
         const guideMatch =
@@ -171,6 +173,12 @@ async function tryAt(at: number, mine: number): Promise<void> {
     }
     const channels = visibleItems(await kindItems("live"));
     const channel = channels.find((item) => item.id === session.ids[at]);
+    // Locked since the list was made (another profile, Lock channels again): passed over, not counted as dead.
+    if (channel && refused(channel)) {
+        tune.set({ ...session, at: at + 1, found: false });
+        await tryAt(at + 1, mine);
+        return;
+    }
     if (!channel) {
         moveOn(at, mine);
         return;

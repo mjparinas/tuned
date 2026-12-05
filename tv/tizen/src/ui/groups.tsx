@@ -32,6 +32,9 @@ export function Groups(props: {
     kind?: KindCode;
     onPin?: (groupName: string) => void;
     onHide?: (groupName: string) => void;
+    /** Live TV's groups behind the parental PIN: which are locked, and Lock or Unlock for the picked one. */
+    locked?: (groupName: string) => boolean;
+    onLock?: (groupName: string, locked: boolean) => void;
     leading?: ComponentChildren;
     /** Right after the picked group's chip, one press away without crossing other groups (Continue watching's Edit). */
     besidePicked?: ComponentChildren;
@@ -43,11 +46,14 @@ export function Groups(props: {
     useEffect(() => () => clearTimeout(timer.current), []);
     const pickedGroup = props.groups.find((g) => g.id === props.picked);
     const canManage = pickedGroup && !SPECIAL.has(pickedGroup.id) && !pickedGroup.id.startsWith("__list:");
+    const pickedLocked = pickedGroup && canManage ? !!props.locked?.(pickedGroup.name) : false;
     return (
         <div class="groups" data-row role="tablist">
             {props.leading}
             {props.groups.map((g) => {
-                const pinned = !SPECIAL.has(g.id) && !g.id.startsWith("__list:") && isPinned(pins, kind, g.name);
+                const own = !SPECIAL.has(g.id) && !g.id.startsWith("__list:");
+                const pinned = own && isPinned(pins, kind, g.name);
+                const locked = own && !!props.locked?.(g.name);
                 return (
                     <Fragment key={g.id}>
                         <button
@@ -63,6 +69,7 @@ export function Groups(props: {
                             onClick={() => props.onPick(g.id)}
                         >
                             {pinned && g.id !== props.picked ? <span aria-label={t.groupPinned}>📌 </span> : null}
+                            {locked ? <span aria-label={t.lockLocked}>🔒 </span> : null}
                             {nameOf(g)} <span class="count">{g.count}</span>
                         </button>
                         {g.id === props.picked ? props.besidePicked : null}
@@ -77,6 +84,11 @@ export function Groups(props: {
             {canManage && props.onHide ? (
                 <button type="button" class="chip" data-focus onClick={() => props.onHide!(pickedGroup!.name)}>
                     {t.groupHide}
+                </button>
+            ) : null}
+            {canManage && props.onLock ? (
+                <button type="button" class="chip" data-focus onClick={() => props.onLock!(pickedGroup!.name, !pickedLocked)}>
+                    {pickedLocked ? t.lockGroupOff : t.lockGroup}
                 </button>
             ) : null}
             {props.trailing}

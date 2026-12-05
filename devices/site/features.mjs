@@ -170,6 +170,10 @@ export const FEATURE_GROUPS = [
                 premium: true,
             },
             {
+                title: "Channel locks",
+                body: "Lock individual channels or Live TV groups behind the parental PIN; locks sync with the Tuned account.",
+            },
+            {
                 title: "Favourites and your own lists",
                 body: "Favourites in one tap, and your own lists managed in Settings or on the website.",
                 premium: true,

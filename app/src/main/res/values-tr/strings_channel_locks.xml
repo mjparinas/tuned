@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">Bu kanal kilitli. Tuned\'da açıp PIN\'i girin.</string>
+    <string name="lock_refused">Bu kanal kilitli.</string>
+    <string name="lock_channel">Kanalı kilitle</string>
+    <string name="lock_channel_off">Kanalın kilidini aç</string>
+    <string name="lock_group">Bu grubu kilitle</string>
+    <string name="lock_group_off">Bu grubun kilidini aç</string>
+    <string name="lock_locked">Kilitli</string>
+    <string name="lock_open">Kilitli, Tuned kapanana kadar açık</string>
+    <string name="lock_pin_open">İzlemek için PIN\'i girin</string>
+    <string name="lock_pin_change">Bu kilidi değiştirmek için PIN\'i girin</string>
+    <string name="settings_locks_relock">Kanalları yeniden kilitle</string>
+    <string name="settings_locks_relock_summary">Kilitli kanallar Tuned kapanana veya profil değişene kadar açık kalır</string>
+    <string name="settings_locks_clear">Tüm kanal kilitlerini kaldır</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d kanal veya grup PIN ile kilitli</item>
+        <item quantity="other">%1$d kanal ve grup PIN ile kilitli</item>
+    </plurals>
+</resources>

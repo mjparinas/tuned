@@ -6,20 +6,28 @@ import type { Item, Programme } from "@tuned/shared";
 import { sportyChannel } from "@tuned/shared/events";
 import { isAdult } from "@tuned/shared/filters";
 import type { LiveQuick } from "@tuned/shared/live-filters";
+import { isChannelLocked, isGroupLocked } from "@tuned/shared/locks";
 import { hideGroup, KIND, togglePin } from "@tuned/shared/pinned-groups";
 import {
     ALL,
+    canChangeLocks,
     currentId,
     favourites,
     groupsOf,
     guideFocus,
     guideVersion,
     inGroup,
+    lockMark,
+    lockSet,
+    locksOpen,
     nowNext,
     profileId,
+    profiles,
     refresh,
     refreshNow,
     saveSettings,
+    setChannelLocked,
+    setGroupLocked,
     settings,
 } from "../app.ts";
 import { kv } from "../db.ts";
@@ -77,6 +85,9 @@ export function LiveTv(props: { height: number }) {
     const s = useStore(settings);
     const { channelNumbers: numbers, guideGrid } = s;
     const favs = useStore(favourites);
+    useStore(locksOpen);
+    useStore(profiles);
+    const canLock = canChangeLocks();
     const r = useStore(refresh);
     const recent = useStore(recentWatches);
     const recentIds = useMemo(() => {
@@ -178,7 +189,8 @@ export function LiveTv(props: { height: number }) {
 
     const toggleGuide = () => void saveSettings({ guideGrid: !guideGrid });
 
-    // Yellow on a channel: add to or take from Favourites, as the Android TV app's long press does; blue: Add to list.
+    // Yellow on a channel: add to or take from Favourites, as the Android TV app's long press does; blue: Add to list;
+    // red: Lock or Unlock channel behind the parental PIN.
     useKeys((press) => {
         // Green switches between the list and the grid guide, and Live TV stays that way (Settings has the same switch).
         if (press.action === "green") {
@@ -188,6 +200,11 @@ export function LiveTv(props: { height: number }) {
         if (!focused || guideGrid || adding) return false;
         if (press.action === "blue") {
             setAdding(focused);
+            return true;
+        }
+        if (press.action === "red") {
+            if (!canLock || !focused.androidId) return false;
+            setChannelLocked(focused, !isChannelLocked(lockSet(), focused.androidId));
             return true;
         }
         if (press.action !== "yellow") return false;
@@ -216,6 +233,8 @@ export function LiveTv(props: { height: number }) {
                 kind={KIND.live}
                 onPin={pinGroup}
                 onHide={hideThisGroup}
+                locked={(name) => isGroupLocked(lockSet(), name)}
+                onLock={canLock ? setGroupLocked : undefined}
                 leading={leading}
             />
         </div>
@@ -287,10 +306,11 @@ export function LiveTv(props: { height: number }) {
                                         ★
                                     </span>
                                 ) : null}
+                                <LockBadge item={item} />
                             </div>
                         )}
                     />
-                    <ChannelInfo item={focused ?? shown[0] ?? null} />
+                    <ChannelInfo item={focused ?? shown[0] ?? null} canLock={canLock} />
                 </div>
             )}
             {adding ? <LazyAddToList item={adding} onClose={() => setAdding(null)} /> : null}
@@ -340,7 +360,24 @@ function LiveFiltersChip(props: { quick: LiveQuick; onOpen: () => void; onClear:
     );
 }
 
-function ChannelInfo(props: { item: Item | null }) {
+/** A locked channel's state in words, for a screen reader; "" when it isn't locked. */
+export function lockWords(item: Item): string {
+    const mark = lockMark(item);
+    return mark === "none" ? "" : mark === "locked" ? t.lockLocked : t.lockOpen;
+}
+
+/** The padlock beside a locked channel, shut or open while the PIN has opened the locks. */
+export function LockBadge(props: { item: Item }) {
+    const mark = lockMark(props.item);
+    if (mark === "none") return null;
+    return (
+        <span class="lock" aria-label={lockWords(props.item)}>
+            {mark === "locked" ? "🔒" : "🔓"}
+        </span>
+    );
+}
+
+function ChannelInfo(props: { item: Item | null; canLock: boolean }) {
     const version = useStore(guideVersion);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
     useEffect(() => {
@@ -365,6 +402,9 @@ function ChannelInfo(props: { item: Item | null }) {
                 <p class="muted">{t.noGuide}</p>
             )}
             <p class="hint">{t.liveKeysHint}</p>
+            {props.canLock && props.item.androidId ? (
+                <p class="hint">{t.lockKeyHint(isChannelLocked(lockSet(), props.item.androidId) ? t.lockChannelOff : t.lockChannel)}</p>
+            ) : null}
             <p class="hint">{t.gridHint}</p>
         </aside>
     );

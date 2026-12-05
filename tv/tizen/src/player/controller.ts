@@ -36,12 +36,26 @@ import {
 } from "@tuned/shared/playbackTracks";
 import { beginReplay, tickReplay, type ReplayCaptionsState } from "@tuned/shared/replayCaptions";
 import { step as stepOffset } from "@tuned/shared/subtitleOffset";
+import { stepPast } from "@tuned/shared/locks";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { account, accountHistoryEntry, accountProfile, current, currentProfile, rememberLastChannel, redactor, settings } from "../app.ts";
-import { changeAccount } from "../my-lists.ts";
+import { t } from "../strings.ts";
+import {
+    account,
+    accountHistoryEntry,
+    accountProfile,
+    current,
+    currentProfile,
+    lockAsk,
+    profiles,
+    refused,
+    rememberLastChannel,
+    redactor,
+    settings,
+} from "../app.ts";
+import { changeAccount, notice } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { bindSleepStop, sleepItemEnded, sleepWatchingEnded } from "../sleep-bridge.ts";
 import { remember } from "../watching.ts";
@@ -317,9 +331,21 @@ function savePosition(sync = false, ended = false): void {
     }
 }
 
+/**
+ * A locked channel (profiles.md): the parental PIN opens every lock and then `go` runs; a kids profile is told it's
+ * locked and nothing opens. Nothing reaches the stream before then.
+ */
+function askToOpen(go: () => void): void {
+    if (currentProfile()?.kids) return void notice.set(t.lockRefused);
+    // The TV can't create a parental PIN; phone locks still hold until one exists on the account.
+    if (!profiles.get().parentalPin) return void notice.set(t.lockNoPin);
+    lockAsk.set({ toOpen: true, then: go });
+}
+
 /** Plays [item]; channel up and down then walk [list]. For a series, [list] is the show's episodes. */
 export async function play(item: Item, list: readonly Item[] = [item], startAt = 0): Promise<void> {
     if (!guard) return;
+    if (refused(item)) return askToOpen(() => void play(item, list, startAt));
     const before = playback.get();
     const previous = before.item && before.item.id !== item.id && before.item.kind === "live" ? before.item : before.previous;
     savePosition(true);
@@ -376,6 +402,10 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
  * one connection. False when the channel can't make a link for it, so the screen can say so.
  */
 export async function playReplay(channel: Item, programme: Programme): Promise<boolean> {
+    if (refused(channel)) {
+        askToOpen(() => void playReplay(channel, programme));
+        return true;
+    }
     const catchUp = decodeCatchUp(channel.catchUp, channel.catchUpDays);
     const link = catchUp
         ? catchUpLink(channel.url, catchUp, programme.start, programme.stop, Date.now(), current()?.timezone ?? null)
@@ -430,7 +460,7 @@ async function finish(sync = true): Promise<void> {
 
 bindSleepStop(stop);
 
-/** Channel up (+1) or down (-1) through the list, wrapping round. */
+/** Channel up (+1) or down (-1) through the list, wrapping round and past channels the locks keep shut. */
 export function step(by: 1 | -1): void {
     const p = playback.get();
     if (!p.item || p.item.kind !== "live" || p.list.length < 2) return;
@@ -438,13 +468,15 @@ export function step(by: 1 | -1): void {
         0,
         p.list.findIndex((i) => i.id === p.item?.id),
     );
-    const next = p.list[(at + by + p.list.length) % p.list.length];
-    void play(next, p.list);
+    const next = stepPast(p.list, at, by, refused);
+    if (next) void play(next, p.list);
 }
 
 export function flipBack(): void {
     const p = playback.get();
-    if (p.previous) void play(p.previous, p.list.some((i) => i.id === p.previous?.id) ? p.list : [p.previous]);
+    if (!p.previous) return;
+    if (refused(p.previous)) return void notice.set(t.lockRefused);
+    void play(p.previous, p.list.some((i) => i.id === p.previous?.id) ? p.list : [p.previous]);
 }
 
 /** A number key: digits gather for 1.5 seconds (or four digits), then that channel number plays. */
@@ -456,7 +488,8 @@ export function dial(digit: number, channels: readonly Item[]): void {
         playback.set((p) => ({ ...p, dial: "" }));
         const number = Number(typed);
         const found = channels.find((c) => c.number === number);
-        if (found) void play(found, channels);
+        if (found && refused(found)) notice.set(t.lockRefused);
+        else if (found) void play(found, channels);
     };
     if (typed.length >= 4) go();
     else dialTimer = setTimeout(go, 1500);
