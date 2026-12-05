@@ -82,7 +82,7 @@ export const FEATURE_GROUPS = [
                 title: "Favourites and watched",
                 body: "Heart channels, films and whole shows to find them again, and mark what you've seen.",
             },
-            { title: "Skip intro", body: "A button that learns each show's intro." },
+            { title: "Skip intro and credits", body: "Buttons that learn each show's intro and credits." },
             {
                 title: "Downloads",
                 body: "Save films, episodes or a whole season on a phone or tablet and watch without a connection.",

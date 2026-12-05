@@ -3,4 +3,6 @@
     <string name="skip_intro">Intro überspringen</string>
     <string name="settings_skip_intro">Taste „Intro überspringen“</string>
     <string name="settings_skip_intro_off">Aus</string>
+    <string name="skip_credits">Abspann überspringen</string>
+    <string name="settings_skip_credits">Taste „Abspann überspringen“</string>
 </resources>

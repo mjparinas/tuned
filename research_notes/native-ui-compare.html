@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Tuned native Live TV comparison</title>
+        <style>
+            :root {
+                color-scheme: dark;
+                font-family: var(--font-sans, system-ui, sans-serif);
+            }
+            body {
+                margin: 0;
+                color: var(--foreground);
+            }
+            .wrap {
+                display: flex;
+                flex-direction: column;
+                gap: 28px;
+            }
+            h2 {
+                margin: 0 0 12px;
+                font-size: 18px;
+                font-weight: 650;
+                letter-spacing: -0.02em;
+            }
+            .note {
+                margin: -8px 0 0;
+                color: var(--muted);
+                font-size: 13px;
+                line-height: 1.45;
+            }
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 12px;
+            }
+            .card {
+                background: var(--card);
+                color: var(--card-foreground);
+                border: 1px solid var(--border);
+                border-radius: var(--radius);
+                padding: 12px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                min-width: 0;
+            }
+            .label {
+                font-size: 13px;
+                font-weight: 600;
+            }
+            .meta {
+                color: var(--muted);
+                font-size: 11px;
+                margin-top: -6px;
+            }
+            .shot {
+                width: 100%;
+                height: auto;
+                border-radius: 10px;
+                display: block;
+                background: #121018;
+            }
+            .shot.phone {
+                max-height: 420px;
+                width: auto;
+                max-width: 100%;
+                margin: 0 auto;
+            }
+            @media (max-width: 900px) {
+                .grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+            @media (max-width: 560px) {
+                .grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <section>
+                <h2>Live TV — list</h2>
+                <p class="note">
+                    Android phone / tablet / TV / Fire OS from store assets (shared Compose). Samsung + Vega from today’s builds after the
+                    Guide chip and selection-colour alignment.
+                </p>
+                <div class="grid">
+                    <div class="card">
+                        <div class="label">Android phone</div>
+                        <div class="meta">Compose · Play Store asset</div>
+                        <img
+                            class="shot phone"
+                            src="/Users/melvinparinas/tuned/docs/play-store/assets/phone-02-live-tv.png"
+                            alt="Android phone Live TV"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Android tablet</div>
+                        <div class="meta">Compose · Amazon tablet asset</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/docs/amazon-store/assets/tablet-shot-01-live.png"
+                            alt="Android tablet Live TV"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Android TV</div>
+                        <div class="meta">Compose · Play Store TV asset</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/docs/play-store/assets/phone-10-android-tv.png"
+                            alt="Android TV Live TV"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Fire OS</div>
+                        <div class="meta">Compose amazon build · Fire TV asset</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/docs/amazon-store/assets/firetv-shot-01-live.png"
+                            alt="Fire OS Live TV"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Samsung Tizen</div>
+                        <div class="meta">Fresh e2e · Guide chip on toolbar</div>
+                        <img class="shot" src="/Users/melvinparinas/tuned/tv/tizen/test/out/3-live-tv.png" alt="Samsung Tizen Live TV" />
+                    </div>
+                    <div class="card">
+                        <div class="label">Vega OS</div>
+                        <div class="meta">Fresh preview · primaryContainer tabs</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/tv/vega/preview/out/screenshots/vega-live.png"
+                            alt="Vega Live TV"
+                        />
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Live TV — guide grid</h2>
+                <p class="note">
+                    Same platforms where a guide capture exists. Samsung/Vega should now read closer to Android’s selected-cell / action
+                    colours.
+                </p>
+                <div class="grid">
+                    <div class="card">
+                        <div class="label">Android phone</div>
+                        <img
+                            class="shot phone"
+                            src="/Users/melvinparinas/tuned/docs/play-store/assets/phone-03-guide.png"
+                            alt="Android phone guide"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Android tablet</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/docs/amazon-store/assets/tablet-shot-05-guide.png"
+                            alt="Android tablet guide"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Fire OS</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/docs/amazon-store/assets/firetv-shot-03-guide.png"
+                            alt="Fire OS guide"
+                        />
+                    </div>
+                    <div class="card">
+                        <div class="label">Samsung Tizen</div>
+                        <img class="shot" src="/Users/melvinparinas/tuned/tv/tizen/test/out/8-guide-grid.png" alt="Samsung Tizen guide" />
+                    </div>
+                    <div class="card">
+                        <div class="label">Vega OS</div>
+                        <img
+                            class="shot"
+                            src="/Users/melvinparinas/tuned/tv/vega/preview/out/screenshots/vega-live-guide.png"
+                            alt="Vega guide"
+                        />
+                    </div>
+                </div>
+            </section>
+        </div>
+    </body>
+</html>

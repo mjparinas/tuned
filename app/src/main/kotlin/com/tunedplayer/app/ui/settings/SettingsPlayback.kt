@@ -45,6 +45,18 @@ internal fun PlaybackPage(
             }
         },
     ) { ms -> vm.update { it.copy(skipIntroMs = ms) } }
+    ChoiceRow(
+        stringResource(R.string.settings_skip_credits),
+        listOf(0L, 15_000L, 30_000L, 45_000L, 60_000L, 90_000L, 120_000L),
+        settings.skipCreditsMs,
+        label = { ms ->
+            if (ms == 0L) {
+                stringResource(R.string.settings_skip_intro_off)
+            } else {
+                pluralStringResource(R.plurals.seconds, (ms / 1000).toInt(), (ms / 1000).toInt())
+            }
+        },
+    ) { ms -> vm.update { it.copy(skipCreditsMs = ms) } }
     // Pause and rewind live TV is Premium (docs/decisions/premium.md).
     if (!premiumUnlocked()) {
         LockedRow(stringResource(R.string.settings_live_rewind))
