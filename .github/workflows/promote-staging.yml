@@ -5,12 +5,11 @@ name: Promote staging
 # promotes only when CI passed on staging's latest commit, and merges `main` back into `staging` afterwards.
 # Run it from the Actions tab (Run workflow) once Melvin says to release.
 #
-# `main` and `staging` require the "CI passed" check (ruleset). This job still merges staging into main directly once
-# that check is green on staging — no pull request is required. Admins can bypass the ruleset; set PROMOTE_TOKEN to an
-# admin fine-grained PAT (Contents and Pull requests write) so the merge isn't blocked. A merge made with GITHUB_TOKEN
-# doesn't fire release.yml's `push` trigger, so without PROMOTE_TOKEN the job dispatches Release itself. If a future
-# ruleset requires pull requests, also turn on Settings > Actions > General > "Allow GitHub Actions to create and
-# approve pull requests".
+# `main` requires pull requests (ruleset) and both branches require the "CI passed" check. Prefer an admin
+# PROMOTE_TOKEN so the merges API / push can bypass; without it (or when the ruleset still refuses), open a pull
+# request and merge that. A merge made with GITHUB_TOKEN doesn't fire release.yml's `push` trigger, so without
+# PROMOTE_TOKEN the job dispatches Release itself. Settings > Actions > General > "Allow GitHub Actions to create
+# and approve pull requests" must be on for the PR fallback.
 
 # No nightly schedule (Melvin, 2026-11-17): every production release needs his go-ahead, so this runs only by hand.
 on:
@@ -93,35 +92,112 @@ jobs:
             }
             core.info(`${cmp.data.ahead_by} commit(s) ahead, CI passed on ${staging.slice(0, 7)}.`);
             // Merge staging into main with a merge commit, so a change that went straight to main (a Dependabot update,
-            // a hotfix) doesn't block the night's promotion. A direct merge needs no pull request, so it works without
-            // "Allow GitHub Actions to create and approve pull requests". If main is protected and refuses it, fall back to
-            // a pull request (which does need that setting, or PROMOTE_TOKEN).
+            // a hotfix) doesn't block the night's promotion. Prefer a direct merge (needs PROMOTE_TOKEN when the
+            // ruleset requires pull requests). A 409 "Merge conflict" is a real conflict; other 409s are usually the
+            // ruleset ("Changes must be made through a pull request") and fall through to a PR.
             const date = new Date().toISOString().slice(0, 10);
             const title = `Promote staging to main (${date})`;
-            try {
-              const merged = await github.rest.repos.merge({ owner, repo, base: 'main', head: staging, commit_message: title });
-              core.notice(`Merged staging into main; main is now ${(merged.data?.sha ?? staging).slice(0, 7)}.`);
-            } catch (e) {
-              if (e.status === 409) {
-                core.setFailed(`staging and main conflict (${e.message}). Merge main into staging, then promote again. Nothing promoted.`);
-                return;
-              }
-              core.info(`A direct merge into main was refused (${e.status}: ${e.message}); using a pull request.`);
+            const mergeViaPullRequest = async () => {
               const open = await github.rest.pulls.list({ owner, repo, state: 'open', head: `${owner}:staging`, base: 'main' });
               const pr = open.data[0] ?? (await github.rest.pulls.create({
                 owner, repo, head: 'staging', base: 'main', title,
                 body: 'Opened by the "Promote staging" workflow after CI passed on staging.',
               })).data;
-              const merged = await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, merge_method: 'merge', sha: staging, commit_title: title });
-              core.notice(`Merged pull request #${pr.number}; main is now ${merged.data.sha.slice(0, 7)}.`);
+              // Prefer auto-merge so a required "CI passed" check can finish; try a direct merge first when green.
+              try {
+                await github.graphql(
+                  `mutation($id: ID!) {
+                    enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: MERGE }) {
+                      clientMutationId
+                    }
+                  }`,
+                  { id: pr.node_id },
+                );
+              } catch (ae) {
+                core.info(`Could not enable auto-merge on #${pr.number}: ${ae.message}`);
+              }
+              try {
+                const merged = await github.rest.pulls.merge({
+                  owner, repo, pull_number: pr.number, merge_method: 'merge', sha: staging, commit_title: title,
+                });
+                core.notice(`Merged pull request #${pr.number}; main is now ${merged.data.sha.slice(0, 7)}.`);
+                return;
+              } catch (me) {
+                core.info(`Immediate merge of #${pr.number} refused (${me.message}); waiting for auto-merge (up to 25 min).`);
+              }
+              for (let waited = 0; waited < 25 * 60; waited += 30) {
+                const view = (await github.rest.pulls.get({ owner, repo, pull_number: pr.number })).data;
+                if (view.merged) {
+                  core.notice(`Merged pull request #${pr.number}; main is now ${view.merge_commit_sha.slice(0, 7)}.`);
+                  return;
+                }
+                if (view.state !== 'open') {
+                  throw new Error(`Pull request #${pr.number} closed without merging.`);
+                }
+                core.info(`Waiting for PR #${pr.number} to merge (${view.mergeable_state}).`);
+                await new Promise((r) => setTimeout(r, 30_000));
+              }
+              throw new Error(`Timed out waiting for pull request #${pr.number} to merge into main. Nothing promoted.`);
+            };
+            try {
+              const merged = await github.rest.repos.merge({ owner, repo, base: 'main', head: staging, commit_message: title });
+              core.notice(`Merged staging into main; main is now ${(merged.data?.sha ?? staging).slice(0, 7)}.`);
+            } catch (e) {
+              // Real content conflicts say "Merge conflict"; ruleset blocks also return 409 with a different message.
+              if (e.status === 409 && /merge conflict/i.test(String(e.message))) {
+                core.setFailed(`staging and main conflict (${e.message}). Merge main into staging, then promote again. Nothing promoted.`);
+                return;
+              }
+              core.info(`A direct merge into main was refused (${e.status}: ${e.message}); using a pull request.`);
+              try {
+                await mergeViaPullRequest();
+              } catch (pe) {
+                core.setFailed(`${pe.message}`);
+                return;
+              }
             }
             if (process.env.HAS_PROMOTE_TOKEN !== 'true') {
               // workflow_dispatch is the one way a GITHUB_TOKEN may start another workflow.
               await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'release.yml', ref: 'main' });
               core.notice('Started Release (Play internal testing) on main.');
             }
+            const bringMainBack = async () => {
+              try {
+                await github.rest.repos.merge({ owner, repo, base: 'staging', head: 'main', commit_message: 'Bring main back into staging' });
+                core.notice('Merged main back into staging.');
+                return;
+              } catch (e) {
+                if (e.status === 409 && /merge conflict/i.test(String(e.message))) {
+                  core.warning(`Could not merge main back into staging (conflict): ${e.message}. Merge main into staging by hand so the next promotion is not blocked.`);
+                  return;
+                }
+                core.info(`Direct merge of main into staging refused (${e.status}: ${e.message}); opening a pull request.`);
+              }
+              const open = await github.rest.pulls.list({ owner, repo, state: 'open', head: `${owner}:main`, base: 'staging' });
+              const pr = open.data[0] ?? (await github.rest.pulls.create({
+                owner, repo, head: 'main', base: 'staging',
+                title: 'Bring main back into staging',
+                body: 'Opened by the "Promote staging" workflow after promoting to main.',
+              })).data;
+              try {
+                await github.graphql(
+                  `mutation($id: ID!) {
+                    enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: MERGE }) {
+                      clientMutationId
+                    }
+                  }`,
+                  { id: pr.node_id },
+                );
+              } catch (_) { /* auto-merge optional */ }
+              try {
+                await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, merge_method: 'merge' });
+                core.notice(`Merged main back into staging via pull request #${pr.number}.`);
+              } catch (me) {
+                core.warning(`Opened PR #${pr.number} to bring main into staging; merge it when CI is green (${me.message}).`);
+              }
+            };
             try {
-              await github.rest.repos.merge({ owner, repo, base: 'staging', head: 'main', commit_message: 'Bring main back into staging' });
+              await bringMainBack();
             } catch (e) {
               core.warning(`Could not merge main back into staging: ${e.message}`);
             }
