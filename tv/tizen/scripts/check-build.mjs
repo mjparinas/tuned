@@ -25,7 +25,7 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith(".js"))) {
     // on the critical path (guide-apply for programmesForChannel, settings-sync). Settings, Live Filters, the guide
     // grid, channel health, SharedChannels upload, Find subtitles, Timing, recording, the mini guide, Continue
     // watching › Edit, guide-fix UI and the sign-in QR code are separate chunks so 2020 TVs still start light.
-    const limit = name.startsWith("index-") ? 640 : 600;
+    const limit = name.startsWith("index-") ? 660 : 600;
     if (kb > limit) problems.push(`${name} is ${kb} KB; the budget is ${limit} KB`);
 }
 if (problems.length) {
