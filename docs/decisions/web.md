@@ -13,7 +13,7 @@ Melvin ran the provider check on his own provider the evening of 2026-11-19: "pr
 - **Seats:** the web player doesn't take one of the 3 device seats, but only one browser per account plays at a time (a short lease; a second browser takes over and the first stops).
 - **Who gets it:** Premium bought in Play or on the website. The `github` build's everything-unlocked app doesn't count, since the server has no purchase on record.
 - **The provider check is free and needs no account,** so nobody pays for something their provider blocks.
-- **v1 only reads the backup.** Favourites and progress changed on the web stay in that browser; writing back to the account comes later.
+- **v1 only read the backup.** Progress changed on the web stays in that browser; writing it back to the account comes later. Favourites starred on Watch or Channels and guide go into the account backup (2026-12-05, below).
 - **Later:** a phone pauses its downloads while the same account watches on the web, so the one-connection rule holds across devices.
 - **One stream at a time** in the page: the old loader is destroyed before the next opens, nothing prefetches, one tab plays.
 - Code for the player lives under `devices/public/watch/` (and reuses the check's vendored hls.js / mpegts.js). Sharing with a parked Samsung TV plan via KMP `:core` is not built.
@@ -27,6 +27,14 @@ Melvin ran the provider check on his own provider the evening of 2026-11-19: "pr
 - **One browser per account:** `GET`/`POST`/`DELETE /api/account/watch` (`api/account/watch.mjs`, lease rules in `lib/watch-lease.mjs`, tested) holds a short Redis lease (45 s, heartbeat every 15 s). A second browser takes over; the first stops on its next heartbeat. Does not take a device seat.
 - **On the account pages:** "Watch" in the side menu while the flag is on (`flagOn` in `public/account/nav.js`).
 - **Loading skeleton** (Melvin, 2026-12-02: "can you add a loading skeleton here" on `/watch?playlist=…`): the page opens in the signed-in account shape with nav and player/list bones (`is-loading`, `finishLoading` in `nav.js`); once Premium is known, stage and channel-list bones stay up while that playlist's app copy loads (`watch-channels-loading` in `watch.css` / `watch.js`). Reduced motion keeps the bones still.
+
+### Logos, favourites and keyboard shortcuts on Watch and Channels (2026-12-05)
+
+Both pages draw a channel the same way from one module, `public/account/channels/channel-ui.mjs` (styles in `channel-ui.css`, pure parts tested in `devices/lib/channel-ui.test.mjs`), so they can't drift apart.
+
+- **Logos on Watch:** each row shows the channel's logo over its initial, as Channels and guide does, with http logos through `/api/account/logo` (see [Logos](#logos-melvin-2026-11-21)). Watch also shows the account's renamed channels and changed logos.
+- **Favourites on both pages:** a star on every row and a **Favourites** toggle beside search (on Channels it's kept with that playlist's other filters in the browser; on Watch it's kept in the browser too). A star switches at once and saves with the same `favourite` op as a channel's details (`POST /api/account/library`), so it goes into the account backup and syncs to the app; if saving fails it switches back and says why. Ids stay whole strings (`parseWholeIds`, AGENTS.md). A channel from an app too old to send its id has no star, and the toggle hides when none has one. Watch has a Profile picker when the account has more than one profile, as Channels does.
+- **Keyboard shortcuts:** `/` search, ↑ ↓ move through the channels (more rows draw as the focus reaches the end), Enter opens (Channels) or plays (Watch), F favourites the channel in focus (on Watch, the one playing when no row has focus), Esc clears the search (a details dialog closes itself). Watch adds Space pause or play, M mute, K or Page Up next channel and J or Page Down previous, wrapping round the list as filtered; a channel change goes through the same play path, so the old stream still closes before the next opens and the one-browser lease is unchanged. ? (or the Keyboard shortcuts button under the list) opens a styled `<dialog>` listing them. No shortcut fires while typing in a field, a dropdown, a radio or the video's own controls, except Esc and ↓ in the search, and none with Ctrl, Alt or ⌘.
 
 ## Built: the provider check (Phase 0)
 

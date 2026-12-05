@@ -17,6 +17,7 @@
         <link rel="stylesheet" href="/account/account.css" />
         <link rel="stylesheet" href="/account/playlists/playlists.css" />
         <link rel="stylesheet" href="/account/channels/channels.css" />
+        <link rel="stylesheet" href="/account/channels/channel-ui.css" />
     </head>
     <body>
         <script src="/chrome.js" data-part="header"></script>
@@ -100,12 +101,21 @@
                             </div>
                             <div class="field grow">
                                 <label for="search">Search channels and what's on</label>
-                                <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Hockey, CBC, news…" />
+                                <input
+                                    id="search"
+                                    type="search"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    placeholder="News, sports, a channel name…"
+                                />
                             </div>
                             <div class="field">
                                 <label for="group">Category</label>
                                 <select id="group"></select>
                             </div>
+                            <button type="button" class="quiet fav-toggle" id="fav-toggle" aria-pressed="false">
+                                <span aria-hidden="true">★</span> Favourites
+                            </button>
                             <button
                                 type="button"
                                 class="quiet filters-button"
@@ -189,7 +199,12 @@
                         </div>
                         <ul class="channel-list" id="list" hidden></ul>
                         <p class="small none" id="none" hidden>No channels match these filters.</p>
-                        <div class="actions"><button type="button" class="quiet" id="more" hidden>Show more channels</button></div>
+                        <div class="actions">
+                            <button type="button" class="quiet" id="more" hidden>Show more channels</button>
+                            <button type="button" class="quiet keys-button" id="keys-button" aria-keyshortcuts="?">
+                                Keyboard shortcuts
+                            </button>
+                        </div>
                     </section>
 
                     <section class="card span" id="blocked" hidden aria-labelledby="blocked-title">

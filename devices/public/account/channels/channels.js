@@ -26,7 +26,6 @@ import {
     GuideReader,
     guideSpan,
     headerGuide,
-    logoSrc,
     m3uFor,
     NO_FILTERS,
     nowNext,
@@ -44,6 +43,20 @@ import {
     xtreamPlaylistUrl,
 } from "/account/channels/core.mjs";
 import { wireEdits } from "/account/channels/edits.js";
+import {
+    favouriteIds,
+    focusedRow,
+    focusRow,
+    logo,
+    openShortcuts,
+    ownsKeys,
+    profileOf,
+    saveFavourite,
+    shortcutFor,
+    starButton,
+    stepRow,
+    withFavourite,
+} from "/account/channels/channel-ui.mjs";
 
 const $ = (id) => document.getElementById(id);
 const LIST_TIMEOUT_MS = 30_000;
@@ -77,7 +90,10 @@ const state = {
 let edits;
 edits = wireEdits({
     getState: () => state,
-    onLibrary: (library) => edits.takeLibrary(library),
+    onLibrary: (library) => {
+        edits.takeLibrary(library);
+        if (state.channels.length) draw();
+    },
     redraw: () => draw(),
 });
 
@@ -441,25 +457,6 @@ function dayName(ms) {
     return d.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
 }
 
-function logo(c, size = "") {
-    const box = document.createElement("span");
-    box.className = `logo ${size}`.trim();
-    box.setAttribute("aria-hidden", "true");
-    box.textContent = (c.name.match(/[\p{L}\p{N}]/u)?.[0] ?? "•").toUpperCase();
-    const src = logoSrc(c.logo, location.protocol);
-    if (src) {
-        const img = document.createElement("img");
-        img.alt = "";
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.referrerPolicy = "no-referrer";
-        img.src = src;
-        img.onerror = () => img.remove();
-        box.append(img);
-    }
-    return box;
-}
-
 /** Words for a screen reader only, so a button's name still starts with the text it shows (WCAG 2.5.3). */
 function spoken(text) {
     const span = document.createElement("span");
@@ -552,21 +549,23 @@ function gridHead() {
     return head;
 }
 
-function gridRow(c, now) {
+function gridRow(c, now, index) {
     const { from, to } = state.span;
     const row = document.createElement("div");
     row.className = "epg-row";
     row.setAttribute("role", "row");
+    row.dataset.channel = String(index);
     const cell = document.createElement("div");
     cell.className = "epg-ch";
     cell.setAttribute("role", "rowheader");
     const open = document.createElement("button");
     open.type = "button";
     open.className = "epg-open";
+    open.dataset.row = "";
     open.title = playLabel(c);
     open.onclick = () => play(c);
     open.append(logo(c, "small"), channelLabel(c), spoken(`. ${playLabel(c)}`));
-    cell.append(open);
+    cell.append(open, star(c));
     const track = document.createElement("div");
     track.className = "epg-track";
     track.setAttribute("role", "cell");
@@ -634,7 +633,7 @@ function drawGrid(now) {
     table.className = "epg-table";
     table.setAttribute("role", "table");
     table.setAttribute("aria-label", "Guide");
-    table.append(gridHead(), ...state.items.slice(0, state.shown).map((c) => gridRow(c, now)), nowLine(now));
+    table.append(gridHead(), ...state.items.slice(0, state.shown).map((c, i) => gridRow(c, now, i)), nowLine(now));
     box.replaceChildren(table);
     box.scrollLeft = keep;
 }
@@ -654,12 +653,14 @@ function followDay() {
 
 // ----- the list: what's on now and next, as the app's Live TV list -----
 
-function listRow(c, now) {
+function listRow(c, now, index) {
     const li = document.createElement("li");
     li.className = "channel";
+    li.dataset.channel = String(index);
     const open = document.createElement("button");
     open.type = "button";
     open.className = "channel-open";
+    open.dataset.row = "";
     open.onclick = () => play(c);
     const text = document.createElement("span");
     text.className = "channel-text";
@@ -696,12 +697,14 @@ function listRow(c, now) {
     more.textContent = "Details";
     more.setAttribute("aria-label", `Details for ${c.name}`);
     more.onclick = () => showDetails(c, on ?? next);
-    li.append(open, more);
+    li.append(open, star(c), more);
     return li;
 }
 
 function draw() {
     const now = Date.now();
+    // A redraw replaces the rows, so the focus goes back to the same place in the list (↑ ↓ and F keep working).
+    const focused = focusedRow();
     state.items = applyFilters(state.channels.map(edits.display), state.filters, nowOf);
     const total = state.channels.length;
     const n = state.items.length;
@@ -713,10 +716,50 @@ function draw() {
     $("grid-box").hidden = !grid || !n;
     $("list").hidden = grid || !n;
     $("none").hidden = n > 0;
+    $("none").textContent =
+        state.filters.favourites && !state.channels.some((c) => edits.display(c).favourite)
+            ? "No favourites yet. Press the star beside a channel to add it."
+            : "No channels match these filters.";
     if (grid && n) drawGrid(now);
-    else if (n) $("list").replaceChildren(...state.items.slice(0, state.shown).map((c) => listRow(c, now)));
+    else if (n) $("list").replaceChildren(...state.items.slice(0, state.shown).map((c, i) => listRow(c, now, i)));
     $("more").hidden = n <= state.shown;
     drawFilterButton();
+    $("fav-toggle").setAttribute("aria-pressed", String(Boolean(state.filters.favourites)));
+    if (focused >= 0 && n) focusRow(Math.min(focused, Math.min(n, state.shown) - 1));
+}
+
+// ---------- favourites: a star on each row and a Favourites toggle (docs/decisions/web.md) ----------
+
+function star(c) {
+    if (!c.id) {
+        const space = document.createElement("span");
+        space.className = "star-space";
+        return space;
+    }
+    return starButton(c, c.favourite, () => toggleFavourite(c));
+}
+
+/** Stars a channel at once, then saves it into the account backup so the app gets it; puts it back if that fails. */
+async function toggleFavourite(c) {
+    if (!c?.id) {
+        toast("Update Tuned on a device and open this playlist so favourites work here.", "error");
+        return;
+    }
+    const profile = profileOf(state.profiles, state.profileId);
+    const on = !favouriteIds(profile).has(c.id);
+    const before = state.profiles;
+    state.profiles = withFavourite(state.profiles, state.profileId, c.id, on);
+    draw();
+    const saved = await saveFavourite({ profileId: profile?.id, itemId: c.id, on });
+    if (!saved.ok) {
+        state.profiles = before;
+        draw();
+        toast(saved.text, "error");
+        return;
+    }
+    edits.takeLibrary(saved.library);
+    draw();
+    toast(on ? `${c.name} added to favourites.` : `${c.name} removed from favourites.`, "ok");
 }
 
 /** More rows as the guide nears its end, so a long playlist doesn't draw thousands of rows at once. */
@@ -874,6 +917,10 @@ function show(channels, guide) {
     state.guide = guide;
     state.span = guideSpan(guide, Date.now());
     state.filters = loadFilters();
+    // Favourites need the app's ids (newer apps send them); without any, the toggle would only ever show nothing.
+    const canFavourite = channels.some((c) => c.id);
+    $("fav-toggle").hidden = !canFavourite;
+    if (!canFavourite) state.filters.favourites = false;
     $("search").value = "";
     tell("status", "");
     $("channels").classList.remove("empty");
@@ -1052,6 +1099,40 @@ $("filters-button").onclick = () => {
     $("filters").hidden = !open;
     $("filters-button").setAttribute("aria-expanded", String(open));
 };
+$("fav-toggle").onclick = () => setFilter({ favourites: !state.filters.favourites });
+$("keys-button").onclick = () => openShortcuts("channels");
+
+/** Moves the focus up or down the channels, drawing more rows when it reaches the last one drawn. */
+function moveRow(delta) {
+    const to = stepRow(focusedRow(), delta, state.items.length);
+    if (to < 0) return;
+    if (to >= state.shown) more();
+    focusRow(to);
+}
+
+/** The keyboard shortcuts (? lists them). None fire while typing in a field, except Esc and ↓ in the search. */
+document.addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.isComposing || !state.channels.length) return;
+    if (document.querySelector("dialog[open]")) return; // A dialog keeps its own keys; Esc closes it.
+    const search = $("search");
+    const action = shortcutFor(e, "channels", ownsKeys(e.target), e.target === search);
+    if (!action) return;
+    if (action === "search") search.focus();
+    else if (action === "help") openShortcuts("channels");
+    else if (action === "down") moveRow(1);
+    else if (action === "up") moveRow(-1);
+    else if (action === "favourite") {
+        const at = focusedRow();
+        if (at < 0) return;
+        toggleFavourite(state.items[at]);
+    } else if (action === "escape") {
+        if (!search.value) return;
+        search.value = "";
+        clearTimeout(typing);
+        setFilter({ query: "" });
+    }
+    e.preventDefault();
+});
 setUpClick();
 $("more").onclick = more;
 $("earlier").onclick = () => ($("grid").scrollLeft -= 2 * 60 * perMinute());
