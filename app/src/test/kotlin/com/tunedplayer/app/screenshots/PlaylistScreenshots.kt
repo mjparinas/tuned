@@ -3,6 +3,7 @@ package com.tunedplayer.app.screenshots
 import com.tunedplayer.app.R
 import com.tunedplayer.app.data.Credentials
 import com.tunedplayer.app.ui.AddPlaylistRoute
+import com.tunedplayer.app.ui.ExportPlaylistRoute
 import com.tunedplayer.app.ui.SendToTvRoute
 import com.tunedplayer.app.ui.TvSignInRoute
 import com.tunedplayer.app.ui.WelcomeRoute
@@ -19,6 +20,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class PlaylistScreenshots : Screenshots() {
     @Test fun welcome() = shot("playlist-welcome", WelcomeRoute, wait = text(R.string.welcome_title))
+
+    /** Settings › Playlists › Export as M3U: the login warning sits above the save button (phones and tablets). */
+    @Test fun exportAsM3u() = shot("playlist-export-m3u", ExportPlaylistRoute, wait = text(R.string.export_warning_title))
 
     @Test
     @Config(qualifiers = TV)

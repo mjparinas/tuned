@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">Экспорт</string>
+    <string name="export_title">Экспорт в M3U</string>
+    <string name="export_intro">Сохраняет этот плейлист в файл M3U, который откроет другой плеер, с переименованными каналами, изменёнными логотипами и исправлениями телепрограммы.</string>
+    <string name="export_warning_title">В этом файле есть ваши данные для входа</string>
+    <string name="export_warning">Каждая ссылка на поток в нём содержит данные вашей учётной записи. Любой, у кого есть этот файл, может пользоваться вашей учётной записью, поэтому храните его там, куда есть доступ только у вас, и никому не передавайте.</string>
+    <string name="export_live_summary">Всегда включено</string>
+    <string name="export_shows_summary">Только серии, которые уже есть на этом устройстве. У сериала, который вы не открывали, их пока нет.</string>
+    <string name="export_skip_hidden">Не включать скрытое</string>
+    <string name="export_skip_hidden_summary">Скрытые группы, страны и языки, а также каналы, скрытые проверкой</string>
+    <string name="export_count">Потоков для записи: %1$s</string>
+    <string name="export_counting">Подсчёт…</string>
+    <string name="export_save">Выбрать место сохранения</string>
+    <string name="export_starting">Запуск…</string>
+    <string name="export_progress">Запись: %1$s из %2$s</string>
+    <string name="export_saved">Сохранено в выбранный файл. Записано потоков: %1$s</string>
+    <string name="export_failed">Не удалось записать файл. То, что было записано, удалено.</string>
+    <string name="export_cancelled">Экспорт отменён. Незавершённый файл удалён.</string>
+    <string name="export_nothing">С такими настройками экспортировать нечего.</string>
+    <string name="export_refused_portal">MAC-портал создаёт новую ссылку при каждом включении канала, и она быстро перестаёт работать, поэтому файл с такими ссылками нигде не воспроизведётся. Этот плейлист нельзя экспортировать.</string>
+    <string name="export_refused_media">Plex, Jellyfin и Emby создают новую ссылку при каждом воспроизведении, поэтому файл с такими ссылками нигде не воспроизведётся. Этот плейлист нельзя экспортировать.</string>
+</resources>

@@ -71,3 +71,5 @@ Melvin, 2026-11-19: "if i install this on an android tv, entering in the url to 
 **It can't stop half way.** The reset writes a marker before it removes anything and clears it only once every step succeeded; every step is safe to run twice. If the app is closed or crashes part way, the login is forgotten as the app next starts, before the first screen is chosen, and the rest finishes in the background. The database is emptied in one transaction.
 
 Removing the last playlist in Settings › Playlists still only forgets the playlist and its channels; Sign out is the full reset.
+
+**Export as M3U** (Melvin, 2026-12-05) sits on the playlist in use under Settings › Playlists on phones and tablets (and on the website's Channels page): it is not on TVs, because saving a file needs a place to put it and is typing-heavy, the same rule as Edit and Rename on a TV staying on the phone or website ([playlist](playlist.md#export-as-m3u-melvin-2026-12-05)).

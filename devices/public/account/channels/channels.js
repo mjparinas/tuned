@@ -390,6 +390,30 @@ function drawWhole() {
     // A playlist whose one entry is the provider's own playlist link: VLC opens it and reads the whole list itself.
     $("whole-file").onclick = () => download(fileName(name), m3uFor([{ name, url }]));
     $("whole-copy").onclick = () => copy(url, "pick-message", "Playlist link");
+    drawExport();
+}
+
+/** Export as M3U of the edited channel list (docs/decisions/playlist.md): client-side only, with a login warning. */
+function drawExport() {
+    const card = $("export-card");
+    const can =
+        state.channels.length > 0 &&
+        state.current?.kind !== "stalker" &&
+        state.current?.kind !== "plex" &&
+        state.current?.kind !== "jellyfin" &&
+        state.current?.kind !== "emby";
+    card.hidden = !can;
+    if (!can) return;
+    $("export-m3u").onclick = () => {
+        const name = state.current?.name || state.current?.detail || "Tuned playlist";
+        const channels = state.channels.map((c) => edits.display(c));
+        download(fileName(name), m3uFor(channels));
+        tell(
+            "export-message",
+            `Downloaded ${channels.length.toLocaleString("en-CA")} streams. Keep the file private: it holds your login.`,
+            "ok",
+        );
+    };
 }
 
 // ---------- drawing ----------
@@ -857,6 +881,7 @@ function show(channels, guide) {
     drawGroups();
     drawFilters();
     draw();
+    drawExport();
     requestAnimationFrame(() => scrollGuide(Date.now() - 30 * 60_000, false));
 }
 
@@ -1082,6 +1107,7 @@ async function start() {
         tell("status", "Your account has no playlists yet. Add one on the Playlists page or in the Tuned app.", "ok");
         $("channels").hidden = true;
         $("whole-card").hidden = true;
+        $("export-card").hidden = true;
         return;
     }
     $("playlist").replaceChildren(
