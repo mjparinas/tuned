@@ -82,10 +82,10 @@ export const SERIES = [
         topic: "Live TV",
         image: "events",
         title: "Never miss kick-off again",
-        intro: "Live events gathers today's games, matches and fights from your guide into one list, in your own time zone.",
+        intro: "Live events gathers today's games, matches and fights from your guide — and from pay-per-view slots whose guide is empty — into one list, in your own time zone.",
         points: [
             "Tuned finds events in the guide, and even in pay-per-view slots whose guide is empty.",
-            "Tap Tune and Tuned finds a working English stream for you, trying one channel at a time.",
+            "Tap Tune and Tuned finds a working English stream for you, trying one channel at a time until one plays.",
             "Times show in your own time zone, split into Later today and Tomorrow.",
         ],
         cta: { label: "See what Tuned does on Live TV", path: "/#fg-live" },
@@ -351,7 +351,7 @@ export const SERIES = [
         intro: "Streams hiccup. Tuned is built to recover before you reach for the remote.",
         points: [
             "A dropped stream reconnects on its own.",
-            "When a channel dies, Tuned switches to another copy of the same channel.",
+            "When a channel dies, Tuned switches to another copy of the same channel — one connection at a time, in the player.",
             "A channel scan finds channels that never play and hides them, without blaming your internet or a busy server.",
         ],
         dyk: "If a channel keeps buffering, try Settings › Playback › Buffering and pick a bigger buffer.",

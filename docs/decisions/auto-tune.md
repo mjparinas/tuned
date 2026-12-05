@@ -20,6 +20,10 @@ Settings › Auto-tune has two choices: how long to wait for a picture, and the 
 
 Providers limit how many streams an account may have open, and Melvin doesn't want to risk a ban. Auto-tune never opens two channels at once: moving on releases the current stream before the next starts, and nothing is fetched ahead. For the same reason there is no multi-view.
 
+## Marketing (Melvin, 2026-12-05)
+
+Among listed mobile and TV players, ranked try-until-picture auto-tune with **Next stream** still had no documented peer after the competitor check. Fixture sports hubs and "tap to watch" lists are near-misses, not this feature. Safe claim: tap Tune and Tuned tries streams one at a time until one plays — never "only Tuned finds sports" ([events](events.md), [website](website.md)).
+
 ## Not done (yet)
 
 - Checking channels' health in the background. It would open connections while the person is watching something else. A scan started by hand does it instead ([channel scan](channel-scan.md)), and auto-tune skips the channels it hides.
