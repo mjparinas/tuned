@@ -44,6 +44,8 @@ abstract class TunedDatabase : RoomDatabase() {
 
     abstract fun deferred(): DeferredEpisodeDao
 
+    abstract fun export(): ExportDao
+
     abstract fun events(): EventDao
 
     abstract fun browseWarm(): BrowseWarmDao

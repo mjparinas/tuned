@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">Exportar</string>
+    <string name="export_title">Exportar como M3U</string>
+    <string name="export_intro">Guarda esta lista como un archivo M3U que otro reproductor puede abrir, con tus canales renombrados, logos cambiados y correcciones de la guía.</string>
+    <string name="export_warning_title">Este archivo contiene tus datos de acceso</string>
+    <string name="export_warning">Cada enlace de emisión que contiene lleva los datos de tu cuenta. Cualquiera que tenga el archivo puede usar tu cuenta, así que guárdalo donde solo tú puedas acceder y no lo compartas.</string>
+    <string name="export_live_summary">Siempre incluida</string>
+    <string name="export_shows_summary">Solo los episodios que ya están en este dispositivo. Una serie que no has abierto aún no tiene ninguno.</string>
+    <string name="export_skip_hidden">Dejar fuera lo oculto</string>
+    <string name="export_skip_hidden_summary">Grupos, países e idiomas ocultos, y canales que ocultó un análisis</string>
+    <string name="export_count">Emisiones que se escribirán: %1$s</string>
+    <string name="export_counting">Contando…</string>
+    <string name="export_save">Elegir dónde guardar</string>
+    <string name="export_starting">Iniciando…</string>
+    <string name="export_progress">Escribiendo %1$s de %2$s</string>
+    <string name="export_saved">Guardado en el archivo que elegiste. Emisiones escritas: %1$s</string>
+    <string name="export_failed">No se pudo escribir el archivo. Lo que se había escrito se eliminó.</string>
+    <string name="export_cancelled">Exportación cancelada. Se eliminó el archivo sin terminar.</string>
+    <string name="export_nothing">No hay nada que exportar con estas opciones.</string>
+    <string name="export_refused_portal">Un portal MAC crea un enlace nuevo cada vez que se reproduce un canal, y deja de funcionar enseguida, así que un archivo con ellos no se reproduciría en ningún sitio. Esta lista no se puede exportar.</string>
+    <string name="export_refused_media">Plex, Jellyfin y Emby crean un enlace nuevo cada vez que se reproduce algo, así que un archivo con ellos no se reproduciría en ningún sitio. Esta lista no se puede exportar.</string>
+</resources>

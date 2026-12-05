@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Playlists › Export as M3U (Melvin, 2026-12-05; docs/decisions/playlist.md). The file holds the login. -->
+    <string name="export_button">Export</string>
+    <string name="export_title">Export as M3U</string>
+    <string name="export_intro">Saves this playlist as an M3U file another player can open, with your renamed channels, changed logos and guide fixes.</string>
+    <string name="export_warning_title">This file contains your login</string>
+    <string name="export_warning">Every stream link in it holds your account details. Anyone who has the file can use your account, so keep it somewhere only you can reach and don\'t share it.</string>
+    <string name="export_live_summary">Always included</string>
+    <string name="export_shows_summary">Only episodes already on this device. A show you haven\'t opened has none yet.</string>
+    <string name="export_skip_hidden">Leave out what\'s hidden</string>
+    <string name="export_skip_hidden_summary">Hidden groups, countries and languages, and channels a scan hid</string>
+    <string name="export_count">Streams to write: %1$s</string>
+    <string name="export_counting">Counting…</string>
+    <string name="export_save">Choose where to save</string>
+    <string name="export_starting">Starting…</string>
+    <string name="export_progress">Writing %1$s of %2$s</string>
+    <string name="export_saved">Saved to the file you chose. Streams written: %1$s</string>
+    <string name="export_failed">The file couldn\'t be written. What was written was removed.</string>
+    <string name="export_cancelled">Export cancelled. The unfinished file was removed.</string>
+    <string name="export_nothing">There\'s nothing to export with these choices.</string>
+    <string name="export_refused_portal">A MAC portal makes a new link each time a channel plays, and it soon stops working, so a file of them wouldn\'t play anywhere. This playlist can\'t be exported.</string>
+    <string name="export_refused_media">Plex, Jellyfin and Emby make a new link each time something plays, so a file of them wouldn\'t play anywhere. This playlist can\'t be exported.</string>
+</resources>

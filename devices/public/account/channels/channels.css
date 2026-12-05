@@ -1,5 +1,12 @@
 /* The channels and guide (docs/decisions/web.md › The channel list), on top of site.css and the account's styles:
    the app's Live TV guide, channels down the side and time across, in a card that scrolls both ways. */
+.export-warning {
+    margin: 12px 0;
+    padding: 12px 16px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--danger, #e57373) 18%, transparent);
+    color: var(--on-surface, inherit);
+}
 .visually-hidden {
     position: absolute;
     width: 1px;
