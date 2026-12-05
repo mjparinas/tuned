@@ -255,6 +255,8 @@ export const ar: Strings = {
         return unit === "s" ? `يتبقى نحو ${value} ث` : unit === "m" ? `يتبقى نحو ${value} د` : `يتبقى نحو ${value} س`;
     },
     guideGrid: "عرض البث المباشر كشبكة دليل البرامج",
+    guideView: "الدليل",
+    listView: "القائمة",
     gridHint: "الأخضر يبدّل بين القائمة وشبكة دليل البرامج",
     today: "اليوم",
     catchUp: "إعادة المشاهدة",

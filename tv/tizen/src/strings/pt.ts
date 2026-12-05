@@ -259,6 +259,8 @@ export const pt: Strings = {
               : `cerca de ${value} h restantes`;
     },
     guideGrid: "Mostrar TV ao vivo como guia em grade",
+    guideView: "Guia",
+    listView: "Lista",
     gridHint: "Verde alterna entre a lista e o guia em grade",
     today: "Hoje",
     catchUp: "Assistir de novo",

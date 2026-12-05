@@ -256,6 +256,8 @@ export const es: Strings = {
         return unit === "s" ? `unos ${value} s restantes` : unit === "m" ? `unos ${value} min restantes` : `unas ${value} h restantes`;
     },
     guideGrid: "Mostrar TV en vivo como guía en cuadrícula",
+    guideView: "Guía",
+    listView: "Lista",
     gridHint: "Verde cambia entre la lista y la guía en cuadrícula",
     today: "Hoy",
     catchUp: "Ver de nuevo",

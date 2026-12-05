@@ -149,7 +149,7 @@ export function Button({
                 backgroundColor: filled ? colours.primary : colours.card2,
                 opacity: disabled ? 0.45 : 1,
             }}
-            focusedStyle={{ backgroundColor: filled ? "#ffffff" : colours.line }}
+            focusedStyle={{ backgroundColor: filled ? colours.primary : colours.line }}
         >
             {() => (
                 <>

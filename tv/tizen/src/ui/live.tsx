@@ -176,11 +176,13 @@ export function LiveTv(props: { height: number }) {
             </div>
         ) : null;
 
+    const toggleGuide = () => void saveSettings({ guideGrid: !guideGrid });
+
     // Yellow on a channel: add to or take from Favourites, as the Android TV app's long press does; blue: Add to list.
     useKeys((press) => {
         // Green switches between the list and the grid guide, and Live TV stays that way (Settings has the same switch).
         if (press.action === "green") {
-            void saveSettings({ guideGrid: !guideGrid });
+            toggleGuide();
             return true;
         }
         if (!focused || guideGrid || adding) return false;
@@ -202,8 +204,21 @@ export function LiveTv(props: { height: number }) {
             <LiveFiltersChip quick={quick} onOpen={() => setFiltersOpen(true)} onClear={() => saveQuick({})} />
         </>
     );
-    const groupRow = (
-        <Groups groups={groups} picked={picked} onPick={pick} kind={KIND.live} onPin={pinGroup} onHide={hideThisGroup} leading={leading} />
+    const toolbar = (
+        <div class="live-toolbar">
+            <button type="button" class="chip" data-focus onClick={toggleGuide}>
+                {guideGrid ? t.listView : t.guideView}
+            </button>
+            <Groups
+                groups={groups}
+                picked={picked}
+                onPick={pick}
+                kind={KIND.live}
+                onPin={pinGroup}
+                onHide={hideThisGroup}
+                leading={leading}
+            />
+        </div>
     );
     const notice = hiddenNotice ? (
         <div class="live-refresh" role="status">
@@ -232,7 +247,7 @@ export function LiveTv(props: { height: number }) {
             <div class="live">
                 {refreshLine}
                 {notice}
-                {groupRow}
+                {toolbar}
                 {emptyFilters ?? <LazyGuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />}
                 {filtersOpen ? (
                     <LazyLiveFiltersSheet
@@ -250,7 +265,7 @@ export function LiveTv(props: { height: number }) {
         <div class="live">
             {refreshLine}
             {notice}
-            {groupRow}
+            {toolbar}
             {emptyFilters ?? (
                 <div class="live-body">
                     <VirtualList

@@ -259,6 +259,8 @@ export const ru: Strings = {
         return left(Number(value), unit === "s" ? "с" : unit === "m" ? "мин" : "ч");
     },
     guideGrid: "Показывать прямой эфир сеткой телепрограммы",
+    guideView: "Телегид",
+    listView: "Список",
     gridHint: "Зелёная кнопка переключает список и сетку телепрограммы",
     today: "Сегодня",
     catchUp: "Архив",

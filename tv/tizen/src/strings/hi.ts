@@ -254,6 +254,8 @@ export const hi: Strings = {
         return unit === "s" ? `लगभग ${value} सेकंड बाकी` : unit === "m" ? `लगभग ${value} मिनट बाकी` : `लगभग ${value} ${hours} बाकी`;
     },
     guideGrid: "लाइव टीवी को गाइड ग्रिड के रूप में दिखाएँ",
+    guideView: "गाइड",
+    listView: "सूची",
     gridHint: "हरा बटन सूची और गाइड ग्रिड के बीच बदलता है",
     today: "आज",
     catchUp: "कैच-अप",

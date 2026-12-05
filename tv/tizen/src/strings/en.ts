@@ -270,6 +270,8 @@ export const en = {
         return unit === "s" ? `about ${value} s left` : unit === "m" ? `about ${value} min left` : `about ${value} h left`;
     },
     guideGrid: "Show Live TV as a guide grid",
+    guideView: "Guide",
+    listView: "List",
     gridHint: "Green switches between the list and the guide grid",
     today: "Today",
     catchUp: "Catch-up",

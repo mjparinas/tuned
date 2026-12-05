@@ -255,6 +255,8 @@ export const de: Strings = {
         return unit === "s" ? `noch etwa ${value} Sek.` : unit === "m" ? `noch etwa ${value} Min.` : `noch etwa ${value} Std.`;
     },
     guideGrid: "Live-TV als Programmraster zeigen",
+    guideView: "Programmführer",
+    listView: "Liste",
     gridHint: "Grün wechselt zwischen Liste und Programmraster",
     today: "Heute",
     catchUp: "Nachholen",

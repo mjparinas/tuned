@@ -625,7 +625,7 @@ Android TV's Settings › Appearance › **Calibrate screen** shifts and scales 
 | Theme / dynamic colour / lighter | Theme, wallpaper colours, lighter mode, warm next screens     | Dark-only (no light theme); no Material You; no lighter/warm (no matching animation/prefetch stack yet) | Same                                                                                   |
 | Player                           | Full screen, not calibrated                                   | Full screen, not calibrated                                                                             | Full screen; player overlays keep the default 12/16 SAFE, not the calibrated UI margin |
 
-Shared math and accent swatches live in `@tuned/shared/tv-calibrate`. Accent and pure black join the account backup through `settings-sync` with the other TV-meaningful keys.
+Shared math and accent swatches live in `@tuned/shared/tv-calibrate`. Accent and pure black join the account backup through `settings-sync` with the other TV-meaningful keys. Each accent also carries Android dark-theme `primaryContainer` / `onPrimaryContainer` (and filled primary / on-primary) so selected chips, rail items, tabs and guide cells use the same action/selection roles as Compose rather than a white invert or the brand swatch alone.
 
 ## DLNA cast sender (2026-12-03)
 

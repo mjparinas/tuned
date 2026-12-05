@@ -255,6 +255,8 @@ export const it: Strings = {
         return unit === "s" ? `circa ${value} s rimanenti` : unit === "m" ? `circa ${value} min rimanenti` : `circa ${value} h rimanenti`;
     },
     guideGrid: "Mostra la TV in diretta come guida a griglia",
+    guideView: "Guida",
+    listView: "Elenco",
     gridHint: "Verde passa dall'elenco alla guida a griglia",
     today: "Oggi",
     catchUp: "Rivedi",
