@@ -90,6 +90,20 @@ Android's WorkManager / QuietStart is the reference. Settings › Refresh every 
 
 - **Words**: every string is in `src/ui/strings/en.ts`, including the download steps, the failures and the account lines that used to sit in `core/` and `app/model.ts`. They say "movies", never "films" (Melvin, 2026-11-27: "instead of films can you call them movies", as on Android and the Samsung app). Each of the Android app's other 11 languages has its own file beside it (Melvin, 2026-11-27: "translate both apps into the 10 languages"), and `main.tsx` picks one from the stick's language (`platform/language.ts`: React Native's `I18nManager` locale, then `Intl`) before the first screen draws, with no picker ([languages](languages.md#the-tv-apps-melvin-2026-11-27)). `test/strings.test.ts` fails when a language lacks a line, and `npm run screenshots` also draws Live TV, Movies, a show and Settings in German, Arabic and Chinese. Mirroring Arabic on a real stick is left to Vega OS and hasn't been checked on one.
 
+## Motion
+
+A delight audit (2026-12-05) found the stick had no motion at all and said nothing on a channel change but "Starting…". Now, all of it short and on React Native's `Animated` with the native driver, so a held key never waits on it:
+
+- **Channel-change banner** (`ui/ChannelBanner.tsx`, as Android's `player/ChannelZap.kt`): every channel change with the controls hidden shows a compact banner at the bottom left with the logo (or the first three letters of the name on the same card, as in the Live TV list), the number when channel numbers are on, the name, what's on now with a thin bar for how far through it is, and what's next with its start time. It fades in at once and fades out about 1.5 s after the picture arrives, 8 s at most when the picture is slow or never comes. The spinner with "Starting…" or "Buffering…" stays in the middle of the screen.
+- **The full banner** (OK on live TV) now has the logo, a bar under what's on now, and the time of day at its right; the time hides with the controls, as on Android.
+- **Focus**: posters grow to 1.04× in 110 ms as their accent outline fades in (`Focusable` `motion="scale"`); long rows (Live TV channels, a person's credits) fade the outline without growing, so they never spill past their list (`motion="fade"`). Buttons and chips still switch at once. On "Who's watching?" the picture rings and grows rather than the tile getting a box, as on Android and Samsung ([TV](tv.md)).
+- **Loading**: a list or grid still loading shows grey shapes where its rows or posters will be, pulsing slowly, with the line saying what is loading (a person's filmography, a show's episodes, and under the steps of the first movies and shows download); the player keeps its spinner. Posters and channel logos fade in once they load.
+- **Live TV rows** have a thin bar under now and next for how far through the programme on now is; **posters in Continue watching** have a bar along their foot for how far in each was left.
+
+### Next-episode countdown
+
+When an episode ends with Settings › Play next episode automatically on, the player no longer jumps straight to the next one: a panel at the bottom right counts down "Next episode in 8" with the episode's real name, **Play now** (where the remote starts, so OK plays it) and **Cancel**, then plays it on the one connection (`AppModel.upNext`, the queue from `@tuned/shared/episode-queue`). Cancel or Back closes the player, as it does with auto-play off.
+
 ## Captions
 
 Android's caption settings, subtitle timing, replay with captions and remembered tracks ([player](player.md); Melvin, 2026-11-17 and 2026-12-01), from `@tuned/shared/captions`, `/subtitleOffset`, `/playbackTracks` and `/replayCaptions`, which the Samsung app takes too ([TV parity](tv-parity.md)). The player's Audio and CC buttons call the hooks this part gives them.

@@ -2,12 +2,44 @@
 // (or the first), as on Android TV. A profile with its own PIN asks for it; leaving a kids profile for a grown-up one
 // asks for the parental PIN. Profiles are added and changed on the phone or the website; the stick shows them.
 import * as React from "react";
-import { Text, View, type ViewStyle } from "react-native";
+import { Animated, Text, View, type ViewStyle } from "react-native";
 import { avatarGlyph, profileGradient, type Profile } from "@tuned/shared/profiles";
 import type { AppModel, State } from "../app/model";
-import { Brand, Button, Focusable, Screen, Spinner } from "./parts";
+import { Brand, Button, FOCUS_SCALE, Focusable, Screen, Spinner, useFocusMotion } from "./parts";
 import { t } from "./strings";
 import { colours, useDp } from "./theme";
+
+/** A profile's picture with the accent ring fading in and the picture growing a little while the remote is on it. */
+function RingedAvatar({ profile, size, focused }: { profile: Profile; size: number; focused: boolean }) {
+    const dp = useDp();
+    const motion = useFocusMotion(focused);
+    const ring = dp(3);
+    return (
+        <Animated.View
+            style={{
+                padding: ring + dp(2),
+                transform: [{ scale: motion.interpolate({ inputRange: [0, 1], outputRange: [1, FOCUS_SCALE + 0.02] }) }],
+            }}
+        >
+            <Avatar profile={profile} size={size} />
+            <Animated.View
+                pointerEvents="none"
+                style={{
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    // The avatar's own corner (Avatar's 0.28), widened by the gap the ring keeps from it.
+                    borderRadius: size * 0.28 + ring + dp(2),
+                    borderWidth: ring,
+                    borderColor: colours.focus,
+                    opacity: motion,
+                }}
+            />
+        </Animated.View>
+    );
+}
 
 export function Avatar({ profile, size }: { profile: Profile; size: number }) {
     const [from, to] = profileGradient(profile);
@@ -83,11 +115,20 @@ export function ProfilesScreen({ model, state, showFocused }: { model: AppModel;
                                 accessibilityRole="button"
                                 accessibilityLabel={[p.name, ...notes].join(", ")}
                                 accessibilityState={{ selected: p.id === using?.id }}
-                                style={{ width: dp(128), alignItems: "center", gap: dp(8), padding: dp(10), borderRadius: dp(20) }}
+                                style={{
+                                    width: dp(128),
+                                    alignItems: "center",
+                                    gap: dp(8),
+                                    padding: dp(10),
+                                    borderRadius: dp(20),
+                                    borderColor: "transparent",
+                                }}
+                                // The picture rings and grows, as on Android and Samsung (docs/decisions/tv.md); the tile stays.
+                                focusedStyle={{ borderColor: "transparent", backgroundColor: "transparent" }}
                             >
-                                {() => (
+                                {(focused) => (
                                     <>
-                                        <Avatar profile={p} size={dp(96)} />
+                                        <RingedAvatar profile={p} size={dp(96)} focused={focused} />
                                         <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(16), fontWeight: "600" }}>
                                             {p.name}
                                         </Text>
