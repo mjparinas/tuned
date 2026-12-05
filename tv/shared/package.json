@@ -46,6 +46,7 @@
     "./seen": "./src/seen.ts",
     "./history-import": "./src/history-import.ts",
     "./intro": "./src/intro.ts",
+    "./credits": "./src/credits.ts",
     "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",
     "./recording": "./src/recording.ts",

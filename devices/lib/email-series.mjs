@@ -115,7 +115,7 @@ export const SERIES = [
             "Summaries, cast and trailers, kept on your device so pages open instantly the second time.",
             "Real episode names and pictures instead of rows of S1 E1, S1 E2.",
             "Continue watching picks up where you stopped, and shows flag new episodes since you last looked.",
-            "Skip intro learns each show's opening, so the button turns up at the right moment.",
+            "Skip intro and Skip credits learn each show's opening and ending, so the buttons turn up at the right moment.",
         ],
         cta: { label: "See Movies and shows in Tuned", path: "/#fg-library" },
     },

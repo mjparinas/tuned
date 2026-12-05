@@ -117,6 +117,15 @@ import {
     showButton,
     type Intro,
 } from "@tuned/shared/intro";
+import {
+    creditsLength,
+    DEFAULT_SKIP_CREDITS_MS,
+    getLearnedCredits,
+    isSkipCreditsMs,
+    learnCredits,
+    setLearnedCredits,
+    showCreditsButton,
+} from "@tuned/shared/credits";
 import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
 import { accountSnapshotKey, dropRemovedElsewhere } from "@tuned/shared/continue-edit";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
@@ -277,6 +286,8 @@ export interface Prefs extends Hiding, PlayerPrefs {
     playlistRefreshHours: RefreshHours;
     /** Settings › Skip intro button length in ms (0 = Off). */
     skipIntroMs: number;
+    /** Settings › Skip credits button length in ms (0 = Off). */
+    skipCreditsMs: number;
     /** Settings › Play next episode automatically. */
     autoPlayNext: boolean;
     /** Pinned category chips (`g:<kind>:<group>` keys, one per line), synced with the account. */
@@ -329,6 +340,7 @@ export const DEFAULT_PREFS: Prefs = {
     autoSubtitles: true,
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
@@ -722,6 +734,8 @@ export class AppModel {
     /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
     private introLesson = new Lesson();
     private learnedIntro: Intro | null = null;
+    /** How long this show's credits run, learned from going to the next episode by hand. */
+    private learnedCredits: number | null = null;
     private skippingIntro = false;
     /** Android/core showKey for the episode playing (backup map key). */
     private introShowKey: string | null = null;
@@ -1413,6 +1427,7 @@ export class AppModel {
                         ? saved.playlistRefreshHours
                         : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
+                    skipCreditsMs: isSkipCreditsMs(saved.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_PREFS.skipCreditsMs,
                     autoPlayNext: saved.autoPlayNext !== false,
                     pinnedGroups: typeof saved.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_PREFS.pinnedGroups,
                     hiddenGroups: Array.isArray(saved.hiddenGroups)
@@ -2479,6 +2494,7 @@ export class AppModel {
         this.skippingIntro = false;
         this.introShowKey = this.introKeyFor(item);
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
+        this.learnedCredits = this.introShowKey ? await getLearnedCredits(this.shared, this.introShowKey).catch(() => null) : null;
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
         const url = await this.resolveUrl(item.url);
         const startAt = resumeFrom(this.state.prefs, from);
@@ -2590,16 +2606,43 @@ export class AppModel {
     }
 
     /** Episode end (or Settings auto-play): start the next of the same show, one connection. */
-    async playNextEpisode(): Promise<void> {
+    async playNextEpisode(byHand = true): Promise<void> {
         const vod = this.state.vod;
         const next = this.nextEpisodePlayable();
         if (!next || !vod?.queue) return;
+        // Going there by hand near the end teaches how long this show's credits run.
+        const where = byHand ? this.services.player.position?.() : undefined;
+        const learned = where && this.introShowKey ? learnCredits(where.at * 1000, where.length * 1000) : null;
+        if (learned != null && this.introShowKey) {
+            // Saved before the next episode opens, so that episode already reads it.
+            await setLearnedCredits(this.shared, this.introShowKey, learned)
+                .then(() => {
+                    if (this.state.account) launchSafely("credits.backup", () => this.runBackupSync());
+                })
+                .catch(() => undefined);
+        }
         const at = vod.queue.findIndex((item) => item.id === next.id);
         await this.playVod({ ...next, queue: at >= 0 ? vod.queue.slice(at) : vod.queue }, 0);
     }
 
     nextEpisodeVisible(atSec: number, lengthSec: number): boolean {
         return !!this.nextEpisodePlayable() && nearEpisodeEnd(lengthSec * 1000, atSec * 1000);
+    }
+
+    /**
+     * Whether Skip credits should show: an episode with a next one, in its credits (the show's learned length, else
+     * Settings'). With the controls up near the end, the labelled Next episode button is already there.
+     */
+    skipCreditsVisible(atSec: number, lengthSec: number, paused: boolean, controlsUp: boolean): boolean {
+        if (paused || !this.nextEpisodePlayable()) return false;
+        if (controlsUp && this.nextEpisodeVisible(atSec, lengthSec)) return false;
+        const length = creditsLength(this.learnedCredits, this.state.prefs.skipCreditsMs, lengthSec * 1000);
+        return showCreditsButton(atSec * 1000, lengthSec * 1000, length);
+    }
+
+    /** Skip credits: the next episode, without teaching anything (only a press of Next by hand does). */
+    skipCredits(): void {
+        launchSafely("credits.skip", () => this.playNextEpisode(false));
     }
 
     skipIntroVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
@@ -2704,7 +2747,7 @@ export class AppModel {
             const where = this.services.player.position?.();
             if (where) this.pushHistory(vod, where.length || where.at, where.length);
             this.scrobbleEnd();
-            await this.playNextEpisode();
+            await this.playNextEpisode(false);
             return;
         }
         await this.stopPlaying();

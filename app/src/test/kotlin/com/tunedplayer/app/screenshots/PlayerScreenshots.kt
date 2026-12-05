@@ -41,11 +41,13 @@ import com.tunedplayer.app.player.StreamInfo
 import com.tunedplayer.app.player.TvControls
 import com.tunedplayer.app.player.TvState
 import com.tunedplayer.app.player.ViewPlayer
+import com.tunedplayer.app.player.addSkipButton
 import com.tunedplayer.app.player.backButton
 import com.tunedplayer.app.player.placeBesideCaptions
 import com.tunedplayer.app.player.placePlaybackAction
 import com.tunedplayer.app.player.playerClock
 import com.tunedplayer.app.player.sampleAudioTracks
+import com.tunedplayer.app.player.skipButton
 import com.tunedplayer.app.player.subtitleText
 import com.tunedplayer.app.player.tintScrubber
 import com.tunedplayer.app.player.titleText
@@ -407,6 +409,22 @@ class PlayerScreenshots {
         zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("player-channel-card.png")
+    }
+
+    /**
+     * Skip credits (Melvin, 2026-12-05): the button at the bottom right during an episode's credits, over the picture
+     * with the controls hidden, where Skip intro sits near the start.
+     */
+    @Test
+    fun skipCredits() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
+        val button = skipButton(activity, R.string.skip_credits) {}
+        root.addSkipButton(button)
+        button.visibility = View.VISIBLE
+        activity.setContentView(root)
+        shadowOf(Looper.getMainLooper()).idle()
+        root.captureRoboImage("player-skip-credits.png")
     }
 
     /** The sleep timer picker with a running timer: shows time left, +15 min, Turn off, End of programme and presets. */
