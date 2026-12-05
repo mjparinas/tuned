@@ -2,6 +2,8 @@
 
 Built for the Amazon Developer Console from Tuned’s brand mark and sample-data screenshots (no real providers, networks or sports brands). [Fire TV](../decisions/tv.md#fire-tv), [premium](../decisions/premium.md).
 
+App title, short description, full description and keywords: see [`listing.txt`](listing.txt) (paste into the Console; never name a provider, channel or sports brand).
+
 ## Upload map
 
 ### Tablet assets (required even for Fire TV)
