@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.IntroSkip
+import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -23,16 +24,16 @@ import kotlinx.coroutines.isActive
 /**
  * The "Skip intro" button on episodes (see [IntroSkip]): it shows near the start, at the bottom right, and jumps past
  * the intro. A skip forward by hand near the start hides it for the rest of the episode and teaches Tuned where this
- * show's intro is, for its next episodes ([IntroSkip.Lesson]).
+ * show's intro is, for its next episodes ([IntroSkip.Lesson]). It also owns [SkipCredits], the same button for the
+ * end of an episode, so the player wires up one feature for both.
  */
 class SkipIntro(
     private val activity: ComponentActivity,
     private val player: () -> ExoPlayer?,
     private val current: () -> ItemEntity?,
-    private val lengthMs: () -> Long,
+    private val settings: () -> AppSettings,
 ) {
     private val store = IntroStore(activity.applicationContext)
-    private val density = activity.resources.displayMetrics.density
     private var showKey: String? = null
     private var itemId: Long? = null
 
@@ -43,25 +44,8 @@ class SkipIntro(
     private var lesson = IntroSkip.Lesson()
     private var skipping = false
 
-    private val button =
-        TextView(activity).apply {
-            text = activity.getString(R.string.skip_intro)
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            val padH = (20 * density).toInt()
-            val padV = (10 * density).toInt()
-            setPadding(padH, padV, padH, padV)
-            background =
-                GradientDrawable().apply {
-                    cornerRadius = 6 * density
-                    setColor(BACKGROUND)
-                    setStroke((1 * density).toInt(), Color.WHITE)
-                }
-            isFocusable = true
-            isClickable = true
-            visibility = View.GONE
-            setOnClickListener { skip() }
-        }
+    private val button = skipButton(activity, R.string.skip_intro, ::skip)
+    private val credits = SkipCredits(activity, player, current) { settings().skipCreditsMs }
 
     /** Learns from seeks the person makes; the button's own jump doesn't count. */
     val listener =
@@ -71,7 +55,8 @@ class SkipIntro(
                 newPosition: Player.PositionInfo,
                 reason: Int,
             ) {
-                if (reason != Player.DISCONTINUITY_REASON_SEEK || oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return
+                if (reason != Player.DISCONTINUITY_REASON_SEEK) return
+                if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return credits.onEpisodeChanged(oldPosition, newPosition)
                 if (skipping) {
                     skipping = false
                     return
@@ -86,18 +71,12 @@ class SkipIntro(
         }
 
     fun attach(root: FrameLayout) {
-        root.addView(
-            button,
-            FrameLayout
-                .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
-                .apply {
-                    marginEnd = (24 * density).toInt()
-                    bottomMargin = (BOTTOM_DP * density).toInt()
-                },
-        )
+        root.addSkipButton(button)
+        credits.attach(root)
         activity.lifecycleScope.launchSafely("SkipIntro") {
             while (isActive) {
                 update()
+                credits.update()
                 delay(CHECK_MS)
             }
         }
@@ -119,7 +98,7 @@ class SkipIntro(
             }
         }
         val p = player()
-        val offer = IntroSkip.intro(intro, lengthMs())
+        val offer = IntroSkip.intro(intro, settings().skipIntroMs)
         val show =
             key != null && !lesson.skipped && p != null && p.isPlaying &&
                 !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(p.currentPosition, offer)
@@ -128,7 +107,7 @@ class SkipIntro(
 
     private fun skip() {
         val p = player() ?: return
-        val offer = IntroSkip.intro(intro, lengthMs()) ?: return
+        val offer = IntroSkip.intro(intro, settings().skipIntroMs) ?: return
         skipping = true
         p.seekTo(offer.endMs)
         button.visibility = View.GONE
@@ -136,7 +115,47 @@ class SkipIntro(
 
     private companion object {
         const val CHECK_MS = 500L
-        const val BOTTOM_DP = 112
-        const val BACKGROUND = 0x99000000.toInt()
     }
+}
+
+private const val SKIP_BOTTOM_DP = 112
+private const val SKIP_BACKGROUND = 0x99000000.toInt()
+
+/** The look Skip intro and Skip credits share: a quiet outlined label over the picture, hidden until it applies. */
+internal fun skipButton(
+    activity: ComponentActivity,
+    label: Int,
+    onClick: () -> Unit,
+): TextView = TextView(activity).apply {
+    val density = activity.resources.displayMetrics.density
+    text = activity.getString(label)
+    setTextColor(Color.WHITE)
+    textSize = 15f
+    val padH = (20 * density).toInt()
+    val padV = (10 * density).toInt()
+    setPadding(padH, padV, padH, padV)
+    background =
+        GradientDrawable().apply {
+            cornerRadius = 6 * density
+            setColor(SKIP_BACKGROUND)
+            setStroke((1 * density).toInt(), Color.WHITE)
+        }
+    isFocusable = true
+    isClickable = true
+    visibility = View.GONE
+    setOnClickListener { onClick() }
+}
+
+/** Bottom right, clear of the seek bar. */
+internal fun FrameLayout.addSkipButton(button: View) {
+    val density = resources.displayMetrics.density
+    addView(
+        button,
+        FrameLayout
+            .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+            .apply {
+                marginEnd = (24 * density).toInt()
+                bottomMargin = (SKIP_BOTTOM_DP * density).toInt()
+            },
+    )
 }

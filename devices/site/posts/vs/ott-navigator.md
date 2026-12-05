@@ -1,13 +1,14 @@
 ---
 title: "Tuned vs OTT Navigator"
-description: "OTT Navigator and Tuned compared: guide, catch-up, profiles, multi-window and price. A side-by-side IPTV player comparison, with sources."
+description: "OTT Navigator and Tuned compared: fold-duplicate failover, Sports Center, Live events Tune, guide, multi-window and price. A fair IPTV player comparison, with sources."
 date: 2026-11-19
+updated: 2026-12-05
 kind: compare
 ---
 
 <figure class="cover"><img src="/blog/img/posts/vs-ott-navigator.jpg" alt="Tuned's TV guide grid on a TV beside Live TV on a phone" width="1200" height="760"></figure>
 
-OTT Navigator, from Scillarium Studio, is a deep, highly configurable player that runs on phones, tablets and TV boxes. Tuned aims for fewer settings to learn and a player that gets out of your way. Here is how they compare.
+OTT Navigator, from Scillarium Studio, is a deep, highly configurable player that runs on phones, tablets and TV boxes. Tuned aims for fewer settings to learn and a player that gets out of your way. They overlap more than most comparisons suggest: both can switch to another copy of a channel when one fails, and both can read events from pay-per-view slot names. The differences that matter are defaults, one-connection discipline, and whether the app **tries** streams for you.
 
 ## At a glance
 
@@ -42,33 +43,39 @@ Tuned's prices are what Google Play charges in the United States; Play shows the
 
 - **Multi-window mode** for watching several streams at once. Tuned keeps to one connection.
 - **Lots of knobs.** If you like tuning every part of a player, OTT Navigator has more of them.
+- **Fold duplicate channels (Premium).** When the same channel comes from several playlists or providers, OTT Navigator can fold them into one entry and **switch to the next source by itself** on error ([OTT Navigator FAQ](https://faq.ott-nav.com/providers/multiple-providers), [auto-retry](https://faq.ott-nav.com/playback/auto-retry)).
+- **Sports Center (Premium, from 1.7.6.1).** Lists today's games from sport-channel guides **and** from event-channel names when the guide is only a placeholder, then lets you pick a LIVE, time-shifted or repeat channel ([Sports Center](https://faq.ott-nav.com/features/sports-center)).
 
 ## Where Tuned is ahead
 
+- **Tune, not just a list.** Live events include empty pay-per-view slot names, then **Tune tries candidate streams one at a time until one plays**, English first, one connection at a time — OTT Sports Center shows the channels and you pick.
+- **Backup copies on by default, free.** Tuned switches to another copy of the same channel when one dies without a Premium fold setting or a home server.
+- **One stream connection, ever.** Fold-and-switch and multi-window can open more than one connection; Tuned never does.
 - **Live TV pause that doesn't depend on the provider.** Tuned keeps up to an hour of the channel on the device, so pause and rewind work on any live channel, archive or not.
 - **Recording and offline downloads.**
 - **Film and show pages** from TMDB, Trakt, and subtitle search.
 - **Simple by default.** Common choices are already set, and everything else is in Settings.
 
-## What Tuned does that most players don't
+## What both do (and how they differ)
 
-- **Opens straight to your channels.** The playlist and guide live on the device, so the app shows channels the moment it opens and keeps them fresh in the background. Lists page straight from the database, so a playlist with tens of thousands of streams scrolls smoothly.
-- **One stream connection, ever.** The player, downloads, recordings, channel scans and backup copies take turns on a single connection, and anything in the background waits while you watch. Providers limit connections per account, and Tuned never uses a second one.
-- **Live events from your guide.** Today's games and fights are pulled out of the guide into one page. Tune finds a working English stream for an event, one channel at a time, and you can follow a team, league or fighter to get an alert before they play.
-- **Backup copies and dead channels.** When a channel has several copies, Tuned tries the next one if the first won't play, and a channel scan hides channels that never work, without blaming them for a slow internet connection or a busy server.
+- **Opens straight to your channels.** Tuned keeps the playlist and guide on the device and pages lists from the database, so a huge playlist still scrolls smoothly.
+- **Recovering when a channel fails.** Both can move to another source. OTT Navigator does it after you fold duplicates (Premium). Tuned does it from same-playlist copies by default, free, and never opens a second connection while it tries.
+- **Today's games.** Both can surface events from guides and from pay-per-view-style channel names. OTT Navigator's Sports Center lists them for you to open; Tuned's Live events adds **Tune** and **Next stream** so the app keeps trying until a stream works.
 - **Real names over numbers.** Episodes show their real titles from TMDB rather than "S1 E1", and tapping an actor opens everything they've been in, with what's in your playlist marked.
 - **Sign in on a TV with your phone.** Scan a QR code on the TV and type the login on your phone instead of with the remote.
 
 ## Which one to pick
 
-If you want a player you can configure endlessly, or several streams at once, OTT Navigator is worth a look. If you want something that opens fast and stays simple while still doing recording, downloads and live pause, try Tuned.
+If you want a player you can configure endlessly, or several streams at once, OTT Navigator is worth a look. If you want something that opens fast, stays on one connection, and **tunes** a live event for you instead of leaving you to click through copies, try Tuned.
 
 ## Sources
 
-Checked on 19 November 2026. Features and prices change, so check the developer's page before you buy.
+First checked on 19 November 2026; failover and Sports Center wording re-checked against OTT Navigator's own FAQ on **5 December 2026**. Features and prices change, so check the developer's page before you buy.
 
+- [OTT Navigator: fold duplicate channels](https://faq.ott-nav.com/providers/multiple-providers)
+- [OTT Navigator: auto-retry and switching](https://faq.ott-nav.com/playback/auto-retry)
+- [OTT Navigator: Sports Center](https://faq.ott-nav.com/features/sports-center)
+- [OTT Navigator changelog](https://faq.ott-nav.com/changelog)
 - [OTT Navigator (BlueStacks listing)](https://www.bluestacks.com/campaign/studio.scillarium.ottnavigator/en)
-- [OTT Navigator 1.6.7.7 release notes (APKMirror)](https://www.apkmirror.com/apk/sia-scillarium-studio/ott-navigator-iptv/ott-navigator-iptv-1-6-7-7-release/)
-- [OTT Navigator on SourceForge](https://sourceforge.net/app/ott-navigator-iptv/android/)
 
 More comparisons: [all Tuned comparisons](/blog/vs/), [the best IPTV player for Android TV](/blog/roundups/best-iptv-player-android-tv/) and [TiviMate alternatives](/blog/roundups/tivimate-alternatives/).

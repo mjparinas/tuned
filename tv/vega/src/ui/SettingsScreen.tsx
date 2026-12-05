@@ -4,6 +4,7 @@
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import type { ImportProgress } from "@tuned/shared/history-import";
+import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
@@ -876,6 +877,14 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
                                 const at = choices.indexOf(state.prefs.skipIntroMs as (typeof choices)[number]);
                                 void model.setPrefs({ skipIntroMs: choices[(at + 1) % choices.length] });
+                            }}
+                        />
+                        <Choice
+                            label={t.skipCreditsSetting}
+                            value={state.prefs.skipCreditsMs === 0 ? t.skipIntroOff : t.seconds(state.prefs.skipCreditsMs / 1000)}
+                            onPress={() => {
+                                const at = SKIP_CREDITS_MS.indexOf(state.prefs.skipCreditsMs as (typeof SKIP_CREDITS_MS)[number]);
+                                void model.setPrefs({ skipCreditsMs: SKIP_CREDITS_MS[(at + 1) % SKIP_CREDITS_MS.length] });
                             }}
                         />
                     </Section>

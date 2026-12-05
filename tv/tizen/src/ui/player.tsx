@@ -27,6 +27,8 @@ import {
     position,
     retry,
     seekBy,
+    skipCredits,
+    skipCreditsVisible,
     skipIntro,
     skipIntroVisible,
     step,
@@ -418,6 +420,11 @@ export function Player() {
             {skipIntroVisible() && !timingOpen.current ? (
                 <div class="skip-intro">
                     <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
+            ) : null}
+            {skipCreditsVisible(shown) && !timingOpen.current ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipCredits} onClick={() => skipCredits()} />
                 </div>
             ) : null}
             {timingOpen.current && TimingPanel ? (

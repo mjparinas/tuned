@@ -95,7 +95,7 @@ class PlayerActivity : FragmentActivity() {
                     ?.toLongOrNull()
                     ?.let { id -> queue.firstOrNull { it.id == id } }
             },
-            lengthMs = { settings.skipIntroMs },
+            settings = { settings },
         )
     }
     private val levelBars by lazy { LevelBars(this) }

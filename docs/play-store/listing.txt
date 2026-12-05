@@ -11,6 +11,8 @@ Tuned includes no channels or programmes. You bring a playlist from your provide
 
 WHAT YOU GET
 • Live TV with a grid guide, search, filters, channel numbers and flip back
+• Live events from your guide and from pay-per-view slots whose guide is empty — tap Tune and Tuned tries streams one at a time until one plays
+• When a channel dies, Tuned switches to another copy of it, one connection at a time
 • Movies and shows with posters, ratings, details and real episode names
 • Favourites, Continue watching and offline downloads
 • Casting, picture-in-picture and a player that stays out of the way

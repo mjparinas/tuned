@@ -4,12 +4,16 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.tunedplayer.app.core.CreditsSkip
 import com.tunedplayer.app.core.IntroSkip
 import kotlinx.coroutines.flow.first
 
 private val Context.intros by preferencesDataStore(name = "intros")
 
-/** Each show's learned intro ([IntroSkip.learn]), by show key. Small, and kept apart from the settings and backups. */
+/**
+ * Each show's learned intro ([IntroSkip.learn]), by show key, and its learned credits ([CreditsSkip.learn]) under
+ * [CreditsSkip.key]. Small, and kept apart from the settings.
+ */
 class IntroStore(
     private val context: Context,
 ) {
@@ -27,12 +31,25 @@ class IntroStore(
         context.intros.edit { it.remove(stringPreferencesKey(showKey)) }
     }
 
-    /** Signing out: every learned intro is forgotten. */
+    /** How long the show's credits run, learned from going to the next episode by hand. */
+    suspend fun credits(showKey: String): Long? {
+        val raw = context.intros.data.first()[stringPreferencesKey(CreditsSkip.key(showKey))]
+        return CreditsSkip.decode(raw)
+    }
+
+    suspend fun setCredits(
+        showKey: String,
+        lengthMs: Long,
+    ) {
+        context.intros.edit { it[stringPreferencesKey(CreditsSkip.key(showKey))] = CreditsSkip.encode(lengthMs) }
+    }
+
+    /** Signing out: every learned intro and credits length is forgotten. */
     suspend fun clear() {
         context.intros.edit { it.clear() }
     }
 
-    /** Every learned intro as stored, by show key, for sync between devices ([SyncCopyRepository]). */
+    /** Every learned intro and credits length as stored, by key, for sync between devices ([SyncCopyRepository]). */
     suspend fun all(): Map<String, String> = context.intros.data
         .first()
         .asMap()
