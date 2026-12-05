@@ -153,7 +153,6 @@ class ExportPlaylistViewModel(
 
     override fun onCleared() {
         job?.cancel()
-        super.onCleared()
     }
 
     private companion object {
