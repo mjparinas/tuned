@@ -146,6 +146,7 @@ private val KNOWN_KEYS =
         "accent",
         "lighter_mode",
         "warm_next_screens",
+        "vibrate_on_taps",
         "tv_offset_x",
         "tv_offset_y",
         "tv_zoom",

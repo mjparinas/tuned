@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">点按时振动</string>
+    <string name="settings_vibrate_summary">收藏、设置提醒、调整顺序或长按时轻微振动</string>
+    <string name="reminder_set_before">我们会在《%2$s》开始前 %1$d 分钟提醒你</string>
+    <string name="reminder_set_at_start">《%1$s》开始时我们会提醒你</string>
+</resources>

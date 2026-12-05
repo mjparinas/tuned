@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">Vibrer au toucher</string>
+    <string name="settings_vibrate_summary">Un léger retour quand vous ajoutez un favori, un rappel, réorganisez ou appuyez longuement</string>
+    <string name="reminder_set_before">Nous vous le rappellerons %1$d min avant %2$s</string>
+    <string name="reminder_set_at_start">Nous vous le rappellerons au début de %1$s</string>
+</resources>

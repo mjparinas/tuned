@@ -270,7 +270,7 @@ fun SearchScreen(
             // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
             section(R.string.search_in_guide, r.guide) { p ->
                 val onNow = p.start <= r.now
-                ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo) {
+                ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo, initialsOf = p.channelName) {
                     if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
                 }
             }
@@ -321,6 +321,8 @@ private fun ResultRow(
     title: String,
     subtitle: String,
     image: String?,
+    /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
+    initialsOf: String = title,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
@@ -332,7 +334,7 @@ private fun ResultRow(
             .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Logo(image, Modifier.size(44.dp))
+        Logo(image, Modifier.size(44.dp), name = initialsOf)
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

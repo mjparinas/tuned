@@ -96,6 +96,16 @@ internal fun AppearancePage(
     ) { on ->
         vm.update { it.copy(warmNextScreens = on) }
     }
+    // A TV has nothing to vibrate, so the switch only shows on phones and tablets.
+    if (!isTelevision()) {
+        SwitchRow(
+            stringResource(R.string.settings_vibrate),
+            settings.vibrateOnTaps,
+            stringResource(R.string.settings_vibrate_summary),
+        ) { on ->
+            vm.update { it.copy(vibrateOnTaps = on) }
+        }
+    }
     // Overscan differs by TV, so calibration only shows there; phones and tablets have no crop to fix.
     if (isTelevision()) {
         SettingRow(

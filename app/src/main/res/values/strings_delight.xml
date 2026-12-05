@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Haptics and the reminder confirmation (docs/decisions/accessibility.md, docs/decisions/branding.md). -->
+    <string name="settings_vibrate">Vibrate on taps</string>
+    <string name="settings_vibrate_summary">A light tick when you favourite, set a reminder, reorder or long-press</string>
+    <string name="reminder_set_before">We\'ll remind you %1$d min before %2$s</string>
+    <string name="reminder_set_at_start">We\'ll remind you when %1$s starts</string>
+</resources>
