@@ -98,17 +98,68 @@ export function isAccent(value: unknown): value is Accent {
 }
 
 /**
- * Dark-theme primary (focus ring / filled buttons) and swatch for each accent, from Android's Theme.kt dark tones
- * and Accent.swatch light tones.
+ * Dark-theme action and selection colours from Android's Theme.kt, plus the Appearance swatches and TV glow.
  */
-export const ACCENT_LOOK: Record<Accent, { primary: string; onPrimary: string; swatch: string; glow: string }> = {
-    VIOLET: { primary: "#c9beff", onPrimary: "#2b10a0", swatch: "#6d4aff", glow: "rgba(109, 74, 255, 0.22)" },
-    BLUE: { primary: "#b0c6ff", onPrimary: "#002d6e", swatch: "#1b57c4", glow: "rgba(27, 87, 196, 0.22)" },
-    TEAL: { primary: "#5fdcc3", onPrimary: "#00382f", swatch: "#006b5c", glow: "rgba(0, 107, 92, 0.22)" },
-    GREEN: { primary: "#9cd67d", onPrimary: "#0b3900", swatch: "#386a20", glow: "rgba(56, 106, 32, 0.22)" },
-    ORANGE: { primary: "#ffb68b", onPrimary: "#532200", swatch: "#9a4600", glow: "rgba(154, 70, 0, 0.22)" },
-    PINK: { primary: "#ffb0cf", onPrimary: "#640039", swatch: "#b0136e", glow: "rgba(176, 19, 110, 0.22)" },
-    RED: { primary: "#ffb3b1", onPrimary: "#680011", swatch: "#bb1a2c", glow: "rgba(187, 26, 44, 0.22)" },
+export const ACCENT_LOOK: Record<
+    Accent,
+    { primary: string; onPrimary: string; container: string; onContainer: string; swatch: string; glow: string }
+> = {
+    VIOLET: {
+        primary: "#c9beff",
+        onPrimary: "#2b10a0",
+        container: "#4325d6",
+        onContainer: "#e6deff",
+        swatch: "#6d4aff",
+        glow: "rgba(109, 74, 255, 0.22)",
+    },
+    BLUE: {
+        primary: "#b0c6ff",
+        onPrimary: "#002d6e",
+        container: "#00449b",
+        onContainer: "#d9e2ff",
+        swatch: "#1b57c4",
+        glow: "rgba(27, 87, 196, 0.22)",
+    },
+    TEAL: {
+        primary: "#5fdcc3",
+        onPrimary: "#00382f",
+        container: "#005045",
+        onContainer: "#9ff2df",
+        swatch: "#006b5c",
+        glow: "rgba(0, 107, 92, 0.22)",
+    },
+    GREEN: {
+        primary: "#9cd67d",
+        onPrimary: "#0b3900",
+        container: "#205107",
+        onContainer: "#b8f397",
+        swatch: "#386a20",
+        glow: "rgba(56, 106, 32, 0.22)",
+    },
+    ORANGE: {
+        primary: "#ffb68b",
+        onPrimary: "#532200",
+        container: "#763300",
+        onContainer: "#ffdbc8",
+        swatch: "#9a4600",
+        glow: "rgba(154, 70, 0, 0.22)",
+    },
+    PINK: {
+        primary: "#ffb0cf",
+        onPrimary: "#640039",
+        container: "#8c0053",
+        onContainer: "#ffd8e7",
+        swatch: "#b0136e",
+        glow: "rgba(176, 19, 110, 0.22)",
+    },
+    RED: {
+        primary: "#ffb3b1",
+        onPrimary: "#680011",
+        container: "#92001c",
+        onContainer: "#ffdad9",
+        swatch: "#bb1a2c",
+        glow: "rgba(187, 26, 44, 0.22)",
+    },
 };
 
 export const DEFAULT_BG = "#121018";

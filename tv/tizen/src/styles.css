@@ -2,15 +2,19 @@
    every screen inside the overscan margin (tv.md › TvSafeArea). One 1920 x 1080 canvas; the TV scales it. */
 :root {
     --ink: #121018;
-    --card: #1e1a2b;
-    --card-high: #2a2540;
-    --text: #f4f2fa;
-    --muted: #b3adc6;
+    --card: #1e1c25;
+    --card-high: #29262f;
+    --text: #e6e1ea;
+    --muted: #cac4d0;
     --violet: #6d4aff;
-    --violet-soft: #b5a3ff;
-    --teal: #00c2a8;
-    --error: #ff8a80;
-    --ring: #c9bbff;
+    --violet-soft: #c9beff;
+    --on-primary: #2b10a0;
+    --primary-container: #4325d6;
+    --on-primary-container: #e6deff;
+    --accent-glow: rgba(109, 74, 255, 0.22);
+    --teal: #5fdcc3;
+    --error: #ffb4ab;
+    --ring: #c9beff;
     /* Player overlays keep the default 12/16 dp margin (24/32 px); screens use the calibrated four sides. */
     --safe-y: 32px;
     --safe-x: 24px;
@@ -75,7 +79,7 @@ body:not(.playing) #surface {
     inset: 0;
     /* Content inside the calibrated overscan margin; the background still fills the whole canvas (bleed). */
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: radial-gradient(1400px 600px at 50% -200px, #2a2147, transparent 70%) no-repeat var(--ink);
+    background: radial-gradient(1400px 600px at 12% 0%, var(--accent-glow), transparent 70%) no-repeat var(--ink);
 }
 
 body.playing .layer {
@@ -148,9 +152,7 @@ p {
 }
 
 [data-focus]:focus {
-    box-shadow:
-        0 0 0 4px var(--ring),
-        0 0 24px rgba(181, 163, 255, 0.45);
+    box-shadow: 0 0 0 4px var(--ring);
 }
 
 /* ---- Pieces ---- */
@@ -182,13 +184,18 @@ p {
 }
 
 .button.primary {
-    background: var(--violet);
-    color: #fff;
+    background: var(--violet-soft);
+    color: var(--on-primary);
 }
 
 .button:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: var(--text);
+}
+
+.button.primary:focus {
+    background: var(--violet-soft);
+    color: var(--on-primary);
 }
 
 .button[disabled] {
@@ -295,13 +302,12 @@ p {
 }
 
 .chip.picked {
-    background: var(--violet);
-    color: #fff;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
 }
 
-.chip:focus {
-    background: #fff;
-    color: var(--ink);
+.chip:not(.picked):focus {
+    background: var(--card-high);
 }
 
 .chip .count {
@@ -316,6 +322,21 @@ p {
     overflow: hidden;
     padding: 8px 6px 24px;
     height: 96px;
+}
+
+.live-toolbar {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.live-toolbar .groups {
+    flex: 1;
+    min-width: 0;
+}
+
+.live-toolbar > .chip {
+    margin: 8px 0 0 6px;
 }
 
 .field {
@@ -391,9 +412,7 @@ p {
 }
 
 .cell:focus > * {
-    box-shadow:
-        0 0 0 4px var(--ring),
-        0 0 24px rgba(181, 163, 255, 0.45);
+    box-shadow: 0 0 0 4px var(--ring);
     background: var(--card-high);
 }
 
@@ -523,13 +542,12 @@ p {
 }
 
 .rail-item.picked {
-    color: var(--text);
-    background: var(--card);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
 }
 
-.rail-item:focus {
-    color: var(--ink);
-    background: #fff;
+.rail-item:not(.picked):focus {
+    background: var(--card-high);
 }
 
 .rail-item .icon {
@@ -720,8 +738,8 @@ p {
 }
 
 button.row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card-high);
+    color: var(--text);
 }
 
 .switch {
@@ -1183,8 +1201,8 @@ button.row:focus {
 }
 
 .grid:focus .prog.on {
-    color: var(--ink);
-    background: #fff;
+    color: var(--on-primary-container);
+    background: var(--primary-container);
     box-shadow: 0 0 0 4px var(--ring);
 }
 
@@ -1193,7 +1211,7 @@ button.row:focus {
 }
 
 .grid:focus .prog.on .replay {
-    color: var(--violet);
+    color: var(--on-primary-container);
 }
 
 .now-line {
@@ -1338,8 +1356,8 @@ button.row:focus {
 }
 
 .dialog.lists button.row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: var(--text);
 }
 
 .dialog.lists .field {
@@ -1364,8 +1382,8 @@ button.row:focus {
 }
 
 .dialog.continue-edit button.row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: var(--text);
 }
 
 .dialog.continue-edit .continue-edit-name {
@@ -1598,8 +1616,8 @@ button.row:focus {
 }
 
 .event-row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card-high);
+    color: var(--text);
 }
 
 .event-row .when {
@@ -1614,7 +1632,7 @@ button.row:focus {
 }
 
 .event-row:focus .when {
-    color: var(--ink);
+    color: var(--text);
 }
 
 .event-title {
@@ -1823,8 +1841,8 @@ button.row:focus {
 }
 
 .whats-new-header {
-    background: var(--violet);
-    color: var(--text);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
     border-radius: 32px;
     padding: 36px;
     display: flex;

@@ -254,6 +254,8 @@ export const zh: Strings = {
         return unit === "s" ? `大约还剩 ${value} 秒` : unit === "m" ? `大约还剩 ${value} 分钟` : `大约还剩 ${value} 小时`;
     },
     guideGrid: "以节目表网格显示直播电视",
+    guideView: "节目指南",
+    listView: "列表",
     gridHint: "绿色键在列表和节目表网格之间切换",
     today: "今天",
     catchUp: "回看",

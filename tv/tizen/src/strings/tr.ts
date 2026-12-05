@@ -255,6 +255,8 @@ export const tr: Strings = {
         return unit === "s" ? `yaklaşık ${value} sn kaldı` : unit === "m" ? `yaklaşık ${value} dk kaldı` : `yaklaşık ${value} sa kaldı`;
     },
     guideGrid: "Canlı TV'yi yayın akışı tablosu olarak göster",
+    guideView: "Rehber",
+    listView: "Liste",
     gridHint: "Yeşil, liste ile yayın akışı tablosu arasında geçiş yapar",
     today: "Bugün",
     catchUp: "Tekrar izle",

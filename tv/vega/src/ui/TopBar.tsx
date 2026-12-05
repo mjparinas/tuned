@@ -7,18 +7,20 @@ import type { AppModel, State } from "../app/model";
 import { Brand, Focusable } from "./parts";
 import { Avatar } from "./ProfilesScreen";
 import { t } from "./strings";
-import { colours, useDp } from "./theme";
+import { useColours, useDp } from "./theme";
 
 export type Tab = "live" | "movies" | "shows" | "search" | "settings";
 
 function TabButton({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
     const dp = useDp();
+    const colours = useColours();
     return (
         <Focusable
             onPress={onPress}
             accessibilityRole="tab"
             accessibilityLabel={label}
             accessibilityState={{ selected: on }}
+            focusedStyle={on ? { backgroundColor: colours.primarySoft } : undefined}
             style={{
                 minHeight: dp(36),
                 paddingHorizontal: dp(16),
@@ -55,6 +57,7 @@ function ProfileBadge({ model, state }: { model: AppModel; state?: State }) {
 
 export function TopBar({ model, state, tab, status }: { model: AppModel; state?: State; tab: Tab; status?: React.ReactNode }) {
     const dp = useDp();
+    const colours = useColours();
     const open = (to: Tab) => {
         if (to === tab) return;
         if (to === "movies" || to === "shows") void model.openBrowse(to);
