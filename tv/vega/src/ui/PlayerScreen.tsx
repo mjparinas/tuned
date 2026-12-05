@@ -26,8 +26,9 @@ import { CaptionLine, TimingPanel, type TimingRow } from "./Captions";
 import { LockPin } from "./Locks";
 import { MiniGuide } from "./MiniGuide";
 import { SleepTimerPanel } from "./SleepTimerPanel";
-import { Button, Focusable, ProgressBar, Spinner } from "./parts";
-import { language, locale, t } from "./strings";
+import { clock, Fade, onNow, shareOf, UpNext, useZapBanner, ZapBanner } from "./ChannelBanner";
+import { Button, ChannelLogo, Focusable, NowBar, ProgressBar, Spinner } from "./parts";
+import { language, t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
 import { clockTime } from "../core/progress";
 
@@ -42,8 +43,6 @@ function vegaScalingMode(fit: VideoFit): "fit" | "fill" | "strech" {
     if (fit === "STRETCH") return "strech";
     return "fit";
 }
-
-const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export interface PlayerHandle {
     /** Back: true when it was used to hide the controls, so the player stays open. */
@@ -68,6 +67,10 @@ export const PlayerScreen = React.forwardRef<
             tracks?: { audio: OfferedTrack[]; text: OfferedTrack[] };
             /** Preview: seed stream info pills (resolution, fps, codec, speakers). */
             pills?: StreamPills;
+            /** Preview: the channel-change banner on screen. */
+            zap?: boolean;
+            /** Preview: the time of day, for the guide's progress and the clock. */
+            now?: number;
         };
     }
 >(function PlayerScreen({ model, state, player, shown }, ref) {
@@ -102,6 +105,7 @@ export const PlayerScreen = React.forwardRef<
     const [pills, setPills] = React.useState<StreamPills>(shown?.pills ?? EMPTY_STREAM_PILLS);
     const audioCheckedFor = React.useRef<string | null>(null);
     const itemKey = vod?.id ?? state.channelId;
+    const zapShown = useZapBanner(vod || shown ? null : state.channelId, playback === "playing", !!shown?.zap);
 
     const syncTrackButtons = React.useCallback(() => {
         if (shown?.tracks) {
@@ -297,14 +301,20 @@ export const PlayerScreen = React.forwardRef<
             : state.sleepTimer?.kind === "end"
               ? sleepWords.buttonActive(sleepWords.badgeEnd)
               : sleepWords.title;
-    const nowMs = Date.now();
+    const nowMs = shown?.now ?? Date.now();
     const programmeEndMs = guide.find((p) => p.start <= nowMs && p.end > nowMs)?.end ?? null;
+    const nowNext = onNow(guide, nowMs);
+    const nowShare = shareOf(nowNext.now, nowMs);
     const audioLabel = audioTracks.length >= 2 ? `${t.audio}: ${trackName(audioTracks[audioAt] ?? audioTracks[0], audioAt)}` : t.audio;
     const textLabel =
         textTracks.length >= 1 ? `${t.captions}: ${textAt < 0 ? t.captionsOff : trackName(textTracks[textAt], textAt)}` : t.captions;
 
     React.useImperativeHandle(ref, () => ({
         back() {
+            if (state.upNext) {
+                void model.cancelUpNext();
+                return true;
+            }
             if (sleepOpen) {
                 setSleepOpen(false);
                 return true;
@@ -330,7 +340,7 @@ export const PlayerScreen = React.forwardRef<
     const canLiveRewind = !vod && hasPremium(state.account) && !!player.liveWindow();
 
     useTVEventHandler((event: HWEvent) => {
-        if (shown || event.eventKeyAction === 1 || searchOpen || sleepOpen || state.lockAsk) return;
+        if (shown || event.eventKeyAction === 1 || searchOpen || sleepOpen || state.lockAsk || state.upNext) return;
         const type = event.eventType;
         if (timing) {
             if (type === "up") setTimingRow((r) => (r > 0 ? ((r - 1) as TimingRow) : r));
@@ -634,24 +644,36 @@ export const PlayerScreen = React.forwardRef<
                         gap: dp(8),
                     }}
                 >
-                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: dp(14) }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: dp(14) }}>
+                        <ChannelLogo name={channel.name} logo={channel.logo} width={dp(72)} height={dp(40)} />
                         {showNumbers ? (
                             <Text style={{ color: colours.muted, fontSize: dp(18), fontVariant: ["tabular-nums"] }}>{channel.number}</Text>
                         ) : null}
-                        <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1 }}>
+                        <Text
+                            numberOfLines={1}
+                            style={{ color: colours.text, fontSize: dp(24), fontWeight: "600", flexShrink: 1, flexGrow: 1 }}
+                        >
                             {channel.name}
+                        </Text>
+                        <Text style={{ color: colours.text, fontSize: dp(20), fontWeight: "500", fontVariant: ["tabular-nums"] }}>
+                            {clock(nowMs)}
                         </Text>
                     </View>
                     <StreamPillsRow pills={pills} />
-                    {guide.slice(0, 2).map((p, i) => (
-                        <Text
-                            key={`${p.start}`}
-                            numberOfLines={1}
-                            style={{ color: i === 0 ? colours.text : colours.muted, fontSize: dp(15) }}
-                        >
-                            {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
-                        </Text>
-                    ))}
+                    {[nowNext.now, nowNext.next].map((p, i) =>
+                        p ? (
+                            <View key={`${p.start}`} style={{ gap: dp(6) }}>
+                                <Text numberOfLines={1} style={{ color: i === 0 ? colours.text : colours.muted, fontSize: dp(15) }}>
+                                    {`${i === 0 ? t.now : t.next}  ${clock(p.start)}–${clock(p.end)}  ${p.title}`}
+                                </Text>
+                                {i === 0 && nowShare !== null ? (
+                                    <View style={{ maxWidth: dp(520) }}>
+                                        <NowBar share={nowShare} />
+                                    </View>
+                                ) : null}
+                            </View>
+                        ) : null,
+                    )}
                     {paused ? <Text style={{ color: colours.primary, fontSize: dp(15), fontWeight: "600" }}>{t.paused}</Text> : null}
                     {canLiveRewind && player.liveBehind() ? (
                         <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
@@ -767,6 +789,12 @@ export const PlayerScreen = React.forwardRef<
                     <Button label={t.skipCredits} filled onPress={() => model.skipCredits()} />
                 </View>
             ) : null}
+            {channel ? (
+                <Fade shown={zapShown && !controls && !guideOpen && !state.lockAsk}>
+                    <ZapBanner channel={channel} guide={guide} now={nowMs} showNumber={showNumbers} />
+                </Fade>
+            ) : null}
+            {vod && state.upNext ? <UpNext model={model} state={state} now={shown?.now} /> : null}
             {timing ? <TimingPanel offsetMs={offsetMs} row={timingRow} /> : null}
             {state.lockAsk ? (
                 <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}>

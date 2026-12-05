@@ -11,7 +11,7 @@ import type { AppModel, State } from "../app/model";
 import type { Episode, Playable, Title } from "../core/models";
 import { clockTime } from "../core/progress";
 import { Poster } from "./BrowseScreen";
-import { Brand, Button, Focusable, Screen, Spinner } from "./parts";
+import { Brand, Button, Focusable, Screen, Skeleton, Spinner } from "./parts";
 import { t } from "./strings";
 import { colours, useDp } from "./theme";
 
@@ -322,7 +322,7 @@ function ShowPage({
                     </View>
                 </View>
             ) : (
-                <Spinner line={t.loadingEpisodes} />
+                <Skeleton kind="rows" count={4} line={t.loadingEpisodes} />
             );
     } else if (!episodes.length) {
         list = <Text style={{ color: colours.muted, fontSize: dp(15) }}>{t.noEpisodes}</Text>;
