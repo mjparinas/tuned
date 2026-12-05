@@ -114,6 +114,7 @@ Instant and scheduled live recording ported as far as Vega allows (`@tuned/share
 - **Scheduled recordings** from the guide (Record on a future programme) clash like Android and run while Tuned is open when nothing plays. Watching comes first.
 - **Unattended**: Vega 2.0 Task Manager periodic headless tasks can run up to about five minutes each. Tuned treats those as optional chunked capture hooks when a Task Manager Turbo Module is present; continuous multi-hour unattended recording without gaps is Partial. While-open scheduling always works.
 - Recordings are listed under Settings › Recordings.
+- **Series recording rules** (2026-12-05; [player](player.md) › Recording, [tv-parity](tv-parity.md)): rules sync with the Tuned account (`@tuned/shared/series-rules`, `copy.seriesRules`) and are noted under Settings › Recordings. Matching matches Android. Scheduling from a rule only runs while Tuned is open; continuous unattended series capture remains Partial (Task Manager chunks), same as other scheduled recordings.
 
 ## Left out, and why
 

@@ -6,6 +6,7 @@ import { forgetBackupSync, playlistRows, runBackupSync, type BackupRunResult } f
 import { hashText, type Item, type Programme } from "@tuned/shared";
 import type { PlaylistLogin } from "@tuned/shared/login";
 import type { CryptoLike, Fetch, Gunzip, KeyValueStore, Log } from "@tuned/shared/platform";
+import type { SeriesRule } from "@tuned/shared/series-rules";
 import { applyTvSettingsTo, pickTvSettings, type TvSettings } from "@tuned/shared/settings-sync";
 
 /** Any TV settings object whose keys match `@tuned/shared/settings-sync` (`TV_SETTING_FIELDS` or its aliases). */
@@ -30,6 +31,7 @@ export async function syncAccountBackup(deps: {
     settings: SyncSettings;
     playlists: PlaylistLogin[];
     intros?: () => Record<string, string> | Promise<Record<string, string>>;
+    seriesRules?: () => readonly SeriesRule[] | Promise<readonly SeriesRule[]>;
     changedSince?: ReadonlySet<string>;
     log?: Log;
 }): Promise<BackupRunResult> {
@@ -40,6 +42,7 @@ export async function syncAccountBackup(deps: {
         settings: () => settingsToTv(deps.settings),
         playlists: () => playlistRows(deps.playlists),
         intros: deps.intros,
+        seriesRules: deps.seriesRules,
         changedSince: () => deps.changedSince ?? new Set(),
         log: deps.log,
     });

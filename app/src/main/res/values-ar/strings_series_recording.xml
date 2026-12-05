@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">تسجيل المسلسل</string>
+    <string name="series_record_once">تسجيل مرة واحدة</string>
+    <string name="series_recorded">سيُسجَّل %1$s كلما بُثّ</string>
+    <string name="series_already">هذا المسلسل يُسجَّل بالفعل</string>
+    <string name="series_rules">تسجيلات المسلسلات</string>
+    <string name="series_rules_empty">لا قواعد لتسجيل المسلسلات بعد. اضغط مطوّلاً على تسجيل لبرنامج في الدليل.</string>
+    <string name="series_rule_channel">على %1$s</string>
+    <string name="series_rule_any_channel">أي قناة</string>
+    <string name="series_rule_this_channel">هذه القناة فقط</string>
+    <string name="series_rule_skip_repeats">تخطّي الإعادة</string>
+    <string name="series_rule_keep">الاحتفاظ بالتسجيلات</string>
+    <string name="series_rule_keep_all">الاحتفاظ بالكل</string>
+    <string name="series_rule_remove">إيقاف تسجيل المسلسل</string>
+    <string name="series_rule_removed">لم يعد %1$s يُسجَّل</string>
+    <string name="series_working">جارٍ تحديث تسجيلات المسلسلات…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="zero">الاحتفاظ بأحدث %1$d</item>
+        <item quantity="one">الاحتفاظ بأحدث %1$d</item>
+        <item quantity="two">الاحتفاظ بأحدث %1$d</item>
+        <item quantity="few">الاحتفاظ بأحدث %1$d</item>
+        <item quantity="many">الاحتفاظ بأحدث %1$d</item>
+        <item quantity="other">الاحتفاظ بأحدث %1$d</item>
+    </plurals>
+</resources>

@@ -7,8 +7,10 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,12 +34,14 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +55,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -66,6 +72,7 @@ import com.tunedplayer.app.player.PlayerActivity
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.work.Reminders
@@ -87,7 +94,9 @@ import kotlinx.coroutines.launch
 class GuideViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
+    private val app = getApplication<Application>()
     private val db = app.container.db
+    private val seriesRules = app.container.seriesRules
     val channel = MutableStateFlow<ItemEntity?>(null)
 
     fun load(id: Long) {
@@ -141,6 +150,7 @@ class GuideViewModel(
     }
 
     private val recordings = app.container.scheduledRecordings
+    private val series = app.container.seriesRecordings
 
     /** Keys ([ScheduledRecordings.key]) of the programmes set to record. */
     val recording: StateFlow<Set<String>> =
@@ -154,13 +164,36 @@ class GuideViewModel(
         onSet: (Boolean) -> Unit,
     ) {
         val c = channel.value ?: return
-        if (ScheduledRecordings.key(c.id, p.start) in recording.value) {
-            recordings.cancel(c.id, p.start)
+        val key = ScheduledRecordings.key(c.id, p.start)
+        if (key in recording.value) {
+            viewModelScope.launchSafely("Guide") {
+                val entry = recordings.entries.first().find { it.slot.key == key }
+                recordings.cancel(c.id, p.start)
+                if (entry?.ruleId != null) series.cancelledByHand(key, true)
+            }
         } else {
             viewModelScope.launchSafely("Guide") {
                 val padding = settings.settings.first().recordPaddingMinutes
+                series.cancelledByHand(key, false)
                 onSet(recordings.set(c.id, p.title, p.start, p.stop, padding) == null)
             }
+        }
+    }
+
+    /** Makes a series recording rule for [p]; [onDone] is true when a new rule was made. */
+    fun recordSeries(
+        p: ProgrammeEntity,
+        onDone: (Boolean) -> Unit,
+    ) {
+        val c = channel.value ?: return
+        viewModelScope.launchSafely("Guide") {
+            val had =
+                seriesRules.rules.first().any {
+                    com.tunedplayer.app.core.SeriesRules
+                        .same(it, p.title, c.id)
+                }
+            series.add(p.title, c.id, c.name)
+            onDone(!had)
         }
     }
 
@@ -195,7 +228,10 @@ fun GuideScreen(
     val scheduled by vm.scheduled.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
     val premium = premiumUnlocked()
-    val toggleRecording: (ProgrammeEntity) -> Unit = { p ->
+    var pending by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    var recordChoice by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    val recordOnce: (ProgrammeEntity) -> Unit = { p ->
+        recordChoice = null
         if (!premium) {
             Premium.open(context)
         } else {
@@ -210,7 +246,28 @@ fun GuideScreen(
             }
         }
     }
-    var pending by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    val recordSeries: (ProgrammeEntity) -> Unit = { p ->
+        recordChoice = null
+        if (!premium) {
+            Premium.open(context)
+        } else {
+            vm.recordSeries(p) { created ->
+                val message =
+                    resources.getString(
+                        if (created) R.string.series_recorded else R.string.series_already,
+                        p.title,
+                    )
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val longRecord: (ProgrammeEntity) -> Unit = { p ->
+        if (!premium) {
+            Premium.open(context)
+        } else {
+            recordChoice = p
+        }
+    }
     // Android 13+ asks once for notifications the first time a reminder is set; a "no" just leaves it unset.
     val askPermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -346,18 +403,26 @@ fun GuideScreen(
                             }
                         }
                         // Recording is Premium, as the player's Record button is (docs/decisions/premium.md).
+                        // A short press records once; a long press (or the sheet) offers Record series.
                         if (p.stop > now) {
                             val recorded = channel?.let { ScheduledRecordings.key(it.id, p.start) in recording } == true
-                            IconButton(onClick = { toggleRecording(p) }) {
-                                Icon(
-                                    if (recorded) Icons.Filled.FiberManualRecord else Icons.Filled.RadioButtonUnchecked,
-                                    contentDescription =
-                                        stringResource(
-                                            if (recorded) R.string.recording_cancel else R.string.recording_set,
-                                        ),
-                                    tint = if (recorded) RECORD_RED else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            @OptIn(ExperimentalFoundationApi::class)
+                            Icon(
+                                if (recorded) Icons.Filled.FiberManualRecord else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription =
+                                    stringResource(
+                                        if (recorded) R.string.recording_cancel else R.string.recording_set,
+                                    ),
+                                tint = if (recorded) RECORD_RED else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier =
+                                    Modifier
+                                        .size(48.dp)
+                                        .combinedClickable(
+                                            role = Role.Button,
+                                            onClick = { recordOnce(p) },
+                                            onLongClick = { if (!recorded) longRecord(p) },
+                                        ).padding(12.dp),
+                            )
                         }
                         if (p.start > now) {
                             val reminded = channel?.let { Reminders.key(it.id, p.start) in scheduled } == true
@@ -371,6 +436,25 @@ fun GuideScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+    recordChoice?.let { p ->
+        TunedSheet(onDismissRequest = { recordChoice = null }) {
+            Text(
+                p.title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            TextButton(onClick = { recordOnce(p) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Icon(Icons.Filled.FiberManualRecord, contentDescription = null, tint = RECORD_RED)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.series_record_once))
+            }
+            TextButton(onClick = { recordSeries(p) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Icon(Icons.Filled.VideoLibrary, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.series_record))
             }
         }
     }

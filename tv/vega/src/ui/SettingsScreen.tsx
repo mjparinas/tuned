@@ -635,6 +635,8 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             format={(m) => (m === 0 ? t.recordPaddingOff : t.recordPaddingMin(m))}
                             onChange={(recordPaddingMin) => void model.setPrefs({ recordPaddingMin })}
                         />
+                        <Line text={t.seriesRules} />
+                        <Line text={t.seriesRulesNote} />
                         {state.recordings.filter((r) => !r.writing && r.durationMs > 0).length === 0 ? (
                             <Line text={t.noRecordings} />
                         ) : (

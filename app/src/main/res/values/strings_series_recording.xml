@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Series recording rules (Melvin, 2026-12-05): Record series on a guide programme. -->
+    <string name="series_record">Record series</string>
+    <string name="series_record_once">Record once</string>
+    <string name="series_recorded">Will record %1$s whenever it airs</string>
+    <string name="series_already">Already recording that series</string>
+    <string name="series_rules">Series recordings</string>
+    <string name="series_rules_empty">No series recording rules yet. Long-press Record on a programme in the guide.</string>
+    <string name="series_rule_channel">On %1$s</string>
+    <string name="series_rule_any_channel">Any channel</string>
+    <string name="series_rule_this_channel">This channel only</string>
+    <string name="series_rule_skip_repeats">Skip repeats</string>
+    <string name="series_rule_keep">Keep recordings</string>
+    <string name="series_rule_keep_all">Keep all</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Keep newest %1$d</item>
+        <item quantity="other">Keep newest %1$d</item>
+    </plurals>
+    <string name="series_rule_remove">Stop recording series</string>
+    <string name="series_rule_removed">No longer recording %1$s</string>
+    <string name="series_working">Updating series recordings…</string>
+</resources>

@@ -27,8 +27,8 @@ import kotlinx.serialization.json.putJsonArray
  * The copy that sync between devices shares ([CloudSyncRepository]): everything the person set up (Melvin, 2026-11-19:
  * "It should save All possible settings"). The saved playlists with their logins, every setting, the "Who's watching"
  * profiles with their avatars, PINs (as hashes) and everything each keeps, channel renames and logos, guide fixes,
- * learned intros, and the Trakt, Simkl and OpenSubtitles accounts. The playlist and guide aren't in it: they download
- * again from the synced logins. (Backup files were removed, Melvin, 2026-11-18.)
+ * learned intros, the series recording rules, and the Trakt, Simkl and OpenSubtitles accounts. The playlist and guide
+ * aren't in it: they download again from the synced logins. (Backup files were removed, Melvin, 2026-11-18.)
  */
 class SyncCopyRepository(
     private val credentials: CredentialStore,
@@ -38,6 +38,7 @@ class SyncCopyRepository(
     private val trakt: TraktAccount,
     private val simkl: SimklAccount,
     private val intros: IntroStore,
+    private val series: SeriesRuleStore,
 ) {
     /** What taking a copy changed here. */
     data class Applied(
@@ -88,6 +89,8 @@ class SyncCopyRepository(
         val simklScrobble: Boolean? = null,
         /** The OpenSubtitles account, for downloading subtitles. */
         val subtitles: SubtitleLogin? = null,
+        /** The series recording rules and removal marks ([SeriesRuleStore]); null while there are none, and in an older copy. */
+        val seriesRules: List<SeriesRule>? = null,
     )
 
     @Serializable
@@ -244,6 +247,7 @@ class SyncCopyRepository(
                 simkl = simkl.session.value,
                 simklScrobble = simkl.session.value?.let { simkl.scrobbleOn.value },
                 subtitles = credentials.subtitleAccount()?.let { SubtitleLogin(it.username, it.password) },
+                seriesRules = series.all().ifEmpty { null },
             )
         json.encodeToString(Contents.serializer(), contents).toByteArray()
     }
@@ -295,6 +299,7 @@ class SyncCopyRepository(
         contents.simkl?.let { simkl.adopt(it) }
         contents.simklScrobble?.let { simkl.setScrobble(it) }
         contents.subtitles?.let { credentials.saveSubtitleAccount(SubtitleAccount(it.username, it.password)) }
+        contents.seriesRules?.let { series.adopt(it) }
         val refreshAsked = refreshAsked(before = refreshBefore, after = settings.snapshot()[REFRESH_KEY])
         val playlists = applyPlaylists(contents.playlists.map { it.toCredentials() })
         playlists.copy(guideChanged = guideChanged, refresh = playlists.refresh || refreshAsked)

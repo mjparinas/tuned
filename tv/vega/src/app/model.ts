@@ -3812,6 +3812,10 @@ export class AppModel {
             captions: this.state.captions,
             playlists: this.saved_playlists.map((p) => p.login),
             intros: () => loadIntros(this.shared),
+            seriesRules: async () => {
+                const { loadSeriesRules } = await import("@tuned/shared/series-rules");
+                return loadSeriesRules(this.shared);
+            },
             changedSince: this.settingsChanged,
             log: (tag, message) => log.info(tag, message),
         });
@@ -3822,6 +3826,9 @@ export class AppModel {
         this.settingsChanged.clear();
         await savingSettings;
         await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
+        await import("@tuned/shared/series-rules")
+            .then(({ saveSeriesRules }) => saveSeriesRules(this.shared, result.seriesRules))
+            .catch((e) => log.warn("AppModel", "series rules", e));
         if (result.copyText) await this.takeBackup(result.copyText, { settingsAlreadyApplied: true, previousGuideOffset });
         // With the backup run, keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
         await this.shareChannelsNow(true);
@@ -4022,6 +4029,10 @@ export class AppModel {
                 await this.adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
                 const { introsFromCopy } = await import("@tuned/shared/backup-sync");
                 await replaceIntros(this.shared, introsFromCopy(copy)).catch((e) => log.warn("AppModel", "intros from backup", e));
+                const { saveSeriesRules, seriesRulesFromCopy } = await import("@tuned/shared/series-rules");
+                await saveSeriesRules(this.shared, seriesRulesFromCopy(copy)).catch((e) =>
+                    log.warn("AppModel", "series rules from backup", e),
+                );
             } catch (error) {
                 log.warn("AppModel", "settings from backup", error);
             }

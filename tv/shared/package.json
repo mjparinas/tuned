@@ -50,6 +50,7 @@
     "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",
     "./recording": "./src/recording.ts",
+    "./series-rules": "./src/series-rules.ts",
     "./events": "./src/events.ts",
     "./failover": "./src/failover.ts",
     "./last-channel": "./src/last-channel.ts",

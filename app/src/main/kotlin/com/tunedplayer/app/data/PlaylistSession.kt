@@ -46,6 +46,7 @@ class PlaylistSession(
         if (previous != null && !previous.samePlaylist(login)) {
             reminders.cancelAll()
             recordings.cancelAll()
+            context.container.seriesRecordings.forgetPlan()
             if (TvHome.isTv(context)) attempt("TvHome", "Couldn't clear the home screen") { TvHome(context).clear() }
             val before = settings.settings.first()
             withContext(Dispatchers.IO) {
@@ -127,6 +128,7 @@ class PlaylistSession(
         scanControl.stop()
         reminders.cancelAll()
         recordings.cancelAll()
+        context.container.seriesRecordings.forgetPlan()
         if (TvHome.isTv(context)) attempt("TvHome", "Couldn't clear the home screen") { TvHome(context).clear() }
         credentials.clear()
         cache.clear()
