@@ -3,4 +3,6 @@
     <string name="skip_intro">Pular abertura</string>
     <string name="settings_skip_intro">Botão Pular abertura</string>
     <string name="settings_skip_intro_off">Desativado</string>
+    <string name="skip_credits">Pular créditos</string>
+    <string name="settings_skip_credits">Botão Pular créditos</string>
 </resources>

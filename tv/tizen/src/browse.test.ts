@@ -39,6 +39,7 @@ test("browse settings fall back to the defaults", () => {
         captionLanguage: "",
         autoSubtitles: true,
         skipIntroMs: 85_000,
+        skipCreditsMs: 30_000,
         autoPlayNext: true,
         pinnedGroups: "",
         hiddenGroups: [],
@@ -63,6 +64,8 @@ test("browse settings fall back to the defaults", () => {
     assert.equal(browsePrefs({ skipIntroMs: 30_000, autoPlayNext: false }).skipIntroMs, 30_000);
     assert.equal(browsePrefs({ skipIntroMs: 30_000, autoPlayNext: false }).autoPlayNext, false);
     assert.equal(browsePrefs({ skipIntroMs: 99 as never }).skipIntroMs, 85_000);
+    assert.equal(browsePrefs({ skipCreditsMs: 60_000 }).skipCreditsMs, 60_000);
+    assert.equal(browsePrefs({ skipCreditsMs: 99 as never }).skipCreditsMs, 30_000);
 });
 
 test("adult and 24/7 rows drop when those settings are on, and a kids profile sees kids only", () => {

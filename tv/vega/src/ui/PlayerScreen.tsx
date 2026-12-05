@@ -752,6 +752,17 @@ export const PlayerScreen = React.forwardRef<
                     <Button label={t.skipIntro} filled onPress={() => model.skipIntro()} />
                 </View>
             ) : null}
+            {vod && !timing && model.skipCreditsVisible(position.at, position.length, paused, controls) ? (
+                <View
+                    style={{
+                        position: "absolute",
+                        right: dp(SAFE.side + 24),
+                        bottom: dp(SAFE.top + 112),
+                    }}
+                >
+                    <Button label={t.skipCredits} filled onPress={() => model.skipCredits()} />
+                </View>
+            ) : null}
             {timing ? <TimingPanel offsetMs={offsetMs} row={timingRow} /> : null}
         </View>
     );

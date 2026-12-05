@@ -11,6 +11,7 @@ import {
     resetCaptionStyle,
     type CaptionStyle,
 } from "@tuned/shared/captions";
+import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
@@ -439,6 +440,18 @@ export function Settings(props: { height: number }) {
                 >
                     <span class="grow">{t.skipIntroSetting}</span>
                     <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
+                </button>
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        const at = SKIP_CREDITS_MS.indexOf(s.skipCreditsMs as (typeof SKIP_CREDITS_MS)[number]);
+                        void saveSettings({ skipCreditsMs: SKIP_CREDITS_MS[(at + 1) % SKIP_CREDITS_MS.length] ?? 30_000 });
+                    }}
+                >
+                    <span class="grow">{t.skipCreditsSetting}</span>
+                    <span>{s.skipCreditsMs === 0 ? t.skipIntroOff : t.seconds(s.skipCreditsMs / 1000)}</span>
                 </button>
                 <Toggle label={t.guideGrid} on={s.guideGrid} onChange={(on) => void saveSettings({ guideGrid: on })} />
                 <Stepper
