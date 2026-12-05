@@ -36,7 +36,7 @@ import com.tunedplayer.app.diagnostics.AppLog
         ShowDetailsEntity::class,
         DeferredEpisodeEntity::class,
     ],
-    version = 29,
+    version = 30,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -131,6 +131,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_26_27,
                 MIGRATION_27_28,
                 MIGRATION_28_29,
+                MIGRATION_29_30,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -539,6 +540,14 @@ abstract class TunedDatabase : RoomDatabase() {
             object : Migration(28, 29) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     for (name in PARTIAL_SORT_INDEXES) db.execSQL("DROP INDEX IF EXISTS `$name`")
+                }
+            }
+
+        /** TMDB's title logo for a film or show page, kept with the rest of its details (null until asked). */
+        val MIGRATION_29_30 =
+            object : Migration(29, 30) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `logo` TEXT")
                 }
             }
 

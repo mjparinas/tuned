@@ -1,6 +1,6 @@
 // A movie's page (Play, or Resume where it was left and From the start, and Favourite) and a show's (its seasons and
 // episodes, with each episode's real name from TMDB or the provider; Melvin, 2026-11-17: real names over "S1 E1").
-// TMDB's details (summary, genres, running time, rating, backdrop and cast) fill in once read, and the playlist's own
+// TMDB's details (summary, genres, running time, rating, backdrop, title logo and cast) fill in once read, and the playlist's own
 // show meanwhile or when TMDB can't be reached. The remote starts on the likely choice: Resume or Play, or the first
 // episode of the first season.
 import { episodeArt, type Details, type Person } from "@tuned/shared/tmdb";
@@ -13,6 +13,7 @@ import { clockTime } from "../core/progress";
 import { Poster } from "./BrowseScreen";
 import { Brand, Button, Focusable, Screen, Skeleton, Spinner } from "./parts";
 import { t } from "./strings";
+import { TitleArt } from "./TitleArt";
 import { colours, useDp } from "./theme";
 
 const EPISODE_ROW = 88;
@@ -120,7 +121,7 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
     };
     return (
         <View style={{ gap: dp(14), flex: 1 }}>
-            <Text style={{ color: colours.text, fontSize: dp(30), fontWeight: "600" }}>{title.name}</Text>
+            <TitleArt title={title.name} logo={details?.logo} size={30} />
             <Meta title={title} details={details} category={category} />
             <Plot text={title.plot ?? details?.overview} />
             <DetailsStatus state={state} title={title} />
@@ -395,7 +396,7 @@ function ShowPage({
 
     return (
         <View style={{ gap: dp(10), flex: 1 }}>
-            <Text style={{ color: colours.text, fontSize: dp(28), fontWeight: "600" }}>{title.name}</Text>
+            <TitleArt title={title.name} logo={details?.logo} size={28} height={72} />
             <View style={{ flexDirection: "row", gap: dp(14), alignItems: "baseline" }}>
                 <Meta title={title} details={details} category={category} />
                 {episodes?.length ? (
