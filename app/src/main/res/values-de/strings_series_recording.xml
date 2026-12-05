@@ -14,12 +14,9 @@
     <string name="series_rule_keep_all">Alle behalten</string>
     <string name="series_rule_remove">Serienaufnahme beenden</string>
     <string name="series_rule_removed">%1$s wird nicht mehr aufgenommen</string>
-    <string name="series_skip_overlap">Übersprungen: eine andere Aufnahme ist für dann geplant</string>
-    <string name="series_skip_repeat">Übersprungen: bereits aufgenommen</string>
-    <string name="series_skip_cancelled">Abgebrochen</string>
     <string name="series_working">Serienaufnahmen werden aktualisiert…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">Neueste behalten</item>
+        <item quantity="one">%1$d neueste behalten</item>
         <item quantity="other">%1$d neueste behalten</item>
     </plurals>
 </resources>

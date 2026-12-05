@@ -14,13 +14,10 @@
     <string name="series_rule_keep_all">الاحتفاظ بالكل</string>
     <string name="series_rule_remove">إيقاف تسجيل المسلسل</string>
     <string name="series_rule_removed">لم يعد %1$s يُسجَّل</string>
-    <string name="series_skip_overlap">تم التخطي: هناك تسجيل آخر في ذلك الوقت</string>
-    <string name="series_skip_repeat">تم التخطي: مُسجَّل مسبقاً</string>
-    <string name="series_skip_cancelled">أُلغي</string>
     <string name="series_working">جارٍ تحديث تسجيلات المسلسلات…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="zero">الاحتفاظ بالأحدث</item>
-        <item quantity="one">الاحتفاظ بالأحدث</item>
+        <item quantity="zero">الاحتفاظ بأحدث %1$d</item>
+        <item quantity="one">الاحتفاظ بأحدث %1$d</item>
         <item quantity="two">الاحتفاظ بأحدث %1$d</item>
         <item quantity="few">الاحتفاظ بأحدث %1$d</item>
         <item quantity="many">الاحتفاظ بأحدث %1$d</item>

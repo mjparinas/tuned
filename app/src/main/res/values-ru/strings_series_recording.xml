@@ -14,12 +14,9 @@
     <string name="series_rule_keep_all">Хранить все</string>
     <string name="series_rule_remove">Прекратить запись сериала</string>
     <string name="series_rule_removed">%1$s больше не записывается</string>
-    <string name="series_skip_overlap">Пропущено: на это время уже есть запись</string>
-    <string name="series_skip_repeat">Пропущено: уже записано</string>
-    <string name="series_skip_cancelled">Отменено</string>
     <string name="series_working">Обновление записей сериалов…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">Хранить новейшую</item>
+        <item quantity="one">Хранить %1$d новейшую</item>
         <item quantity="few">Хранить %1$d новейших</item>
         <item quantity="many">Хранить %1$d новейших</item>
         <item quantity="other">Хранить %1$d новейших</item>

@@ -14,12 +14,10 @@
     <string name="series_rule_keep_all">Conservar todas</string>
     <string name="series_rule_remove">Dejar de grabar la serie</string>
     <string name="series_rule_removed">Ya no se graba %1$s</string>
-    <string name="series_skip_overlap">Omitido: hay otra grabación a esa hora</string>
-    <string name="series_skip_repeat">Omitido: ya grabado</string>
-    <string name="series_skip_cancelled">Cancelado</string>
     <string name="series_working">Actualizando grabaciones de series…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">Conservar la más reciente</item>
+        <item quantity="one">Conservar la %1$d más reciente</item>
+        <item quantity="many">Conservar las %1$d más recientes</item>
         <item quantity="other">Conservar las %1$d más recientes</item>
     </plurals>
 </resources>

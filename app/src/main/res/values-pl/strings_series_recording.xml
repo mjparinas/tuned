@@ -14,12 +14,9 @@
     <string name="series_rule_keep_all">Zachowuj wszystkie</string>
     <string name="series_rule_remove">Przestań nagrywać serial</string>
     <string name="series_rule_removed">%1$s nie jest już nagrywany</string>
-    <string name="series_skip_overlap">Pominięto: na tę godzinę jest inne nagranie</string>
-    <string name="series_skip_repeat">Pominięto: już nagrane</string>
-    <string name="series_skip_cancelled">Anulowano</string>
     <string name="series_working">Aktualizowanie nagrań seriali…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">Zachowuj najnowsze</item>
+        <item quantity="one">Zachowuj %1$d najnowsze</item>
         <item quantity="few">Zachowuj %1$d najnowszych</item>
         <item quantity="many">Zachowuj %1$d najnowszych</item>
         <item quantity="other">Zachowuj %1$d najnowszych</item>

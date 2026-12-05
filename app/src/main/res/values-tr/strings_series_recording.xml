@@ -14,12 +14,9 @@
     <string name="series_rule_keep_all">Hepsini tut</string>
     <string name="series_rule_remove">Dizi kaydını durdur</string>
     <string name="series_rule_removed">%1$s artık kaydedilmiyor</string>
-    <string name="series_skip_overlap">Atlandı: o saatte başka bir kayıt var</string>
-    <string name="series_skip_repeat">Atlandı: zaten kaydedildi</string>
-    <string name="series_skip_cancelled">İptal edildi</string>
     <string name="series_working">Dizi kayıtları güncelleniyor…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">En yenisini tut</item>
+        <item quantity="one">En yeni %1$d tanesini tut</item>
         <item quantity="other">En yeni %1$d tanesini tut</item>
     </plurals>
 </resources>

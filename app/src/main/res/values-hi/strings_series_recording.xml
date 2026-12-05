@@ -14,12 +14,9 @@
     <string name="series_rule_keep_all">सभी रखें</string>
     <string name="series_rule_remove">सीरीज़ रिकॉर्ड करना बंद करें</string>
     <string name="series_rule_removed">%1$s अब रिकॉर्ड नहीं हो रहा</string>
-    <string name="series_skip_overlap">छोड़ा गया: उस समय कोई और रिकॉर्डिंग है</string>
-    <string name="series_skip_repeat">छोड़ा गया: पहले से रिकॉर्ड है</string>
-    <string name="series_skip_cancelled">रद्द</string>
     <string name="series_working">सीरीज़ रिकॉर्डिंग अपडेट हो रही हैं…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">नवीनतम रखें</item>
+        <item quantity="one">नवीनतम %1$d रखें</item>
         <item quantity="other">नवीनतम %1$d रखें</item>
     </plurals>
 </resources>

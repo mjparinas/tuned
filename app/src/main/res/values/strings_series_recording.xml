@@ -19,8 +19,5 @@
     </plurals>
     <string name="series_rule_remove">Stop recording series</string>
     <string name="series_rule_removed">No longer recording %1$s</string>
-    <string name="series_skip_overlap">Skipped: another recording is set for then</string>
-    <string name="series_skip_repeat">Skipped: already recorded</string>
-    <string name="series_skip_cancelled">Cancelled</string>
     <string name="series_working">Updating series recordings…</string>
 </resources>

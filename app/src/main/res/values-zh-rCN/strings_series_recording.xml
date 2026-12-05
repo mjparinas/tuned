@@ -14,9 +14,6 @@
     <string name="series_rule_keep_all">全部保留</string>
     <string name="series_rule_remove">停止录制剧集</string>
     <string name="series_rule_removed">不再录制 %1$s</string>
-    <string name="series_skip_overlap">已跳过：该时段已有其他录制</string>
-    <string name="series_skip_repeat">已跳过：已经录过</string>
-    <string name="series_skip_cancelled">已取消</string>
     <string name="series_working">正在更新剧集录制…</string>
     <plurals name="series_rule_keep_count">
         <item quantity="other">保留最新 %1$d 个</item>

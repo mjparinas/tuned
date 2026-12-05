@@ -14,12 +14,9 @@
     <string name="series_rule_keep_all">Tout conserver</string>
     <string name="series_rule_remove">Arrêter d’enregistrer la série</string>
     <string name="series_rule_removed">%1$s n’est plus enregistré</string>
-    <string name="series_skip_overlap">Ignoré : un autre enregistrement est prévu à ce moment-là</string>
-    <string name="series_skip_repeat">Ignoré : déjà enregistré</string>
-    <string name="series_skip_cancelled">Annulé</string>
     <string name="series_working">Mise à jour des enregistrements de séries…</string>
     <plurals name="series_rule_keep_count">
-        <item quantity="one">Conserver le plus récent</item>
+        <item quantity="one">Conserver le %1$d plus récent</item>
         <item quantity="many">Conserver les %1$d plus récents</item>
         <item quantity="other">Conserver les %1$d plus récents</item>
     </plurals>

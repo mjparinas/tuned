@@ -1,6 +1,7 @@
 package com.tunedplayer.app.ui.offline
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -56,7 +58,22 @@ class SeriesRulesViewModel(
         series.state.map { it.working }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun remove(id: Long) {
-        viewModelScope.launchSafely("SeriesRules") { series.remove(id) }
+        viewModelScope.launchSafely("SeriesRules") {
+            val title =
+                store.rules
+                    .first()
+                    .find { it.id == id }
+                    ?.title
+            series.remove(id)
+            if (title != null) {
+                Toast
+                    .makeText(
+                        getApplication(),
+                        getApplication<Application>().getString(R.string.series_rule_removed, title),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+            }
+        }
     }
 
     fun setAnyChannel(
@@ -172,7 +189,10 @@ private fun SeriesRuleSheet(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         ) {
-            Text(stringResource(R.string.series_rule_any_channel), Modifier.weight(1f))
+            Text(
+                stringResource(if (rule.anyChannel) R.string.series_rule_any_channel else R.string.series_rule_this_channel),
+                Modifier.weight(1f),
+            )
             Switch(checked = rule.anyChannel, onCheckedChange = onAnyChannel)
         }
         Row(
