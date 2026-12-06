@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">导出</string>
+    <string name="export_title">导出为 M3U</string>
+    <string name="export_intro">将此播放列表保存为其他播放器可以打开的 M3U 文件，包含你重命名的频道、更换的台标和节目指南修正。</string>
+    <string name="export_warning_title">此文件包含你的登录信息</string>
+    <string name="export_warning">其中每个播放链接都带有你的账户信息。任何拿到此文件的人都可以使用你的账户，请将它保存在只有你能访问的地方，不要分享。</string>
+    <string name="export_live_summary">始终包含</string>
+    <string name="export_shows_summary">仅包含已在此设备上的剧集。尚未打开过的剧集还没有分集。</string>
+    <string name="export_skip_hidden">不包含已隐藏的内容</string>
+    <string name="export_skip_hidden_summary">已隐藏的分组、国家和语言，以及扫描隐藏的频道</string>
+    <string name="export_count">将写入的流：%1$s</string>
+    <string name="export_counting">正在统计…</string>
+    <string name="export_save">选择保存位置</string>
+    <string name="export_starting">正在开始…</string>
+    <string name="export_progress">正在写入 %1$s / %2$s</string>
+    <string name="export_saved">已保存到你选择的文件。已写入的流：%1$s</string>
+    <string name="export_failed">无法写入文件。已写入的部分已删除。</string>
+    <string name="export_cancelled">已取消导出。未完成的文件已删除。</string>
+    <string name="export_nothing">按这些选项没有可导出的内容。</string>
+    <string name="export_refused_portal">MAC 门户每次播放频道都会生成新链接，且很快失效，因此由这些链接组成的文件在任何地方都无法播放。此播放列表无法导出。</string>
+    <string name="export_refused_media">Plex、Jellyfin 和 Emby 每次播放都会生成新链接，因此由这些链接组成的文件在任何地方都无法播放。此播放列表无法导出。</string>
+</resources>

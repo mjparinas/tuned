@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Prêt à regarder hors ligne</string>
+    <string name="download_failed_named">Impossible de télécharger %1$s</string>
+    <string name="download_failed_refused">Votre fournisseur a refusé le téléchargement.</string>
+    <string name="download_failed_gone">Votre fournisseur n\'a plus ce fichier.</string>
+    <string name="download_failed_space">Il n\'y a pas assez d\'espace sur cet appareil.</string>
+    <string name="download_failed_network">La connexion a été coupée. Ouvrez Téléchargements pour réessayer.</string>
+    <string name="download_failed_server">Le serveur de votre fournisseur rencontre un problème. Réessayez plus tard.</string>
+    <string name="download_failed_link">Le lien de ce titre ne peut pas être téléchargé.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d titre enregistré</item>
+        <item quantity="many">%d titres enregistrés</item>
+        <item quantity="other">%d titres enregistrés</item>
+    </plurals>
+</resources>

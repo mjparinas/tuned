@@ -3,11 +3,15 @@ package com.tunedplayer.app.ui.browse
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,11 +28,19 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +49,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.data.SyncProgress
+import com.tunedplayer.app.data.db.LibraryCounts
+import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.SyncText
+import java.text.NumberFormat
 
 /**
  * The first download's progress, as numbered steps (Melvin, 2026-11-20: "if there are other steps, it should mention
@@ -233,4 +248,72 @@ internal fun RefreshBar(progress: SyncProgress) {
         Spacer(Modifier.height(4.dp))
         SyncProgressBar(progress, Modifier.fillMaxWidth())
     }
+}
+
+/**
+ * The first download finished (delight audit, 2026-12-05): instead of the steps jumping straight to the lists, a tick,
+ * "All set" and what came in ("4,212 channels · 9,870 films · 1,204 shows") show for a moment, then the lists. A tap or
+ * any remote key goes on at once. Home shows it only after watching the first download, never when the channels were
+ * already saved, and never in Lighter mode.
+ */
+@Composable
+internal fun AllSet(
+    counts: LibraryCounts,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { attempt("Home", "Couldn't focus All set") { focus.requestFocus() } }
+    Box(
+        modifier
+            .fillMaxSize()
+            .focusRequester(focus)
+            .onPreviewKeyEvent {
+                onDone()
+                true
+            }.focusable()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDone)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(Modifier.widthIn(max = 480.dp).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.first_run_all_set), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            val line = allSetLine(counts)
+            if (line.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    line,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/** "4,212 channels · 9,870 films · 1,204 shows", leaving out what the playlist has none of. */
+@Composable
+private fun allSetLine(counts: LibraryCounts): String {
+    val format = remember { NumberFormat.getIntegerInstance() }
+    val parts =
+        listOf(
+            R.plurals.first_run_channels to counts.channels,
+            R.plurals.first_run_films to counts.films,
+            R.plurals.first_run_shows to counts.shows,
+        ).filter { it.second > 0 }
+            .map { (words, n) -> pluralStringResource(words, n, format.format(n)) }
+    return parts.joinToString(" · ")
 }

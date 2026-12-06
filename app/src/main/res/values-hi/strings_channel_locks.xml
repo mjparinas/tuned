@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">यह चैनल लॉक है। इसे Tuned में खोलें और PIN डालें।</string>
+    <string name="lock_refused">यह चैनल लॉक है।</string>
+    <string name="lock_channel">चैनल लॉक करें</string>
+    <string name="lock_channel_off">चैनल अनलॉक करें</string>
+    <string name="lock_group">यह समूह लॉक करें</string>
+    <string name="lock_group_off">यह समूह अनलॉक करें</string>
+    <string name="lock_locked">लॉक है</string>
+    <string name="lock_open">लॉक है, Tuned बंद होने तक खुला</string>
+    <string name="lock_pin_open">देखने के लिए PIN डालें</string>
+    <string name="lock_pin_change">यह लॉक बदलने के लिए PIN डालें</string>
+    <string name="settings_locks_relock">चैनल फिर से लॉक करें</string>
+    <string name="settings_locks_relock_summary">लॉक किए गए चैनल Tuned बंद होने या प्रोफ़ाइल बदलने तक खुले रहते हैं</string>
+    <string name="settings_locks_clear">सभी चैनल लॉक हटाएं</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d चैनल या समूह PIN से लॉक है</item>
+        <item quantity="other">%1$d चैनल और समूह PIN से लॉक हैं</item>
+    </plurals>
+</resources>

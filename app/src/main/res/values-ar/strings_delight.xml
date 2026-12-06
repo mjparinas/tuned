@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">الاهتزاز عند النقر</string>
+    <string name="settings_vibrate_summary">نقرة خفيفة عند الإضافة إلى المفضلة أو ضبط تذكير أو إعادة الترتيب أو الضغط المطوّل</string>
+    <string name="reminder_set_before">سنذكّرك قبل %2$s بـ %1$d دقيقة</string>
+    <string name="reminder_set_at_start">سنذكّرك عند بدء %1$s</string>
+</resources>

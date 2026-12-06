@@ -41,6 +41,8 @@ class Recordings(
         val logo: String? = null,
         val durationMs: Long = 0,
         val bytes: Long = 0,
+        /** The series rule that recorded it ([com.tunedplayer.app.work.SeriesRecordings]), or null. */
+        val ruleId: Long? = null,
     )
 
     private val dir: File = (context.getExternalFilesDir(DIR) ?: File(context.filesDir, DIR)).also { it.mkdirs() }

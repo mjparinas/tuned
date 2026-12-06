@@ -7,8 +7,7 @@ import { favouriteChannels, moveFavouriteChannel } from "../my-lists.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { back } from "./nav.ts";
-import { Button, Screen } from "./parts.tsx";
-import { Logo } from "./live.tsx";
+import { Button, Logo, Screen } from "./parts.tsx";
 
 export function FavouriteOrderScreen() {
     const favs = useStore(favourites);

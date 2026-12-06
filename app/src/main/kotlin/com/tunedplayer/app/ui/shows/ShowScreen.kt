@@ -74,14 +74,17 @@ import com.tunedplayer.app.data.db.SeenEpisodeEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.StartFocus
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
+import com.tunedplayer.app.ui.details.BackdropTitleLogo
 import com.tunedplayer.app.ui.details.DetailsBackdrop
 import com.tunedplayer.app.ui.details.DetailsBody
 import com.tunedplayer.app.ui.details.DetailsViewModel
 import com.tunedplayer.app.ui.details.MetaLine
+import com.tunedplayer.app.ui.details.TitleArt
 import com.tunedplayer.app.ui.details.TrailerButton
 import com.tunedplayer.app.ui.library.LibraryViewModel
 import com.tunedplayer.app.ui.offline.DownloadButton
@@ -307,12 +310,16 @@ private fun PhoneShowDetails(
         LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
             item(key = "details") {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    AsyncImage(
-                        model = metadata?.backdrop ?: poster ?: R.drawable.placeholder_backdrop,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)),
-                    )
+                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
+                        AsyncImage(
+                            model = metadata?.backdrop ?: poster ?: R.drawable.placeholder_backdrop,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // The name is already in the top bar, so the logo alone sits over the backdrop's lower-left.
+                        BackdropTitleLogo(metadata?.logo, Modifier.align(Alignment.BottomStart).padding(12.dp))
+                    }
                     Spacer(Modifier.height(12.dp))
                     MetaLine(metadata)
                     Spacer(Modifier.height(12.dp))
@@ -398,13 +405,7 @@ private fun TvShowPage(
                         )
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                metadata?.title ?: Titles.display(title),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            TitleArt(metadata?.title ?: Titles.display(title), metadata?.logo)
                             MetaLine(metadata)
                         }
                     }
@@ -501,6 +502,7 @@ private fun TvEpisodeCard(
     val watched = history.isWatched()
     Column(
         modifier
+            .focusGrow()
             .clip(RoundedCornerShape(10.dp))
             .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
             .clickable(onClick = onClick)

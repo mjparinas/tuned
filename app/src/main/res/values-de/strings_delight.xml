@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">Bei Tippen vibrieren</string>
+    <string name="settings_vibrate_summary">Ein leichtes Klicken beim Favorisieren, Erinnern, Umsortieren oder langen Drücken</string>
+    <string name="reminder_set_before">Wir erinnern dich %1$d Min. vor %2$s</string>
+    <string name="reminder_set_at_start">Wir erinnern dich, wenn %1$s beginnt</string>
+</resources>

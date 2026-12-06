@@ -7,7 +7,8 @@ import { nowNext, settings } from "../app.ts";
 import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
-import { Logo } from "./live.tsx";
+import { LockBadge } from "./live.tsx";
+import { Logo } from "./parts.tsx";
 import { VirtualList } from "./lists.tsx";
 
 const ROW = 72;
@@ -69,6 +70,7 @@ export function MiniGuide(props: { list: readonly Item[]; currentId: string; onC
                             <span class="name">{item.name}</span>
                             {onNow[item.id] ? <span class="now">{onNow[item.id]}</span> : null}
                         </div>
+                        <LockBadge item={item} />
                         {item.id === props.currentId ? <span class="playing-label">{t.playing}</span> : null}
                     </div>
                 )}

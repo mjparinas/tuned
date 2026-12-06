@@ -1,5 +1,7 @@
 // The page for freeing Premium devices with a Google Play order number (docs/decisions/premium.md). A file of its own,
 // not inline, so the site's Content-Security-Policy can refuse inline scripts.
+import { ask } from "/ask.js";
+import { toast } from "/toast.js";
 const status = document.getElementById("status");
 const list = document.getElementById("list");
 const card = document.getElementById("devices");
@@ -15,13 +17,17 @@ const messages = {
     unavailable: "Something went wrong on our side. Try again in a moment.",
 };
 
-async function ask(path, body) {
-    const response = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-    });
-    return response.json().catch(() => ({ status: "unavailable" }));
+async function post(path, body) {
+    try {
+        const response = await fetch(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+        });
+        return await response.json();
+    } catch {
+        return { status: "unavailable" };
+    }
 }
 
 function show(answer) {
@@ -60,8 +66,16 @@ function show(answer) {
 
 async function removeDevice(id, name) {
     const what = id === "all" ? "every device" : name;
-    if (!confirm("Remove " + what + "? You won't be able to remove another here for 30 days.")) return;
-    show(await ask("/api/order/remove", { order, remove: id }));
+    const sure = await ask({
+        title: `Remove ${what}?`,
+        text: `${id === "all" ? "They stop" : "It stops"} using Premium until opened again. You won't be able to remove another here for 30 days.`,
+        confirm: id === "all" ? "Remove every device" : "Remove",
+        danger: true,
+    });
+    if (!sure) return;
+    const answer = await post("/api/order/remove", { order, remove: id });
+    show(answer);
+    if (answer.status === "ok") toast(id === "all" ? "Every device was removed." : `${name} was removed.`);
 }
 
 document.getElementById("find").onsubmit = async (event) => {
@@ -69,6 +83,6 @@ document.getElementById("find").onsubmit = async (event) => {
     order = document.getElementById("order").value;
     status.textContent = "Looking…";
     card.hidden = true;
-    show(await ask("/api/order/devices", { order }));
+    show(await post("/api/order/devices", { order }));
 };
 all.onclick = () => removeDevice("all");

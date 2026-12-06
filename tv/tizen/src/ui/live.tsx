@@ -6,20 +6,28 @@ import type { Item, Programme } from "@tuned/shared";
 import { sportyChannel } from "@tuned/shared/events";
 import { isAdult } from "@tuned/shared/filters";
 import type { LiveQuick } from "@tuned/shared/live-filters";
+import { isChannelLocked, isGroupLocked } from "@tuned/shared/locks";
 import { hideGroup, KIND, togglePin } from "@tuned/shared/pinned-groups";
 import {
     ALL,
+    canChangeLocks,
     currentId,
     favourites,
     groupsOf,
     guideFocus,
     guideVersion,
     inGroup,
+    lockMark,
+    lockSet,
+    locksOpen,
     nowNext,
     profileId,
+    profiles,
     refresh,
     refreshNow,
     saveSettings,
+    setChannelLocked,
+    setGroupLocked,
     settings,
 } from "../app.ts";
 import { kv } from "../db.ts";
@@ -33,9 +41,9 @@ import { LazyAddToList } from "./lazy-add-to-list.tsx";
 import { LazyGuideGrid, preloadGuideGrid } from "./lazy-guide-grid.tsx";
 import { LazyLiveFiltersSheet } from "./lazy-live-filters.tsx";
 import { useItems } from "./library.ts";
-import { px, VirtualList } from "./lists.tsx";
+import { VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
-import { Button, Spinner } from "./parts.tsx";
+import { Button, ListSkeleton, Logo, Spinner } from "./parts.tsx";
 
 type LiveFiltersApi = typeof import("@tuned/shared/live-filters");
 
@@ -43,28 +51,6 @@ type LiveFiltersApi = typeof import("@tuned/shared/live-filters");
 function liveQuickEmpty(q: LiveQuick | null | undefined): boolean {
     if (!q) return true;
     return !(q.topic || q.place || q.quality || q.onNow || q.withGuide || q.catchUp || q.watched);
-}
-
-export function Logo(props: { item: Item; size: number }) {
-    const [failed, setFailed] = useState(false);
-    useEffect(() => setFailed(false), [props.item.logo]);
-    if (!props.item.logo || failed)
-        return (
-            <div class="logo none" style={{ width: px(props.size), height: px(props.size) }}>
-                {props.item.name.slice(0, 2)}
-            </div>
-        );
-    return (
-        <img
-            class="logo"
-            src={props.item.logo}
-            alt=""
-            loading="lazy"
-            width={props.size}
-            height={props.size}
-            onError={() => setFailed(true)}
-        />
-    );
 }
 
 /** Live TV's width beside Home's rail, inside the default overscan margin (12 dp × 2 px = 24 px sides). */
@@ -77,6 +63,9 @@ export function LiveTv(props: { height: number }) {
     const s = useStore(settings);
     const { channelNumbers: numbers, guideGrid } = s;
     const favs = useStore(favourites);
+    useStore(locksOpen);
+    useStore(profiles);
+    const canLock = canChangeLocks();
     const r = useStore(refresh);
     const recent = useStore(recentWatches);
     const recentIds = useMemo(() => {
@@ -176,11 +165,14 @@ export function LiveTv(props: { height: number }) {
             </div>
         ) : null;
 
-    // Yellow on a channel: add to or take from Favourites, as the Android TV app's long press does; blue: Add to list.
+    const toggleGuide = () => void saveSettings({ guideGrid: !guideGrid });
+
+    // Yellow on a channel: add to or take from Favourites, as the Android TV app's long press does; blue: Add to list;
+    // red: Lock or Unlock channel behind the parental PIN.
     useKeys((press) => {
         // Green switches between the list and the grid guide, and Live TV stays that way (Settings has the same switch).
         if (press.action === "green") {
-            void saveSettings({ guideGrid: !guideGrid });
+            toggleGuide();
             return true;
         }
         if (!focused || guideGrid || adding) return false;
@@ -188,12 +180,17 @@ export function LiveTv(props: { height: number }) {
             setAdding(focused);
             return true;
         }
+        if (press.action === "red") {
+            if (!canLock || !focused.androidId) return false;
+            setChannelLocked(focused, !isChannelLocked(lockSet(), focused.androidId));
+            return true;
+        }
         if (press.action !== "yellow") return false;
         void toggleFavourite(focused);
         return true;
     });
 
-    if (loading) return <Spinner />;
+    if (loading) return <ListSkeleton rows={Math.floor((props.height - 96) / 76)} />;
     if (!items.length) return <p class="empty">{t.nothingHere}</p>;
     const listHeight = props.height - 96 - (refreshLine ? 40 : 0) - (hiddenNotice ? 36 : 0);
     const leading = (
@@ -202,8 +199,23 @@ export function LiveTv(props: { height: number }) {
             <LiveFiltersChip quick={quick} onOpen={() => setFiltersOpen(true)} onClear={() => saveQuick({})} />
         </>
     );
-    const groupRow = (
-        <Groups groups={groups} picked={picked} onPick={pick} kind={KIND.live} onPin={pinGroup} onHide={hideThisGroup} leading={leading} />
+    const toolbar = (
+        <div class="live-toolbar">
+            <button type="button" class="chip" data-focus onClick={toggleGuide}>
+                {guideGrid ? t.listView : t.guideView}
+            </button>
+            <Groups
+                groups={groups}
+                picked={picked}
+                onPick={pick}
+                kind={KIND.live}
+                onPin={pinGroup}
+                onHide={hideThisGroup}
+                locked={(name) => isGroupLocked(lockSet(), name)}
+                onLock={canLock ? setGroupLocked : undefined}
+                leading={leading}
+            />
+        </div>
     );
     const notice = hiddenNotice ? (
         <div class="live-refresh" role="status">
@@ -232,7 +244,7 @@ export function LiveTv(props: { height: number }) {
             <div class="live">
                 {refreshLine}
                 {notice}
-                {groupRow}
+                {toolbar}
                 {emptyFilters ?? <LazyGuideGrid channels={shown} width={WIDTH} height={listHeight} resetKey={picked} numbers={numbers} />}
                 {filtersOpen ? (
                     <LazyLiveFiltersSheet
@@ -250,7 +262,7 @@ export function LiveTv(props: { height: number }) {
         <div class="live">
             {refreshLine}
             {notice}
-            {groupRow}
+            {toolbar}
             {emptyFilters ?? (
                 <div class="live-body">
                     <VirtualList
@@ -272,10 +284,11 @@ export function LiveTv(props: { height: number }) {
                                         ★
                                     </span>
                                 ) : null}
+                                <LockBadge item={item} />
                             </div>
                         )}
                     />
-                    <ChannelInfo item={focused ?? shown[0] ?? null} />
+                    <ChannelInfo item={focused ?? shown[0] ?? null} canLock={canLock} />
                 </div>
             )}
             {adding ? <LazyAddToList item={adding} onClose={() => setAdding(null)} /> : null}
@@ -325,7 +338,24 @@ function LiveFiltersChip(props: { quick: LiveQuick; onOpen: () => void; onClear:
     );
 }
 
-function ChannelInfo(props: { item: Item | null }) {
+/** A locked channel's state in words, for a screen reader; "" when it isn't locked. */
+export function lockWords(item: Item): string {
+    const mark = lockMark(item);
+    return mark === "none" ? "" : mark === "locked" ? t.lockLocked : t.lockOpen;
+}
+
+/** The padlock beside a locked channel, shut or open while the PIN has opened the locks. */
+export function LockBadge(props: { item: Item }) {
+    const mark = lockMark(props.item);
+    if (mark === "none") return null;
+    return (
+        <span class="lock" aria-label={lockWords(props.item)}>
+            {mark === "locked" ? "🔒" : "🔓"}
+        </span>
+    );
+}
+
+function ChannelInfo(props: { item: Item | null; canLock: boolean }) {
     const version = useStore(guideVersion);
     const [on, setOn] = useState<{ now: Programme | null; next: Programme | null }>({ now: null, next: null });
     useEffect(() => {
@@ -350,6 +380,9 @@ function ChannelInfo(props: { item: Item | null }) {
                 <p class="muted">{t.noGuide}</p>
             )}
             <p class="hint">{t.liveKeysHint}</p>
+            {props.canLock && props.item.androidId ? (
+                <p class="hint">{t.lockKeyHint(isChannelLocked(lockSet(), props.item.androidId) ? t.lockChannelOff : t.lockChannel)}</p>
+            ) : null}
             <p class="hint">{t.gridHint}</p>
         </aside>
     );

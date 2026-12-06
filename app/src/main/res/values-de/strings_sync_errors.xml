@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">Der Server deines Anbieters wurde nicht gefunden. Prüfe deine Internetverbindung und die Serveradresse.</string>
+    <string name="sync_failed_network">Keine Verbindung zum Server deines Anbieters. Prüfe deine Internetverbindung und versuche es dann erneut.</string>
+    <string name="sync_failed_timed_out">Der Server deines Anbieters hat zu lange nicht geantwortet. Versuche es in ein paar Minuten erneut.</string>
+    <string name="sync_failed_login">Dein Anbieter hat Benutzername und Passwort nicht akzeptiert. Prüfe sie und versuche es dann erneut.</string>
+    <string name="sync_failed_refused">Der Server deines Anbieters hat die Playlist abgelehnt. Prüfe die Adresse und versuche es dann erneut.</string>
+    <string name="sync_failed_server">Der Server deines Anbieters hat gerade Probleme. Versuche es in ein paar Minuten erneut.</string>
+    <string name="sync_failed_other">Deine Sender konnten nicht heruntergeladen werden. Versuche es in ein paar Minuten erneut.</string>
+</resources>

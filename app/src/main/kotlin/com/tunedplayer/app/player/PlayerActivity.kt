@@ -95,7 +95,7 @@ class PlayerActivity : FragmentActivity() {
                     ?.toLongOrNull()
                     ?.let { id -> queue.firstOrNull { it.id == id } }
             },
-            lengthMs = { settings.skipIntroMs },
+            settings = { settings },
         )
     }
     private val levelBars by lazy { LevelBars(this) }
@@ -186,8 +186,18 @@ class PlayerActivity : FragmentActivity() {
             scope = lifecycleScope,
             hooks =
                 ChannelDial.Hooks(
-                    find = { n -> container.db.channelNumbers().liveByNumber(n) },
-                    get = { id -> container.db.items().get(id) },
+                    find = { n ->
+                        container.db
+                            .channelNumbers()
+                            .liveByNumber(n)
+                            ?.takeIf { settings.mayPlay(it) }
+                    },
+                    get = { id ->
+                        container.db
+                            .items()
+                            .get(id)
+                            ?.takeIf { settings.mayPlay(it) }
+                    },
                     jump = { item ->
                         val exo = player
                         val index = queue.indexOfFirst { it.id == item.id }
@@ -283,7 +293,7 @@ class PlayerActivity : FragmentActivity() {
             }
             val item = launch.item ?: return@launchSafely finish()
             if (!launch.allowed) {
-                Toast.makeText(this@PlayerActivity, R.string.player_not_allowed, Toast.LENGTH_LONG).show()
+                Toast.makeText(this@PlayerActivity, launch.refusal, Toast.LENGTH_LONG).show()
                 finish()
                 return@launchSafely
             }
@@ -297,7 +307,8 @@ class PlayerActivity : FragmentActivity() {
         // TV remote buttons go to the tools before the player's own controls; see [PlayerTools.onKey].
         val root =
             object : FrameLayout(this) {
-                override fun dispatchKeyEvent(event: KeyEvent): Boolean = tools.onKey(event) || super.dispatchKeyEvent(event)
+                override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+                    extras.onKey(event) || tools.onKey(event) || super.dispatchKeyEvent(event)
             }
         playerView =
             (layoutInflater.inflate(R.layout.tuned_player_view, root, false) as PlayerView).apply {
@@ -683,13 +694,12 @@ class PlayerActivity : FragmentActivity() {
                 tuner.failCurrent()
                 return
             }
-            // A live channel that died for good: play a backup copy of it if there is one.
-            val sayError = {
-                Toast.makeText(this@PlayerActivity, getString(R.string.player_error, error.errorCodeName), Toast.LENGTH_LONG).show()
-            }
+            // A live channel that died for good: play a backup copy of it if there is one. Then say so in the player, in
+            // words with Try again; the error code stays in the log above ([PlayerFailure]).
+            val sayError: (Boolean) -> Unit = { copiesTried -> extras.failure.show(error, noCopy = copiesTried) }
             val failedId = p.currentMediaItem?.mediaId?.toLongOrNull()
             playUsage.failed(queue.firstOrNull { it.id == failedId }, error)
-            if (!live || !backups.takeOver(failedId, onNone = sayError)) sayError()
+            if (!live || !backups.takeOver(failedId, onNone = sayError)) sayError(false)
         }
 
         override fun onTracksChanged(tracks: Tracks) {

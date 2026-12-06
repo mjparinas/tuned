@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="empty_favourites_live">Noch keine Lieblingssender. Tippe bei einem Sender auf das Herz, um ihn hier zu behalten.</string>
+    <string name="empty_favourites_movies">Noch keine Lieblingsfilme. Halte ein Poster gedrückt und wähle Zu Favoriten hinzufügen, um ihn hier zu behalten.</string>
+    <string name="empty_favourites_shows">Noch keine Lieblingsserien. Halte ein Poster gedrückt und wähle Zu Favoriten hinzufügen, um sie hier zu behalten.</string>
+    <string name="empty_recent">Noch keine zuletzt gesehenen Sender. Die Sender, die du schaust, erscheinen hier, die neuesten zuerst.</string>
+    <string name="empty_list_live">Diese Liste ist leer. Halte einen Sender gedrückt und wähle Zur Liste hinzufügen.</string>
+    <string name="empty_list_titles">Diese Liste ist leer. Halte ein Poster gedrückt und wähle Zur Liste hinzufügen.</string>
+    <string name="search_hint">Durchsuche Sender, Filme und Serien und was diese Woche im TV-Programm läuft.</string>
+    <string name="search_recent">Letzte Suchen</string>
+    <string name="search_recent_clear">Alle löschen</string>
+    <string name="search_recent_remove">%1$s entfernen</string>
+    <string name="search_recent_again">Erneut suchen</string>
+    <string name="settings_recent_searches">Letzte Suchen</string>
+    <string name="settings_recent_searches_summary">Zeigt deine letzten Suchen auf dem Suchbildschirm. Ausschalten löscht sie</string>
+</resources>

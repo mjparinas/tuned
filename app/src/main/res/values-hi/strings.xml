@@ -44,7 +44,6 @@
     <string name="player_now">अभी: %1$s</string>
     <string name="player_next">आगे: %1$s</string>
     <string name="player_not_allowed">यह इस प्रोफ़ाइल पर लॉक है। इसे अनलॉक करने के लिए Tuned खोलें।</string>
-    <string name="player_error">यह स्ट्रीम नहीं चल सकती (%1$s)</string>
     <string name="player_loading">लोड हो रहा है…</string>
     <string name="player_resuming">%1$s से फिर से शुरू…</string>
     <string name="sync_channel">चैनल रीफ़्रेश हो रहे हैं</string>

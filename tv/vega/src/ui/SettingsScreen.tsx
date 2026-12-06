@@ -4,6 +4,7 @@
 import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-kepler";
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import type { ImportProgress } from "@tuned/shared/history-import";
+import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
@@ -634,6 +635,8 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                             format={(m) => (m === 0 ? t.recordPaddingOff : t.recordPaddingMin(m))}
                             onChange={(recordPaddingMin) => void model.setPrefs({ recordPaddingMin })}
                         />
+                        <Line text={t.seriesRules} />
+                        <Line text={t.seriesRulesNote} />
                         {state.recordings.filter((r) => !r.writing && r.durationMs > 0).length === 0 ? (
                             <Line text={t.noRecordings} />
                         ) : (
@@ -779,6 +782,18 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 }
                             />
                         )}
+                        {!kids && state.prefs.locks.length > 0 ? (
+                            <>
+                                <Line text={t.settingsLocksCount(state.prefs.locks.length)} />
+                                {state.locksOpen ? <Line text={t.settingsLocksRelockSummary} /> : null}
+                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: dp(12) }}>
+                                    {state.locksOpen ? (
+                                        <Button label={t.settingsLocksRelock} onPress={() => model.relockChannels()} />
+                                    ) : null}
+                                    <Button label={t.settingsLocksClear} onPress={() => void model.clearLocks()} />
+                                </View>
+                            </>
+                        ) : null}
                         <Toggle
                             label={t.hide247}
                             hint={t.hide247Hint}
@@ -876,6 +891,14 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
                                 const at = choices.indexOf(state.prefs.skipIntroMs as (typeof choices)[number]);
                                 void model.setPrefs({ skipIntroMs: choices[(at + 1) % choices.length] });
+                            }}
+                        />
+                        <Choice
+                            label={t.skipCreditsSetting}
+                            value={state.prefs.skipCreditsMs === 0 ? t.skipIntroOff : t.seconds(state.prefs.skipCreditsMs / 1000)}
+                            onPress={() => {
+                                const at = SKIP_CREDITS_MS.indexOf(state.prefs.skipCreditsMs as (typeof SKIP_CREDITS_MS)[number]);
+                                void model.setPrefs({ skipCreditsMs: SKIP_CREDITS_MS[(at + 1) % SKIP_CREDITS_MS.length] });
                             }}
                         />
                     </Section>

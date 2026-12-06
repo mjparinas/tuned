@@ -16,6 +16,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.startActivitySafely
 import com.tunedplayer.app.ui.SyncText
+import com.tunedplayer.app.ui.browse.syncErrorText
 import com.tunedplayer.app.ui.common.isTelevision
 import java.time.ZoneId
 import android.provider.Settings as AndroidSettings
@@ -178,7 +179,7 @@ private fun TimeZoneRow(
 @Composable
 private fun lastSync(settings: AppSettings): String = when {
     settings.lastSyncError.isNotBlank() -> {
-        DeviceClock.explain(LocalContext.current, stringResource(R.string.settings_last_error, settings.lastSyncError))
+        DeviceClock.explain(LocalContext.current, stringResource(R.string.settings_last_error, syncErrorText(settings.lastSyncError)))
     }
 
     settings.lastPlaylistSync == 0L -> {

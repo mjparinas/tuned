@@ -376,6 +376,8 @@ test("comparisons get a searchable title, and the name isn't added twice", async
     assert.match(files["blog/guides/buffering/index.html"], /<title>How to fix IPTV buffering in Tuned<\/title>/);
     assert.match(files["blog/guides/buffering/index.html"], /<h1>How to fix buffering in Tuned<\/h1>/);
     assert.match(files["404.html"], /<title>Page not found · Tuned<\/title>/);
+    assert.match(files["404.html"], /<h1>No signal on this channel<\/h1>/);
+    assert.match(files["404.html"], /<svg class="no-signal-art"[^>]*aria-hidden="true"/);
 });
 
 test("More from the blog links to posts on the same subject, not the same newest three", () => {

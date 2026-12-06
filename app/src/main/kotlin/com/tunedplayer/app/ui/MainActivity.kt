@@ -26,9 +26,11 @@ import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.core.TvHandoff
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.lockedNow
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.player.PlayerActivity
+import com.tunedplayer.app.ui.common.ChannelLocksHost
 import com.tunedplayer.app.ui.common.LocalTimeZone
 import com.tunedplayer.app.ui.common.LocalTvCalibration
 import com.tunedplayer.app.ui.common.TvKeyboardHost
@@ -85,6 +87,8 @@ class MainActivity : ComponentActivity() {
                 if (!prefs.startsOnLastChannel()) return@launchSafely
                 val items = container.db.items()
                 val channel = items.lastWatchedChannel() ?: return@launchSafely
+                // A locked channel doesn't start by itself; the list opens instead.
+                if (prefs.lockedNow(channel.id, channel.groupName)) return@launchSafely
                 PlayerActivity.start(this@MainActivity, channel.id)
             }
         }
@@ -132,7 +136,8 @@ class MainActivity : ComponentActivity() {
                 { nav.navigate(DownloadsRoute) { launchSingleTop = true } }
             }
         WithOfflineBanner(offline = !online && !container.connectivity.onlineNow(), onOpenDownloads = toDownloads) {
-            Routes(nav, current, signedIn, play, tune)
+            // A locked channel asks for the PIN before it plays, whichever screen picked it (docs/decisions/profiles.md).
+            ChannelLocksHost(current) { locks -> Routes(nav, current, signedIn, { id -> locks.play(id, play) }, tune) }
         }
     }
 
@@ -157,6 +162,7 @@ class MainActivity : ComponentActivity() {
                 when (name) {
                     AppShortcuts.SEARCH -> nav.navigate(SearchRoute()) { launchSingleTop = true }
                     AppShortcuts.EVENTS -> nav.navigate(EventsRoute) { launchSingleTop = true }
+                    else -> openNotice(nav, name)
                 }
             }
             incomingScreen.value = null

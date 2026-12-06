@@ -60,3 +60,14 @@ test("Tizen settingsToTv and applyTvToSettings flow channel health, captions, gu
     assert.equal("tv_offset_x" in wire, false);
     assert.equal("video_fit" in wire, false);
 });
+
+test("channel and group locks come from the account and go back to it", () => {
+    const local = { ...DEFAULT_BROWSE, ...DEFAULT_CAPTION_PREFS };
+    const fromPhone = { locks: { set: ["g:0:Sports", "c:-6917529027641081857", "g:1:Films"] } };
+    const applied = applyTvToSettings(local, tvSettingsFromBackup(fromPhone));
+    assert.deepEqual(applied.locks, ["g:0:Sports", "c:-6917529027641081857"]);
+    // A lock changed on the TV since the last backup isn't overwritten by the account's older copy.
+    const kept = applyTvToSettings({ ...local, locks: ["c:7"] }, tvSettingsFromBackup(fromPhone), new Set(["locks"]));
+    assert.deepEqual(kept.locks, ["c:7"]);
+    assert.deepEqual(encodeTvSettings(settingsToTv(applied)).locks, { set: ["c:-6917529027641081857", "g:0:Sports"] });
+});

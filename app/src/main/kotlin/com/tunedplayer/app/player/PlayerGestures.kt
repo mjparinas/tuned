@@ -11,6 +11,7 @@ import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import com.tunedplayer.app.ui.common.tick
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -59,6 +60,7 @@ class PlayerGestures(
                         e.x > playerView.width - third -> onSeek(true)
                         else -> return false
                     }
+                    playerView.tick()
                     return true
                 }
 
@@ -92,6 +94,7 @@ class PlayerGestures(
                     if (mode != Mode.None || !isLive()) return false
                     val dx = e.x - start.x
                     if (abs(dx) < playerView.width / FLING_FRACTION || abs(vx) < abs(vy)) return false
+                    playerView.tick()
                     onChannel(dx < 0)
                     return true
                 }

@@ -1,5 +1,6 @@
 package com.tunedplayer.app.player
 
+import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -12,7 +13,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.AppContainer
+import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -20,6 +23,9 @@ import com.tunedplayer.app.ui.theme.playerAccent
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+
+private const val TICK_MS = 250L
+private const val SLOW_TICK_MS = 1_000L
 
 /** The contextual actions share one position check while the controls are up. */
 @OptIn(UnstableApi::class)
@@ -35,7 +41,29 @@ internal class PlaybackExtras(
 ) {
     val title = PlayerTitle(activity, container, settings, ::focusColour)
     private lateinit var sleep: PlayerSleepTimer
-    private val next = NextEpisode(activity, { playerView.player }, ::hasNextEpisode, ::focusColour, casting)
+    private var exo: ExoPlayer? = null
+    private val next =
+        NextEpisode(
+            activity,
+            { playerView.player },
+            ::hasNextEpisode,
+            ::focusColour,
+            casting,
+            goesOn = { settings().autoPlayNext && exo?.pauseAtEndOfMediaItems == false },
+            stopAtEnd = {
+                exo?.pauseAtEndOfMediaItems = true
+                cancelledNext = true
+            },
+        )
+
+    /** A stream that won't play, said in the player with Try again and Back; see [PlayerFailure]. */
+    val failure = PlayerFailure(activity, { playerView.player }, ::focusColour)
+
+    /** Cancel was pressed on the countdown: the player waits at the end of this one episode only. */
+    private var cancelledNext = false
+
+    /** The episode "Up next" is named for. */
+    private var namedFor: Long? = null
     private val jump = JumpToLive(activity, { !casting() && timeshiftBehind() }, goLive, ::focusColour)
     private var controls = false
     private var labelledNext = false
@@ -48,6 +76,7 @@ internal class PlaybackExtras(
                 events: Player.Events,
             ) {
                 if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) update()
+                if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) tick()
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -66,6 +95,11 @@ internal class PlaybackExtras(
                 reason: Int,
             ) {
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) sleep.onItemEnded()
+                // Cancel held back one episode; the next one goes on as Settings say.
+                if (cancelledNext) {
+                    cancelledNext = false
+                    exo?.pauseAtEndOfMediaItems = !settings().autoPlayNext
+                }
             }
         }
 
@@ -79,26 +113,46 @@ internal class PlaybackExtras(
         title.attach(root)
         sleep.attach(root)
         root.placePlaybackAction(next.button)
+        root.placePlaybackAction(next.countdown.view)
         root.placePlaybackAction(jump.button)
+        failure.attach(root)
     }
+
+    /** The remote, before the player's own keys: the failure message and the countdown take left, right and OK. */
+    fun onKey(event: KeyEvent): Boolean = failure.onKey(event) || next.countdown.onKey(event)
 
     fun onControls(visibility: Int) {
         controls = visibility == View.VISIBLE
         sleep.onControls(visibility)
-        refresh?.cancel()
         update()
-        if (controls) {
-            refresh =
+        tick()
+    }
+
+    /**
+     * Checks the position while the controls are up, and while an episode plays so its end can count down with the
+     * controls hidden: four times a second near the end, once a second before that.
+     */
+    private fun tick() {
+        val shown = playerView.player
+        val want = controls || (shown?.isPlaying == true && currentEpisode() != null)
+        if (want == (refresh?.isActive == true)) return
+        refresh?.cancel()
+        refresh =
+            if (!want) {
+                null
+            } else {
                 activity.lifecycleScope.launchSafely("PlaybackExtras") {
                     while (isActive) {
-                        delay(250)
+                        val near = playerView.player?.nearEpisodeEnd() == true
+                        delay(if (controls || near) TICK_MS else SLOW_TICK_MS)
                         update()
                     }
                 }
-        }
+            }
     }
 
     fun localActions(player: ExoPlayer): ViewPlayer.LocalActions {
+        exo = player
         sleep.attachPlayer(player)
         return LocalPlaybackActions(
             activity,
@@ -133,6 +187,7 @@ internal class PlaybackExtras(
         val shown = playerView.player
         val paused = shown?.playWhenReady == false && shown.playbackState == Player.STATE_READY
         title.paused(paused, controls)
+        if (shown?.nearEpisodeEnd() == true) nameUpNext(shown)
         next.update(controls)
         if (labelledNext != next.button.isVisible) {
             labelledNext = next.button.isVisible
@@ -143,6 +198,29 @@ internal class PlaybackExtras(
             if (moveFocus) next.button.requestFocus()
         }
         jump.update(controls)
+    }
+
+    /** The next episode's real name for the countdown's "Up next", from TMDB's cache first. */
+    private fun nameUpNext(shown: Player) {
+        val upcoming = queue().getOrNull(shown.nextMediaItemIndex)?.takeIf { it.kind == ContentKind.SERIES.code } ?: return
+        if (upcoming.id == namedFor) return
+        namedFor = upcoming.id
+        val show = upcoming.showName
+        val season = upcoming.season
+        val episode = upcoming.episode
+        val numbered =
+            if (show != null && season != null && episode != null) {
+                activity.getString(R.string.continue_episode, Titles.display(show), season, episode)
+            } else {
+                Titles.display(upcoming.name)
+            }
+        next.countdown.name(numbered)
+        if (show == null || season == null || episode == null) return
+        activity.lifecycleScope.launchSafely("PlaybackExtras") {
+            val info = container.metadata.cachedEpisode(show, season, episode) ?: container.metadata.episode(show, season, episode)
+            val name = info?.name
+            if (name != null && namedFor == upcoming.id) next.countdown.name(name)
+        }
     }
 
     private fun focusColour() = settings().let { playerAccent(activity, it.accent, it.dynamicColour) }

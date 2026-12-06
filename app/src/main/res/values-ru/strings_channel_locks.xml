@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">Этот канал заблокирован. Откройте его в Tuned и введите PIN-код.</string>
+    <string name="lock_refused">Этот канал заблокирован.</string>
+    <string name="lock_channel">Заблокировать канал</string>
+    <string name="lock_channel_off">Разблокировать канал</string>
+    <string name="lock_group">Заблокировать эту группу</string>
+    <string name="lock_group_off">Разблокировать эту группу</string>
+    <string name="lock_locked">Заблокирован</string>
+    <string name="lock_open">Заблокирован, открыт до закрытия Tuned</string>
+    <string name="lock_pin_open">Введите PIN-код для просмотра</string>
+    <string name="lock_pin_change">Введите PIN-код, чтобы изменить блокировку</string>
+    <string name="settings_locks_relock">Снова заблокировать каналы</string>
+    <string name="settings_locks_relock_summary">Заблокированные каналы открыты, пока Tuned не закрыт и профиль не сменён</string>
+    <string name="settings_locks_clear">Снять все блокировки каналов</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d канал или группа под PIN-кодом</item>
+        <item quantity="few">%1$d канала и группы под PIN-кодом</item>
+        <item quantity="many">%1$d каналов и групп под PIN-кодом</item>
+        <item quantity="other">%1$d канала и группы под PIN-кодом</item>
+    </plurals>
+</resources>

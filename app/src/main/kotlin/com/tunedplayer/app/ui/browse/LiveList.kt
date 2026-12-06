@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,12 +54,18 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
+import com.tunedplayer.app.ui.common.LocalChannelLocks
+import com.tunedplayer.app.ui.common.LockBadge
+import com.tunedplayer.app.ui.common.LockMark
+import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
 import com.tunedplayer.app.ui.common.firstLoad
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberFastScroll
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedList
@@ -82,6 +89,7 @@ internal fun LiveTab(
         Box(Modifier.fillMaxSize()) {
             GuideGridView(channels, settings.guideDays, onPlay, onOpenGuide)
             NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+            NoPicks(channels, vm, ContentKind.LIVE)
             NoQuickMatches(channels, vm)
         }
     } else {
@@ -173,6 +181,7 @@ private fun LiveList(
             channels.peekOrNull(index)?.let { FastScroll.label(it.groupName, if (showNumbers) it.number else 0) }
         }
         NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+        NoPicks(channels, vm, ContentKind.LIVE)
         NoQuickMatches(channels, vm)
     }
 }
@@ -185,12 +194,19 @@ internal fun FavouriteButton(
     favourite: Boolean,
     onToggle: () -> Unit,
 ) {
-    IconButton(onClick = onToggle) {
-        if (favourite) {
-            Icon(Icons.Filled.Favorite, stringResource(R.string.favourite_remove), tint = MaterialTheme.colorScheme.primary)
-        } else {
-            Icon(Icons.Filled.FavoriteBorder, stringResource(R.string.favourite_add))
-        }
+    val tick = rememberTick()
+    IconButton(onClick = {
+        tick()
+        onToggle()
+    }) {
+        // The heart pops as it fills or empties, so the tap visibly took ([PopIcon]).
+        PopIcon(
+            on = favourite,
+            onIcon = Icons.Filled.Favorite,
+            offIcon = Icons.Filled.FavoriteBorder,
+            contentDescription = stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add),
+            tint = if (favourite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+        )
     }
 }
 
@@ -211,6 +227,7 @@ private fun ChannelRow(
     modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val locks = LocalChannelLocks.current
     // A TV never opens a long-press menu: favourite and guide are on the row, add to list on the channel page.
     val longPress = !isTelevision()
     // Each channel is a rounded card, like a row on a modern website.
@@ -222,12 +239,13 @@ private fun ChannelRow(
                 .combinedClickable(
                     onClickLabel = stringResource(R.string.a11y_play),
                     onClick = onPlay,
+                    hapticFeedbackEnabled = hapticsOn(),
                     onLongClickLabel = if (longPress) stringResource(R.string.a11y_more_options) else null,
                     onLongClick = if (longPress) ({ menu = true }) else null,
                 ).padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Logo(channel.logo, Modifier.size(width = 64.dp, height = 44.dp))
+            Logo(channel.logo, Modifier.size(width = 64.dp, height = 44.dp), name = channel.name)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -246,6 +264,8 @@ private fun ChannelRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    // A locked channel stays in the list with a padlock; opening it asks for the PIN.
+                    LockBadge(locks?.mark(channel.id, channel.groupName) ?: LockMark.None, Modifier.padding(start = 6.dp))
                 }
                 val now = channel.nowTitle
                 if (showGuide && now != null) {
@@ -312,6 +332,16 @@ private fun ChannelRow(
                         onClick = {
                             menu = false
                             onChangeLogo()
+                        },
+                    )
+                }
+                if (locks?.canChange == true) {
+                    val locked = locks.channelLocked(channel.id)
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (locked) R.string.lock_channel_off else R.string.lock_channel)) },
+                        onClick = {
+                            menu = false
+                            locks.setChannel(channel.id, !locked)
                         },
                     )
                 }

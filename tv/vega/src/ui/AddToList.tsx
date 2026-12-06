@@ -2,7 +2,8 @@
 // your own lists, each ticked when the channel or movie is in it, and New list to make one with it already inside,
 // typed with the stick's keyboard. Lists are Premium and live in the Tuned account, so a free or signed-out stick
 // shows Favourites alone and says why. Each tick says it's saving until the account has it, and why if it didn't stick.
-// Settings › Your lists deletes a list; renaming stays on the phone or website, as on Android TV.
+// Settings › Your lists deletes a list; renaming stays on the phone or website, as on Android TV. A channel's sheet
+// also locks or unlocks it behind the parental PIN, free, for any grown-up profile (`@tuned/shared/locks`).
 import * as React from "react";
 import { ScrollView, Text, TextInput, View } from "react-native";
 import { MAX_LIST_NAME } from "@tuned/shared/lists";
@@ -103,6 +104,7 @@ export function AddToList({
     }, [model, naming]);
     if (!item) return null;
     const lists = model.myLists();
+    const channel = state.lineup?.channels.find((c) => c.id === item.id) ?? null;
     const android = model.androidIdOf(item.id);
     const usable = model.canUseLists() && !!android;
     const why = !state.account || !model.currentProfile() ? t.listsSignIn : !usable ? t.listsPremium : null;
@@ -186,6 +188,12 @@ export function AddToList({
                             ) : null}
                             <View style={{ flexDirection: "row", gap: dp(12), marginTop: dp(14) }}>
                                 {usable ? <Button label={`+  ${t.newList}`} onPress={() => setNaming(true)} /> : null}
+                                {channel && model.canChangeLocks() ? (
+                                    <Button
+                                        label={model.channelLockedItself(channel) ? `🔓  ${t.lockChannelOff}` : `🔒  ${t.lockChannel}`}
+                                        onPress={() => void model.setChannelLocked(channel, !model.channelLockedItself(channel))}
+                                    />
+                                ) : null}
                                 <Button label={t.done} onPress={() => model.closeAddToList()} />
                             </View>
                         </ScrollView>

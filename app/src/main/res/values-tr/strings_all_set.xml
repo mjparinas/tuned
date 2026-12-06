@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_all_set">Her şey hazır</string>
+    <plurals name="first_run_channels">
+        <item quantity="one">%1$s kanal</item>
+        <item quantity="other">%1$s kanal</item>
+    </plurals>
+    <plurals name="first_run_films">
+        <item quantity="one">%1$s film</item>
+        <item quantity="other">%1$s film</item>
+    </plurals>
+    <plurals name="first_run_shows">
+        <item quantity="one">%1$s dizi</item>
+        <item quantity="other">%1$s dizi</item>
+    </plurals>
+</resources>

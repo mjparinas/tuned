@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Registra serie</string>
+    <string name="series_record_once">Registra una volta</string>
+    <string name="series_recorded">%1$s verrà registrato a ogni messa in onda</string>
+    <string name="series_already">Quella serie è già in registrazione</string>
+    <string name="series_rules">Registrazioni di serie</string>
+    <string name="series_rules_empty">Nessuna regola di registrazione serie. Tieni premuto Registra su un programma della guida.</string>
+    <string name="series_rule_channel">Su %1$s</string>
+    <string name="series_rule_any_channel">Qualsiasi canale</string>
+    <string name="series_rule_this_channel">Solo questo canale</string>
+    <string name="series_rule_skip_repeats">Salta le repliche</string>
+    <string name="series_rule_keep">Conserva registrazioni</string>
+    <string name="series_rule_keep_all">Conserva tutte</string>
+    <string name="series_rule_remove">Smetti di registrare la serie</string>
+    <string name="series_rule_removed">%1$s non viene più registrato</string>
+    <string name="series_working">Aggiornamento registrazioni di serie…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Conserva la %1$d più recente</item>
+        <item quantity="many">Conserva le %1$d più recenti</item>
+        <item quantity="other">Conserva le %1$d più recenti</item>
+    </plurals>
+</resources>

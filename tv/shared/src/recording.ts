@@ -45,6 +45,10 @@ export interface ScheduledRecording {
     paddingMinutes: number;
     /** Optional OS alarm / task id so cancel can clear it. */
     wakeId?: string | null;
+    /** The series rule that set it ([series-rules.ts]), or omitted when set by hand. */
+    ruleId?: number | null;
+    /** Episode key remembered once recorded, when a series rule set it. */
+    episode?: string | null;
 }
 
 export const scheduledRecordingsKey = (playlistId: string) => `recordings.schedule.${playlistId}`;

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Ready to watch offline</string>
+    <string name="download_failed_named">Couldn\'t download %1$s</string>
+    <string name="download_failed_refused">Your provider turned the download down.</string>
+    <string name="download_failed_gone">Your provider no longer has this file.</string>
+    <string name="download_failed_space">There isn\'t enough space on this device.</string>
+    <string name="download_failed_network">The connection dropped. Open Downloads to try again.</string>
+    <string name="download_failed_server">Your provider\'s server is having trouble. Try again later.</string>
+    <string name="download_failed_link">This title\'s link can\'t be downloaded.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d title saved</item>
+        <item quantity="other">%d titles saved</item>
+    </plurals>
+</resources>

@@ -107,6 +107,24 @@
                     <p class="message" id="tv-message" role="status" aria-live="polite"></p>
                 </section>
 
+                <section id="welcome" class="card welcome" aria-labelledby="welcome-title" tabindex="-1" hidden>
+                    <div class="welcome-wait" id="welcome-wait" role="status" aria-live="polite">
+                        <span class="spinner" aria-hidden="true"></span>
+                        <p id="welcome-wait-line"></p>
+                        <button type="button" class="quiet" id="welcome-refresh" hidden>Refresh</button>
+                    </div>
+                    <div class="welcome-done" id="welcome-done" hidden>
+                        <span class="welcome-mark" aria-hidden="true"></span>
+                        <h2 id="welcome-title"></h2>
+                        <p id="welcome-line"></p>
+                        <ul class="welcome-list" id="welcome-list"></ul>
+                        <p class="welcome-next" id="welcome-next"></p>
+                        <div class="actions">
+                            <button type="button" class="quiet" id="welcome-close">Done</button>
+                        </div>
+                    </div>
+                </section>
+
                 <div id="signed-in" hidden>
                     <section class="card span" id="overview" aria-labelledby="who">
                         <div class="who">

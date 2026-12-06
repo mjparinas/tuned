@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_all_set">一切就绪</string>
+    <plurals name="first_run_channels">
+        <item quantity="other">%1$s 个频道</item>
+    </plurals>
+    <plurals name="first_run_films">
+        <item quantity="other">%1$s 部电影</item>
+    </plurals>
+    <plurals name="first_run_shows">
+        <item quantity="other">%1$s 部剧集</item>
+    </plurals>
+</resources>

@@ -26,6 +26,7 @@ import com.tunedplayer.app.data.Accent
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.player.CastingScreen
 import com.tunedplayer.app.player.ChannelZap
 import com.tunedplayer.app.player.InfoPills
@@ -41,11 +42,13 @@ import com.tunedplayer.app.player.StreamInfo
 import com.tunedplayer.app.player.TvControls
 import com.tunedplayer.app.player.TvState
 import com.tunedplayer.app.player.ViewPlayer
+import com.tunedplayer.app.player.addSkipButton
 import com.tunedplayer.app.player.backButton
 import com.tunedplayer.app.player.placeBesideCaptions
 import com.tunedplayer.app.player.placePlaybackAction
 import com.tunedplayer.app.player.playerClock
 import com.tunedplayer.app.player.sampleAudioTracks
+import com.tunedplayer.app.player.skipButton
 import com.tunedplayer.app.player.subtitleText
 import com.tunedplayer.app.player.tintScrubber
 import com.tunedplayer.app.player.titleText
@@ -407,6 +410,68 @@ class PlayerScreenshots {
         zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("player-channel-card.png")
+    }
+
+    /**
+     * The channel card with the guide (delight audit, 2026-12-05): what's on with a bar for how far through it is, and
+     * what's next and when, under the channel's number and name.
+     */
+    @Test
+    fun channelCardWithGuide() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val channel =
+            ItemEntity(
+                id = 7,
+                kind = ContentKind.LIVE.code,
+                name = "CA| Harbour News HD",
+                searchName = "harbour news hd",
+                groupName = "CA| NEWS",
+                region = "CA",
+                adult = false,
+                logo = null,
+                url = "http://tv.invalid/7.ts",
+                tvgId = null,
+                showKey = null,
+                showName = null,
+                season = null,
+                episode = null,
+                sortOrder = 7,
+                number = 7,
+            )
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
+        val zap = ChannelZap(activity, { listOf(channel) }) { false }
+        zap.attach(root)
+        activity.setContentView(root)
+        zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        val start = 1_764_979_200_000L // a sample evening; the times read in the test JVM's zone
+        val hour = 3_600_000L
+
+        fun programme(
+            from: Long,
+            title: String,
+        ) = ProgrammeEntity(channelId = "harbour", start = from, stop = from + hour, title = title, description = null)
+        zap.showGuide(
+            listOf(programme(start, "Evening Report"), programme(start + hour, "The Late Desk")),
+            at = start + hour * 2 / 3,
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        root.captureRoboImage("player-channel-card-guide.png")
+    }
+
+    /**
+     * Skip credits (Melvin, 2026-12-05): the button at the bottom right during an episode's credits, over the picture
+     * with the controls hidden, where Skip intro sits near the start.
+     */
+    @Test
+    fun skipCredits() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
+        val button = skipButton(activity, R.string.skip_credits) {}
+        root.addSkipButton(button)
+        button.visibility = View.VISIBLE
+        activity.setContentView(root)
+        shadowOf(Looper.getMainLooper()).idle()
+        root.captureRoboImage("player-skip-credits.png")
     }
 
     /** The sleep timer picker with a running timer: shows time left, +15 min, Turn off, End of programme and presets. */

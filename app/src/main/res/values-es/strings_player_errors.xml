@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">No se puede acceder a esta emisión. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="player_error_timeout">La emisión tardó demasiado en responder. Puede que tu proveedor esté ocupado; inténtalo de nuevo en un momento.</string>
+    <string name="player_error_refused">Tu proveedor rechazó esta emisión. Puede que no esté al aire o que tu cuenta esté usando todas sus conexiones.</string>
+    <string name="player_error_format">Esta emisión está en un formato que este dispositivo no puede reproducir.</string>
+    <string name="player_error_other">Esta emisión se detuvo y no vuelve a empezar. Puede que no esté disponible por ahora.</string>
+    <string name="player_next_in">Siguiente episodio en %1$d</string>
+    <string name="player_next_cancel">Cancelar</string>
+    <string name="player_up_next">A continuación: %1$s</string>
+</resources>

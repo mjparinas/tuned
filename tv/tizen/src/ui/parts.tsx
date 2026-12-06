@@ -1,10 +1,12 @@
 // Small pieces every screen uses: a focusable button, the spinner, a progress line with real numbers, the QR code and
 // Tuned's mark and name in the upper left (tv.md › TvBrand).
 import type { ComponentChildren } from "preact";
+import type { Item } from "@tuned/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { focusStart } from "../focus.ts";
 import { log } from "../log.ts";
 import { t } from "../strings.ts";
+import { px } from "./lists.tsx";
 
 export function Button(props: {
     label: ComponentChildren;
@@ -37,6 +39,80 @@ export function Button(props: {
 
 export function Spinner(props: { small?: boolean }) {
     return <span class={props.small ? "spinner small" : "spinner"} role="progressbar" aria-label={t.loading} />;
+}
+
+/**
+ * A picture that fades in once it has loaded rather than popping in (Melvin's "gets out of your way": nothing jumps).
+ * Grid cells are reused by index, so a new address starts hidden again.
+ */
+export function FadeImg(props: { src: string; class?: string; width?: number; height?: number; onError: () => void }) {
+    const [loaded, setLoaded] = useState(false);
+    useEffect(() => setLoaded(false), [props.src]);
+    return (
+        <img
+            class={`${props.class ?? ""} fade-in${loaded ? " loaded" : ""}`}
+            src={props.src}
+            alt=""
+            loading="lazy"
+            width={props.width}
+            height={props.height}
+            onLoad={() => setLoaded(true)}
+            onError={props.onError}
+        />
+    );
+}
+
+/** A channel's logo, or its first two letters when it has none or the picture won't load. */
+export function Logo(props: { item: Item; size: number }) {
+    const [failed, setFailed] = useState(false);
+    useEffect(() => setFailed(false), [props.item.logo]);
+    if (!props.item.logo || failed)
+        return (
+            <div class="logo none" style={{ width: px(props.size), height: px(props.size) }}>
+                {props.item.name.slice(0, 2)}
+            </div>
+        );
+    return <FadeImg class="logo" src={props.item.logo} width={props.size} height={props.size} onError={() => setFailed(true)} />;
+}
+
+/** Rows of channel shapes, gently pulsing, while a list is read: the screen's layout is there before its words are. */
+export function ListSkeleton(props: { rows: number }) {
+    return (
+        <div class="skeleton-list" role="progressbar" aria-label={t.loading}>
+            <div class="skeleton-chips" aria-hidden="true">
+                <span class="skeleton chip-shape" />
+                <span class="skeleton chip-shape" />
+                <span class="skeleton chip-shape" />
+            </div>
+            {Array.from({ length: Math.max(1, props.rows) }, (_, i) => (
+                <div key={i} class="skeleton-row" aria-hidden="true">
+                    <span class="skeleton logo-shape" />
+                    <span class="skeleton line-shape" style={{ width: `${40 + ((i * 17) % 35)}%` }} />
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** Poster shapes in the grid's own columns while Movies or Shows are read. */
+export function GridSkeleton(props: { columns: number; rows: number; cellHeight: number }) {
+    return (
+        <div class="skeleton-list" role="progressbar" aria-label={t.loading}>
+            <div class="skeleton-chips" aria-hidden="true">
+                <span class="skeleton chip-shape" />
+                <span class="skeleton chip-shape" />
+                <span class="skeleton chip-shape" />
+            </div>
+            <div class="skeleton-grid" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${props.columns}, 1fr)` }}>
+                {Array.from({ length: props.columns * Math.max(1, props.rows) }, (_, i) => (
+                    <div key={i} class="skeleton-cell" style={{ height: px(props.cellHeight) }}>
+                        <span class="skeleton poster-shape" />
+                        <span class="skeleton line-shape" />
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
 }
 
 /** A bar with what's done of the whole, when the whole is known; otherwise a moving bar. */

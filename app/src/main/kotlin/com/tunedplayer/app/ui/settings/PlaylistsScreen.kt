@@ -3,6 +3,7 @@ package com.tunedplayer.app.ui.settings
 import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -140,6 +141,8 @@ fun PlaylistsScreen(
     onBack: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (index: Int, kind: Credentials.Kind) -> Unit,
+    /** Opens Export as M3U for the playlist in use; null on a TV, which has nowhere to save a file. */
+    onExport: (() -> Unit)?,
     onSendToTv: (() -> Unit)?,
     onSwitched: () -> Unit,
     onEmpty: () -> Unit,
@@ -182,6 +185,8 @@ fun PlaylistsScreen(
                     // Rename and Edit need typing; on a TV those stay on the phone or website.
                     onRename = if (tv) null else ({ renaming = login }),
                     onEdit = if (tv) null else ({ onEdit(index, login.kind) }),
+                    // Only the playlist in use has its channels on the device, so only it can be written out.
+                    onExport = onExport.takeIf { current?.samePlaylist(login) == true },
                     onRemove = { removing = login },
                 )
             }
@@ -247,6 +252,7 @@ private fun PlaylistRow(
     onSwitch: () -> Unit,
     onRename: (() -> Unit)?,
     onEdit: (() -> Unit)?,
+    onExport: (() -> Unit)?,
     onRemove: () -> Unit,
 ) {
     // Rename, Edit and Remove are buttons under the playlist, in sight and one press away, rather than in a three-dot
@@ -302,9 +308,11 @@ private fun PlaylistRow(
                 )
             }
         }
-        Row(Modifier.padding(start = 56.dp, bottom = 4.dp)) {
+        // A flow row: four buttons in a longer language wrap onto a second line instead of running off a narrow phone.
+        FlowRow(Modifier.padding(start = 56.dp, bottom = 4.dp)) {
             onRename?.let { rename -> TextButton(onClick = rename) { Text(stringResource(R.string.playlists_rename)) } }
             onEdit?.let { edit -> TextButton(onClick = edit) { Text(stringResource(R.string.playlists_edit)) } }
+            onExport?.let { export -> TextButton(onClick = export) { Text(stringResource(R.string.export_button)) } }
             TextButton(onClick = onRemove) { Text(stringResource(R.string.playlists_remove)) }
         }
     }

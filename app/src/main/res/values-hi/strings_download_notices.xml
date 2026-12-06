@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">ऑफ़लाइन देखने के लिए तैयार</string>
+    <string name="download_failed_named">%1$s डाउनलोड नहीं हो सका</string>
+    <string name="download_failed_refused">आपके प्रदाता ने डाउनलोड से मना कर दिया।</string>
+    <string name="download_failed_gone">आपके प्रदाता के पास अब यह फ़ाइल नहीं है।</string>
+    <string name="download_failed_space">इस डिवाइस पर पर्याप्त जगह नहीं है।</string>
+    <string name="download_failed_network">कनेक्शन टूट गया। फिर कोशिश करने के लिए डाउनलोड खोलें।</string>
+    <string name="download_failed_server">आपके प्रदाता के सर्वर में दिक्कत है। बाद में फिर कोशिश करें।</string>
+    <string name="download_failed_link">इस टाइटल का लिंक डाउनलोड नहीं किया जा सकता।</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d टाइटल सेव हुआ</item>
+        <item quantity="other">%d टाइटल सेव हुए</item>
+    </plurals>
+</resources>

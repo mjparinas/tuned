@@ -3,9 +3,11 @@ import { pbkdf2Sync } from "node:crypto";
 import { showFavouriteId } from "@tuned/shared/favourites";
 import { searchText } from "@tuned/shared/search";
 import { fnv64 } from "@tuned/shared/stableid";
-import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
+import { AppModel, CONTINUE, FAVOURITES, RECENT, UP_NEXT_MS, hasPremium, type Found } from "../src/app/model";
+import { prefsToTvSettings } from "../src/app/backup";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
+import { t } from "../src/ui/strings";
 
 function foundName(f: Found): string {
     if (f.kind === "live") return f.channel.name;
@@ -257,6 +259,106 @@ describe("Movies and Shows on Vega", () => {
         expect(model.skipIntroVisible(5, 600, false)).toBe(false);
         model.bumpSpeed();
         expect(model.state.vodSpeed).toBe(1.25);
+    });
+
+    it("counts down to the next episode when one ends with auto-play on, with Play now and Cancel", async () => {
+        const open: string[] = [];
+        const player = {
+            open: async (url: string) => void open.push(url),
+            close: async () => {},
+            position: () => ({ at: 600, length: 600 }),
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            {
+                id: "e42",
+                titleId: show.id,
+                title: show.name,
+                subtitle: "Season 1, episode 2: Low Tide",
+                url: "http://tv.example/series/u/p/42.mp4",
+            },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        const before = Date.now();
+        await model.streamEnded();
+        // The countdown shows the next episode's real name; nothing new opens until it runs out or Play now.
+        expect(model.state.upNext?.title).toBe("Season 1, episode 2: Low Tide");
+        expect(model.state.upNext!.startsAt).toBeGreaterThanOrEqual(before + UP_NEXT_MS);
+        expect(model.state.vod?.id).toBe(first.id);
+        expect(open).toHaveLength(1);
+        await model.playUpNextNow();
+        expect(model.state.upNext).toBeNull();
+        expect(model.state.vod?.id).toBe("e42");
+        expect(open.at(-1)).toBe(queue[1].url);
+        expect(model.stream.open).toBe(1);
+
+        // Cancel closes the player, as auto-play off would.
+        await model.playVod({ ...queue[0], queue });
+        await model.streamEnded();
+        expect(model.state.upNext).not.toBeNull();
+        await model.cancelUpNext();
+        expect(model.state.upNext).toBeNull();
+        expect(model.state.vod).toBeNull();
+        expect(model.state.route).not.toBe("player");
+
+        // Auto-play off leaves at the end, with no countdown.
+        await model.setPrefs({ autoPlayNext: false });
+        await model.playVod({ ...queue[0], queue });
+        await model.streamEnded();
+        expect(model.state.upNext).toBeNull();
+        expect(model.state.vod).toBeNull();
+    });
+
+    it("offers Skip credits for Settings' length, then the length learned from Next by hand", async () => {
+        let at = 10;
+        const length = 600;
+        const player = {
+            open: async () => {},
+            close: async () => {},
+            position: () => ({ at, length }),
+            seekTo: (seconds: number) => {
+                at = seconds;
+            },
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            { id: "e42", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/42.mp4" },
+            { id: "e43", titleId: show.id, title: show.name, url: "http://tv.example/series/u/p/43.mp4" },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        // Settings' 30 s: nothing at 50 s left, the button at 25 s left, and not while paused.
+        expect(model.skipCreditsVisible(550, 600, false, false)).toBe(false);
+        expect(model.skipCreditsVisible(575, 600, false, false)).toBe(true);
+        expect(model.skipCreditsVisible(575, 600, true, false)).toBe(false);
+        // With the controls up near the end, Next episode is the button.
+        expect(model.skipCreditsVisible(575, 600, false, true)).toBe(false);
+        // Next by hand with 50 s left teaches this show's credits.
+        at = 550;
+        await model.playNextEpisode();
+        expect(model.state.vod?.id).toBe("e42");
+        expect(model.skipCreditsVisible(550, 600, false, false)).toBe(true);
+        expect(model.skipCreditsVisible(540, 600, false, false)).toBe(false);
+        // The button starts the next episode on the one connection, and teaches nothing.
+        at = 590;
+        model.skipCredits();
+        await until(() => model.state.vod?.id === "e43");
+        expect(model.stream.open).toBe(1);
+        // The last episode has nothing to skip to.
+        expect(model.skipCreditsVisible(575, 600, false, false)).toBe(false);
+        await model.setPrefs({ skipCreditsMs: 0 });
+        expect(model.state.prefs.skipCreditsMs).toBe(0);
     });
 
     it("says when a show's episodes couldn't be read, with Try again", async () => {
@@ -918,6 +1020,8 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         await model.loadListRows([news, quiet]);
         expect(asked).toEqual(["short:5", "short:6"]);
         expect(model.listNowNext(news.id, now)).toEqual({ now: "Now", next: "Later", known: true });
+        expect(model.listNowShare(news.id, now)).not.toBeNull();
+        expect(model.listNowShare(quiet.id, now)).toBeNull();
         expect(model.listNowNext(quiet.id, now)).toEqual({ now: null, next: null, known: true });
         // After the current programme ends, next becomes now without another request.
         expect(model.listNowNext(news.id, now + hour + 1)).toEqual({ now: "Later", next: null, known: true });
@@ -1532,6 +1636,145 @@ describe("profiles, kids and PINs on Vega", () => {
         expect(model.kids()).toBe(false);
         expect(model.shownChannels().length).toBe(2);
     });
+});
+
+describe("channel and group locks on Vega", () => {
+    const login = { kind: "xtream" as const, server: "http://tv.example", username: "u", password: "p" };
+    const answers: Record<string, unknown> = {
+        account: { user_info: { auth: 1, status: "Active" } },
+        get_live_categories: [
+            { category_id: "1", category_name: "News" },
+            { category_id: "2", category_name: "Kids" },
+        ],
+        get_live_streams: [
+            { stream_id: 5, name: "Harbour News", category_id: "1", num: 1 },
+            { stream_id: 6, name: "City Night", category_id: "1", num: 2 },
+            { stream_id: 7, name: "Lake Weather", category_id: "1", num: 3 },
+            { stream_id: 8, name: "Puffin Cartoons", category_id: "2", num: 4 },
+        ],
+        get_vod_categories: [],
+        get_vod_streams: [],
+        get_series_categories: [],
+        get_series: [],
+    };
+    const xtream: Http = {
+        async getJson(url) {
+            return { status: 200, body: answers[new URL(url).searchParams.get("action") ?? "account"] };
+        },
+        async postJson() {
+            return { status: 500, body: null };
+        },
+        async text(url) {
+            return JSON.stringify(answers[new URL(url).searchParams.get("action") ?? ""]);
+        },
+    };
+    const hashed = (pin: string) => {
+        const salt = Buffer.alloc(16, 3);
+        return `v1:${salt.toString("base64")}:${pbkdf2Sync(pin, salt, 120_000, 32, "sha256").toString("base64")}`;
+    };
+    const city = `c:${fnv64("0|6|City Night")}`;
+    // The phone locked City Night: the lock comes with the account's settings, beside the parental PIN.
+    const backup = `{"fingerprint":"f","changedAt":1,"copy":{"version":3,"playlists":[],
+        "profiles":[
+            {"id":7340000000000000001,"name":"Mel","colour":1,"kids":false,"favourites":[]},
+            {"id":7340000000000000002,"name":"Pip","colour":3,"kids":true,"favourites":[]}],
+        "settings":{"adult_pin":{"s":"${hashed("4321")}"},"locks":{"set":["${city}"]}}}}`;
+    const accountFetch: Fetch = async (url) => {
+        const path = new URL(url).pathname;
+        const body =
+            path === "/api/backup" ? backup : path === "/api/auth/token" ? '{"status":"ok","token":"tok","email":""}' : '{"seat":"active"}';
+        return { ok: true, status: 200, headers: { get: () => null }, text: async () => body, json: async () => JSON.parse(body) };
+    };
+
+    it("asks the parental PIN for a locked channel, which opens every lock until the profile switches, and kids never open", async () => {
+        let open = 0;
+        let highest = 0;
+        const player = {
+            open: async () => {
+                open += 1;
+                highest = Math.max(highest, open);
+            },
+            close: async () => {
+                open = Math.max(0, open - 1);
+            },
+        };
+        const store = memoryStore();
+        const model = new AppModel({ ...services(xtream, store), fetch: accountFetch, player });
+        await model.useLogin(login);
+        await model.accountLinked("link");
+        const [mel, pip] = model.state.profiles.profiles;
+        await model.useProfile(mel.id);
+        expect(model.state.prefs.locks).toEqual([city]);
+        const named = (name: string) => model.shownChannels().find((c) => c.name === name)!;
+        const [harbour, night, lake] = [named("Harbour News"), named("City Night"), named("Lake Weather")];
+        // Locked channels stay in the list, with a padlock.
+        expect(model.visibleChannels().map((c) => c.name)).toContain("City Night");
+        expect([model.lockMark(harbour), model.lockMark(night)]).toEqual(["none", "locked"]);
+
+        // Up and down and a typed number step past it.
+        await model.play(harbour);
+        await model.zap(1);
+        expect(model.state.channelId).toBe(lake.id);
+        await model.zap(-1);
+        expect(model.state.channelId).toBe(harbour.id);
+        expect(await model.jumpToNumber(String(night.number))).toBe("locked");
+        expect(model.state.channelId).toBe(harbour.id);
+
+        // Picking it asks for the PIN and plays nothing; Back leaves it shut.
+        await model.play(night);
+        expect(model.state.lockAsk).toEqual({ open: true });
+        expect(model.state.channelId).toBe(harbour.id);
+        model.lockCancelled();
+        expect(model.state).toMatchObject({ lockAsk: null, locksOpen: false });
+
+        // The PIN plays it and opens every lock, on the one connection.
+        await model.play(night);
+        expect(await model.checkPin("4321", model.state.profiles.parentalPin)).toBe("ok");
+        await model.lockAnswered();
+        expect(model.state).toMatchObject({ channelId: night.id, lockAsk: null, locksOpen: true });
+        expect(model.lockMark(night)).toBe("open");
+        await model.zap(-1);
+        await model.zap(1);
+        expect(model.state.channelId).toBe(night.id);
+        expect(highest).toBe(1);
+
+        // While open, a lock changes without the PIN.
+        await model.setGroupLocked("Kids", true);
+        expect(model.state.lockAsk).toBeNull();
+        expect(model.state.prefs.locks).toEqual([city, "g:0:Kids"]);
+
+        // Shut again, changing one asks for the PIN, and typing it opens nothing.
+        model.relockChannels();
+        expect(model.state.locksOpen).toBe(false);
+        await model.setChannelLocked(harbour, true);
+        expect(model.state.lockAsk).toEqual({ open: false });
+        await model.lockAnswered();
+        expect(model.state.prefs.locks).toContain(`c:${fnv64("0|5|Harbour News")}`);
+        expect(model.state.locksOpen).toBe(false);
+        expect(model.lockMark(harbour)).toBe("locked");
+
+        // Switching profile shuts them; a kids profile is refused without being asked, and can't change a lock.
+        model.lockSession.unlock();
+        await model.stopPlaying();
+        await model.useProfile(pip.id);
+        expect(model.state.locksOpen).toBe(false);
+        const puffin = named("Puffin Cartoons");
+        await model.play(puffin);
+        expect(model.state).toMatchObject({ lockAsk: null, notice: { text: t.lockRefused } });
+        expect(model.state.route).not.toBe("player");
+        model.lockSession.unlock();
+        expect(model.refused(puffin)).toBe(true);
+        await model.setGroupLocked("Kids", false);
+        expect(model.state.prefs.locks).toContain("g:0:Kids");
+        expect(model.canChangeLocks()).toBe(false);
+
+        // Kept on the stick and in the backup's settings; the stick starts shut.
+        expect(prefsToTvSettings(model.state.prefs).locks).toEqual(model.state.prefs.locks);
+        const again = new AppModel({ ...services(xtream, store), fetch: accountFetch, player });
+        await again.boot();
+        expect(again.state.prefs.locks).toEqual(model.state.prefs.locks);
+        expect(again.state.locksOpen).toBe(false);
+    }, 30_000);
 });
 
 describe("your own lists, account Favourites and renamed channels on Vega", () => {

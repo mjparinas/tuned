@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Empty Favourites, Recent and own lists, and recent searches (docs/decisions/branding.md, docs/decisions/settings.md). -->
+    <string name="empty_favourites_live">No favourite channels yet. Tap the heart on a channel to keep it here.</string>
+    <string name="empty_favourites_movies">No favourite films yet. Press and hold a poster and choose Add to favourites to keep it here.</string>
+    <string name="empty_favourites_shows">No favourite shows yet. Press and hold a poster and choose Add to favourites to keep it here.</string>
+    <string name="empty_recent">No recent channels yet. The channels you watch show up here, newest first.</string>
+    <string name="empty_list_live">This list is empty. Press and hold a channel and choose Add to list to put it here.</string>
+    <string name="empty_list_titles">This list is empty. Press and hold a poster and choose Add to list to put it here.</string>
+    <string name="search_hint">Search channels, films and shows, and what\'s on in the guide this week.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear all</string>
+    <string name="search_recent_remove">Remove %1$s</string>
+    <string name="search_recent_again">Search again</string>
+    <string name="settings_recent_searches">Recent searches</string>
+    <string name="settings_recent_searches_summary">Show your last searches on the Search screen. Turning this off forgets them</string>
+</resources>

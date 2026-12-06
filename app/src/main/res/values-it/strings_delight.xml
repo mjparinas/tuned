@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">Vibra al tocco</string>
+    <string name="settings_vibrate_summary">Un leggero tocco quando aggiungi un preferito, imposti un promemoria, riordini o tieni premuto</string>
+    <string name="reminder_set_before">Te lo ricorderemo %1$d min prima di %2$s</string>
+    <string name="reminder_set_at_start">Te lo ricorderemo quando inizia %1$s</string>
+</resources>

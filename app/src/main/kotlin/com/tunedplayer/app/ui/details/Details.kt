@@ -72,6 +72,7 @@ import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
@@ -167,13 +168,7 @@ fun MovieScreen(
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        details?.title ?: Titles.display(item?.name.orEmpty()),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    TitleArt(details?.title ?: Titles.display(item?.name.orEmpty()), details?.logo)
                     MetaLine(details)
                 }
             }
@@ -322,6 +317,7 @@ private fun CastRow(
             Column(
                 Modifier
                     .width(84.dp)
+                    .focusGrow()
                     .focusRing(shape, MaterialTheme.colorScheme.primary)
                     .clip(shape)
                     .clickable(onClickLabel = stringResource(R.string.person_open, person.name)) { onOpen(person) }

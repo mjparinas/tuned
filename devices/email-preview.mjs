@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { SERIES, WELCOME } from "./lib/email-series.mjs";
 import { SITE, seriesMail } from "./lib/emails.mjs";
 import { alertsToSend } from "./lib/admin/automations.mjs";
+import { thanksMail } from "./lib/premium-thanks.mjs";
 
 const folder = resolve(process.argv[2] ?? "email-preview");
 const plan = process.argv[3] ?? "free";
@@ -32,4 +33,6 @@ const alerts = alertsToSend({
     now,
 });
 for (const a of alerts) writeFileSync(join(folder, `admin-${a.kind}.html`), local(a.html));
-console.log(`Wrote ${SERIES.length + 1 + alerts.length} emails to ${folder}`);
+for (const source of ["stripe", "play"])
+    writeFileSync(join(folder, `premium-thanks-${source}.html`), local(thanksMail({ source, product: "premium_yearly" }, footer).html));
+console.log(`Wrote ${SERIES.length + 3 + alerts.length} emails to ${folder}`);

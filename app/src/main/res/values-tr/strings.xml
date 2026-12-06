@@ -44,7 +44,6 @@
     <string name="player_now">Şimdi: %1$s</string>
     <string name="player_next">Sonra: %1$s</string>
     <string name="player_not_allowed">Bu, bu profilde kilitli. Kilidi açmak için Tuned\'ı aç.</string>
-    <string name="player_error">Bu yayın oynatılamıyor (%1$s)</string>
     <string name="player_loading">Yükleniyor…</string>
     <string name="player_resuming">%1$s konumundan sürdürülüyor…</string>
     <string name="sync_channel">Kanallar yenileniyor</string>

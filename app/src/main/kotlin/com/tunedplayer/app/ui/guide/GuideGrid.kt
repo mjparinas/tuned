@@ -381,7 +381,7 @@ private fun ChannelCell(
             .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Logo(channel.logo, Modifier.size(36.dp))
+        Logo(channel.logo, Modifier.size(36.dp), name = channel.name)
         Spacer(Modifier.width(6.dp))
         Text(
             channel.name,

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Pronto para assistir offline</string>
+    <string name="download_failed_named">Não foi possível baixar %1$s</string>
+    <string name="download_failed_refused">Seu provedor recusou o download.</string>
+    <string name="download_failed_gone">Seu provedor não tem mais este arquivo.</string>
+    <string name="download_failed_space">Não há espaço suficiente neste dispositivo.</string>
+    <string name="download_failed_network">A conexão caiu. Abra Downloads para tentar novamente.</string>
+    <string name="download_failed_server">O servidor do seu provedor está com problemas. Tente novamente mais tarde.</string>
+    <string name="download_failed_link">O link deste título não pode ser baixado.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d título salvo</item>
+        <item quantity="many">%d títulos salvos</item>
+        <item quantity="other">%d títulos salvos</item>
+    </plurals>
+</resources>

@@ -65,6 +65,30 @@ const sampleLibrary = {
     settings: webSettings.map((g) => ({ group: g.group, settings: g.settings.map((s) => ({ ...s, value: s.default })) })),
 };
 
+/**
+ * The copy the app keeps in the account, with 64-bit channel ids, and a profile with one favourite, so the star on
+ * each row, the Favourites toggle and the logos are checked on Channels and guide and on Watch.
+ */
+const favouriteId = "-4611686018427387904";
+const sampleCopy = () => {
+    const now = Math.floor(Date.now() / 1000);
+    const link = "http://localhost:4192/provider/live/{user}/{pass}/";
+    return {
+        v: 1,
+        savedAt: Date.now() - 3_600_000,
+        channels: [
+            ["News 24", "News", "", "news", 1, `${link}1.ts`, "CA", 0, favouriteId],
+            ["Sports One HD", "Sports", "", "sports", 2, `${link}2.ts`, "CA", 0, "9007199254740993"],
+            ["Kids Club", "Kids", "", "", 3, `${link}3.ts`, "US", 0, "123"],
+        ],
+        guide: {
+            news: [[now - 1800, now + 1800, "The evening news", 3]],
+            sports: [[now - 600, now + 5400, "Hockey night", 1]],
+        },
+    };
+};
+const sampleProfiles = [{ id: 1, name: "Sam", favourites: [favouriteId], lists: [] }];
+
 /** A made-up Xtream provider on the same server, for the channel list: a few channels and a guide around now. */
 const sampleLogin = {
     status: "ok",
@@ -112,7 +136,7 @@ function sampleGuide() {
 }
 
 /** devices/public as Vercel serves it: folders to index.html, `/tv` to tv/index.html, the API answering signed out. */
-function serve(port, { signedIn }) {
+function serve(port, { signedIn, copy = false }) {
     return new Promise((resolve) => {
         const server = createServer(async (req, res) => {
             const path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
@@ -126,7 +150,7 @@ function serve(port, { signedIn }) {
             }
             if (path === "/api/account/library" && signedIn) {
                 res.writeHead(200, { "Content-Type": "application/json" });
-                return res.end(JSON.stringify(sampleLibrary));
+                return res.end(JSON.stringify(copy ? { ...sampleLibrary, profiles: sampleProfiles, channelEdits: {} } : sampleLibrary));
             }
             if (path === "/api/account/check" && signedIn) {
                 res.writeHead(200, { "Content-Type": "application/json" });
@@ -140,6 +164,10 @@ function serve(port, { signedIn }) {
             if (path === "/provider/xmltv.php" && signedIn) {
                 res.writeHead(200, { "Content-Type": "application/xml" });
                 return res.end(sampleGuide());
+            }
+            if (path === "/api/account/channels" && signedIn && copy) {
+                res.writeHead(200, { "Content-Type": "application/json", "X-Saved-By": "Pixel%208" });
+                return res.end(JSON.stringify(sampleCopy()));
             }
             if (path === "/api/account/channels" && signedIn) {
                 // No copy from the app yet: the page says so and reads the made-up provider instead.
@@ -297,6 +325,7 @@ async function dropdownKeys(context) {
 
 const site = await serve(4190, { signedIn: false });
 const signedIn = await serve(4191, { signedIn: true });
+const withCopy = await serve(4192, { signedIn: true, copy: true });
 const admin = spawn(process.execPath, [join(here, "admin-preview.mjs")], { stdio: "ignore" });
 const browser = await chromium.launch();
 try {
@@ -304,8 +333,11 @@ try {
     const targets = [
         ...(await pages()).map((p) => ({ name: p, url: `http://localhost:4190${p}` })),
         { name: "/account (signed in)", url: "http://localhost:4191/account/" },
+        { name: "/account (welcome to Premium)", url: "http://localhost:4191/account/?bought=premium_yearly&n=1" },
         { name: "/account/playlists (signed in)", url: "http://localhost:4191/account/playlists/" },
         { name: "/account/channels (signed in)", url: "http://localhost:4191/account/channels/" },
+        { name: "/account/channels (app's copy)", url: "http://localhost:4192/account/channels/" },
+        { name: "/watch (signed in)", url: "http://localhost:4192/watch/" },
         { name: "/admin", url: "http://localhost:4173/admin", sections: true },
     ];
     // Eight pages at a time, so the whole site takes well under a minute.
@@ -358,4 +390,5 @@ try {
     admin.kill();
     site.close();
     signedIn.close();
+    withCopy.close();
 }

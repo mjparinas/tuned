@@ -17,6 +17,7 @@
         <link rel="stylesheet" href="/account/account.css" />
         <link rel="stylesheet" href="/account/playlists/playlists.css" />
         <link rel="stylesheet" href="/account/channels/channels.css" />
+        <link rel="stylesheet" href="/account/channels/channel-ui.css" />
     </head>
     <body>
         <script src="/chrome.js" data-part="header"></script>
@@ -100,12 +101,21 @@
                             </div>
                             <div class="field grow">
                                 <label for="search">Search channels and what's on</label>
-                                <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Hockey, CBC, news…" />
+                                <input
+                                    id="search"
+                                    type="search"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    placeholder="News, sports, a channel name…"
+                                />
                             </div>
                             <div class="field">
                                 <label for="group">Category</label>
                                 <select id="group"></select>
                             </div>
+                            <button type="button" class="quiet fav-toggle" id="fav-toggle" aria-pressed="false">
+                                <span aria-hidden="true">★</span> Favourites
+                            </button>
                             <button
                                 type="button"
                                 class="quiet filters-button"
@@ -189,7 +199,12 @@
                         </div>
                         <ul class="channel-list" id="list" hidden></ul>
                         <p class="small none" id="none" hidden>No channels match these filters.</p>
-                        <div class="actions"><button type="button" class="quiet" id="more" hidden>Show more channels</button></div>
+                        <div class="actions">
+                            <button type="button" class="quiet" id="more" hidden>Show more channels</button>
+                            <button type="button" class="quiet keys-button" id="keys-button" aria-keyshortcuts="?">
+                                Keyboard shortcuts
+                            </button>
+                        </div>
                     </section>
 
                     <section class="card span" id="blocked" hidden aria-labelledby="blocked-title">
@@ -218,9 +233,25 @@
                         <p class="message" id="lists-message" role="status" aria-live="polite"></p>
                     </section>
 
+                    <section class="card span" id="export-card" aria-labelledby="export-title" hidden>
+                        <h2 id="export-title">Export as M3U</h2>
+                        <p class="small">
+                            Saves the channels Tuned has for this playlist — with your renamed channels and changed logos — as an M3U file
+                            another player can open. The file never leaves this browser: Tuned does not upload or keep a copy.
+                        </p>
+                        <p class="export-warning" role="status">
+                            <strong>This file contains your login.</strong> Every stream link in it holds your account details. Anyone who
+                            has the file can use your account, so keep it somewhere only you can reach and don't share it.
+                        </p>
+                        <div class="actions">
+                            <button type="button" id="export-m3u">Download M3U</button>
+                        </div>
+                        <p class="message" id="export-message" role="status" aria-live="polite"></p>
+                    </section>
+
                     <section class="card span" id="whole-card" aria-labelledby="whole-title">
                         <h2 id="whole-title">The whole playlist in VLC</h2>
-                        <p class="small">VLC reads every channel itself, without the guide.</p>
+                        <p class="small">VLC reads every channel itself from the provider's own playlist link, without Tuned's edits.</p>
                         <div class="whole" role="group" aria-labelledby="whole-title">
                             <a class="button quiet" id="whole-vlc" hidden>Open the whole playlist in VLC</a>
                             <button type="button" class="quiet" id="whole-file">Playlist file for VLC</button>
@@ -259,7 +290,6 @@
                     </div>
                 </form>
             </dialog>
-            <p class="message toast" id="toast" role="status" aria-live="polite" hidden></p>
         </main>
         <script type="module" src="/account/channels/channels.js"></script>
         <script src="/beacon.js" defer></script>

@@ -4,7 +4,7 @@ import { creditKey, type Credit } from "@tuned/shared/tmdb";
 import * as React from "react";
 import { FlatList, Image, Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
-import { Brand, Button, Focusable, Screen, Spinner } from "./parts";
+import { Brand, Button, Focusable, Screen, Skeleton } from "./parts";
 import { t } from "./strings";
 import { colours, useDp } from "./theme";
 
@@ -30,7 +30,7 @@ export function PersonScreen({ model, state }: { model: AppModel; state: State }
             <View style={{ flex: 1, marginTop: dp(18), gap: dp(12) }}>
                 <Text style={{ color: colours.text, fontSize: dp(28), fontWeight: "600" }}>{name}</Text>
                 {state.personLoad.busy && !page ? (
-                    <Spinner line={t.gettingDetails} />
+                    <Skeleton kind="posters" line={t.gettingDetails} />
                 ) : !page ? (
                     <Text style={{ color: colours.muted, fontSize: dp(15) }}>
                         {state.personLoad.failed ? t.personUnavailable : t.detailsFailed}
@@ -118,6 +118,7 @@ function CreditRow({ credit, playable, onPress, start }: { credit: Credit; playa
             accessibilityRole="button"
             accessibilityState={{ disabled: !playable }}
             accessibilityLabel={playable ? `${credit.title}, ${t.personInYourPlaylist}` : credit.title}
+            motion="fade"
             style={{
                 height: dp(ROW - 6),
                 marginBottom: dp(6),

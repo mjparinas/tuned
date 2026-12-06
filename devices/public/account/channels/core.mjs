@@ -214,11 +214,21 @@ export function regionName(tag) {
 }
 
 /** The filters' empty state: every channel. */
-export const NO_FILTERS = Object.freeze({ group: "", query: "", topic: "", quality: "", onNow: 0, country: "", withGuide: false });
+export const NO_FILTERS = Object.freeze({
+    group: "",
+    query: "",
+    topic: "",
+    quality: "",
+    onNow: 0,
+    country: "",
+    withGuide: false,
+    favourites: false,
+});
 
 /**
  * Live TV's filters together, as the app narrows its list: group, typed words (in the name or what's on now), kind
- * of channel, picture quality, kind of programme on now, country and Has guide. `nowOf(c)` is what's on now, or null.
+ * of channel, picture quality, kind of programme on now, country, Has guide and Favourites (a channel the page has
+ * marked `favourite`). `nowOf(c)` is what's on now, or null.
  */
 export function applyFilters(channels, f, nowOf = () => null) {
     const words = fold(f.query ?? "")
@@ -227,6 +237,7 @@ export function applyFilters(channels, f, nowOf = () => null) {
     const topic = TOPICS.find((t) => t.key === f.topic);
     const quality = QUALITIES.find((q) => q.key === f.quality);
     return channels.filter((c) => {
+        if (f.favourites && !c.favourite) return false;
         if (f.group && c.group !== f.group) return false;
         if (f.country && c.region !== f.country) return false;
         if (topic && !hasWord(c.name, topic.words) && !hasWord(c.group, topic.words)) return false;
@@ -463,32 +474,41 @@ export function clickMessage({ name, vlc, copied }) {
 export const vlcDidNotOpen = (name) =>
     `VLC didn't seem to open. Is it installed? ${name || "The channel"}'s link is copied: paste it into any player.`;
 
-/** An M3U playlist of these channels, which any player opens: one channel's file, or the whole list's. */
-export function m3uFor(channels) {
+/**
+ * An M3U playlist of these channels, which any player opens: one channel's file, or the edited list as Tuned shows it
+ * (renames, logos). Tuned's own guide-fix ids (`fix:…`) are left out of tvg-id, because another player can't use them.
+ * The file holds the login in every link — never log or upload it (docs/decisions/playlist.md › Export as M3U).
+ */
+export function m3uFor(channels, guideUrl = "") {
     const clean = (s) =>
         String(s ?? "")
             .replace(/[\r\n"]+/g, " ")
             .trim();
-    const lines = ["#EXTM3U"];
+    const guide = clean(guideUrl);
+    const lines = [guide ? `#EXTM3U url-tvg="${guide.replace(/"/g, "'")}"` : "#EXTM3U"];
     for (const c of channels) {
+        const name = clean(c.name) || "Channel";
+        const epg = clean(c.epgId);
         const attrs = [
-            c.epgId ? ` tvg-id="${clean(c.epgId)}"` : "",
+            epg && !epg.startsWith("fix:") ? ` tvg-id="${epg}"` : "",
+            ` tvg-name="${name}"`,
+            Number(c.number) > 0 ? ` tvg-chno="${Number(c.number)}"` : "",
             c.logo ? ` tvg-logo="${clean(c.logo)}"` : "",
             c.group ? ` group-title="${clean(c.group)}"` : "",
         ].join("");
-        lines.push(`#EXTINF:-1${attrs},${clean(c.name).replace(/,/g, " ")}`, clean(c.url));
+        lines.push(`#EXTINF:-1${attrs},${name}`, clean(c.url));
     }
     return `${lines.join("\n")}\n`;
 }
 
-/** A file name for a channel's .m3u: its name without characters file systems refuse. */
+/** A file name for a channel's or playlist's .m3u: its name without characters file systems refuse. */
 export const fileName = (name) =>
     `${
         String(name ?? "")
             .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
             .replace(/\s+/g, " ")
             .trim()
-            .slice(0, 80) || "channel"
+            .slice(0, 80) || "Tuned playlist"
     }.m3u`;
 
 // ---------- the app's copy (docs/decisions/web.md › The app's copy) ----------

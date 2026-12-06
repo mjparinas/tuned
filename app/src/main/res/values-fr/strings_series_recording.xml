@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Enregistrer la série</string>
+    <string name="series_record_once">Enregistrer une fois</string>
+    <string name="series_recorded">%1$s sera enregistré à chaque diffusion</string>
+    <string name="series_already">Cette série est déjà en enregistrement</string>
+    <string name="series_rules">Enregistrements de séries</string>
+    <string name="series_rules_empty">Aucune règle d’enregistrement de série pour l’instant. Appuyez longuement sur Enregistrer sur un programme du guide.</string>
+    <string name="series_rule_channel">Sur %1$s</string>
+    <string name="series_rule_any_channel">N’importe quelle chaîne</string>
+    <string name="series_rule_this_channel">Cette chaîne seulement</string>
+    <string name="series_rule_skip_repeats">Ignorer les rediffusions</string>
+    <string name="series_rule_keep">Conserver les enregistrements</string>
+    <string name="series_rule_keep_all">Tout conserver</string>
+    <string name="series_rule_remove">Arrêter d’enregistrer la série</string>
+    <string name="series_rule_removed">%1$s n’est plus enregistré</string>
+    <string name="series_working">Mise à jour des enregistrements de séries…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Conserver le %1$d plus récent</item>
+        <item quantity="many">Conserver les %1$d plus récents</item>
+        <item quantity="other">Conserver les %1$d plus récents</item>
+    </plurals>
+</resources>

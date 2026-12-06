@@ -24,6 +24,7 @@ class ProfileRepository(
     private val db: TunedDatabase,
     private val settings: SettingsRepository,
     private val filters: BrowseFilterStore,
+    private val searches: RecentSearchStore,
 ) {
     private val dao get() = db.profiles()
 
@@ -108,6 +109,7 @@ class ProfileRepository(
         if (all.size <= 1 || dao.currentNow()?.id == id) return
         dao.delete(id)
         attempt("ProfileRepository", "Couldn't forget the removed profile's filters") { filters.forget(id) }
+        attempt("ProfileRepository", "Couldn't forget the removed profile's searches") { searches.forget(id) }
         mirror()
     }
 

@@ -2,15 +2,19 @@
    every screen inside the overscan margin (tv.md › TvSafeArea). One 1920 x 1080 canvas; the TV scales it. */
 :root {
     --ink: #121018;
-    --card: #1e1a2b;
-    --card-high: #2a2540;
-    --text: #f4f2fa;
-    --muted: #b3adc6;
+    --card: #1e1c25;
+    --card-high: #29262f;
+    --text: #e6e1ea;
+    --muted: #cac4d0;
     --violet: #6d4aff;
-    --violet-soft: #b5a3ff;
-    --teal: #00c2a8;
-    --error: #ff8a80;
-    --ring: #c9bbff;
+    --violet-soft: #c9beff;
+    --on-primary: #2b10a0;
+    --primary-container: #4325d6;
+    --on-primary-container: #e6deff;
+    --accent-glow: rgba(109, 74, 255, 0.22);
+    --teal: #5fdcc3;
+    --error: #ffb4ab;
+    --ring: #c9beff;
     /* Player overlays keep the default 12/16 dp margin (24/32 px); screens use the calibrated four sides. */
     --safe-y: 32px;
     --safe-x: 24px;
@@ -75,7 +79,7 @@ body:not(.playing) #surface {
     inset: 0;
     /* Content inside the calibrated overscan margin; the background still fills the whole canvas (bleed). */
     padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: radial-gradient(1400px 600px at 50% -200px, #2a2147, transparent 70%) no-repeat var(--ink);
+    background: radial-gradient(1400px 600px at 12% 0%, var(--accent-glow), transparent 70%) no-repeat var(--ink);
 }
 
 body.playing .layer {
@@ -148,9 +152,28 @@ p {
 }
 
 [data-focus]:focus {
-    box-shadow:
-        0 0 0 4px var(--ring),
-        0 0 24px rgba(181, 163, 255, 0.45);
+    box-shadow: 0 0 0 4px var(--ring);
+}
+
+/* Focus eases in over ~110 ms rather than snapping (tizen.md › Motion). Buttons, chips and the rail are small, so their
+   ring and fill may ease; the big lists and grids below move only opacity and transform, which the TV's GPU does. */
+.button,
+.chip,
+.rail-item {
+    transition:
+        box-shadow 110ms ease-out,
+        background-color 110ms ease-out,
+        color 110ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+        animation-iteration-count: 1 !important;
+    }
 }
 
 /* ---- Pieces ---- */
@@ -182,13 +205,18 @@ p {
 }
 
 .button.primary {
-    background: var(--violet);
-    color: #fff;
+    background: var(--violet-soft);
+    color: var(--on-primary);
 }
 
 .button:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: var(--text);
+}
+
+.button.primary:focus {
+    background: var(--violet-soft);
+    color: var(--on-primary);
 }
 
 .button[disabled] {
@@ -295,13 +323,12 @@ p {
 }
 
 .chip.picked {
-    background: var(--violet);
-    color: #fff;
+    background: var(--primary-container);
+    color: var(--on-primary-container);
 }
 
-.chip:focus {
-    background: #fff;
-    color: var(--ink);
+.chip:not(.picked):focus {
+    background: var(--card-high);
 }
 
 .chip .count {
@@ -316,6 +343,21 @@ p {
     overflow: hidden;
     padding: 8px 6px 24px;
     height: 96px;
+}
+
+.live-toolbar {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.live-toolbar .groups {
+    flex: 1;
+    min-width: 0;
+}
+
+.live-toolbar > .chip {
+    margin: 8px 0 0 6px;
 }
 
 .field {
@@ -388,13 +430,124 @@ p {
 
 .cell:focus {
     box-shadow: none;
+    z-index: 1;
 }
 
 .cell:focus > * {
+    background: var(--card-high);
+}
+
+/* The ring and its glow are one layer over the cell that fades in, so focus moving down a list repaints nothing. */
+.cell::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 14px;
     box-shadow:
         0 0 0 4px var(--ring),
-        0 0 24px rgba(181, 163, 255, 0.45);
+        0 0 28px 6px var(--accent-glow);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        opacity 110ms ease-out,
+        transform 110ms ease-out;
+}
+
+.cell:focus::after {
+    opacity: 1;
+}
+
+/* Posters grow a little with the remote on them, as on Android TV; long rows stay put so nothing spills past the list. */
+.vgrid:not(.vlist) .cell > *,
+.vgrid:not(.vlist) .cell::after {
+    transition:
+        opacity 110ms ease-out,
+        transform 110ms ease-out;
+}
+
+.vgrid:not(.vlist) .cell:focus > *,
+.vgrid:not(.vlist) .cell:focus::after {
+    transform: scale(1.04);
+}
+
+/* ---- Loading: shapes of what's coming, gently pulsing (tizen.md › Motion) ---- */
+
+.skeleton {
+    display: block;
+    border-radius: 10px;
     background: var(--card-high);
+    animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%,
+    100% {
+        opacity: 0.45;
+    }
+    50% {
+        opacity: 0.9;
+    }
+}
+
+.skeleton-list {
+    overflow: hidden;
+}
+
+.skeleton-chips {
+    display: flex;
+    gap: 16px;
+    height: 96px;
+    padding-bottom: 32px;
+}
+
+.skeleton.chip-shape {
+    width: 180px;
+    border-radius: 32px;
+}
+
+.skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    height: 76px;
+    padding: 6px 20px;
+}
+
+.skeleton.logo-shape {
+    flex: none;
+    width: 52px;
+    height: 52px;
+}
+
+.skeleton.line-shape {
+    height: 24px;
+    width: 60%;
+}
+
+.skeleton-grid {
+    display: grid;
+}
+
+.skeleton-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 6px;
+}
+
+.skeleton.poster-shape {
+    flex: 1;
+    border-radius: 14px;
+}
+
+/* Pictures fade in once loaded rather than popping in. */
+.fade-in {
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+}
+
+.fade-in.loaded {
+    opacity: 1;
 }
 
 .channel,
@@ -477,6 +630,12 @@ p {
     color: #ffd54f;
 }
 
+.lock {
+    flex: none;
+    color: var(--muted);
+    font-size: 20px;
+}
+
 .logo {
     flex: none;
     object-fit: contain;
@@ -523,18 +682,18 @@ p {
 }
 
 .rail-item.picked {
-    color: var(--text);
-    background: var(--card);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
 }
 
-.rail-item:focus {
-    color: var(--ink);
-    background: #fff;
+.rail-item:not(.picked):focus {
+    background: var(--card-high);
 }
 
 .rail-item .icon {
+    flex: none;
     width: 32px;
-    text-align: center;
+    height: 32px;
 }
 
 .content {
@@ -644,6 +803,22 @@ p {
     font-weight: 700;
 }
 
+/* Continue watching: how far in, a thin accent bar along the poster's foot as on Android. */
+.poster-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.poster-progress > div {
+    height: 100%;
+    background: var(--violet-soft);
+    transform-origin: left center;
+}
+
 .poster-name {
     padding: 10px 14px 4px;
     font-size: 22px;
@@ -720,8 +895,8 @@ p {
 }
 
 button.row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card-high);
+    color: var(--text);
 }
 
 .switch {
@@ -791,8 +966,65 @@ button.row:focus {
     padding: var(--safe-y) var(--safe-x);
 }
 
-.player.shown {
+/* The shade behind the controls fades with them (opacity only), rather than snapping in and out. */
+.player::before {
+    content: "";
+    position: absolute;
+    inset: 0;
     background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent 45%, transparent 75%, rgba(0, 0, 0, 0.6));
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+    pointer-events: none;
+    /* .player is fixed, so its own stacking context: this stays under the controls. */
+    z-index: -1;
+}
+
+.player.shown::before {
+    opacity: 1;
+}
+
+.controls {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+}
+
+.controls.in {
+    opacity: 1;
+}
+
+/* The Next episode countdown, on its own without the banner (player.md › Next episode). */
+.up-next {
+    position: absolute;
+    right: var(--safe-x);
+    bottom: calc(var(--safe-y) + 40px);
+    width: 760px;
+    padding: 36px 40px;
+    border-radius: 28px;
+    background: rgba(30, 26, 43, 0.95);
+    animation: rise 150ms ease-out;
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+}
+
+.up-next-count {
+    margin: 0;
+    color: var(--violet-soft);
+    font-size: 30px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.up-next-name {
+    margin: 8px 0 0;
+    font-size: 40px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .player-spinner {
@@ -993,8 +1225,22 @@ button.row:focus {
 
 .banner-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+}
+
+.banner-title {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-width: 0;
+}
+
+.banner-title h2 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .stream-pills {
@@ -1183,8 +1429,8 @@ button.row:focus {
 }
 
 .grid:focus .prog.on {
-    color: var(--ink);
-    background: #fff;
+    color: var(--on-primary-container);
+    background: var(--primary-container);
     box-shadow: 0 0 0 4px var(--ring);
 }
 
@@ -1193,7 +1439,7 @@ button.row:focus {
 }
 
 .grid:focus .prog.on .replay {
-    color: var(--violet);
+    color: var(--on-primary-container);
 }
 
 .now-line {
@@ -1338,8 +1584,8 @@ button.row:focus {
 }
 
 .dialog.lists button.row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: var(--text);
 }
 
 .dialog.lists .field {
@@ -1364,8 +1610,8 @@ button.row:focus {
 }
 
 .dialog.continue-edit button.row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card);
+    color: var(--text);
 }
 
 .dialog.continue-edit .continue-edit-name {
@@ -1399,6 +1645,34 @@ button.row:focus {
     position: absolute;
     inset: 0;
     background: linear-gradient(90deg, var(--ink) 0%, rgba(10, 8, 16, 0.72) 42%, rgba(10, 8, 16, 0.2) 100%);
+}
+
+/* TMDB's title logo in place of the name (title-art.tsx): the heading keeps the logo's height while it loads. */
+.title-art.has-logo {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: 170px;
+}
+
+.title-logo {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    max-width: 680px;
+    max-height: 170px;
+    object-fit: contain;
+    object-position: left bottom;
+    visibility: hidden;
+}
+
+.title-logo.drawn {
+    visibility: visible;
+}
+
+/* Hidden by sight only: the name is still read aloud. */
+.title-text.behind-logo {
+    opacity: 0;
 }
 
 .plot {
@@ -1598,8 +1872,8 @@ button.row:focus {
 }
 
 .event-row:focus {
-    background: #fff;
-    color: var(--ink);
+    background: var(--card-high);
+    color: var(--text);
 }
 
 .event-row .when {
@@ -1614,7 +1888,7 @@ button.row:focus {
 }
 
 .event-row:focus .when {
-    color: var(--ink);
+    color: var(--text);
 }
 
 .event-title {
@@ -1823,8 +2097,8 @@ button.row:focus {
 }
 
 .whats-new-header {
-    background: var(--violet);
-    color: var(--text);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
     border-radius: 32px;
     padding: 36px;
     display: flex;

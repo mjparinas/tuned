@@ -78,12 +78,63 @@ object Tmdb {
         key: String,
     ): String = "$API/${if (tv) "tv" else "movie"}/$id/videos?${apiKey(key).removePrefix("&")}"
 
-    /** Everything for the details page in one answer: genres, runtime, trailers and cast. */
+    /**
+     * Everything for the details page in one answer: genres, runtime, trailers, cast and the title logos, in the
+     * device's [language] (a two-letter code), English and language-neutral, so the logo costs no extra request.
+     */
     fun details(
         id: Long,
         tv: Boolean,
         key: String,
-    ): String = "$API/${if (tv) "tv" else "movie"}/$id?append_to_response=videos,credits${apiKey(key)}"
+        language: String? = null,
+    ): String {
+        val lang = language?.lowercase()?.takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } && it != "en" }
+        val images = listOfNotNull(lang, "en", "null").joinToString(",")
+        return "$API/${if (tv) "tv" else "movie"}/$id?append_to_response=videos,credits,images&include_image_language=$images${apiKey(key)}"
+    }
+
+    /** Title logos (clearlogos), drawn over the backdrop in place of the title: about 500 pixels wide is sharp at 110 dp tall. */
+    const val LOGOS = "https://image.tmdb.org/t/p/w500"
+
+    /** One of TMDB's title logos, as its `images.logos` lists them. [language] is null for a language-neutral one. */
+    data class Logo(
+        val path: String,
+        val language: String?,
+        val aspect: Double,
+        val votes: Double = 0.0,
+    )
+
+    /** Logos narrower than this (taller than wide, a stacked mark) or wider than [WIDEST_LOGO] read badly over a backdrop. */
+    private const val NARROWEST_LOGO = 1.0
+    private const val WIDEST_LOGO = 10.0
+
+    /**
+     * The title logo to draw, as a full link, or null for none: the device's [language] first, then English, then a
+     * language-neutral one; within each, a PNG of a sensible shape, best voted first. SVGs are skipped because not every
+     * screen can draw them (Coil without its SVG decoder, Vega's image view), and a title in text is better than nothing.
+     */
+    fun logo(
+        logos: List<Logo>,
+        language: String?,
+    ): String? {
+        val lang = language?.lowercase()
+        val usable = logos.filter { it.path.endsWith(".png", ignoreCase = true) && it.aspect > 0 }
+        val tiers =
+            listOf<(Logo) -> Boolean>(
+                { lang != null && it.language?.lowercase() == lang },
+                { it.language?.lowercase() == "en" },
+                { it.language == null || it.language.isBlank() || it.language == "xx" },
+            )
+        for (tier in tiers) {
+            val pick =
+                usable
+                    .filter(tier)
+                    .sortedWith(compareByDescending<Logo> { it.aspect in NARROWEST_LOGO..WIDEST_LOGO }.thenByDescending { it.votes })
+                    .firstOrNull()
+            if (pick != null) return LOGOS + pick.path
+        }
+        return null
+    }
 
     /** One season of a show: each episode's name, summary, runtime and screenshot. */
     fun season(

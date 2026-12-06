@@ -286,7 +286,10 @@ class SyncRepository(
                 importFromServer(login, progress)
             } catch (e: IOException) {
                 val message = XtreamUrls.redact(e.message ?: "Couldn't download the playlist", login.username, login.password)
-                settings.update { it.copy(lastSyncError = message) }
+                // The screen says what kind of failure it was in words ([SyncFailure]); the exception's own text stays in the log.
+                val failure = SyncFailure.of(e)
+                AppLog.w(TAG_SYNC, "Playlist download failed ($failure): $message")
+                settings.update { it.copy(lastSyncError = failure.stored) }
                 throw IOException(message, e)
             }
         // Channels with their own guide fix keep it across the new playlist.
@@ -691,6 +694,9 @@ class SyncRepository(
 
     /** Where the guide named in the last playlist's `#EXTM3U` line is kept, for plain playlists without a guide link. */
     private val headerGuide get() = File(dir, "header-guide")
+
+    /** The guide link the playlist's own first line names, or null: what Export as M3U writes for a plain playlist. */
+    fun headerGuideLink(): String? = headerGuide.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }
 
     /** Peeks at the first line for `x-tvg-url` and puts the reader back, so the parser still sees every line. */
     private fun rememberHeaderGuide(reader: BufferedReader) {

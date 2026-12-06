@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_all_set">Wszystko gotowe</string>
+    <plurals name="first_run_channels">
+        <item quantity="one">%1$s kanał</item>
+        <item quantity="few">%1$s kanały</item>
+        <item quantity="many">%1$s kanałów</item>
+        <item quantity="other">%1$s kanału</item>
+    </plurals>
+    <plurals name="first_run_films">
+        <item quantity="one">%1$s film</item>
+        <item quantity="few">%1$s filmy</item>
+        <item quantity="many">%1$s filmów</item>
+        <item quantity="other">%1$s filmu</item>
+    </plurals>
+    <plurals name="first_run_shows">
+        <item quantity="one">%1$s serial</item>
+        <item quantity="few">%1$s seriale</item>
+        <item quantity="many">%1$s seriali</item>
+        <item quantity="other">%1$s serialu</item>
+    </plurals>
+</resources>

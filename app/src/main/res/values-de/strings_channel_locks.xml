@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">Dieser Sender ist gesperrt. Öffne ihn in Tuned und gib die PIN ein.</string>
+    <string name="lock_refused">Dieser Sender ist gesperrt.</string>
+    <string name="lock_channel">Sender sperren</string>
+    <string name="lock_channel_off">Sender entsperren</string>
+    <string name="lock_group">Diese Gruppe sperren</string>
+    <string name="lock_group_off">Diese Gruppe entsperren</string>
+    <string name="lock_locked">Gesperrt</string>
+    <string name="lock_open">Gesperrt, offen bis Tuned geschlossen wird</string>
+    <string name="lock_pin_open">PIN eingeben, um anzusehen</string>
+    <string name="lock_pin_change">PIN eingeben, um diese Sperre zu ändern</string>
+    <string name="settings_locks_relock">Sender wieder sperren</string>
+    <string name="settings_locks_relock_summary">Gesperrte Sender bleiben offen, bis Tuned geschlossen oder das Profil gewechselt wird</string>
+    <string name="settings_locks_clear">Alle Sendersperren entfernen</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d Sender oder Gruppe mit der PIN gesperrt</item>
+        <item quantity="other">%1$d Sender und Gruppen mit der PIN gesperrt</item>
+    </plurals>
+</resources>

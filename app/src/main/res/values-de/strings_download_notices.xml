@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Bereit zum Offline-Ansehen</string>
+    <string name="download_failed_named">%1$s konnte nicht heruntergeladen werden</string>
+    <string name="download_failed_refused">Dein Anbieter hat den Download abgelehnt.</string>
+    <string name="download_failed_gone">Dein Anbieter hat diese Datei nicht mehr.</string>
+    <string name="download_failed_space">Auf diesem Gerät ist nicht genug Platz.</string>
+    <string name="download_failed_network">Die Verbindung wurde unterbrochen. Öffne Downloads, um es erneut zu versuchen.</string>
+    <string name="download_failed_server">Der Server deines Anbieters hat gerade Probleme. Versuche es später erneut.</string>
+    <string name="download_failed_link">Der Link dieses Titels lässt sich nicht herunterladen.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d Titel gespeichert</item>
+        <item quantity="other">%d Titel gespeichert</item>
+    </plurals>
+</resources>

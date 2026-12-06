@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">आपके प्रदाता का सर्वर नहीं मिला। अपना इंटरनेट कनेक्शन और सर्वर का पता जाँचें।</string>
+    <string name="sync_failed_network">आपके प्रदाता के सर्वर से कनेक्ट नहीं हो सका। अपना इंटरनेट कनेक्शन जाँचें, फिर दोबारा कोशिश करें।</string>
+    <string name="sync_failed_timed_out">आपके प्रदाता के सर्वर ने जवाब देने में बहुत देर लगाई। कुछ मिनट बाद फिर कोशिश करें।</string>
+    <string name="sync_failed_login">आपके प्रदाता ने यूज़रनेम और पासवर्ड स्वीकार नहीं किए। उन्हें जाँचें, फिर दोबारा कोशिश करें।</string>
+    <string name="sync_failed_refused">आपके प्रदाता के सर्वर ने प्लेलिस्ट देने से मना कर दिया। पता जाँचें, फिर दोबारा कोशिश करें।</string>
+    <string name="sync_failed_server">आपके प्रदाता के सर्वर में दिक्कत है। कुछ मिनट बाद फिर कोशिश करें।</string>
+    <string name="sync_failed_other">आपके चैनल डाउनलोड नहीं हो सके। कुछ मिनट बाद फिर कोशिश करें।</string>
+</resources>

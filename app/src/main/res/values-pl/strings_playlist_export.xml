@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">Eksportuj</string>
+    <string name="export_title">Eksportuj jako M3U</string>
+    <string name="export_intro">Zapisuje tę playlistę jako plik M3U, który otworzy inny odtwarzacz, z kanałami o zmienionych nazwach, zmienionymi logo i poprawkami programu.</string>
+    <string name="export_warning_title">Ten plik zawiera Twoje dane logowania</string>
+    <string name="export_warning">Każdy link do strumienia zawiera dane Twojego konta. Każdy, kto ma ten plik, może korzystać z Twojego konta, więc przechowuj go tam, gdzie tylko Ty masz dostęp, i nie udostępniaj go.</string>
+    <string name="export_live_summary">Zawsze dołączana</string>
+    <string name="export_shows_summary">Tylko odcinki, które są już na tym urządzeniu. Serial, którego jeszcze nie otwarto, nie ma żadnych.</string>
+    <string name="export_skip_hidden">Pomiń to, co ukryte</string>
+    <string name="export_skip_hidden_summary">Ukryte grupy, kraje i języki oraz kanały ukryte przez skanowanie</string>
+    <string name="export_count">Strumienie do zapisania: %1$s</string>
+    <string name="export_counting">Liczenie…</string>
+    <string name="export_save">Wybierz miejsce zapisu</string>
+    <string name="export_starting">Uruchamianie…</string>
+    <string name="export_progress">Zapisywanie %1$s z %2$s</string>
+    <string name="export_saved">Zapisano w wybranym pliku. Zapisane strumienie: %1$s</string>
+    <string name="export_failed">Nie udało się zapisać pliku. To, co zostało zapisane, usunięto.</string>
+    <string name="export_cancelled">Eksport anulowany. Niedokończony plik został usunięty.</string>
+    <string name="export_nothing">Przy tych ustawieniach nie ma nic do wyeksportowania.</string>
+    <string name="export_refused_portal">Portal MAC tworzy nowy link przy każdym odtworzeniu kanału i link szybko przestaje działać, więc plik z takimi linkami nigdzie by się nie odtworzył. Tej playlisty nie można wyeksportować.</string>
+    <string name="export_refused_media">Plex, Jellyfin i Emby tworzą nowy link przy każdym odtworzeniu, więc plik z takimi linkami nigdzie by się nie odtworzył. Tej playlisty nie można wyeksportować.</string>
+</resources>

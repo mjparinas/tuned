@@ -48,12 +48,18 @@ export const FEATURE_GROUPS = [
                 body: "Sports, PPV, News, Kids, quality, on now, guide, catch-up and watched — kept per profile until you change them.",
             },
             { title: "Channel numbers and flip back", body: "Type a number on the remote, and jump back to the last channel." },
-            { title: "Live events", body: "Today's games and fights from the guide, with Tune to find a working stream." },
+            {
+                title: "Live events",
+                body: "Today's games and fights from the guide and from pay-per-view slots whose guide is empty. Tap Tune and Tuned tries streams one at a time until one plays.",
+            },
             { title: "Follow teams and get alerts", body: "Follow a team, league or fighter and hear when they're on.", premium: true },
             { title: "Pause and rewind live TV", body: "Go back in time on a live channel, then jump to live.", premium: true },
             { title: "Record what you're watching", body: "Save the channel on screen to the device.", premium: true },
             { title: "Record from the guide", body: "Schedule a programme from its row before it starts.", premium: true },
-            { title: "Backup copies", body: "When a channel dies, Tuned switches to another copy of it." },
+            {
+                title: "Backup copies",
+                body: "When a channel dies, Tuned switches to another copy of it — one connection at a time, in the player, with no home server.",
+            },
             { title: "Channel health", body: "A scan finds channels that never play and hides them, without blaming your internet." },
             { title: "Guide reminders", body: "A reminder before a programme starts." },
             {
@@ -82,7 +88,7 @@ export const FEATURE_GROUPS = [
                 title: "Favourites and watched",
                 body: "Heart channels, films and whole shows to find them again, and mark what you've seen.",
             },
-            { title: "Skip intro", body: "A button that learns each show's intro." },
+            { title: "Skip intro and credits", body: "Buttons that learn each show's intro and credits." },
             {
                 title: "Downloads",
                 body: "Save films, episodes or a whole season on a phone or tablet and watch without a connection.",
@@ -162,6 +168,10 @@ export const FEATURE_GROUPS = [
                 title: "Kids profiles and PINs",
                 body: "Kids profiles, profile PINs and a parental PIN for adult categories.",
                 premium: true,
+            },
+            {
+                title: "Channel locks",
+                body: "Lock individual channels or Live TV groups behind the parental PIN; locks sync with the Tuned account.",
             },
             {
                 title: "Favourites and your own lists",

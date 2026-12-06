@@ -30,7 +30,8 @@ import { language, t, timeOfDay } from "../strings.ts";
 import { GuideFixDialog } from "./guide-fix.tsx";
 import { gfc } from "./guide-fix-copy.ts";
 import { px } from "./lists.tsx";
-import { Logo } from "./live.tsx";
+import { LockBadge } from "./live.tsx";
+import { Logo } from "./parts.tsx";
 import { useKeys } from "./nav.ts";
 
 const CHANNEL_WIDTH = 300;
@@ -228,6 +229,7 @@ export function GuideGrid(props: { channels: readonly Item[]; width: number; hei
                                 {props.numbers ? <span class="number">{item.number}</span> : null}
                                 <Logo item={item} size={44} />
                                 <span class="name">{item.name}</span>
+                                <LockBadge item={item} />
                             </div>
                             {programmes.map((p) => {
                                 const focused = r === row && cell !== null && p.start === cell.start;
