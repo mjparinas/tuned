@@ -8,6 +8,9 @@ on:
   push:
     branches: [main, staging]
   pull_request:
+  # Promote staging starts this on main for its "Bring main back into staging" pull request: a pull request opened with
+  # GITHUB_TOKEN starts no CI, so without it "CI passed" never reports and auto-merge waits for ever (2026-12-06).
+  workflow_dispatch:
 
 # A new push to a pull request cancels the run it replaces. A push to staging or main does not: cancelling
 # the in-progress run is what used to drop the "CI passed tree" status, so the next merge retested the same files.
