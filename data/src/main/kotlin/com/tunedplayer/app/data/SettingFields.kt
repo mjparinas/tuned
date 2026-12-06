@@ -123,6 +123,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("pull_to_refresh", { pullToRefresh }) { copy(pullToRefresh = it) },
         string("pinned_groups", { pinnedGroups }) { copy(pinnedGroups = it) },
         bool("app_shortcuts", { appShortcuts }) { copy(appShortcuts = it) },
+        bool("recent_searches", { recentSearches }) { copy(recentSearches = it) },
         // What's hidden
         stringSet("hidden_regions", { hiddenRegions }) { copy(hiddenRegions = it) },
         stringSet("seen_regions", { seenRegions }) { copy(seenRegions = it) }.notBackedUp(),

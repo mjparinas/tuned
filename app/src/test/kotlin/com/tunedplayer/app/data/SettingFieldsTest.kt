@@ -157,6 +157,7 @@ private val KNOWN_KEYS =
         "locks",
         "pinned_groups",
         "app_shortcuts",
+        "recent_searches",
         "followed_events",
         "playlist_refresh_hours",
         "guide_refresh_hours",

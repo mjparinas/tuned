@@ -89,6 +89,7 @@ internal fun LiveTab(
         Box(Modifier.fillMaxSize()) {
             GuideGridView(channels, settings.guideDays, onPlay, onOpenGuide)
             NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+            NoPicks(channels, vm, ContentKind.LIVE)
             NoQuickMatches(channels, vm)
         }
     } else {
@@ -180,6 +181,7 @@ private fun LiveList(
             channels.peekOrNull(index)?.let { FastScroll.label(it.groupName, if (showNumbers) it.number else 0) }
         }
         NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+        NoPicks(channels, vm, ContentKind.LIVE)
         NoQuickMatches(channels, vm)
     }
 }

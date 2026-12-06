@@ -403,6 +403,7 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "always_show_scrollbar",
     "pull_to_refresh",
     "app_shortcuts",
+    "recent_searches",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
     "time_zone",

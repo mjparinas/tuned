@@ -121,6 +121,8 @@ data class AppSettings(
     val hiddenGroups: Set<String> = emptySet(),
     /** Groups pinned to the front of their tab's chips, in pin order ([com.tunedplayer.app.core.PinnedGroups]). */
     val pinnedGroups: String = "",
+    /** The Search screen lists the last few searches to tap again, per profile (Settings › Channels and lists). */
+    val recentSearches: Boolean = true,
     /** Search, Live events and the last channel on the app icon's long-press menu. */
     val appShortcuts: Boolean = true,
     /** Teams, leagues and fighters followed on Live Events ("Canucks", "UFC"), as typed. */

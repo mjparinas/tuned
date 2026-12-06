@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,7 +58,9 @@ import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.hiddenKeys
+import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.browse.rememberShowArt
@@ -76,12 +79,16 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -122,7 +129,11 @@ class SearchViewModel(
         ) { q, s -> Triple(q, s.hiddenKeys(), s.showAdult) }
             .flatMapLatest { (q, hidden, adult) ->
                 val text = Search.normalize(q).trim()
-                if (text.isEmpty()) flowOf(null) else search(text, hidden, adult)
+                if (text.isEmpty()) {
+                    flowOf(null)
+                } else {
+                    search(text, hidden, adult).onEach { if (it.done && !it.empty) found = q.trim() }
+                }
             }.onEach { shown = it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -161,6 +172,56 @@ class SearchViewModel(
         section("the guide", { GuideSearchIndex.search(db, text, now, hidden, adult, GUIDE_LIMIT) }) { copy(guide = it) }
     }
 
+    /** The last words that found something, kept as a recent search when the person leaves the screen. */
+    @Volatile private var found: String? = null
+
+    private val recentStore = container.recentSearches
+
+    /** The profile's last few searches, newest first; empty when Settings › Recent searches is off. */
+    val recent: StateFlow<List<String>> =
+        container.settings.settings
+            .map { it.recentSearches to it.profileId }
+            .distinctUntilChanged()
+            .flatMapLatest { (on, profile) -> if (on) recentStore.recent(profile) else flowOf(emptyList()) }
+            .catch { e ->
+                AppLog.w("Search", "Couldn't read the recent searches", e)
+                emit(emptyList())
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Keeps the last search that found something, when the person moves on (a result, or Back). On the app's scope,
+     * since leaving Search also clears this view model.
+     */
+    fun keepSearch() {
+        val words = found ?: return
+        found = null
+        container.appScope.launchSafely("Search") {
+            val s = container.settings.settings.first()
+            if (s.recentSearches) recentStore.add(s.profileId, words)
+        }
+    }
+
+    fun forgetSearch(words: String) {
+        container.appScope.launchSafely("Search") {
+            recentStore.remove(
+                container.settings.settings
+                    .first()
+                    .profileId,
+                words,
+            )
+        }
+    }
+
+    fun clearSearches() {
+        container.appScope.launchSafely("Search") {
+            recentStore.forget(
+                container.settings.settings
+                    .first()
+                    .profileId,
+            )
+        }
+    }
+
     /** Which channels are favourites, live, so a heart fills the moment it's tapped. */
     val favourites = container.picks.favourites.value
 
@@ -197,6 +258,9 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val voiceFocus = remember { FocusRequester() }
     SearchStartFocus(box = focus, mic = voiceFocus, enabled = initialQuery.isBlank())
+    // Leaving for a result or going back keeps what was found as a recent search.
+    DisposableEffect(vm) { onDispose { vm.keepSearch() } }
+    val recent by vm.recent.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -241,6 +305,17 @@ fun SearchScreen(
             }
         },
     ) { padding ->
+        // Nothing typed yet: the last few searches to tap again, or what can be searched.
+        if (text.isBlank()) {
+            IdleSearch(
+                recent = recent,
+                onSearch = { vm.query.value = it },
+                onRemove = vm::forgetSearch,
+                onClear = vm::clearSearches,
+                modifier = Modifier.padding(padding),
+            )
+            return@Scaffold
+        }
         val r = results
         // Searching: a thin bar under the box while any section is still being read, over what's already found.
         if (r != null && !r.done) {

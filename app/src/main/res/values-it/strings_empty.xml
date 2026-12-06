@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="empty_favourites_live">Ancora nessun canale preferito. Tocca il cuore su un canale per tenerlo qui.</string>
+    <string name="empty_favourites_movies">Ancora nessun film preferito. Tieni premuto un poster e scegli Aggiungi ai preferiti per tenerlo qui.</string>
+    <string name="empty_favourites_shows">Ancora nessuna serie preferita. Tieni premuto un poster e scegli Aggiungi ai preferiti per tenerla qui.</string>
+    <string name="empty_recent">Ancora nessun canale recente. I canali che guardi compaiono qui, i più recenti per primi.</string>
+    <string name="empty_list_live">Questo elenco è vuoto. Tieni premuto un canale e scegli Aggiungi a un elenco per metterlo qui.</string>
+    <string name="empty_list_titles">Questo elenco è vuoto. Tieni premuto un poster e scegli Aggiungi a un elenco per metterlo qui.</string>
+    <string name="search_hint">Cerca canali, film e serie, e cosa c’è nella guida questa settimana.</string>
+    <string name="search_recent">Ricerche recenti</string>
+    <string name="search_recent_clear">Cancella tutto</string>
+    <string name="search_recent_remove">Rimuovi %1$s</string>
+    <string name="search_recent_again">Cerca di nuovo</string>
+    <string name="settings_recent_searches">Ricerche recenti</string>
+    <string name="settings_recent_searches_summary">Mostra le ultime ricerche nella schermata Cerca. Disattivandolo vengono dimenticate</string>
+</resources>

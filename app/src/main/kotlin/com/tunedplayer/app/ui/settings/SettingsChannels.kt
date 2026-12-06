@@ -5,14 +5,17 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.tunedplayer.app.R
+import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteOrderRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
@@ -59,6 +62,7 @@ internal fun ChannelsPage(
         stringResource(R.string.settings_always_show_scrollbar_summary),
     ) { on -> vm.update { it.copy(alwaysShowScrollbar = on) } }
     AppShortcutsRow(settings, vm)
+    RecentSearchesRow(settings, vm)
     SettingRow(
         stringResource(R.string.settings_favourite_order),
         stringResource(R.string.settings_favourite_order_summary),
@@ -135,5 +139,23 @@ private fun AppShortcutsRow(
     ) { on -> vm.update { it.copy(appShortcuts = on) } }
     LaunchedEffect(settings.appShortcuts) {
         withContext(Dispatchers.IO) { attempt("Shortcuts", "Couldn't update the app icon's shortcuts") { AppShortcuts.update(context) } }
+    }
+}
+
+/** Recent searches on the Search screen; turning it off also forgets the ones kept, for every profile. */
+@Composable
+private fun RecentSearchesRow(
+    settings: AppSettings,
+    vm: SettingsViewModel,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    SwitchRow(
+        stringResource(R.string.settings_recent_searches),
+        settings.recentSearches,
+        stringResource(R.string.settings_recent_searches_summary),
+    ) { on ->
+        vm.update { it.copy(recentSearches = on) }
+        if (!on) scope.launchSafely("Settings") { context.container.recentSearches.clear() }
     }
 }

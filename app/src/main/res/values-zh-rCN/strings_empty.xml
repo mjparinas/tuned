@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="empty_favourites_live">还没有收藏的频道。点按频道上的爱心即可保存在这里。</string>
+    <string name="empty_favourites_movies">还没有收藏的电影。长按海报并选择“添加到收藏”即可保存在这里。</string>
+    <string name="empty_favourites_shows">还没有收藏的剧集。长按海报并选择“添加到收藏”即可保存在这里。</string>
+    <string name="empty_recent">还没有最近观看的频道。你看过的频道会显示在这里，最新的在前。</string>
+    <string name="empty_list_live">此列表为空。长按频道并选择“添加到列表”即可放到这里。</string>
+    <string name="empty_list_titles">此列表为空。长按海报并选择“添加到列表”即可放到这里。</string>
+    <string name="search_hint">搜索频道、电影和剧集，以及本周节目指南中的内容。</string>
+    <string name="search_recent">最近搜索</string>
+    <string name="search_recent_clear">全部清除</string>
+    <string name="search_recent_remove">移除 %1$s</string>
+    <string name="search_recent_again">再次搜索</string>
+    <string name="settings_recent_searches">最近搜索</string>
+    <string name="settings_recent_searches_summary">在搜索页面显示你最近的搜索。关闭后会清除这些记录</string>
+</resources>
