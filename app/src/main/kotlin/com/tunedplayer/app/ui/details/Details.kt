@@ -72,6 +72,7 @@ import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
@@ -316,6 +317,7 @@ private fun CastRow(
             Column(
                 Modifier
                     .width(84.dp)
+                    .focusGrow()
                     .focusRing(shape, MaterialTheme.colorScheme.primary)
                     .clip(shape)
                     .clickable(onClickLabel = stringResource(R.string.person_open, person.name)) { onOpen(person) }

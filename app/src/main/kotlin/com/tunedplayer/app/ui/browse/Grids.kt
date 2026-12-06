@@ -69,6 +69,7 @@ import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.ui.common.FastScrollbar
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
 import com.tunedplayer.app.ui.common.firstLoad
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
@@ -330,6 +331,7 @@ private fun ContinueCard(
     Column(
         Modifier
             .width(132.dp)
+            .focusGrow()
             .clip(RoundedCornerShape(12.dp))
             .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary)
             .combinedClickable(

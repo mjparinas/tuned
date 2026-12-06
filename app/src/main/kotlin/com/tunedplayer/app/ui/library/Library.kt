@@ -44,6 +44,7 @@ import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.rememberShowArt
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -174,6 +175,7 @@ private fun FavouriteCardView(
     Column(
         Modifier
             .width(112.dp)
+            .focusGrow()
             .clip(RoundedCornerShape(10.dp))
             .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
             .clickable(onClick = onClick),

@@ -74,6 +74,7 @@ import com.tunedplayer.app.data.db.SeenEpisodeEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.StartFocus
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
@@ -501,6 +502,7 @@ private fun TvEpisodeCard(
     val watched = history.isWatched()
     Column(
         modifier
+            .focusGrow()
             .clip(RoundedCornerShape(10.dp))
             .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
             .clickable(onClick = onClick)
