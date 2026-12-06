@@ -62,6 +62,17 @@ The `.wgt` CI builds is unsigned. Samsung's store and a TV in developer mode tak
 - **Never log a login**: everything that reaches an error message goes through Xtream's `redact` from :core, and an M3U link is never shown whole.
 - **No second video**, as everywhere ([scope](scope.md)). _(Sleep timer is supported via `@tuned/shared/sleep-timer`; [player](player.md).)_
 
+## Motion and polish (2026-12-05)
+
+A delight audit found the Samsung app static next to Android TV, against Melvin's "the UI is clean and intuitive and basically gets out of your way" (2026-11-17). What changed, all in `tv/tizen/`:
+
+- **Focus eases in.** The accent ring and its glow fade in over about 110 ms instead of snapping, and posters grow to 1.04× with the remote on them (long list rows stay their size so nothing spills past the list). Lists and grids move only `opacity` and `transform`, which a 2020 TV's GPU does without repainting; buttons, chips and the rail are small enough to ease their fill. There is no Lighter or reduced-motion setting in the app, so the motion stays subtle; a TV that reports `prefers-reduced-motion` gets none.
+- **Loading shows shapes, not a spinner.** Live TV and Movies and Shows show gently pulsing rows or posters while their list is read; posters and channel logos fade in when their picture arrives. The player and one-off waits keep the spinner.
+- **The rail's icons are Android TV's**: Material's Tv, Movie, VideoLibrary, TravelExplore and Settings as inline SVG, replacing Unicode glyphs.
+- **The channel banner shows the channel's logo** (or its two letters) beside its number and name, keeps the now bar and next, and the top row and banner fade in and out over 150 ms.
+- **Continue watching posters show how far in** with a thin accent bar, as Android's do.
+- **Next episode counts down.** With Settings › Auto-play next episode on, the end of an episode shows "Next episode in 8", the episode's real name (TMDB's, from the device's cache first), Play now with the remote on it, and Cancel, on its own without the banner; at 0 it plays (`@tuned/shared/episode-queue` picks the episode). Back or Cancel closes the player as it would without auto-play. The old stream has already ended, so there is still only one connection.
+
 ## Live pause and rewind (2026-12-02)
 
 Android keeps a local copy of the stream it plays (`LiveBuffer` / `LiveTimeshift`) so every live channel can pause and rewind. AVPlay is opaque: the app cannot tee those bytes, and a Tizen web app cannot run Tuned's local segmenter server. The workable subset on the same connection:

@@ -237,6 +237,8 @@ export const fr: Strings = {
     skipIntro: "Passer l'intro",
     skipCredits: "Passer le générique",
     nextEpisode: "Épisode suivant",
+    upNextIn: (s: number) => `Épisode suivant dans ${s}`,
+    playNow: "Lire maintenant",
     speed: "Vitesse",
     speedLabel: (rate: number) => (rate === 1 ? "Normale" : `${rate}×`),
     autoPlayNext: "Lire l'épisode suivant automatiquement",

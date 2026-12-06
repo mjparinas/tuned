@@ -62,6 +62,8 @@ test("every line reads in every language, with Tuned and Premium left as they ar
             t.autoPlayNext,
             t.skipIntroSetting,
             t.skipCredits,
+            t.upNextIn(8),
+            t.playNow,
             t.skipCreditsSetting,
             t.skipIntroOff,
             ...["s:40", "m:1", "m:3", "m:22", "h:1", "h:5"].map((eta) => t.left(eta)),

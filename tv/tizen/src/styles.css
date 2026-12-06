@@ -155,6 +155,27 @@ p {
     box-shadow: 0 0 0 4px var(--ring);
 }
 
+/* Focus eases in over ~110 ms rather than snapping (tizen.md › Motion). Buttons, chips and the rail are small, so their
+   ring and fill may ease; the big lists and grids below move only opacity and transform, which the TV's GPU does. */
+.button,
+.chip,
+.rail-item {
+    transition:
+        box-shadow 110ms ease-out,
+        background-color 110ms ease-out,
+        color 110ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0ms !important;
+        animation-duration: 0ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
+
 /* ---- Pieces ---- */
 
 .brand {
@@ -409,11 +430,124 @@ p {
 
 .cell:focus {
     box-shadow: none;
+    z-index: 1;
 }
 
 .cell:focus > * {
-    box-shadow: 0 0 0 4px var(--ring);
     background: var(--card-high);
+}
+
+/* The ring and its glow are one layer over the cell that fades in, so focus moving down a list repaints nothing. */
+.cell::after {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border-radius: 14px;
+    box-shadow:
+        0 0 0 4px var(--ring),
+        0 0 28px 6px var(--accent-glow);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+        opacity 110ms ease-out,
+        transform 110ms ease-out;
+}
+
+.cell:focus::after {
+    opacity: 1;
+}
+
+/* Posters grow a little with the remote on them, as on Android TV; long rows stay put so nothing spills past the list. */
+.vgrid:not(.vlist) .cell > *,
+.vgrid:not(.vlist) .cell::after {
+    transition:
+        opacity 110ms ease-out,
+        transform 110ms ease-out;
+}
+
+.vgrid:not(.vlist) .cell:focus > *,
+.vgrid:not(.vlist) .cell:focus::after {
+    transform: scale(1.04);
+}
+
+/* ---- Loading: shapes of what's coming, gently pulsing (tizen.md › Motion) ---- */
+
+.skeleton {
+    display: block;
+    border-radius: 10px;
+    background: var(--card-high);
+    animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%,
+    100% {
+        opacity: 0.45;
+    }
+    50% {
+        opacity: 0.9;
+    }
+}
+
+.skeleton-list {
+    overflow: hidden;
+}
+
+.skeleton-chips {
+    display: flex;
+    gap: 16px;
+    height: 96px;
+    padding-bottom: 32px;
+}
+
+.skeleton.chip-shape {
+    width: 180px;
+    border-radius: 32px;
+}
+
+.skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    height: 76px;
+    padding: 6px 20px;
+}
+
+.skeleton.logo-shape {
+    flex: none;
+    width: 52px;
+    height: 52px;
+}
+
+.skeleton.line-shape {
+    height: 24px;
+    width: 60%;
+}
+
+.skeleton-grid {
+    display: grid;
+}
+
+.skeleton-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 6px;
+}
+
+.skeleton.poster-shape {
+    flex: 1;
+    border-radius: 14px;
+}
+
+/* Pictures fade in once loaded rather than popping in. */
+.fade-in {
+    opacity: 0;
+    transition: opacity 200ms ease-out;
+}
+
+.fade-in.loaded {
+    opacity: 1;
 }
 
 .channel,
@@ -557,8 +691,9 @@ p {
 }
 
 .rail-item .icon {
+    flex: none;
     width: 32px;
-    text-align: center;
+    height: 32px;
 }
 
 .content {
@@ -666,6 +801,22 @@ p {
     justify-content: center;
     font-size: 20px;
     font-weight: 700;
+}
+
+/* Continue watching: how far in, a thin accent bar along the poster's foot as on Android. */
+.poster-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.poster-progress > div {
+    height: 100%;
+    background: var(--violet-soft);
+    transform-origin: left center;
 }
 
 .poster-name {
@@ -815,8 +966,65 @@ button.row:focus {
     padding: var(--safe-y) var(--safe-x);
 }
 
-.player.shown {
+/* The shade behind the controls fades with them (opacity only), rather than snapping in and out. */
+.player::before {
+    content: "";
+    position: absolute;
+    inset: 0;
     background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent 45%, transparent 75%, rgba(0, 0, 0, 0.6));
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+    pointer-events: none;
+    /* .player is fixed, so its own stacking context: this stays under the controls. */
+    z-index: -1;
+}
+
+.player.shown::before {
+    opacity: 1;
+}
+
+.controls {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+}
+
+.controls.in {
+    opacity: 1;
+}
+
+/* The Next episode countdown, on its own without the banner (player.md › Next episode). */
+.up-next {
+    position: absolute;
+    right: var(--safe-x);
+    bottom: calc(var(--safe-y) + 40px);
+    width: 760px;
+    padding: 36px 40px;
+    border-radius: 28px;
+    background: rgba(30, 26, 43, 0.95);
+    animation: rise 150ms ease-out;
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+}
+
+.up-next-count {
+    margin: 0;
+    color: var(--violet-soft);
+    font-size: 30px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.up-next-name {
+    margin: 8px 0 0;
+    font-size: 40px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .player-spinner {
@@ -1017,8 +1225,22 @@ button.row:focus {
 
 .banner-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
+}
+
+.banner-title {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-width: 0;
+}
+
+.banner-title h2 {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .stream-pills {

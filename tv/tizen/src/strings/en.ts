@@ -240,6 +240,8 @@ export const en = {
     skipIntro: "Skip intro",
     skipCredits: "Skip credits",
     nextEpisode: "Next episode",
+    upNextIn: (s: number) => `Next episode in ${s}`,
+    playNow: "Play now",
     speed: "Speed",
     speedLabel: (rate: number) => (rate === 1 ? "Normal" : `${rate}×`),
     autoPlayNext: "Play next episode automatically",

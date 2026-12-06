@@ -245,6 +245,8 @@ export const ru: Strings = {
     skipIntro: "Пропустить заставку",
     skipCredits: "Пропустить титры",
     nextEpisode: "Следующая серия",
+    upNextIn: (s: number) => `Следующая серия через ${s}`,
+    playNow: "Смотреть сейчас",
     speed: "Скорость",
     speedLabel: (rate: number) => (rate === 1 ? "Обычная" : `${rate}×`),
     autoPlayNext: "Автоматически включать следующую серию",

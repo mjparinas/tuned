@@ -235,6 +235,8 @@ export const zh: Strings = {
     skipIntro: "跳过片头",
     skipCredits: "跳过片尾",
     nextEpisode: "下一集",
+    upNextIn: (s: number) => `${s} 秒后播放下一集`,
+    playNow: "立即播放",
     speed: "速度",
     speedLabel: (rate: number) => (rate === 1 ? "正常" : `${rate}×`),
     autoPlayNext: "自动播放下一集",

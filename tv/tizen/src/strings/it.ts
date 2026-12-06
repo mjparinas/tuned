@@ -236,6 +236,8 @@ export const it: Strings = {
     skipIntro: "Salta intro",
     skipCredits: "Salta titoli di coda",
     nextEpisode: "Prossimo episodio",
+    upNextIn: (s: number) => `Prossimo episodio tra ${s}`,
+    playNow: "Riproduci ora",
     speed: "Velocità",
     speedLabel: (rate: number) => (rate === 1 ? "Normale" : `${rate}×`),
     autoPlayNext: "Riproduci automaticamente l'episodio successivo",

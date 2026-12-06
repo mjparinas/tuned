@@ -234,6 +234,8 @@ export const hi: Strings = {
     skipIntro: "इंट्रो छोड़ें",
     skipCredits: "क्रेडिट छोड़ें",
     nextEpisode: "अगला एपिसोड",
+    upNextIn: (s: number) => `अगला एपिसोड ${s} में`,
+    playNow: "अभी चलाएँ",
     speed: "गति",
     speedLabel: (rate: number) => (rate === 1 ? "सामान्य" : `${rate}×`),
     autoPlayNext: "अगला एपिसोड अपने आप चलाएं",

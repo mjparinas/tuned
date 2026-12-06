@@ -236,6 +236,8 @@ export const de: Strings = {
     skipIntro: "Intro überspringen",
     skipCredits: "Abspann überspringen",
     nextEpisode: "Nächste Folge",
+    upNextIn: (s: number) => `Nächste Folge in ${s}`,
+    playNow: "Jetzt abspielen",
     speed: "Tempo",
     speedLabel: (rate: number) => (rate === 1 ? "Normal" : `${rate}×`),
     autoPlayNext: "Nächste Folge automatisch abspielen",

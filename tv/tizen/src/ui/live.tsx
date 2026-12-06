@@ -41,9 +41,9 @@ import { LazyAddToList } from "./lazy-add-to-list.tsx";
 import { LazyGuideGrid, preloadGuideGrid } from "./lazy-guide-grid.tsx";
 import { LazyLiveFiltersSheet } from "./lazy-live-filters.tsx";
 import { useItems } from "./library.ts";
-import { px, VirtualList } from "./lists.tsx";
+import { VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
-import { Button, Spinner } from "./parts.tsx";
+import { Button, ListSkeleton, Logo, Spinner } from "./parts.tsx";
 
 type LiveFiltersApi = typeof import("@tuned/shared/live-filters");
 
@@ -51,28 +51,6 @@ type LiveFiltersApi = typeof import("@tuned/shared/live-filters");
 function liveQuickEmpty(q: LiveQuick | null | undefined): boolean {
     if (!q) return true;
     return !(q.topic || q.place || q.quality || q.onNow || q.withGuide || q.catchUp || q.watched);
-}
-
-export function Logo(props: { item: Item; size: number }) {
-    const [failed, setFailed] = useState(false);
-    useEffect(() => setFailed(false), [props.item.logo]);
-    if (!props.item.logo || failed)
-        return (
-            <div class="logo none" style={{ width: px(props.size), height: px(props.size) }}>
-                {props.item.name.slice(0, 2)}
-            </div>
-        );
-    return (
-        <img
-            class="logo"
-            src={props.item.logo}
-            alt=""
-            loading="lazy"
-            width={props.size}
-            height={props.size}
-            onError={() => setFailed(true)}
-        />
-    );
 }
 
 /** Live TV's width beside Home's rail, inside the default overscan margin (12 dp × 2 px = 24 px sides). */
@@ -212,7 +190,7 @@ export function LiveTv(props: { height: number }) {
         return true;
     });
 
-    if (loading) return <Spinner />;
+    if (loading) return <ListSkeleton rows={Math.floor((props.height - 96) / 76)} />;
     if (!items.length) return <p class="empty">{t.nothingHere}</p>;
     const listHeight = props.height - 96 - (refreshLine ? 40 : 0) - (hiddenNotice ? 36 : 0);
     const leading = (

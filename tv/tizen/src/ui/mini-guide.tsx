@@ -7,7 +7,8 @@ import { nowNext, settings } from "../app.ts";
 import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
-import { LockBadge, Logo } from "./live.tsx";
+import { LockBadge } from "./live.tsx";
+import { Logo } from "./parts.tsx";
 import { VirtualList } from "./lists.tsx";
 
 const ROW = 72;
