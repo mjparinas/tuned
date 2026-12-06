@@ -1,6 +1,8 @@
 // Channel rename, logo, favourites and lists on the website (docs/decisions/lists.md, accounts.md). Edits go into the
 // account backup through /api/account/library and sync to every device. Android TV leaves rename and logo change to
 // phone and web (Melvin, 2026-11-22).
+import { ask } from "/ask.js";
+import { toast } from "/toast.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -93,11 +95,18 @@ export function wireEdits({ getState, onLibrary, redraw }) {
                 remove.className = "quiet";
                 remove.textContent = "Delete";
                 remove.onclick = async () => {
-                    if (!confirm(`Delete “${l.name}”? Its channels stay in your playlist.`)) return;
+                    const sure = await ask({
+                        title: `Delete “${l.name}”?`,
+                        text: "Its channels stay in your playlist. Your devices drop the list when they next sync.",
+                        confirm: "Delete list",
+                        danger: true,
+                    });
+                    if (!sure) return;
                     const answer = await call({ op: "list_delete", profileId: p.id, listId: l.id });
                     if (answer.status === "ok" || answer.profiles) {
                         onLibrary(answer);
                         tell("lists-message", "Deleted. Your devices drop it when they next sync.", "ok");
+                        toast(`Deleted “${l.name}”.`);
                         drawLists();
                     } else tell("lists-message", refusals[answer.status] ?? refusals.unavailable);
                 };
@@ -178,6 +187,13 @@ export function wireEdits({ getState, onLibrary, redraw }) {
         }
         onLibrary(answer);
         $("edit-dialog").close();
+        toast(
+            {
+                name: "Name saved. Your devices pick it up when they next sync.",
+                logo: "Logo saved. Your devices pick it up when they next sync.",
+                list: "List renamed.",
+            }[editKind] ?? "Saved.",
+        );
         drawLists();
         redraw();
     };
@@ -194,14 +210,17 @@ export function wireEdits({ getState, onLibrary, redraw }) {
         }
         onLibrary(answer);
         $("edit-dialog").close();
+        toast(editKind === "name" ? "Back to the playlist's name." : "Back to the playlist's logo.");
         redraw();
     };
 
     $("list-add").onclick = async () => {
-        const name = prompt("Name for the new list");
-        if (name == null) return;
-        const trimmed = name.trim();
-        if (!trimmed) return tell("lists-message", "Enter a name.");
+        const trimmed = await ask({
+            title: "New list",
+            confirm: "Add list",
+            input: { label: "Name", placeholder: "Game night", maxLength: 80, missing: "Enter a name." },
+        });
+        if (trimmed == null) return;
         const p = profile();
         const answer = await call({ op: "list_add", profileId: p?.id, name: trimmed });
         if (answer.status && answer.status !== "ok" && !answer.profiles) {
@@ -209,6 +228,7 @@ export function wireEdits({ getState, onLibrary, redraw }) {
         }
         onLibrary(answer);
         tell("lists-message", "Added. Your devices pick it up when they next sync.", "ok");
+        toast(`Added “${trimmed}”.`);
         drawLists();
     };
 

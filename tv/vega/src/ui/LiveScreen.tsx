@@ -3,14 +3,14 @@
 // for visible rows only, as Android TV does. The remote starts on the channel last watched, or the first one; OK plays
 // it. A refresh shows its step in the corner while the saved channels stay usable.
 import * as React from "react";
-import { FlatList, Image, Text, View, type ViewToken } from "react-native";
+import { FlatList, Text, View, type ViewToken } from "react-native";
 import { FAVOURITES, LIST, RECENT, type AppModel, type LockMark, type State } from "../app/model";
 import type { Category, Channel } from "../core/models";
 import { liveQuickEmpty } from "@tuned/shared/live-filters";
 import { GuideGrid } from "./GuideGrid";
 import { LiveFiltersPanel, liveQuickChipLabel } from "./LiveFilters";
 import { LockBadge, lockWords } from "./Locks";
-import { Button, Focusable, Screen, Spinner } from "./parts";
+import { Button, ChannelLogo, Focusable, NowBar, Screen, Spinner } from "./parts";
 import { TopBar } from "./TopBar";
 import { t } from "./strings";
 import { colours, useDp } from "./theme";
@@ -71,6 +71,7 @@ function ChannelRow({
     channel,
     now,
     next,
+    share,
     pending,
     onPress,
     onLongPress,
@@ -83,6 +84,8 @@ function ChannelRow({
     channel: Channel;
     now: string | null;
     next: string | null;
+    /** How far through the programme on now is, 0 to 1, when the guide knows. */
+    share?: number | null;
     pending: boolean;
     onPress: () => void;
     onLongPress: () => void;
@@ -111,6 +114,8 @@ function ChannelRow({
             onLongPress={onLongPress}
             accessibilityRole="button"
             accessibilityLabel={label}
+            motion="fade"
+            focusedStyle={{ backgroundColor: colours.card2 }}
             style={{
                 height: dp(ROW - 4),
                 marginBottom: dp(4),
@@ -128,25 +133,7 @@ function ChannelRow({
                             {channel.number}
                         </Text>
                     ) : null}
-                    <View
-                        style={{
-                            width: dp(56),
-                            height: dp(32),
-                            borderRadius: dp(6),
-                            backgroundColor: colours.card2,
-                            alignItems: "center",
-                            justifyContent: "center",
-                            overflow: "hidden",
-                        }}
-                    >
-                        {channel.logo ? (
-                            <Image source={{ uri: channel.logo }} resizeMode="contain" style={{ width: dp(52), height: dp(28) }} />
-                        ) : (
-                            <Text style={{ color: colours.muted, fontSize: dp(12), fontWeight: "600" }}>
-                                {channel.name.slice(0, 3).toUpperCase()}
-                            </Text>
-                        )}
-                    </View>
+                    <ChannelLogo name={channel.name} logo={channel.logo} width={dp(56)} height={dp(32)} />
                     <View style={{ flex: 1, justifyContent: "center", minHeight: dp(44) }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(6) }}>
                             <Text numberOfLines={1} style={{ flexShrink: 1, color: colours.text, fontSize: dp(16), fontWeight: "500" }}>
@@ -163,6 +150,11 @@ function ChannelRow({
                             <Text numberOfLines={1} style={{ color: colours.muted, fontSize: dp(12) }}>
                                 {`${t.next} · ${next}`}
                             </Text>
+                        ) : null}
+                        {now && share != null ? (
+                            <View style={{ marginTop: dp(3), width: "60%" }}>
+                                <NowBar share={share} />
+                            </View>
                         ) : null}
                     </View>
                     {favourite ? <Text style={{ color: colours.primary, fontSize: dp(16) }}>★</Text> : null}
@@ -418,6 +410,7 @@ export function LiveScreen({
                                         channel={item}
                                         now={on.now}
                                         next={on.next}
+                                        share={model.listNowShare(item.id, now)}
                                         pending={!on.known}
                                         start={item.id === startId}
                                         showFocused={item.id === focusChannel}

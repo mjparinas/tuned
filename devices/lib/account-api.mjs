@@ -2,6 +2,8 @@
 import { holdsSeat, PRODUCTS as PLAY_PRODUCTS, seatPlan, sha } from "./accounts.mjs";
 import * as store from "./account-store.mjs";
 import { checkEntitlement } from "./play.mjs";
+import { thanksStore } from "./email-store.mjs";
+import { sendThanks } from "./premium-thanks.mjs";
 
 const RECHECK_MS = 6 * 3_600_000;
 
@@ -23,7 +25,15 @@ export async function reportPlay(accountId, purchases, known, now = Date.now()) 
             console.error(error);
             continue;
         }
-        if (found) await store.saveEntitlement({ source: "play", ref, account: accountId, product, ...found });
+        if (!found) continue;
+        const entitlement = { source: "play", ref, account: accountId, product, ...found };
+        await store.saveEntitlement(entitlement);
+        // A new Play purchase gets the thank-you; failing to send it never costs the device its seat.
+        try {
+            await sendThanks(entitlement, { store: thanksStore });
+        } catch (error) {
+            console.error(error);
+        }
     }
 }
 

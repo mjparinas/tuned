@@ -3,6 +3,7 @@
 // Signed in, it keeps the account side menu (Melvin, 2026-11-23).
 import { drawNav, finishLoading } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
+import { copyText, toast } from "/toast.js";
 import {
     access,
     anywayTries,
@@ -787,7 +788,9 @@ async function run(fn) {
     try {
         await fn();
     } catch (e) {
-        step("steps", "bad", `Something went wrong: ${e?.message ?? e}`);
+        // The raw error is for the console; the person gets words (the delight audit, 2026-12-05).
+        console.error("Check stopped:", e);
+        step("steps", "bad", "The check stopped partway, on this page's side rather than your provider's. Try again in a moment.");
     } finally {
         for (const b of document.querySelectorAll("button.primary")) b.disabled = false;
         showAnswer();
@@ -890,7 +893,15 @@ async function start() {
         $("video").muted = !$("video").muted;
         $("sound").textContent = $("video").muted ? "Turn sound on" : "Turn sound off";
     });
-    $("copy").addEventListener("click", () => navigator.clipboard?.writeText($("summary").value));
+    $("copy").addEventListener("click", async () => {
+        const copied = await copyText($("summary").value);
+        toast(
+            copied
+                ? "Summary copied. Paste it into an email or a message to Tuned."
+                : "This browser didn't allow copying. Select the summary and copy it.",
+            copied ? "ok" : "error",
+        );
+    });
     addEventListener("pagehide", stop);
     // Opened from a playlist's Check button on the account's Playlists page.
     if (autoCheck) checkSaved(new URLSearchParams(location.search).get("playlist"));

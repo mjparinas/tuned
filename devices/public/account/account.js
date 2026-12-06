@@ -1,8 +1,10 @@
 // The account page (docs/decisions/accounts.md): devices and seats, buying Premium and seats through Stripe, the
 // backup, pairing a TV, signing out and deleting the account. Everything goes through /api with the session cookie.
 import { normalizeCode } from "/tv/seal.js";
+import { toast } from "/toast.js";
 import { drawNav, finishLoading, showLinkedSection } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
+import { BUYING_KEY, pollDelays, readPurchase, settled, waitingCopy, welcomeCopy } from "/account/welcome.mjs";
 
 const $ = (id) => document.getElementById(id);
 const status = $("status");
@@ -214,7 +216,13 @@ async function countPlaylists() {
 }
 
 async function checkout(product, quantity = 1) {
-    tell("buy-message", "Opening checkout…", "ok");
+    tell("buy-message", "Opening checkout…", "busy");
+    // What the account had, so the welcome on the way back can tell the new seats apart (welcome.mjs).
+    try {
+        sessionStorage.setItem(BUYING_KEY, JSON.stringify({ product, quantity, limit: me?.seats?.limit ?? 0 }));
+    } catch {
+        // Storage off: the welcome falls back to the purchase showing on the account.
+    }
     const answer = await call("POST", "/api/stripe/checkout", { product, quantity });
     if (answer.status === "ok") location.href = answer.url;
     else tell("buy-message", refusals[answer.status] ?? refusals.unavailable);
@@ -256,27 +264,59 @@ $("code-form").onsubmit = async (event) => {
     }
 };
 
+/**
+ * What signing a device in sends, in words: the account, and the backup it restores (when it was saved and from
+ * which device), so the line says more than "done" (the delight audit, 2026-12-05).
+ */
+function pairedLine(code) {
+    const shown = normalizeCode(code) ?? String(code ?? "").trim();
+    const restores = me?.backup ? ` and restoring your backup from ${shortWhen(me.backup.savedAt)} (${me.backup.device})` : "";
+    return `Sent. The device showing ${shown} is signing in to ${me?.email ?? "your account"}${restores}.`;
+}
+
+/** After a device is sent the sign-in, looks at the account for a little while and names it once it shows up. */
+async function namePairedDevice(where, before) {
+    for (let i = 0; i < 8; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        const answer = await call("GET", "/api/account/me");
+        if (answer.status !== "ok") return;
+        const fresh = answer.devices.find((d) => !before.has(d.id));
+        if (fresh) {
+            me = answer;
+            render();
+            const text = `${fresh.name} is signed in${me.backup ? " and restoring your backup" : ""}.`;
+            tell(where, text, "ok");
+            toast(text);
+            return;
+        }
+    }
+}
+
 async function pair(code, where, field = null) {
     if (!String(code ?? "").trim()) return tell(where, "Type the code on the screen first.", "error", field);
     if (!normalizeCode(code)) return tell(where, refusals["bad code"], "error", field);
+    tell(where, "Sending…", "busy", field);
+    const before = new Set((me?.devices ?? []).map((d) => d.id));
     const answer = await call("POST", "/api/account/tv", { code });
     const ok = answer.status === "ok";
-    tell(
-        where,
-        ok ? "Done. Your device is signing in now." : (refusals[answer.status] ?? refusals.unavailable),
-        ok ? "ok" : "error",
-        field,
-    );
-    return ok;
+    tell(where, ok ? pairedLine(code) : (refusals[answer.status] ?? refusals.unavailable), ok ? "ok" : "error", field);
+    return ok ? before : null;
 }
-$("pair-form").onsubmit = (event) => {
+$("pair-form").onsubmit = async (event) => {
     event.preventDefault();
-    pair($("pair-code").value, "pair-message", "pair-code");
+    const before = await pair($("pair-code").value, "pair-message", "pair-code");
+    if (before) {
+        $("pair-code").value = "";
+        namePairedDevice("pair-message", before);
+    }
 };
 $("tv-yes").onclick = async () => {
-    if (await pair(params.get("tv"), "tv-message")) {
+    const before = await pair(params.get("tv"), "tv-message");
+    if (before) {
         $("tv").hidden = true;
-        tell("pair-message", "Done. Your device is signing in now.", "ok");
+        tell("pair-message", pairedLine(params.get("tv")), "ok");
+        toast(pairedLine(params.get("tv")));
+        namePairedDevice("pair-message", before);
     }
 };
 $("tv-no").onclick = () => ($("tv").hidden = true);
@@ -362,15 +402,19 @@ $("pair-code").oninput = () => clear("pair-message", "pair-code");
 // What Tuned does, from the same list as the landing page (/features.json, built from site/features.mjs), so the two
 // never disagree. Read once, after sign-in; each group opens on a tap so the page stays short.
 let featuresShown = false;
+let featureGroups = null;
+/** /features.json's groups, read once for the features card and the Premium welcome. */
+function readFeatures() {
+    featureGroups ??= fetch("/features.json")
+        .then((r) => r.json())
+        .then((f) => f.groups ?? [])
+        .catch(() => []);
+    return featureGroups;
+}
 async function showFeatures() {
     if (featuresShown || !me) return;
     featuresShown = true;
-    let groups = [];
-    try {
-        groups = (await (await fetch("/features.json")).json()).groups ?? [];
-    } catch {
-        groups = [];
-    }
+    const groups = await readFeatures();
     $("features").hidden = groups.length === 0;
     $("feature-groups").replaceChildren(
         ...groups.map((group, index) => {
@@ -405,6 +449,87 @@ async function showFeatures() {
     );
 }
 
+// Back from Stripe (docs/decisions/accounts.md#coming-back-from-checkout-2026-12-05): "Finishing up…" with a
+// spinner while the account catches up with the payment, then a welcome that says what's new and what to do next.
+// The query is taken off the address at once, so a reload never welcomes twice.
+let purchase = null;
+if (params.get("bought")) {
+    let saved = null;
+    try {
+        saved = JSON.parse(sessionStorage.getItem(BUYING_KEY) ?? "null");
+        sessionStorage.removeItem(BUYING_KEY);
+    } catch {
+        saved = null;
+    }
+    purchase = readPurchase(params, saved);
+    const left = new URLSearchParams(location.search);
+    left.delete("bought");
+    left.delete("n");
+    history.replaceState(null, "", `${location.pathname}${left.size ? `?${left}` : ""}${location.hash}`);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let welcoming = 0;
+
+function waitForPurchase(line, late) {
+    $("welcome").hidden = false;
+    $("welcome-wait").hidden = false;
+    $("welcome-done").hidden = true;
+    $("welcome").querySelector(".spinner").hidden = late;
+    $("welcome-wait-line").textContent = line;
+    $("welcome-refresh").hidden = !late;
+}
+
+async function welcomePurchase() {
+    if (!purchase) return;
+    if (!me) return ($("welcome").hidden = true);
+    const run = ++welcoming;
+    if (!settled(purchase, me)) {
+        waitForPurchase(waitingCopy.finishing, false);
+        let done = false;
+        for (const ms of pollDelays()) {
+            await sleep(ms);
+            if (run !== welcoming) return;
+            const answer = await call("GET", "/api/account/me");
+            if (answer.status === "signed out") return ($("welcome").hidden = true);
+            if (answer.status !== "ok") continue;
+            me = answer;
+            if (settled(purchase, me)) {
+                done = true;
+                render();
+                break;
+            }
+        }
+        if (!done) return waitForPurchase(waitingCopy.late, true);
+    }
+    const copy = welcomeCopy(purchase, me, await readFeatures());
+    $("welcome-title").textContent = copy.title;
+    $("welcome-line").textContent = copy.line;
+    $("welcome-list").replaceChildren(
+        ...copy.items.map((item) => {
+            const li = document.createElement("li");
+            const title = document.createElement("b");
+            title.textContent = item.title;
+            const body = document.createElement("span");
+            body.textContent = item.body;
+            li.append(title, body);
+            return li;
+        }),
+    );
+    $("welcome-list").hidden = copy.items.length === 0;
+    $("welcome-next").textContent = copy.next;
+    $("welcome-wait").hidden = true;
+    $("welcome-done").hidden = false;
+    $("welcome").hidden = false;
+    $("welcome").classList.add("celebrate");
+    $("welcome").focus();
+}
+$("welcome-refresh").onclick = () => welcomePurchase();
+$("welcome-close").onclick = () => {
+    $("welcome").hidden = true;
+    $("who").setAttribute("tabindex", "-1");
+    $("who").focus();
+};
+
 if (params.get("error")) say(errors[params.get("error")] ?? errors.failed);
-if (params.get("bought")) say("Thanks. It can take a minute to show here.");
-load();
+load().then(welcomePurchase);

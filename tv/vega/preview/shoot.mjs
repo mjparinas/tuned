@@ -21,6 +21,7 @@ const SCENES = [
     "live",
     "live-refreshing",
     "player",
+    "player-zap",
     "player-failed",
     "settings",
     "settings-refreshing",
@@ -64,6 +65,7 @@ const SCENES = [
     "whats-new",
     "movie-player-captions",
     "movie-player-timing",
+    "movie-player-up-next",
 ];
 // A few scenes in other languages: German for long words, Arabic right to left, Chinese for another script.
 const LANGUAGE_SCENES = ["de-DE", "ar-EG", "zh-CN"].flatMap((lang) =>

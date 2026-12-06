@@ -442,7 +442,8 @@ function Scene({ name }: { name: string }) {
             });
             return <LiveScreen model={m} state={m.state} focusChannel="c107" />;
         }
-        case "player": {
+        case "player":
+        case "player-zap": {
             const m = model({
                 route: "player",
                 lineup,
@@ -454,7 +455,31 @@ function Scene({ name }: { name: string }) {
                     ],
                 },
             });
-            return <PlayerScreen model={m} state={m.state} player={player} shown={{ controls: true, playback: "playing" }} />;
+            return (
+                <PlayerScreen
+                    model={m}
+                    state={m.state}
+                    player={player}
+                    shown={{ controls: name === "player", zap: name === "player-zap", playback: "playing", now: at(18, 35) }}
+                />
+            );
+        }
+        case "movie-player-up-next": {
+            const m = model({
+                route: "player",
+                lineup,
+                library,
+                vod: { id: "e13", title: "Harbour Street", subtitle: "Season 1, episode 3: Low Tide", url: "x" },
+                upNext: { title: "Season 1, episode 4: The Long Winter", startsAt: at(20, 0) + 8000 },
+            });
+            return (
+                <PlayerScreen
+                    model={m}
+                    state={m.state}
+                    player={player}
+                    shown={{ playback: "playing", position: { at: 2880, length: 2880 }, now: at(20, 0) }}
+                />
+            );
         }
         case "player-failed": {
             const m = model({ route: "player", lineup, channelId: "c107" });
@@ -583,7 +608,7 @@ function Scene({ name }: { name: string }) {
         case "movies-continue": {
             const watching = library.movies
                 .slice(2, 5)
-                .map((x, i) => ({ id: x.id, titleId: x.id, at: 1200, length: 6000, watchedAt: 10 - i }));
+                .map((x, i) => ({ id: x.id, titleId: x.id, at: 1200 + 1500 * i, length: 6000, watchedAt: 10 - i }));
             const m = model({ route: "movies", lineup, library, watching, movieCategory: CONTINUE });
             return <BrowseScreen model={m} state={m.state} kind="movies" />;
         }

@@ -89,8 +89,8 @@ class TitlePrefetch(
             tv: Boolean,
         ) = "$tv:$name"
 
-        /** The pictures a details page draws first: backdrop, poster, then the first cast photos. */
-        fun art(meta: Metadata): List<String> = listOfNotNull(meta.backdrop, meta.poster) +
+        /** The pictures a details page draws first: backdrop, title logo, poster, then the first cast photos. */
+        fun art(meta: Metadata): List<String> = listOfNotNull(meta.backdrop, meta.logo, meta.poster) +
             meta.cast.take(CAST_PHOTOS).mapNotNull { it.photo }
     }
 }

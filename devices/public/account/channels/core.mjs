@@ -214,11 +214,21 @@ export function regionName(tag) {
 }
 
 /** The filters' empty state: every channel. */
-export const NO_FILTERS = Object.freeze({ group: "", query: "", topic: "", quality: "", onNow: 0, country: "", withGuide: false });
+export const NO_FILTERS = Object.freeze({
+    group: "",
+    query: "",
+    topic: "",
+    quality: "",
+    onNow: 0,
+    country: "",
+    withGuide: false,
+    favourites: false,
+});
 
 /**
  * Live TV's filters together, as the app narrows its list: group, typed words (in the name or what's on now), kind
- * of channel, picture quality, kind of programme on now, country and Has guide. `nowOf(c)` is what's on now, or null.
+ * of channel, picture quality, kind of programme on now, country, Has guide and Favourites (a channel the page has
+ * marked `favourite`). `nowOf(c)` is what's on now, or null.
  */
 export function applyFilters(channels, f, nowOf = () => null) {
     const words = fold(f.query ?? "")
@@ -227,6 +237,7 @@ export function applyFilters(channels, f, nowOf = () => null) {
     const topic = TOPICS.find((t) => t.key === f.topic);
     const quality = QUALITIES.find((q) => q.key === f.quality);
     return channels.filter((c) => {
+        if (f.favourites && !c.favourite) return false;
         if (f.group && c.group !== f.group) return false;
         if (f.country && c.region !== f.country) return false;
         if (topic && !hasWord(c.name, topic.words) && !hasWord(c.group, topic.words)) return false;

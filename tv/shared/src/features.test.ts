@@ -21,6 +21,8 @@ import {
     findCreditInPlaylist,
     orderCredits,
     runtimeText,
+    LOGOS,
+    pickLogo,
     Tmdb,
     tmdbQuery,
     trailer,
@@ -192,6 +194,7 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
         cast: [{ id: 1, name: "Ada Lake", character: "June", photo: "https://image.tmdb.org/t/p/w185/a.jpg" }],
         seasons: null,
         trailer: "dQw4w9WgXcQ",
+        logo: null,
     });
     assert.match(fetch.calls[0].url, /api_key=k3y/);
     const asked = fetch.calls.length;
@@ -224,6 +227,62 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
     assert.equal(tokenFetch.calls[0].init.headers?.Authorization, "Bearer eyJabc");
     assert.doesNotMatch(tokenFetch.calls[0].url, /api_key/);
     assert.equal(await new Tmdb(tokenFetch, new MemoryStore(), "").details("movie", "X"), null);
+});
+
+test("the title logo prefers the TV's language, then English, then neutral, and rides on the details request", async () => {
+    const logos = [
+        { path: "/neutral.png", language: null, aspect: 3, votes: 9 },
+        { path: "/en-tall.png", language: "en", aspect: 0.6, votes: 9 },
+        { path: "/en.png", language: "en", aspect: 4, votes: 5 },
+        { path: "/fr.svg", language: "fr", aspect: 4, votes: 9 },
+        { path: "/fr.png", language: "fr", aspect: 3.5, votes: 1 },
+    ];
+    assert.equal(pickLogo(logos, "fr-CA"), `${LOGOS}/fr.png`);
+    assert.equal(pickLogo(logos, "de"), `${LOGOS}/en.png`, "a sensible shape beats more votes");
+    assert.equal(
+        pickLogo(
+            logos.filter((l) => l.language !== "en"),
+            "de",
+        ),
+        `${LOGOS}/neutral.png`,
+    );
+    assert.equal(pickLogo([{ path: "/a.svg", language: "en", aspect: 4 }], "en"), null, "SVG only keeps the text title");
+    assert.equal(pickLogo([], null), null);
+
+    const fetch = fakeFetch((url) => {
+        if (url.pathname === "/3/search/movie") return { body: { results: [{ id: 9 }] } };
+        if (url.pathname === "/3/movie/9")
+            return {
+                body: {
+                    id: 9,
+                    title: "Paper Boats",
+                    images: { logos: [{ file_path: "/logo.png", iso_639_1: "fr", aspect_ratio: 3.2, vote_average: 5.3 }] },
+                },
+            };
+        return undefined;
+    });
+    const store = new MemoryStore();
+    const movie = await new Tmdb(fetch, store, "k3y", () => 1000, "fr-CA").details("movie", "Paper Boats");
+    assert.equal(movie?.logo, `${LOGOS}/logo.png`);
+    const detailsUrl = new URL(fetch.calls[1].url);
+    assert.equal(detailsUrl.searchParams.get("append_to_response"), "credits,videos,images");
+    assert.equal(detailsUrl.searchParams.get("include_image_language"), "fr,en,null");
+    assert.equal(fetch.calls.length, 2, "no extra request for the logo");
+
+    // An answer saved before logos shows at once and is asked for again behind it.
+    const old = { ...movie, logo: undefined };
+    const oldStore = new MemoryStore();
+    await oldStore.set("tmdb.movie.paper boats..fr-CA", JSON.stringify({ at: 1000, value: old }));
+    const oldFetch = fakeFetch((url) =>
+        url.pathname === "/3/search/movie" ? { body: { results: [{ id: 9 }] } } : { body: { id: 9, images: { logos: [] } } },
+    );
+    const shown = await new Tmdb(oldFetch, oldStore, "k3y", () => 2000, "fr-CA").details("movie", "Paper Boats");
+    assert.equal(shown?.title, "Paper Boats");
+    assert.equal(shown?.logo, undefined);
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(oldFetch.calls.length, 2);
+    const refreshed = JSON.parse((await oldStore.get("tmdb.movie.paper boats..fr-CA"))!).value;
+    assert.equal(refreshed.logo, null);
 });
 
 test("filmography is oldest first, merges parts, leaves talk shows out, and matches playlist names", () => {

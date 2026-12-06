@@ -15,6 +15,7 @@
         <link rel="stylesheet" href="/select.css" />
         <link rel="stylesheet" href="/web.css" />
         <link rel="stylesheet" href="/account/account.css" />
+        <link rel="stylesheet" href="/account/channels/channel-ui.css" />
         <link rel="stylesheet" href="/watch/watch.css" />
         <script src="/check/vendor/hls.light.min.js" defer></script>
         <script src="/check/vendor/mpegts.min.js" defer></script>
@@ -90,10 +91,23 @@
                                 <label for="playlist">Playlist</label>
                                 <select id="playlist"></select>
                             </div>
+                            <div class="field" id="profile-field" hidden>
+                                <label for="profile">Profile</label>
+                                <select id="profile"></select>
+                            </div>
                             <div class="field grow">
                                 <label for="search">Search channels</label>
-                                <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="CBC, sports…" />
+                                <input
+                                    id="search"
+                                    type="search"
+                                    autocomplete="off"
+                                    spellcheck="false"
+                                    placeholder="News, sports, a channel name…"
+                                />
                             </div>
+                            <button type="button" class="quiet fav-toggle" id="fav-toggle" aria-pressed="false" hidden>
+                                <span aria-hidden="true">★</span> Favourites
+                            </button>
                         </div>
                         <p id="source" class="message" role="status" aria-live="polite" data-tone="ok"></p>
                         <p id="lease" class="message" role="status" aria-live="polite" hidden></p>
@@ -138,6 +152,12 @@
                             <div class="watch-list" id="list-wrap">
                                 <p id="count" class="small"></p>
                                 <ul id="list" class="channel-list" aria-label="Channels"></ul>
+                                <p id="list-message" class="message" role="status" aria-live="polite"></p>
+                                <div class="actions">
+                                    <button type="button" class="quiet keys-button" id="keys-button" aria-keyshortcuts="?">
+                                        Keyboard shortcuts
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </section>
