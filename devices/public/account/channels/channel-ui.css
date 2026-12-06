@@ -1,0 +1,141 @@
+/*
+ * What Channels and guide and Watch draw the same way (channel-ui.mjs): logos, the favourite star, the Favourites
+ * toggle and the keyboard shortcuts sheet (docs/decisions/web.md).
+ */
+
+/*
+ * Channel logos only (scoped under main.account). An unscoped `.logo img { background: #fff }` was leaking onto the
+ * site header and footer Tuned mark and drawing a white border around it (Melvin, 2026-12-02).
+ */
+main.account .logo {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--on-primary-soft);
+    font-weight: 700;
+    overflow: hidden;
+}
+main.account .logo.small {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+}
+main.account .logo img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    padding: 3px;
+    background: #fff;
+}
+
+/* The favourite star beside each channel: 48 px wide, state in its name and aria-pressed as well as its fill. */
+main.account button.star {
+    flex: 0 0 auto;
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--muted);
+    font-size: 1.3rem;
+    line-height: 1;
+    cursor: pointer;
+}
+main.account button.star.on {
+    color: var(--primary);
+}
+main.account button.star:hover {
+    background: var(--primary-soft);
+    color: var(--on-primary-soft);
+}
+main.account button.star:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+}
+/* A channel the app hasn't given an id yet can't be a favourite; the space keeps the rows lined up. */
+main.account .star-space {
+    flex: 0 0 44px;
+}
+
+/* The Favourites toggle beside search. */
+main.account button.fav-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 48px;
+    padding: 6px 16px;
+}
+main.account button.fav-toggle[aria-pressed="true"] {
+    background: var(--primary-soft);
+    color: var(--on-primary-soft);
+    border-color: transparent;
+}
+
+main.account button.keys-button {
+    min-height: 44px;
+    padding: 6px 14px;
+}
+
+/* The shortcuts sheet (? on either page). */
+.keys-dialog {
+    width: min(28rem, calc(100vw - 32px));
+    padding: 24px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--card);
+    color: var(--text);
+    box-shadow: var(--shadow);
+}
+.keys-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.45);
+}
+.keys-dialog h2 {
+    margin: 0 0 12px;
+    font-size: 1.25rem;
+}
+.keys-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px 16px;
+    align-items: center;
+    margin: 0;
+}
+.keys-list dt {
+    white-space: nowrap;
+}
+.keys-list dd {
+    margin: 0;
+}
+.keys-dialog kbd {
+    display: inline-block;
+    min-width: 1.8em;
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--text);
+    font: 600 0.85rem/1.4 inherit;
+    text-align: center;
+}
+.keys-dialog .small {
+    margin: 14px 0 0;
+}
+.keys-dialog .actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+}

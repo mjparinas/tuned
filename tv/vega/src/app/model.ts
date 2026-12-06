@@ -207,6 +207,9 @@ import { StalkerLinks } from "@tuned/shared/stalker-portal";
 import { isLink as isStalkerLink } from "@tuned/shared/stalker";
 import { sha256 } from "@noble/hashes/sha2";
 
+/** How long the next-episode countdown runs before the next episode starts. */
+export const UP_NEXT_MS = 8000;
+
 export { nextRefreshHours, REFRESH_HOURS };
 export type { RefreshHours };
 
@@ -478,6 +481,11 @@ export interface State {
     vodSpeed: number;
     sleepTimer: SleepState;
     sleepWarning: boolean;
+    /**
+     * An episode ended with auto-play on: the next one's name and when it starts, counted down on screen with Play now
+     * and Cancel (docs/decisions/vega.md#next-episode-countdown).
+     */
+    upNext: { title: string; startsAt: number } | null;
     /** Where each movie and episode was left, in seconds. */
     positions: Record<string, number>;
     /** The newest unfinished movie or episode per title, newest first (Continue Watching). */
@@ -648,6 +656,7 @@ export class AppModel {
         vodSpeed: 1,
         sleepTimer: null,
         sleepWarning: false,
+        upNext: null,
         positions: {},
         watching: [],
         watchedIds: new Set(),
@@ -2527,7 +2536,8 @@ export class AppModel {
         this.introShowKey = this.introKeyFor(item);
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
         this.learnedCredits = this.introShowKey ? await getLearnedCredits(this.shared, this.introShowKey).catch(() => null) : null;
-        this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null });
+        this.clearUpNext();
+        this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null, upNext: null });
         const url = await this.resolveUrl(item.url);
         const startAt = resumeFrom(this.state.prefs, from);
         await this.stream.play(url, startAt > 0 ? startAt : undefined);
@@ -2775,13 +2785,41 @@ export class AppModel {
         const vod = this.state.vod;
         if (!vod) return;
         if (this.sleep.itemEnded()) return;
-        if (vod.titleId && this.state.prefs.autoPlayNext && this.nextEpisodePlayable()) {
+        const next = vod.titleId && this.state.prefs.autoPlayNext ? this.nextEpisodePlayable() : null;
+        if (next) {
             const where = this.services.player.position?.();
             if (where) this.pushHistory(vod, where.length || where.at, where.length);
             this.scrobbleEnd();
-            await this.playNextEpisode(false);
+            // A short countdown first, so the next episode never starts before the person sees it coming.
+            this.clearUpNext();
+            this.set({ upNext: { title: next.subtitle || next.title, startsAt: Date.now() + UP_NEXT_MS } });
+            this.upNextTimer = setTimeout(() => {
+                this.upNextTimer = null;
+                launchSafely("upNext.play", () => this.playUpNextNow());
+            }, UP_NEXT_MS);
             return;
         }
+        await this.stopPlaying();
+    }
+
+    private upNextTimer: ReturnType<typeof setTimeout> | null = null;
+
+    private clearUpNext(): void {
+        if (this.upNextTimer) clearTimeout(this.upNextTimer);
+        this.upNextTimer = null;
+    }
+
+    /** Play now on the countdown, or the countdown running out: the next episode on the one connection. */
+    async playUpNextNow(): Promise<void> {
+        if (!this.state.upNext) return;
+        this.clearUpNext();
+        this.set({ upNext: null });
+        await this.playNextEpisode(false);
+    }
+
+    /** Cancel on the countdown: the episode is over, so the player closes as it would with auto-play off. */
+    async cancelUpNext(): Promise<void> {
+        if (!this.state.upNext) return;
         await this.stopPlaying();
     }
 
@@ -3106,6 +3144,8 @@ export class AppModel {
     }
 
     async stopPlaying(): Promise<void> {
+        this.clearUpNext();
+        if (this.state.upNext) this.set({ upNext: null });
         this.sleep.watchingEnded();
         const vod = this.state.vod;
         this.scrobbleEnd();
@@ -3209,6 +3249,12 @@ export class AppModel {
             now,
         );
         return { now: picked.now?.title ?? null, next: picked.next?.title ?? null, known: true };
+    }
+
+    /** How far through the programme on now a channel is, 0 to 1, or null when its guide doesn't say. */
+    listNowShare(channelId: string, now = Date.now()): number | null {
+        const on = this.state.guide[channelId]?.find((p) => p.start <= now && p.end > now);
+        return on ? (now - on.start) / (on.end - on.start) : null;
     }
 
     // ---- The grid guide, catch-up and reminders (docs/decisions/vega.md) ----

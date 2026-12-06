@@ -115,3 +115,12 @@ CREATE TABLE IF NOT EXISTS email_sends (
     sent_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (account_id, key)
 );
+
+-- The Premium thank-you (lib/premium-thanks.mjs): one row per purchase thanked for, so a retried webhook or a Play
+-- recheck never sends it twice. Its own table so it never counts as a day of the series. lib/email-store.mjs also
+-- makes it the first time it needs it.
+CREATE TABLE IF NOT EXISTS premium_thanks (
+    key text PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    sent_at timestamptz NOT NULL DEFAULT now()
+);
