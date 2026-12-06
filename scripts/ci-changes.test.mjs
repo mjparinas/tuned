@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { area, needs } from "./ci-changes.mjs";
+import { area, needs, warmsGradleCache } from "./ci-changes.mjs";
 
 test("Markdown and docs/ need nothing", () => {
     assert.deepEqual(needs(["AGENTS.md", "docs/decisions/player.md", "docs/branding/icon.svg", "devices/README.md"]), {
@@ -50,6 +50,23 @@ test("the website's Markdown sources (posts and the privacy policy) run the webs
     assert.equal(area("devices/site/posts/guides/privacy.md"), "web");
     assert.equal(area("docs/privacy.md"), "web");
     assert.equal(area("docs/decisions/website.md"), "docs");
+});
+
+test("the Gradle cache is refreshed only when a build file changes", () => {
+    assert.equal(warmsGradleCache(["app/src/main/kotlin/X.kt", "docs/decisions/player.md", "tv/shared/src/tmdb.ts"]), false);
+    assert.equal(warmsGradleCache([".github/actions/setup-android/action.yml", "config/detekt/detekt.yml"]), false);
+    for (const f of [
+        "gradle/libs.versions.toml",
+        "gradle/wrapper/gradle-wrapper.properties",
+        "app/build.gradle.kts",
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "gradle.properties",
+        "gradlew",
+        "gradlew.bat",
+    ]) {
+        assert.equal(warmsGradleCache([f]), true, f);
+    }
 });
 
 test("each TV app runs alone; what they share, and :core, runs both", () => {
