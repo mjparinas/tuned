@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">Dokunuşta titret</string>
+    <string name="settings_vibrate_summary">Favorilere eklerken, hatırlatıcı kurarken, sıralarken veya uzun basarken hafif bir titreşim</string>
+    <string name="reminder_set_before">%2$s başlamadan %1$d dk önce hatırlatacağız</string>
+    <string name="reminder_set_at_start">%1$s başladığında hatırlatacağız</string>
+</resources>

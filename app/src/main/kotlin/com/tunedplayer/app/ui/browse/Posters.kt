@@ -45,9 +45,12 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.ui.common.ChannelInitials
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.skeleton
 
 /**
@@ -152,6 +155,7 @@ fun Poster(
     show: Boolean = false,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val tick = rememberTick()
     // A TV never opens a long-press menu: OK opens the film or show page, where every action already sits.
     val hasMenu =
         !isTelevision() && (onToggleFavourite != null || onPlayNow != null || extraMenu.isNotEmpty())
@@ -162,6 +166,7 @@ fun Poster(
             .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
             .combinedClickable(
                 onClick = onClick,
+                hapticFeedbackEnabled = hapticsOn(),
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,
             ),
@@ -174,8 +179,11 @@ fun Poster(
                     .clip(RoundedCornerShape(10.dp))
             // Known once the picture loads: a show's wide picture gets its backdrop behind it.
             var backdrop by remember(image, show) { mutableStateOf(false) }
+            // A picture that won't load shows the title's initials rather than a blank tile.
+            var failed by remember(image) { mutableStateOf(false) }
             Box(tile.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 if (backdrop) PosterBackdrop(image, Modifier.matchParentSize())
+                if (failed) ChannelInitials(title, Modifier.matchParentSize())
                 AsyncImage(
                     model = image ?: R.drawable.placeholder_poster,
                     contentDescription = null,
@@ -184,6 +192,7 @@ fun Poster(
                         val size = loaded.painter.intrinsicSize
                         backdrop = PosterArt.fit(size.width, size.height, show) == PosterArt.Fit.WHOLE_ON_BACKDROP
                     },
+                    onError = { failed = image != null },
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -224,6 +233,7 @@ fun Poster(
                             text = { Text(stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add)) },
                             onClick = {
                                 menu = false
+                                tick()
                                 toggle()
                             },
                         )
@@ -269,15 +279,28 @@ internal fun PosterPlaceholder() {
     )
 }
 
+/**
+ * A channel's logo. Given the channel's [name], a missing logo or one that won't load shows the channel's initials
+ * instead of an empty grey box ([ChannelInitials]).
+ */
 @Composable
 fun Logo(
     url: String?,
     modifier: Modifier = Modifier,
+    name: String? = null,
 ) {
+    var failed by remember(url) { mutableStateOf(false) }
+    if (name != null && (url.isNullOrBlank() || failed)) {
+        ChannelInitials(name, modifier.clip(LOGO_SHAPE))
+        return
+    }
     AsyncImage(
         model = url,
         contentDescription = null,
         contentScale = ContentScale.Fit,
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp),
+        onError = if (name != null) ({ failed = true }) else null,
+        modifier = modifier.clip(LOGO_SHAPE).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp),
     )
 }
+
+private val LOGO_SHAPE = RoundedCornerShape(8.dp)

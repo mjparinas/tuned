@@ -38,8 +38,12 @@ import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +51,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,9 +78,12 @@ import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.LocalChannelLocks
+import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.orPlay
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScheduledRecordings
@@ -140,13 +148,19 @@ class GuideViewModel(
     val scheduled: StateFlow<Set<String>> =
         reminders.scheduled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    fun toggleReminder(p: ProgrammeEntity) {
+    /** Sets or cancels a reminder; [onSet] hears the lead in minutes when one is set, for the confirmation. */
+    fun toggleReminder(
+        p: ProgrammeEntity,
+        onSet: (leadMinutes: Int) -> Unit = {},
+    ) {
         val c = channel.value ?: return
         if (Reminders.key(c.id, p.start) in scheduled.value) {
             reminders.cancel(c.id, p.start)
         } else {
             viewModelScope.launchSafely("Guide") {
-                reminders.set(c.id, c.name, p.title, p.start, p.stop, settings.settings.first().reminderLeadMinutes)
+                val lead = settings.settings.first().reminderLeadMinutes
+                reminders.set(c.id, c.name, p.title, p.start, p.stop, lead)
+                onSet(lead)
             }
         }
     }
@@ -232,6 +246,23 @@ fun GuideScreen(
     val recording by vm.recording.collectAsStateWithLifecycle()
     val premium = premiumUnlocked()
     var pending by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    val tick = rememberTick()
+    val haptics = hapticsOn()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    // Setting a reminder says so for a moment, without a pop-up to dismiss (Melvin, 2026-12-05).
+    val reminderSet: (ProgrammeEntity, Int) -> Unit = { p, lead ->
+        val message =
+            if (lead > 0) {
+                resources.getString(R.string.reminder_set_before, lead, p.title)
+            } else {
+                resources.getString(R.string.reminder_set_at_start, p.title)
+            }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
+    }
     var recordChoice by remember { mutableStateOf<ProgrammeEntity?>(null) }
     val recordOnce: (ProgrammeEntity) -> Unit = { p ->
         recordChoice = null
@@ -274,7 +305,7 @@ fun GuideScreen(
     // Android 13+ asks once for notifications the first time a reminder is set; a "no" just leaves it unset.
     val askPermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            pending?.takeIf { granted }?.let(vm::toggleReminder)
+            pending?.takeIf { granted }?.let { p -> vm.toggleReminder(p) { lead -> reminderSet(p, lead) } }
             pending = null
         }
     val toggleReminder: (ProgrammeEntity) -> Unit = { p ->
@@ -285,7 +316,7 @@ fun GuideScreen(
             pending = p
             askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            vm.toggleReminder(p)
+            vm.toggleReminder(p) { lead -> reminderSet(p, lead) }
         }
     }
 
@@ -293,15 +324,22 @@ fun GuideScreen(
     channel?.takeIf { fixing }?.let { c -> GuideFixDialog(c, onDismiss = { fixing = false }, onSaved = vm::reload) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             BackTopBar(channel?.name.orEmpty(), onBack) {
                 IconButton(onClick = { fixing = true }, enabled = channel != null) {
                     Icon(Icons.Filled.EditCalendar, contentDescription = stringResource(R.string.guide_fix_title))
                 }
-                IconButton(onClick = vm::toggleFavourite) {
-                    Icon(
-                        if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                IconButton(onClick = {
+                    tick()
+                    vm.toggleFavourite()
+                }) {
+                    PopIcon(
+                        on = favourite,
+                        onIcon = Icons.Filled.Favorite,
+                        offIcon = Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add),
+                        tint = LocalContentColor.current,
                     )
                 }
             }
@@ -423,6 +461,7 @@ fun GuideScreen(
                                         .size(48.dp)
                                         .combinedClickable(
                                             role = Role.Button,
+                                            hapticFeedbackEnabled = haptics,
                                             onClick = { recordOnce(p) },
                                             onLongClick = { if (!recorded) longRecord(p) },
                                         ).padding(12.dp),
@@ -430,9 +469,15 @@ fun GuideScreen(
                         }
                         if (p.start > now) {
                             val reminded = channel?.let { Reminders.key(it.id, p.start) in scheduled } == true
-                            IconButton(onClick = { toggleReminder(p) }) {
-                                Icon(
-                                    if (reminded) Icons.Filled.Notifications else Icons.Filled.NotificationsNone,
+                            IconButton(onClick = {
+                                tick()
+                                toggleReminder(p)
+                            }) {
+                                // The bell pops as it rings on or off, like the favourite heart.
+                                PopIcon(
+                                    on = reminded,
+                                    onIcon = Icons.Filled.Notifications,
+                                    offIcon = Icons.Filled.NotificationsNone,
                                     contentDescription = stringResource(if (reminded) R.string.reminder_cancel else R.string.remind_me),
                                     tint = if (reminded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

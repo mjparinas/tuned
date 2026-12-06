@@ -105,6 +105,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         choice("lighter_mode", { lighterMode }) { copy(lighterMode = it) }.notBackedUp(),
         // Speculative warm of the next browse screens; device-only so a weak TV can turn it off without syncing.
         bool("warm_next_screens", { warmNextScreens }) { copy(warmNextScreens = it) }.notBackedUp(),
+        bool("vibrate_on_taps", { vibrateOnTaps }) { copy(vibrateOnTaps = it) },
         // TV overscan: backed up so a reinstall or another TV of the same account keeps the calibration.
         int("tv_offset_x", { tvOffsetX }) { copy(tvOffsetX = it) },
         int("tv_offset_y", { tvOffsetY }) { copy(tvOffsetY = it) },

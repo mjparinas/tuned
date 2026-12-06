@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,15 +37,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.db.FavouriteRow
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.startFocus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -107,6 +109,7 @@ internal fun FavouriteOrderList(
     var moved by remember { mutableStateOf<Moved?>(null) }
     val start = rememberStartFocus()
     val ring = MaterialTheme.colorScheme.primary
+    val tick = rememberTick(HapticFeedbackType.SegmentTick)
     LazyColumn(modifier) {
         itemsIndexed(favourites, key = { _, f -> f.id }) { i, f ->
             val up = remember { FocusRequester() }
@@ -124,7 +127,7 @@ internal fun FavouriteOrderList(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 4.dp),
             ) {
-                AsyncImage(model = f.logo, contentDescription = null, modifier = Modifier.size(40.dp))
+                Logo(f.logo, Modifier.size(40.dp), name = f.name)
                 Spacer(Modifier.width(16.dp))
                 Text(
                     f.name,
@@ -135,6 +138,7 @@ internal fun FavouriteOrderList(
                 )
                 IconButton(
                     onClick = {
+                        tick()
                         moved = Moved(f.id, i - 1, -1)
                         onMove(i, -1)
                     },
@@ -148,6 +152,7 @@ internal fun FavouriteOrderList(
                 }
                 IconButton(
                     onClick = {
+                        tick()
                         moved = Moved(f.id, i + 1, 1)
                         onMove(i, 1)
                     },
