@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Não foi possível acessar esta transmissão. Verifique sua conexão com a internet e tente novamente.</string>
+    <string name="player_error_timeout">A transmissão demorou demais para responder. Seu provedor pode estar ocupado; tente novamente em instantes.</string>
+    <string name="player_error_refused">Seu provedor recusou esta transmissão. Ela pode estar fora do ar, ou sua conta pode estar usando todas as conexões.</string>
+    <string name="player_error_format">Esta transmissão está em um formato que este dispositivo não consegue reproduzir.</string>
+    <string name="player_error_other">Esta transmissão parou e não volta a começar. Ela pode estar fora do ar no momento.</string>
+    <string name="player_next_in">Próximo episódio em %1$d</string>
+    <string name="player_next_cancel">Cancelar</string>
+    <string name="player_up_next">A seguir: %1$s</string>
+</resources>

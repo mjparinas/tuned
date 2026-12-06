@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Can\'t reach this stream. Check your internet connection, then try again.</string>
+    <string name="player_error_timeout">The stream took too long to answer. Your provider may be busy, so try again in a moment.</string>
+    <string name="player_error_refused">Your provider turned this stream down. It may be off the air, or your account may be using all its connections.</string>
+    <string name="player_error_format">This stream is in a format this device can\'t play.</string>
+    <string name="player_error_other">This stream stopped and won\'t start again. It may be down for now.</string>
+    <string name="player_next_in">Next episode in %1$d</string>
+    <string name="player_next_cancel">Cancel</string>
+    <string name="player_up_next">Up next: %1$s</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">Не удалось найти сервер вашего провайдера. Проверьте подключение к интернету и адрес сервера.</string>
+    <string name="sync_failed_network">Не удалось подключиться к серверу провайдера. Проверьте подключение к интернету и попробуйте ещё раз.</string>
+    <string name="sync_failed_timed_out">Сервер провайдера слишком долго не отвечал. Попробуйте ещё раз через несколько минут.</string>
+    <string name="sync_failed_login">Провайдер не принял имя пользователя и пароль. Проверьте их и попробуйте ещё раз.</string>
+    <string name="sync_failed_refused">Сервер провайдера отклонил плейлист. Проверьте адрес и попробуйте ещё раз.</string>
+    <string name="sync_failed_server">У сервера провайдера неполадки. Попробуйте ещё раз через несколько минут.</string>
+    <string name="sync_failed_other">Не удалось загрузить ваши каналы. Попробуйте ещё раз через несколько минут.</string>
+</resources>

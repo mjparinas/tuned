@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">Nie znaleziono serwera Twojego dostawcy. Sprawdź połączenie z internetem i adres serwera.</string>
+    <string name="sync_failed_network">Nie udało się połączyć z serwerem Twojego dostawcy. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <string name="sync_failed_timed_out">Serwer Twojego dostawcy zbyt długo nie odpowiadał. Spróbuj ponownie za kilka minut.</string>
+    <string name="sync_failed_login">Twój dostawca nie przyjął nazwy użytkownika i hasła. Sprawdź je i spróbuj ponownie.</string>
+    <string name="sync_failed_refused">Serwer Twojego dostawcy odrzucił playlistę. Sprawdź adres i spróbuj ponownie.</string>
+    <string name="sync_failed_server">Serwer Twojego dostawcy ma problemy. Spróbuj ponownie za kilka minut.</string>
+    <string name="sync_failed_other">Nie udało się pobrać Twoich kanałów. Spróbuj ponownie za kilka minut.</string>
+</resources>

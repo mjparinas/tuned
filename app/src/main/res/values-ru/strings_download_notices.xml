@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Можно смотреть офлайн</string>
+    <string name="download_failed_named">Не удалось загрузить: %1$s</string>
+    <string name="download_failed_refused">Провайдер отклонил загрузку.</string>
+    <string name="download_failed_gone">У провайдера больше нет этого файла.</string>
+    <string name="download_failed_space">На этом устройстве недостаточно места.</string>
+    <string name="download_failed_network">Соединение прервалось. Откройте «Загрузки», чтобы повторить.</string>
+    <string name="download_failed_server">У сервера провайдера неполадки. Попробуйте позже.</string>
+    <string name="download_failed_link">Ссылку на этот фильм или серию нельзя загрузить.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">Сохранён %d фильм или серия</item>
+        <item quantity="few">Сохранено %d фильма или серии</item>
+        <item quantity="many">Сохранено %d фильмов и серий</item>
+        <item quantity="other">Сохранено %d фильма или серии</item>
+    </plurals>
+</resources>

@@ -37,6 +37,12 @@
 
 **The backup in the Tuned account** carries every saved playlist except files ([accounts](accounts.md)). Backup files were removed (Melvin, 2026-11-18).
 
+## All set, after the first download (delight audit, 2026-12-05)
+
+When "Getting your channels ready…" finishes, the steps used to give way straight to the lists. Now a tick, **All set** and what came in ("4,212 channels · 9,870 films · 1,204 shows", leaving out what the playlist has none of) show for 1.2 seconds, then the lists; a tap or any remote key goes on at once (`AllSet` in `ui/browse/SyncSteps.kt`). Home shows it only after watching the first download itself, so opening the app with channels already saved never waits, and Lighter mode leaves it out.
+
+**A failed first download says why in words** (2026-12-05). "Last refresh failed: Server answered 401" and "Unable to resolve host …" used to reach the first-run screen and Settings as the exception said them. A refresh now saves the kind of failure (`data/SyncFailure.kt`): the server can't be found, can't be reached, took too long, didn't accept the login, turned the playlist down, or is having trouble. The screen says that as a sentence with what to do (`ui/browse/SyncErrors.kt`), and the exception, with the login redacted, goes to the log.
+
 ## Sign in on a TV with your phone
 
 Melvin, 2026-11-19: "if i install this on an android tv, entering in the url to the iptv stream, username and password is very much a pain when you use the remote". From the plan he picked the TV code and QR, sending from the phone app, and the website form ("do a, b, d"), on the existing Vercel project ("use the vercel one"), sending everything from the app ("i want it to sync everything if possible"), free, and no playlist files ("leave out").

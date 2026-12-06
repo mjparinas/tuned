@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_all_set">Tout est prêt</string>
+    <plurals name="first_run_channels">
+        <item quantity="one">%1$s chaîne</item>
+        <item quantity="many">%1$s chaînes</item>
+        <item quantity="other">%1$s chaînes</item>
+    </plurals>
+    <plurals name="first_run_films">
+        <item quantity="one">%1$s film</item>
+        <item quantity="many">%1$s films</item>
+        <item quantity="other">%1$s films</item>
+    </plurals>
+    <plurals name="first_run_shows">
+        <item quantity="one">%1$s série</item>
+        <item quantity="many">%1$s séries</item>
+        <item quantity="other">%1$s séries</item>
+    </plurals>
+</resources>

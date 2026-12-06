@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">Impossible de trouver le serveur de votre fournisseur. Vérifiez votre connexion Internet et l\'adresse du serveur.</string>
+    <string name="sync_failed_network">Impossible de se connecter au serveur de votre fournisseur. Vérifiez votre connexion Internet, puis réessayez.</string>
+    <string name="sync_failed_timed_out">Le serveur de votre fournisseur a mis trop de temps à répondre. Réessayez dans quelques minutes.</string>
+    <string name="sync_failed_login">Votre fournisseur n\'a pas accepté le nom d\'utilisateur et le mot de passe. Vérifiez-les, puis réessayez.</string>
+    <string name="sync_failed_refused">Le serveur de votre fournisseur a refusé la playlist. Vérifiez l\'adresse, puis réessayez.</string>
+    <string name="sync_failed_server">Le serveur de votre fournisseur rencontre un problème. Réessayez dans quelques minutes.</string>
+    <string name="sync_failed_other">Impossible de télécharger vos chaînes. Réessayez dans quelques minutes.</string>
+</resources>

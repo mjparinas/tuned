@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Не удаётся подключиться к этому потоку. Проверьте подключение к интернету и попробуйте ещё раз.</string>
+    <string name="player_error_timeout">Поток слишком долго не отвечал. Возможно, ваш провайдер перегружен — попробуйте ещё раз чуть позже.</string>
+    <string name="player_error_refused">Провайдер отклонил этот поток. Возможно, он сейчас не в эфире или ваша учётная запись уже использует все подключения.</string>
+    <string name="player_error_format">Этот поток в формате, который это устройство не может воспроизвести.</string>
+    <string name="player_error_other">Этот поток остановился и не запускается снова. Возможно, сейчас он недоступен.</string>
+    <string name="player_next_in">Следующая серия через %1$d</string>
+    <string name="player_next_cancel">Отмена</string>
+    <string name="player_up_next">Далее: %1$s</string>
+</resources>

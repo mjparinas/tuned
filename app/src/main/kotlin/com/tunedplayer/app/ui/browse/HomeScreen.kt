@@ -109,8 +109,10 @@ import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.ChannelWithNow
+import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.diagnostics.DeviceClock
+import com.tunedplayer.app.diagnostics.Lighter
 import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LocalTvBrandShown
 import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
@@ -126,6 +128,7 @@ import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.offline.DownloadsScreen
 import com.tunedplayer.app.ui.offline.DownloadsViewModel
 import com.tunedplayer.app.ui.settings.ProfileBadge
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class Tab(
@@ -174,6 +177,20 @@ fun HomeScreen(
     val tabPlaces = rememberSaveableStateHolder()
     val empty by vm.empty.collectAsStateWithLifecycle()
     val firstRun = empty == true
+    // The first download, watched from here, ends with a moment of "All set" and what came in (see [AllSet]).
+    var allSet by remember { mutableStateOf<LibraryCounts?>(null) }
+    var sawFirstRun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(empty) {
+        if (empty == true) sawFirstRun = true
+        if (empty != false || !sawFirstRun) return@LaunchedEffect
+        sawFirstRun = false
+        if (Lighter.on.value) return@LaunchedEffect
+        val counts = vm.libraryCounts()
+        if (counts.channels + counts.films + counts.shows == 0) return@LaunchedEffect
+        allSet = counts
+        delay(ALL_SET_MS)
+        allSet = null
+    }
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val lastError by vm.lastError.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
@@ -356,6 +373,10 @@ fun HomeScreen(
                     return@Scaffold
                 }
                 Column(Modifier.padding(padding).fillMaxSize()) {
+                    allSet?.let { counts ->
+                        AllSet(counts, onDone = { allSet = null })
+                        return@Column
+                    }
                     if (firstRun) {
                         // No download queued or running and no error saved: it ended without saying why, so say so with
                         // Retry rather than spin on forever (Melvin, 2026-11-20).
@@ -363,7 +384,7 @@ fun HomeScreen(
                         FirstRun(
                             refreshing = refreshing,
                             progress = progress,
-                            error = lastError.ifBlank { if (ended) stringResource(R.string.sync_stopped) else "" },
+                            error = syncErrorText(lastError).ifBlank { if (ended) stringResource(R.string.sync_stopped) else "" },
                             onRetry = vm::retryFirst,
                             onChangeLogin = onOpenPlaylists,
                         )
@@ -722,6 +743,9 @@ internal fun FirstRun(
         FirstRunBody(refreshing, progress, error, onRetry, onChangeLogin, sideBySide)
     }
 }
+
+/** How long "All set" stays before the lists, unless tapped away sooner. */
+private const val ALL_SET_MS = 1_200L
 
 /** Wide enough for the title beside the steps. */
 private val FIRST_RUN_SIDE_BY_SIDE_WIDTH = 600.dp

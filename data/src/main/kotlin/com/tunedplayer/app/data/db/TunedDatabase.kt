@@ -76,6 +76,8 @@ abstract class TunedDatabase : RoomDatabase() {
 
     abstract fun sync(): SyncDao
 
+    abstract fun libraryCounts(): LibraryCountDao
+
     abstract fun channelNumbers(): ChannelNumberDao
 
     abstract fun liveFilters(): LiveFilterDao

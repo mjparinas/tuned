@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Impossibile raggiungere questo stream. Controlla la connessione a Internet, poi riprova.</string>
+    <string name="player_error_timeout">Lo stream ha impiegato troppo a rispondere. Il tuo provider potrebbe essere occupato: riprova tra poco.</string>
+    <string name="player_error_refused">Il tuo provider ha rifiutato questo stream. Potrebbe non essere in onda, oppure il tuo account sta usando tutte le sue connessioni.</string>
+    <string name="player_error_format">Questo stream è in un formato che questo dispositivo non può riprodurre.</string>
+    <string name="player_error_other">Questo stream si è interrotto e non riparte. Potrebbe non essere disponibile al momento.</string>
+    <string name="player_next_in">Prossimo episodio tra %1$d</string>
+    <string name="player_next_cancel">Annulla</string>
+    <string name="player_up_next">Prossimo: %1$s</string>
+</resources>

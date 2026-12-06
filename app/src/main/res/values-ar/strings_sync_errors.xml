@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">تعذّر العثور على خادم مزوّدك. تحقّق من اتصالك بالإنترنت ومن عنوان الخادم.</string>
+    <string name="sync_failed_network">تعذّر الاتصال بخادم مزوّدك. تحقّق من اتصالك بالإنترنت، ثم حاول مرة أخرى.</string>
+    <string name="sync_failed_timed_out">استغرق خادم مزوّدك وقتًا طويلًا للرد. حاول مرة أخرى بعد بضع دقائق.</string>
+    <string name="sync_failed_login">لم يقبل مزوّدك اسم المستخدم وكلمة المرور. تحقّق منهما، ثم حاول مرة أخرى.</string>
+    <string name="sync_failed_refused">رفض خادم مزوّدك قائمة التشغيل. تحقّق من العنوان، ثم حاول مرة أخرى.</string>
+    <string name="sync_failed_server">يواجه خادم مزوّدك مشكلة. حاول مرة أخرى بعد بضع دقائق.</string>
+    <string name="sync_failed_other">تعذّر تنزيل قنواتك. حاول مرة أخرى بعد بضع دقائق.</string>
+</resources>

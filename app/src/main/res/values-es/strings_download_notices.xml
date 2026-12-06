@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Listo para ver sin conexión</string>
+    <string name="download_failed_named">No se pudo descargar %1$s</string>
+    <string name="download_failed_refused">Tu proveedor rechazó la descarga.</string>
+    <string name="download_failed_gone">Tu proveedor ya no tiene este archivo.</string>
+    <string name="download_failed_space">No hay espacio suficiente en este dispositivo.</string>
+    <string name="download_failed_network">Se cortó la conexión. Abre Descargas para intentarlo de nuevo.</string>
+    <string name="download_failed_server">El servidor de tu proveedor tiene problemas. Inténtalo de nuevo más tarde.</string>
+    <string name="download_failed_link">El enlace de este título no se puede descargar.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d título guardado</item>
+        <item quantity="many">%d títulos guardados</item>
+        <item quantity="other">%d títulos guardados</item>
+    </plurals>
+</resources>

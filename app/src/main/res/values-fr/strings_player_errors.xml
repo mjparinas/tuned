@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Impossible d\'atteindre ce flux. Vérifiez votre connexion Internet, puis réessayez.</string>
+    <string name="player_error_timeout">Le flux a mis trop de temps à répondre. Votre fournisseur est peut-être occupé : réessayez dans un instant.</string>
+    <string name="player_error_refused">Votre fournisseur a refusé ce flux. Il n\'est peut-être plus diffusé, ou votre compte utilise déjà toutes ses connexions.</string>
+    <string name="player_error_format">Ce flux est dans un format que cet appareil ne peut pas lire.</string>
+    <string name="player_error_other">Ce flux s\'est arrêté et ne redémarre pas. Il est peut-être indisponible pour le moment.</string>
+    <string name="player_next_in">Épisode suivant dans %1$d</string>
+    <string name="player_next_cancel">Annuler</string>
+    <string name="player_up_next">À suivre : %1$s</string>
+</resources>
