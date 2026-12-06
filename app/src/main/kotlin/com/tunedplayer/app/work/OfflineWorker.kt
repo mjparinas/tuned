@@ -51,6 +51,7 @@ class OfflineWorker(
         val container = applicationContext.container
         val dao = container.db.downloads()
         val downloader = Downloader(container.http)
+        val notices = DownloadNotices(applicationContext)
         val ua =
             container.settings.settings
                 .first()
@@ -76,13 +77,17 @@ class OfflineWorker(
                 val size = File(row.path).length()
                 dao.progress(row.itemId, size, size)
                 dao.state(row.itemId, DownloadEntity.DONE)
+                notices.ready(row.name, container.db.items().get(row.itemId))
             } catch (e: IOException) {
                 AppLog.w(TAG, "Download failed: ${row.name}", e)
                 dao.state(row.itemId, DownloadEntity.FAILED)
+                // Stopped because something started playing isn't a failure to tell anyone about.
+                if (!container.watching()) notices.failed(row.name, e)
             } catch (e: IllegalArgumentException) {
                 // Not a usable address: marked failed so the queue moves on instead of trying it forever.
                 AppLog.w(TAG, "Can't download ${row.name}", e)
                 dao.state(row.itemId, DownloadEntity.FAILED)
+                notices.failed(row.name, e)
             }
         }
     }

@@ -1,7 +1,6 @@
 package com.tunedplayer.app.player
 
 import android.content.Context
-import android.widget.Toast
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.AppContainer
@@ -42,6 +41,9 @@ internal class Backups(
 
     private var failover: Failover? = null
 
+    /** How the player says the channel won't play, from the last [takeOver]: true once its copies were tried too. */
+    private var giveUp: ((Boolean) -> Unit)? = null
+
     /** The last channel that drew a picture, and when. */
     private var lastPicture: Pair<Long, Long>? = null
 
@@ -65,7 +67,8 @@ internal class Backups(
                 onFound = { id ->
                     hooks.queue().firstOrNull { it.id == id }?.let { hooks.flash(context.getString(R.string.player_copy_playing, it.name)) }
                 },
-                onGiveUp = { Toast.makeText(context, context.getString(R.string.player_no_copy_works), Toast.LENGTH_LONG).show() },
+                // Every copy failed too: the player says so with Try again, as for any stream ([PlayerFailure]).
+                onGiveUp = { giveUp?.invoke(true) },
                 onDead = ::channelFailed,
             )
         f.player = player
@@ -93,16 +96,18 @@ internal class Backups(
 
     /**
      * Live channel [id] died for good: note it and try its copies. False when copies don't apply here (so the player
-     * shows its error now); [onNone] runs if it turns out there are none.
+     * shows its error now); [onNone] runs with false if it turns out there are none, and with true once every copy has
+     * failed too.
      */
     fun takeOver(
         id: Long?,
-        onNone: () -> Unit,
+        onNone: (Boolean) -> Unit,
     ): Boolean {
         val f = failover ?: return false
         if (id == null || hooks.casting()) return false
         channelFailed(id)
-        scope.launchSafely("Backups") { if (!f.begin(id)) onNone() }
+        giveUp = onNone
+        scope.launchSafely("Backups") { if (!f.begin(id)) onNone(false) }
         return true
     }
 

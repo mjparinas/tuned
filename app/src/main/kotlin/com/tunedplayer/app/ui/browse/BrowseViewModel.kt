@@ -28,6 +28,7 @@ import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.data.db.GroupCount
 import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ListCounts
 import com.tunedplayer.app.data.db.ListEntity
 import com.tunedplayer.app.data.db.LiveSource
@@ -555,6 +556,9 @@ class BrowseViewModel(
     val lastError = settings.map { it?.lastSyncError.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     fun refresh() = container.scheduler.refreshNow()
+
+    /** How many channels, films and shows the first download brought in, for its "All set" moment. */
+    suspend fun libraryCounts(): LibraryCounts = container.db.libraryCounts().counts()
 
     /** Home has drawn: the work held for a quiet start can begin ([com.tunedplayer.app.work.QuietStart]). */
     fun homeShown() {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">Sağlayıcınızın sunucusu bulunamadı. İnternet bağlantınızı ve sunucu adresini kontrol edin.</string>
+    <string name="sync_failed_network">Sağlayıcınızın sunucusuna bağlanılamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="sync_failed_timed_out">Sağlayıcınızın sunucusu yanıt vermekte çok gecikti. Birkaç dakika sonra yeniden deneyin.</string>
+    <string name="sync_failed_login">Sağlayıcınız kullanıcı adını ve şifreyi kabul etmedi. Kontrol edip yeniden deneyin.</string>
+    <string name="sync_failed_refused">Sağlayıcınızın sunucusu oynatma listesini reddetti. Adresi kontrol edip yeniden deneyin.</string>
+    <string name="sync_failed_server">Sağlayıcınızın sunucusunda bir sorun var. Birkaç dakika sonra yeniden deneyin.</string>
+    <string name="sync_failed_other">Kanallarınız indirilemedi. Birkaç dakika sonra yeniden deneyin.</string>
+</resources>

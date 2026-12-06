@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Dieser Stream ist nicht erreichbar. Prüfe deine Internetverbindung und versuche es dann erneut.</string>
+    <string name="player_error_timeout">Der Stream hat zu lange nicht geantwortet. Dein Anbieter ist vielleicht ausgelastet – versuche es gleich noch einmal.</string>
+    <string name="player_error_refused">Dein Anbieter hat diesen Stream abgelehnt. Vielleicht ist er gerade nicht auf Sendung oder dein Konto nutzt schon alle Verbindungen.</string>
+    <string name="player_error_format">Dieser Stream hat ein Format, das dieses Gerät nicht abspielen kann.</string>
+    <string name="player_error_other">Dieser Stream wurde unterbrochen und startet nicht wieder. Vielleicht ist er gerade nicht verfügbar.</string>
+    <string name="player_next_in">Nächste Folge in %1$d</string>
+    <string name="player_next_cancel">Abbrechen</string>
+    <string name="player_up_next">Als Nächstes: %1$s</string>
+</resources>

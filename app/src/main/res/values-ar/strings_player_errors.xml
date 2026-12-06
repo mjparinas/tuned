@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">تعذّر الوصول إلى هذا البث. تحقّق من اتصالك بالإنترنت، ثم حاول مرة أخرى.</string>
+    <string name="player_error_timeout">استغرق البث وقتًا طويلًا للرد. قد يكون مزوّدك مشغولًا، لذا حاول مرة أخرى بعد قليل.</string>
+    <string name="player_error_refused">رفض مزوّدك هذا البث. ربما توقّف بثّه، أو ربما يستخدم حسابك كل اتصالاته.</string>
+    <string name="player_error_format">هذا البث بتنسيق لا يستطيع هذا الجهاز تشغيله.</string>
+    <string name="player_error_other">توقّف هذا البث ولا يبدأ من جديد. ربما هو متوقّف حاليًا.</string>
+    <string name="player_next_in">الحلقة التالية خلال %1$d</string>
+    <string name="player_next_cancel">إلغاء</string>
+    <string name="player_up_next">التالي: %1$s</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Gotowe do oglądania offline</string>
+    <string name="download_failed_named">Nie udało się pobrać: %1$s</string>
+    <string name="download_failed_refused">Twój dostawca odrzucił pobieranie.</string>
+    <string name="download_failed_gone">Twój dostawca nie ma już tego pliku.</string>
+    <string name="download_failed_space">Na tym urządzeniu brakuje miejsca.</string>
+    <string name="download_failed_network">Połączenie zostało przerwane. Otwórz Pobrane, aby spróbować ponownie.</string>
+    <string name="download_failed_server">Serwer Twojego dostawcy ma problemy. Spróbuj ponownie później.</string>
+    <string name="download_failed_link">Linku tego tytułu nie da się pobrać.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">Zapisano %d tytuł</item>
+        <item quantity="few">Zapisano %d tytuły</item>
+        <item quantity="many">Zapisano %d tytułów</item>
+        <item quantity="other">Zapisano %d tytułu</item>
+    </plurals>
+</resources>

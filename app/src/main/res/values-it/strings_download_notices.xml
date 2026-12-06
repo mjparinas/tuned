@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">Pronto da guardare offline</string>
+    <string name="download_failed_named">Impossibile scaricare %1$s</string>
+    <string name="download_failed_refused">Il tuo provider ha rifiutato il download.</string>
+    <string name="download_failed_gone">Il tuo provider non ha più questo file.</string>
+    <string name="download_failed_space">Non c\'è abbastanza spazio su questo dispositivo.</string>
+    <string name="download_failed_network">La connessione si è interrotta. Apri Download per riprovare.</string>
+    <string name="download_failed_server">Il server del tuo provider ha qualche problema. Riprova più tardi.</string>
+    <string name="download_failed_link">Il link di questo titolo non si può scaricare.</string>
+    <plurals name="download_ready_many">
+        <item quantity="one">%d titolo salvato</item>
+        <item quantity="many">%d titoli salvati</item>
+        <item quantity="other">%d titoli salvati</item>
+    </plurals>
+</resources>

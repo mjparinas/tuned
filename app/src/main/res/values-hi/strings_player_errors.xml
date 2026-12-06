@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">यह स्ट्रीम नहीं मिल रही। अपना इंटरनेट कनेक्शन जाँचें, फिर दोबारा कोशिश करें।</string>
+    <string name="player_error_timeout">स्ट्रीम ने जवाब देने में बहुत देर लगाई। आपका प्रदाता व्यस्त हो सकता है, थोड़ी देर में फिर कोशिश करें।</string>
+    <string name="player_error_refused">आपके प्रदाता ने यह स्ट्रीम देने से मना कर दिया। हो सकता है यह अभी प्रसारित न हो रही हो, या आपका खाता अपने सभी कनेक्शन इस्तेमाल कर रहा हो।</string>
+    <string name="player_error_format">यह स्ट्रीम ऐसे फ़ॉर्मैट में है जिसे यह डिवाइस नहीं चला सकता।</string>
+    <string name="player_error_other">यह स्ट्रीम रुक गई और दोबारा शुरू नहीं हो रही। हो सकता है अभी यह बंद हो।</string>
+    <string name="player_next_in">अगला एपिसोड %1$d में</string>
+    <string name="player_next_cancel">रद्द करें</string>
+    <string name="player_up_next">आगे: %1$s</string>
+</resources>

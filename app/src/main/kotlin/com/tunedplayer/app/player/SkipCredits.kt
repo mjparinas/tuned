@@ -80,8 +80,10 @@ internal class SkipCredits(
         val p = player()
         if (p != null && item != null && p.duration > 0) durationMs = p.duration
         val length = CreditsSkip.length(learned, lengthMs(), durationMs)
-        // With the controls up near the end, the labelled Next episode button is already there.
-        val nextShown = playerView?.isControllerFullyVisible == true && p?.nearEpisodeEnd() == true
+        // With the controls up near the end, the labelled Next episode button is already there; in the last seconds
+        // the countdown to it is ([NextEpisodeCountdown]).
+        val counting = p != null && !p.pauseAtEndOfMediaItems && p.inNextCountdown()
+        val nextShown = counting || (playerView?.isControllerFullyVisible == true && p?.nearEpisodeEnd() == true)
         val show =
             key != null && p != null && p.isPlaying && p.hasNextMediaItem() && !nextShown &&
                 CreditsSkip.showButton(p.currentPosition, durationMs, length)

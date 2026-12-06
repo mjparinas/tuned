@@ -44,7 +44,6 @@
     <string name="player_now">En ce moment : %1$s</string>
     <string name="player_next">Ensuite : %1$s</string>
     <string name="player_not_allowed">C\'est verrouillé sur ce profil. Ouvrez Tuned pour le déverrouiller.</string>
-    <string name="player_error">Impossible de lire ce flux (%1$s)</string>
     <string name="player_loading">Chargement…</string>
     <string name="player_resuming">Reprise à %1$s…</string>
     <string name="sync_channel">Actualisation des chaînes</string>

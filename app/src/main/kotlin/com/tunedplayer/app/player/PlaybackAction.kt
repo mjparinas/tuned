@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.annotation.OptIn
+import androidx.core.view.isVisible
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.tunedplayer.app.R
@@ -63,6 +64,11 @@ internal fun playbackAction(
 @OptIn(UnstableApi::class)
 internal fun Player.nearEpisodeEnd(): Boolean = duration > 0 && duration - currentPosition <= minOf(duration / 10, 90_000L)
 
+/**
+ * Next episode, at the end of an episode that has one. With the controls up in the final tenth it is the labelled
+ * button; with Autoplay next episode on, the last ten seconds count down to the next one on their own, controls or not
+ * ([NextEpisodeCountdown]); and with it off, or after Cancel, the button stays at the very end, where the player waits.
+ */
 @OptIn(UnstableApi::class)
 internal class NextEpisode(
     context: Context,
@@ -70,21 +76,49 @@ internal class NextEpisode(
     private val hasNextEpisode: () -> Boolean,
     focusColour: () -> Int,
     private val casting: () -> Boolean = { false },
+    /** True while the player will go on to the next episode by itself (Autoplay next on, not cancelled). */
+    private val goesOn: () -> Boolean = { false },
+    /** Cancel: the player stops at the end of this episode instead. */
+    private val stopAtEnd: () -> Unit = {},
 ) {
     val button = playbackAction(context, R.string.player_next_episode, focusColour, ::play)
+    val countdown = NextEpisodeCountdown(context, focusColour, ::play, ::cancel)
 
     fun update(controls: Boolean) {
         val shown = player()
-        val ready = shown?.playbackState == Player.STATE_READY || shown?.playbackState == Player.STATE_ENDED
-        button.visibility =
-            if (controls && ready && shown.nearEpisodeEnd() && hasNextEpisode()) View.VISIBLE else View.GONE
+        if (shown == null) {
+            countdown.update(counting = false, remainingMs = 0)
+            button.visibility = View.GONE
+            return
+        }
+        val ready = shown.playbackState == Player.STATE_READY || shown.playbackState == Player.STATE_ENDED
+        val near = ready && shown.nearEpisodeEnd() && hasNextEpisode()
+        val left = shown.duration - shown.currentPosition
+        val counting = near && shown.isPlaying && shown.inNextCountdown() && goesOn() && !casting()
+        countdown.update(counting, left)
+        val atEnd = near && !shown.isPlaying && (shown.playbackState == Player.STATE_ENDED || left < END_MS)
+        val wasShown = button.isVisible
+        button.visibility = if (!counting && ((controls && near) || atEnd)) View.VISIBLE else View.GONE
+        // Waiting at the end with the controls hidden: the remote lands on it.
+        if (!wasShown && atEnd && !controls) button.requestFocus()
+    }
+
+    private fun cancel() {
+        stopAtEnd()
+        countdown.update(counting = false, remainingMs = 0)
     }
 
     private fun play() {
         val shown = player() ?: return
         if (!hasNextEpisode()) return
         button.visibility = View.GONE
+        countdown.update(counting = false, remainingMs = 0)
         shown.seekToNextMediaItem()
         if (!casting()) shown.play()
+    }
+
+    private companion object {
+        /** Paused this close to the end counts as waiting there. */
+        const val END_MS = 1_500L
     }
 }

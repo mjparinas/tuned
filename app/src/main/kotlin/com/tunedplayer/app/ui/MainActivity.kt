@@ -162,6 +162,7 @@ class MainActivity : ComponentActivity() {
                 when (name) {
                     AppShortcuts.SEARCH -> nav.navigate(SearchRoute()) { launchSingleTop = true }
                     AppShortcuts.EVENTS -> nav.navigate(EventsRoute) { launchSingleTop = true }
+                    else -> openNotice(nav, name)
                 }
             }
             incomingScreen.value = null

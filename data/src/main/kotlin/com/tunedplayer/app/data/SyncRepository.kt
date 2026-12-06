@@ -286,7 +286,10 @@ class SyncRepository(
                 importFromServer(login, progress)
             } catch (e: IOException) {
                 val message = XtreamUrls.redact(e.message ?: "Couldn't download the playlist", login.username, login.password)
-                settings.update { it.copy(lastSyncError = message) }
+                // The screen says what kind of failure it was in words ([SyncFailure]); the exception's own text stays in the log.
+                val failure = SyncFailure.of(e)
+                AppLog.w(TAG_SYNC, "Playlist download failed ($failure): $message")
+                settings.update { it.copy(lastSyncError = failure.stored) }
                 throw IOException(message, e)
             }
         // Channels with their own guide fix keep it across the new playlist.
