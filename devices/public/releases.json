@@ -1,6 +1,76 @@
 {
   "releases": [
     {
+      "version": "2.36.0",
+      "date": "2026-12-05",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Animated focus and a fuller channel-change card on Android TV"
+        },
+        {
+          "kind": "new",
+          "text": "Focus motion, channel logo in the banner, skeleton loading and a next-episode countdown on Samsung TVs"
+        },
+        {
+          "kind": "new",
+          "text": "Empty states for Favourites, Recent and lists, recent searches"
+        },
+        {
+          "kind": "new",
+          "text": "Kinder player errors, next-episode countdown, download and first-import moments"
+        },
+        {
+          "kind": "new",
+          "text": "Haptics, animated favourite heart and reminder bell, logo initials"
+        },
+        {
+          "kind": "new",
+          "text": "Title logos on film and show pages"
+        },
+        {
+          "kind": "new",
+          "text": "Channel-change banner, focus motion, skeleton loading and a next-episode countdown on Vega"
+        },
+        {
+          "kind": "new",
+          "text": "A proper welcome to Premium, clearer sign-in confirmations and a shared toast on the website"
+        },
+        {
+          "kind": "new",
+          "text": "Logos, favourites and keyboard shortcuts in Watch and Channels"
+        },
+        {
+          "kind": "new",
+          "text": "A thank-you email when someone buys Premium"
+        },
+        {
+          "kind": "new",
+          "text": "Lock channels and groups behind the parental PIN"
+        },
+        {
+          "kind": "new",
+          "text": "Series recording rules across Android and TV apps"
+        },
+        {
+          "kind": "new",
+          "text": "Export edited playlist as M3U on phone and web"
+        },
+        {
+          "kind": "new",
+          "text": "Skip credits button for episodes across platforms"
+        },
+        {
+          "kind": "fixed",
+          "text": "Don't name a broadcaster in the website's search placeholders"
+        },
+        {
+          "kind": "fixed",
+          "text": "Align Tizen and Vega Live TV chrome with Android"
+        }
+      ]
+    },
+    {
       "version": "2.35.0",
       "date": "2026-12-04",
       "changes": [
