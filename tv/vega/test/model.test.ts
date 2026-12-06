@@ -3,7 +3,7 @@ import { pbkdf2Sync } from "node:crypto";
 import { showFavouriteId } from "@tuned/shared/favourites";
 import { searchText } from "@tuned/shared/search";
 import { fnv64 } from "@tuned/shared/stableid";
-import { AppModel, CONTINUE, FAVOURITES, RECENT, hasPremium, type Found } from "../src/app/model";
+import { AppModel, CONTINUE, FAVOURITES, RECENT, UP_NEXT_MS, hasPremium, type Found } from "../src/app/model";
 import { prefsToTvSettings } from "../src/app/backup";
 import type { Http } from "../src/core/http";
 import { memoryStore } from "../src/core/storage";
@@ -259,6 +259,60 @@ describe("Movies and Shows on Vega", () => {
         expect(model.skipIntroVisible(5, 600, false)).toBe(false);
         model.bumpSpeed();
         expect(model.state.vodSpeed).toBe(1.25);
+    });
+
+    it("counts down to the next episode when one ends with auto-play on, with Play now and Cancel", async () => {
+        const open: string[] = [];
+        const player = {
+            open: async (url: string) => void open.push(url),
+            close: async () => {},
+            position: () => ({ at: 600, length: 600 }),
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        const queue = [
+            { id: first.id, titleId: show.id, title: show.name, url: first.url },
+            {
+                id: "e42",
+                titleId: show.id,
+                title: show.name,
+                subtitle: "Season 1, episode 2: Low Tide",
+                url: "http://tv.example/series/u/p/42.mp4",
+            },
+        ];
+        await model.playVod({ ...queue[0], queue });
+        const before = Date.now();
+        await model.streamEnded();
+        // The countdown shows the next episode's real name; nothing new opens until it runs out or Play now.
+        expect(model.state.upNext?.title).toBe("Season 1, episode 2: Low Tide");
+        expect(model.state.upNext!.startsAt).toBeGreaterThanOrEqual(before + UP_NEXT_MS);
+        expect(model.state.vod?.id).toBe(first.id);
+        expect(open).toHaveLength(1);
+        await model.playUpNextNow();
+        expect(model.state.upNext).toBeNull();
+        expect(model.state.vod?.id).toBe("e42");
+        expect(open.at(-1)).toBe(queue[1].url);
+        expect(model.stream.open).toBe(1);
+
+        // Cancel closes the player, as auto-play off would.
+        await model.playVod({ ...queue[0], queue });
+        await model.streamEnded();
+        expect(model.state.upNext).not.toBeNull();
+        await model.cancelUpNext();
+        expect(model.state.upNext).toBeNull();
+        expect(model.state.vod).toBeNull();
+        expect(model.state.route).not.toBe("player");
+
+        // Auto-play off leaves at the end, with no countdown.
+        await model.setPrefs({ autoPlayNext: false });
+        await model.playVod({ ...queue[0], queue });
+        await model.streamEnded();
+        expect(model.state.upNext).toBeNull();
+        expect(model.state.vod).toBeNull();
     });
 
     it("offers Skip credits for Settings' length, then the length learned from Next by hand", async () => {
@@ -966,6 +1020,8 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         await model.loadListRows([news, quiet]);
         expect(asked).toEqual(["short:5", "short:6"]);
         expect(model.listNowNext(news.id, now)).toEqual({ now: "Now", next: "Later", known: true });
+        expect(model.listNowShare(news.id, now)).not.toBeNull();
+        expect(model.listNowShare(quiet.id, now)).toBeNull();
         expect(model.listNowNext(quiet.id, now)).toEqual({ now: null, next: null, known: true });
         // After the current programme ends, next becomes now without another request.
         expect(model.listNowNext(news.id, now + hour + 1)).toEqual({ now: "Later", next: null, known: true });

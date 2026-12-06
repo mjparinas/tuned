@@ -342,6 +342,14 @@ test("Live TV's filters narrow together, as in the app", () => {
     assert.equal(genreOf({ title: "Movie night" }), 0);
 });
 
+test("Favourites leaves only the channels marked favourite, with the other filters", () => {
+    const marked = sample.map((c) => ({ ...c, favourite: c.name === "CNN HD" || c.name === "Treehouse" }));
+    assert.deepEqual(names(applyFilters(marked, { ...NO_FILTERS, favourites: true }, nowOf)), ["CNN HD", "Treehouse"]);
+    assert.deepEqual(names(applyFilters(marked, { ...NO_FILTERS, favourites: true, country: "CA" }, nowOf)), ["Treehouse"]);
+    assert.equal(applyFilters(marked, NO_FILTERS, nowOf).length, 4);
+    assert.equal(NO_FILTERS.favourites, false);
+});
+
 test("only the filters that would find something are offered, countries by name", () => {
     const o = offers(sample, nowOf);
     assert.deepEqual(

@@ -167,13 +167,7 @@ fun MovieScreen(
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        details?.title ?: Titles.display(item?.name.orEmpty()),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    TitleArt(details?.title ?: Titles.display(item?.name.orEmpty()), details?.logo)
                     MetaLine(details)
                 }
             }

@@ -142,7 +142,8 @@
 }
 
 .channel-list li {
-    display: block;
+    display: flex;
+    align-items: center;
     min-height: 0;
     padding: 0;
     border: 0;
@@ -153,7 +154,9 @@
     border-bottom: 0;
 }
 
-.channel-list button {
+.channel-list button[data-row] {
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     gap: 10px;
     align-items: center;
@@ -169,7 +172,7 @@
     cursor: pointer;
 }
 
-.channel-list button:hover {
+.channel-list button[data-row]:hover {
     background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
@@ -213,4 +216,12 @@
 
 #play-status[data-tone="error"] {
     color: var(--bad, #c62828);
+}
+
+.watch-list .actions {
+    margin: 0;
+}
+
+#list-message:empty {
+    display: none;
 }

@@ -30,6 +30,11 @@ data class MetadataEntity(
     val cast: String,
     val trailer: String?,
     val fetchedAt: Long,
+    /**
+     * TMDB's title logo for the details page: a link, "" when TMDB has none we can draw, or null when not asked yet
+     * (a row saved before logos were kept, or a summary only).
+     */
+    val logo: String? = null,
 )
 
 /**

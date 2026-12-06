@@ -1033,11 +1033,34 @@ export function relatedPosts(post, posts) {
     return [...same, ...other];
 }
 
+/**
+ * The 404's drawing (docs/decisions/website.md#the-404): a TV with rabbit ears showing test bars and
+ * a "no signal" bar, drawn here so there's no stock picture. The bars flicker unless motion is turned down.
+ */
+const NO_SIGNAL_ART = `<svg class="no-signal-art" viewBox="0 0 240 200" width="240" height="200" aria-hidden="true" focusable="false">
+<path class="ears" d="M120 46 92 8M120 46l30-36" />
+<circle class="ears-tip" cx="92" cy="8" r="4" /><circle class="ears-tip" cx="150" cy="10" r="4" />
+<rect class="set" x="20" y="44" width="200" height="134" rx="20" />
+<g class="bars">
+<rect x="36" y="58" width="24" height="84" fill="#8466ff" /><rect x="60" y="58" width="24" height="84" fill="#5fdcc3" />
+<rect x="84" y="58" width="24" height="84" fill="#f2c94c" /><rect x="108" y="58" width="24" height="84" fill="#ff8a80" />
+<rect x="132" y="58" width="24" height="84" fill="#5ff5da" /><rect x="156" y="58" width="24" height="84" fill="#c9beff" />
+<rect x="180" y="58" width="24" height="84" fill="#48454f" />
+</g>
+<rect class="static" x="36" y="58" width="168" height="84" />
+<rect class="screen-edge" x="36" y="58" width="168" height="104" rx="6" />
+<rect class="bar-low" x="36" y="142" width="168" height="20" />
+<path class="wave" d="M58 152h10l4-6 6 12 6-12 6 12 4-6h10" />
+<path class="feet" d="M64 178l-8 16M176 178l8 16" />
+</svg>`;
+
 /** /404.html, which Vercel serves for an address with no page: kept out of search, with a way back in. */
 export function notFoundPage(site) {
-    const body = `<div class="wrap blog">
-<h1>Page not found</h1>
-<p class="lede">That address doesn't match a page on the ${esc(site.name)} website. It may have moved, or the link may be mistyped.</p>
+    const body = `<div class="wrap blog no-signal">
+${NO_SIGNAL_ART}
+<p class="no-signal-code">Error 404</p>
+<h1>No signal on this channel</h1>
+<p class="lede">That address doesn't match a page on the ${esc(site.name)} website. It may have moved, or the link may be mistyped. Try one of these instead:</p>
 <ul>
 <li><a href="/">The ${esc(site.name)} home page</a></li>
 <li><a href="/blog/guides/">Guides to setting up ${esc(site.name)}</a></li>

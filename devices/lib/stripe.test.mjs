@@ -97,6 +97,12 @@ test("checkout carries the account on the session and on a subscription", () => 
     assert.equal(once["subscription_data[metadata][account]"], undefined);
 });
 
+test("checkout comes back to the account saying what was bought, so it can be welcomed", () => {
+    const seats = checkoutFields({ product: "seat_once", quantity: 2, price: "p", account: "acc", origin: "https://t.example" });
+    assert.equal(seats.success_url, "https://t.example/account?bought=seat_once&n=2");
+    assert.equal(seats.cancel_url, "https://t.example/account");
+});
+
 test("with tax on, a returning customer's address comes from checkout", () => {
     const fields = checkoutFields({
         product: "premium_lifetime",
