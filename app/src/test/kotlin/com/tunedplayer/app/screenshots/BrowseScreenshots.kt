@@ -181,6 +181,8 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun shows() = shot("browse-shows", HomeRoute, wait = "Snowline", settings = DARK.copy(startTab = StartTab.SHOWS))
 
+    @Test fun showsLight() = shot("browse-shows-light", HomeRoute, wait = "Snowline", settings = LIGHT.copy(startTab = StartTab.SHOWS))
+
     /** Shows › Favourites with a show favourited whole, from its page's heart or its poster's long press (2026-11-27). */
     @Test
     fun showsFavourites() = shot(
@@ -322,7 +324,11 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = "Maple News 24")
 
+    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = "Maple News 24", settings = LIGHT)
+
     @Test fun search() = shot("browse-search", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
+
+    @Test fun searchLight() = shot("browse-search-light", SearchRoute("hockey"), wait = "Riverton Hockey Hour", settings = LIGHT)
 
     /** Whole-guide search: later programmes, with the day and time they start and their channel. */
     @Test fun searchGuide() = shot("browse-search-guide", SearchRoute("planet wild"), wait = text(R.string.search_in_guide))
@@ -376,6 +382,8 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun downloads() = shot("browse-downloads", DownloadsRoute, wait = text(R.string.downloads))
 
+    @Test fun downloadsLight() = shot("browse-downloads-light", DownloadsRoute, wait = text(R.string.downloads), settings = LIGHT)
+
     /** Series recording rules on Downloads (Melvin, 2026-12-05). */
     @Test fun seriesRules() = shot("browse-series-rules", DownloadsRoute, wait = text(R.string.series_rules))
 
@@ -389,6 +397,10 @@ class BrowseScreenshots : Screenshots() {
     )
 
     @Test fun profiles() = shot("browse-profiles", ProfilesRoute(atStart = true), wait = text(R.string.profiles_title))
+
+    @Test
+    fun profilesLight() =
+        shot("browse-profiles-light", ProfilesRoute(atStart = true), wait = text(R.string.profiles_title), settings = LIGHT)
 
     /**
      * "Who's watching?" on a TV: the glow fills the screen to its edges, the profiles sit inside the overscan margin,

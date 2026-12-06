@@ -317,6 +317,8 @@ body.web {
 .hero-shots {
     position: relative;
     display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
     min-height: 420px;
 }
@@ -338,7 +340,7 @@ body.web {
         padding-block: 64px 80px;
     }
     .hero-shots {
-        justify-content: flex-end;
+        align-items: flex-end;
     }
     .hero-shots .tablet {
         display: block;
@@ -382,6 +384,195 @@ body.web {
 }
 .screen img {
     border-radius: 15px;
+}
+
+/*
+ * Small delights on the landing page (docs/decisions/website.md): a QR code for someone on a computer, the hero phone
+ * that changes channel (home.js), the first channel's progress bar following the clock, screenshots easing in as
+ * they scroll into view, questions that open smoothly, and the mark settling in once a visit. Anything that moves
+ * only does so for someone who hasn't asked for less motion.
+ */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.scan-card {
+    display: none;
+}
+@media (min-width: 960px) and (hover: hover) {
+    .scan-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        max-width: 280px;
+        padding: 8px 14px 8px 8px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--card);
+    }
+    .scan-card img {
+        flex: none;
+        border-radius: 10px;
+    }
+    .scan-card p {
+        margin: 0;
+        font-size: 0.85rem;
+        line-height: 1.35;
+        color: var(--muted);
+    }
+    .scan-card strong {
+        color: var(--text);
+    }
+}
+
+.tuner-screen {
+    position: relative;
+}
+button.tuner-flip {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 33px;
+    background: transparent;
+    filter: none;
+}
+button.tuner-flip:focus-visible {
+    outline-offset: 6px;
+}
+.tuner-hint {
+    width: min(360px, 90vw);
+    margin: 14px 0 0;
+    font-size: 0.85rem;
+    text-align: center;
+}
+.osd {
+    position: absolute;
+    top: 9%;
+    right: 6%;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(11, 10, 16, 0.82);
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+}
+.osd.is-shown {
+    opacity: 1;
+}
+
+/* Drawn exactly over the first channel's bar in live-tv.webp (146 to 320 px across, 270 down, of 600 by 1301). */
+@property --progress {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+.now-bar {
+    --now-fill: #c7bdfe;
+    --now-track: #005040;
+    --now-card: #1a1820;
+    display: none;
+    position: absolute;
+    left: 24.33%;
+    top: 20.75%;
+    width: 29%;
+    height: 0.31%;
+    border-radius: 2px;
+    pointer-events: none;
+}
+.now-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(
+        to right,
+        var(--now-fill) calc(var(--progress) * 100%),
+        var(--now-card) calc(var(--progress) * 100%) calc(var(--progress) * 100% + 3.4%),
+        var(--now-track) calc(var(--progress) * 100% + 3.4%)
+    );
+    transition: --progress 1.2s ease-out;
+}
+.tuner.is-live:not([data-channel]) .now-bar,
+.tuner.is-live[data-channel="1"] .now-bar {
+    display: block;
+}
+@media (prefers-color-scheme: light) {
+    .now-bar {
+        --now-fill: #5838ed;
+        --now-track: #a1f3e1;
+        --now-card: #f6f2fd;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .tuner.is-flipping .tuner-screen img {
+        animation: channel-flip 0.32s ease-out;
+    }
+    @keyframes channel-flip {
+        from {
+            opacity: 0.35;
+            filter: brightness(1.7) saturate(0.4);
+        }
+    }
+
+    .logo img.tune-in {
+        animation: tune-in 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) 0.15s;
+    }
+    @keyframes tune-in {
+        30% {
+            scale: 0.86;
+            rotate: -8deg;
+        }
+        65% {
+            scale: 1.08;
+            rotate: 3deg;
+        }
+    }
+
+    @supports (animation-timeline: view()) {
+        .showcase .shots > * {
+            animation: shot-in linear both;
+            animation-timeline: view();
+            animation-range: entry 0% cover 28%;
+        }
+        @keyframes shot-in {
+            from {
+                opacity: 0;
+                translate: 0 32px;
+                scale: 0.97;
+            }
+        }
+    }
+}
+
+@supports selector(::details-content) {
+    .faq details,
+    .feature-more {
+        interpolate-size: allow-keywords;
+    }
+    .faq details::details-content,
+    .feature-more::details-content {
+        block-size: 0;
+        overflow: clip;
+        transition:
+            block-size 0.28s ease,
+            content-visibility 0.28s allow-discrete;
+    }
+    .faq details[open]::details-content,
+    .feature-more[open]::details-content {
+        block-size: auto;
+    }
 }
 
 /* Facts strip */

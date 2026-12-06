@@ -3,7 +3,9 @@
     fills in the markers: @features (site/features.mjs), @badges-soon (the store badges, kept out of the hero so the
     one button that works stands alone),
     @download-hero, @latest-posts (the three newest posts), and @cta.
-    Screenshots are the app's own screens drawn with sample data (docs/decisions/screenshots.md), in public/img/.
+    Screenshots are the app's own screens drawn with sample data (docs/decisions/screenshots.md), in public/img/, each
+    phone screen with a -light twin for a light page. public/home.js flips the hero phone between screens like a remote
+    and runs the Live TV progress bar from the clock; the page works the same without it.
 -->
 <section class="wrap hero">
     <div>
@@ -16,6 +18,10 @@
         </p>
         <div class="actions">
             <!-- @download-hero -->
+            <div class="scan-card">
+                <img src="/img/play-qr.svg" alt="QR code that opens Tuned on Google Play" width="84" height="84" />
+                <p>On a computer? <strong>Scan with your phone's camera</strong> to open Google Play there.</p>
+            </div>
         </div>
         <p class="hero-install muted">
             Free on Google Play for phones, tablets and Android TV. Samsung TV, Fire TV and iOS are coming soon.
@@ -69,14 +75,21 @@
         </ul>
     </div>
     <div class="hero-shots">
-        <div class="phone">
-            <img
-                src="/img/live-tv.webp"
-                alt="Tuned's Live TV on a phone: channels with what's on now, favourites and quick filters"
-                width="600"
-                height="1301"
-                fetchpriority="high"
-            />
+        <div class="phone tuner">
+            <div class="tuner-screen">
+                <picture>
+                    <source srcset="/img/live-tv-light.webp" media="(prefers-color-scheme: light)" />
+                    <img
+                        src="/img/live-tv.webp"
+                        alt="Tuned's Live TV on a phone: channels with what's on now, favourites and quick filters"
+                        width="600"
+                        height="1301"
+                        fetchpriority="high"
+                    />
+                </picture>
+                <span class="now-bar" aria-hidden="true"><span></span></span>
+                <span class="osd" aria-hidden="true"></span>
+            </div>
         </div>
     </div>
 </section>
@@ -202,7 +215,10 @@
             </div>
             <div class="shots">
                 <div class="phone">
-                    <img src="/img/guide.webp" alt="A channel's guide with reminders" width="600" height="1301" loading="lazy" />
+                    <picture>
+                        <source srcset="/img/guide-light.webp" media="(prefers-color-scheme: light)" />
+                        <img src="/img/guide.webp" alt="A channel's guide with reminders" width="600" height="1301" loading="lazy" />
+                    </picture>
                 </div>
             </div>
         </article>
@@ -268,7 +284,16 @@
             </div>
             <div class="shots">
                 <div class="phone">
-                    <img src="/img/shows.webp" alt="Shows with Continue watching and posters" width="600" height="1301" loading="lazy" />
+                    <picture>
+                        <source srcset="/img/shows-light.webp" media="(prefers-color-scheme: light)" />
+                        <img
+                            src="/img/shows.webp"
+                            alt="Shows with Continue watching and posters"
+                            width="600"
+                            height="1301"
+                            loading="lazy"
+                        />
+                    </picture>
                 </div>
                 <div class="phone">
                     <img src="/img/downloads.webp" alt="Downloads, grouped by show" width="600" height="1301" loading="lazy" />
@@ -431,7 +456,10 @@
             </div>
             <div class="shots">
                 <div class="phone">
-                    <img src="/img/profiles.webp" alt="Who's watching, with two profiles" width="600" height="1301" loading="lazy" />
+                    <picture>
+                        <source srcset="/img/profiles-light.webp" media="(prefers-color-scheme: light)" />
+                        <img src="/img/profiles.webp" alt="Who's watching, with two profiles" width="600" height="1301" loading="lazy" />
+                    </picture>
                 </div>
                 <div class="phone">
                     <img
