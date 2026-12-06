@@ -576,6 +576,7 @@ export function layout(
         published,
         modified,
         noindex = false,
+        modules = [],
     },
 ) {
     const url = `${site.url}${path}`;
@@ -628,7 +629,7 @@ ${body}
 </main>
 ${siteFooter(site)}
 <script src="/beacon.js" defer></script>
-</body>
+${modules.map((src) => `<script type="module" src="${src}"></script>\n`).join("")}</body>
 </html>
 `;
 }
@@ -878,6 +879,7 @@ ${more}
         description,
         path: "/",
         body,
+        modules: ["/home.js"],
         jsonLd: [
             {
                 "@context": "https://schema.org",
