@@ -46,6 +46,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.common.ChannelInitials
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
@@ -160,6 +161,7 @@ fun Poster(
         !isTelevision() && (onToggleFavourite != null || onPlayNow != null || extraMenu.isNotEmpty())
     Column(
         modifier
+            .focusGrow()
             .clip(RoundedCornerShape(10.dp))
             .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
             .combinedClickable(
