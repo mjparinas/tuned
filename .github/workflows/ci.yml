@@ -9,9 +9,11 @@ on:
     branches: [main, staging]
   pull_request:
 
+# A new push to a pull request cancels the run it replaces. A push to staging or main does not: cancelling
+# the in-progress run is what used to drop the "CI passed tree" status, so the next merge retested the same files.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -24,7 +26,8 @@ jobs:
   #  2. Only Prettier and the gate, when every changed file is Markdown or under docs/ (Melvin, 2026-11-19: "dont run
   #     ci if there are only markdown file changes"). Docs can't break a build, a test or the app, so this doesn't wait
   #     on the commit before it having passed; Prettier still checks them, in seconds, so the next pull request isn't
-  #     the one to fail on their formatting. The tree is recorded as passed only when the commit before it passed too.
+  #     the one to fail on their formatting. The tree is recorded when the base it was diffed against already passed.
+  #     If that parent never recorded a tree, the diff goes back to the last commit that did (2026-12-05).
   #  3. Only what the change touches (Melvin, 2026-11-19: "if there are only changes to the web app, only build the
   #     webapp and skip mobile builds and vice versa"): the website's tests for devices/, the app's Gradle jobs for the
   #     app, and both for anything shared (workflows, scripts/, package.json). scripts/ci-changes.mjs decides.
@@ -86,20 +89,36 @@ jobs:
             done
             return 1
           }
+          # First parent, then its parent, up to twenty back: the nearest commit whose own tree was recorded as
+          # passed. A cancelled or unfinished parent does not vouch for the areas this run skips.
+          recorded_ancestor() {
+            local sha=$1 depth info tree parent
+            for depth in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+              [ -n "$sha" ] || return 1
+              info=$(gh api "repos/$REPO/commits/$sha" --jq '[.commit.tree.sha, (.parents[0].sha // "")] | join(" ")' 2>/dev/null) || return 1
+              tree=${info%% *}
+              parent=${info#* }
+              recorded "$sha" "$tree" && { echo "$sha"; return 0; }
+              [ "$parent" != "$info" ] && [ -n "$parent" ] || return 1
+              sha=$parent
+            done
+            return 1
+          }
 
           candidates="$(git rev-parse HEAD^@ 2>/dev/null || true)"
           if [ "$EVENT" = push ]; then
             candidates="$GITHUB_SHA $candidates $(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" --jq '.[].head.sha' 2>/dev/null || true)"
           fi
-          # A merge into staging that already passed still refreshes the Gradle cache when it touched the app, since only
-          # main and staging write it and pull requests build from it (the Gradle cache jobs below).
+          # A merge into staging that already passed refreshes the Gradle cache only when a Gradle build file changed.
+          # Source-only merges miss those task outputs and still reuse the rest, and the cache jobs hold runners
+          # "CI passed" does not wait for (the jobs below).
           warm() {
             [ "$EVENT" = push ] && [ "$GITHUB_REF" = refs/heads/staging ] || return 0
             case "$BEFORE" in ""|0000000000000000000000000000000000000000) return 0 ;; esac
             git fetch --no-tags --depth=1 origin "$BEFORE" 2>/dev/null || return 0
-            if git diff --name-only "$BEFORE" HEAD | node scripts/ci-changes.mjs | grep -q 'mobile=true'; then
+            if git diff --name-only "$BEFORE" HEAD | node scripts/ci-changes.mjs --gradle-cache | grep -q 'warm=true'; then
               echo "warm=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::The app changed, so the Gradle cache is refreshed for the next pull requests."
+              echo "::notice::Gradle build files changed, so the Gradle cache is refreshed for the next pull requests."
             fi
           }
           for c in $candidates; do
@@ -118,9 +137,31 @@ jobs:
             case "$base" in ""|0000000000000000000000000000000000000000) everything ;; esac
             git fetch --no-tags --depth=1 origin "$base" || everything
           fi
+          # A parent that never recorded a tree (its run was cancelled, or it stopped before the status) does not
+          # vouch for the areas this diff skips. Test every file changed since the last recorded tree, then record
+          # this one. Areas the wider diff does not touch are unchanged since that recorded tree.
+          widened=false
+          if ! passed "$base" "$(git rev-parse "$base^{tree}")"; then
+            older=$(recorded_ancestor "$base" || true)
+            if [ -n "$older" ] && [ "$older" != "$base" ]; then
+              git fetch --no-tags --depth=1 origin "$older" || true
+              if git cat-file -e "$older^{commit}" 2>/dev/null; then
+                echo "::notice::${base:0:7} never recorded a passing tree, so this run tests back to ${older:0:7}, which did."
+                base=$older
+                widened=true
+              fi
+            fi
+          fi
           files=$(git diff --name-only "$base" HEAD)
           echo "$files"
-          [ -n "$files" ] || everything
+          if [ -z "$files" ]; then
+            if [ "$widened" = true ]; then
+              echo "run=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::No files changed since ${base:0:7}, which already passed, so nothing runs again."
+              exit 0
+            fi
+            everything
+          fi
           needs=$(node scripts/ci-changes.mjs <<< "$files") || everything
           echo "$needs"
           if ! grep -q '=true' <<< "$needs"; then
@@ -134,7 +175,8 @@ jobs:
             exit 0
           fi
           { echo "run=true"; echo "$needs"; } >> "$GITHUB_OUTPUT"
-          # A skipped half is vouched for only by the commit before it, so record the tree only when that one passed.
+          # A skipped area is vouched for by the base this diff was taken against. That is the parent, or the last
+          # recorded tree when the parent never recorded one. Record this tree only when that base passed.
           if grep -q '=false' <<< "$needs" && ! passed "$base" "$(git rev-parse "$base^{tree}")"; then
             echo "record=false" >> "$GITHUB_OUTPUT"
           fi
@@ -237,20 +279,20 @@ jobs:
       - uses: ./.github/actions/ffmpeg-decoder
         with:
           required: "false"
-      # Unsigned release builds of the GitHub, Play and Fire TV builds, so R8 fails here on a missing keep rule, not in
-      # Release. No debug APK: Melvin
-      # (2026-11-18) installs only production releases, and lint and the unit tests already compile the debug variant.
-      # Without the release lint pass (lintVital), which repeats Android Lint in Checks and took about 2 minutes of the
-      # build's CPU (Melvin, 2026-11-19). Release builds in release.yml still run it.
-      - run: ./gradlew :app:assembleRelease -x lintVitalGithubRelease -x lintVitalPlayRelease -x lintVitalAmazonRelease
+      # The GitHub release flavour only (2026-12-05). Play and Amazon repeat the same R8 pass and added about five
+      # minutes; release.yml still builds all three signed. A keep rule shared by every flavour fails here. No debug
+      # APK: Melvin (2026-11-18) installs only production releases, and lint and the unit tests already compile the
+      # debug variant. Without the release lint pass (lintVital), which repeats Android Lint in Checks and took about
+      # 2 minutes of the build's CPU (Melvin, 2026-11-19). Release builds in release.yml still run it.
+      - run: ./gradlew :app:assembleGithubRelease -x lintVitalGithubRelease
         env:
           # The commit shown at the bottom of Settings: a pull request's own head, not the merge commit GitHub builds.
           GIT_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
-  # Pull requests only read the Gradle cache, and since 2026-11-21 a merge into staging whose tree already passed runs
-  # nothing, so the cache would stop following staging and every pull request would compile all of it again. These two
-  # build what Checks and the Android build build, under their cache names, after each such merge that touched the app.
-  # "CI passed" doesn't wait for them, so a promotion doesn't either; a failure here only means a colder cache.
+  # Pull requests only read the Gradle cache. A merge into staging whose tree already passed runs nothing, so the
+  # cache would miss a new Gradle build file and every pull request would resolve dependencies again. These jobs build
+  # what Checks, the GitHub release build and the smoke test build, under their cache names, only when such a file
+  # changed. "CI passed" doesn't wait for them; a failure here only means a colder cache.
   checks-cache:
     name: Gradle cache for the checks
     needs: changes
@@ -277,7 +319,7 @@ jobs:
       - uses: ./.github/actions/ffmpeg-decoder
         with:
           required: "false"
-      - run: ./gradlew :app:assembleRelease -x lintVitalGithubRelease -x lintVitalPlayRelease -x lintVitalAmazonRelease
+      - run: ./gradlew :app:assembleGithubRelease -x lintVitalGithubRelease
 
   # The github debug app on an emulator against a fake provider: sign in, play, change channel, go back, and never two
   # stream connections at once (smoketest/, docs/decisions/diagnostics.md).

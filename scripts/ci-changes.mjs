@@ -30,6 +30,24 @@ export function area(file) {
  */
 const buildsTvCore = (file) => /^(core|gradle)\//.test(file) || /^[^/]+\.gradle\.kts$/.test(file) || file === "gradle.properties";
 
+/**
+ * Whether staging should rebuild to refresh the Gradle cache. The Actions cache key comes from the Gradle scripts,
+ * the version catalog and the wrapper. A source-only change misses those task outputs and still reuses the rest, so
+ * it does not spend three runners rebuilding (2026-12-05).
+ */
+export function warmsGradleCache(files) {
+    return files
+        .filter(Boolean)
+        .some(
+            (file) =>
+                file.startsWith("gradle/") ||
+                file.endsWith(".gradle.kts") ||
+                file === "gradle.properties" ||
+                file === "gradlew" ||
+                file === "gradlew.bat",
+        );
+}
+
 /** Whether the mobile app's jobs, the website's tests and each TV app's job need to run for these files. */
 export function needs(files) {
     const list = files.filter(Boolean);
@@ -45,10 +63,13 @@ export function needs(files) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
     const { readFileSync } = await import("node:fs");
-    const { mobile, web, tizen, vega } = needs(
-        readFileSync(0, "utf8")
-            .split("\n")
-            .map((f) => f.trim()),
-    );
-    console.log(`mobile=${mobile}\nweb=${web}\ntizen=${tizen}\nvega=${vega}`);
+    const files = readFileSync(0, "utf8")
+        .split("\n")
+        .map((f) => f.trim());
+    if (process.argv.includes("--gradle-cache")) {
+        console.log(`warm=${warmsGradleCache(files)}`);
+    } else {
+        const { mobile, web, tizen, vega } = needs(files);
+        console.log(`mobile=${mobile}\nweb=${web}\ntizen=${tizen}\nvega=${vega}`);
+    }
 }
