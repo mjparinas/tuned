@@ -18,6 +18,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import coil3.SingletonImageLoader
+import coil3.asImage
 import coil3.request.ImageRequest
 import coil3.target.ImageViewTarget
 import com.tunedplayer.app.R
@@ -29,6 +30,7 @@ import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.SpeedTrace
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.common.InitialsDrawable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
@@ -54,6 +56,7 @@ internal class ChannelZap(
     /** When the last change of channel was asked for, to time it to the picture (Settings' speed trace). */
     private var askedAt = 0L
 
+    private val logoRadius = LOGO_RADIUS_DP * activity.resources.displayMetrics.density
     private val logo =
         ImageView(activity).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -178,13 +181,18 @@ internal class ChannelZap(
         val shown = Titles.display(item.name)
         name.text = if (item.number > 0) activity.getString(R.string.player_zap_channel, item.number, shown) else shown
         now.visibility = View.GONE
-        logo.visibility = if (item.logo.isNullOrBlank()) View.GONE else View.VISIBLE
+        // No logo, or one that won't load, shows the channel's initials rather than nothing ([InitialsDrawable]).
+        val initials = InitialsDrawable(shown, logoRadius)
+        logo.visibility = View.VISIBLE
+        logo.setImageDrawable(initials)
         item.logo?.takeIf { it.isNotBlank() }?.let { url ->
             attempt(TAG, "Couldn't load a channel logo") {
                 SingletonImageLoader.get(activity).enqueue(
                     ImageRequest
                         .Builder(activity)
                         .data(url)
+                        .placeholder(initials.asImage())
+                        .error(initials.asImage())
                         .target(ImageViewTarget(logo))
                         .build(),
                 )
@@ -227,6 +235,7 @@ internal class ChannelZap(
     private companion object {
         const val TAG = "ChannelZap"
         const val LOGO_DP = 48
+        const val LOGO_RADIUS_DP = 8
         const val EDGE_DP = 24
         const val BOTTOM_DP = 32
         const val AFTER_PICTURE_MS = 1_500L

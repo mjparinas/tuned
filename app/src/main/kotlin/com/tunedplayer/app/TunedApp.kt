@@ -22,6 +22,7 @@ import com.tunedplayer.app.diagnostics.FreezeWatch
 import com.tunedplayer.app.diagnostics.Lighter
 import com.tunedplayer.app.diagnostics.SpeedTrace
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.common.Haptics
 import com.tunedplayer.app.ui.common.PosterSize
 import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,12 @@ class TunedApp :
                 .map { it.lighterMode }
                 .distinctUntilChanged()
                 .collect { mode -> withContext(Dispatchers.IO) { Lighter.refresh(this@TunedApp, mode) } }
+        }
+        container.appScope.launchSafely("Haptics") {
+            container.settings.settings
+                .map { it.vibrateOnTaps }
+                .distinctUntilChanged()
+                .collect { Haptics.set(it) }
         }
         lockAdultWhenAway()
         followForAdmin()

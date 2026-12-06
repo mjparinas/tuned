@@ -98,6 +98,8 @@ data class AppSettings(
      * off; indexes still apply (docs/decisions/speed.md › Speculative warm).
      */
     val warmNextScreens: Boolean = true,
+    /** A light tick under the finger for a favourite, a long press, a reminder or a reorder (Settings › Appearance). Phones only. */
+    val vibrateOnTaps: Boolean = true,
     /**
      * Android TV overscan calibration (Settings › Appearance › Calibrate screen). Shifts the safe area left or right
      * in dp; positive is right. Backed up with the Tuned account so a reinstall keeps it.

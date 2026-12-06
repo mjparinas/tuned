@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Phone-only playback and guide settings stay off Android TV (landscape, PiP, mini player, background play, gestures,
- * pull to refresh), so the remote never lands on switches that do nothing there.
+ * pull to refresh, vibrate on taps), so the remote never lands on switches that do nothing there.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w960dp-h540dp-land-television-xhdpi")
@@ -43,6 +43,7 @@ class SettingsPhoneOnlyTvTest {
                 Column {
                     PlaybackPage(AppSettings(), vm)
                     GuidePage(AppSettings(), vm)
+                    AppearancePage(AppSettings(), vm)
                 }
             }
         }
@@ -54,6 +55,7 @@ class SettingsPhoneOnlyTvTest {
             R.string.settings_background_play,
             R.string.settings_gestures,
             R.string.settings_pull_to_refresh,
+            R.string.settings_vibrate,
         ).forEach { id ->
             compose.onNodeWithText(app.getString(id)).assertDoesNotExist()
         }

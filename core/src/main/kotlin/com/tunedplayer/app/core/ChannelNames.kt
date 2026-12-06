@@ -29,4 +29,31 @@ object ChannelNames {
         val cleaned = spaces.replace(rest, " ").trim()
         return cleaned.ifEmpty { name.trim() }
     }
+
+    /**
+     * Up to two letters standing in for a missing logo, like the Samsung app and the website: the first letters of the
+     * first two words of the [short] name ("Thames One" is "TO"), or the first two of a single word ("CP24" is "CP").
+     * Empty when the name has no letters or digits at all.
+     */
+    fun initials(name: String): String {
+        val words = short(name).split(nonWord).filter { it.isNotEmpty() }
+        val letters =
+            when {
+                words.isEmpty() -> ""
+                words.size == 1 -> words[0].take(2)
+                else -> "${words[0].first()}${words[1].first()}"
+            }
+        return letters.uppercase()
+    }
+
+    /** A hue (0 to 359) worked out from the name, so a channel's initials keep the same colour everywhere. */
+    fun hue(name: String): Int {
+        val hash = short(name).fold(HASH_SEED) { h, c -> h * HASH_PRIME + c.code }
+        return (hash and Int.MAX_VALUE) % FULL_TURN
+    }
+
+    private val nonWord = Regex("""[^\p{L}\p{N}]+""")
+    private const val HASH_SEED = 7
+    private const val HASH_PRIME = 31
+    private const val FULL_TURN = 360
 }

@@ -392,6 +392,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     // Appearance: TVs are always dark; overscan calibration stays device-local on Tizen and Vega.
     "theme",
     "dynamic_colour",
+    // Phone haptics; TVs have no vibration motor, so the row is hidden and this stays phone-only.
+    "vibrate_on_taps",
     "tv_offset_x",
     "tv_offset_y",
     "tv_zoom",

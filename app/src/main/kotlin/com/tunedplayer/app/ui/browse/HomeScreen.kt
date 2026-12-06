@@ -88,6 +88,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -118,6 +119,7 @@ import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
 import com.tunedplayer.app.ui.common.UpdateBanner
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.remoteTextInput
 import com.tunedplayer.app.ui.common.searchBoxTrailing
 import com.tunedplayer.app.ui.common.windowWidthDp
@@ -231,6 +233,7 @@ fun HomeScreen(
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val pullTick = rememberTick(HapticFeedbackType.GestureThresholdActivate)
     val undoLabel = stringResource(R.string.group_hidden_undo)
     // Hiding a category says so with Undo, rather than a toast that can't take it back.
     val onGroupHidden: (ContentKind, String, String) -> Unit = { kind, group, message ->
@@ -431,7 +434,10 @@ fun HomeScreen(
                         if (settings.pullToRefresh) {
                             PullToRefreshBox(
                                 isRefreshing = (requestedRefreshing || requestedPending == true) && requestedProgress == null,
-                                onRefresh = vm::refresh,
+                                onRefresh = {
+                                    pullTick()
+                                    vm.refresh()
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 lists()
