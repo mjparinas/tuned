@@ -236,6 +236,8 @@ export const ar: Strings = {
     skipIntro: "تخطي المقدمة",
     skipCredits: "تخطي الشارة",
     nextEpisode: "الحلقة التالية",
+    upNextIn: (s: number) => `الحلقة التالية خلال ${s}`,
+    playNow: "شغّل الآن",
     speed: "السرعة",
     speedLabel: (rate: number) => (rate === 1 ? "عادي" : `${rate}×`),
     autoPlayNext: "تشغيل الحلقة التالية تلقائيًا",

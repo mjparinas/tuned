@@ -23,8 +23,8 @@ import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { language, t, timeOfDay } from "../strings.ts";
 import { voiceQuery } from "../voice-state.ts";
-import { Spinner } from "./parts.tsx";
-import { LockBadge, Logo, lockWords } from "./live.tsx";
+import { LockBadge, lockWords } from "./live.tsx";
+import { Logo, Spinner } from "./parts.tsx";
 import { px } from "./lists.tsx";
 import { open, setTab } from "./nav.ts";
 

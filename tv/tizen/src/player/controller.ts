@@ -212,9 +212,11 @@ export const playerEvents = {
         savePosition(true, true);
         tell("stop", p.item, length, length);
         if (sleepItemEnded()) return;
-        // Auto-play next episode of the same show when Settings says so (Android's pauseAtEndOfMediaItems).
-        if (p.item.kind === "series" && settings.get().autoPlayNext && nextEpisodeItem()) {
-            void playNextEpisode(false);
+        // Auto-play next episode of the same show when Settings says so: a short countdown first, with Cancel
+        // (Android's pauseAtEndOfMediaItems and its Up next card).
+        const next = p.item.kind === "series" && settings.get().autoPlayNext ? nextEpisodeItem() : null;
+        if (next) {
+            startUpNext(next);
             return;
         }
         void finish(false);
@@ -352,6 +354,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     // What played before stops where it got to, before the next one opens.
     if (before.item && before.state === "playing") tell("stop", before.item);
     const mine = ++ticket;
+    clearUpNext();
     endReplay();
     clearCue();
     const note = before.note && before.item?.id === item.id ? before.note : null;
@@ -439,6 +442,7 @@ export async function stop(): Promise<void> {
 }
 
 async function finish(sync = true): Promise<void> {
+    clearUpNext();
     if (playback.get().state === "idle") return;
     sleepWatchingEnded();
     try {
@@ -556,6 +560,38 @@ export function skipIntro(): void {
     skippingIntro = true;
     clearCue();
     player.seek(offer.endMs);
+}
+
+/** Seconds the Next episode countdown runs at the end of an episode before the next one plays. */
+export const UP_NEXT_SECONDS = 8;
+/** The episode the countdown will play and when, or null when none is counting down. */
+export const upNext = store<{ item: Item; at: number } | null>(null);
+let upNextTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearUpNext(): void {
+    clearTimeout(upNextTimer);
+    upNextTimer = undefined;
+    if (upNext.get()) upNext.set(null);
+}
+
+function startUpNext(next: Item): void {
+    clearUpNext();
+    upNext.set({ item: next, at: Date.now() + UP_NEXT_SECONDS * 1000 });
+    upNextTimer = setTimeout(() => playUpNextNow(), UP_NEXT_SECONDS * 1000);
+}
+
+/** Plays the counted-down episode at once (its button, or the countdown reaching 0). */
+export function playUpNextNow(): void {
+    const waiting = upNext.get();
+    clearUpNext();
+    if (waiting) void play(waiting.item, playback.get().list, 0);
+}
+
+/** Cancel on the countdown: the episode has ended, so the player closes as it would without auto-play. */
+export function cancelUpNext(): void {
+    if (!upNext.get()) return;
+    clearUpNext();
+    void finish(false);
 }
 
 /** Labelled Next episode: same show, last 10% (≤90 s). */

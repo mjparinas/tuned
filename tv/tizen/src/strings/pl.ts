@@ -249,6 +249,8 @@ export const pl: Strings = {
     skipIntro: "Pomiń czołówkę",
     skipCredits: "Pomiń napisy końcowe",
     nextEpisode: "Następny odcinek",
+    upNextIn: (s: number) => `Następny odcinek za ${s}`,
+    playNow: "Odtwórz teraz",
     speed: "Prędkość",
     speedLabel: (rate: number) => (rate === 1 ? "Normalna" : `${rate}×`),
     autoPlayNext: "Automatycznie odtwarzaj następny odcinek",

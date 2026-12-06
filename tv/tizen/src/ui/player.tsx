@@ -6,7 +6,7 @@
 import type { CSSProperties } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Item, Programme } from "@tuned/shared";
-import type { ComponentType } from "preact";
+import type { ComponentChildren, ComponentType } from "preact";
 import { captionOverlayStyle } from "@tuned/shared/captions";
 import { VIDEO_FITS, nextOf } from "@tuned/shared/player-prefs";
 import { hasAnyPill, type StreamPills } from "@tuned/shared/stream-info";
@@ -15,6 +15,7 @@ import { focus } from "../focus.ts";
 import {
     applyVideoFit,
     bumpSpeed,
+    cancelUpNext,
     chooseTrack,
     cue,
     dial,
@@ -36,6 +37,7 @@ import {
     streamInfo,
     togglePause,
     tracks,
+    upNext,
 } from "../player/controller.ts";
 import { ensureSleepTimer } from "../sleep-bridge.ts";
 import { sleepState, sleepWarning } from "../sleep-stores.ts";
@@ -45,9 +47,31 @@ import { clearExternal, externalLine, externalSubs, loadSaved, maybeAutoFind, on
 import { skipTune, stepTune, tune } from "../tune.ts";
 import { LazyMiniGuide } from "./lazy-mini-guide.tsx";
 import { useKeys } from "./nav.ts";
-import { Bar, Button, Spinner } from "./parts.tsx";
+import { Bar, Button, Logo, Spinner } from "./parts.tsx";
 
 const FIT_NOTE_MS = 2500;
+/** How long the controls take to fade in or out (styles.css `.controls`). */
+const FADE_MS = 150;
+
+/**
+ * Keeps the controls on the page for a short fade after they hide, so they ease out rather than snap. Only `shown`
+ * decides what the remote's keys do, so a fading banner never takes a key.
+ */
+function useFade(shown: boolean): { mounted: boolean; visible: boolean } {
+    const [mounted, setMounted] = useState(shown);
+    const [visible, setVisible] = useState(shown);
+    useEffect(() => {
+        if (shown) {
+            setMounted(true);
+            const id = requestAnimationFrame(() => setVisible(true));
+            return () => cancelAnimationFrame(id);
+        }
+        setVisible(false);
+        const id = setTimeout(() => setMounted(false), FADE_MS);
+        return () => clearTimeout(id);
+    }, [shown]);
+    return { mounted: shown || mounted, visible: shown && visible };
+}
 
 type RecordingApi = typeof import("../recording.ts");
 
@@ -76,6 +100,8 @@ export function Player() {
     const s = useStore(settings);
     const numbers = s.channelNumbers;
     const caption = useStore(cue);
+    const waiting = useStore(upNext);
+    const UpNext = useUpNext(p.item?.kind === "series");
     const [shown, setShown] = useState(true);
     const [timing, setTiming] = useState(false);
     const timingOpen = useRef(false);
@@ -186,6 +212,14 @@ export function Player() {
 
     useKeys((press) => {
         const live = p.item?.kind === "live";
+        // The Next episode countdown keeps the remote: Back or Stop cancels it, OK and the arrows work its buttons.
+        if (waiting) {
+            if (press.action === "back" || press.action === "stop") {
+                cancelUpNext();
+                return true;
+            }
+            return false;
+        }
         if (guideOpen) {
             if (press.action === "back" || press.action === "guide") {
                 closeGuide();
@@ -277,8 +311,9 @@ export function Player() {
     const item = p.item;
     const busy = p.state === "opening" || p.buffering;
     const length = position().length;
+    const controlsWanted = shown && !guideOpen && !waiting && p.state !== "failed" && !!(item || rec);
     return (
-        <div ref={root} class={shown || guideOpen ? "player shown" : "player"} data-layer>
+        <div ref={root} class={shown || guideOpen || waiting ? "player shown" : "player"} data-layer>
             {caption ? (
                 <div class="caption-layer" aria-live="polite">
                     <span class="caption-overlay" style={captionOverlayStyle(s.captions) as CSSProperties}>
@@ -334,7 +369,8 @@ export function Player() {
                 </div>
             ) : null}
             {guideOpen && item?.kind === "live" ? <LazyMiniGuide list={p.list} currentId={item.id} onClose={closeGuide} /> : null}
-            {shown && !guideOpen && p.state !== "failed" && (item || rec) ? (
+            {waiting && UpNext ? <UpNext item={waiting.item} at={waiting.at} /> : null}
+            <Controls wanted={controlsWanted}>
                 <>
                     <TopRow
                         item={item}
@@ -355,13 +391,16 @@ export function Player() {
                     />
                     <div class="banner">
                         <div class="banner-head">
-                            <h2>
-                                {rec
-                                    ? `${t.recording} · ${rec.title}`
-                                    : item!.kind === "live"
-                                      ? t.channelLine(numbers ? item!.number : 0, item!.name)
-                                      : item!.name}
-                            </h2>
+                            <div class="banner-title">
+                                {!rec && item?.kind === "live" ? <Logo item={item} size={72} /> : null}
+                                <h2>
+                                    {rec
+                                        ? `${t.recording} · ${rec.title}`
+                                        : item?.kind === "live"
+                                          ? t.channelLine(numbers ? item.number : 0, item.name)
+                                          : (item?.name ?? "")}
+                                </h2>
+                            </div>
                             <span class="time">{timeOfDay(Date.now())}</span>
                         </div>
                         {p.state === "playing" && !rec ? <PillsRow pills={streamInfo()} /> : null}
@@ -416,7 +455,7 @@ export function Player() {
                         ) : null}
                     </div>
                 </>
-            ) : null}
+            </Controls>
             {skipIntroVisible() && !timingOpen.current ? (
                 <div class="skip-intro">
                     <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
@@ -462,6 +501,29 @@ export function Player() {
             ) : null}
         </div>
     );
+}
+
+/** The top row and banner, fading in and out over FADE_MS rather than snapping (Melvin's "gets out of your way"). */
+function Controls(props: { wanted: boolean; children: ComponentChildren }) {
+    const { mounted, visible } = useFade(props.wanted);
+    if (!mounted) return null;
+    return <div class={visible ? "controls in" : "controls"}>{props.children}</div>;
+}
+
+/** The Next episode countdown is its own chunk, fetched while an episode plays so it is ready when the episode ends. */
+function useUpNext(episode: boolean): ComponentType<{ item: Item; at: number }> | null {
+    const [panel, setPanel] = useState<ComponentType<{ item: Item; at: number }> | null>(null);
+    useEffect(() => {
+        if (!episode || panel) return;
+        let live = true;
+        void import("./up-next.tsx").then((mod) => {
+            if (live) setPanel(() => mod.UpNext);
+        });
+        return () => {
+            live = false;
+        };
+    }, [episode, panel]);
+    return panel;
 }
 
 function useSleepPanel(

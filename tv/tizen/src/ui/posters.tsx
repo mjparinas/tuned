@@ -15,9 +15,9 @@ import { Groups, usePickedGroup } from "./groups.tsx";
 import { useItems } from "./library.ts";
 import { VirtualGrid } from "./lists.tsx";
 import { open } from "./nav.ts";
-import { Spinner } from "./parts.tsx";
+import { FadeImg, GridSkeleton } from "./parts.tsx";
 
-export function Poster(props: { item: Item; watched?: boolean; subtitle?: string | null }) {
+export function Poster(props: { item: Item; watched?: boolean; subtitle?: string | null; progress?: number | null }) {
     const [failed, setFailed] = useState(false);
     const full = props.item.kind === "series" ? (props.item.showName ?? props.item.name) : props.item.name;
     // "The Long Field (2021)" shows as its name, with the year beside it.
@@ -28,7 +28,7 @@ export function Poster(props: { item: Item; watched?: boolean; subtitle?: string
         <div class="poster">
             <div class="poster-art">
                 {props.item.logo && !failed ? (
-                    <img src={props.item.logo} alt="" loading="lazy" onError={() => setFailed(true)} />
+                    <FadeImg src={props.item.logo} onError={() => setFailed(true)} />
                 ) : (
                     <div class="poster-none">{name}</div>
                 )}
@@ -36,6 +36,12 @@ export function Poster(props: { item: Item; watched?: boolean; subtitle?: string
                     <span class="poster-watched" aria-label={t.watched}>
                         ✓
                     </span>
+                ) : null}
+                {props.progress != null && props.progress > 0 ? (
+                    // Continue watching: how far in, as Android's poster shows it.
+                    <div class="poster-progress" aria-hidden="true">
+                        <div style={{ transform: `scaleX(${Math.min(1, props.progress)})` }} />
+                    </div>
                 ) : null}
             </div>
             <div class="poster-name">
@@ -61,6 +67,13 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     // Continue watching › Edit, loaded when opened so it stays out of the first-paint bundle (scripts/check-build.mjs).
     const [Edit, setEdit] = useState<typeof ContinueEdit | null>(null);
     const watching = useMemo(() => continueItems(all, watched), [all, watched]);
+    // How far into each title, newest first wins (the list is newest first), for the poster's progress bar.
+    const progress = useMemo(() => {
+        const map = new Map<string, number>();
+        for (const w of watched) if (!map.has(w.titleId) && w.length > 0) map.set(w.titleId, w.at / w.length);
+        return map;
+    }, [watched]);
+    const cellHeight = props.kind === "series" ? 430 : 400;
     const episodeIdsByShow = useMemo(() => {
         if (props.kind !== "series") return new Map<string, string[]>();
         const map = new Map<string, string[]>();
@@ -85,7 +98,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
         const inIt = inGroup(all, groupId);
         return ordered(inIt, order, (item) => ratings[item.id] ?? null);
     }, [all, groupId, watching, order, ratings]);
-    if (loading) return <Spinner />;
+    if (loading) return <GridSkeleton columns={6} rows={Math.ceil((props.height - 96) / cellHeight)} cellHeight={cellHeight} />;
     if (!all.length) return <p class="empty">{t.nothingHere}</p>;
     // Continue watching has Edit beside it, as on Android TV (ContinueHeader); the other groups have Sort.
     const edit =
@@ -119,14 +132,14 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
             <VirtualGrid
                 items={shown}
                 columns={6}
-                cellHeight={props.kind === "series" ? 430 : 400}
+                cellHeight={cellHeight}
                 height={props.height - 96}
                 resetKey={`${groupId}:${order}`}
                 start
                 label={props.kind === "movie" ? t.movies : t.shows}
                 cell={(item) => {
                     if (props.kind === "movie") {
-                        return <Poster item={item} watched={done.has(item.id)} />;
+                        return <Poster item={item} watched={done.has(item.id)} progress={progress.get(item.id)} />;
                     }
                     const key = core.showKey(item.showName ?? item.name);
                     const ids = episodeIdsByShow.get(key) ?? [];
@@ -140,7 +153,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
                               : n > 0
                                 ? t.newEpisodes(n)
                                 : null;
-                    return <Poster item={item} subtitle={subtitle} />;
+                    return <Poster item={item} subtitle={subtitle} progress={progress.get(item.id)} />;
                 }}
                 onPick={(item) => open(props.kind === "movie" ? { name: "movie", item } : { name: "show", item })}
             />

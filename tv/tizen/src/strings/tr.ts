@@ -237,6 +237,8 @@ export const tr: Strings = {
     skipIntro: "Girişi atla",
     skipCredits: "Jeneriği atla",
     nextEpisode: "Sonraki bölüm",
+    upNextIn: (s: number) => `Sonraki bölüm ${s} içinde`,
+    playNow: "Şimdi oynat",
     speed: "Hız",
     speedLabel: (rate: number) => (rate === 1 ? "Normal" : `${rate}×`),
     autoPlayNext: "Sonraki bölümü otomatik oynat",
