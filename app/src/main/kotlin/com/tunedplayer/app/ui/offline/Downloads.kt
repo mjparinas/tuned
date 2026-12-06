@@ -89,6 +89,7 @@ import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.ui.ProgressEta
 import com.tunedplayer.app.ui.browse.Poster
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.EmptyState
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.windowWidthDp
@@ -543,20 +544,7 @@ private fun groupSummary(rows: List<DownloadRow>): String {
 
 @Composable
 private fun EmptyDownloads(modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(Icons.Filled.DownloadForOffline, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp))
-        Text(
-            stringResource(R.string.downloads_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
+    EmptyState(Icons.Filled.DownloadForOffline, stringResource(R.string.downloads_empty), modifier)
 }
 
 @Composable

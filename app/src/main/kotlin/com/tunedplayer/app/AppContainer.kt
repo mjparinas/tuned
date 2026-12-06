@@ -27,6 +27,7 @@ import com.tunedplayer.app.data.PlaylistCache
 import com.tunedplayer.app.data.PlaylistExport
 import com.tunedplayer.app.data.PlaylistSession
 import com.tunedplayer.app.data.ProfileRepository
+import com.tunedplayer.app.data.RecentSearchStore
 import com.tunedplayer.app.data.Recordings
 import com.tunedplayer.app.data.SavedArtwork
 import com.tunedplayer.app.data.SeriesRuleStore
@@ -213,10 +214,11 @@ class AppContainer(
     val traktImport by lazy { WatchedHistoryImport(trakt, db, "TraktImport") }
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
-    val profiles by lazy { ProfileRepository(db, settings, browseFilters) }
+    val profiles by lazy { ProfileRepository(db, settings, browseFilters, recentSearches) }
 
     /** Each profile's chosen filters on the browse tabs, kept until changed ([BrowseFilterStore]). */
     val browseFilters by lazy { BrowseFilterStore(context) }
+    val recentSearches by lazy { RecentSearchStore(context) }
 
     val premium by lazy { Premium(context, appScope, DeviceSeatsClient.create(context, http)) { tunedAccount } }
     val subtitles by lazy { SubtitleRepository(http, settings, credentials, metadata, context.filesDir.resolve("subtitles")) }

@@ -19,6 +19,10 @@
 
 "Do 6", from the Horizon Maps review: status and accent colours deep enough to read on light backgrounds. Tuned already draws them from the theme's own light and dark tones rather than fixed colours, so one fix was needed: the Blue accent's light tone was 4.4:1 on the darkest card colour and is now `#1B57C4` (5:1). `ThemeContrastTest` now checks every accent in light, dark and pure black: primary, secondary, tertiary, error and the body text colours at 4.5:1 or better on every background and card colour, and the words on filled buttons and containers. A new accent or colour that falls short fails CI. Settings' badge and What's new colours have their own deep light and soft dark shades for the same reason ([settings](settings.md)).
 
+## Empty lists (2026-12-05)
+
+Favourites, Recent, or one of the person's own lists chosen as the chip on Live TV, Movies or Shows with nothing in it used to show a blank list. It now shows an empty state (`ui/common/EmptyState.kt`): an icon in the accent colour and one line saying what the list is for and how to fill it, such as "No favourite channels yet. Tap the heart on a channel to keep it here." Downloads' empty screen uses the same composable. It shows only once the list has loaded empty, and a search or Live TV's quick filters keep their own empty states (no matches, with Search everything or Clear filters), so the three never stack.
+
 ## Dialogs and the accent row fit the screen (Melvin, 2026-11-19)
 
 "These pop ups shouldn't take the full width." Every pop-up is `TunedDialog` (`ui/common/TunedDialog.kt`), Material 3's alert dialog with at least 24 dp between the card and each edge of the screen, no wider than 560 dp, and centred, on a phone, tablet or TV. Material's own dialog fills whatever width its window gives it, and where that window is the whole screen (some devices, and the JVM screenshots) a long message stretched it edge to edge with its rounded corners cut off. detekt's `ForbiddenImport` rule stops Material's `AlertDialog` being used directly, so a new dialog gets the margins too. The player's few platform dialogs (`android.app.AlertDialog`) already have the system's margins.

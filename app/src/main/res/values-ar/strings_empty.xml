@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="empty_favourites_live">لا توجد قنوات مفضلة بعد. انقر على القلب في أي قناة لإبقائها هنا.</string>
+    <string name="empty_favourites_movies">لا توجد أفلام مفضلة بعد. اضغط مطولًا على ملصق واختر إضافة إلى المفضلة لإبقائه هنا.</string>
+    <string name="empty_favourites_shows">لا توجد مسلسلات مفضلة بعد. اضغط مطولًا على ملصق واختر إضافة إلى المفضلة لإبقائه هنا.</string>
+    <string name="empty_recent">لا توجد قنوات حديثة بعد. تظهر هنا القنوات التي تشاهدها، الأحدث أولًا.</string>
+    <string name="empty_list_live">هذه القائمة فارغة. اضغط مطولًا على قناة واختر إضافة إلى قائمة لوضعها هنا.</string>
+    <string name="empty_list_titles">هذه القائمة فارغة. اضغط مطولًا على ملصق واختر إضافة إلى قائمة لوضعه هنا.</string>
+    <string name="search_hint">ابحث في القنوات والأفلام والمسلسلات وما يُعرض في الدليل هذا الأسبوع.</string>
+    <string name="search_recent">عمليات البحث الأخيرة</string>
+    <string name="search_recent_clear">مسح الكل</string>
+    <string name="search_recent_remove">إزالة %1$s</string>
+    <string name="search_recent_again">البحث مرة أخرى</string>
+    <string name="settings_recent_searches">عمليات البحث الأخيرة</string>
+    <string name="settings_recent_searches_summary">اعرض آخر عمليات البحث في شاشة البحث. إيقافه يمحوها</string>
+</resources>

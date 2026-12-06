@@ -100,6 +100,7 @@ class AppReset(
                     step("the series recording rules") { SeriesRuleStore(context).clear() },
                     step("the remembered playback tracks") { clearPlaybackTrackChoices(context) },
                     step("the chosen filters") { c.browseFilters.clear() },
+                    step("the recent searches") { c.recentSearches.clear() },
                     step("the channel scan report") { c.channelScan.forgetReport() },
                     step("the files") { files() },
                     step("the pictures") { pictures(keepDownloads) },
