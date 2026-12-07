@@ -1,11 +1,24 @@
 // The web player at /watch (docs/decisions/web.md): Premium Live TV in the browser, one stream and one browser at a
-// time, straight from the provider with no relay. Channels come from the copy the Tuned app keeps in the account, as
-// Channels and guide does. Behind the web_player flag (preview deployments and localhost always).
+// time, straight from the provider with no relay through Tuned's servers. When the provider blocks a web page, a Mac
+// can play through Tuned Helper on the person's own computer (helper.mjs, behind web_helper). Channels come from the
+// copy the Tuned app keeps in the account, as Channels and guide does. Behind the web_player flag (preview
+// deployments and localhost always).
 import { drawNav, finishLoading, flagOn } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 import { isPreviewHost } from "/check/verdict.mjs";
 import { ago, applyFilters, fromAppCopy, NO_FILTERS, nowNext, parseWholeIds, platformOf, vlcLink } from "/account/channels/core.mjs";
 import { playStream } from "/watch/player.mjs";
+import {
+    closeHelper,
+    findHelper,
+    HELPER_DOWNLOAD,
+    helperFirst,
+    helperTries,
+    openThroughHelper,
+    rememberHelperFirst,
+    setUsesHelper,
+    usesHelper,
+} from "/watch/helper.mjs";
 import {
     favouriteIds,
     focusedRow,
@@ -44,6 +57,10 @@ const state = {
     profileId: 1,
     channelEdits: {},
     favouritesOnly: false,
+    // Tuned Helper for Mac: whether the page offers it (web_helper on a Mac), the helper found, and its open session.
+    helperOn: false,
+    helper: null,
+    helperSession: null,
 };
 
 const FAVOURITES_KEY = "tuned.watch.favourites";
@@ -133,6 +150,7 @@ function startHeartbeat() {
 }
 
 window.addEventListener("pagehide", () => {
+    closeHelperSession();
     clearInterval(state.leaseTimer);
     if (!state.browserId) return;
     const body = JSON.stringify({ browserId: state.browserId });
@@ -418,13 +436,96 @@ function stop() {
     tell("play-status", "");
     $("stop").hidden = true;
     $("vlc").hidden = true;
+    showHelperButtons({});
     drawList();
 }
+
+// ---------- Tuned Helper for Mac ----------
+
+/** Whether this page may use Tuned Helper: the web_helper flag (previews always) on a Mac. */
+function helperAllowed() {
+    return state.helperOn && platform === "mac";
+}
+
+function closeHelperSession() {
+    const open = state.helperSession;
+    state.helperSession = null;
+    if (open) closeHelper(open.base, open.id);
+}
+
+function showHelperButtons({ offer = false, retry = false, get = false, using = false }) {
+    $("helper-play").hidden = !(offer || retry);
+    $("helper-play").textContent = retry ? "Try Tuned Helper again" : "Play with Tuned Helper";
+    $("helper-get").hidden = !get;
+    $("helper-off").hidden = !using;
+    $("helper-note").hidden = !offer;
+}
+
+/**
+ * Plays `channel` through the helper on this Mac. True when it plays (or the person moved on); false when it didn't,
+ * having said why.
+ */
+async function playThroughHelper(channel) {
+    tell("play-status", "Asking Tuned Helper on this Mac…", "ok");
+    showHelperButtons({});
+    const helper = state.helper ?? (await findHelper());
+    if (state.playing !== channel) return true;
+    if (!helper) {
+        tell("play-status", "Tuned Helper isn't running. Open it from Applications, then try again.", "error");
+        showHelperButtons({ retry: true, get: true, using: true });
+        return false;
+    }
+    state.helper = helper;
+    const opened = await openThroughHelper(helper.base, channel.url);
+    if (state.playing !== channel) {
+        if (opened.ok) closeHelper(helper.base, opened.id);
+        return true;
+    }
+    if (!opened.ok) {
+        state.helper = null;
+        tell("play-status", "Tuned Helper couldn't open that channel. Try again, or open it in VLC.", "error");
+        showHelperButtons({ retry: true, using: true });
+        return false;
+    }
+    state.helperSession = { base: helper.base, id: opened.id };
+    const nativeHls = $("video").canPlayType("application/vnd.apple.mpegurl") !== "";
+    const session = playStream($("video"), opened.url, { tries: helperTries(opened.url, nativeHls) });
+    stopPlay = () => {
+        session.stop();
+        closeHelperSession();
+    };
+    const result = await session.result;
+    if (state.playing !== channel || result.why === "stopped") return true;
+    if (result.ok) {
+        rememberHelperFirst(localStorage, state.current?.id, true);
+        tell(
+            "play-status",
+            helper.outdated
+                ? "Playing through Tuned Helper on this Mac. A newer Tuned Helper is available."
+                : "Playing through Tuned Helper on this Mac.",
+            "ok",
+        );
+        showHelperButtons({ get: helper.outdated, using: true });
+        return true;
+    }
+    closeHelperSession();
+    rememberHelperFirst(localStorage, state.current?.id, false);
+    tell(
+        "play-status",
+        "That channel didn't play through Tuned Helper either. The browser may not support its sound or picture. Open it in VLC.",
+        "error",
+    );
+    showHelperButtons({ using: true });
+    return false;
+}
+
+// ---------- play ----------
 
 async function play(channel) {
     if (!(await claimLease({ steal: true }))) return;
     startHeartbeat();
     stopPlay();
+    stopPlay = () => {};
     state.playing = channel;
     $("video-wrap").classList.add("playing");
     $("empty-stage").hidden = true;
@@ -432,18 +533,50 @@ async function play(channel) {
     $("playing-show").textContent = onNow(channel);
     $("stop").hidden = false;
     $("vlc").hidden = false;
+    showHelperButtons({});
     tell("play-status", "Starting…", "ok");
     drawList();
-    const video = $("video");
-    const session = playStream(video, channel.url);
+    // This provider blocked direct play last time, so the helper goes first rather than four slow direct tries.
+    const helperUsed = helperAllowed() && usesHelper(localStorage);
+    let triedHelper = false;
+    if (helperUsed && helperFirst(localStorage, state.current?.id)) {
+        triedHelper = true;
+        if (await playThroughHelper(channel)) return;
+        if (state.playing !== channel) return;
+        tell("play-status", "Starting…", "ok");
+        showHelperButtons({});
+    }
+    const session = playStream($("video"), channel.url);
     stopPlay = session.stop;
     const result = await session.result;
-    if (state.playing !== channel) return;
+    if (state.playing !== channel || result.why === "stopped") return;
     if (result.ok) {
         tell("play-status", "", "ok");
+        if (helperUsed) rememberHelperFirst(localStorage, state.current?.id, false);
         return;
     }
-    if (result.why === "stopped") return;
+    if (helperUsed && !triedHelper) {
+        await playThroughHelper(channel);
+        return;
+    }
+    if (triedHelper) {
+        tell(
+            "play-status",
+            "This browser couldn't play that stream, and neither could Tuned Helper. Check that Tuned Helper is open, or open it in VLC.",
+            "error",
+        );
+        showHelperButtons({ retry: true, using: true });
+        return;
+    }
+    if (helperAllowed() && !helperUsed) {
+        tell(
+            "play-status",
+            "Your provider blocks web players. Tuned Helper for Mac can play it from your own computer, or open it in VLC.",
+            "error",
+        );
+        showHelperButtons({ offer: true, get: true });
+        return;
+    }
     tell(
         "play-status",
         "This browser couldn't play that stream. Open it in VLC, or try Channels and guide. Some providers block web players.",
@@ -540,6 +673,24 @@ async function start() {
     };
     $("stop").onclick = () => stop();
     $("vlc").onclick = () => openVlc();
+    state.helperOn = platform === "mac" && (isPreviewHost(location.hostname) || (await flagOn("web_helper")));
+    $("helper-get").href = HELPER_DOWNLOAD;
+    $("helper-play").onclick = () => {
+        const channel = state.playing;
+        if (!channel) return;
+        setUsesHelper(localStorage, true);
+        state.helper = null;
+        stopPlay();
+        stopPlay = () => {};
+        playThroughHelper(channel);
+    };
+    $("helper-off").onclick = () => {
+        setUsesHelper(localStorage, false);
+        state.helper = null;
+        const channel = state.playing;
+        if (channel) play(channel);
+        else showHelperButtons({});
+    };
     // Soft check: another browser may already hold the lease; don't steal until the person picks a channel.
     const lease = await getJson(`/api/account/watch?browserId=${encodeURIComponent(browserId())}`);
     if (lease.status === "ok" && lease.holder && !lease.yours) {
