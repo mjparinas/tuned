@@ -2,14 +2,14 @@
 
 Melvin, 2026-11-19: "is it possible to stream through a web ui, that could be a feature that is unlocked with pro", and the hard rule: **"i dont want any relaying"**. The plan is `tuned/tuned-web-player-plan.md` in the project files. He approved it the same day ("ok lets do it", then "try phase 0, put it behind a feature flag", yes to decisions 2 to 6).
 
-## Status: built (browser player; local helper still later)
+## Status: built (browser player, and Tuned Helper for Mac)
 
-Melvin ran the provider check on his own provider the evening of 2026-11-19: "provider blocks web players" (no CORS). Phase 0 was the go or no-go. On 2026-11-22 he asked to build web playback at `/watch` anyway: the page plays in the browser when the provider (or the browser's own `<video>`) allows it, uses the app's channel copy for the list so CORS isn't needed to browse, and falls back to Open in VLC when the stream won't play. A helper on the person's own computer that relays only when needed stays a future feature ("i don't want to support relaying right now").
+Melvin ran the provider check on his own provider the evening of 2026-11-19: "provider blocks web players" (no CORS). Phase 0 was the go or no-go. On 2026-11-22 he asked to build web playback at `/watch` anyway: the page plays in the browser when the provider (or the browser's own `<video>`) allows it, uses the app's channel copy for the list so CORS isn't needed to browse, and falls back to Open in VLC when the stream won't play. The helper on the person's own computer that relays only when needed, deferred then ("i don't want to support relaying right now"), was approved for Mac on 2026-12-06: see [Tuned Helper for Mac](#built-tuned-helper-for-mac-melvin-2026-12-06).
 
 ## What was decided
 
-- **No relaying, ever.** Streams, playlists and guides go straight from the provider to the browser. Tuned's server only signs people in, checks Premium and hands over the account's backup (and, since 2026-11-21, fetches channel logo pictures for the guide page, never anything else: see [Logos](#logos-melvin-2026-11-21)). Never propose a stream relay or proxy through our servers. Melvin clarified the same day: "no relaying through tuned servers". A helper on the person's own computer that relays only when needed (as Stremio's local streaming server does at `127.0.0.1:11470`) fits that rule, but "i don't want to support relaying right now. that's a future feature", so it isn't built or planned yet.
-- **What that means.** A browser on an https page blocks `http://` streams unless the person allows insecure content for the site (Chrome, Edge, Firefox; Safari has no such setting), and it can only read a provider that answers with CORS. Providers without CORS, MAC portals (a page can't set `Cookie` or `User-Agent`) and a custom User-Agent can't work on the web. The page says so plainly and points to the app.
+- **No relaying, ever.** Streams, playlists and guides go straight from the provider to the browser. Tuned's server only signs people in, checks Premium and hands over the account's backup (and, since 2026-11-21, fetches channel logo pictures for the guide page, never anything else: see [Logos](#logos-melvin-2026-11-21)). Never propose a stream relay or proxy through our servers. Melvin clarified the same day: "no relaying through tuned servers". A helper on the person's own computer that relays only when needed (as Stremio's local streaming server does at `127.0.0.1:11470`) fits that rule; it was deferred on 2026-11-19 and built for Mac on 2026-12-06 ([Tuned Helper for Mac](#built-tuned-helper-for-mac-melvin-2026-12-06)). Tuned's server still never fetches, proxies or sees a stream, playlist or guide.
+- **What that means.** A browser on an https page blocks `http://` streams unless the person allows insecure content for the site (Chrome, Edge, Firefox; Safari has no such setting), and it can only read a provider that answers with CORS. Providers without CORS, MAC portals (a page can't set `Cookie` or `User-Agent`) and a custom User-Agent can't work on the web by themselves. The page says so plainly and points to the app, and on a Mac to Tuned Helper, which plays providers without CORS, http streams and per-channel User-Agents (MAC portals come later).
 - **Seats:** the web player doesn't take one of the 3 device seats, but only one browser per account plays at a time (a short lease; a second browser takes over and the first stops).
 - **Who gets it:** Premium bought in Play or on the website. The `github` build's everything-unlocked app doesn't count, since the server has no purchase on record.
 - **The provider check is free and needs no account,** so nobody pays for something their provider blocks.
@@ -35,6 +35,95 @@ Both pages draw a channel the same way from one module, `public/account/channels
 - **Logos on Watch:** each row shows the channel's logo over its initial, as Channels and guide does, with http logos through `/api/account/logo` (see [Logos](#logos-melvin-2026-11-21)). Watch also shows the account's renamed channels and changed logos.
 - **Favourites on both pages:** a star on every row and a **Favourites** toggle beside search (on Channels it's kept with that playlist's other filters in the browser; on Watch it's kept in the browser too). A star switches at once and saves with the same `favourite` op as a channel's details (`POST /api/account/library`), so it goes into the account backup and syncs to the app; if saving fails it switches back and says why. Ids stay whole strings (`parseWholeIds`, AGENTS.md). A channel from an app too old to send its id has no star, and the toggle hides when none has one. Watch has a Profile picker when the account has more than one profile, as Channels does.
 - **Keyboard shortcuts:** `/` search, ↑ ↓ move through the channels (more rows draw as the focus reaches the end), Enter opens (Channels) or plays (Watch), F favourites the channel in focus (on Watch, the one playing when no row has focus), Esc clears the search (a details dialog closes itself). Watch adds Space pause or play, M mute, K or Page Up next channel and J or Page Down previous, wrapping round the list as filtered; a channel change goes through the same play path, so the old stream still closes before the next opens and the one-browser lease is unchanged. ? (or the Keyboard shortcuts button under the list) opens a styled `<dialog>` listing them. No shortcut fires while typing in a field, a dropdown, a radio or the video's own controls, except Esc and ↓ in the search, and none with Ctrl, Alt or ⌘.
+
+## Built: Tuned Helper for Mac (Melvin, 2026-12-06)
+
+The plan (lift the 2026-11-19 deferral for a Mac-only helper on the person's own computer) went to Melvin with eight questions. He answered: lift it ("Yes"), the Apple Developer account is in place ("That's done"), the download is free and only does anything through `/watch` ("Okay"), Safari through a certificate made on the Mac ("Local cert"), MAC portals later through the helper ("Ok"), no transcoding for now ("Later"), the defaults below ("Ok"), and Windows and Linux later ("Ok").
+
+**What it is.** Tuned Helper (`desktop/mac/`, a Swift package: `HelperCore` holds the rules and the relay, `TunedHelper` the menu-bar app, macOS 13 or later) is a menu-bar app with no Dock icon or window. It listens on `127.0.0.1` only, never `0.0.0.0`, on one of three fixed port pairs (47821/47822, then 47831/47832, then 47841/47842): https on the first port, plain http on the second. Its menu has a status line ("Relaying one stream, 4.1 Mbit/s"), Stop stream, Open at login (on by default), Let Safari use Tuned Helper (while the certificate isn't trusted), Advanced (Allow providers on my home network, off; Allow Tuned preview sites, off; Copy log), About and Quit, in English and the app's 11 languages ("Tuned" never translated).
+
+**Tuned's server is still never in the path.** The page already gets the playlist's login from `/api/account/check` and the channels from the app's copy. When the person plays through the helper, the page hands the channel's link to the helper on `127.0.0.1`, the helper fetches the stream from the provider, and the browser plays from the helper. Nothing about streams, playlists, guides or logins goes to tunedplayer.com.
+
+**The relay is the stream only.** `/watch` never fetches lists, so the helper forwards nothing else: no playlist, guide or Xtream API call.
+
+- **Opening:** `POST /open` with the link. The helper answers with a random 128-bit session id and a path such as `/p/<id>/stream.m3u8`. A Kodi `|User-Agent=…&Referer=…` suffix on the link (core `StreamLink`) becomes those two headers to the provider, and nothing else is passed on.
+- **HLS:** every address in a playlist (variants, segments, keys, maps, renditions) is rewritten to `/p/<id>/r/<n>`. The provider's addresses stay in the helper's memory, so the login in them never reaches a media request in the browser.
+- **One stream connection, ever:**
+  - The helper holds one session.
+  - A new one hangs up the old provider connection and waits for it to close (at most three seconds) before dialling.
+  - The session's provider requests run one at a time.
+  - Nothing prefetches.
+  - Closing the player closes the provider connection: the page sends `DELETE` on Stop, on a channel change, when the one-browser lease is lost and when the page goes away; the helper hangs up the moment the browser drops a stream; a session nobody asks for in 20 seconds closes.
+  - Tested against a stand-in provider that counts its connections (`RelayTests`).
+- **No transcoding (Melvin: "Later"):** a sound or picture the browser can't decode still fails, and the page says so.
+
+**Not an open proxy.**
+
+- It only answers this Mac: the listener is bound to loopback, and the far end is checked again.
+- The Host header must be `127.0.0.1:<port>` or `localhost:<port>`, so a DNS-rebinding page can't reach it.
+- Opening a session needs an allowed Origin: `https://www.tunedplayer.com`, `https://tunedplayer.com` and `https://tuned-devices.vercel.app`. Preview deployments of the `tuned` Vercel project only count with the Allow Tuned preview sites switch, never any `*.vercel.app`.
+- Provider addresses must be public: this Mac, link-local and multicast are always refused, and the home network only with its switch. This is checked before the first request and at each of up to three redirects, as the logo relay does.
+- Only media and HLS playlists come back. HTML, JSON, XML, scripts and other text are refused, so it can't be used to read pages on the person's network.
+
+**Logins stay out of logs.**
+
+- The provider's address lives in memory only.
+- The log (300 lines in memory, Copy log in the menu) holds session ids, statuses and the provider's scheme, host and port, never a path or query (`Redact.describe`, tested).
+- No crash-reporting service, no telemetry, no account in the helper, and it never contacts tunedplayer.com.
+- It doesn't check for updates either: the plan named Sparkle, but `/watch` already knows the newest version (`HELPER_LATEST`) and says "A newer Tuned Helper is available" with the download link. So the helper's only network traffic is the provider the person already uses.
+
+**Browsers on a Mac.**
+
+- **Chrome and Firefox** treat `http://127.0.0.1` as secure, so the http port works from the https page. Chrome asks once, per site, before a public page may reach this computer, so the page asks for the helper only after a direct play fails or once the person has chosen to use it, never on page load, and says just before that the browser may ask.
+- **Safari** may block http loopback as insecure content, so the helper also serves https with its own certificate (Melvin: "Local cert"). The certificate (`LocalCertificate`):
+  - is made on the Mac at first run, for `127.0.0.1` and `localhost` only;
+  - is a leaf, not a certificate authority, so it can't vouch for any other site;
+  - lasts 800 days, under Apple's 825, and is remade 30 days before it expires;
+  - keeps its key in the login keychain;
+  - is trusted for TLS in the person's own trust settings. The first launch asks once ("Let Safari use Tuned Helper?"), and macOS asks for their password. If they decline, the menu item stays, and Chrome and Firefox still work over http.
+- **The page** tries https then http on each port pair, always `127.0.0.1`, never `localhost`. The `/watch` CSP names `https://127.0.0.1:*` and `http://127.0.0.1:*` in `connect-src` and `media-src`.
+- **Untested on real browsers:** current Safari's behaviour with http loopback, whether Chrome's prompt also covers `<video>` loads, and Firefox's trust of the macOS keychain for the https port. The manual check below covers them.
+
+**On `/watch`** (`public/watch/helper.mjs`, tested in `devices/lib/watch-helper.test.mjs`). Only on a Mac, and only while the admin flag **`web_helper`** is on (off by default; previews and localhost always):
+
+- **When a direct play fails:** the page says "Your provider blocks web players. Tuned Helper for Mac can play it from your own computer", with Play with Tuned Helper and Get Tuned Helper for Mac beside Open in VLC.
+- **After Play with Tuned Helper**, which is remembered in that browser:
+  - a failed direct play goes to the helper on its own;
+  - a playlist whose direct play failed goes to the helper first next time, so a person doesn't wait out four 12-second direct tries per channel;
+  - Stop using Tuned Helper forgets both.
+- **When the helper isn't running:** "Tuned Helper isn't running. Open it from Applications, then try again", with Try again and the download.
+- **Order of tries through the helper:** HLS through the browser's own player where it plays HLS (Safari), then hls.js; MPEG-TS through mpegts.js; films through the browser's own player.
+
+**Beside what's built.**
+
+- **Premium and `web_player`:** the gate stays on `/watch`. The helper checks nothing, since it has no account, and the free `.dmg` does nothing without the page.
+- **One-browser lease:** unchanged, and losing it closes the helper's stream too.
+- **Open in VLC:** stays as the last fallback.
+- **The app's copy:** still the only list `/watch` uses, and the app doesn't change.
+- **What stays on the phone or in the app:** recording, downloads, casting, catch-up and the app's own User-Agent setting (not in the synced settings).
+
+**Shipping.**
+
+- **The download:** a Developer ID-signed, notarized `TunedHelper.dmg`, published by hand from the Tuned Helper release workflow (`.github/workflows/mac-helper-release.yml`) as the GitHub release `helper-v<desktop/mac/VERSION>`. It's never marked latest, because the Android updater reads the latest release.
+- **Secrets it needs:** `MAC_DEVELOPER_ID_P12_B64` (the Developer ID Application certificate and key, base64), `MAC_DEVELOPER_ID_P12_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` (an app-specific password for notarization). Without them the workflow builds the unsigned `.dmg` as an artifact and publishes nothing, since Gatekeeper blocks an unsigned download.
+- **Versions:** `HELPER_LATEST` in `helper.mjs` must equal `desktop/mac/VERSION` (a website test checks it), and a release raises both.
+- **CI:** a `mac` job on a macOS runner (`swift test`, then the unsigned `.dmg` from `desktop/mac/scripts/package.sh`) runs only when `desktop/mac/` changes (`scripts/ci-changes.mjs`).
+- **Turning it on:** turn on `web_helper` after the first release is published and the manual check passes. The Premium email and the blog post come with that switch, not before.
+
+**Manual check on a Mac before `web_helper` goes on:**
+
+- Chrome, Safari and Firefox on the production site;
+- a provider without CORS, an http-only provider, and a channel whose link names a User-Agent;
+- a channel change: the provider never sees two connections;
+- closing the tab: the provider connection closes;
+- sleep and wake;
+- quitting the helper mid-stream: the page says so and offers Try again.
+
+**Later:**
+
+- MAC portals through the helper (Melvin: "Ok", see [scope](scope.md#decided-being-built));
+- transcoding (Melvin: "Later");
+- Windows and Linux (Melvin: "Ok", later and not planned).
 
 ## Built: the provider check (Phase 0)
 

@@ -49,6 +49,7 @@ jobs:
       web: ${{ steps.diff.outputs.web }}
       tizen: ${{ steps.diff.outputs.tizen }}
       vega: ${{ steps.diff.outputs.vega }}
+      mac: ${{ steps.diff.outputs.mac }}
       record: ${{ steps.diff.outputs.record }}
       warm: ${{ steps.diff.outputs.warm }}
       tree: ${{ steps.diff.outputs.tree }}
@@ -65,7 +66,7 @@ jobs:
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          everything() { { echo "run=true"; echo "mobile=true"; echo "web=true"; echo "tizen=true"; echo "vega=true"; } >> "$GITHUB_OUTPUT"; exit 0; }
+          everything() { { echo "run=true"; echo "mobile=true"; echo "web=true"; echo "tizen=true"; echo "vega=true"; echo "mac=true"; } >> "$GITHUB_OUTPUT"; exit 0; }
           recorded() {
             desc=$(gh api "repos/$REPO/commits/$1/statuses?per_page=100" \
               --jq '[.[] | select(.context == "CI passed tree")][0] | select(.state == "success") | .description' 2>/dev/null || true)
@@ -513,9 +514,31 @@ jobs:
           path: tv/vega/build/*-release/*.vpkg
           if-no-files-found: error
 
+  # Tuned Helper for Mac (desktop/mac/, docs/decisions/web.md): the Swift tests, which run the relay against a
+  # stand-in provider, and the unsigned .dmg, so a packaging break shows here rather than at release.
+  mac:
+    name: Tuned Helper for Mac
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
+    runs-on: macos-15
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop/mac
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: desktop/mac/.build
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Package.resolved') }}
+      - name: Tests
+        run: swift test
+      - name: Unsigned .dmg
+        run: bash scripts/package.sh
+
   passed:
     name: CI passed
-    needs: [changes, decisions, format, checks, android, device, tizen, vega]
+    needs: [changes, decisions, format, checks, android, device, tizen, vega, mac]
     if: always()
     runs-on: ubuntu-latest
     permissions:

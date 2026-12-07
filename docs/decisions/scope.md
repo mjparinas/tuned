@@ -15,11 +15,13 @@ This file keeps the decisions that don't belong to one area yet: what Tuned will
 
 Each line names Melvin's words and date. Move it into the topic's file when it merges.
 
+- **MAC portals on `/watch` through Tuned Helper for Mac.** Melvin, 2026-12-06: "Ok". The page would reuse the portal session logic in `tv/shared`, the helper would forward that portal's API calls (handshake, profile, channel list, `create_link`) with the MAG box headers to that portal's host only, and `/api/account/check` would hand the portal's MAC to the person's own browser as it hands an Xtream login today. Not built yet ([web](web.md#built-tuned-helper-for-mac-melvin-2026-12-06)).
+
 Everything else that was listed has merged and is recorded in its topic: the app's side of the admin, with usage stats, flags and Send to Tuned ([admin](admin.md)); seats per account and extra seats in Play ([accounts](accounts.md)); never hiding sports and event channels ([channel scan](channel-scan.md)); Downloads by show with space left, offline mode and cache first ([offline](offline.md)); real episode names everywhere ([player](player.md)); actor pages ([people](people.md)); Live Events ([events](events.md)); the full grid guide ([playlist](playlist.md)); profiles with a PIN ([profiles](profiles.md)); phone and TV sync ([sync](sync.md)); Trakt ([Trakt](trakt.md)); Simkl ([Simkl](simkl.md)).
 
 ## Paused
 
-- **A local web helper** that relays streams only on the person's own computer (Stremio-style at `127.0.0.1`), for providers that block browsers. Melvin, 2026-11-19: "i don't want to support relaying right now. that's a future feature". The browser player at `/watch` is built ([web](web.md)); this helper is not.
+- (none). The local web helper paused on 2026-11-19 ("i don't want to support relaying right now. that's a future feature") was approved for Mac on 2026-12-06 and is built as Tuned Helper for Mac ([web](web.md#built-tuned-helper-for-mac-melvin-2026-12-06)). Windows and Linux helpers are later, not planned.
 
 ## Offered, not decided
 
