@@ -44,9 +44,10 @@ export function playTries(url, pageProtocol = "https:") {
 
 /**
  * Plays `url` into `video`, one try at a time. Returns `{ stop, result }` where `result` resolves to
- * `{ ok: true, how }` or `{ ok: false, why, tried }`. Calling `stop` cancels.
+ * `{ ok: true, how }` or `{ ok: false, why, tried }`. Calling `stop` cancels. `tries` replaces the direct tries
+ * (Tuned Helper's address, from helper.mjs).
  */
-export function playStream(video, url, { pageProtocol = location.protocol } = {}) {
+export function playStream(video, url, { pageProtocol = location.protocol, tries: chosen = null } = {}) {
     let stopCurrent = () => {};
     let stopped = false;
     const stop = () => {
@@ -110,7 +111,7 @@ export function playStream(video, url, { pageProtocol = location.protocol } = {}
         });
 
     const result = (async () => {
-        const tries = playTries(url, pageProtocol);
+        const tries = chosen ?? playTries(url, pageProtocol);
         if (!tries.length) return { ok: false, why: "bad link", tried: [] };
         const tried = [];
         for (const t of tries) {

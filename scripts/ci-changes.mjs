@@ -5,9 +5,10 @@
 /**
  * What a changed file belongs to: "docs" (needs nothing), "web" (devices/), "mobile" (the Gradle build), "tizen"
  * (tv/tizen/, the Samsung TV app), "vega" (tv/vega/, the Vega OS app), "tv" (tv/shared/ and tv/core/, which both TV
- * apps use) or "both".
+ * apps use), "mac" (desktop/mac/, Tuned Helper for Mac) or "both".
  */
 export function area(file) {
+    if (file.startsWith("desktop/mac/")) return file.endsWith(".md") ? "docs" : "mac";
     if (file.startsWith("tv/tizen/")) return file.endsWith(".md") ? "docs" : "tizen";
     if (file.startsWith("tv/vega/")) return file.endsWith(".md") ? "docs" : "vega";
     if (file.startsWith("tv/")) return file.endsWith(".md") ? "docs" : "tv";
@@ -48,16 +49,18 @@ export function warmsGradleCache(files) {
         );
 }
 
-/** Whether the mobile app's jobs, the website's tests and each TV app's job need to run for these files. */
+/** Whether the mobile app's jobs, the website's tests, each TV app's job and the Mac helper's need to run. */
 export function needs(files) {
     const list = files.filter(Boolean);
     const areas = new Set(list.map(area));
     const tv = areas.has("tv") || areas.has("both") || list.some(buildsTvCore);
     return {
         mobile: areas.has("mobile") || areas.has("both"),
-        web: areas.has("web") || areas.has("both"),
+        // The website's tests keep /watch's HELPER_LATEST equal to the helper's VERSION.
+        web: areas.has("web") || areas.has("both") || list.includes("desktop/mac/VERSION"),
         tizen: tv || areas.has("tizen"),
         vega: tv || areas.has("vega"),
+        mac: areas.has("mac") || areas.has("both"),
     };
 }
 
@@ -69,7 +72,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (process.argv.includes("--gradle-cache")) {
         console.log(`warm=${warmsGradleCache(files)}`);
     } else {
-        const { mobile, web, tizen, vega } = needs(files);
-        console.log(`mobile=${mobile}\nweb=${web}\ntizen=${tizen}\nvega=${vega}`);
+        const { mobile, web, tizen, vega, mac } = needs(files);
+        console.log(`mobile=${mobile}\nweb=${web}\ntizen=${tizen}\nvega=${vega}\nmac=${mac}`);
     }
 }

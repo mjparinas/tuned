@@ -193,6 +193,18 @@ jobs:
                 await github.rest.pulls.merge({ owner, repo, pull_number: pr.number, merge_method: 'merge' });
                 core.notice(`Merged main back into staging via pull request #${pr.number}.`);
               } catch (me) {
+                if (process.env.HAS_PROMOTE_TOKEN !== 'true') {
+                  // Opened with GITHUB_TOKEN, the pull request starts no CI of its own, so "CI passed" would never
+                  // report on main's commit and auto-merge would wait for ever. Start CI on main; it finds the tree
+                  // already passed and finishes in seconds, and auto-merge then lands the pull request.
+                  try {
+                    await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'ci.yml', ref: 'main' });
+                    core.notice(`Started CI on main for pull request #${pr.number}; it merges itself once CI passes.`);
+                    return;
+                  } catch (de) {
+                    core.warning(`Could not start CI on main (${de.message}).`);
+                  }
+                }
                 core.warning(`Opened PR #${pr.number} to bring main into staging; merge it when CI is green (${me.message}).`);
               }
             };
