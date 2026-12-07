@@ -398,7 +398,10 @@ final class Session: NSObject, URLSessionDataDelegate {
             running.fetch.responder.write(data) { [weak self, weak running] ok in
                 guard let self, let running else { return }
                 running.pending -= data.count
-                if !ok { return running.task?.cancel() }
+                if !ok {
+                    running.task?.cancel()
+                    return
+                }
                 if running.suspended, running.pending < 1024 * 1024, self.current === running {
                     running.suspended = false
                     running.task?.resume()

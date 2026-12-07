@@ -72,8 +72,9 @@ public final class Responder {
 
     public func finish() {
         guard !closed else { return }
-        connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] _ in
-            self?.close()
+        // Held strongly until the send completes, so a one-off error answer still closes its connection.
+        connection.send(content: nil, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { _ in
+            self.close()
         })
     }
 
