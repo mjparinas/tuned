@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.39.0",
+      "date": "2026-12-07",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Browse Movies and Shows on the website Channels page"
+        },
+        {
+          "kind": "new",
+          "text": "Open in VLC when Helper plays but the browser can't"
+        },
+        {
+          "kind": "fixed",
+          "text": "Rebuild website after Channels feature copy change"
+        }
+      ]
+    },
+    {
       "version": "2.38.0",
       "date": "2026-12-06",
       "changes": [
