@@ -50,6 +50,11 @@ object CatalogShare {
         val rating: Double? = null,
         /** How many episodes the show had when shared; 0 when unknown. */
         val episodeHint: Int = 0,
+        /**
+         * Stand-in link when the show can be opened for episodes later: `xtream-series:<id>` or `m3u-show:<key>`.
+         * Empty when unknown (older apps and size-shrunk packs). The website uses it to fetch seasons from Xtream.
+         */
+        val series: String? = null,
     )
 
     fun fingerprint(
@@ -204,6 +209,8 @@ object CatalogShare {
             .append(if (withDetails && s.rating != null) s.rating.toString() else "0")
             .append(',')
             .append(if (withDetails) s.episodeHint.toString() else "0")
+            .append(',')
+            .append(ChannelShare.str(if (withDetails) s.series.orEmpty() else ""))
             .append(']')
     }
 

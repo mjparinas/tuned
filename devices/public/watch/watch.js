@@ -6,7 +6,19 @@
 import { drawNav, finishLoading, flagOn } from "/account/nav.js";
 import { enhanceSelect } from "/select.js";
 import { isPreviewHost } from "/check/verdict.mjs";
-import { ago, applyFilters, fromAppCopy, NO_FILTERS, nowNext, parseWholeIds, platformOf, vlcLink } from "/account/channels/core.mjs";
+import {
+    ago,
+    applyFilters,
+    clickMessage,
+    clickPlan,
+    fileName,
+    fromAppCopy,
+    m3uFor,
+    NO_FILTERS,
+    nowNext,
+    parseWholeIds,
+    platformOf,
+} from "/account/channels/core.mjs";
 import { playStream } from "/watch/player.mjs";
 import {
     closeHelper,
@@ -19,6 +31,15 @@ import {
     setUsesHelper,
     usesHelper,
 } from "/watch/helper.mjs";
+import {
+    afterHelper,
+    DIRECT_FAIL,
+    HELPER_AND_DIRECT_FAIL,
+    HELPER_CODEC_FAIL,
+    HELPER_MISSING,
+    HELPER_OPEN_FAIL,
+    OFFER_HELPER,
+} from "/watch/vlc-fallback.mjs";
 import {
     favouriteIds,
     focusedRow,
@@ -435,9 +456,63 @@ function stop() {
     $("playing-show").textContent = "";
     tell("play-status", "");
     $("stop").hidden = true;
+    resetVlcButton();
     $("vlc").hidden = true;
     showHelperButtons({});
     drawList();
+}
+
+function downloadM3u(name, text) {
+    const blob = new Blob([text], { type: "audio/x-mpegurl" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        const box = document.createElement("textarea");
+        box.value = text;
+        box.setAttribute("readonly", "");
+        box.style.position = "fixed";
+        box.style.opacity = "0";
+        document.body.append(box);
+        box.select();
+        let ok = false;
+        try {
+            ok = document.execCommand("copy");
+        } catch {
+            ok = false;
+        }
+        box.remove();
+        return ok;
+    }
+}
+
+/** Quiet again between plays; a failure that needs VLC promotes it. */
+function resetVlcButton() {
+    const btn = $("vlc");
+    btn.classList.add("quiet");
+    btn.textContent = "Open in VLC";
+}
+
+/**
+ * Open in VLC is the last fallback when the browser (and Helper) can't play the stream. Make it the primary
+ * button and put the remote's / keyboard focus on it so Enter opens VLC without hunting for a quiet control.
+ */
+function promoteOpenInVlc() {
+    const btn = $("vlc");
+    btn.hidden = false;
+    btn.classList.remove("quiet");
+    btn.textContent = "Open in VLC";
+    btn.focus();
 }
 
 // ---------- Tuned Helper for Mac ----------
@@ -462,30 +537,32 @@ function showHelperButtons({ offer = false, retry = false, get = false, using = 
 }
 
 /**
- * Plays `channel` through the helper on this Mac. True when it plays (or the person moved on); false when it didn't,
- * having said why.
+ * Plays `channel` through the helper on this Mac.
+ * Returns `playing` / `moved` when done, or `missing` / `open` / `codec` when it didn't, having said why.
  */
 async function playThroughHelper(channel) {
     tell("play-status", "Asking Tuned Helper on this Mac…", "ok");
     showHelperButtons({});
     const helper = state.helper ?? (await findHelper());
-    if (state.playing !== channel) return true;
+    if (state.playing !== channel) return "moved";
     if (!helper) {
-        tell("play-status", "Tuned Helper isn't running. Open it from Applications, then try again.", "error");
+        tell("play-status", HELPER_MISSING, "error");
         showHelperButtons({ retry: true, get: true, using: true });
-        return false;
+        promoteOpenInVlc();
+        return "missing";
     }
     state.helper = helper;
     const opened = await openThroughHelper(helper.base, channel.url);
     if (state.playing !== channel) {
         if (opened.ok) closeHelper(helper.base, opened.id);
-        return true;
+        return "moved";
     }
     if (!opened.ok) {
         state.helper = null;
-        tell("play-status", "Tuned Helper couldn't open that channel. Try again, or open it in VLC.", "error");
+        tell("play-status", HELPER_OPEN_FAIL, "error");
         showHelperButtons({ retry: true, using: true });
-        return false;
+        promoteOpenInVlc();
+        return "open";
     }
     state.helperSession = { base: helper.base, id: opened.id };
     const nativeHls = $("video").canPlayType("application/vnd.apple.mpegurl") !== "";
@@ -495,7 +572,7 @@ async function playThroughHelper(channel) {
         closeHelperSession();
     };
     const result = await session.result;
-    if (state.playing !== channel || result.why === "stopped") return true;
+    if (state.playing !== channel || result.why === "stopped") return "moved";
     if (result.ok) {
         rememberHelperFirst(localStorage, state.current?.id, true);
         tell(
@@ -506,17 +583,14 @@ async function playThroughHelper(channel) {
             "ok",
         );
         showHelperButtons({ get: helper.outdated, using: true });
-        return true;
+        return "playing";
     }
     closeHelperSession();
     rememberHelperFirst(localStorage, state.current?.id, false);
-    tell(
-        "play-status",
-        "That channel didn't play through Tuned Helper either. The browser may not support its sound or picture. Open it in VLC.",
-        "error",
-    );
+    tell("play-status", HELPER_CODEC_FAIL, "error");
     showHelperButtons({ using: true });
-    return false;
+    promoteOpenInVlc();
+    return "codec";
 }
 
 // ---------- play ----------
@@ -532,6 +606,7 @@ async function play(channel) {
     $("playing-name").textContent = channel.name;
     $("playing-show").textContent = onNow(channel);
     $("stop").hidden = false;
+    resetVlcButton();
     $("vlc").hidden = false;
     showHelperButtons({});
     tell("play-status", "Starting…", "ok");
@@ -541,9 +616,14 @@ async function play(channel) {
     let triedHelper = false;
     if (helperUsed && helperFirst(localStorage, state.current?.id)) {
         triedHelper = true;
-        if (await playThroughHelper(channel)) return;
+        const why = await playThroughHelper(channel);
+        if (why === "playing" || why === "moved") return;
+        // Helper handed the stream over; this browser still can't play its codecs — direct won't help either.
+        if (!afterHelper(why).tryDirect) return;
         if (state.playing !== channel) return;
         tell("play-status", "Starting…", "ok");
+        resetVlcButton();
+        $("vlc").hidden = false;
         showHelperButtons({});
     }
     const session = playStream($("video"), channel.url);
@@ -560,36 +640,35 @@ async function play(channel) {
         return;
     }
     if (triedHelper) {
-        tell(
-            "play-status",
-            "This browser couldn't play that stream, and neither could Tuned Helper. Check that Tuned Helper is open, or open it in VLC.",
-            "error",
-        );
+        tell("play-status", HELPER_AND_DIRECT_FAIL, "error");
         showHelperButtons({ retry: true, using: true });
+        promoteOpenInVlc();
         return;
     }
     if (helperAllowed() && !helperUsed) {
-        tell(
-            "play-status",
-            "Your provider blocks web players. Tuned Helper for Mac can play it from your own computer, or open it in VLC.",
-            "error",
-        );
+        tell("play-status", OFFER_HELPER, "error");
         showHelperButtons({ offer: true, get: true });
+        promoteOpenInVlc();
         return;
     }
-    tell(
-        "play-status",
-        "This browser couldn't play that stream. Open it in VLC, or try Channels and guide. Some providers block web players.",
-        "error",
-    );
+    tell("play-status", DIRECT_FAIL, "error");
+    promoteOpenInVlc();
 }
 
-function openVlc() {
+/**
+ * Same hand-off as Channels and guide: copy the link, open VLC where it has a link of its own, and download a
+ * one-channel playlist when the browser won't copy and VLC can't open.
+ */
+async function openVlc() {
     const channel = state.playing;
     if (!channel) return;
-    const link = vlcLink(channel.url, platform, channel.name);
-    if (link) location.href = link;
-    else navigator.clipboard?.writeText(channel.url).catch(() => {});
+    const { vlc } = clickPlan(channel.url, platform, channel.name);
+    const copying = copyText(channel.url);
+    if (vlc) location.href = vlc;
+    const copied = await copying;
+    if (!vlc && !copied) downloadM3u(fileName(channel.name), m3uFor([channel]));
+    const { text, tone } = clickMessage({ name: channel.name, vlc, copied });
+    tell("play-status", text, tone);
 }
 
 // ---------- start ----------

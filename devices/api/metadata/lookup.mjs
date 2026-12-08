@@ -1,8 +1,10 @@
-// POST /api/metadata/lookup: a signed-in device asks for shared TMDB summary rows by Room cache key
-// (docs/decisions/player.md). Body `{ keys: string[] }`; answer `{ status: "ok", rows: [...] }`.
-import { body, deviceCaller, guarded, json } from "../../lib/auth.mjs";
+// POST /api/metadata/lookup: a signed-in device, or the person's own signed-in browser from our page (Channels
+// cinema), asks for shared TMDB summary rows by Room cache key (docs/decisions/player.md, web.md).
+// Body `{ keys: string[] }`; answer `{ status: "ok", rows: [...] }`.
+import { body, deviceCaller, guarded, json, webAccount } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";
 import { flagsFor } from "../../lib/admin/flags.mjs";
+import { fromOurPage } from "../../lib/library.mjs";
 import { command } from "../../lib/redis.mjs";
 import { readLookup } from "../../lib/tmdb-cache.mjs";
 import { lookupRows } from "../../lib/tmdb-cache-store.mjs";
@@ -24,9 +26,14 @@ async function cacheOn() {
 export function POST(request) {
     return guarded(async () => {
         const device = await deviceCaller(request);
-        if (!device) return json({ status: "signed out" }, 401);
+        let account = device?.account ?? null;
+        if (!device) {
+            if (!fromOurPage(request.headers)) return json({ status: "signed out" }, 401);
+            account = await webAccount(request);
+            if (!account) return json({ status: "signed out" }, 401);
+        }
         if (!(await cacheOn())) return json({ status: "off" }, 404);
-        if (await limited(`rl:meta-lookup:${device.account}`, READS_PER_HOUR)) return json({ status: "too many" }, 429);
+        if (await limited(`rl:meta-lookup:${account}`, READS_PER_HOUR)) return json({ status: "too many" }, 429);
         const read = readLookup(await body(request));
         if (read.error) return json({ status: read.error }, read.error === "too many" ? 429 : 400);
         const rows = await lookupRows(read.keys);
