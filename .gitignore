@@ -26,3 +26,8 @@ kotlin-js-store/
 
 # Bundled Vega release notes generated from its manifest at build time.
 /tv/vega/src/platform/releaseNotes.ts
+
+# Tuned Helper for Mac: SwiftPM build output and the packaged .app and .dmg.
+desktop/mac/.build/
+desktop/mac/dist/
+desktop/mac/.swiftpm/

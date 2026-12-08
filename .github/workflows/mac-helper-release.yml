@@ -1,0 +1,86 @@
+# Tuned Helper for Mac (desktop/mac/, docs/decisions/web.md): a signed, notarized TunedHelper.dmg published as the
+# GitHub release helper-v<desktop/mac/VERSION>. Run by hand only: every production release needs Melvin's go-ahead.
+# Never marked latest, because the Android app's updater reads the latest release. Without the signing secrets it
+# builds the unsigned .dmg as an artifact and publishes nothing (Gatekeeper blocks an unsigned download).
+name: Tuned Helper release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-helper-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: desktop/mac
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "helper-v$version" >/dev/null 2>&1; then
+            echo "::error::helper-v$version is already released. Raise desktop/mac/VERSION and HELPER_LATEST in devices/public/watch/helper.mjs."
+            exit 1
+          fi
+      - name: Signing certificate
+        id: sign
+        env:
+          P12_B64: ${{ secrets.MAC_DEVELOPER_ID_P12_B64 }}
+          P12_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          if [ -z "$P12_B64" ]; then
+            echo "::notice::MAC_DEVELOPER_ID_P12_B64 isn't set, so the .dmg is unsigned and nothing is published."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          echo "$P12_B64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application: [^"]*"' | head -1 | tr -d '"')
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+      - name: Build, sign and notarize
+        env:
+          SIGN_IDENTITY: ${{ steps.sign.outputs.identity }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          swift test
+          bash scripts/package.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tuned-helper-dmg
+          path: desktop/mac/dist/TunedHelper.dmg
+          if-no-files-found: error
+      - name: GitHub release
+        if: steps.sign.outputs.identity != '' && env.APPLE_ID != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "helper-v$VERSION" dist/TunedHelper.dmg \
+            --target "$GITHUB_SHA" \
+            --title "Tuned Helper for Mac $VERSION" \
+            --notes "Plays your provider's streams in Tuned's web player (/watch) from your own Mac. Tuned's servers never see your streams." \
+            --latest=false
+          echo "::notice::Released helper-v$VERSION"
