@@ -93,12 +93,13 @@ The plan (lift the 2026-11-19 deferral for a Mac-only helper on the person's own
   - Stop using Tuned Helper forgets both.
 - **When the helper isn't running:** "Tuned Helper isn't running. Open it from Applications, then try again", with Try again and the download.
 - **Order of tries through the helper:** HLS through the browser's own player where it plays HLS (Safari), then hls.js; MPEG-TS through mpegts.js; films through the browser's own player.
+- **When Helper hands the stream over and the browser still can't play it** (Melvin, 2026-12-07: "That channel didn't play through Tuned Helper either. The browser may not support its sound or picture. Open it in VLC."): the page says exactly that, skips another direct try (same codecs), makes **Open in VLC** the primary button and focuses it, and a click copies the link and opens VLC the same way Channels and guide does (`public/watch/vlc-fallback.mjs`, tested). Blaming "Helper isn't running" is wrong here — the helper did its job; the browser's codecs didn't.
 
 **Beside what's built.**
 
 - **Premium and `web_player`:** the gate stays on `/watch`. The helper checks nothing, since it has no account, and the free `.dmg` does nothing without the page.
 - **One-browser lease:** unchanged, and losing it closes the helper's stream too.
-- **Open in VLC:** stays as the last fallback.
+- **Open in VLC:** the last fallback on every play failure (helper missing, helper open fail, codec fail, or no helper on this device), promoted and focused so it isn't a quiet secondary control.
 - **The app's copy:** still the only list `/watch` uses, and the app doesn't change.
 - **What stays on the phone or in the app:** recording, downloads, casting, catch-up and the app's own User-Agent setting (not in the synced settings).
 
