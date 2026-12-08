@@ -19,7 +19,11 @@ interface ChannelShareDao {
     /** Show cards for the account VOD catalog. */
     @Query(
         "SELECT MIN(rowId) AS id, showName AS name, groupName, logo AS cover, region, adult, year, added, " +
-            "rating, SUM(episodes) AS episodeHint FROM show_groups GROUP BY showKey ORDER BY MIN(sortOrder)",
+            "rating, SUM(episodes) AS episodeHint, " +
+            "(SELECT url FROM items WHERE showKey = show_groups.showKey AND " +
+            "(url LIKE 'xtream-series:%' OR url LIKE 'm3u-show:%') " +
+            "ORDER BY CASE WHEN url LIKE 'xtream-series:%' THEN 0 ELSE 1 END LIMIT 1) AS seriesUrl " +
+            "FROM show_groups GROUP BY showKey ORDER BY MIN(sortOrder)",
     )
     suspend fun shows(): List<SharedShowRow>
 

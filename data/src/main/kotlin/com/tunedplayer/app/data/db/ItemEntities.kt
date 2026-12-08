@@ -122,6 +122,8 @@ data class SharedShowRow(
     val added: Long,
     val rating: Double?,
     val episodeHint: Int,
+    /** Stand-in link (`xtream-series:` / `m3u-show:`) when the playlist still has one for this show. */
+    val seriesUrl: String? = null,
 )
 
 /** A live channel's guide id and link, to match it with its catch-up days. */

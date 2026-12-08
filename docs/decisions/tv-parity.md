@@ -700,6 +700,25 @@ Melvin decided on 2026-12-03 ("do the whats new on the tvs") that both TV apps s
 - **Parser and filters:** `@tuned/shared/release-notes` is a plain TypeScript twin of `:core`'s `ReleaseNotes.kt` (Hermes on Vega cannot load `tuned-core`), supporting both Conventional Commits lines and `## New` / `## Improved` / `## Faster` / `## Fixed` sections. The build also filters common store-unsafe names and obvious changes for other platforms as a second check.
 - **Screen and translations:** full-screen page inside the calibrated overscan margin with no drag handle (`tv/tizen/src/ui/whats-new.tsx`, lazy-loaded via `lazy-whats-new.tsx`; `tv/vega/src/ui/WhatsNewScreen.tsx`), matching Android TV's two-column layout: coloured header + Done on the left, change cards under New, Improved and Fixed pills on the right. Focus starts on the first change (or Done when empty), Up/Down scroll through changes with the focus ring, Left reaches Done, and OK on Done or Back closes it. All 12 languages live in `@tuned/shared/whats-new-copy`, based on Android's `strings_whats_new.xml`.
 
+## Website beside Android (Melvin, 2026-12-08)
+
+The signed-in **Channels and guide** page at `/account/channels` is the browser counterpart to the app's Live TV and VOD browse for people at a desk. It never plays video in the page (VLC or copy only); Premium **Watch** at `/watch` is separate ([web](web.md#website-cinema-melvin-2026-12-08)).
+
+| Feature                                          | Android (phone / TV)                | Website Channels                                                      |
+| ------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------- |
+| Live TV guide, filters, favourites               | Complete                            | Complete (from SharedChannels or provider)                            |
+| Movies and Shows poster browse                   | Complete                            | Complete (from SharedCatalog backup)                                  |
+| Sort (year, rating, A–Z, newest, playlist order) | Complete                            | Complete                                                              |
+| Search across live + movies + shows              | Complete (in-app Search)            | Complete (Search tab)                                                 |
+| TMDB details on a title                          | Complete                            | Partial (lookup cache; no cast pages on web)                          |
+| Play in Tuned's player                           | Complete                            | Not possible (VLC / copy instead)                                     |
+| Show seasons and episodes                        | Complete                            | Partial (Xtream `get_series_info` when CORS allows; else open in app) |
+| Continue watching, downloads, offline            | Complete                            | Not possible                                                          |
+| Profiles (pick who's watching)                   | Complete                            | Complete (profile picker on lists; cinema favourites per profile)     |
+| Rename channels / logos / lists                  | Complete on phone; TV reads account | Complete (lists and rename on web; same backup)                       |
+| Export as M3U                                    | Phone / web only                    | Complete                                                              |
+| MAC portal / playlist file as source             | Complete (app)                      | Partial (live from copy only; MAC says app-only)                      |
+
 ## Related
 
 - [playlist](playlist.md) › Whole-guide search, Grid guide, Live TV list now/next
