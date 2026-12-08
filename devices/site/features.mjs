@@ -64,7 +64,7 @@ export const FEATURE_GROUPS = [
             { title: "Guide reminders", body: "A reminder before a programme starts." },
             {
                 title: "Channels and guide on the web",
-                body: "The same Live TV guide in your browser: filters, logos, and a click that opens VLC or copies the link.",
+                body: "Live TV, Movies and Shows from your app's backup: the guide, poster grids, filters and favourites, and a click that opens VLC or copies the link.",
                 premium: true,
             },
             {

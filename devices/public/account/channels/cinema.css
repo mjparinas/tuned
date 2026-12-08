@@ -1,0 +1,247 @@
+/* Movies and Shows cinema on Channels and guide (docs/decisions/web.md). */
+.browse-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 14px;
+}
+.browse-tabs [role="tab"] {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: var(--on-surface);
+    cursor: pointer;
+    font: inherit;
+}
+.browse-tabs [role="tab"][aria-selected="true"] {
+    background: var(--primary-soft);
+    color: var(--on-primary-soft);
+    border-color: transparent;
+}
+.cinema-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px 16px;
+    margin-bottom: 12px;
+}
+.cinema-bar .field {
+    flex: 0 1 14rem;
+    min-width: 0;
+}
+.cinema-bar .grow {
+    flex: 1 1 16rem;
+}
+.cinema-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 14px 12px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.cinema-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+}
+.cinema-card:focus-visible {
+    outline: 2px solid var(--primary, #7c6cff);
+    outline-offset: 3px;
+    border-radius: 10px;
+}
+.cinema-poster {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    border-radius: 12px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--primary, #7c6cff) 18%, var(--surface, #1a1624));
+    display: grid;
+    place-items: center;
+    color: var(--on-primary-soft, #fff);
+    font-weight: 600;
+    font-size: 1.4rem;
+}
+.cinema-poster img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.cinema-rating {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    z-index: 1;
+    padding: 2px 7px;
+    border-radius: 8px;
+    background: color-mix(in srgb, #000 65%, transparent);
+    color: #fff;
+    font-size: 0.75rem;
+}
+.cinema-card-name {
+    font-size: 0.92rem;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.cinema-card-meta {
+    color: var(--muted, #9a94a8);
+    font-size: 0.8rem;
+}
+.cinema-skeleton {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: 14px 12px;
+}
+.cinema-skeleton .bone-poster {
+    aspect-ratio: 2 / 3;
+    border-radius: 12px;
+    display: block;
+}
+.cinema-skeleton .bone-line {
+    height: 0.85rem;
+    border-radius: 6px;
+    margin-top: 8px;
+    display: block;
+}
+.search-hits {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+.search-hit {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.search-hit:hover,
+.search-hit:focus-visible {
+    background: var(--primary-soft);
+    color: var(--on-primary-soft);
+    border-color: transparent;
+}
+.search-hit .logo,
+.search-hit .cinema-poster {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    aspect-ratio: auto;
+    border-radius: 8px;
+    font-size: 1rem;
+}
+.search-hit .cinema-poster img {
+    object-fit: cover;
+}
+.search-hit-kind {
+    color: var(--muted, #9a94a8);
+    font-size: 0.8rem;
+}
+.cinema-dialog {
+    width: min(720px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    overflow: auto;
+    background: var(--surface, #1a1624);
+    color: var(--on-surface, #fff);
+}
+.cinema-dialog::backdrop {
+    background: color-mix(in srgb, #000 55%, transparent);
+}
+.cinema-hero {
+    position: relative;
+    min-height: 160px;
+    background: color-mix(in srgb, var(--primary, #7c6cff) 22%, #121018);
+}
+.cinema-hero img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    display: block;
+}
+.cinema-detail {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    gap: 16px;
+    padding: 16px 18px 8px;
+    margin-top: -48px;
+    position: relative;
+}
+.cinema-detail .cinema-poster {
+    box-shadow: 0 8px 24px color-mix(in srgb, #000 40%, transparent);
+}
+.cinema-detail-text h2 {
+    margin: 0 0 6px;
+    font-size: 1.35rem;
+}
+.cinema-overview {
+    margin: 10px 0 0;
+    line-height: 1.45;
+}
+.cinema-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+.cinema-seasons {
+    padding: 8px 18px 18px;
+}
+.cinema-season {
+    margin: 0 0 14px;
+}
+.cinema-season h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+}
+.cinema-episodes {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+.cinema-episodes button {
+    width: 100%;
+    text-align: left;
+    min-height: 44px;
+}
+.cinema-note {
+    margin: 0 0 12px;
+}
+@media (max-width: 560px) {
+    .cinema-detail {
+        grid-template-columns: 5.5rem 1fr;
+        margin-top: -36px;
+    }
+    .cinema-hero img {
+        height: 140px;
+    }
+}

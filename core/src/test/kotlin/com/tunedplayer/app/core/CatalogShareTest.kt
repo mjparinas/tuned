@@ -13,13 +13,28 @@ class CatalogShareTest {
             CatalogShare.payload(
                 "74d5b50ccf496f21",
                 listOf(CatalogShare.Movie("Dune", "Sci-Fi", "http://logo", "http://p/movie/{login}/1.mp4", "US", false, 10, 2021, 1, 8.0)),
-                listOf(CatalogShare.Show("Lost", "Drama", "http://cover", "US", false, 20, 2004, 2, 7.5, 121)),
+                listOf(
+                    CatalogShare.Show(
+                        "Lost",
+                        "Drama",
+                        "http://cover",
+                        "US",
+                        false,
+                        20,
+                        2004,
+                        2,
+                        7.5,
+                        121,
+                        series = "xtream-series:99",
+                    ),
+                ),
                 now = 1L,
             )
         assertTrue(json.contains("\"part\":\"all\""))
         assertTrue(json.contains("Dune"))
         assertTrue(json.contains("Lost"))
         assertTrue(json.contains("http://p/movie/{login}/1.mp4"))
+        assertTrue(json.contains("xtream-series:99"))
     }
 
     @Test

@@ -44,6 +44,7 @@ import {
     xtreamPlaylistUrl,
 } from "/account/channels/core.mjs";
 import { wireEdits } from "/account/channels/edits.js";
+import { wireCinema } from "/account/channels/cinema.mjs";
 import {
     favouriteIds,
     focusedRow,
@@ -94,8 +95,32 @@ edits = wireEdits({
     onLibrary: (library) => {
         edits.takeLibrary(library);
         if (state.channels.length) draw();
+        cinema.redraw();
     },
     redraw: () => draw(),
+});
+
+const cinema = wireCinema({
+    $,
+    getState: () => ({
+        profiles: state.profiles,
+        profileId: state.profileId,
+        click: state.click,
+        platform,
+        channels: state.channels.map((c) => edits.display(c)),
+    }),
+    setProfiles: (profiles) => {
+        state.profiles = profiles;
+    },
+    takeLibrary: (library) => edits.takeLibrary(library),
+    openStream: play,
+    download,
+    copyText,
+    toast,
+    tell,
+    probe,
+    candidates,
+    parseServer,
 });
 
 const kindNames = {
@@ -900,6 +925,7 @@ function reset() {
     tell("source", "", "ok");
     tell("count", "", "ok");
     setGuideLoading(true);
+    cinema.reset();
 }
 
 /** Shows the channels: the filters this playlist had last time, and the guide at now. */
@@ -944,6 +970,7 @@ async function open(p) {
         appCopy(p.id),
     ]);
     if (id !== state.loadId) return;
+    cinema.loadCatalog(p.id, login);
     const hasLogin = login.status === "ok";
     if (hasLogin)
         state.wholeUrl =

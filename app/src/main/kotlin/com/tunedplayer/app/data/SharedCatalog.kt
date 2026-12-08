@@ -60,6 +60,7 @@ class SharedCatalog(
                         added = it.added,
                         rating = it.rating,
                         episodeHint = it.episodeHint,
+                        series = it.seriesUrl?.takeIf { url -> url.isNotBlank() },
                     )
                 }
             if (movies.isEmpty() && shows.isEmpty()) return@withContext
