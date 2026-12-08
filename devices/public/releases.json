@@ -11,6 +11,16 @@
       ]
     },
     {
+      "version": "2.37.0",
+      "date": "2026-12-06",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Small delights on the landing page"
+        }
+      ]
+    },
+    {
       "version": "2.36.0",
       "date": "2026-12-05",
       "changes": [
