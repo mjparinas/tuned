@@ -43,4 +43,12 @@ class ScreenLayoutTest {
         assertFalse(ScreenLayout.guideBesideVideo(891, 411)) // a phone in landscape
         assertFalse(ScreenLayout.guideBesideVideo(411, 891))
     }
+
+    @Test
+    fun phoneBrowseLocksToPortrait() {
+        assertTrue(ScreenLayout.lockPhoneBrowsePortrait(isTelevision = false, smallestWidthDp = 411))
+        assertFalse(ScreenLayout.lockPhoneBrowsePortrait(isTelevision = false, smallestWidthDp = 600)) // tablet
+        assertFalse(ScreenLayout.lockPhoneBrowsePortrait(isTelevision = false, smallestWidthDp = 800))
+        assertFalse(ScreenLayout.lockPhoneBrowsePortrait(isTelevision = true, smallestWidthDp = 411)) // TV
+    }
 }

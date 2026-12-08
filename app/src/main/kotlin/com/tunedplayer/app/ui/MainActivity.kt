@@ -37,6 +37,7 @@ import com.tunedplayer.app.ui.common.TvKeyboardHost
 import com.tunedplayer.app.ui.common.TvSafeArea
 import com.tunedplayer.app.ui.common.WithOfflineBanner
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.lockPhoneBrowsePortrait
 import com.tunedplayer.app.ui.common.tvCalibration
 import com.tunedplayer.app.ui.theme.TunedTheme
 import com.tunedplayer.app.updates.UpdateNotice
@@ -64,6 +65,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Phone browse stays portrait; tablets and TVs rotate freely (docs/decisions/large-screens.md).
+        lockPhoneBrowsePortrait()
         // A screen is coming: background work waits for it (docs/decisions/speed.md › Quiet start).
         container.quietStart.screenStarting()
         updates = AppUpdates(this)
