@@ -67,6 +67,8 @@ class GuideGridTest {
         assertEquals(noon, GuideGrid.reveal(noon + 30 * minute, noon + 90 * minute, view, visible))
         // Still on, but started before the view: leave alone, so scrolling channels does not drag time left.
         assertEquals(noon, GuideGrid.reveal(noon - 50 * minute, noon + 10 * minute, view, visible))
+        // A long show still overlapping "now" across the whole view: still leave alone (up/down must not rewind).
+        assertEquals(noon, GuideGrid.reveal(noon - hour, noon + 3 * hour, view, visible))
         // Wholly past the left edge: scroll to its start.
         assertEquals(noon - hour, GuideGrid.reveal(noon - 50 * minute, noon - 10 * minute, view, visible))
         // Off the right edge: scroll to show its start.
