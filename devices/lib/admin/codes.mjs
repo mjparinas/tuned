@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 const LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const KINDS = {
     premium: { label: "Premium for life", product: "premium_lifetime" },
+    premium_yearly: { label: "Premium for one year", product: "premium_yearly" },
     seats: { label: "Extra seats", product: "seat_once" },
 };
 export const MAX_SEATS_PER_CODE = 10;
@@ -31,6 +32,9 @@ export function checkNewCode(input, random = randomBytes) {
     const code = input.code ? normalizeCode(input.code) : newCode(random);
     if (!code) return { error: "Use 4 to 24 letters, digits or dashes." };
     const quantity = kind === "seats" ? Number(input.quantity) : 1;
+    if (kind === "premium" || kind === "premium_yearly") {
+        if (Number(input.quantity) && Number(input.quantity) !== 1) return { error: "Premium codes are one at a time." };
+    }
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_SEATS_PER_CODE)
         return { error: `Seats are 1 to ${MAX_SEATS_PER_CODE}.` };
     const maxUses = Number(input.maxUses ?? 1);

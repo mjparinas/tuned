@@ -7,7 +7,7 @@ import { PREMIUM_YEARLY } from "./accounts.mjs";
 import { PREMIUM_PRICE } from "./email-series.mjs";
 import { SITE, mailReady, sendBatch, tunedMail, unsubscribeUrl } from "./emails.mjs";
 
-/** Redeem under Have a code? on the account page; create the code in the admin (Melvin, 2026-12-09). */
+/** Redeem under Have a code? on the account page (`lib/comeback-code.mjs`, `seed-comeback-code.sql`). */
 export const COMEBACK_CODE = "COMEBACK";
 /** Send once when this many whole days are left on a Stripe trial (Melvin, 2026-12-09: Fitbod-style "ends in 2 days"). */
 export const TRIAL_NOTICE_DAYS = 2;
