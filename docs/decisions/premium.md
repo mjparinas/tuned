@@ -58,3 +58,4 @@ Sold through Google Play Billing, checked on the device and cached, so Premium w
 - US$24.99 once for life (`premium_lifetime`), US$14.99 for the first 30 days after launch.
 - Prices, the trial and the launch discount are set in Play Console on those two product ids; the app shows whatever Play returns.
 - No ads, ever: they slow the first screen and add trackers.
+- **Trial-ending email** (Melvin, 2026-12-09): Stripe yearly checkouts that include a trial get a two-day warning by email ([emails](emails.md)); the app still has no countdowns or nags (`PremiumActivity` only). Play's 7-day trial has no server-side end date yet, so that email is Stripe-only until Play purchases report trial end on the account.

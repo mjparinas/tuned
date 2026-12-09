@@ -29,11 +29,12 @@ const TOPIC_COLOUR = { premium: COLOURS.primary, both: COLOURS.primary, tips: "#
 /**
  * One email in Tuned's look. `m`: kicker (small line above the title), title (also the subject unless `subject`),
  * intro, points, badge ("premium" draws the Premium pill), note (a boxed line under the points: the Premium line),
- * dyk ("Did you know?"), cta { label, url }, image { url, alt, href }, why (the first footer line), footer
- * { unsubscribeUrl, postalAddress } (null for admin emails), rows ([label, value] pairs, for the admin's digest).
+ * dyk ("Did you know?"), cta { label, url }, image { url, alt, href }, closing (a short sign-off above the footer),
+ * why (the first footer line), footer { unsubscribeUrl, postalAddress } (null for admin emails), rows ([label, value]
+ * pairs, for the admin's digest).
  */
 export function tunedMail(m) {
-    const { kicker, title, intro, points = [], badge, note, dyk, cta, image, why, footer, rows = [], subject } = m;
+    const { kicker, title, intro, points = [], badge, note, dyk, cta, image, closing, why, footer, rows = [], subject } = m;
     const foot = [
         why,
         ...(footer
@@ -54,6 +55,7 @@ export function tunedMail(m) {
         ...(note ? [note, ""] : []),
         ...(dyk ? [`Did you know? ${dyk}`, ""] : []),
         ...(cta ? [`${cta.label}: ${cta.url}`, ""] : []),
+        ...(closing ? [closing, ""] : []),
         "--",
         ...foot,
     ].join("\n");
@@ -81,6 +83,7 @@ ${points.length ? `<table role="presentation" cellpadding="0" cellspacing="0" st
 ${note ? `<p style="margin:0 0 16px;padding:12px 14px;border-radius:14px;background:${c.card2};border-left:3px solid ${c.violet};font-size:15px;line-height:1.5;color:${c.text}">${esc(note)}</p>` : ""}
 ${dyk ? `<p style="margin:0 0 16px;padding:12px 14px;border-radius:14px;background:${c.card2};font-size:15px;line-height:1.5;color:${c.muted}"><strong style="color:${c.teal}">Did you know?</strong> ${esc(dyk)}</p>` : ""}
 ${cta ? `<p style="margin:20px 0 22px"><a href="${esc(cta.url)}" style="display:inline-block;background:${c.primary};color:${c.onPrimary};text-decoration:none;font-weight:700;font-size:16px;padding:14px 24px;border-radius:999px">${esc(cta.label)}</a></p>` : ""}
+${closing ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:${c.muted};white-space:pre-line">${esc(closing)}</p>` : ""}
 </td></tr>
 ${image ? `<tr><td style="padding:16px 0 0"><a href="${esc(image.href ?? cta?.url ?? SITE)}"><img src="${esc(image.url)}" width="560" alt="${esc(image.alt)}" style="display:block;width:100%;max-width:560px;height:auto;border-radius:20px;border:1px solid ${c.line}"></a></td></tr>` : ""}
 <tr><td style="padding:22px 6px 0">
@@ -202,7 +205,7 @@ export const mailReady = (env) => Boolean(env.RESEND_API_KEY && env.MAIL_FROM &&
  * Sends up to 100 emails in one Resend call (its batch API, so a run is a request or two, not one per person).
  * `emails` [{ to, mail, unsubscribe, key }]. Returns true when Resend took them.
  */
-export async function sendBatch(emails, env = process.env, fetcher = fetch) {
+export async function sendBatch(emails, env = process.env, fetcher = fetch, batchPrefix = "tuned-series") {
     if (!emails.length) return true;
     const body = emails.map((e) => ({
         from: env.MAIL_FROM,
@@ -218,7 +221,7 @@ export async function sendBatch(emails, env = process.env, fetcher = fetch) {
         headers: {
             Authorization: `Bearer ${env.RESEND_API_KEY}`,
             "Content-Type": "application/json",
-            "Idempotency-Key": `tuned-series-${createHash("sha256")
+            "Idempotency-Key": `${batchPrefix}-${createHash("sha256")
                 .update(emails.map((e) => `${e.account}:${e.key}`).join(","))
                 .digest("hex")}`,
         },

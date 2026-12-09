@@ -700,6 +700,7 @@ const SECTIONS = {
                     "select",
                     { name: "kind" },
                     h("option", { value: "premium" }, "Premium for life"),
+                    h("option", { value: "premium_yearly" }, "Premium for one year"),
                     h("option", { value: "seats" }, "Extra seats"),
                 ),
             ),
@@ -761,7 +762,11 @@ const SECTIONS = {
                     ],
                     d.codes.map((c) => [
                         h("code", {}, c.code),
-                        c.kind === "seats" ? plural(c.quantity, "seat", "seats") : "Premium for life",
+                        c.kind === "seats"
+                            ? plural(c.quantity, "seat", "seats")
+                            : c.kind === "premium_yearly"
+                              ? "Premium for one year"
+                              : "Premium for life",
                         `${num(c.uses)} of ${num(c.max_uses)}`,
                         c.expires_at ? new Date(c.expires_at).toLocaleDateString("en-CA") : "Never",
                         c.note || h("span", { class: "faint" }, "–"),
