@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -389,28 +388,40 @@ private fun TvShowPage(
             // of episode cards begins.
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth()) {
-                    DetailsBackdrop(metadata?.backdrop ?: metadata?.poster ?: poster, onBack)
-                    Row(Modifier.padding(horizontal = 20.dp).offset(y = (-72).dp)) {
-                        AsyncImage(
-                            model = poster ?: R.drawable.placeholder_poster,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier =
-                                Modifier
-                                    .width(112.dp)
-                                    .aspectRatio(2f / 3f)
-                                    .shadow(12.dp, RoundedCornerShape(12.dp))
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        )
-                        Spacer(Modifier.width(16.dp))
-                        Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TitleArt(metadata?.title ?: Titles.display(title), metadata?.logo)
-                            MetaLine(metadata)
+                    // Poster and title sit on the hero's lower edge (not below a full-screen 16:10 band), so the
+                    // name, summary and cast stay above the fold on a short TV.
+                    Box(Modifier.fillMaxWidth()) {
+                        DetailsBackdrop(metadata?.backdrop ?: metadata?.poster ?: poster, onBack)
+                        Row(
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            AsyncImage(
+                                model = poster ?: R.drawable.placeholder_poster,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier =
+                                    Modifier
+                                        .width(112.dp)
+                                        .aspectRatio(2f / 3f)
+                                        .shadow(12.dp, RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            Column(
+                                Modifier.padding(bottom = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                TitleArt(metadata?.title ?: Titles.display(title), metadata?.logo)
+                                MetaLine(metadata)
+                            }
                         }
                     }
                     Column(
-                        Modifier.padding(horizontal = 20.dp).offset(y = (-56).dp),
+                        Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         FlowRow(
