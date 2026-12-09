@@ -178,11 +178,20 @@ class TvSignInViewModel(
         return when (container.cloudSync.restore()) {
             CloudSyncRepository.Restore.RESTORED -> {
                 // Same as Restore from your Tuned account: Who's watching? when the backup asks for it.
-                State.Restored(container.settings.settings.first().asksProfileAtStart())
+                State.Restored(
+                    container.settings.settings
+                        .first()
+                        .asksProfileAtStart(),
+                )
             }
 
-            CloudSyncRepository.Restore.OFFLINE -> State.Offline
-            else -> State.NoBackup
+            CloudSyncRepository.Restore.OFFLINE -> {
+                State.Offline
+            }
+
+            else -> {
+                State.NoBackup
+            }
         }
     }
 
@@ -211,7 +220,11 @@ class TvSignInViewModel(
                 HandoffAccount.link(arrived.plain)?.let { link ->
                     if (!container.tunedAccount.signIn(link)) AppLog.w(TAG, "Couldn't join the phone's Tuned account")
                 }
-                onDone(container.settings.settings.first().asksProfileAtStart())
+                onDone(
+                    container.settings.settings
+                        .first()
+                        .asksProfileAtStart(),
+                )
             } else {
                 AppLog.w(TAG, "The phone sent no playlist")
                 startOver()
