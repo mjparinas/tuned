@@ -130,10 +130,23 @@ class TitleRatings(
                 }
 
                 anyAnswered -> {
-                    // Some landed, some failed: short pause and retry the chunk so the rest can catch up.
-                    failedInARow = 0
+                    // Some landed, some failed: retry the chunk briefly so a flaky title can catch up. Without a
+                    // give-up here a mixed chunk spins forever (answered titles stay ANSWERED from cache, the rest
+                    // keep FAILED) and the bar freezes mid-count — e.g. 570 of 576 on the last six shows.
+                    failedInARow++
                     rateLimitedInARow = 0
-                    delay(RETRY_CHUNK_MS)
+                    if (failedInARow >= GIVE_UP_AFTER) {
+                        val skipped = results.count { it == RatingAsk.FAILED }
+                        AppLog.i(TAG) {
+                            "Skipping $skipped title(s) that aren't answering; resume at $end of ${names.size}"
+                        }
+                        index = end
+                        done = index
+                        running.value = Progress(tv, done, names.size, startedAt)
+                        failedInARow = 0
+                    } else {
+                        delay(RETRY_CHUNK_MS)
+                    }
                 }
 
                 else -> {
