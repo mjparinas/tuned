@@ -559,7 +559,7 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
  * screen says why.
  */
 export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing saved" | "no playlist" | "offline"> {
-    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (665 KB budget).
+    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (670 KB budget).
     const { restoreFromBackup } = await import("@tuned/shared/backup-sync");
     const result = await restoreFromBackup({
         account: tunedAccount,
