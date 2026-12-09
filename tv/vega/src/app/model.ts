@@ -423,6 +423,8 @@ const FOLLOWS_KEY = "events.follows";
 /** The account's own lists and its renamed channels, as last read (the Samsung app's key). */
 const LISTS_KEY = "lists.account";
 const HISTORY_KEY = "history.account";
+/** How often an unfinished film or episode is pushed to the account while it plays. */
+const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
 /** A list's category in Live TV and Movies: this and the list's Android id. */
 export const LIST = "__list:";
 
@@ -1357,8 +1359,10 @@ export class AppModel {
                     refresh: { busy: true, progress: { step: 1, steps: 1, label: t.sharing }, result: null },
                     share: { busy: true, result: null },
                 });
+                // Live TV and Movies/Shows both go up after refresh, as Android SyncWorker does.
                 const shared = await this.shareChannelsNow(false);
-                if (shared === "failed") {
+                const catalog = shared === "failed" ? "failed" : await this.shareCatalogNow(false);
+                if (shared === "failed" || catalog === "failed") {
                     this.set({
                         refresh: { busy: false, result: { ok: false, text: t.shareFailed } },
                         share: { busy: false, result: { ok: false, text: t.shareFailed } },
@@ -2830,6 +2834,12 @@ export class AppModel {
         if (!vod || vod.replay || !where || where.at < 5) return null;
         // Near its end it counts as watched, leaves Continue Watching and starts over next time.
         await this.progress.save(vod.id, vod.titleId ?? this.state.title?.id ?? vod.id, where.at, where.length);
+        // In-progress movies and episodes reach other devices while still watching (throttled), not only on stop.
+        const now = Date.now();
+        if (where.at >= 30 && now - this.lastProgressSyncAt >= PROGRESS_SYNC_EVERY_MS) {
+            this.lastProgressSyncAt = now;
+            this.pushHistory(vod, where.at, where.length);
+        }
         return where;
     }
 
@@ -4335,6 +4345,8 @@ export class AppModel {
     private accountHistory: AccountHistory = NO_HISTORY;
     /** The progress store's key for the playlist and profile in use (Continue watching's account snapshot sits beside it). */
     private progressStoreKey = "";
+    /** Last time an in-progress film or episode was pushed to the account while still playing. */
+    private lastProgressSyncAt = 0;
     private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */

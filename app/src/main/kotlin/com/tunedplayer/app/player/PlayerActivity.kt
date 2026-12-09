@@ -556,7 +556,12 @@ class PlayerActivity : FragmentActivity() {
         )
         updateOverlay(queue[index])
         if (live) dial.onChannel(queue[index].id)
-        if (!live) progressJob = lifecycleScope.launchSafely("Player") { progress.saveProgressEvery(exo) }
+        if (!live) {
+            progressJob =
+                lifecycleScope.launchSafely("Player") {
+                    progress.saveProgressEvery(exo, applicationContext)
+                }
+        }
         if (live && autoTune == null && item.id != CatchUpLinks.ID) backups.attach(exo)
         val target =
             DeferredQueueTarget(exo, playerView, local, streamHeaders, { player === exo }) { q, files ->
