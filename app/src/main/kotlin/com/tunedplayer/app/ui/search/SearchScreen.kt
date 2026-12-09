@@ -274,7 +274,8 @@ fun SearchScreen(
                     TextField(
                         value = text,
                         onValueChange = { vm.query.value = it },
-                        placeholder = { Text(stringResource(R.string.search_everything)) },
+                        // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
                         trailingIcon = searchBoxTrailing(text, { vm.query.value = it }),
                         readOnly = isTelevision(),
                         singleLine = true,

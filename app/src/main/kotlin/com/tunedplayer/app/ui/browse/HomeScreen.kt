@@ -306,27 +306,26 @@ fun HomeScreen(
                 topBar = {
                     // Downloads has its own title bar.
                     if (downloads) return@Scaffold
-                    // On a TV, Search is on the rail (mic-first); the per-tab box would only duplicate typing.
-                    if (tv) {
-                        if (tab.kind == ContentKind.LIVE) {
-                            TvLiveTopBar(
-                                visible = !firstRun,
-                                grid = settings.liveGrid,
-                                onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
-                            )
-                        }
-                        return@Scaffold
-                    }
+                    // Each tab's box searches that tab (channels, movies or shows), on a phone and a TV. The rail's
+                    // Search (and the box's start icon) opens Search everything across all three plus the guide
+                    // (Melvin, 2026-12-08: the one rail search alone wasn't clear about what it did).
                     val search = vm.search(tab.kind)
                     val text by search.collectAsStateWithLifecycle()
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
                         onChange = { search.value = it },
-                        grid = if (tab.kind == ContentKind.LIVE) settings.liveGrid else null,
+                        // On a TV there is no list or guide to switch while the first download is getting ready.
+                        grid =
+                            when {
+                                tab.kind != ContentKind.LIVE -> null
+                                tv && firstRun -> null
+                                else -> settings.liveGrid
+                            },
                         onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
                         onOpenSearch = { onOpenSearch(text.trim()) },
-                        profile = profile.takeIf { settings.profileCount > 1 },
+                        // Profile sits on the TV rail; on a phone it stays beside the box.
+                        profile = profile.takeIf { settings.profileCount > 1 && !tv },
                         onOpenProfiles = onOpenProfiles,
                     )
                 },
@@ -508,7 +507,7 @@ internal fun SearchBarRow(
     onChange: (String) -> Unit,
     grid: Boolean?,
     onToggleGrid: () -> Unit,
-    /** Search everything, from the button at the box's start and the keyboard's search key. Null on a TV, where it is on the rail. */
+    /** Search everything, from the button at the box's start and the keyboard's search key (also on the TV rail). */
     onOpenSearch: (() -> Unit)?,
     /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
     profile: ProfileEntity?,
@@ -821,29 +820,6 @@ internal val TV_INFO_MAX_WIDTH = 260.dp
 /** The profile button beside the search box: its height (56dp, a Material text field's) and the picture inside it. */
 private val PROFILE_BUTTON = 56.dp
 private val PROFILE_BADGE = 48.dp
-
-/** On a TV, Live TV keeps only the guide-grid toggle in the top bar; Search is on the rail. */
-@Composable
-internal fun TvLiveTopBar(
-    visible: Boolean,
-    grid: Boolean,
-    onToggleGrid: () -> Unit,
-) {
-    // There is no list or guide to switch while the first download is getting the channels ready.
-    if (!visible) return
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
-        ) {
-            GridToggleButton(grid, onToggleGrid)
-        }
-    }
-}
 
 /**
  * Live TV: the list or the guide grid, one press away beside search instead of in a menu. A TV has room for its words;

@@ -26,7 +26,7 @@ import kotlin.test.assertEquals
 
 /**
  * No menu beside search on any device (Melvin, 2026-11-19): Settings is on the rail on tablets and TV and in the bottom
- * bar on phones, and search everything is the button at the start of the search box (on a TV, on the rail).
+ * bar on phones, and search everything is the button at the start of the search box (and on a TV, also on the rail).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-xhdpi")
@@ -111,14 +111,23 @@ class HomeRailSettingsTest {
         assertEquals(1, opened)
     }
 
-    /** The first-run message and an empty guide toggle must never be on the TV screen together. */
+    /** While channels are getting ready, Live TV's search row has no guide toggle (nothing to switch yet). */
     @Test
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
     fun aTvHidesTheGuideToggleWhileChannelsAreGettingReady() {
         compose.setContent {
             Column {
                 Text(app.getString(R.string.first_run_loading))
-                TvLiveTopBar(visible = false, grid = false, onToggleGrid = {})
+                SearchBarRow(
+                    text = "",
+                    hint = app.getString(R.string.search_live),
+                    onChange = {},
+                    grid = null,
+                    onToggleGrid = {},
+                    onOpenSearch = {},
+                    profile = null,
+                    onOpenProfiles = {},
+                )
             }
         }
 
@@ -126,11 +135,22 @@ class HomeRailSettingsTest {
         compose.onNodeWithText(app.getString(R.string.grid_show)).assertDoesNotExist()
     }
 
-    /** Once channels exist, the guide toggle returns to the TV's upper-right corner. */
+    /** Once channels exist, the guide toggle sits beside the Live TV search box. */
     @Test
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
     fun aTvShowsTheGuideToggleOnceChannelsAreReady() {
-        compose.setContent { TvLiveTopBar(visible = true, grid = false, onToggleGrid = {}) }
+        compose.setContent {
+            SearchBarRow(
+                text = "",
+                hint = app.getString(R.string.search_live),
+                onChange = {},
+                grid = false,
+                onToggleGrid = {},
+                onOpenSearch = {},
+                profile = null,
+                onOpenProfiles = {},
+            )
+        }
 
         compose.onNodeWithText(app.getString(R.string.grid_show)).assertExists()
     }
