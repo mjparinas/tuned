@@ -123,6 +123,34 @@ class TitleRatingsTest {
     }
 
     @Test
+    fun mixedChunkSkipsStubbornTitlesInsteadOfFreezing() = runTest {
+        // One title answers, one always 500s: without a give-up on mixed chunks the bar froze mid-count
+        // (answered stays ANSWERED from cache; the failure keeps FAILED forever).
+        db.items().insertAll(listOf(film(1, "Dune"), film(2, "Heat")))
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.url.encodedPath
+                    if (path.contains("search")) {
+                        val query = request.url.queryParameter("query").orEmpty()
+                        if (query.contains("Heat", ignoreCase = true)) {
+                            return MockResponse.Builder().code(500).build()
+                        }
+                    }
+                    return MockResponse.Builder().body(hit(path)).build()
+                }
+            }
+
+        ratings.fill(tv = false)
+
+        assertTrue(metadata.answered("Dune", tv = false))
+        assertFalse(metadata.answered("Heat", tv = false))
+        assertEquals(null, ratings.progress.value, "fill finished instead of spinning on the mixed chunk")
+        // A few retries of the failing title, then skip — not an unbounded loop.
+        assertTrue(server.requestCount in 4..30, "retried then skipped: ${server.requestCount}")
+    }
+
+    @Test
     fun askReportsRateLimitedWithoutCaching() = runTest {
         server.enqueue(MockResponse.Builder().code(429).build())
         assertEquals(RatingAsk.RATE_LIMITED, metadata.ask("Dune", tv = false))
