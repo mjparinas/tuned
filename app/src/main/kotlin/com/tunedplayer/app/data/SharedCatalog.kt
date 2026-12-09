@@ -13,8 +13,11 @@ import kotlinx.coroutines.withContext
 
 /**
  * Keeps a copy of the playlist in use's movies and show cards in the Tuned account, so a new or reset device can
- * fill Movies and Shows when the provider download fails (docs/decisions/playlist.md). Runs with the backup
- * ([com.tunedplayer.app.work.CloudSyncWorker]). MAC portals and media servers aren't shared.
+ * fill Movies and Shows when the provider download fails, and so the website's Channels page can browse them
+ * (docs/decisions/playlist.md, web.md › website cinema). Runs with the backup
+ * ([com.tunedplayer.app.work.CloudSyncWorker]) and after every successful playlist refresh
+ * ([com.tunedplayer.app.work.SyncWorker]), like [SharedChannels] for Live TV. MAC portals and media servers aren't
+ * shared.
  */
 class SharedCatalog(
     context: Context,

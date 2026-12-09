@@ -1,5 +1,6 @@
 // Movies and show cards for the Tuned account's VOD catalog (docs/decisions/playlist.md), matching Android
-// `CatalogShare` / `SharedCatalog`. Uploaded with the backup run (and Back up now), not after every Live TV refresh.
+// `CatalogShare` / `SharedCatalog`. Uploaded with the backup run (and Back up now) and after every successful
+// playlist refresh, like SharedChannels for Live TV.
 import { hex, utf8Encode } from "./bytes.ts";
 import type { ChannelListAccess } from "./account-channels.ts";
 import { shareIdForLogin, type ShareLogin } from "./account-channels.ts";
