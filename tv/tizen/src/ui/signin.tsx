@@ -16,7 +16,7 @@ import {
     type PlaylistLogin,
     type SignInCode,
 } from "@tuned/shared";
-import { account, addPlaylist, canAddPlaylist, playlists, tunedAccount } from "../app.ts";
+import { account, addPlaylist, canAddPlaylist, playlists, restoreAccountOnWelcome, tunedAccount } from "../app.ts";
 import { log } from "../log.ts";
 import { BadPlaylistFile, readPickedFile, storePlaylistFile } from "../playlist-files.ts";
 import { tvFetch } from "../net.ts";
@@ -29,6 +29,7 @@ const POLL = 3000;
 export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boolean }) {
     const [code, setCode] = useState<SignInCode | null>(null);
     const [failed, setFailed] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
     const [arrived, setArrived] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [now, setNow] = useState(Date.now());
@@ -39,6 +40,7 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
         let timer: ReturnType<typeof setTimeout> | undefined;
         setCode(null);
         setFailed(false);
+        setProblem(null);
         const poll = async (c: SignInCode) => {
             if (!alive.current) return;
             const taken = await tunedAccount.take(c);
@@ -54,8 +56,21 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
             account.set(await tunedAccount.state());
             if (taken.kind === "signed in") {
                 setArrived(t.signedInPremium);
-                void tunedAccount.refresh().then((x) => account.set(x));
-                if (!props.welcome) setTimeout(() => back(), 1200);
+                const next = await tunedAccount.refresh();
+                if (!alive.current) return;
+                account.set(next);
+                // Welcome: restore the account's playlists and open FirstLoad (as Android TvSignIn / Vega do).
+                // From Settings, just go back — playlists are already on the TV.
+                if (props.welcome) {
+                    const outcome = await restoreAccountOnWelcome();
+                    if (!alive.current) return;
+                    if (outcome !== "restored") {
+                        setArrived(null);
+                        setProblem(outcome === "offline" ? t.relayOffline : t.noPlaylistOnAccount);
+                    }
+                    return;
+                }
+                setTimeout(() => back(), 1200);
                 return;
             }
             setArrived(t.arrived);
@@ -93,9 +108,9 @@ export function SignIn(props: { purpose: "playlist" | "account"; welcome?: boole
                         <p class="ok">
                             <Spinner small /> {arrived}
                         </p>
-                    ) : failed ? (
+                    ) : failed || problem ? (
                         <>
-                            <p class="error">{t.relayOffline}</p>
+                            <p class="error">{problem ?? t.relayOffline}</p>
                             <div class="buttons" data-row>
                                 <Button start kind="primary" label={t.tryAgain} onClick={() => setAttempt((a) => a + 1)} />
                             </div>

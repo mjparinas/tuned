@@ -18,6 +18,7 @@ export const ar: Strings = {
     back: "رجوع",
     arrived: "تم الاستلام. جارٍ إضافة قائمة التشغيل…",
     signedInPremium: "تم تسجيل الدخول إلى حساب Tuned.",
+    noPlaylistOnAccount: "تم تسجيل الدخول إلى حساب Tuned، لكن ليس فيه قائمة تشغيل بعد. أعد المحاولة لإرسالها من هاتفك.",
     xtream: "دخول Xtream",
     link: "رابط قائمة تشغيل",
     stalker: "بوابة MAC",

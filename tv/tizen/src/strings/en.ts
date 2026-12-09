@@ -20,6 +20,7 @@ export const en = {
     back: "Back",
     arrived: "Got it. Adding your playlist…",
     signedInPremium: "Signed in to your Tuned account.",
+    noPlaylistOnAccount: "Signed in to your Tuned account, but it has no playlist yet. Try again to send one from your phone.",
     xtream: "Xtream login",
     link: "Playlist link",
     stalker: "MAC portal",

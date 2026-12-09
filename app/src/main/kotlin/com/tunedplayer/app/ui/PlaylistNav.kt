@@ -76,7 +76,17 @@ fun NavGraphBuilder.playlistScreens(app: AppNav) {
         )
     }
     composable<TvSignInRoute> {
-        TvSignInScreen(onBack = { app.nav.popBackStack() }, onDone = app.openHome)
+        TvSignInScreen(
+            onBack = { app.nav.popBackStack() },
+            // Same exit as Restore from your Tuned account: never leave Welcome underneath after a restore.
+            onDone = { askProfile ->
+                if (askProfile) {
+                    app.nav.navigate(ProfilesRoute(atStart = true)) { popUpTo(0) { inclusive = true } }
+                } else {
+                    app.openHome()
+                }
+            },
+        )
     }
     composable<SendToTvRoute> { entry ->
         SendToTvScreen(link = entry.toRoute<SendToTvRoute>().link, onBack = { app.nav.popBackStack() })

@@ -17,6 +17,8 @@ export const de: Strings = {
     back: "Zurück",
     arrived: "Erhalten. Playlist wird hinzugefügt…",
     signedInPremium: "Bei deinem Tuned-Konto angemeldet.",
+    noPlaylistOnAccount:
+        "Bei deinem Tuned-Konto angemeldet, aber es hat noch keine Playlist. Versuche es erneut, um eine vom Handy zu senden.",
     xtream: "Xtream-Zugang",
     link: "Playlist-Link",
     stalker: "MAC-Portal",
