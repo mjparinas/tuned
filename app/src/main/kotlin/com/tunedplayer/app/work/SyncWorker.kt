@@ -102,7 +102,9 @@ class SyncWorker(
             Widgets.refresh(applicationContext)
             // Keep the account's playlist backup current after every successful refresh, so a new device can fill from
             // it and the website's Channels page has something to show (clients that never shared yet upload here).
+            // Live TV and Movies/Shows both go up: SharedChannels for the guide, SharedCatalog for cinema cards.
             attempt(TAG, "Couldn't save the channel list to the account") { container.sharedChannels.run() }
+            attempt(TAG, "Couldn't save the VOD catalog to the account") { container.sharedCatalog.run() }
             // A copy left running for days still hears about a new release.
             UpdateNotice.checkInBackground(applicationContext)
             Result.success().also {
@@ -157,6 +159,7 @@ class SyncWorker(
         Widgets.refresh(applicationContext)
         // A device that filled from the account still keeps that copy current for others.
         attempt(TAG, "Couldn't save the channel list to the account") { container.sharedChannels.run() }
+        attempt(TAG, "Couldn't save the VOD catalog to the account") { container.sharedCatalog.run() }
         return Result.retry()
     }
 

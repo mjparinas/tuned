@@ -491,8 +491,10 @@ export async function refreshNow(): Promise<void> {
         if (!portalGuide) await refreshGuide(updated);
         if (account.get().signedIn) {
             refresh.set((r) => ({ ...r, step: { id: "share", number: 1, count: 1, progress: null } }));
+            // Live TV and Movies/Shows both go up after refresh, as Android SyncWorker does.
             const shared = await shareChannelsNow(false);
-            if (shared === "failed") {
+            const catalog = shared === "failed" ? "failed" : await shareCatalogNow(false);
+            if (shared === "failed" || catalog === "failed") {
                 const { t } = await import("./strings.ts");
                 refresh.set({ running: false, step: null, startedAt: 0, error: "share", finishedAt: 0 });
                 share.set({ busy: false, result: { ok: false, text: t.shareFailed } });

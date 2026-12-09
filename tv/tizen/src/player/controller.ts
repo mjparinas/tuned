@@ -150,6 +150,9 @@ let guard: OneConnection | null = null;
 let ticket = 0;
 let dialTimer: ReturnType<typeof setTimeout> | undefined;
 let saveTimer: ReturnType<typeof setInterval> | undefined;
+/** Last time an in-progress film or episode was pushed to the account while still playing. */
+let lastProgressSyncAt = 0;
+const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
 /** Learned intro for the current episode's show, and this episode's manual-skip lesson. */
 let learnedIntro: Intro | null = null;
 /** How long this show's credits run, learned from going to the next episode by hand. */
@@ -318,9 +321,12 @@ function savePosition(sync = false, ended = false): void {
     if (finished) void kv.set(positionKey(p.item), JSON.stringify({ at: 0, watchedAt: now })).catch(() => undefined);
     else if (at > 30_000) void kv.set(positionKey(p.item), JSON.stringify({ at: Math.floor(at), watchedAt: now })).catch(() => undefined);
     if (finished || at > 30_000) void remember(p.item, finished && length > 0 ? length : at, length);
-    if (sync && (finished || at > 30_000) && length > 0) {
+    // Push while still watching (throttled) as well as on stop, so in-progress movies and episodes reach other devices.
+    const due = sync || (at > 30_000 && now - lastProgressSyncAt >= PROGRESS_SYNC_EVERY_MS);
+    if (due && (finished || at > 30_000) && length > 0) {
         const profile = accountProfile();
         if (profile && p.item.androidId) {
+            lastProgressSyncAt = now;
             void changeAccount({
                 op: "history",
                 profileId: profile.id,
