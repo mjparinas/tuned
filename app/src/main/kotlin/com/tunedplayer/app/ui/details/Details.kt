@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
@@ -74,6 +75,7 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.library.WatchedButton
@@ -212,7 +214,15 @@ fun DetailsBackdrop(
     onBack: () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
+    // On a 16:9 TV, 16:10 is taller than the screen, so the title, poster and cast start below the fold. Cap the
+    // hero to a band of the screen; phones keep the wide 16:10 frame.
+    val size =
+        if (isTelevision()) {
+            Modifier.fillMaxWidth().height(tvDetailsBackdropHeight(LocalConfiguration.current.screenHeightDp))
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(16f / 10f)
+        }
+    Box(size) {
         AsyncImage(
             model = image ?: R.drawable.placeholder_backdrop,
             contentDescription = null,
@@ -233,6 +243,14 @@ fun DetailsBackdrop(
         }
     }
 }
+
+/**
+ * How tall the cinematic backdrop is on a TV. Kept under half the screen so the overlapping title and poster stay
+ * above the fold on short 16:9 sets (Melvin's Shield is about 480 dp tall).
+ */
+fun tvDetailsBackdropHeight(screenHeightDp: Int): Dp = (screenHeightDp.coerceAtLeast(0) * TV_BACKDROP_OF_SCREEN).dp
+
+private const val TV_BACKDROP_OF_SCREEN = 0.42f
 
 /** Year, runtime and rating on one line. */
 @Composable
