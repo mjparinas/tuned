@@ -25,6 +25,7 @@ export const pl: Strings = {
     back: "Wstecz",
     arrived: "Odebrano. Dodajemy playlistę…",
     signedInPremium: "Zalogowano na konto Tuned.",
+    noPlaylistOnAccount: "Zalogowano na konto Tuned, ale nie ma ono jeszcze playlisty. Spróbuj ponownie, aby wysłać ją z telefonu.",
     xtream: "Logowanie Xtream",
     link: "Link do playlisty",
     stalker: "Portal MAC",

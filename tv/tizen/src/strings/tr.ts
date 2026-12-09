@@ -17,6 +17,7 @@ export const tr: Strings = {
     back: "Geri",
     arrived: "Alındı. Listen ekleniyor…",
     signedInPremium: "Tuned hesabına giriş yapıldı.",
+    noPlaylistOnAccount: "Tuned hesabına giriş yapıldı ama hesapta henüz liste yok. Telefonundan bir liste göndermek için tekrar dene.",
     xtream: "Xtream girişi",
     link: "Liste bağlantısı",
     stalker: "MAC portalı",

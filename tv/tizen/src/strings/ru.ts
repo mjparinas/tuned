@@ -21,6 +21,7 @@ export const ru: Strings = {
     back: "Назад",
     arrived: "Получено. Добавляем плейлист…",
     signedInPremium: "Вы вошли в аккаунт Tuned.",
+    noPlaylistOnAccount: "Вы вошли в аккаунт Tuned, но в нём пока нет плейлиста. Повторите, чтобы отправить его с телефона.",
     xtream: "Вход Xtream",
     link: "Ссылка на плейлист",
     stalker: "MAC-портал",

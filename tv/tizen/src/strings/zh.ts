@@ -18,6 +18,7 @@ export const zh: Strings = {
     back: "返回",
     arrived: "已收到。正在添加你的播放列表…",
     signedInPremium: "已登录你的 Tuned 账号。",
+    noPlaylistOnAccount: "已登录你的 Tuned 账号，但账号里还没有播放列表。请重试，从手机发送一个。",
     xtream: "Xtream 登录",
     link: "播放列表链接",
     stalker: "MAC 门户",

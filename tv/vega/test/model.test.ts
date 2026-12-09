@@ -106,9 +106,17 @@ describe("the Tuned account on Vega", () => {
                 http({
                     "/api/auth/token": () => ({ status: 200, body: { status: "ok", token: "tok", email: "" } }),
                     "/api/account/seat": () => ({ status: 200, body: { seat: "none" } }),
+                    // Real /api/backup body: envelope with the sync copy inside `copy` (accounts.md).
                     "/api/backup": () => ({
                         status: 200,
-                        body: { version: 3, playlists: [{ server: "http://tv.example", username: "u", password: "p", playlistUrl: "" }] },
+                        body: {
+                            fingerprint: "f",
+                            changedAt: 1,
+                            copy: {
+                                version: 3,
+                                playlists: [{ server: "http://tv.example", username: "u", password: "p", playlistUrl: "" }],
+                            },
+                        },
                     }),
                     "/player_api.php": () => ({ status: 200, body: { user_info: { auth: 0 } } }),
                 }),

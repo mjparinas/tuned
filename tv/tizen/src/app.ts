@@ -553,6 +553,34 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
     return true;
 }
 
+/**
+ * Welcome-screen Tuned account sign-in: take the account's backup as it is (playlists, settings, profiles), never
+ * pushing this empty TV over it. Returns whether a playlist was opened so FirstLoad can start; otherwise the sign-in
+ * screen says why.
+ */
+export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing saved" | "no playlist" | "offline"> {
+    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (670 KB budget).
+    const { restoreFromBackup } = await import("@tuned/shared/backup-sync");
+    const result = await restoreFromBackup({
+        account: tunedAccount,
+        store: kv,
+        crypto: crypto as never,
+        log,
+    });
+    if (!result.ok) return result.problem;
+    await adoptBackupSettings(result.settings);
+    const { replaceIntros } = await import("@tuned/shared/intro");
+    const { saveSeriesRules } = await import("@tuned/shared/series-rules");
+    await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
+    await safely("Backup", () => saveSeriesRules(kv, result.seriesRules), undefined);
+    // Profiles / lists / history come from the envelope text; settings already applied above.
+    await takeBackup(result.copyText, { settingsAlreadyApplied: true });
+    // Free keeps one playlist; with Premium every openable one from the backup is added (as a phone handoff does).
+    const wanted = account.get().premium ? result.playlists : result.playlists.slice(0, 1);
+    for (const login of wanted) await addPlaylist(login);
+    return playlists.get().length ? "restored" : "no playlist";
+}
+
 /** One Tuned-account backup round-trip: join settings and compatible playlists. */
 export async function runBackupSync(): Promise<boolean> {
     if (!account.get().signedIn) return false;
