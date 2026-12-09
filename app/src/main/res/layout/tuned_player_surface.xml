@@ -42,20 +42,18 @@
             android:layout_gravity="center"
             android:indeterminate="true" />
 
+        <!-- Literals instead of Media3's private exo_* resources (Lint PrivateResource). -->
         <TextView
             android:id="@id/exo_error_message"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/exo_error_message_height"
+            android:layout_height="32dp"
             android:layout_gravity="center"
-            android:layout_marginBottom="@dimen/exo_error_message_margin_bottom"
-            android:background="@drawable/exo_rounded_rectangle"
+            android:layout_marginBottom="64dp"
             android:gravity="center"
-            android:paddingLeft="@dimen/exo_error_message_text_padding_horizontal"
-            android:paddingRight="@dimen/exo_error_message_text_padding_horizontal"
-            android:paddingTop="@dimen/exo_error_message_text_padding_vertical"
-            android:paddingBottom="@dimen/exo_error_message_text_padding_vertical"
-            android:textColor="@color/exo_white"
-            android:textSize="@dimen/exo_error_message_text_size" />
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="4dp"
+            android:textColor="@android:color/white"
+            android:textSize="14sp" />
 
     </androidx.media3.ui.AspectRatioFrameLayout>
 
