@@ -54,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -215,10 +217,16 @@ fun DetailsBackdrop(
 ) {
     val background = MaterialTheme.colorScheme.background
     // On a 16:9 TV, 16:10 is taller than the screen, so the title, poster and cast start below the fold. Cap the
-    // hero to a band of the screen; phones keep the wide 16:10 frame.
+    // hero to a band of the window; phones keep the wide 16:10 frame. Use the window size, not Configuration's
+    // rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
     val size =
         if (isTelevision()) {
-            Modifier.fillMaxWidth().height(tvDetailsBackdropHeight(LocalConfiguration.current.screenHeightDp))
+            val screenHeight =
+                with(LocalDensity.current) {
+                    LocalWindowInfo.current.containerSize.height
+                        .toDp()
+                }
+            Modifier.fillMaxWidth().height(tvDetailsBackdropHeight(screenHeight))
         } else {
             Modifier.fillMaxWidth().aspectRatio(16f / 10f)
         }
@@ -245,10 +253,10 @@ fun DetailsBackdrop(
 }
 
 /**
- * How tall the cinematic backdrop is on a TV. Kept under half the screen so the overlapping title and poster stay
+ * How tall the cinematic backdrop is on a TV. Kept under half the window so the overlapping title and poster stay
  * above the fold on short 16:9 sets (Melvin's Shield is about 480 dp tall).
  */
-fun tvDetailsBackdropHeight(screenHeightDp: Int): Dp = (screenHeightDp.coerceAtLeast(0) * TV_BACKDROP_OF_SCREEN).dp
+fun tvDetailsBackdropHeight(screenHeight: Dp): Dp = screenHeight.coerceAtLeast(0.dp) * TV_BACKDROP_OF_SCREEN
 
 private const val TV_BACKDROP_OF_SCREEN = 0.42f
 

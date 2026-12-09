@@ -34,9 +34,9 @@ class DetailsBackdropTvTest {
 
     @Test
     fun backdropHeightStaysUnderHalfAShortTv() {
-        assertEquals(201.6f, tvDetailsBackdropHeight(480).value, 0.01f)
-        assertTrue(tvDetailsBackdropHeight(480) < 480.dp / 2)
-        assertTrue(tvDetailsBackdropHeight(540) < 540.dp / 2)
+        assertEquals(201.6f, tvDetailsBackdropHeight(480.dp).value, 0.01f)
+        assertTrue(tvDetailsBackdropHeight(480.dp) < 480.dp / 2)
+        assertTrue(tvDetailsBackdropHeight(540.dp) < 540.dp / 2)
     }
 
     @Test
