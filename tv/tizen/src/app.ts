@@ -52,7 +52,7 @@ import {
     type HistoryEntry,
 } from "@tuned/shared/lists";
 import { parseKeepingIds } from "@tuned/shared/lists";
-import { restoreFromBackup, syncCopyOf } from "@tuned/shared/backup-sync";
+import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { refreshDue } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
@@ -557,6 +557,8 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
  * screen says why.
  */
 export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing saved" | "no playlist" | "offline"> {
+    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (665 KB budget).
+    const { restoreFromBackup } = await import("@tuned/shared/backup-sync");
     const result = await restoreFromBackup({
         account: tunedAccount,
         store: kv,
