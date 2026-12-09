@@ -44,13 +44,10 @@ function rowsOf(results: Found[]): Row[] {
             out.push({ kind: "result", found, key });
         }
     };
+    // Live TV, Movies and Shows first (same order as Android Search), then In the guide.
     push(
         t.liveTv,
         results.filter((r) => r.kind === "live"),
-    );
-    push(
-        t.inGuide,
-        results.filter((r) => r.kind === "guide"),
     );
     push(
         t.movies,
@@ -59,6 +56,10 @@ function rowsOf(results: Found[]): Row[] {
     push(
         t.shows,
         results.filter((r) => r.kind === "show"),
+    );
+    push(
+        t.inGuide,
+        results.filter((r) => r.kind === "guide"),
     );
     return out;
 }

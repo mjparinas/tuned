@@ -41,4 +41,14 @@ object ScreenLayout {
         widthDp: Int,
         heightDp: Int,
     ) = widthDp > heightDp && width(widthDp) == Width.EXPANDED && heightDp >= MEDIUM_DP
+
+    /**
+     * Phone browse and settings stay in portrait so a sideways phone never picks up the tablet rail. Tablets and TVs
+     * rotate freely; the player has its own landscape setting (docs/decisions/large-screens.md).
+     * [smallestWidthDp] is the configuration's smallestScreenWidthDp, which does not flip when the device rotates.
+     */
+    fun lockPhoneBrowsePortrait(
+        isTelevision: Boolean,
+        smallestWidthDp: Int,
+    ) = !isTelevision && smallestWidthDp < MEDIUM_DP
 }

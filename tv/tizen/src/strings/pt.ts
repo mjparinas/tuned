@@ -17,6 +17,7 @@ export const pt: Strings = {
     back: "Voltar",
     arrived: "Recebido. Adicionando sua lista…",
     signedInPremium: "Você entrou na sua conta Tuned.",
+    noPlaylistOnAccount: "Você entrou na sua conta Tuned, mas ela ainda não tem lista. Tente de novo para enviar uma pelo celular.",
     xtream: "Login Xtream",
     link: "Link da lista",
     stalker: "Portal MAC",

@@ -58,12 +58,14 @@ import com.tunedplayer.app.data.TvRelay
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.asksProfileAtStart
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.OneLineCode
 import com.tunedplayer.app.ui.common.unbreakable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
@@ -115,7 +117,9 @@ class TvSignInViewModel(
         data object Offline : State
 
         /** The website signed this TV in to a Tuned account and its backup came back: open the app. */
-        data object Restored : State
+        data class Restored(
+            val askProfile: Boolean,
+        ) : State
 
         /** Signed in to the account, but its backup has no playlist yet. */
         data object NoBackup : State
@@ -172,9 +176,22 @@ class TvSignInViewModel(
         state.value = State.Saving
         if (!container.tunedAccount.signIn(link)) return State.Offline
         return when (container.cloudSync.restore()) {
-            CloudSyncRepository.Restore.RESTORED -> State.Restored
-            CloudSyncRepository.Restore.OFFLINE -> State.Offline
-            else -> State.NoBackup
+            CloudSyncRepository.Restore.RESTORED -> {
+                // Same as Restore from your Tuned account: Who's watching? when the backup asks for it.
+                State.Restored(
+                    container.settings.settings
+                        .first()
+                        .asksProfileAtStart(),
+                )
+            }
+
+            CloudSyncRepository.Restore.OFFLINE -> {
+                State.Offline
+            }
+
+            else -> {
+                State.NoBackup
+            }
         }
     }
 
@@ -194,7 +211,7 @@ class TvSignInViewModel(
     }
 
     /** Takes what arrived and opens the lists. */
-    fun use(onDone: () -> Unit) {
+    fun use(onDone: (askProfile: Boolean) -> Unit) {
         val arrived = state.value as? State.Arrived ?: return
         state.value = State.Saving
         viewModelScope.launchSafely(TAG) {
@@ -203,7 +220,11 @@ class TvSignInViewModel(
                 HandoffAccount.link(arrived.plain)?.let { link ->
                     if (!container.tunedAccount.signIn(link)) AppLog.w(TAG, "Couldn't join the phone's Tuned account")
                 }
-                onDone()
+                onDone(
+                    container.settings.settings
+                        .first()
+                        .asksProfileAtStart(),
+                )
             } else {
                 AppLog.w(TAG, "The phone sent no playlist")
                 startOver()
@@ -222,7 +243,8 @@ class TvSignInViewModel(
 @Composable
 fun TvSignInScreen(
     onBack: () -> Unit,
-    onDone: () -> Unit,
+    /** Opens the app after a playlist is in place; [askProfile] is Who's watching? when the backup asks for it. */
+    onDone: (askProfile: Boolean) -> Unit,
     vm: TvSignInViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -259,8 +281,9 @@ fun TvSignInScreen(
                     Arrived(s.summary, onUse = { vm.use(onDone) }, onNotMine = vm::startOver)
                 }
 
-                TvSignInViewModel.State.Restored -> {
-                    LaunchedEffect(Unit) { onDone() }
+                is TvSignInViewModel.State.Restored -> {
+                    // Never pop back to Welcome: clear the stack into Home / Who's watching? (onboarding.md).
+                    LaunchedEffect(s) { onDone(s.askProfile) }
                     Busy(stringResource(R.string.tv_signin_saving))
                 }
 

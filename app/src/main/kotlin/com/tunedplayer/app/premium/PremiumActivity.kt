@@ -44,6 +44,7 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.LocalTvCalibration
 import com.tunedplayer.app.ui.common.TvSafeArea
+import com.tunedplayer.app.ui.common.lockPhoneBrowsePortrait
 import com.tunedplayer.app.ui.common.tvCalibration
 import com.tunedplayer.app.ui.settings.TunedAccountRows
 import com.tunedplayer.app.ui.theme.TunedTheme
@@ -55,6 +56,7 @@ import com.tunedplayer.app.ui.theme.TunedTheme
 class PremiumActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPhoneBrowsePortrait()
         setContent {
             val s by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val current = s ?: return@setContent

@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.LruCache
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.rememberScrollableState
@@ -187,6 +188,20 @@ private val TV_CHANNEL_WIDTH = 260.dp
 private const val MARGIN = GuideGrid.HOUR
 
 /**
+ * The timeline pans only from a swipe or from [GuideGrid.reveal] when the remote moves onto a programme off an edge.
+ * Compose's default bring-into-view on this horizontal [scrollable] would also pan whenever focus landed on a show
+ * that started before the view (its cell sticks out left), so up/down through channels dragged time backwards on a
+ * TV — especially once the platform TV pivot tried to centre that long cell.
+ */
+internal object GuideTimelineBringIntoView : BringIntoViewSpec {
+    override fun calculateScrollDistance(
+        offset: Float,
+        size: Float,
+        containerSize: Float,
+    ): Float = 0f
+}
+
+/**
  * Live TV as a grid: channels down the side, time across the top, like a TV guide. The channels are the same paged
  * list as the Live TV list (same groups, favourites and search); each row reads only the programmes in view. A swipe
  * across moves every row together. Tapping what's on now plays it; anything else opens that channel's guide, where
@@ -266,7 +281,16 @@ fun GuideGridView(
             }
         val jumpToNow: () -> Unit = { scrollTo(GuideGrid.slotStart(now)) }
 
-        Column(Modifier.fillMaxSize().scrollable(scroll, Orientation.Horizontal)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .scrollable(
+                    state = scroll,
+                    orientation = Orientation.Horizontal,
+                    overscrollEffect = null,
+                    bringIntoViewSpec = GuideTimelineBringIntoView,
+                ),
+        ) {
             TimeHeader(channelWidth, viewSlot, visible, windowFrom, windowTo, now, xOf, jumpToNow)
             Box(Modifier.fillMaxSize()) {
                 val listState = rememberLazyListState()

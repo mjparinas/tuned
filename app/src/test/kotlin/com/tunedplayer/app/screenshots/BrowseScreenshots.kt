@@ -334,9 +334,10 @@ class BrowseScreenshots : Screenshots() {
     @Test fun searchGuide() = shot("browse-search-guide", SearchRoute("planet wild"), wait = text(R.string.search_in_guide))
 
     // On a TV the box's Clear and mic buttons sit beside it, where Right on the remote reaches them (2026-11-21).
+    // Groups are Live TV, Movies, Shows, then In the guide — a film query shows the Movies header on screen.
     @Test
     @Config(qualifiers = TV)
-    fun searchOnTv() = shot("browse-search-tv", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
+    fun searchOnTv() = shot("browse-search-tv", SearchRoute("northern lights"), wait = "Northern Lights")
 
     @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
 

@@ -17,6 +17,7 @@ export const hi: Strings = {
     back: "वापस",
     arrived: "मिल गया। आपकी प्लेलिस्ट जोड़ी जा रही है…",
     signedInPremium: "आपके Tuned खाते में साइन इन हो गया।",
+    noPlaylistOnAccount: "आपके Tuned खाते में साइन इन हो गया, पर उसमें अभी कोई प्लेलिस्ट नहीं है। फ़ोन से एक भेजने के लिए फिर से कोशिश करें।",
     xtream: "Xtream लॉगिन",
     link: "प्लेलिस्ट लिंक",
     stalker: "MAC पोर्टल",
