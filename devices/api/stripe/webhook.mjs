@@ -4,8 +4,9 @@
 // Subscribe the endpoint to checkout.session.completed, customer.subscription.created, .updated, .deleted and
 // charge.refunded.
 import { eventChange, signatureValid } from "../../lib/stripe.mjs";
-import { recordEvent, markRefunded, saveEntitlement, setStripeCustomer } from "../../lib/account-store.mjs";
-import { thanksStore } from "../../lib/email-store.mjs";
+import { entitlement, recordEvent, markRefunded, saveEntitlement, setStripeCustomer } from "../../lib/account-store.mjs";
+import { retentionStore, thanksStore } from "../../lib/email-store.mjs";
+import { afterEntitlementSaved } from "../../lib/premium-retention.mjs";
 import { sendThanks } from "../../lib/premium-thanks.mjs";
 
 export async function POST(request) {
@@ -23,9 +24,12 @@ export async function POST(request) {
         if (change) {
             if (change.customer) await setStripeCustomer(change.customer.account, change.customer.id);
             if (change.entitlement) {
+                const was = await entitlement(change.entitlement.source, change.entitlement.ref);
                 await saveEntitlement(change.entitlement);
                 // Once per purchase (lib/premium-thanks.mjs); a failed send throws, so Stripe's retry tries again.
                 await sendThanks(change.entitlement, { store: thanksStore });
+                // Trial-ending and comeback (lib/premium-retention.mjs); a failed send throws, so Stripe's retry tries again.
+                await afterEntitlementSaved(change.entitlement, was, { store: retentionStore });
             }
             if (change.refund) await markRefunded(change.refund.source, change.refund.ref);
             await recordEvent(event.id);

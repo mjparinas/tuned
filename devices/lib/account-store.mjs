@@ -139,13 +139,49 @@ export async function renameDevice(accountId, deviceId, name) {
     await query(`UPDATE devices SET name = $3 WHERE id = $2 AND account_id = $1`, [accountId, deviceId, name]);
 }
 
+let trialColumnReady = null;
+function ensureTrialColumn() {
+    trialColumnReady ??= query(`ALTER TABLE entitlements ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz`).catch((e) => {
+        trialColumnReady = null;
+        if (!/already exists/i.test(String(e?.message ?? e))) throw e;
+    });
+    return trialColumnReady;
+}
+
+/** One purchase row before it changes, for retention emails and similar. */
+export async function entitlement(source, ref) {
+    await ensureTrialColumn();
+    const rows = await query(`SELECT product, status, expires_at, trial_ends_at FROM entitlements WHERE source = $1 AND ref = $2`, [
+        source,
+        ref,
+    ]);
+    const r = rows[0];
+    if (!r) return null;
+    return {
+        product: r.product,
+        status: r.status,
+        expiresAt: time(r.expires_at),
+        trialEndsAt: time(r.trial_ends_at),
+    };
+}
+
 /** Saves an entitlement from Play or Stripe, keyed by its source and ref, so a repeated event changes nothing. */
-export async function saveEntitlement({ source, ref, account: accountId, product, quantity, status, expiresAt }) {
+export async function saveEntitlement({ source, ref, account: accountId, product, quantity, status, expiresAt, trialEndsAt = null }) {
+    await ensureTrialColumn();
     await query(
-        `INSERT INTO entitlements (source, ref, account_id, product, quantity, status, expires_at, checked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, now())
-         ON CONFLICT (source, ref) DO UPDATE SET quantity = $5, status = $6, expires_at = $7, checked_at = now()`,
-        [source, ref, accountId, product, quantity, status, expiresAt == null ? null : new Date(expiresAt).toISOString()],
+        `INSERT INTO entitlements (source, ref, account_id, product, quantity, status, expires_at, trial_ends_at, checked_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+         ON CONFLICT (source, ref) DO UPDATE SET quantity = $5, status = $6, expires_at = $7, trial_ends_at = $8, checked_at = now()`,
+        [
+            source,
+            ref,
+            accountId,
+            product,
+            quantity,
+            status,
+            expiresAt == null ? null : new Date(expiresAt).toISOString(),
+            trialEndsAt == null ? null : new Date(trialEndsAt).toISOString(),
+        ],
     );
 }
 

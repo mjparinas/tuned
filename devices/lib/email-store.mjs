@@ -129,3 +129,89 @@ export const thanksStore = {
         await query(`DELETE FROM premium_thanks WHERE key = $1 AND account_id = $2`, [key, accountId]);
     },
 };
+
+// ---- Premium retention (lib/premium-retention.mjs) --------------------------------------------------------------
+
+let retentionReady = null;
+function ensureRetention() {
+    retentionReady ??= query(
+        `CREATE TABLE IF NOT EXISTS premium_retention (
+            key text PRIMARY KEY,
+            account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+            sent_at timestamptz NOT NULL DEFAULT now()
+        )`,
+    )
+        .then(() =>
+            query(`ALTER TABLE entitlements ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz`).catch((e) => {
+                if (!/already exists/i.test(String(e?.message ?? e))) throw e;
+            }),
+        )
+        .catch((e) => {
+            retentionReady = null;
+            throw e;
+        });
+    return retentionReady;
+}
+
+export const retentionStore = {
+    async email(accountId) {
+        const rows = await query(`SELECT email FROM accounts WHERE id = $1`, [accountId]);
+        return rows[0]?.email || null;
+    },
+    async name(accountId) {
+        const rows = await query(`SELECT name FROM accounts WHERE id = $1`, [accountId]);
+        return rows[0]?.name || null;
+    },
+    async claim(accountId, key) {
+        await ensureRetention();
+        const rows = await query(`INSERT INTO premium_retention (key, account_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING key`, [
+            key,
+            accountId,
+        ]);
+        return rows.length === 1;
+    },
+    async release(accountId, key) {
+        await ensureRetention();
+        await query(`DELETE FROM premium_retention WHERE key = $1 AND account_id = $2`, [key, accountId]);
+    },
+    async hasOtherLivePremium(accountId, source, ref, now = Date.now()) {
+        await ensureRetention();
+        const rows = await query(
+            `SELECT 1 FROM entitlements e
+             WHERE e.account_id = $1 AND NOT (e.source = $2 AND e.ref = $3)
+               AND e.status = 'active'
+               AND e.product IN ('premium_yearly', 'premium_lifetime')
+               AND (e.expires_at IS NULL OR e.expires_at > $4)
+             LIMIT 1`,
+            [accountId, source, ref, new Date(now).toISOString()],
+        );
+        return rows.length > 0;
+    },
+    /** Stripe yearly trials in the two-day notice window that haven't been emailed yet. */
+    async trialsInNoticeWindow(now = Date.now(), limit = 100) {
+        await ensureRetention();
+        const hi = new Date(now + 2 * 86_400_000).toISOString();
+        const lo = new Date(now + 86_400_000).toISOString();
+        const rows = await query(
+            `SELECT e.source, e.ref, e.account_id AS account, e.product, e.status, e.expires_at, e.trial_ends_at
+             FROM entitlements e
+             JOIN accounts a ON a.id = e.account_id
+             WHERE e.source = 'stripe' AND e.product = 'premium_yearly' AND e.status = 'active'
+               AND e.trial_ends_at IS NOT NULL AND e.trial_ends_at > $1 AND e.trial_ends_at <= $2
+               AND a.email <> ''
+             ORDER BY e.trial_ends_at
+             LIMIT $3`,
+            [lo, hi, limit],
+        );
+        return rows.map((r) => ({
+            source: r.source,
+            ref: r.ref,
+            account: r.account,
+            product: r.product,
+            status: r.status,
+            expiresAt: r.expires_at ? new Date(r.expires_at).getTime() : null,
+            trialEndsAt: r.trial_ends_at ? new Date(r.trial_ends_at).getTime() : null,
+            email: r.email,
+        }));
+    },
+};
