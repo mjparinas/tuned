@@ -151,13 +151,10 @@ export function Search(props: { height: number }) {
         const filmRows = searchItems(movies, query, (i) => i.name, MOVIE_LIMIT);
         const showRows = searchItems(series, query, (i) => i.showName ?? i.name, SHOW_LIMIT);
         const out: Row[] = [];
+        // Live TV, Movies and Shows first (same order as Android Search), then In the guide.
         if (channels.length) {
             out.push({ kind: "header", label: t.live });
             for (const item of channels) out.push({ kind: "channel", item });
-        }
-        if (guideHits.length) {
-            out.push({ kind: "header", label: t.inGuide });
-            for (const hit of guideHits) out.push({ kind: "guide", hit });
         }
         if (filmRows.length) {
             out.push({ kind: "header", label: t.movies });
@@ -166,6 +163,10 @@ export function Search(props: { height: number }) {
         if (showRows.length) {
             out.push({ kind: "header", label: t.shows });
             for (const item of showRows) out.push({ kind: "title", item });
+        }
+        if (guideHits.length) {
+            out.push({ kind: "header", label: t.inGuide });
+            for (const hit of guideHits) out.push({ kind: "guide", hit });
         }
         return out;
     }, [all, guide, query, favs, now]);

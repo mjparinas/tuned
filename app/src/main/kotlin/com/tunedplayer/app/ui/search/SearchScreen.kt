@@ -274,7 +274,8 @@ fun SearchScreen(
                     TextField(
                         value = text,
                         onValueChange = { vm.query.value = it },
-                        placeholder = { Text(stringResource(R.string.search_everything)) },
+                        // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
                         trailingIcon = searchBoxTrailing(text, { vm.query.value = it }),
                         readOnly = isTelevision(),
                         singleLine = true,
@@ -336,23 +337,25 @@ fun SearchScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (r == null) return@LazyColumn
+            // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
+            // and shows (Melvin, 2026-12-08). In the guide stays under those three.
             section(R.string.tab_live, r.channels) { c ->
                 val favourite = c.id in favourites
                 ResultRow(c.name, c.nowTitle ?: c.groupName, c.logo, trailing = {
                     FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
                 }) { onPlay(c.id) }
             }
+            section(R.string.tab_movies, r.movies) { m -> ResultRow(Titles.display(m.name), m.groupName, m.logo) { onOpenMovie(m.id) } }
+            section(R.string.tab_shows, r.shows) { s ->
+                ResultRow(Titles.display(s.showName), s.groupName, rememberShowArt(s.showName, s.logo).image) {
+                    onOpenShow(s.showKey, s.showName)
+                }
+            }
             // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
             section(R.string.search_in_guide, r.guide) { p ->
                 val onNow = p.start <= r.now
                 ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo, initialsOf = p.channelName) {
                     if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
-                }
-            }
-            section(R.string.tab_movies, r.movies) { m -> ResultRow(Titles.display(m.name), m.groupName, m.logo) { onOpenMovie(m.id) } }
-            section(R.string.tab_shows, r.shows) { s ->
-                ResultRow(Titles.display(s.showName), s.groupName, rememberShowArt(s.showName, s.logo).image) {
-                    onOpenShow(s.showKey, s.showName)
                 }
             }
         }
