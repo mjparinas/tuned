@@ -27,6 +27,17 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @OptIn(UnstableApi::class)
 object PlayerSources {
+    /** What the stream being opened started with, for a container the player couldn't read. */
+    internal val lastStream = StreamPeek()
+
+    @Volatile
+    private var redirects: ConcurrentHashMap<Uri, CachedUri>? = null
+
+    /** Drops redirected addresses kept for the next range request, so the next open asks the original link again. */
+    internal fun forgetRedirects() {
+        redirects?.clear()
+    }
+
     /** How long a redirected/resolved VOD URL is reused across Range requests (headers → MKV Cues → resume seek). */
     internal const val REDIRECT_CACHE_TTL_MS = 30_000L
 
@@ -89,11 +100,12 @@ object PlayerSources {
         val resolved =
             if (cacheRedirects) {
                 val cache = ConcurrentHashMap<Uri, CachedUri>()
+                redirects = cache
                 DataSource.Factory { RedirectCacheDataSource(fromPortal.createDataSource(), cache, headers, redirectCacheTtlMs, clock) }
             } else {
                 fromPortal
             }
-        return DefaultDataSource.Factory(context, network(resolved))
+        return StreamPeek.factory(DefaultDataSource.Factory(context, network(resolved)), lastStream)
     }
 
     private data class CachedUri(
@@ -128,7 +140,14 @@ object PlayerSources {
             }
             val length = upstream.open(dataSpec)
             val finalUri = upstream.uri
-            if (finalUri != null && finalUri != dataSpec.uri) {
+            val type =
+                upstream.responseHeaders.entries
+                    .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+                    ?.value
+                    ?.firstOrNull()
+                    .orEmpty()
+            // A page or an empty refusal is not the edge to reuse for the next range request or for Try again.
+            if (finalUri != null && finalUri != dataSpec.uri && !StreamPeek.refusalType(type)) {
                 cache[dataSpec.uri] = CachedUri(finalUri, clock())
             }
             return length

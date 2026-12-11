@@ -663,6 +663,18 @@ class PlayerActivity : FragmentActivity() {
         override fun onPlayerError(error: PlaybackException) {
             AppLog.w("Player", "Playback error: ${error.errorCodeName}", error)
             val p = player ?: return
+            // A page, an empty answer or a playlist can come back instead of the video; try those again first.
+            val busy = { text: String -> loading.show(text, busy = true) }
+            val words = { n: Int, of: Int -> getString(R.string.player_reconnecting_try, n, of) }
+            if (extras.retryUnreadable(error, p, busy, words)) return
+            afterUnreadable(error, p, live)
+        }
+
+        fun afterUnreadable(
+            error: PlaybackException,
+            p: ExoPlayer,
+            live: Boolean,
+        ) {
             // Auto-tune: a channel that fails while being tried is dead; move straight on to the next one.
             val tuner = autoTune
             if (tuner != null && tuner.searching) {
@@ -701,7 +713,9 @@ class PlayerActivity : FragmentActivity() {
             }
             // A live channel that died for good: play a backup copy of it if there is one. Then say so in the player, in
             // words with Try again; the error code stays in the log above ([PlayerFailure]).
-            val sayError: (Boolean) -> Unit = { copiesTried -> extras.failure.show(error, noCopy = copiesTried) }
+            val sayError: (Boolean) -> Unit = { copiesTried ->
+                extras.failure.show(error, noCopy = copiesTried, refused = extras.refusedBody())
+            }
             val failedId = p.currentMediaItem?.mediaId?.toLongOrNull()
             playUsage.failed(queue.firstOrNull { it.id == failedId }, error)
             if (!live || !backups.takeOver(failedId, onNone = sayError)) sayError(false)

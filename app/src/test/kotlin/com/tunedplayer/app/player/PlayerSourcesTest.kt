@@ -159,6 +159,72 @@ class PlayerSourcesTest {
     }
 
     @Test
+    fun `a forgotten redirect asks the original address again`() {
+        MockWebServer().use { server ->
+            server.start()
+            val edgeUrl = server.url("/edge/ep1.mkv").toString()
+            server.enqueue(MockResponse(code = 302, headers = Headers.headersOf("Location", edgeUrl)))
+            server.enqueue(MockResponse(code = 200, body = "hdr"))
+            server.enqueue(MockResponse(code = 200, body = "cached"))
+            server.enqueue(MockResponse(code = 302, headers = Headers.headersOf("Location", edgeUrl)))
+            server.enqueue(MockResponse(code = 200, body = "again"))
+
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val factory =
+                PlayerSources.factory(
+                    context = context,
+                    http = OkHttpClient(),
+                    userAgent = "Tuned/test",
+                    cacheRedirects = true,
+                    clock = { 1_000L },
+                )
+            val original = server.url("/series/1.mkv").toString().toUri()
+            assertEquals("hdr", readAll(factory.createDataSource(), original))
+            assertEquals("cached", readAll(factory.createDataSource(), original))
+            PlayerSources.forgetRedirects()
+            assertEquals("again", readAll(factory.createDataSource(), original))
+
+            assertEquals("/series/1.mkv", server.takeRequest().target)
+            assertEquals("/edge/ep1.mkv", server.takeRequest().target)
+            assertEquals("/edge/ep1.mkv", server.takeRequest().target)
+            assertEquals("/series/1.mkv", server.takeRequest().target)
+            assertEquals("/edge/ep1.mkv", server.takeRequest().target)
+        }
+    }
+
+    @Test
+    fun `a redirected page is not reused for the next request`() {
+        MockWebServer().use { server ->
+            server.start()
+            val edgeUrl = server.url("/edge/busy").toString()
+            server.enqueue(
+                MockResponse(code = 302, headers = Headers.headersOf("Location", edgeUrl)),
+            )
+            server.enqueue(MockResponse(code = 200, headers = Headers.headersOf("Content-Type", "text/html"), body = "<html>busy</html>"))
+            server.enqueue(MockResponse(code = 302, headers = Headers.headersOf("Location", edgeUrl)))
+            server.enqueue(MockResponse(code = 200, body = "video"))
+
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val factory =
+                PlayerSources.factory(
+                    context = context,
+                    http = OkHttpClient(),
+                    userAgent = "Tuned/test",
+                    cacheRedirects = true,
+                    clock = { 1_000L },
+                )
+            val original = server.url("/series/1.mkv").toString().toUri()
+            assertEquals("<html>busy</html>", readAll(factory.createDataSource(), original))
+            assertEquals("video", readAll(factory.createDataSource(), original))
+
+            assertEquals("/series/1.mkv", server.takeRequest().target)
+            assertEquals("/edge/busy", server.takeRequest().target)
+            assertEquals("/series/1.mkv", server.takeRequest().target)
+            assertEquals("/edge/busy", server.takeRequest().target)
+        }
+    }
+
+    @Test
     fun `VOD uses keyframe-aligned seek parameters while live keeps default`() {
         assertEquals(SeekParameters.PREVIOUS_SYNC, PlayerSetup.seekParameters(live = false))
         assertEquals(SeekParameters.DEFAULT, PlayerSetup.seekParameters(live = true))
