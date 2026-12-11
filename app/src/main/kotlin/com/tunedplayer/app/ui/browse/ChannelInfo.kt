@@ -74,7 +74,7 @@ internal fun ChannelInfoPane(
 @Composable
 private fun ChannelDetails(channel: ChannelWithNow) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Logo(channel.logo, Modifier.size(width = 96.dp, height = 64.dp))
+        Logo(channel.logo, Modifier.size(width = 96.dp, height = 64.dp), name = channel.name)
         Spacer(Modifier.width(16.dp))
         Column {
             if (channel.number > 0) {

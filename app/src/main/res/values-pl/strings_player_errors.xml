@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Nie można połączyć się z tym strumieniem. Sprawdź połączenie z internetem i spróbuj ponownie.</string>
+    <string name="player_error_timeout">Strumień zbyt długo nie odpowiadał. Twój dostawca może być przeciążony, spróbuj ponownie za chwilę.</string>
+    <string name="player_error_refused">Twój dostawca odrzucił ten strumień. Może nie jest teraz nadawany albo Twoje konto wykorzystuje już wszystkie połączenia.</string>
+    <string name="player_error_format">Ten strumień ma format, którego to urządzenie nie odtworzy.</string>
+    <string name="player_error_other">Ten strumień zatrzymał się i nie chce ruszyć. Może jest teraz niedostępny.</string>
+    <string name="player_next_in">Następny odcinek za %1$d</string>
+    <string name="player_next_cancel">Anuluj</string>
+    <string name="player_up_next">Następnie: %1$s</string>
+</resources>

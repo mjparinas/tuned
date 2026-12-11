@@ -19,6 +19,7 @@ import { checkAudioTracks, type AudioTrackSupport } from "@tuned/shared/audio-ch
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
+import { creditsLength, getLearnedCredits, learnCredits, setLearnedCredits, showCreditsButton } from "@tuned/shared/credits";
 import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, type Intro } from "@tuned/shared/intro";
 import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
 import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
@@ -35,12 +36,26 @@ import {
 } from "@tuned/shared/playbackTracks";
 import { beginReplay, tickReplay, type ReplayCaptionsState } from "@tuned/shared/replayCaptions";
 import { step as stepOffset } from "@tuned/shared/subtitleOffset";
+import { stepPast } from "@tuned/shared/locks";
 import { kv } from "../db.ts";
 import { log } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { store } from "../state.ts";
-import { account, accountHistoryEntry, accountProfile, current, currentProfile, rememberLastChannel, redactor, settings } from "../app.ts";
-import { changeAccount } from "../my-lists.ts";
+import { t } from "../strings.ts";
+import {
+    account,
+    accountHistoryEntry,
+    accountProfile,
+    current,
+    currentProfile,
+    lockAsk,
+    profiles,
+    refused,
+    rememberLastChannel,
+    redactor,
+    settings,
+} from "../app.ts";
+import { changeAccount, notice } from "../my-lists.ts";
 import { rememberRecentChannel } from "../recent.ts";
 import { bindSleepStop, sleepItemEnded, sleepWatchingEnded } from "../sleep-bridge.ts";
 import { remember } from "../watching.ts";
@@ -135,8 +150,13 @@ let guard: OneConnection | null = null;
 let ticket = 0;
 let dialTimer: ReturnType<typeof setTimeout> | undefined;
 let saveTimer: ReturnType<typeof setInterval> | undefined;
+/** Last time an in-progress film or episode was pushed to the account while still playing. */
+let lastProgressSyncAt = 0;
+const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
 /** Learned intro for the current episode's show, and this episode's manual-skip lesson. */
 let learnedIntro: Intro | null = null;
+/** How long this show's credits run, learned from going to the next episode by hand. */
+let learnedCredits: number | null = null;
 let lesson = new Lesson();
 let skippingIntro = false;
 let showKey: string | null = null;
@@ -195,9 +215,11 @@ export const playerEvents = {
         savePosition(true, true);
         tell("stop", p.item, length, length);
         if (sleepItemEnded()) return;
-        // Auto-play next episode of the same show when Settings says so (Android's pauseAtEndOfMediaItems).
-        if (p.item.kind === "series" && settings.get().autoPlayNext && nextEpisodeItem()) {
-            void playNextEpisode();
+        // Auto-play next episode of the same show when Settings says so: a short countdown first, with Cancel
+        // (Android's pauseAtEndOfMediaItems and its Up next card).
+        const next = p.item.kind === "series" && settings.get().autoPlayNext ? nextEpisodeItem() : null;
+        if (next) {
+            startUpNext(next);
             return;
         }
         void finish(false);
@@ -299,9 +321,12 @@ function savePosition(sync = false, ended = false): void {
     if (finished) void kv.set(positionKey(p.item), JSON.stringify({ at: 0, watchedAt: now })).catch(() => undefined);
     else if (at > 30_000) void kv.set(positionKey(p.item), JSON.stringify({ at: Math.floor(at), watchedAt: now })).catch(() => undefined);
     if (finished || at > 30_000) void remember(p.item, finished && length > 0 ? length : at, length);
-    if (sync && (finished || at > 30_000) && length > 0) {
+    // Push while still watching (throttled) as well as on stop, so in-progress movies and episodes reach other devices.
+    const due = sync || (at > 30_000 && now - lastProgressSyncAt >= PROGRESS_SYNC_EVERY_MS);
+    if (due && (finished || at > 30_000) && length > 0) {
         const profile = accountProfile();
         if (profile && p.item.androidId) {
+            lastProgressSyncAt = now;
             void changeAccount({
                 op: "history",
                 profileId: profile.id,
@@ -314,15 +339,28 @@ function savePosition(sync = false, ended = false): void {
     }
 }
 
+/**
+ * A locked channel (profiles.md): the parental PIN opens every lock and then `go` runs; a kids profile is told it's
+ * locked and nothing opens. Nothing reaches the stream before then.
+ */
+function askToOpen(go: () => void): void {
+    if (currentProfile()?.kids) return void notice.set(t.lockRefused);
+    // The TV can't create a parental PIN; phone locks still hold until one exists on the account.
+    if (!profiles.get().parentalPin) return void notice.set(t.lockNoPin);
+    lockAsk.set({ toOpen: true, then: go });
+}
+
 /** Plays [item]; channel up and down then walk [list]. For a series, [list] is the show's episodes. */
 export async function play(item: Item, list: readonly Item[] = [item], startAt = 0): Promise<void> {
     if (!guard) return;
+    if (refused(item)) return askToOpen(() => void play(item, list, startAt));
     const before = playback.get();
     const previous = before.item && before.item.id !== item.id && before.item.kind === "live" ? before.item : before.previous;
     savePosition(true);
     // What played before stops where it got to, before the next one opens.
     if (before.item && before.state === "playing") tell("stop", before.item);
     const mine = ++ticket;
+    clearUpNext();
     endReplay();
     clearCue();
     const note = before.note && before.item?.id === item.id ? before.note : null;
@@ -331,6 +369,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     lesson = new Lesson();
     skippingIntro = false;
     learnedIntro = await loadLearned(showKey);
+    learnedCredits = showKey ? await getLearnedCredits(kv, showKey).catch(() => null) : null;
     if (mine !== ticket) return;
     playback.set({ ...IDLE, item, list, state: "opening", previous, note });
     rememberLastChannel(item);
@@ -372,6 +411,10 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
  * one connection. False when the channel can't make a link for it, so the screen can say so.
  */
 export async function playReplay(channel: Item, programme: Programme): Promise<boolean> {
+    if (refused(channel)) {
+        askToOpen(() => void playReplay(channel, programme));
+        return true;
+    }
     const catchUp = decodeCatchUp(channel.catchUp, channel.catchUpDays);
     const link = catchUp
         ? catchUpLink(channel.url, catchUp, programme.start, programme.stop, Date.now(), current()?.timezone ?? null)
@@ -405,6 +448,7 @@ export async function stop(): Promise<void> {
 }
 
 async function finish(sync = true): Promise<void> {
+    clearUpNext();
     if (playback.get().state === "idle") return;
     sleepWatchingEnded();
     try {
@@ -426,7 +470,7 @@ async function finish(sync = true): Promise<void> {
 
 bindSleepStop(stop);
 
-/** Channel up (+1) or down (-1) through the list, wrapping round. */
+/** Channel up (+1) or down (-1) through the list, wrapping round and past channels the locks keep shut. */
 export function step(by: 1 | -1): void {
     const p = playback.get();
     if (!p.item || p.item.kind !== "live" || p.list.length < 2) return;
@@ -434,13 +478,15 @@ export function step(by: 1 | -1): void {
         0,
         p.list.findIndex((i) => i.id === p.item?.id),
     );
-    const next = p.list[(at + by + p.list.length) % p.list.length];
-    void play(next, p.list);
+    const next = stepPast(p.list, at, by, refused);
+    if (next) void play(next, p.list);
 }
 
 export function flipBack(): void {
     const p = playback.get();
-    if (p.previous) void play(p.previous, p.list.some((i) => i.id === p.previous?.id) ? p.list : [p.previous]);
+    if (!p.previous) return;
+    if (refused(p.previous)) return void notice.set(t.lockRefused);
+    void play(p.previous, p.list.some((i) => i.id === p.previous?.id) ? p.list : [p.previous]);
 }
 
 /** A number key: digits gather for 1.5 seconds (or four digits), then that channel number plays. */
@@ -452,7 +498,8 @@ export function dial(digit: number, channels: readonly Item[]): void {
         playback.set((p) => ({ ...p, dial: "" }));
         const number = Number(typed);
         const found = channels.find((c) => c.number === number);
-        if (found) void play(found, channels);
+        if (found && refused(found)) notice.set(t.lockRefused);
+        else if (found) void play(found, channels);
     };
     if (typed.length >= 4) go();
     else dialTimer = setTimeout(go, 1500);
@@ -521,6 +568,38 @@ export function skipIntro(): void {
     player.seek(offer.endMs);
 }
 
+/** Seconds the Next episode countdown runs at the end of an episode before the next one plays. */
+export const UP_NEXT_SECONDS = 8;
+/** The episode the countdown will play and when, or null when none is counting down. */
+export const upNext = store<{ item: Item; at: number } | null>(null);
+let upNextTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearUpNext(): void {
+    clearTimeout(upNextTimer);
+    upNextTimer = undefined;
+    if (upNext.get()) upNext.set(null);
+}
+
+function startUpNext(next: Item): void {
+    clearUpNext();
+    upNext.set({ item: next, at: Date.now() + UP_NEXT_SECONDS * 1000 });
+    upNextTimer = setTimeout(() => playUpNextNow(), UP_NEXT_SECONDS * 1000);
+}
+
+/** Plays the counted-down episode at once (its button, or the countdown reaching 0). */
+export function playUpNextNow(): void {
+    const waiting = upNext.get();
+    clearUpNext();
+    if (waiting) void play(waiting.item, playback.get().list, 0);
+}
+
+/** Cancel on the countdown: the episode has ended, so the player closes as it would without auto-play. */
+export function cancelUpNext(): void {
+    if (!upNext.get()) return;
+    clearUpNext();
+    void finish(false);
+}
+
 /** Labelled Next episode: same show, last 10% (≤90 s). */
 export function nextEpisodeVisible(): boolean {
     const p = playback.get();
@@ -528,11 +607,37 @@ export function nextEpisodeVisible(): boolean {
     return !!nextEpisodeItem() && nearEpisodeEnd(player.duration(), player.position());
 }
 
-/** Starts the next episode; the old stream closes first through OneConnection. */
-export async function playNextEpisode(): Promise<void> {
+/**
+ * Whether Skip credits should show: an episode with a next one, in its credits (the show's learned length, else
+ * Settings'). With the controls up near the end, the labelled Next episode button is already there.
+ */
+export function skipCreditsVisible(controlsUp: boolean): boolean {
+    const p = playback.get();
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || !nextEpisodeItem()) return false;
+    const at = player.position();
+    const length = player.duration();
+    if (controlsUp && nearEpisodeEnd(length, at)) return false;
+    return showCreditsButton(at, length, creditsLength(learnedCredits, settings.get().skipCreditsMs, length));
+}
+
+/** Skip credits: the next episode, without teaching anything (only a press of Next by hand does). */
+export function skipCredits(): void {
+    void playNextEpisode(false);
+}
+
+/**
+ * Starts the next episode; the old stream closes first through OneConnection. Going there by hand near the end
+ * teaches how long this show's credits run, for Skip credits on its next episodes.
+ */
+export async function playNextEpisode(byHand = true): Promise<void> {
     const next = nextEpisodeItem();
     const p = playback.get();
     if (!next || !p.item) return;
+    if (byHand && player && p.state === "playing" && showKey) {
+        const length = learnCredits(player.position(), player.duration());
+        // Saved before the next episode opens, so that episode already reads it.
+        if (length != null) await setLearnedCredits(kv, showKey, length).catch(() => undefined);
+    }
     await play(next, p.list, 0);
 }
 

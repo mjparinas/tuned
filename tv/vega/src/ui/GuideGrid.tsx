@@ -7,9 +7,10 @@
 import { clampStart, earliest, HOUR, latest, overlapping, replayable, reveal, slotStart, ticks } from "@tuned/shared/guide";
 import * as React from "react";
 import { FlatList, Image, Text, View, type ViewToken } from "react-native";
-import type { AppModel, State } from "../app/model";
+import type { AppModel, LockMark, State } from "../app/model";
 import type { Channel, GuideProgramme } from "../core/models";
 import { detailLine } from "../core/progress";
+import { LockBadge } from "./Locks";
 import { Focusable, Spinner } from "./parts";
 import { locale, t } from "./strings";
 import { colours, useDp } from "./theme";
@@ -172,6 +173,7 @@ export function GuideGrid({
                 renderItem={({ item, index }) => (
                     <GridRow
                         channel={item}
+                        lock={model.lockMark(item)}
                         programmes={state.grid[item.id]}
                         reminders={state.reminders}
                         showNumber={state.prefs.channelNumbers}
@@ -197,6 +199,7 @@ export function GuideGrid({
 
 function GridRow({
     channel,
+    lock,
     programmes,
     reminders,
     showNumber,
@@ -212,6 +215,7 @@ function GridRow({
     onPress,
 }: {
     channel: Channel;
+    lock: LockMark;
     programmes: GuideProgramme[] | undefined;
     reminders: State["reminders"];
     showNumber: boolean;
@@ -248,6 +252,7 @@ function GridRow({
                 <Text numberOfLines={1} style={{ flex: 1, color: colours.text, fontSize: dp(14) }}>
                     {channel.name}
                 </Text>
+                <LockBadge mark={lock} size={12} />
             </View>
             <View style={{ width: timeline, height: dp(ROW - 6), overflow: "hidden" }}>
                 {programmes === undefined ? (

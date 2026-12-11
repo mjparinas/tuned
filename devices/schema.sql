@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS entitlements (
     quantity integer NOT NULL DEFAULT 1,
     status text NOT NULL,
     expires_at timestamptz,
+    trial_ends_at timestamptz,
     checked_at timestamptz NOT NULL DEFAULT now(),
     created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (source, ref)
@@ -114,4 +115,21 @@ CREATE TABLE IF NOT EXISTS email_sends (
     key text NOT NULL,
     sent_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (account_id, key)
+);
+
+-- The Premium thank-you (lib/premium-thanks.mjs): one row per purchase thanked for, so a retried webhook or a Play
+-- recheck never sends it twice. Its own table so it never counts as a day of the series. lib/email-store.mjs also
+-- makes it the first time it needs it.
+CREATE TABLE IF NOT EXISTS premium_thanks (
+    key text PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    sent_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Premium trial-ending and cancel-comeback emails (lib/premium-retention.mjs). lib/email-store.mjs also makes it on
+-- first use. Keys are per purchase so a comeback can go out again on a later cancel.
+CREATE TABLE IF NOT EXISTS premium_retention (
+    key text PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+    sent_at timestamptz NOT NULL DEFAULT now()
 );

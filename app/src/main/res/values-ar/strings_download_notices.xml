@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">جاهز للمشاهدة دون اتصال</string>
+    <string name="download_failed_named">تعذّر تنزيل %1$s</string>
+    <string name="download_failed_refused">رفض مزوّدك التنزيل.</string>
+    <string name="download_failed_gone">لم يعد هذا الملف متاحًا لدى مزوّدك.</string>
+    <string name="download_failed_space">لا توجد مساحة كافية على هذا الجهاز.</string>
+    <string name="download_failed_network">انقطع الاتصال. افتح التنزيلات لتحاول مرة أخرى.</string>
+    <string name="download_failed_server">يواجه خادم مزوّدك مشكلة. حاول مرة أخرى لاحقًا.</string>
+    <string name="download_failed_link">لا يمكن تنزيل رابط هذا العنوان.</string>
+    <plurals name="download_ready_many">
+        <item quantity="zero">لم يُحفظ أي عنوان (%d)</item>
+        <item quantity="one">حُفظ عنوان واحد (%d)</item>
+        <item quantity="two">حُفظ عنوانان (%d)</item>
+        <item quantity="few">حُفظت %d عناوين</item>
+        <item quantity="many">حُفظ %d عنوانًا</item>
+        <item quantity="other">حُفظ %d عنوان</item>
+    </plurals>
+</resources>

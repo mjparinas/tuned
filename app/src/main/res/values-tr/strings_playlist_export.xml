@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">Dışa aktar</string>
+    <string name="export_title">M3U olarak dışa aktar</string>
+    <string name="export_intro">Bu oynatma listesini, yeniden adlandırdığınız kanallar, değiştirdiğiniz logolar ve rehber düzeltmelerinizle birlikte başka bir oynatıcının açabileceği bir M3U dosyası olarak kaydeder.</string>
+    <string name="export_warning_title">Bu dosya giriş bilgilerinizi içerir</string>
+    <string name="export_warning">İçindeki her yayın bağlantısı hesap bilgilerinizi taşır. Dosyaya sahip olan herkes hesabınızı kullanabilir; bu yüzden onu yalnızca sizin erişebileceğiniz bir yerde saklayın ve paylaşmayın.</string>
+    <string name="export_live_summary">Her zaman dahil</string>
+    <string name="export_shows_summary">Yalnızca bu cihazda zaten bulunan bölümler. Açmadığınız bir dizinin henüz bölümü yoktur.</string>
+    <string name="export_skip_hidden">Gizlenenleri dışarıda bırak</string>
+    <string name="export_skip_hidden_summary">Gizlenen gruplar, ülkeler ve diller ile bir taramanın gizlediği kanallar</string>
+    <string name="export_count">Yazılacak yayın sayısı: %1$s</string>
+    <string name="export_counting">Sayılıyor…</string>
+    <string name="export_save">Kaydedilecek yeri seç</string>
+    <string name="export_starting">Başlatılıyor…</string>
+    <string name="export_progress">Yazılıyor: %1$s / %2$s</string>
+    <string name="export_saved">Seçtiğiniz dosyaya kaydedildi. Yazılan yayın sayısı: %1$s</string>
+    <string name="export_failed">Dosya yazılamadı. Yazılan kısım kaldırıldı.</string>
+    <string name="export_cancelled">Dışa aktarma iptal edildi. Yarım kalan dosya kaldırıldı.</string>
+    <string name="export_nothing">Bu seçimlerle dışa aktarılacak bir şey yok.</string>
+    <string name="export_refused_portal">Bir MAC portalı, bir kanal her oynatıldığında yeni bir bağlantı oluşturur ve bu bağlantı kısa sürede çalışmaz olur; bu yüzden bu bağlantılardan oluşan bir dosya hiçbir yerde oynatılamaz. Bu oynatma listesi dışa aktarılamaz.</string>
+    <string name="export_refused_media">Plex, Jellyfin ve Emby her oynatmada yeni bir bağlantı oluşturur; bu yüzden bu bağlantılardan oluşan bir dosya hiçbir yerde oynatılamaz. Bu oynatma listesi dışa aktarılamaz.</string>
+</resources>

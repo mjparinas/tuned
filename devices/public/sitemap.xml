@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.tunedplayer.com/</loc><lastmod>2026-12-02</lastmod><priority>1.0</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/</loc><lastmod>2026-12-02</lastmod><priority>0.8</priority></url>
+  <url><loc>https://www.tunedplayer.com/</loc><lastmod>2026-12-07</lastmod><priority>1.0</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/</loc><lastmod>2026-12-07</lastmod><priority>0.8</priority></url>
   <url><loc>https://www.tunedplayer.com/privacy/</loc><priority>0.3</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/</loc><lastmod>2026-11-27</lastmod><priority>0.6</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/roundups/</loc><lastmod>2026-11-27</lastmod><priority>0.6</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/vs/</loc><lastmod>2026-11-19</lastmod><priority>0.6</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/whats-new/</loc><lastmod>2026-12-02</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/whats-new/</loc><lastmod>2026-12-07</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-39-0/</loc><lastmod>2026-12-07</lastmod><priority>0.5</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-38-0/</loc><lastmod>2026-12-06</lastmod><priority>0.5</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-37-0/</loc><lastmod>2026-12-06</lastmod><priority>0.5</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-36-0/</loc><lastmod>2026-12-05</lastmod><priority>0.5</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-35-0/</loc><lastmod>2026-12-04</lastmod><priority>0.5</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-34-0/</loc><lastmod>2026-12-02</lastmod><priority>0.5</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-33-1/</loc><lastmod>2026-12-02</lastmod><priority>0.5</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-33-0/</loc><lastmod>2026-12-02</lastmod><priority>0.5</priority></url>
@@ -65,7 +70,7 @@
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-16-1/</loc><lastmod>2026-11-26</lastmod><priority>0.5</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/set-up-iptv-on-tv/</loc><lastmod>2026-12-02</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/is-iptv-legal/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/guides/never-miss-a-game/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/guides/never-miss-a-game/</loc><lastmod>2026-12-05</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/pause-rewind-record-live-tv/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/switch-from-tivimate-or-smarters/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/roundups/best-iptv-player-android-phone/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
@@ -136,7 +141,7 @@
   <url><loc>https://www.tunedplayer.com/blog/vs/iptv-pro/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/vs/iptv-smarters-pro/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/vs/kodi/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/ott-navigator/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/ott-navigator/</loc><lastmod>2026-12-05</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/vs/ottplayer/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/vs/perfect-player/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/vs/purple-player/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>

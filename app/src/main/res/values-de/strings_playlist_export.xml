@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">Exportieren</string>
+    <string name="export_title">Als M3U exportieren</string>
+    <string name="export_intro">Speichert diese Playlist als M3U-Datei, die ein anderer Player öffnen kann, mit deinen umbenannten Sendern, geänderten Logos und Guide-Korrekturen.</string>
+    <string name="export_warning_title">Diese Datei enthält deine Anmeldedaten</string>
+    <string name="export_warning">Jeder Stream-Link darin enthält deine Kontodaten. Wer die Datei hat, kann dein Konto nutzen. Bewahre sie daher dort auf, wo nur du Zugriff hast, und gib sie nicht weiter.</string>
+    <string name="export_live_summary">Immer enthalten</string>
+    <string name="export_shows_summary">Nur Folgen, die schon auf diesem Gerät sind. Eine Serie, die du noch nicht geöffnet hast, hat noch keine.</string>
+    <string name="export_skip_hidden">Ausgeblendetes weglassen</string>
+    <string name="export_skip_hidden_summary">Ausgeblendete Gruppen, Länder und Sprachen sowie Sender, die ein Scan ausgeblendet hat</string>
+    <string name="export_count">Zu schreibende Streams: %1$s</string>
+    <string name="export_counting">Wird gezählt…</string>
+    <string name="export_save">Speicherort wählen</string>
+    <string name="export_starting">Wird gestartet…</string>
+    <string name="export_progress">%1$s von %2$s werden geschrieben</string>
+    <string name="export_saved">In der gewählten Datei gespeichert. Geschriebene Streams: %1$s</string>
+    <string name="export_failed">Die Datei konnte nicht geschrieben werden. Das bereits Geschriebene wurde entfernt.</string>
+    <string name="export_cancelled">Export abgebrochen. Die unfertige Datei wurde entfernt.</string>
+    <string name="export_nothing">Mit dieser Auswahl gibt es nichts zu exportieren.</string>
+    <string name="export_refused_portal">Ein MAC-Portal erzeugt bei jeder Wiedergabe eines Senders einen neuen Link, der bald nicht mehr funktioniert. Eine Datei mit solchen Links ließe sich nirgends abspielen. Diese Playlist kann nicht exportiert werden.</string>
+    <string name="export_refused_media">Plex, Jellyfin und Emby erzeugen bei jeder Wiedergabe einen neuen Link. Eine Datei mit solchen Links ließe sich nirgends abspielen. Diese Playlist kann nicht exportiert werden.</string>
+</resources>

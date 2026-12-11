@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The channel-change card: the programme after the one on now, and when it starts. -->
+    <string name="player_zap_next">التالي: %1$s في %2$s</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_ready">可以离线观看了</string>
+    <string name="download_failed_named">无法下载 %1$s</string>
+    <string name="download_failed_refused">你的提供商拒绝了此下载。</string>
+    <string name="download_failed_gone">你的提供商已不再提供此文件。</string>
+    <string name="download_failed_space">此设备上的空间不足。</string>
+    <string name="download_failed_network">连接已中断。打开“下载”即可重试。</string>
+    <string name="download_failed_server">你的提供商的服务器出现问题。请稍后再试。</string>
+    <string name="download_failed_link">无法下载此影片的链接。</string>
+    <plurals name="download_ready_many">
+        <item quantity="other">已保存 %d 部</item>
+    </plurals>
+</resources>

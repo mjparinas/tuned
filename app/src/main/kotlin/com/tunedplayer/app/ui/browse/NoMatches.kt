@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -26,6 +29,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.ui.common.EmptyState
 
 /**
  * A search on one tab that finds nothing isn't a dead end: one tap runs the same words through Search everything
@@ -58,4 +62,48 @@ internal fun NoMatches(
             Text(stringResource(R.string.no_matches_search_everything))
         }
     }
+}
+
+/**
+ * Favourites, Recent or one of the person's own lists chosen with nothing in it says what the chip is for and how to
+ * fill it, rather than a blank list (docs/decisions/branding.md › Empty lists). A search or Live TV's quick filters
+ * have their own empty states ([NoMatches], [NoQuickMatches]), so this shows only without them, and only once the list
+ * has loaded empty.
+ */
+@Composable
+internal fun NoPicks(
+    items: LazyPagingItems<*>,
+    vm: BrowseViewModel,
+    kind: ContentKind,
+) {
+    val filter by vm.filter(kind).collectAsStateWithLifecycle()
+    val search by vm.search(kind).collectAsStateWithLifecycle()
+    val quick by vm.liveQuick.collectAsStateWithLifecycle()
+    val empty = items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading
+    if (!empty || search.isNotBlank() || (kind == ContentKind.LIVE && !quick.isEmpty)) return
+    val live = kind == ContentKind.LIVE
+    val (icon, message) =
+        when (filter) {
+            Filter.Favourites -> {
+                Icons.Filled.FavoriteBorder to
+                    when (kind) {
+                        ContentKind.LIVE -> R.string.empty_favourites_live
+                        ContentKind.MOVIE -> R.string.empty_favourites_movies
+                        else -> R.string.empty_favourites_shows
+                    }
+            }
+
+            Filter.Recent -> {
+                Icons.Filled.History to R.string.empty_recent
+            }
+
+            is Filter.OwnList -> {
+                Icons.AutoMirrored.Filled.PlaylistAdd to if (live) R.string.empty_list_live else R.string.empty_list_titles
+            }
+
+            else -> {
+                return
+            }
+        }
+    EmptyState(icon, stringResource(message))
 }

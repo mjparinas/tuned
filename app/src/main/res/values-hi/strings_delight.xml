@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">टैप पर वाइब्रेट करें</string>
+    <string name="settings_vibrate_summary">पसंदीदा बनाने, रिमाइंडर लगाने, क्रम बदलने या देर तक दबाने पर हल्का कंपन</string>
+    <string name="reminder_set_before">हम %2$s से %1$d मिनट पहले याद दिलाएँगे</string>
+    <string name="reminder_set_at_start">%1$s शुरू होने पर हम याद दिलाएँगे</string>
+</resources>

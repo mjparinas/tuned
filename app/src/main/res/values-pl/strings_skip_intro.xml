@@ -3,4 +3,6 @@
     <string name="skip_intro">Pomiń czołówkę</string>
     <string name="settings_skip_intro">Przycisk Pomiń czołówkę</string>
     <string name="settings_skip_intro_off">Wył.</string>
+    <string name="skip_credits">Pomiń napisy końcowe</string>
+    <string name="settings_skip_credits">Przycisk Pomiń napisy końcowe</string>
 </resources>

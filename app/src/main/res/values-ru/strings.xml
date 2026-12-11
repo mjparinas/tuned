@@ -44,7 +44,6 @@
     <string name="player_now">Сейчас: %1$s</string>
     <string name="player_next">Далее: %1$s</string>
     <string name="player_not_allowed">В этом профиле это заблокировано. Откройте Tuned, чтобы разблокировать.</string>
-    <string name="player_error">Не удаётся воспроизвести поток (%1$s)</string>
     <string name="player_loading">Загрузка…</string>
     <string name="player_resuming">Продолжение с %1$s…</string>
     <string name="sync_channel">Обновление каналов</string>

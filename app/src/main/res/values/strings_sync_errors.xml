@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">Couldn\'t find your provider\'s server. Check your internet connection and the server address.</string>
+    <string name="sync_failed_network">Couldn\'t connect to your provider\'s server. Check your internet connection, then try again.</string>
+    <string name="sync_failed_timed_out">Your provider\'s server took too long to answer. Try again in a few minutes.</string>
+    <string name="sync_failed_login">Your provider didn\'t accept the username and password. Check them, then try again.</string>
+    <string name="sync_failed_refused">Your provider\'s server turned the playlist down. Check the address, then try again.</string>
+    <string name="sync_failed_server">Your provider\'s server is having trouble. Try again in a few minutes.</string>
+    <string name="sync_failed_other">Couldn\'t download your channels. Try again in a few minutes.</string>
+</resources>

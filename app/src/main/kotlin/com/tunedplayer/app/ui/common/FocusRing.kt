@@ -1,5 +1,7 @@
 package com.tunedplayer.app.ui.common
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusEventModifierNode
 import androidx.compose.ui.focus.FocusState
@@ -8,16 +10,42 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.tunedplayer.app.diagnostics.Lighter
+import kotlinx.coroutines.launch
+
+/** How long the outline takes to fade in or out, and a card to grow or settle (delight audit, 2026-12-05). */
+internal const val FOCUS_ANIMATION_MS = 110
+
+/** How much a poster or card grows while the remote is on it, a touch less than a profile's picture (1.06). */
+private const val FOCUS_GROW = 1.04f
+
+/**
+ * Animates [to] on [node]'s scope, or jumps there in Lighter mode, where the focus moves without animation so a slow
+ * TV spends nothing on it.
+ */
+private fun Animatable<Float, *>.follow(
+    node: Modifier.Node,
+    to: Float,
+) {
+    if (!node.isAttached) return
+    node.coroutineScope.launch { if (Lighter.on.value) snapTo(to) else animateTo(to, tween(FOCUS_ANIMATION_MS)) }
+}
 
 /**
  * A clear outline in [color] while the clickable after it has focus, so a TV remote (or a keyboard) shows where it is.
- * Touch never focuses these items, so on a phone nothing changes. Put it before `clickable` in the chain.
+ * Touch never focuses these items, so on a phone nothing changes. Put it before `clickable` in the chain. It fades in
+ * and out over [FOCUS_ANIMATION_MS] rather than snapping, and snaps in Lighter mode.
  */
 fun Modifier.focusRing(
     shape: Shape,
@@ -70,19 +98,85 @@ private class FocusRingNode(
     DrawModifierNode {
     private var focused = false
 
+    /** How much of the outline shows, 0 to 1; drawing reads it, so each step of the fade redraws. */
+    private var shown = Animatable(0f)
+
     override fun onFocusEvent(focusState: FocusState) {
         val now = if (within) focusState.hasFocus else focusState.isFocused
         if (now != focused) {
             focused = now
-            invalidateDraw()
+            shown.follow(this, if (now) 1f else 0f)
         }
+    }
+
+    // A list reuses the item for another row: it starts without the outline, not mid-fade.
+    override fun onDetach() {
+        focused = false
+        shown = Animatable(0f)
     }
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (focused) {
+        val alpha = shown.value
+        if (alpha > 0f) {
             // Centred on the edge, so twice the width: the outer half is cut off where the item is clipped to its shape.
-            drawOutline(shape.createOutline(size, layoutDirection, this), color, style = Stroke(width.toPx() * 2))
+            drawOutline(
+                shape.createOutline(size, layoutDirection, this),
+                color.copy(alpha = color.alpha * alpha),
+                style = Stroke(width.toPx() * 2),
+            )
+        }
+    }
+}
+
+/**
+ * A poster or card grows a little while the remote is on anything inside it and settles back when it leaves, as a
+ * profile's picture does on "Who's watching?", so a move of the remote feels answered (delight audit, 2026-12-05).
+ * Put it first in the chain, before `clip`, so the whole card grows rather than its insides. Left off list rows, where
+ * the neighbours sit too close. Nothing grows in Lighter mode, and touch never focuses, so phones are unchanged.
+ */
+fun Modifier.focusGrow(): Modifier = this then FocusGrowElement
+
+private data object FocusGrowElement : ModifierNodeElement<FocusGrowNode>() {
+    override fun create() = FocusGrowNode()
+
+    override fun update(node: FocusGrowNode) = Unit
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "focusGrow"
+    }
+}
+
+private class FocusGrowNode :
+    Modifier.Node(),
+    FocusEventModifierNode,
+    LayoutModifierNode {
+    private var focused = false
+    private var scale = Animatable(1f)
+
+    override fun onDetach() {
+        focused = false
+        scale = Animatable(1f)
+    }
+
+    override fun onFocusEvent(focusState: FocusState) {
+        if (focusState.hasFocus == focused) return
+        focused = focusState.hasFocus
+        val to = if (focused && !Lighter.on.value) FOCUS_GROW else 1f
+        scale.follow(this, to)
+    }
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            // The layer reads the scale, so the animation only redraws this card; its size in the list never changes.
+            placeable.placeWithLayer(0, 0) {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
         }
     }
 }

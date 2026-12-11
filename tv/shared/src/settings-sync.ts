@@ -14,7 +14,9 @@ import {
     type CaptionStyle,
 } from "./captions.ts";
 import { isOffset } from "./guide-apply.ts";
+import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "./credits.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { locksFromWire } from "./locks.ts";
 import {
     CONTROLS_TIMEOUT_CHOICES,
     DEFAULT_PLAYER_PREFS,
@@ -49,6 +51,8 @@ export interface TvSettings {
     readonly pinnedGroups: string;
     /** Hidden category chips, Android `hidden_groups` (`g:<kind>:<group>` keys). */
     readonly hiddenGroups: readonly string[];
+    /** Channels and Live TV groups locked behind the parental PIN, Android `locks` (`@tuned/shared/locks` keys). */
+    readonly locks?: readonly string[];
     /**
      * Settings › Countries and languages, Android `hidden_regions`: country, language and area tags turned off, and
      * `none` for streams with no country (`@tuned/shared/regions`).
@@ -65,6 +69,8 @@ export interface TvSettings {
     readonly backupCopies: boolean;
     readonly autoPlayNext: boolean;
     readonly skipIntroMs: number;
+    /** Settings › Skip credits button length in ms (0 = Off). */
+    readonly skipCreditsMs: number;
     readonly autoSubtitles: boolean;
     /** Settings › Appearance › Accent colour; Android stores the enum name (`VIOLET`…). */
     readonly accent: Accent;
@@ -121,6 +127,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     backupCopies: true,
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
@@ -263,6 +270,7 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         fromWire: (v) => (Array.isArray(v) ? v.map(String).filter((k) => k.startsWith("g:")) : undefined),
         toWire: sortedSet,
     }),
+    field({ key: "locks", prop: "locks", fromWire: locksFromWire, toWire: sortedSet }),
     field({ key: "hide_dead_channels", prop: "hideDeadChannels", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "hide_failed_on_play", prop: "hideFailedOnPlay", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "hide_placeholders", prop: "hidePlaceholders", fromWire: boolVal, toWire: (b) => ({ b }) }),
@@ -331,6 +339,12 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         fromWire: (v) => (typeof v === "number" && isSkipIntroMs(v) ? v : undefined),
         toWire: (l) => ({ l }),
     }),
+    field({
+        key: "skip_credits_ms",
+        prop: "skipCreditsMs",
+        fromWire: (v) => (typeof v === "number" && isSkipCreditsMs(v) ? v : undefined),
+        toWire: (l) => ({ l }),
+    }),
     // Auto-tune
     field({ key: "tune_timeout_ms", prop: "tuneWaitS", fromWire: tuneFromMs, toWire: (s) => ({ i: s * 1000 }) }),
     // Captions
@@ -378,6 +392,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     // Appearance: TVs are always dark; overscan calibration stays device-local on Tizen and Vega.
     "theme",
     "dynamic_colour",
+    // Phone haptics; TVs have no vibration motor, so the row is hidden and this stays phone-only.
+    "vibrate_on_taps",
     "tv_offset_x",
     "tv_offset_y",
     "tv_zoom",
@@ -387,6 +403,7 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "always_show_scrollbar",
     "pull_to_refresh",
     "app_shortcuts",
+    "recent_searches",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
     "time_zone",

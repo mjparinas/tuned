@@ -42,7 +42,9 @@ object PlayGate {
         live: Boolean,
         showAdult: Boolean,
         kidsProfile: Boolean,
-    ): Boolean = (!adult || (showAdult && !kidsProfile)) && (!kidsProfile || KidsContent.isKids(group, name, live))
+        /** A locked channel the PIN hasn't opened ([Locks.blocks]), reached by the widget, a number, a flip or a zap. */
+        locked: Boolean = false,
+    ): Boolean = !locked && (!adult || (showAdult && !kidsProfile)) && (!kidsProfile || KidsContent.isKids(group, name, live))
 }
 
 /** Which PIN, if any, stands between the profile in use and the one picked. */

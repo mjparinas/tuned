@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="export_button">تصدير</string>
+    <string name="export_title">تصدير بصيغة M3U</string>
+    <string name="export_intro">يحفظ قائمة التشغيل هذه كملف M3U يمكن لمشغّل آخر فتحه، مع قنواتك المُعاد تسميتها وشعاراتك المغيَّرة وتصحيحات الدليل.</string>
+    <string name="export_warning_title">هذا الملف يحتوي على بيانات دخولك</string>
+    <string name="export_warning">كل رابط بث فيه يحمل بيانات حسابك. أي شخص لديه الملف يمكنه استخدام حسابك، لذا احتفظ به في مكان لا يصل إليه أحد سواك ولا تشاركه.</string>
+    <string name="export_live_summary">مضمَّن دائمًا</string>
+    <string name="export_shows_summary">فقط الحلقات الموجودة مسبقًا على هذا الجهاز. المسلسل الذي لم تفتحه لا حلقات له بعد.</string>
+    <string name="export_skip_hidden">استبعاد ما هو مخفي</string>
+    <string name="export_skip_hidden_summary">المجموعات والبلدان واللغات المخفية، والقنوات التي أخفاها الفحص</string>
+    <string name="export_count">عدد البثوث التي ستُكتب: %1$s</string>
+    <string name="export_counting">جارٍ العدّ…</string>
+    <string name="export_save">اختر مكان الحفظ</string>
+    <string name="export_starting">جارٍ البدء…</string>
+    <string name="export_progress">جارٍ كتابة %1$s من %2$s</string>
+    <string name="export_saved">حُفظ في الملف الذي اخترته. عدد البثوث المكتوبة: %1$s</string>
+    <string name="export_failed">تعذّرت كتابة الملف. أُزيل ما كُتب منه.</string>
+    <string name="export_cancelled">أُلغي التصدير. أُزيل الملف غير المكتمل.</string>
+    <string name="export_nothing">لا يوجد ما يُصدَّر بهذه الاختيارات.</string>
+    <string name="export_refused_portal">بوابة MAC تُنشئ رابطًا جديدًا في كل مرة تُشغَّل فيها قناة، ويتوقف عن العمل سريعًا، لذا لن يعمل ملف من هذه الروابط في أي مكان. لا يمكن تصدير قائمة التشغيل هذه.</string>
+    <string name="export_refused_media">Plex وJellyfin وEmby تُنشئ رابطًا جديدًا في كل تشغيل، لذا لن يعمل ملف من هذه الروابط في أي مكان. لا يمكن تصدير قائمة التشغيل هذه.</string>
+</resources>

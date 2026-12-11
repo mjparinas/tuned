@@ -3,4 +3,6 @@
     <string name="skip_intro">Saltar intro</string>
     <string name="settings_skip_intro">Botón Saltar intro</string>
     <string name="settings_skip_intro_off">Desactivado</string>
+    <string name="skip_credits">Saltar créditos</string>
+    <string name="settings_skip_credits">Botón Saltar créditos</string>
 </resources>

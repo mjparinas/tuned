@@ -92,7 +92,7 @@ private fun AppSettings.cc(change: CaptionStyle.() -> CaptionStyle) = copy(capti
 /**
  * Every stored setting, grouped by area. Add a new one inside its area rather than at the end, so features in
  * different areas don't touch the same lines. Key names are on people's phones and in synced copies: never rename one.
- * `showAdult` isn't here: it lives in memory only (see [SettingsRepository]).
+ * `showAdult` and `locksOpen` aren't here: they live in memory only (see [SettingsRepository]).
  */
 val SETTING_FIELDS: List<SettingField<*, *>> =
     listOf(
@@ -105,6 +105,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         choice("lighter_mode", { lighterMode }) { copy(lighterMode = it) }.notBackedUp(),
         // Speculative warm of the next browse screens; device-only so a weak TV can turn it off without syncing.
         bool("warm_next_screens", { warmNextScreens }) { copy(warmNextScreens = it) }.notBackedUp(),
+        bool("vibrate_on_taps", { vibrateOnTaps }) { copy(vibrateOnTaps = it) },
         // TV overscan: backed up so a reinstall or another TV of the same account keeps the calibration.
         int("tv_offset_x", { tvOffsetX }) { copy(tvOffsetX = it) },
         int("tv_offset_y", { tvOffsetY }) { copy(tvOffsetY = it) },
@@ -122,10 +123,12 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("pull_to_refresh", { pullToRefresh }) { copy(pullToRefresh = it) },
         string("pinned_groups", { pinnedGroups }) { copy(pinnedGroups = it) },
         bool("app_shortcuts", { appShortcuts }) { copy(appShortcuts = it) },
+        bool("recent_searches", { recentSearches }) { copy(recentSearches = it) },
         // What's hidden
         stringSet("hidden_regions", { hiddenRegions }) { copy(hiddenRegions = it) },
         stringSet("seen_regions", { seenRegions }) { copy(seenRegions = it) }.notBackedUp(),
         stringSet("hidden_groups", { hiddenGroups }) { copy(hiddenGroups = it) },
+        stringSet("locks", { locks }) { copy(locks = it) },
         bool("hide_dead_channels", { hideDeadChannels }) { copy(hideDeadChannels = it) },
         bool("hide_failed_on_play", { hideFailedOnPlay }) { copy(hideFailedOnPlay = it) },
         bool("hide_placeholders", { hidePlaceholders }) { copy(hidePlaceholders = it) },
@@ -175,6 +178,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         long("seek_back_ms", { seekBackMs }) { copy(seekBackMs = it) },
         long("seek_forward_ms", { seekForwardMs }) { copy(seekForwardMs = it) },
         long("skip_intro_ms", { skipIntroMs }) { copy(skipIntroMs = it) },
+        long("skip_credits_ms", { skipCreditsMs }) { copy(skipCreditsMs = it) },
         // Auto-tune
         int("tune_timeout_ms", { tuneTimeoutMs }) { copy(tuneTimeoutMs = it) },
         int("tune_min_height", { tuneMinHeight }) { copy(tuneMinHeight = it) },

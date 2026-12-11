@@ -68,6 +68,8 @@ export function eventChange(event) {
             const item = object.items?.data?.[0] ?? {};
             const end = item.current_period_end ?? object.current_period_end;
             const ended = event.type === "customer.subscription.deleted" || !ACTIVE_SUBSCRIPTION.includes(object.status);
+            const trialing = object.status === "trialing";
+            const trialEnd = object.trial_end ? object.trial_end * 1000 : null;
             return {
                 customer: object.customer ? { account: meta.account, id: object.customer } : null,
                 entitlement: {
@@ -78,6 +80,7 @@ export function eventChange(event) {
                     quantity: Math.max(1, Number(item.quantity) || 1),
                     status: ended ? "expired" : "active",
                     expiresAt: end ? end * 1000 + GRACE_MS : null,
+                    trialEndsAt: trialing && trialEnd ? trialEnd : null,
                 },
             };
         }
@@ -96,7 +99,8 @@ export function checkoutFields({ product, quantity, price, account, email, custo
         "line_items[0][price]": price,
         "line_items[0][quantity]": String(quantity),
         client_reference_id: account,
-        success_url: `${origin}/account?bought=1`,
+        // What was bought rides back, so the account can welcome it by name (docs/decisions/accounts.md).
+        success_url: `${origin}/account?bought=${encodeURIComponent(product)}&n=${encodeURIComponent(String(quantity))}`,
         cancel_url: `${origin}/account`,
     };
     for (const [k, v] of Object.entries(meta)) {

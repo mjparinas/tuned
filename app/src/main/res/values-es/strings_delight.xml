@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_vibrate">Vibrar al tocar</string>
+    <string name="settings_vibrate_summary">Un toque suave al marcar favoritos, poner recordatorios, reordenar o mantener pulsado</string>
+    <string name="reminder_set_before">Te avisaremos %1$d min antes de %2$s</string>
+    <string name="reminder_set_at_start">Te avisaremos cuando empiece %1$s</string>
+</resources>

@@ -33,7 +33,8 @@ class TuneRepository(
                 adult = s.showAdult,
             )
         // Hidden channels stay out, except sports, PPV and event slots: an empty slot may carry the event searched for.
-        val kept = rows.filter { !it.held || EventChannels.matches(it.name, it.groupName) }
+        // A locked channel is never tried while the locks are shut: auto-tune opens streams without anyone picking one.
+        val kept = rows.filter { (!it.held || EventChannels.matches(it.name, it.groupName)) && !s.lockedNow(it.id, it.groupName) }
         val candidates =
             kept.map {
                 TuneCandidate(
@@ -116,6 +117,7 @@ class TuneRepository(
         val rows = db.items().copyCandidates(item.id, Search.match(key), s.hiddenKeys(), s.showAdult)
         return rows
             .filter { ChannelCopies.key(originals[it.id] ?: it.name) == key && ChannelCopies.sameRegion(it.region, item.region) }
+            .filter { !s.lockedNow(it.id, it.groupName) }
             .map {
                 TuneCandidate(
                     id = it.id,

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,7 +58,9 @@ import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.hiddenKeys
+import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.browse.rememberShowArt
@@ -76,12 +79,16 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -122,7 +129,11 @@ class SearchViewModel(
         ) { q, s -> Triple(q, s.hiddenKeys(), s.showAdult) }
             .flatMapLatest { (q, hidden, adult) ->
                 val text = Search.normalize(q).trim()
-                if (text.isEmpty()) flowOf(null) else search(text, hidden, adult)
+                if (text.isEmpty()) {
+                    flowOf(null)
+                } else {
+                    search(text, hidden, adult).onEach { if (it.done && !it.empty) found = q.trim() }
+                }
             }.onEach { shown = it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -161,6 +172,56 @@ class SearchViewModel(
         section("the guide", { GuideSearchIndex.search(db, text, now, hidden, adult, GUIDE_LIMIT) }) { copy(guide = it) }
     }
 
+    /** The last words that found something, kept as a recent search when the person leaves the screen. */
+    @Volatile private var found: String? = null
+
+    private val recentStore = container.recentSearches
+
+    /** The profile's last few searches, newest first; empty when Settings › Recent searches is off. */
+    val recent: StateFlow<List<String>> =
+        container.settings.settings
+            .map { it.recentSearches to it.profileId }
+            .distinctUntilChanged()
+            .flatMapLatest { (on, profile) -> if (on) recentStore.recent(profile) else flowOf(emptyList()) }
+            .catch { e ->
+                AppLog.w("Search", "Couldn't read the recent searches", e)
+                emit(emptyList())
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * Keeps the last search that found something, when the person moves on (a result, or Back). On the app's scope,
+     * since leaving Search also clears this view model.
+     */
+    fun keepSearch() {
+        val words = found ?: return
+        found = null
+        container.appScope.launchSafely("Search") {
+            val s = container.settings.settings.first()
+            if (s.recentSearches) recentStore.add(s.profileId, words)
+        }
+    }
+
+    fun forgetSearch(words: String) {
+        container.appScope.launchSafely("Search") {
+            recentStore.remove(
+                container.settings.settings
+                    .first()
+                    .profileId,
+                words,
+            )
+        }
+    }
+
+    fun clearSearches() {
+        container.appScope.launchSafely("Search") {
+            recentStore.forget(
+                container.settings.settings
+                    .first()
+                    .profileId,
+            )
+        }
+    }
+
     /** Which channels are favourites, live, so a heart fills the moment it's tapped. */
     val favourites = container.picks.favourites.value
 
@@ -197,6 +258,9 @@ fun SearchScreen(
     val focus = remember { FocusRequester() }
     val voiceFocus = remember { FocusRequester() }
     SearchStartFocus(box = focus, mic = voiceFocus, enabled = initialQuery.isBlank())
+    // Leaving for a result or going back keeps what was found as a recent search.
+    DisposableEffect(vm) { onDispose { vm.keepSearch() } }
+    val recent by vm.recent.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -210,7 +274,8 @@ fun SearchScreen(
                     TextField(
                         value = text,
                         onValueChange = { vm.query.value = it },
-                        placeholder = { Text(stringResource(R.string.search_everything)) },
+                        // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
+                        placeholder = { Text(stringResource(R.string.search_hint)) },
                         trailingIcon = searchBoxTrailing(text, { vm.query.value = it }),
                         readOnly = isTelevision(),
                         singleLine = true,
@@ -241,6 +306,17 @@ fun SearchScreen(
             }
         },
     ) { padding ->
+        // Nothing typed yet: the last few searches to tap again, or what can be searched.
+        if (text.isBlank()) {
+            IdleSearch(
+                recent = recent,
+                onSearch = { vm.query.value = it },
+                onRemove = vm::forgetSearch,
+                onClear = vm::clearSearches,
+                modifier = Modifier.padding(padding),
+            )
+            return@Scaffold
+        }
         val r = results
         // Searching: a thin bar under the box while any section is still being read, over what's already found.
         if (r != null && !r.done) {
@@ -261,23 +337,25 @@ fun SearchScreen(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (r == null) return@LazyColumn
+            // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
+            // and shows (Melvin, 2026-12-08). In the guide stays under those three.
             section(R.string.tab_live, r.channels) { c ->
                 val favourite = c.id in favourites
                 ResultRow(c.name, c.nowTitle ?: c.groupName, c.logo, trailing = {
                     FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
                 }) { onPlay(c.id) }
             }
-            // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
-            section(R.string.search_in_guide, r.guide) { p ->
-                val onNow = p.start <= r.now
-                ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo) {
-                    if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
-                }
-            }
             section(R.string.tab_movies, r.movies) { m -> ResultRow(Titles.display(m.name), m.groupName, m.logo) { onOpenMovie(m.id) } }
             section(R.string.tab_shows, r.shows) { s ->
                 ResultRow(Titles.display(s.showName), s.groupName, rememberShowArt(s.showName, s.logo).image) {
                     onOpenShow(s.showKey, s.showName)
+                }
+            }
+            // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
+            section(R.string.search_in_guide, r.guide) { p ->
+                val onNow = p.start <= r.now
+                ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo, initialsOf = p.channelName) {
+                    if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
                 }
             }
         }
@@ -321,6 +399,8 @@ private fun ResultRow(
     title: String,
     subtitle: String,
     image: String?,
+    /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
+    initialsOf: String = title,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
@@ -332,7 +412,7 @@ private fun ResultRow(
             .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Logo(image, Modifier.size(44.dp))
+        Logo(image, Modifier.size(44.dp), name = initialsOf)
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

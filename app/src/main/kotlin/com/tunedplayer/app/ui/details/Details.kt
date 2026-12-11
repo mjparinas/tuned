@@ -54,9 +54,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
@@ -72,7 +75,9 @@ import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
+import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.library.WatchedButton
@@ -167,13 +172,7 @@ fun MovieScreen(
                 )
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        details?.title ?: Titles.display(item?.name.orEmpty()),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    TitleArt(details?.title ?: Titles.display(item?.name.orEmpty()), details?.logo)
                     MetaLine(details)
                 }
             }
@@ -217,7 +216,21 @@ fun DetailsBackdrop(
     onBack: () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
+    // On a 16:9 TV, 16:10 is taller than the screen, so the title, poster and cast start below the fold. Cap the
+    // hero to a band of the window; phones keep the wide 16:10 frame. Use the window size, not Configuration's
+    // rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
+    val size =
+        if (isTelevision()) {
+            val screenHeight =
+                with(LocalDensity.current) {
+                    LocalWindowInfo.current.containerSize.height
+                        .toDp()
+                }
+            Modifier.fillMaxWidth().height(tvDetailsBackdropHeight(screenHeight))
+        } else {
+            Modifier.fillMaxWidth().aspectRatio(16f / 10f)
+        }
+    Box(size) {
         AsyncImage(
             model = image ?: R.drawable.placeholder_backdrop,
             contentDescription = null,
@@ -238,6 +251,14 @@ fun DetailsBackdrop(
         }
     }
 }
+
+/**
+ * How tall the cinematic backdrop is on a TV. Kept under half the window so the overlapping title and poster stay
+ * above the fold on short 16:9 sets (Melvin's Shield is about 480 dp tall).
+ */
+fun tvDetailsBackdropHeight(screenHeight: Dp): Dp = screenHeight.coerceAtLeast(0.dp) * TV_BACKDROP_OF_SCREEN
+
+private const val TV_BACKDROP_OF_SCREEN = 0.42f
 
 /** Year, runtime and rating on one line. */
 @Composable
@@ -322,6 +343,7 @@ private fun CastRow(
             Column(
                 Modifier
                     .width(84.dp)
+                    .focusGrow()
                     .focusRing(shape, MaterialTheme.colorScheme.primary)
                     .clip(shape)
                     .clickable(onClickLabel = stringResource(R.string.person_open, person.name)) { onOpen(person) }

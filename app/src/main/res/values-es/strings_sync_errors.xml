@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_failed_no_server">No se encontró el servidor de tu proveedor. Comprueba tu conexión a internet y la dirección del servidor.</string>
+    <string name="sync_failed_network">No se pudo conectar con el servidor de tu proveedor. Comprueba tu conexión a internet e inténtalo de nuevo.</string>
+    <string name="sync_failed_timed_out">El servidor de tu proveedor tardó demasiado en responder. Inténtalo de nuevo en unos minutos.</string>
+    <string name="sync_failed_login">Tu proveedor no aceptó el usuario y la contraseña. Revísalos e inténtalo de nuevo.</string>
+    <string name="sync_failed_refused">El servidor de tu proveedor rechazó la lista. Revisa la dirección e inténtalo de nuevo.</string>
+    <string name="sync_failed_server">El servidor de tu proveedor tiene problemas. Inténtalo de nuevo en unos minutos.</string>
+    <string name="sync_failed_other">No se pudieron descargar tus canales. Inténtalo de nuevo en unos minutos.</string>
+</resources>

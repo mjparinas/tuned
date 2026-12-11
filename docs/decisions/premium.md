@@ -23,7 +23,7 @@ Play's rules cover "any content your app displays or links to", and pay-TV compa
 
 ## Free and Premium
 
-Free: one playlist with its guide; Live TV, Movies, Shows, search, favourites, Continue Watching; the whole player (captions, audio, picture-in-picture, casting); the grid guide, channel numbers and flip back; TMDB details; backup copies; auto-tune and the Live Events page; Android TV.
+Free: one playlist with its guide; Live TV, Movies, Shows, search, favourites, Continue Watching; the whole player (captions, audio, picture-in-picture, casting); the grid guide, channel numbers and flip back; TMDB details; backup copies; auto-tune and the Live Events page; Android TV; locking individual channels or Live TV groups behind the parental PIN ([profiles](profiles.md)), like hiding groups and adult categories.
 
 Premium: more than one playlist; your own lists beside Favourites, and renaming channels and changing their logos ([lists](lists.md)); more than one profile (with kids profiles and PINs); the Premium profile pictures ([profiles](profiles.md)); pause and rewind live TV; recording; more than 3 downloads at a time; following events and their alerts; the backup in a Tuned account that keeps devices the same ([accounts](accounts.md)); Trakt; Simkl; themes and accent colours other than the default; the website's Watch page (Live TV in the browser, behind the `web_player` flag; [web](web.md)).
 
@@ -62,3 +62,4 @@ Sold through Google Play Billing on Android, checked on the device and cached, s
 - US$24.99 once for life (`premium_lifetime`), US$14.99 for the first 30 days after launch.
 - Prices, the trial and the launch discount are set in Play Console on those two product ids; the app shows whatever Play returns.
 - No ads, ever: they slow the first screen and add trackers.
+- **Trial-ending email** (Melvin, 2026-12-09): Stripe yearly checkouts that include a trial get a two-day warning by email ([emails](emails.md)); the app still has no countdowns or nags (`PremiumActivity` only). Play's 7-day trial has no server-side end date yet, so that email is Stripe-only until Play purchases report trial end on the account.

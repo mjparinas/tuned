@@ -23,8 +23,8 @@ import { play } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { language, t, timeOfDay } from "../strings.ts";
 import { voiceQuery } from "../voice-state.ts";
-import { Spinner } from "./parts.tsx";
-import { Logo } from "./live.tsx";
+import { LockBadge, lockWords } from "./live.tsx";
+import { Logo, Spinner } from "./parts.tsx";
 import { px } from "./lists.tsx";
 import { open, setTab } from "./nav.ts";
 
@@ -151,13 +151,10 @@ export function Search(props: { height: number }) {
         const filmRows = searchItems(movies, query, (i) => i.name, MOVIE_LIMIT);
         const showRows = searchItems(series, query, (i) => i.showName ?? i.name, SHOW_LIMIT);
         const out: Row[] = [];
+        // Live TV, Movies and Shows first (same order as Android Search), then In the guide.
         if (channels.length) {
             out.push({ kind: "header", label: t.live });
             for (const item of channels) out.push({ kind: "channel", item });
-        }
-        if (guideHits.length) {
-            out.push({ kind: "header", label: t.inGuide });
-            for (const hit of guideHits) out.push({ kind: "guide", hit });
         }
         if (filmRows.length) {
             out.push({ kind: "header", label: t.movies });
@@ -166,6 +163,10 @@ export function Search(props: { height: number }) {
         if (showRows.length) {
             out.push({ kind: "header", label: t.shows });
             for (const item of showRows) out.push({ kind: "title", item });
+        }
+        if (guideHits.length) {
+            out.push({ kind: "header", label: t.inGuide });
+            for (const hit of guideHits) out.push({ kind: "guide", hit });
         }
         return out;
     }, [all, guide, query, favs, now]);
@@ -236,7 +237,7 @@ export function Search(props: { height: number }) {
                             type="button"
                             class="channel"
                             data-focus
-                            aria-label={`${label}, ${kindName}`}
+                            aria-label={[label, kindName, lockWords(item)].filter(Boolean).join(", ")}
                             onClick={() =>
                                 item.kind === "live"
                                     ? void play(
@@ -248,6 +249,7 @@ export function Search(props: { height: number }) {
                         >
                             <Logo item={item} size={52} />
                             <span class="name">{label}</span>
+                            <LockBadge item={item} />
                             <span class="muted">{kindName}</span>
                         </button>
                     );

@@ -40,6 +40,7 @@ class AppResetTest {
             c.settings.update { it.copy(theme = ThemeMode.LIGHT, accent = Accent.entries.last()) }
             c.settings.setAdultPin("1234")
             c.browseFilters.set(1, "{\"chips\":{\"0\":\"fav\"}}")
+            c.recentSearches.add(1, "hockey")
             library.addFavourite(FavouriteEntity(1, addedAt = 1))
             offline.writeText("film")
             partial.writeText("half")
@@ -59,6 +60,7 @@ class AppResetTest {
         assertEquals(AppSettings().accent, s.accent)
         assertFalse(c.settings.hasAdultPin.first())
         assertEquals(null, c.browseFilters.get(1))
+        assertEquals(emptyList(), c.recentSearches.recent(1).first())
         assertEquals(emptyList(), library.favouriteIds().first())
         assertEquals(0, downloads.count())
         assertFalse(offline.exists())

@@ -70,6 +70,15 @@ test("parts the website's copy leaves out keep this device's", () => {
     assert.deepEqual(merged, copy(`{"playlists":[${xtream},${link}],"profiles":[{"id":1}],"intros":{"show":"1:2"}}`));
 });
 
+test("the later series recording rule wins when both devices changed it", () => {
+    const older = `{"id":10,"title":"Harbour Town","channelId":"7","updatedAt":1000,"removed":false}`;
+    const newer = `{"id":10,"title":"Harbour Town","channelId":"7","anyChannel":true,"updatedAt":2000,"removed":false}`;
+    const base = copy(`{"seriesRules":[${older}]}`);
+    const local = copy(`{"seriesRules":[${older}]}`);
+    const remote = copy(`{"seriesRules":[${newer}]}`);
+    assert.deepEqual(mergeCopy(base as never, local as never, remote as never, false), copy(`{"seriesRules":[${newer}]}`));
+});
+
 test("an empty list and a missing one are the same", () => {
     assert.equal(
         sameCopy(copy(`{"playlists":[${xtream}],"lists":[]}`) as never, copy(`{"partial":true,"playlists":[${xtream}]}`) as never),

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_all_set">كل شيء جاهز</string>
+    <plurals name="first_run_channels">
+        <item quantity="zero">%1$s قناة</item>
+        <item quantity="one">%1$s قناة</item>
+        <item quantity="two">%1$s قناة</item>
+        <item quantity="few">%1$s قنوات</item>
+        <item quantity="many">%1$s قناة</item>
+        <item quantity="other">%1$s قناة</item>
+    </plurals>
+    <plurals name="first_run_films">
+        <item quantity="zero">%1$s فيلم</item>
+        <item quantity="one">%1$s فيلم</item>
+        <item quantity="two">%1$s فيلم</item>
+        <item quantity="few">%1$s أفلام</item>
+        <item quantity="many">%1$s فيلمًا</item>
+        <item quantity="other">%1$s فيلم</item>
+    </plurals>
+    <plurals name="first_run_shows">
+        <item quantity="zero">%1$s مسلسل</item>
+        <item quantity="one">%1$s مسلسل</item>
+        <item quantity="two">%1$s مسلسل</item>
+        <item quantity="few">%1$s مسلسلات</item>
+        <item quantity="many">%1$s مسلسلًا</item>
+        <item quantity="other">%1$s مسلسل</item>
+    </plurals>
+</resources>

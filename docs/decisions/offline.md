@@ -22,4 +22,8 @@
 
 **Space** (Melvin, 2026-11-17). The top of the page says how much the downloads take and how much space is left on the device, with a bar.
 
-**Recordings** (2026-11-17) of live channels sit in their own part of the Downloads page, under the films; see [Player › Recording](player.md#recording-2026-11-17).
+**Recordings** (2026-11-17) of live channels sit in their own part of the Downloads page, under the films; see [Player › Recording](player.md#recording-2026-11-17). **Series recording rules** (2026-12-05) sit above that list on Downloads (phones/tablets); on Android TV they live under Settings › Playback. They are Premium like recording and never open a second connection.
+
+## Finished and failed downloads say so (delight audit, 2026-12-05)
+
+Until now only the progress notification said anything, and it simply went away when a download ended. A film or episode that finishes now posts **Ready to watch offline** with its name, and a tap opens its page (the film, or the episode's show). Finishing several before the first is cleared turns the notice into one that counts them ("3 titles saved") and lists them, and opens Downloads. A download that fails posts **Couldn't download** with the title and why, where that is known: the provider turned it down, the provider no longer has the file, the device is out of space, the connection dropped, the provider's server is having trouble, or the title's link can't be downloaded; otherwise the old "Couldn't download". It opens Downloads, where Try again is. A download stopped because something started playing isn't a failure and says nothing (`work/DownloadNotices.kt`). Both use the quiet Downloads channel, so they never badge the icon, and nothing is posted without the notification permission.

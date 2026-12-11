@@ -3,7 +3,10 @@ package com.tunedplayer.app.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.tunedplayer.app.R
 import com.tunedplayer.app.data.db.TunedDatabase
+import com.tunedplayer.app.ui.browse.syncErrorText
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -14,7 +17,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.IOException
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -83,6 +89,32 @@ class SyncRepositoryTest {
             assertEquals(body.length.toLong(), read.total)
             assertEquals(plan, reports.map { it.step }.distinct())
             assertEquals(3, reports.last().number)
+        } finally {
+            server.close()
+        }
+    }
+
+    /**
+     * Delight audit, 2026-12-05: a refused login showed "Last refresh failed: Server answered 401" on the first-run
+     * screen and in Settings. The refresh now saves the kind of failure, which the screen says in words.
+     */
+    @Test
+    fun aRefusedLoginSavesWordsNotTheServersAnswer() = runTest {
+        val server = MockWebServer()
+        server.enqueue(MockResponse.Builder().code(401).build())
+        server.start()
+        try {
+            val login = Credentials("", "", "", server.url("/list.m3u").toString())
+            val settings = SettingsRepository(context)
+            val sync = SyncRepository(db, OkHttpClient(), { login }, settings, dir)
+
+            assertFailsWith<IOException> { sync.refreshAll() }
+
+            val saved = settings.settings.first().lastSyncError
+            assertEquals(SyncFailure.Login.stored, saved)
+            val shown = syncErrorText(context, saved)
+            assertEquals(context.getString(R.string.sync_failed_login), shown)
+            assertFalse("401" in shown, shown)
         } finally {
             server.close()
         }

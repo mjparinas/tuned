@@ -30,15 +30,39 @@ class TmdbTest {
     @Test
     fun detailsComeInOneCallAndRuntimeReadsNaturally() {
         assertEquals(
-            "https://api.themoviedb.org/3/movie/603?append_to_response=videos,credits&api_key=abc",
+            "https://api.themoviedb.org/3/movie/603?append_to_response=videos,credits,images&include_image_language=en,null&api_key=abc",
             Tmdb.details(603, tv = false, key = "abc"),
         )
+        assertEquals(
+            "https://api.themoviedb.org/3/tv/1396?append_to_response=videos,credits,images&include_image_language=fr,en,null",
+            Tmdb.details(1396, tv = true, key = "eyJhbGciOi.x.y", language = "FR"),
+        )
+        assertTrue(Tmdb.details(1, tv = false, key = "abc", language = "en").contains("include_image_language=en,null&"))
         assertEquals("https://api.themoviedb.org/3/tv/456/season/4?api_key=abc", Tmdb.season(456, 4, key = "abc"))
         assertEquals("https://api.themoviedb.org/3/tv/456/season/4", Tmdb.season(456, 4, key = "eyJhbGciOi.x.y"))
         assertEquals("2h 16m", Tmdb.runtime(136))
         assertEquals("48m", Tmdb.runtime(48))
         assertEquals("2h", Tmdb.runtime(120))
         assertNull(Tmdb.runtime(0))
+    }
+
+    @Test
+    fun theTitleLogoPrefersTheDeviceLanguageThenEnglishThenNeutral() {
+        val logos =
+            listOf(
+                Tmdb.Logo("/neutral.png", null, 3.0, votes = 9.0),
+                Tmdb.Logo("/en-tall.png", "en", 0.6, votes = 9.0),
+                Tmdb.Logo("/en.png", "en", 4.0, votes = 5.0),
+                Tmdb.Logo("/fr.svg", "fr", 4.0, votes = 9.0),
+                Tmdb.Logo("/fr.png", "fr", 3.5, votes = 1.0),
+            )
+        assertEquals("${Tmdb.LOGOS}/fr.png", Tmdb.logo(logos, "fr"))
+        // A sensible shape beats more votes; an unknown language falls to English.
+        assertEquals("${Tmdb.LOGOS}/en.png", Tmdb.logo(logos, "de"))
+        assertEquals("${Tmdb.LOGOS}/neutral.png", Tmdb.logo(logos.filter { it.language != "en" }, "de"))
+        // SVG only: no logo, so the title stays text.
+        assertNull(Tmdb.logo(listOf(Tmdb.Logo("/a.svg", "en", 4.0)), "en"))
+        assertNull(Tmdb.logo(emptyList(), null))
     }
 
     @Test

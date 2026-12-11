@@ -7,6 +7,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.ui.ACTION_PLAY
 import com.tunedplayer.app.ui.EXTRA_PLAY_ID
 import com.tunedplayer.app.ui.MainActivity
@@ -35,10 +36,8 @@ object AppShortcuts {
     suspend fun update(context: Context) {
         if (TvHome.isTv(context)) return
         val c = context.container
-        val on =
-            c.settings.settings
-                .first()
-                .appShortcuts && c.credentials.load() != null
+        val settings = c.settings.settings.first()
+        val on = settings.appShortcuts && c.credentials.load() != null
         if (!on) {
             ShortcutManagerCompat.removeAllDynamicShortcuts(context)
             return
@@ -47,7 +46,9 @@ object AppShortcuts {
             buildList {
                 add(open(context, SEARCH, R.string.shortcut_search, R.drawable.ic_shortcut_search))
                 add(open(context, EVENTS, R.string.events_title, R.drawable.ic_shortcut_events))
-                c.db.items().lastWatchedChannel()?.takeUnless { it.adult }?.let { channel ->
+                // Never an adult channel, nor a locked one: the menu shows its name to anyone who holds the icon.
+                val last = c.db.items().lastWatchedChannel()
+                last?.takeUnless { it.adult || Locks.isLocked(settings.locks, it.id, it.groupName) }?.let { channel ->
                     val intent =
                         Intent(context, MainActivity::class.java)
                             .setAction(ACTION_PLAY)

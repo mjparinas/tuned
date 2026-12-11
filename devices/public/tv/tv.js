@@ -29,6 +29,19 @@ async function ask(path, body) {
     }
 }
 
+/** The status line, in the site's message style: red for an error, a spinner while working, teal when done. */
+function say(text, tone = "ok") {
+    status.textContent = text ?? "";
+    status.dataset.tone = tone;
+}
+
+/** What was sent, in words: the playlist's name if it has one and its kind, never its address or login. */
+function sentLine(login) {
+    const what = login.playlistUrl ? "playlist link" : "Xtream login";
+    const named = login.name ? `“${login.name}” (${what})` : `your ${what}`;
+    return `Sent ${named} to the TV showing ${target.code}. It appears there in a few seconds and starts loading channels.`;
+}
+
 function show(id) {
     for (const card of ["enter", "confirm", "login"]) $(card).hidden = card !== id;
 }
@@ -103,16 +116,16 @@ $("codeForm").onsubmit = async (event) => {
     event.preventDefault();
     const code = normalizeCode($("code").value);
     if (!code) {
-        status.textContent = messages["bad code"];
+        say(messages["bad code"], "error");
         return;
     }
-    status.textContent = "Finding your TV…";
+    say("Finding your TV…", "busy");
     const answer = await ask("/api/tv/key", { code });
     if (answer.status !== "ok") {
-        status.textContent = messages[answer.status] ?? messages.unavailable;
+        say(messages[answer.status] ?? messages.unavailable, "error");
         return;
     }
-    status.textContent = "";
+    say("");
     const key = unb64(answer.key);
     $("digits").textContent = await checkDigits(key);
     show("confirm");
@@ -127,24 +140,24 @@ $("send").onsubmit = async (event) => {
     event.preventDefault();
     const login = playlist();
     if (!login) {
-        status.textContent = kind === "xtream" ? "Fill in the server, username and password." : "Fill in the playlist link.";
+        say(kind === "xtream" ? "Fill in the server, username and password." : "Fill in the playlist link.", "error");
         return;
     }
     $("sendButton").disabled = true;
-    status.textContent = "Sending…";
+    say("Sending…", "busy");
     try {
         const plain = pack(JSON.stringify({ version: 1, playlists: [login] }));
         const box = b64(await seal(plain, target.code, target.key));
         const answer = await ask("/api/tv/send", { code: target.code, box });
         if (answer.status === "ok") {
-            status.textContent = "Sent. Check your TV.";
+            say(sentLine(login), "ok");
             $("login").hidden = true;
             return;
         }
-        status.textContent = messages[answer.status] ?? messages.unavailable;
+        say(messages[answer.status] ?? messages.unavailable, "error");
     } catch {
         // A key that isn't a real one fails to import here.
-        status.textContent = messages["bad request"];
+        say(messages["bad request"], "error");
     }
     $("sendButton").disabled = false;
 };

@@ -220,8 +220,9 @@ class PlayerTools(
 
     /**
      * Zoom and Stretch when the picture is already the screen's shape (16:9 on a TV): Media3's resize mode can't change
-     * anything then, so the surface itself is scaled ([FitScale]). Again when the video's size or the screen changes, and
-     * never in picture-in-picture, whose window is the picture's own shape.
+     * anything then, so the surface itself is scaled ([FitScale]). Captions live outside the content frame
+     * (`tuned_player_surface`), so only the picture moves. Again when the video's size or the screen changes, and never
+     * in picture-in-picture, whose window is the picture's own shape.
      */
     fun refreshFitScale() {
         val surface = playerView.videoSurfaceView ?: return

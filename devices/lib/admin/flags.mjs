@@ -22,6 +22,7 @@ export const FLAGS = [
     { key: "downloads", label: "Downloads", group: "Features", type: "bool", default: true },
     { key: "cast", label: "Cast to a TV", group: "Features", type: "bool", default: true },
     { key: "web_player", label: "Provider check and web player on the website", group: "Website", type: "bool", default: false },
+    { key: "web_helper", label: "Tuned Helper for Mac on the web player", group: "Website", type: "bool", default: false },
     {
         key: "usage_batch_minutes",
         label: "Minutes between usage stats uploads",

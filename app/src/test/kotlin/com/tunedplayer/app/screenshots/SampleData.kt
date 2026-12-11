@@ -172,6 +172,8 @@ object SampleData {
                     cast = "",
                     trailer = null,
                     fetchedAt = now,
+                    // A drawn title logo over Harbour Town's hero, as TMDB's clearlogos are; the other shows keep text.
+                    logo = if (i == 0) titleLogo(show) else null,
                 ),
             )
         }
@@ -195,6 +197,8 @@ object SampleData {
                     cast = "",
                     trailer = null,
                     fetchedAt = now,
+                    // The first film's page draws its title logo in place of the name.
+                    logo = if (i == 0) titleLogo(name) else null,
                 ),
             )
         }
@@ -281,6 +285,8 @@ object SampleData {
 
     private fun still(name: String) = "https://art.example.invalid/still/${Search.normalize(name).replace(' ', '-')}.png"
 
+    private fun titleLogo(name: String) = "https://art.example.invalid/title/${Search.normalize(name).replace(' ', '-')}.png"
+
     private val palette = listOf(0xFF6D4AFF, 0xFF1FB8A0, 0xFFE0546B, 0xFFF0A23B, 0xFF3B7BE0, 0xFF8A5A3C, 0xFF2E9E5B, 0xFFB04FD0)
 
     /** Drawn posters and logos, by the address the sample playlist gives them: a gradient with the title on it. */
@@ -290,7 +296,27 @@ object SampleData {
         // and no bigger than a poster's (Continue watching).
         val stills = shows.mapIndexed { i, s -> still(s.first) to tile("${s.first} episode still", i + 4, 480, 270, 20f, wrapTo = 160f) }
         val logos = channels.mapIndexed { i, c -> logo(c.first) to tile(initials(c.first), i, 160, 160, 56f) }
-        (posters + stills + logos).associate { (key, bitmap) -> key to bitmap.asImage() }
+        val titles = listOf(movies.first().first, shows.first().first).map { titleLogo(it) to wordmark(it) }
+        (posters + stills + logos + titles).associate { (key, bitmap) -> key to bitmap.asImage() }
+    }
+
+    /** A title logo like TMDB's: the name in a heavy face on a transparent background, wider than tall. */
+    @Suppress("MagicNumber") // Drawing sizes for made-up artwork.
+    private fun wordmark(text: String): Bitmap {
+        val w = 500
+        val h = 140
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = 64f
+                typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC)
+                textAlign = Paint.Align.CENTER
+                setShadowLayer(6f, 0f, 3f, Color.BLACK)
+            }
+        while (paint.measureText(text.uppercase()) > w * 0.94f) paint.textSize -= 2f
+        Canvas(bitmap).drawText(text.uppercase(), w / 2f, h / 2f + paint.textSize / 3, paint)
+        return bitmap
     }
 
     private fun initials(name: String) = name

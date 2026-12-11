@@ -44,7 +44,6 @@
     <string name="player_now">Ora: %1$s</string>
     <string name="player_next">Dopo: %1$s</string>
     <string name="player_not_allowed">È bloccato in questo profilo. Apri Tuned per sbloccarlo.</string>
-    <string name="player_error">Impossibile riprodurre questo stream (%1$s)</string>
     <string name="player_loading">Caricamento…</string>
     <string name="player_resuming">Ripresa da %1$s…</string>
     <string name="sync_channel">Aggiornamento dei canali</string>

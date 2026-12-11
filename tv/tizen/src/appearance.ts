@@ -22,6 +22,10 @@ export function applyAppearance(options: { accent: Accent; pureBlack: boolean; c
     root.style.setProperty("--ring", look.primary);
     root.style.setProperty("--violet", look.swatch);
     root.style.setProperty("--violet-soft", look.primary);
+    root.style.setProperty("--on-primary", look.onPrimary);
+    root.style.setProperty("--primary-container", look.container);
+    root.style.setProperty("--on-primary-container", look.onContainer);
+    root.style.setProperty("--accent-glow", look.glow);
     root.style.setProperty("--safe-top", `${margin.top}px`);
     root.style.setProperty("--safe-right", `${margin.end}px`);
     root.style.setProperty("--safe-bottom", `${margin.bottom}px`);

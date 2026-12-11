@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.tunedplayer.app.core.PlayGate
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.lockedNow
 
 /**
  * Favourites and watch history survive refreshes because they hold the stable id, not a row. Each profile keeps its
@@ -34,8 +35,15 @@ data class FavouriteRow(
     val groupName: String = "",
     val adult: Boolean = false,
 ) {
-    fun allowed(settings: AppSettings): Boolean =
-        PlayGate.allowed(adult, groupName, name, live = true, showAdult = settings.showAdult, kidsProfile = settings.kidsProfile)
+    fun allowed(settings: AppSettings): Boolean = PlayGate.allowed(
+        adult,
+        groupName,
+        name,
+        live = true,
+        showAdult = settings.showAdult,
+        kidsProfile = settings.kidsProfile,
+        locked = settings.lockedNow(id, groupName),
+    )
 }
 
 @Entity(

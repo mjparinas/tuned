@@ -12,6 +12,7 @@ import com.tunedplayer.app.ui.onboarding.ChooseMediaServerScreen
 import com.tunedplayer.app.ui.onboarding.SendToTvScreen
 import com.tunedplayer.app.ui.onboarding.TvSignInScreen
 import com.tunedplayer.app.ui.onboarding.WelcomeScreen
+import com.tunedplayer.app.ui.settings.ExportPlaylistScreen
 import com.tunedplayer.app.ui.settings.PlaylistsScreen
 import com.tunedplayer.app.work.TvHome
 import kotlinx.serialization.Serializable
@@ -33,6 +34,9 @@ import kotlinx.serialization.Serializable
 
 /** Settings › Playlists. */
 @Serializable data object PlaylistsRoute
+
+/** Settings › Playlists › Export: the playlist in use as an M3U file (phones and tablets). */
+@Serializable data object ExportPlaylistRoute
 
 /** On a TV: sign in with a phone (docs/decisions/onboarding.md). */
 @Serializable data object TvSignInRoute
@@ -72,7 +76,17 @@ fun NavGraphBuilder.playlistScreens(app: AppNav) {
         )
     }
     composable<TvSignInRoute> {
-        TvSignInScreen(onBack = { app.nav.popBackStack() }, onDone = app.openHome)
+        TvSignInScreen(
+            onBack = { app.nav.popBackStack() },
+            // Same exit as Restore from your Tuned account: never leave Welcome underneath after a restore.
+            onDone = { askProfile ->
+                if (askProfile) {
+                    app.nav.navigate(ProfilesRoute(atStart = true)) { popUpTo(0) { inclusive = true } }
+                } else {
+                    app.openHome()
+                }
+            },
+        )
     }
     composable<SendToTvRoute> { entry ->
         SendToTvScreen(link = entry.toRoute<SendToTvRoute>().link, onBack = { app.nav.popBackStack() })
@@ -87,6 +101,7 @@ fun NavGraphBuilder.playlistScreens(app: AppNav) {
             onDone = { opened -> if (opened) app.openHome() else app.nav.popBackStack() },
         )
     }
+    composable<ExportPlaylistRoute> { ExportPlaylistScreen(onBack = { app.nav.popBackStack() }) }
     composable<PlaylistsRoute> {
         val context = LocalContext.current
         PlaylistsScreen(
@@ -94,6 +109,8 @@ fun NavGraphBuilder.playlistScreens(app: AppNav) {
             // A second playlist is Premium (docs/decisions/premium.md).
             onAdd = { if (context.container.premium.allow(context)) app.nav.navigate(ChoosePlaylistRoute) },
             onEdit = { index, kind -> app.nav.navigate(AddPlaylistRoute(kind.name, index)) },
+            // A TV has nowhere sensible to save a file, so exporting stays on phones, tablets and the website.
+            onExport = if (TvHome.isTv(context)) null else ({ app.nav.navigate(ExportPlaylistRoute) }),
             onSendToTv = if (TvHome.isTv(context)) null else ({ app.nav.navigate(SendToTvRoute()) }),
             onSwitched = app.openHome,
             onEmpty = app.openWelcome,

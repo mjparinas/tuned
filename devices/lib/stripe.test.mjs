@@ -60,6 +60,37 @@ test("a subscription runs to its period end plus a few days, and ends when cance
     assert.equal(eventChange(sub("customer.subscription.updated", "unpaid")).entitlement.status, "expired");
 });
 
+test("a trialing subscription keeps when the trial ends for the retention email", () => {
+    const change = eventChange({
+        type: "customer.subscription.updated",
+        data: {
+            object: {
+                id: "sub_trial",
+                status: "trialing",
+                trial_end: 2_000,
+                customer: "cus_1",
+                items: { data: [{ quantity: 1, current_period_end: 3_000 }] },
+                metadata: { account: "acc", product: "premium_yearly" },
+            },
+        },
+    });
+    assert.equal(change.entitlement.status, "active");
+    assert.equal(change.entitlement.trialEndsAt, 2_000_000);
+    const paid = eventChange({
+        type: "customer.subscription.updated",
+        data: {
+            object: {
+                id: "sub_trial",
+                status: "active",
+                customer: "cus_1",
+                items: { data: [{ quantity: 1, current_period_end: 9_000 }] },
+                metadata: { account: "acc", product: "premium_yearly" },
+            },
+        },
+    });
+    assert.equal(paid.entitlement.trialEndsAt, null);
+});
+
 test("a full refund marks the payment refunded; other events change nothing", () => {
     assert.deepEqual(eventChange({ type: "charge.refunded", data: { object: { refunded: true, payment_intent: "pi_1" } } }), {
         refund: { source: "stripe", ref: "pi_1" },
@@ -95,6 +126,12 @@ test("checkout carries the account on the session and on a subscription", () => 
     assert.equal(once.mode, "payment");
     assert.equal(once.customer, "cus_1");
     assert.equal(once["subscription_data[metadata][account]"], undefined);
+});
+
+test("checkout comes back to the account saying what was bought, so it can be welcomed", () => {
+    const seats = checkoutFields({ product: "seat_once", quantity: 2, price: "p", account: "acc", origin: "https://t.example" });
+    assert.equal(seats.success_url, "https://t.example/account?bought=seat_once&n=2");
+    assert.equal(seats.cancel_url, "https://t.example/account");
 });
 
 test("with tax on, a returning customer's address comes from checkout", () => {

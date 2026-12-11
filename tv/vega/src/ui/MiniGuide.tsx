@@ -1,10 +1,11 @@
 // In-player mini guide (player.md › Channels, tv.md): the current Live TV list down the right while a channel plays,
-// with logos and what's on now from the session guide cache. OK tunes on the one connection; Back closes without
-// stopping playback. Fire TV remotes have no Guide key, so Menu opens it (as Android's Fire TV build does).
+// with logos and what's on now from the session guide cache. OK tunes on the one connection (a locked channel asks for
+// the parental PIN over the picture first); Back closes without stopping playback. Fire TV remotes have no Guide key, so Menu opens it (as Android's Fire TV build does).
 import * as React from "react";
 import { FlatList, Image, Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
 import type { Channel } from "../core/models";
+import { LockBadge, lockWords } from "./Locks";
 import { Focusable } from "./parts";
 import { t } from "./strings";
 import { colours, SAFE, useDp } from "./theme";
@@ -54,6 +55,7 @@ export function MiniGuide({ model, state, channel, onClose }: { model: AppModel;
                 renderItem={({ item, index }) => {
                     const playing = item.id === channel.id;
                     const now = (state.guide[item.id] ?? [])[0]?.title;
+                    const lock = model.lockMark(item);
                     return (
                         <Focusable
                             start={index === start}
@@ -61,7 +63,7 @@ export function MiniGuide({ model, state, channel, onClose }: { model: AppModel;
                                 void model.play(item);
                                 onClose();
                             }}
-                            accessibilityLabel={playing ? `${item.name}, ${t.playing}` : item.name}
+                            accessibilityLabel={[item.name, lockWords(lock), playing ? t.playing : null].filter(Boolean).join(", ")}
                             style={{
                                 height: dp(ROW - 4),
                                 marginBottom: dp(4),
@@ -114,6 +116,7 @@ export function MiniGuide({ model, state, channel, onClose }: { model: AppModel;
                                             </Text>
                                         ) : null}
                                     </View>
+                                    <LockBadge mark={lock} size={12} />
                                     {playing ? <Text style={{ color: "#B9A8FF", fontSize: dp(12) }}>{t.playing}</Text> : null}
                                 </>
                             )}

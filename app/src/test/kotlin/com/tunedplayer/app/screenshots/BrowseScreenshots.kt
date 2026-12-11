@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
@@ -58,6 +59,15 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 class BrowseScreenshots : Screenshots() {
     @Test fun liveTv() = shot("browse-live-tv", HomeRoute, wait = "Maple News 24")
+
+    /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
+    @Test
+    fun liveTvLocked() = shot(
+        "browse-live-tv-locked",
+        HomeRoute,
+        wait = text(R.string.lock_locked),
+        settings = DARK.copy(locks = setOf(Locks.channelKey(1L))),
+    )
 
     /** A group pinned to the front of the chips, with its pin showing. */
     @Test
@@ -170,6 +180,8 @@ class BrowseScreenshots : Screenshots() {
     fun moviesOnTv() = shot("browse-movies-tv", HomeRoute, wait = "Northern Lights", settings = DARK.copy(startTab = StartTab.MOVIES))
 
     @Test fun shows() = shot("browse-shows", HomeRoute, wait = "Snowline", settings = DARK.copy(startTab = StartTab.SHOWS))
+
+    @Test fun showsLight() = shot("browse-shows-light", HomeRoute, wait = "Snowline", settings = LIGHT.copy(startTab = StartTab.SHOWS))
 
     /** Shows › Favourites with a show favourited whole, from its page's heart or its poster's long press (2026-11-27). */
     @Test
@@ -312,15 +324,20 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = "Maple News 24")
 
+    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = "Maple News 24", settings = LIGHT)
+
     @Test fun search() = shot("browse-search", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
+
+    @Test fun searchLight() = shot("browse-search-light", SearchRoute("hockey"), wait = "Riverton Hockey Hour", settings = LIGHT)
 
     /** Whole-guide search: later programmes, with the day and time they start and their channel. */
     @Test fun searchGuide() = shot("browse-search-guide", SearchRoute("planet wild"), wait = text(R.string.search_in_guide))
 
     // On a TV the box's Clear and mic buttons sit beside it, where Right on the remote reaches them (2026-11-21).
+    // Groups are Live TV, Movies, Shows, then In the guide — a film query shows the Movies header on screen.
     @Test
     @Config(qualifiers = TV)
-    fun searchOnTv() = shot("browse-search-tv", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
+    fun searchOnTv() = shot("browse-search-tv", SearchRoute("northern lights"), wait = "Northern Lights")
 
     @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
 
@@ -366,6 +383,11 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun downloads() = shot("browse-downloads", DownloadsRoute, wait = text(R.string.downloads))
 
+    @Test fun downloadsLight() = shot("browse-downloads-light", DownloadsRoute, wait = text(R.string.downloads), settings = LIGHT)
+
+    /** Series recording rules on Downloads (Melvin, 2026-12-05). */
+    @Test fun seriesRules() = shot("browse-series-rules", DownloadsRoute, wait = text(R.string.series_rules))
+
     /** Downloads from the bar on Home, which stays below it. */
     @Test
     fun downloadsOnHome() = shot(
@@ -376,6 +398,10 @@ class BrowseScreenshots : Screenshots() {
     )
 
     @Test fun profiles() = shot("browse-profiles", ProfilesRoute(atStart = true), wait = text(R.string.profiles_title))
+
+    @Test
+    fun profilesLight() =
+        shot("browse-profiles-light", ProfilesRoute(atStart = true), wait = text(R.string.profiles_title), settings = LIGHT)
 
     /**
      * "Who's watching?" on a TV: the glow fills the screen to its edges, the profiles sit inside the overscan margin,

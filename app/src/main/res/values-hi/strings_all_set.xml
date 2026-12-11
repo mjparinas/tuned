@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_all_set">सब तैयार है</string>
+    <plurals name="first_run_channels">
+        <item quantity="one">%1$s चैनल</item>
+        <item quantity="other">%1$s चैनल</item>
+    </plurals>
+    <plurals name="first_run_films">
+        <item quantity="one">%1$s फ़िल्म</item>
+        <item quantity="other">%1$s फ़िल्में</item>
+    </plurals>
+    <plurals name="first_run_shows">
+        <item quantity="one">%1$s शो</item>
+        <item quantity="other">%1$s शो</item>
+    </plurals>
+</resources>

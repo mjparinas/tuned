@@ -3,4 +3,6 @@
     <string name="skip_intro">تخطي المقدمة</string>
     <string name="settings_skip_intro">زر تخطي المقدمة</string>
     <string name="settings_skip_intro_off">إيقاف</string>
+    <string name="skip_credits">تخطي الشارة</string>
+    <string name="settings_skip_credits">زر تخطي الشارة</string>
 </resources>

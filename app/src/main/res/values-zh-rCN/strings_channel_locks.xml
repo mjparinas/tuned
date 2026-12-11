@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">此频道已锁定。请在 Tuned 中打开并输入 PIN。</string>
+    <string name="lock_refused">此频道已锁定。</string>
+    <string name="lock_channel">锁定频道</string>
+    <string name="lock_channel_off">解锁频道</string>
+    <string name="lock_group">锁定此分组</string>
+    <string name="lock_group_off">解锁此分组</string>
+    <string name="lock_locked">已锁定</string>
+    <string name="lock_open">已锁定，在 Tuned 关闭前保持打开</string>
+    <string name="lock_pin_open">输入 PIN 以观看</string>
+    <string name="lock_pin_change">输入 PIN 以更改此锁定</string>
+    <string name="settings_locks_relock">重新锁定频道</string>
+    <string name="settings_locks_relock_summary">在 Tuned 关闭或切换个人资料之前，已锁定的频道保持打开</string>
+    <string name="settings_locks_clear">移除所有频道锁定</string>
+    <plurals name="settings_locks_count">
+        <item quantity="other">%1$d 个频道和分组已用 PIN 锁定</item>
+    </plurals>
+</resources>

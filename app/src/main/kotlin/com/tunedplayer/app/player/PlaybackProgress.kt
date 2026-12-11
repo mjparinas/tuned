@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 internal class PlaybackProgress(
     private val app: AppContainer,
 ) {
+    /** Last time an in-progress film or episode was pushed to the account while still playing. */
+    private var lastProgressSyncAt = 0L
+
     suspend fun resumePosition(id: Long): Long {
         val h = app.db.library().progress(id) ?: return C.TIME_UNSET
         val nearlyDone = h.durationMs > 0 && h.positionMs > h.durationMs * 0.95
@@ -28,14 +31,20 @@ internal class PlaybackProgress(
         }
     }
 
-    suspend fun saveProgressEvery(exo: ExoPlayer) {
+    suspend fun saveProgressEvery(
+        exo: ExoPlayer,
+        context: Context,
+    ) {
         while (true) {
             delay(10_000)
-            saveProgress(exo)
+            saveProgress(exo, context)
         }
     }
 
-    suspend fun saveProgress(exo: ExoPlayer) {
+    suspend fun saveProgress(
+        exo: ExoPlayer,
+        context: Context? = null,
+    ) {
         val id =
             exo.currentMediaItem
                 ?.mediaId
@@ -43,7 +52,11 @@ internal class PlaybackProgress(
                 ?.takeIf { it != CatchUpLinks.ID } ?: return
         val duration = exo.duration
         if (duration == C.TIME_UNSET || duration <= 0) return
-        app.db.library().saveProgress(HistoryEntity(id, exo.currentPosition, duration, System.currentTimeMillis()))
+        val position = exo.currentPosition
+        app.db.library().saveProgress(HistoryEntity(id, position, duration, System.currentTimeMillis()))
+        // In-progress movies and episodes reach other devices while still watching, not only when the player closes.
+        // Throttled so a 10 s local save doesn't start a backup every tick.
+        if (context != null && position > 30_000) syncProgressSoon(context)
     }
 
     /** Outlives the activity, so the last position is saved and synced even as it closes. */
@@ -59,7 +72,20 @@ internal class PlaybackProgress(
             app.db.library().saveProgress(HistoryEntity(id, position, duration, System.currentTimeMillis()))
             TvHome.schedule(context) // the TV home screen's Continue watching row
             Widgets.refresh(context) // and the Continue watching widget
+            lastProgressSyncAt = System.currentTimeMillis()
             CloudSyncWorker.schedule(context) // sync resume time to other devices
         }
+    }
+
+    private fun syncProgressSoon(context: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastProgressSyncAt < PROGRESS_SYNC_EVERY_MS) return
+        lastProgressSyncAt = now
+        CloudSyncWorker.schedule(context)
+    }
+
+    private companion object {
+        /** How often an unfinished film or episode is pushed to the account while it plays. */
+        const val PROGRESS_SYNC_EVERY_MS = 2 * 60 * 1000L
     }
 }

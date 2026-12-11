@@ -26,6 +26,17 @@ Each profile has its own **favourites, watch history (Continue Watching and watc
 - Switching profile locks adult categories again, since an unlock belongs to the person who typed the PIN.
 - **The player enforces the same rules as the lists** (security audit, 2026-11-18). The quick-settings tile, the favourites widget, Android TV's home screen cards and other apps' play intents open the player without going through a list, so the player itself (`PlayGate`) refuses an adult channel while adult categories are locked, and anything outside kids and family on a kids profile, with a short message. The home screen widgets (favourites and Continue watching) and TV cards leave those out too. Before this, the tile reopened an adult channel after the unlock had ended.
 
+## Channel and group locks (Melvin, 2026-12-05)
+
+Lock individual Live TV channels or whole Live TV groups behind the **existing parental PIN**, free for everyone (like hidden groups and adult categories; [premium](premium.md), [settings](settings.md)).
+
+- **What is locked.** A synced set in settings (`locks`), the same shape as hidden groups: `c:<stable id>` for a channel and `g:0:<group>` for a Live TV group (`core/Locks`, `@tuned/shared/locks`). The id stays text in the key so it stays whole in JavaScript. Films and episodes are never locked this way.
+- **Still in the lists.** A locked channel stays visible with a padlock; opening it asks for the parental PIN. That unlock opens every lock until the app closes or the profile switches (in memory only, like adult unlock — never stored). Settings › Profiles and parental controls can lock them again without closing Tuned, or remove every lock after the PIN.
+- **Kids profiles.** A kids profile never opens a lock (refused with a short message, no PIN prompt), and isn't offered Lock or Unlock. Adult categories keep their own rule (`PlayGate`); a channel lock is in addition.
+- **Where you set them.** On Android: long-press a channel (or Lock channel on its page), and Lock this group beside a chosen Live TV group chip. On Samsung: the Red key on a focused Live channel, and a Lock chip beside Pin / Hide. On Vega: hold OK for Lock channel, and a Lock chip beside Pin / Hide. The first lock on the phone can create the parental PIN; TVs can't create one, so locking there needs a PIN already on the account, and a phone lock still holds on a TV that has none yet (with a line saying to set the PIN on the phone or website).
+- **Sync.** `locks` travels with the Tuned account backup like `hidden_groups`, so phone locks hold on Samsung and Vega (`settings-sync`). Channel up and down, dial, flip back, start on the last channel, auto-tune and backup copies skip a locked channel while the locks are shut.
+- **Samsung and Vega** match the same session and padlock behaviour from `@tuned/shared/locks` (`LockSession`); adding and clearing stay on the TV once a parental PIN exists on the account ([tv-parity](tv-parity.md)).
+
 ## Who's watching
 
 - **Pictures** (Melvin, 2026-11-18: "make this page look more visually appealing … allow people to choose an avatar … special avatars for pro users only"). A profile wears an avatar, an emoji on a soft gradient, or its first letter on its colour as before. Emoji cost nothing to download, stay sharp at every size, and are from Unicode 10 or older so Android 8 draws them. The set is in `core/Avatars.kt`; the stored key (`profiles.avatar`, database version 17) never changes, and an unknown key falls back to the letter.

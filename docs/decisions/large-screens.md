@@ -9,6 +9,8 @@
 
 Width comes from `LocalWindowInfo.containerSize` in Compose (it follows split screen and folding) and from `Configuration.screenWidthDp` in the player. No setting: these are the platform's conventions, and a phone looks exactly as before.
 
+- **Phone browse stays portrait** (Melvin, 2026-12-08). On a phone (`smallestScreenWidthDp` under 600, and not a TV), MainActivity and PremiumActivity lock to sensor portrait so turning the phone on its side never stretches the bottom-bar layout or accidentally shows the tablet rail. Tablets, foldables and TVs still rotate freely. The player is separate: Settings › Playback › Rotate to landscape for playback (on by default) still forces landscape while watching (`PlayerActivity`); turning that off leaves the player free to follow the device.
+
 - **Settings side by side** (Melvin, 2026-11-19: "Do them all", from the UX audit). On expanded screens Settings shows its pages on the left (38 % of the width) and the page picked on the right, Playlists at first, instead of one column stretched across the screen; the picked page's row is highlighted and read as selected. Search stays on the left and its results work as on a phone. What a page opens (Captions, the playlists screen, the logs) still opens full screen. This includes a TV, whose width counts as expanded.
 
 **TV browse columns** beyond Live TV (Movies and Shows) live in [TV](tv.md). Downloads stay off Android TV ([offline](offline.md)).

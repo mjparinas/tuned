@@ -57,7 +57,8 @@ import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@t
 import { refreshDue } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
-import { applyHiding, browsePrefs, searchLibrary, type BrowsePrefs } from "./browse.ts";
+import { LockSession, isLocked, setChannelLock, setGroupLock } from "@tuned/shared/locks";
+import { applyHiding, browsePrefs, lockRefused, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import { deadIds, filterHealth } from "./channel-health-filter.ts";
 import {
     clearEverything,
@@ -419,6 +420,7 @@ export async function signOutEverything(): Promise<void> {
         undefined,
     );
     settingsChanged.clear();
+    lockSession.relock();
     backup.set({ busy: false, result: null });
     await safely("SignOut", clearEverything, undefined);
     await safely("SignOut", forgetServices, undefined);
@@ -489,8 +491,10 @@ export async function refreshNow(): Promise<void> {
         if (!portalGuide) await refreshGuide(updated);
         if (account.get().signedIn) {
             refresh.set((r) => ({ ...r, step: { id: "share", number: 1, count: 1, progress: null } }));
+            // Live TV and Movies/Shows both go up after refresh, as Android SyncWorker does.
             const shared = await shareChannelsNow(false);
-            if (shared === "failed") {
+            const catalog = shared === "failed" ? "failed" : await shareCatalogNow(false);
+            if (shared === "failed" || catalog === "failed") {
                 const { t } = await import("./strings.ts");
                 refresh.set({ running: false, step: null, startedAt: 0, error: "share", finishedAt: 0 });
                 share.set({ busy: false, result: { ok: false, text: t.shareFailed } });
@@ -549,10 +553,39 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
     return true;
 }
 
+/**
+ * Welcome-screen Tuned account sign-in: take the account's backup as it is (playlists, settings, profiles), never
+ * pushing this empty TV over it. Returns whether a playlist was opened so FirstLoad can start; otherwise the sign-in
+ * screen says why.
+ */
+export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing saved" | "no playlist" | "offline"> {
+    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (670 KB budget).
+    const { restoreFromBackup } = await import("@tuned/shared/backup-sync");
+    const result = await restoreFromBackup({
+        account: tunedAccount,
+        store: kv,
+        crypto: crypto as never,
+        log,
+    });
+    if (!result.ok) return result.problem;
+    await adoptBackupSettings(result.settings);
+    const { replaceIntros } = await import("@tuned/shared/intro");
+    const { saveSeriesRules } = await import("@tuned/shared/series-rules");
+    await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
+    await safely("Backup", () => saveSeriesRules(kv, result.seriesRules), undefined);
+    // Profiles / lists / history come from the envelope text; settings already applied above.
+    await takeBackup(result.copyText, { settingsAlreadyApplied: true });
+    // Free keeps one playlist; with Premium every openable one from the backup is added (as a phone handoff does).
+    const wanted = account.get().premium ? result.playlists : result.playlists.slice(0, 1);
+    for (const login of wanted) await addPlaylist(login);
+    return playlists.get().length ? "restored" : "no playlist";
+}
+
 /** One Tuned-account backup round-trip: join settings and compatible playlists. */
 export async function runBackupSync(): Promise<boolean> {
     if (!account.get().signedIn) return false;
     const { loadIntros, replaceIntros } = await import("@tuned/shared/intro");
+    const { loadSeriesRules, saveSeriesRules } = await import("@tuned/shared/series-rules");
     const result = await syncAccountBackup({
         account: tunedAccount,
         store: kv,
@@ -560,6 +593,7 @@ export async function runBackupSync(): Promise<boolean> {
         settings: settings.get(),
         playlists: playlists.get().map((p) => p.login),
         intros: () => loadIntros(kv),
+        seriesRules: () => loadSeriesRules(kv),
         changedSince: settingsChanged,
         log,
     });
@@ -568,6 +602,7 @@ export async function runBackupSync(): Promise<boolean> {
     settingsChanged.clear();
     await savingSettings;
     await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
+    await safely("Backup", () => saveSeriesRules(kv, result.seriesRules), undefined);
     if (result.copyText) await takeBackup(result.copyText, { settingsAlreadyApplied: true });
     // With the backup run, also keep SharedChannels / SharedCatalog current (Android CloudSyncWorker).
     await shareChannelsNow(true);
@@ -1034,7 +1069,9 @@ export async function takeBackup(text: string, { settingsAlreadyApplied = false 
             await adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
             const { introsFromCopy } = await import("@tuned/shared/backup-sync");
             const { replaceIntros } = await import("@tuned/shared/intro");
+            const { saveSeriesRules, seriesRulesFromCopy } = await import("@tuned/shared/series-rules");
             await replaceIntros(kv, introsFromCopy(copy));
+            await saveSeriesRules(kv, seriesRulesFromCopy(copy));
         }
         // Extra guide links from the phone: keep them on matching playlists so the next guide refresh fills gaps.
         if (Array.isArray(copy?.playlists)) {
@@ -1114,6 +1151,7 @@ export async function refreshProfiles(): Promise<void> {
 
 /** Watches as `id` from now on: its favourites, and kids mode for a kids profile. The PIN was asked already. */
 export async function useProfile(id: string | null): Promise<void> {
+    if (id !== profileId.get()) lockSession.relock();
     profileId.set(id);
     profilePicked.set(true);
     if (id) await kv.set(KEYS.profile, id);
@@ -1144,12 +1182,74 @@ export async function maybeStartLastChannel(play: (item: Item, list: readonly It
     const all = visibleItems(await kindItems("live"));
     const saved = await lastChannels.load(playlist.id, profileId.get()).catch(() => null);
     const channel = resolveStartChannel(saved, all);
-    if (!channel) return null;
+    // A locked channel waits for someone to pick it, rather than asking for the PIN as the app opens.
+    if (!channel || refused(channel)) return null;
     // Open in the channel's own group so up/down walk that list, as picking it from Live TV would.
     const group = channel.group ? inGroup(all, channel.group) : all;
     const list = group.some((c) => c.id === channel.id) ? group : all;
     await play(channel, list);
     return channel;
+}
+
+// ---- Channel and group locks (profiles.md) ----
+
+/** The parental PIN opening every lock until the app closes or the profile switches; never stored. */
+export const lockSession = new LockSession();
+/** Whether the PIN has opened the locks, for screens to redraw their padlocks. */
+export const locksOpen = store(false);
+lockSession.subscribe(() => locksOpen.set(lockSession.open));
+
+/** A parental PIN a screen should ask for: to open the locks and watch, or to change a lock (which opens nothing). */
+export interface LockAsk {
+    readonly toOpen: boolean;
+    readonly then: () => void;
+}
+export const lockAsk = store<LockAsk | null>(null);
+
+let lockSetFrom: readonly string[] | null = null;
+let lockSetNow: ReadonlySet<string> = new Set();
+
+/** The synced `locks` setting as a set, built again only when it changes. */
+export function lockSet(): ReadonlySet<string> {
+    const { locks } = settings.get();
+    if (locks !== lockSetFrom) {
+        lockSetFrom = locks;
+        lockSetNow = new Set(locks);
+    }
+    return lockSetNow;
+}
+
+/** Whether opening `item` needs the parental PIN first, or is refused outright on a kids profile. */
+export const refused = (item: Item): boolean => lockRefused(item, lockSet(), { open: lockSession.open, kids: !!currentProfile()?.kids });
+
+/** The padlock a channel shows: none, shut, or open while the PIN has opened the locks. */
+export function lockMark(item: Item): "none" | "locked" | "open" {
+    if (item.kind !== "live" || !isLocked(lockSet(), item)) return "none";
+    return lockSession.open && !currentProfile()?.kids ? "open" : "locked";
+}
+
+/** Locks are changed with the parental PIN, so a kids profile, or an account with no PIN to hold them, isn't offered it. */
+export const canChangeLocks = (): boolean => !currentProfile()?.kids && !!profiles.get().parentalPin;
+
+/** Changing a lock takes the PIN unless it has opened the locks already; typing it here opens nothing. */
+function changeLocks(edit: (locks: readonly string[]) => string[]): void {
+    if (currentProfile()?.kids) return;
+    const save = () => void saveSettings({ locks: edit(settings.get().locks) });
+    if (lockSession.open || !profiles.get().parentalPin) return save();
+    lockAsk.set({ toOpen: false, then: save });
+}
+
+export function setChannelLocked(item: Item, locked: boolean): void {
+    if (item.androidId) changeLocks((locks) => setChannelLock(locks, item.androidId, locked));
+}
+
+export function setGroupLocked(group: string, locked: boolean): void {
+    changeLocks((locks) => setGroupLock(locks, group, locked));
+}
+
+/** Settings › Remove every channel lock. */
+export function clearLocks(): void {
+    changeLocks(() => []);
 }
 
 // ---- The guide ----

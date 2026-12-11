@@ -57,7 +57,7 @@ Tuned's prices are what Google Play charges in the United States; Play shows the
 
 - **Opens straight to your channels.** The playlist and guide live on the device, so the app shows channels the moment it opens and keeps them fresh in the background. Lists page straight from the database, so a playlist with tens of thousands of streams scrolls smoothly.
 - **One stream connection, ever.** The player, downloads, recordings, channel scans and backup copies take turns on a single connection, and anything in the background waits while you watch. Providers limit connections per account, and Tuned never uses a second one.
-- **Live events from your guide.** Today's games and fights are pulled out of the guide into one page. Tune finds a working English stream for an event, one channel at a time, and you can follow a team, league or fighter to get an alert before they play.
+- **Live events from your guide and empty pay-per-view slots.** Today's games and fights come from the guide, and from event channel names when the guide is empty. Tap Tune and Tuned tries streams one at a time until one plays. You can follow a team, league or fighter to get an alert before they play.
 - **Backup copies and dead channels.** When a channel has several copies, Tuned tries the next one if the first won't play, and a channel scan hides channels that never work, without blaming them for a slow internet connection or a busy server.
 - **Real names over numbers.** Episodes show their real titles from TMDB rather than "S1 E1", and tapping an actor opens everything they've been in, with what's in your playlist marked.
 - **Sign in on a TV with your phone.** Scan a QR code on the TV and type the login on your phone instead of with the remote.

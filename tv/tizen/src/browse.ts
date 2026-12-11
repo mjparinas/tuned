@@ -2,7 +2,9 @@
 // (`@tuned/shared/filters`, `@tuned/shared/sort`, `@tuned/shared/search`). Pure, so the tests don't need the TV's database.
 import type { Item } from "@tuned/shared";
 import { visible, type Hiding } from "@tuned/shared/filters";
+import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "@tuned/shared/credits";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "@tuned/shared/intro";
+import { blocks, isLocked, locksFromWire } from "@tuned/shared/locks";
 import { forKids } from "@tuned/shared/profiles";
 import { hiddenRegionsFrom } from "@tuned/shared/regions";
 import type { Watched } from "@tuned/shared/progress";
@@ -35,12 +37,16 @@ export interface BrowsePrefs extends SmallSettings {
     autoSubtitles: boolean;
     /** Settings › Skip intro button length in ms (0 = Off); Android default 85 s. */
     skipIntroMs: number;
+    /** Settings › Skip credits button length in ms (0 = Off); Android default 30 s. */
+    skipCreditsMs: number;
     /** Settings › Play next episode automatically. */
     autoPlayNext: boolean;
     /** Pinned category chips (`g:<kind>:<group>` keys, one per line), synced with the account. */
     pinnedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
+    /** Channels (`c:<Android id>`) and Live TV groups (`g:0:<group>`) locked behind the parental PIN, synced as `locks`. */
+    locks: string[];
     /** Settings › Countries and languages: tags turned off (`none` for no country), synced as `hidden_regions`. */
     hiddenRegions: string[];
     /** Settings › Channel health › Hide channels that keep failing (on by default). */
@@ -62,9 +68,11 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     captionLanguage: "",
     autoSubtitles: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
     hiddenGroups: [],
+    locks: [],
     hiddenRegions: [],
     hideDeadChannels: true,
     hideFailedOnPlay: true,
@@ -89,9 +97,11 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         captionLanguage: typeof saved?.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_BROWSE.captionLanguage,
         autoSubtitles: saved?.autoSubtitles !== false,
         skipIntroMs: isSkipIntroMs(saved?.skipIntroMs) ? saved.skipIntroMs : DEFAULT_BROWSE.skipIntroMs,
+        skipCreditsMs: isSkipCreditsMs(saved?.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_BROWSE.skipCreditsMs,
         autoPlayNext: saved?.autoPlayNext !== false,
         pinnedGroups: typeof saved?.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_BROWSE.pinnedGroups,
         hiddenGroups: hidden,
+        locks: locksFromWire(saved?.locks) ?? DEFAULT_BROWSE.locks,
         hiddenRegions: hiddenRegionsFrom(saved?.hiddenRegions),
         hideDeadChannels: saved?.hideDeadChannels !== false,
         hideFailedOnPlay: saved?.hideFailedOnPlay !== false,
@@ -112,6 +122,16 @@ export function applyHiding(items: readonly Item[], hiding: Hiding, kids: boolea
     if (hide.hideAdult) out = out.filter((i) => !i.adult);
     if (kids) out = out.filter(forKids);
     return out;
+}
+
+/**
+ * Whether opening `item` is refused by a channel or group lock (profiles.md): a locked live channel until the PIN opens
+ * the locks, and always on a kids profile. Phone locks hold on the TV even when the account has no parental PIN yet
+ * (the TV can't create one; opening then says to set it on the phone or website).
+ */
+export function lockRefused(item: Item, locks: ReadonlySet<string>, who: { open: boolean; kids: boolean }): boolean {
+    if (item.kind !== "live") return false;
+    return blocks(isLocked(locks, item), who.open, who.kids);
 }
 
 /** Search: every word typed must start a word of the name, and a renamed channel matches either name. */

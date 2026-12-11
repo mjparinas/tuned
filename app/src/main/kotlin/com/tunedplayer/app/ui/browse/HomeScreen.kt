@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Radar
@@ -86,6 +88,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -106,8 +109,11 @@ import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.ChannelWithNow
+import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.diagnostics.DeviceClock
+import com.tunedplayer.app.diagnostics.Lighter
+import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LocalTvBrandShown
 import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
@@ -115,12 +121,14 @@ import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
 import com.tunedplayer.app.ui.common.UpdateBanner
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.remoteTextInput
 import com.tunedplayer.app.ui.common.searchBoxTrailing
 import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.offline.DownloadsScreen
 import com.tunedplayer.app.ui.offline.DownloadsViewModel
 import com.tunedplayer.app.ui.settings.ProfileBadge
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class Tab(
@@ -169,6 +177,20 @@ fun HomeScreen(
     val tabPlaces = rememberSaveableStateHolder()
     val empty by vm.empty.collectAsStateWithLifecycle()
     val firstRun = empty == true
+    // The first download, watched from here, ends with a moment of "All set" and what came in (see [AllSet]).
+    var allSet by remember { mutableStateOf<LibraryCounts?>(null) }
+    var sawFirstRun by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(empty) {
+        if (empty == true) sawFirstRun = true
+        if (empty != false || !sawFirstRun) return@LaunchedEffect
+        sawFirstRun = false
+        if (Lighter.on.value) return@LaunchedEffect
+        val counts = vm.libraryCounts()
+        if (counts.channels + counts.films + counts.shows == 0) return@LaunchedEffect
+        allSet = counts
+        delay(ALL_SET_MS)
+        allSet = null
+    }
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val lastError by vm.lastError.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
@@ -228,6 +250,7 @@ fun HomeScreen(
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val pullTick = rememberTick(HapticFeedbackType.GestureThresholdActivate)
     val undoLabel = stringResource(R.string.group_hidden_undo)
     // Hiding a category says so with Undo, rather than a toast that can't take it back.
     val onGroupHidden: (ContentKind, String, String) -> Unit = { kind, group, message ->
@@ -283,27 +306,26 @@ fun HomeScreen(
                 topBar = {
                     // Downloads has its own title bar.
                     if (downloads) return@Scaffold
-                    // On a TV, Search is on the rail (mic-first); the per-tab box would only duplicate typing.
-                    if (tv) {
-                        if (tab.kind == ContentKind.LIVE) {
-                            TvLiveTopBar(
-                                visible = !firstRun,
-                                grid = settings.liveGrid,
-                                onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
-                            )
-                        }
-                        return@Scaffold
-                    }
+                    // Each tab's box searches that tab (channels, movies or shows), on a phone and a TV. The rail's
+                    // Search (and the box's start icon) opens Search everything across all three plus the guide
+                    // (Melvin, 2026-12-08: the one rail search alone wasn't clear about what it did).
                     val search = vm.search(tab.kind)
                     val text by search.collectAsStateWithLifecycle()
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
                         onChange = { search.value = it },
-                        grid = if (tab.kind == ContentKind.LIVE) settings.liveGrid else null,
+                        // On a TV there is no list or guide to switch while the first download is getting ready.
+                        grid =
+                            when {
+                                tab.kind != ContentKind.LIVE -> null
+                                tv && firstRun -> null
+                                else -> settings.liveGrid
+                            },
                         onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
                         onOpenSearch = { onOpenSearch(text.trim()) },
-                        profile = profile.takeIf { settings.profileCount > 1 },
+                        // Profile sits on the TV rail; on a phone it stays beside the box.
+                        profile = profile.takeIf { settings.profileCount > 1 && !tv },
                         onOpenProfiles = onOpenProfiles,
                     )
                 },
@@ -350,6 +372,10 @@ fun HomeScreen(
                     return@Scaffold
                 }
                 Column(Modifier.padding(padding).fillMaxSize()) {
+                    allSet?.let { counts ->
+                        AllSet(counts, onDone = { allSet = null })
+                        return@Column
+                    }
                     if (firstRun) {
                         // No download queued or running and no error saved: it ended without saying why, so say so with
                         // Retry rather than spin on forever (Melvin, 2026-11-20).
@@ -357,7 +383,7 @@ fun HomeScreen(
                         FirstRun(
                             refreshing = refreshing,
                             progress = progress,
-                            error = lastError.ifBlank { if (ended) stringResource(R.string.sync_stopped) else "" },
+                            error = syncErrorText(lastError).ifBlank { if (ended) stringResource(R.string.sync_stopped) else "" },
                             onRetry = vm::retryFirst,
                             onChangeLogin = onOpenPlaylists,
                         )
@@ -428,7 +454,10 @@ fun HomeScreen(
                         if (settings.pullToRefresh) {
                             PullToRefreshBox(
                                 isRefreshing = (requestedRefreshing || requestedPending == true) && requestedProgress == null,
-                                onRefresh = vm::refresh,
+                                onRefresh = {
+                                    pullTick()
+                                    vm.refresh()
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             ) {
                                 lists()
@@ -478,7 +507,7 @@ internal fun SearchBarRow(
     onChange: (String) -> Unit,
     grid: Boolean?,
     onToggleGrid: () -> Unit,
-    /** Search everything, from the button at the box's start and the keyboard's search key. Null on a TV, where it is on the rail. */
+    /** Search everything, from the button at the box's start and the keyboard's search key (also on the TV rail). */
     onOpenSearch: (() -> Unit)?,
     /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
     profile: ProfileEntity?,
@@ -563,6 +592,8 @@ private fun CategoryChips(
     val filterFlow = vm.filter(kind)
     val filter by filterFlow.collectAsStateWithLifecycle()
     val pins by vm.pins.collectAsStateWithLifecycle()
+    // Live TV's groups can be locked behind the PIN; a kids profile sees the padlock but not the chip that changes it.
+    val locks = LocalChannelLocks.current.takeIf { kind == ContentKind.LIVE }
     val content: LazyListScope.() -> Unit = {
         if (onOpenEvents != null) {
             item(key = "events") {
@@ -621,6 +652,7 @@ private fun CategoryChips(
             val pinned = PinnedGroups.isPinned(pins, kind.code, g.groupName)
             val pinLabel = stringResource(if (pinned) R.string.group_unpin else R.string.group_pin)
             val pin = { vm.togglePin(kind, g.groupName) }
+            val locked = locks?.groupLocked(g.groupName) == true
             // A flow row lets Pin and Hide sit beside the selected group without shrinking their tap targets.
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -631,7 +663,15 @@ private fun CategoryChips(
                     onClick = { filterFlow.value = if (on) Filter.All else Filter.Group(g.groupName) },
                     label = { Text(g.groupName) },
                     leadingIcon =
-                        if (pinned && !on) {
+                        if (locked) {
+                            {
+                                Icon(
+                                    Icons.Filled.Lock,
+                                    contentDescription = stringResource(R.string.lock_locked),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        } else if (pinned && !on) {
                             {
                                 Icon(
                                     Icons.Filled.PushPin,
@@ -662,6 +702,19 @@ private fun CategoryChips(
                         leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null, modifier = Modifier.size(16.dp)) },
                         label = { Text(hideLabel) },
                     )
+                    if (locks?.canChange == true) {
+                        AssistChip(
+                            onClick = { locks.setGroup(g.groupName, !locked) },
+                            leadingIcon = {
+                                Icon(
+                                    if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = { Text(stringResource(if (locked) R.string.lock_group_off else R.string.lock_group)) },
+                        )
+                    }
                 }
             }
         }
@@ -689,6 +742,9 @@ internal fun FirstRun(
         FirstRunBody(refreshing, progress, error, onRetry, onChangeLogin, sideBySide)
     }
 }
+
+/** How long "All set" stays before the lists, unless tapped away sooner. */
+private const val ALL_SET_MS = 1_200L
 
 /** Wide enough for the title beside the steps. */
 private val FIRST_RUN_SIDE_BY_SIDE_WIDTH = 600.dp
@@ -764,29 +820,6 @@ internal val TV_INFO_MAX_WIDTH = 260.dp
 /** The profile button beside the search box: its height (56dp, a Material text field's) and the picture inside it. */
 private val PROFILE_BUTTON = 56.dp
 private val PROFILE_BADGE = 48.dp
-
-/** On a TV, Live TV keeps only the guide-grid toggle in the top bar; Search is on the rail. */
-@Composable
-internal fun TvLiveTopBar(
-    visible: Boolean,
-    grid: Boolean,
-    onToggleGrid: () -> Unit,
-) {
-    // There is no list or guide to switch while the first download is getting the channels ready.
-    if (!visible) return
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.End,
-        ) {
-            GridToggleButton(grid, onToggleGrid)
-        }
-    }
-}
 
 /**
  * Live TV: the list or the guide grid, one press away beside search instead of in a menu. A TV has room for its words;

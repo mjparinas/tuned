@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">Bu yayına ulaşılamıyor. İnternet bağlantınızı kontrol edip yeniden deneyin.</string>
+    <string name="player_error_timeout">Yayın yanıt vermekte çok gecikti. Sağlayıcınız meşgul olabilir, birazdan yeniden deneyin.</string>
+    <string name="player_error_refused">Sağlayıcınız bu yayını reddetti. Yayın kapalı olabilir ya da hesabınız tüm bağlantılarını kullanıyor olabilir.</string>
+    <string name="player_error_format">Bu yayın, bu cihazın oynatamadığı bir biçimde.</string>
+    <string name="player_error_other">Bu yayın durdu ve yeniden başlamıyor. Şu an kapalı olabilir.</string>
+    <string name="player_next_in">Sonraki bölüm %1$d sn sonra</string>
+    <string name="player_next_cancel">İptal</string>
+    <string name="player_up_next">Sıradaki: %1$s</string>
+</resources>

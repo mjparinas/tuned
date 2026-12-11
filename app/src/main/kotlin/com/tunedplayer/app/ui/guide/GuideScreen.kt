@@ -7,8 +7,10 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,17 +34,24 @@ import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +60,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -66,7 +77,13 @@ import com.tunedplayer.app.player.PlayerActivity
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.LocalChannelLocks
+import com.tunedplayer.app.ui.common.PopIcon
+import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
+import com.tunedplayer.app.ui.common.orPlay
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScheduledRecordings
@@ -87,7 +104,9 @@ import kotlinx.coroutines.launch
 class GuideViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
+    private val app = getApplication<Application>()
     private val db = app.container.db
+    private val seriesRules = app.container.seriesRules
     val channel = MutableStateFlow<ItemEntity?>(null)
 
     fun load(id: Long) {
@@ -129,18 +148,25 @@ class GuideViewModel(
     val scheduled: StateFlow<Set<String>> =
         reminders.scheduled.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
-    fun toggleReminder(p: ProgrammeEntity) {
+    /** Sets or cancels a reminder; [onSet] hears the lead in minutes when one is set, for the confirmation. */
+    fun toggleReminder(
+        p: ProgrammeEntity,
+        onSet: (leadMinutes: Int) -> Unit = {},
+    ) {
         val c = channel.value ?: return
         if (Reminders.key(c.id, p.start) in scheduled.value) {
             reminders.cancel(c.id, p.start)
         } else {
             viewModelScope.launchSafely("Guide") {
-                reminders.set(c.id, c.name, p.title, p.start, p.stop, settings.settings.first().reminderLeadMinutes)
+                val lead = settings.settings.first().reminderLeadMinutes
+                reminders.set(c.id, c.name, p.title, p.start, p.stop, lead)
+                onSet(lead)
             }
         }
     }
 
     private val recordings = app.container.scheduledRecordings
+    private val series = app.container.seriesRecordings
 
     /** Keys ([ScheduledRecordings.key]) of the programmes set to record. */
     val recording: StateFlow<Set<String>> =
@@ -154,13 +180,36 @@ class GuideViewModel(
         onSet: (Boolean) -> Unit,
     ) {
         val c = channel.value ?: return
-        if (ScheduledRecordings.key(c.id, p.start) in recording.value) {
-            recordings.cancel(c.id, p.start)
+        val key = ScheduledRecordings.key(c.id, p.start)
+        if (key in recording.value) {
+            viewModelScope.launchSafely("Guide") {
+                val entry = recordings.entries.first().find { it.slot.key == key }
+                recordings.cancel(c.id, p.start)
+                if (entry?.ruleId != null) series.cancelledByHand(key, true)
+            }
         } else {
             viewModelScope.launchSafely("Guide") {
                 val padding = settings.settings.first().recordPaddingMinutes
+                series.cancelledByHand(key, false)
                 onSet(recordings.set(c.id, p.title, p.start, p.stop, padding) == null)
             }
+        }
+    }
+
+    /** Makes a series recording rule for [p]; [onDone] is true when a new rule was made. */
+    fun recordSeries(
+        p: ProgrammeEntity,
+        onDone: (Boolean) -> Unit,
+    ) {
+        val c = channel.value ?: return
+        viewModelScope.launchSafely("Guide") {
+            val had =
+                seriesRules.rules.first().any {
+                    com.tunedplayer.app.core.SeriesRules
+                        .same(it, p.title, c.id)
+                }
+            series.add(p.title, c.id, c.name)
+            onDone(!had)
         }
     }
 
@@ -189,13 +238,34 @@ fun GuideScreen(
     val favourite by vm.favourite.collectAsStateWithLifecycle()
     val catchUpDays by vm.catchUpDays.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val locks = LocalChannelLocks.current
     val resources = LocalResources.current
     val times = rememberTimeLabels()
     val now = System.currentTimeMillis()
     val scheduled by vm.scheduled.collectAsStateWithLifecycle()
     val recording by vm.recording.collectAsStateWithLifecycle()
     val premium = premiumUnlocked()
-    val toggleRecording: (ProgrammeEntity) -> Unit = { p ->
+    var pending by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    val tick = rememberTick()
+    val haptics = hapticsOn()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    // Setting a reminder says so for a moment, without a pop-up to dismiss (Melvin, 2026-12-05).
+    val reminderSet: (ProgrammeEntity, Int) -> Unit = { p, lead ->
+        val message =
+            if (lead > 0) {
+                resources.getString(R.string.reminder_set_before, lead, p.title)
+            } else {
+                resources.getString(R.string.reminder_set_at_start, p.title)
+            }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
+    }
+    var recordChoice by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    val recordOnce: (ProgrammeEntity) -> Unit = { p ->
+        recordChoice = null
         if (!premium) {
             Premium.open(context)
         } else {
@@ -210,11 +280,32 @@ fun GuideScreen(
             }
         }
     }
-    var pending by remember { mutableStateOf<ProgrammeEntity?>(null) }
+    val recordSeries: (ProgrammeEntity) -> Unit = { p ->
+        recordChoice = null
+        if (!premium) {
+            Premium.open(context)
+        } else {
+            vm.recordSeries(p) { created ->
+                val message =
+                    resources.getString(
+                        if (created) R.string.series_recorded else R.string.series_already,
+                        p.title,
+                    )
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val longRecord: (ProgrammeEntity) -> Unit = { p ->
+        if (!premium) {
+            Premium.open(context)
+        } else {
+            recordChoice = p
+        }
+    }
     // Android 13+ asks once for notifications the first time a reminder is set; a "no" just leaves it unset.
     val askPermission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            pending?.takeIf { granted }?.let(vm::toggleReminder)
+            pending?.takeIf { granted }?.let { p -> vm.toggleReminder(p) { lead -> reminderSet(p, lead) } }
             pending = null
         }
     val toggleReminder: (ProgrammeEntity) -> Unit = { p ->
@@ -225,7 +316,7 @@ fun GuideScreen(
             pending = p
             askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            vm.toggleReminder(p)
+            vm.toggleReminder(p) { lead -> reminderSet(p, lead) }
         }
     }
 
@@ -233,15 +324,22 @@ fun GuideScreen(
     channel?.takeIf { fixing }?.let { c -> GuideFixDialog(c, onDismiss = { fixing = false }, onSaved = vm::reload) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             BackTopBar(channel?.name.orEmpty(), onBack) {
                 IconButton(onClick = { fixing = true }, enabled = channel != null) {
                     Icon(Icons.Filled.EditCalendar, contentDescription = stringResource(R.string.guide_fix_title))
                 }
-                IconButton(onClick = vm::toggleFavourite) {
-                    Icon(
-                        if (favourite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                IconButton(onClick = {
+                    tick()
+                    vm.toggleFavourite()
+                }) {
+                    PopIcon(
+                        on = favourite,
+                        onIcon = Icons.Filled.Favorite,
+                        offIcon = Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add),
+                        tint = LocalContentColor.current,
                     )
                 }
             }
@@ -288,7 +386,8 @@ fun GuideScreen(
             items(rows, key = { it.first.rowId }) { (p, label, header) ->
                 val onNow = p.start <= now && p.stop > now
                 val replay = !onNow && CatchUp.available(p.start, now, catchUpDays)
-                val watchAgain = { PlayerActivity.catchUp(context, itemId, p.title, p.start, p.stop) }
+                // A locked channel's recordings sit behind the same PIN as the channel.
+                val watchAgain = { locks.orPlay(itemId) { PlayerActivity.catchUp(context, itemId, p.title, p.start, p.stop) } }
                 Column {
                     if (header) {
                         Text(
@@ -346,24 +445,39 @@ fun GuideScreen(
                             }
                         }
                         // Recording is Premium, as the player's Record button is (docs/decisions/premium.md).
+                        // A short press records once; a long press (or the sheet) offers Record series.
                         if (p.stop > now) {
                             val recorded = channel?.let { ScheduledRecordings.key(it.id, p.start) in recording } == true
-                            IconButton(onClick = { toggleRecording(p) }) {
-                                Icon(
-                                    if (recorded) Icons.Filled.FiberManualRecord else Icons.Filled.RadioButtonUnchecked,
-                                    contentDescription =
-                                        stringResource(
-                                            if (recorded) R.string.recording_cancel else R.string.recording_set,
-                                        ),
-                                    tint = if (recorded) RECORD_RED else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            @OptIn(ExperimentalFoundationApi::class)
+                            Icon(
+                                if (recorded) Icons.Filled.FiberManualRecord else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription =
+                                    stringResource(
+                                        if (recorded) R.string.recording_cancel else R.string.recording_set,
+                                    ),
+                                tint = if (recorded) RECORD_RED else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier =
+                                    Modifier
+                                        .size(48.dp)
+                                        .combinedClickable(
+                                            role = Role.Button,
+                                            hapticFeedbackEnabled = haptics,
+                                            onClick = { recordOnce(p) },
+                                            onLongClick = { if (!recorded) longRecord(p) },
+                                        ).padding(12.dp),
+                            )
                         }
                         if (p.start > now) {
                             val reminded = channel?.let { Reminders.key(it.id, p.start) in scheduled } == true
-                            IconButton(onClick = { toggleReminder(p) }) {
-                                Icon(
-                                    if (reminded) Icons.Filled.Notifications else Icons.Filled.NotificationsNone,
+                            IconButton(onClick = {
+                                tick()
+                                toggleReminder(p)
+                            }) {
+                                // The bell pops as it rings on or off, like the favourite heart.
+                                PopIcon(
+                                    on = reminded,
+                                    onIcon = Icons.Filled.Notifications,
+                                    offIcon = Icons.Filled.NotificationsNone,
                                     contentDescription = stringResource(if (reminded) R.string.reminder_cancel else R.string.remind_me),
                                     tint = if (reminded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -371,6 +485,25 @@ fun GuideScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+    recordChoice?.let { p ->
+        TunedSheet(onDismissRequest = { recordChoice = null }) {
+            Text(
+                p.title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            TextButton(onClick = { recordOnce(p) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Icon(Icons.Filled.FiberManualRecord, contentDescription = null, tint = RECORD_RED)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.series_record_once))
+            }
+            TextButton(onClick = { recordSeries(p) }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Icon(Icons.Filled.VideoLibrary, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.series_record))
             }
         }
     }

@@ -1,4 +1,5 @@
 // @tuned/shared's playlist logins as the stick keeps them (core/models.ts `Login`).
+import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { fromHandoff, type PlaylistLogin } from "@tuned/shared/login";
 import type { Login } from "../core/models";
 
@@ -23,9 +24,14 @@ export function toLogin(login: PlaylistLogin | null | undefined): Login | null {
     return { kind: "link", playlistUrl: login.url, guideUrl: login.guideUrl || undefined, name };
 }
 
-/** The playlists in an account's backup (the Android app's sync copy), in its order. */
-export const backupLogins = (backup: unknown): Login[] =>
-    backup ? fromHandoff(JSON.stringify(backup)).flatMap((l) => toLogin(l) ?? []) : [];
+/**
+ * The playlists in an account's backup, in its order. `/api/backup` returns `{ fingerprint, changedAt, copy }`; the sync
+ * copy (with `playlists`) is inside `copy`. A handoff or test may send the copy itself — unwrap either shape.
+ */
+export const backupLogins = (backup: unknown): Login[] => {
+    const copy = syncCopyOf(backup);
+    return copy ? fromHandoff(JSON.stringify(copy)).flatMap((l) => toLogin(l) ?? []) : [];
+};
 
 /** The first playlist in an account's backup, as on Android's TV sign-in. */
 export const backupLogin = (backup: unknown): Login | null => backupLogins(backup)[0] ?? null;

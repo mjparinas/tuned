@@ -57,13 +57,35 @@ class ScheduledRecordings(
         work.getWorkInfosByTagFlow(TAG).map { infos -> infos.filter { !it.state.isFinished }.mapNotNull(::slot) }
     }
 
-    /** Sets a recording; returns the one already set for then instead, when they would overlap (nothing is set). */
+    /** A recording waiting or running: its slot, the series rule that set it (null when set by hand), and whether it has started. */
+    data class Entry(
+        val slot: RecordingWindow.Slot,
+        val ruleId: Long?,
+        val running: Boolean,
+    )
+
+    /** Every recording waiting or running, with who set it ([SeriesRecordings]). */
+    val entries: Flow<List<Entry>> by lazy {
+        work.getWorkInfosByTagFlow(TAG).map { infos ->
+            infos.filter { !it.state.isFinished }.mapNotNull { info ->
+                slot(info)?.let { Entry(it, ruleOf(info), info.state == WorkInfo.State.RUNNING) }
+            }
+        }
+    }
+
+    /**
+     * Sets a recording; returns the one already set for then instead, when they would overlap (nothing is set).
+     * [ruleId] and [episode] are given when a series rule sets it, so removing the rule takes it off again and the
+     * episode is remembered once recorded.
+     */
     suspend fun set(
         channelId: Long,
         title: String,
         start: Long,
         stop: Long,
         paddingMinutes: Int,
+        ruleId: Long? = null,
+        episode: String? = null,
     ): RecordingWindow.Slot? {
         val key = key(channelId, start)
         val slot = RecordingWindow.slot(key, start, stop, paddingMinutes)
@@ -74,11 +96,14 @@ class ScheduledRecordings(
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .addTag(TAG)
                 .addTag(RecordingWindow.tag(slot))
+                .apply { ruleId?.let { addTag(RULE_TAG + it) } }
                 .setInputData(
                     workDataOf(
                         RecordWorker.CHANNEL_ID to channelId,
                         RecordWorker.TITLE to title,
                         RecordWorker.UNTIL to slot.until,
+                        RecordWorker.RULE_ID to (ruleId ?: 0L),
+                        RecordWorker.EPISODE to episode,
                     ),
                 ).build()
         work.enqueueUniqueWork(NAME + key, ExistingWorkPolicy.REPLACE, request)
@@ -98,11 +123,21 @@ class ScheduledRecordings(
         work.cancelAllWorkByTag(TAG)
     }
 
+    /** Takes off one by its key ([key]), as [cancel] does. */
+    fun cancel(key: String) {
+        work.cancelUniqueWork(NAME + key)
+    }
+
     private fun slot(info: WorkInfo): RecordingWindow.Slot? = info.tags.firstNotNullOfOrNull(RecordingWindow::fromTag)
+
+    private fun ruleOf(info: WorkInfo): Long? = info.tags.firstNotNullOfOrNull { tag ->
+        tag.takeIf { it.startsWith(RULE_TAG) }?.removePrefix(RULE_TAG)?.toLongOrNull()
+    }
 
     companion object {
         private const val TAG = "recording"
         private const val NAME = "recording:"
+        private const val RULE_TAG = "series-rule:"
 
         fun key(
             channelId: Long,
@@ -127,6 +162,8 @@ class RecordWorker(
         val channelId = inputData.getLong(CHANNEL_ID, 0)
         val title = inputData.getString(TITLE).orEmpty()
         val until = inputData.getLong(UNTIL, 0)
+        val ruleId = inputData.getLong(RULE_ID, 0)
+        val episode = inputData.getString(EPISODE)
         val item = c.db.items().get(channelId) ?: return Result.success() // the channel left the playlist
         attempt(TAG, "Couldn't run as a foreground service") { setForeground(foregroundInfo(title.ifBlank { item.name })) }
         while (c.watching()) {
@@ -146,6 +183,7 @@ class RecordWorker(
                     channel = item.name,
                     title = title.ifBlank { null },
                     logo = item.logo,
+                    ruleId = ruleId.takeIf { it != 0L },
                 )
             val link = StreamLink.split(item.url)
             val portal = Stalker.isLink(link.url)
@@ -161,6 +199,11 @@ class RecordWorker(
                 }
             val bytes = capture(url, agent, until, details)
             c.recordings.finish(details.copy(durationMs = System.currentTimeMillis() - details.id, bytes = bytes))
+            if (ruleId !=
+                0L
+            ) {
+                attempt(TAG, "Couldn't tidy up after a series recording") { c.seriesRecordings.recorded(ruleId, episode, details.id) }
+            }
         } finally {
             c.recordingOpen.value = false
             // The server takes a while to stop counting the connection; see [AccountRepository.noStreamSince].
@@ -243,6 +286,8 @@ class RecordWorker(
         const val CHANNEL_ID = "channel"
         const val TITLE = "title"
         const val UNTIL = "until"
+        const val RULE_ID = "rule"
+        const val EPISODE = "episode"
         private const val TAG = "Recording"
         private const val NOTIFICATION_ID = 14
         private const val WAIT_MS = 15_000L

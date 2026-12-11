@@ -4,13 +4,13 @@
 // on screen exist. The saved ones show at once; with none saved yet, the download's steps fill the screen.
 import { episodesWithNew } from "@tuned/shared/seen";
 import * as React from "react";
-import { FlatList, Image, Text, View } from "react-native";
+import { FlatList, Text, View } from "react-native";
 import { CONTINUE, FAVOURITES, LIST, type AppModel, type State } from "../app/model";
 import type { Category, Title } from "../core/models";
 import { ContinueEdit } from "./ContinueEdit";
 import { CategoryRow } from "./LiveScreen";
 import { ProgressLines } from "./LoadingScreen";
-import { Button, Focusable, Screen, Spinner } from "./parts";
+import { Button, FadeImage, Focusable, Screen, Skeleton, Spinner } from "./parts";
 import { t } from "./strings";
 import { TopBar } from "./TopBar";
 import { colours, useDp } from "./theme";
@@ -19,9 +19,26 @@ const COLUMNS = 5;
 const POSTER_W = 110;
 const POSTER_H = 165;
 const ROW = POSTER_H + 58;
+const GROW_ROOM = 6;
 
-/** The poster, or the name on a card when the provider has no picture (or it doesn't load). */
-export function Poster({ title, width, height, watched }: { title: Title; width: number; height: number; watched?: boolean }) {
+/**
+ * The poster, or the name on a card when the provider has no picture (or it doesn't load), with how far in it was left
+ * along its foot when it is in Continue watching.
+ */
+export function Poster({
+    title,
+    width,
+    height,
+    watched,
+    progress,
+}: {
+    title: Title;
+    width: number;
+    height: number;
+    watched?: boolean;
+    /** 0 to 1: how far in it was left. */
+    progress?: number | null;
+}) {
     const dp = useDp();
     const [broken, setBroken] = React.useState(false);
     return (
@@ -37,7 +54,7 @@ export function Poster({ title, width, height, watched }: { title: Title; width:
             }}
         >
             {title.poster && !broken ? (
-                <Image source={{ uri: title.poster }} resizeMode="cover" style={{ width, height }} onError={() => setBroken(true)} />
+                <FadeImage source={{ uri: title.poster }} resizeMode="cover" style={{ width, height }} onError={() => setBroken(true)} />
             ) : (
                 <Text
                     numberOfLines={4}
@@ -64,6 +81,21 @@ export function Poster({ title, width, height, watched }: { title: Title; width:
                     <Text style={{ color: "#fff", fontSize: dp(13), fontWeight: "700" }}>✓</Text>
                 </View>
             ) : null}
+            {progress != null && progress > 0 ? (
+                <View
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                    style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: dp(4), backgroundColor: "rgba(0,0,0,0.55)" }}
+                >
+                    <View
+                        style={{
+                            height: "100%",
+                            width: `${Math.round(Math.min(1, progress) * 100)}%`,
+                            backgroundColor: colours.primary,
+                        }}
+                    />
+                </View>
+            ) : null}
         </View>
     );
 }
@@ -72,6 +104,7 @@ function PosterCard({
     title,
     favourite,
     watched,
+    progress,
     subtitle,
     onPress,
     start,
@@ -80,6 +113,7 @@ function PosterCard({
     title: Title;
     favourite: boolean;
     watched?: boolean;
+    progress?: number | null;
     subtitle?: string | null;
     onPress: () => void;
     start?: boolean;
@@ -87,7 +121,15 @@ function PosterCard({
 }) {
     const dp = useDp();
     const meta = subtitle ?? [title.year, title.rating ? t.rating(title.rating) : null].filter(Boolean).join("  ·  ");
-    const label = [title.name, title.year ? String(title.year) : null, watched ? t.watched : null, subtitle].filter(Boolean).join(", ");
+    const label = [
+        title.name,
+        title.year ? String(title.year) : null,
+        watched ? t.watched : null,
+        progress != null && progress > 0 ? t.percentWatched(Math.round(Math.min(1, progress) * 100)) : null,
+        subtitle,
+    ]
+        .filter(Boolean)
+        .join(", ");
     return (
         <Focusable
             start={start}
@@ -95,13 +137,14 @@ function PosterCard({
             onPress={onPress}
             accessibilityRole="button"
             accessibilityLabel={label}
+            motion="scale"
             style={{ width: dp(POSTER_W + 12), height: dp(ROW - 6), padding: dp(4), marginRight: dp(4), marginBottom: dp(6) }}
             focusedStyle={{ backgroundColor: colours.card2 }}
         >
             {() => (
                 <View style={{ gap: dp(4) }}>
                     <View>
-                        <Poster title={title} width={dp(POSTER_W)} height={dp(POSTER_H)} watched={watched} />
+                        <Poster title={title} width={dp(POSTER_W)} height={dp(POSTER_H)} watched={watched} progress={progress} />
                         {favourite ? (
                             <Text
                                 accessibilityLabel={t.favourites}
@@ -152,6 +195,12 @@ export function BrowseScreen({
     const category = kind === "movies" ? state.movieCategory : state.showCategory;
     const order = kind === "movies" ? state.prefs.sortMovies : state.prefs.sortShows;
     const watching = React.useMemo(() => model.continueTitles(kind), [model, all, state.watching]);
+    // How far in each half-watched title was left, for the bar along its poster's foot (the newest entry per title).
+    const leftAt = React.useMemo(() => {
+        const out = new Map<string, number>();
+        for (const w of state.watching) if (w.length > 0 && !out.has(w.titleId)) out.set(w.titleId, w.at / w.length);
+        return out;
+    }, [state.watching]);
     // Continue watching › Edit, with Edit where the other categories have Sort, as on Android TV (ContinueHeader).
     const [editing, setEditing] = React.useState(false);
     const closeEdit = React.useCallback(() => setEditing(false), []);
@@ -232,6 +281,7 @@ export function BrowseScreen({
                 ) : (
                     <ProgressLines progress={load.progress ?? null} />
                 )}
+                {failed ? null : <Skeleton kind="posters" count={4} />}
             </View>
         );
     } else {
@@ -278,7 +328,9 @@ export function BrowseScreen({
                             key={`${kind}:${category ?? "all"}:${order}`}
                             data={rows}
                             keyExtractor={(row) => row[0].id}
-                            getItemLayout={(_, index) => ({ length: dp(ROW), offset: dp(ROW) * index, index })}
+                            // Room for a focused poster to grow without the list's edge cutting its outline.
+                            contentContainerStyle={{ paddingLeft: dp(GROW_ROOM), paddingTop: dp(GROW_ROOM) }}
+                            getItemLayout={(_, index) => ({ length: dp(ROW), offset: dp(GROW_ROOM) + dp(ROW) * index, index })}
                             initialScrollIndex={startRow}
                             initialNumToRender={3}
                             maxToRenderPerBatch={3}
@@ -308,6 +360,7 @@ export function BrowseScreen({
                                                 title={title}
                                                 favourite={state.favourites.has(title.id)}
                                                 watched={kind === "movies" ? state.watchedIds.has(title.id) : false}
+                                                progress={leftAt.get(title.id) ?? null}
                                                 subtitle={subtitle}
                                                 start={title.id === startId}
                                                 showFocused={title.id === focusTitle}

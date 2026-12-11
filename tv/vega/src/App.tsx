@@ -12,6 +12,7 @@ import { LoadingScreen } from "./ui/LoadingScreen";
 import { ManualScreen } from "./ui/ManualScreen";
 import { ProfilesScreen } from "./ui/ProfilesScreen";
 import { AddToList } from "./ui/AddToList";
+import { LockPin } from "./ui/Locks";
 import { PlayerScreen, type PlayerHandle } from "./ui/PlayerScreen";
 import { Button, Screen, Spinner } from "./ui/parts";
 import { t } from "./ui/strings";
@@ -177,7 +178,9 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
         return () => subscription.remove();
     }, [model, back]);
 
-    // "Add to list" sits over the screen it was opened from, with Back to close it.
+    // The parental PIN for a channel lock, then "Add to list", sit over the screen they were opened from, with Back to
+    // close them. The player draws the PIN pad over the picture itself, so the stream keeps its surface.
+    if (state.lockAsk && state.route !== "player") return <LockPin model={model} state={state} />;
     if (state.listFor && state.route !== "player") return <AddToList model={model} state={state} />;
     switch (state.route) {
         case "boot":

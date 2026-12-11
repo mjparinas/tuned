@@ -5,8 +5,9 @@
 // app-level SpeechRecognizer (tv-parity › Voice search).
 import * as React from "react";
 import { FlatList, Text, TextInput, View } from "react-native";
-import type { AppModel, Found, State } from "../app/model";
+import type { AppModel, Found, LockMark, State } from "../app/model";
 import { Poster } from "./BrowseScreen";
+import { LockBadge, lockWords } from "./Locks";
 import { Button, Focusable, ProgressBar, Screen, Spinner } from "./parts";
 import { t } from "./strings";
 import { TopBar } from "./TopBar";
@@ -43,13 +44,10 @@ function rowsOf(results: Found[]): Row[] {
             out.push({ kind: "result", found, key });
         }
     };
+    // Live TV, Movies and Shows first (same order as Android Search), then In the guide.
     push(
         t.liveTv,
         results.filter((r) => r.kind === "live"),
-    );
-    push(
-        t.inGuide,
-        results.filter((r) => r.kind === "guide"),
     );
     push(
         t.movies,
@@ -59,10 +57,14 @@ function rowsOf(results: Found[]): Row[] {
         t.shows,
         results.filter((r) => r.kind === "show"),
     );
+    push(
+        t.inGuide,
+        results.filter((r) => r.kind === "guide"),
+    );
     return out;
 }
 
-function ResultRow({ found, onPress, showFocused }: { found: Found; onPress: () => void; showFocused?: boolean }) {
+function ResultRow({ found, lock, onPress, showFocused }: { found: Found; lock: LockMark; onPress: () => void; showFocused?: boolean }) {
     const dp = useDp();
     const now = Date.now();
     const name = found.kind === "live" ? found.channel.name : found.kind === "guide" ? found.title : found.title.name;
@@ -81,7 +83,7 @@ function ResultRow({ found, onPress, showFocused }: { found: Found; onPress: () 
             onPress={onPress}
             showFocused={showFocused}
             accessibilityRole="button"
-            accessibilityLabel={`${name}, ${kind}`}
+            accessibilityLabel={[name, lockWords(lock), kind].filter(Boolean).join(", ")}
             style={{
                 height: dp(ROW - 6),
                 marginBottom: dp(6),
@@ -115,6 +117,7 @@ function ResultRow({ found, onPress, showFocused }: { found: Found; onPress: () 
                     <Text numberOfLines={1} style={{ flex: 1, color: colours.text, fontSize: dp(16), fontWeight: "500" }}>
                         {name}
                     </Text>
+                    <LockBadge mark={lock} />
                     {extra ? <Text style={{ color: colours.muted, fontSize: dp(13), fontVariant: ["tabular-nums"] }}>{extra}</Text> : null}
                     <Text
                         numberOfLines={1}
@@ -243,6 +246,7 @@ export function SearchScreen({ model, state, focusFirst }: { model: AppModel; st
                         ) : (
                             <ResultRow
                                 found={item.found}
+                                lock={item.found.kind === "live" ? model.lockMark(item.found.channel) : "none"}
                                 showFocused={focusFirst && index === rows.findIndex((r) => r.kind === "result")}
                                 onPress={() => pick(item.found)}
                             />

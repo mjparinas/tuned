@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_network">无法连接到此直播流。请检查网络连接，然后重试。</string>
+    <string name="player_error_timeout">直播流响应超时。你的提供商可能正忙，请稍后重试。</string>
+    <string name="player_error_refused">你的提供商拒绝了此直播流。它可能已停播，或者你的账户已用完所有连接。</string>
+    <string name="player_error_format">此直播流的格式无法在此设备上播放。</string>
+    <string name="player_error_other">此直播流已停止，无法重新开始。它可能暂时不可用。</string>
+    <string name="player_next_in">%1$d 秒后播放下一集</string>
+    <string name="player_next_cancel">取消</string>
+    <string name="player_up_next">接下来：%1$s</string>
+</resources>

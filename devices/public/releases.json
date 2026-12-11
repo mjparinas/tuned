@@ -1,6 +1,372 @@
 {
   "releases": [
     {
+      "version": "2.39.0",
+      "date": "2026-12-07",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Browse Movies and Shows on the website Channels page"
+        },
+        {
+          "kind": "new",
+          "text": "Open in VLC when Helper plays but the browser can't"
+        },
+        {
+          "kind": "fixed",
+          "text": "Rebuild website after Channels feature copy change"
+        }
+      ]
+    },
+    {
+      "version": "2.38.0",
+      "date": "2026-12-06",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Tuned Helper for Mac relays /watch streams on the person's own computer"
+        }
+      ]
+    },
+    {
+      "version": "2.37.0",
+      "date": "2026-12-06",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Small delights on the landing page"
+        }
+      ]
+    },
+    {
+      "version": "2.36.0",
+      "date": "2026-12-05",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Animated focus and a fuller channel-change card on Android TV"
+        },
+        {
+          "kind": "new",
+          "text": "Focus motion, channel logo in the banner, skeleton loading and a next-episode countdown on Samsung TVs"
+        },
+        {
+          "kind": "new",
+          "text": "Empty states for Favourites, Recent and lists, recent searches"
+        },
+        {
+          "kind": "new",
+          "text": "Kinder player errors, next-episode countdown, download and first-import moments"
+        },
+        {
+          "kind": "new",
+          "text": "Haptics, animated favourite heart and reminder bell, logo initials"
+        },
+        {
+          "kind": "new",
+          "text": "Title logos on film and show pages"
+        },
+        {
+          "kind": "new",
+          "text": "Channel-change banner, focus motion, skeleton loading and a next-episode countdown on Vega"
+        },
+        {
+          "kind": "new",
+          "text": "A proper welcome to Premium, clearer sign-in confirmations and a shared toast on the website"
+        },
+        {
+          "kind": "new",
+          "text": "Logos, favourites and keyboard shortcuts in Watch and Channels"
+        },
+        {
+          "kind": "new",
+          "text": "A thank-you email when someone buys Premium"
+        },
+        {
+          "kind": "new",
+          "text": "Lock channels and groups behind the parental PIN"
+        },
+        {
+          "kind": "new",
+          "text": "Series recording rules across Android and TV apps"
+        },
+        {
+          "kind": "new",
+          "text": "Export edited playlist as M3U on phone and web"
+        },
+        {
+          "kind": "new",
+          "text": "Skip credits button for episodes across platforms"
+        },
+        {
+          "kind": "fixed",
+          "text": "Don't name a broadcaster in the website's search placeholders"
+        },
+        {
+          "kind": "fixed",
+          "text": "Align Tizen and Vega Live TV chrome with Android"
+        }
+      ]
+    },
+    {
+      "version": "2.35.0",
+      "date": "2026-12-04",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Sync account settings across Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Sleep timer on Android, Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Show What's new on Tizen and Vega from Settings › Version"
+        },
+        {
+          "kind": "new",
+          "text": "Apply and edit guide fixes on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Bundle What's new from in-repo release notes"
+        },
+        {
+          "kind": "new",
+          "text": "Stream info pills, silent-channel fallback and player prefs on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Search the whole programme guide on Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Add TV settings search and sync smaller preferences"
+        },
+        {
+          "kind": "new",
+          "text": "Hide countries and languages on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Edit and clear Continue watching on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Guide programme reminders on Tizen"
+        },
+        {
+          "kind": "new",
+          "text": "Live TV filters, pinned and hidden groups on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Close Watch Next / launcher row gaps on Fire OS, Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Voice search on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Calibrate overscan and appearance on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Upload SharedChannels after TV refresh and sync more settings"
+        },
+        {
+          "kind": "new",
+          "text": "Port channel health scans and Send to Tuned to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Polish Vega YouTube trailer for Fire TV remote"
+        },
+        {
+          "kind": "new",
+          "text": "Sync TV skip-intro offsets and resolve lazy history-import episodes"
+        },
+        {
+          "kind": "new",
+          "text": "Adaptive HLS on Vega via Amazon MSE path"
+        },
+        {
+          "kind": "new",
+          "text": "Widen Vega whole-guide search beyond scrolled Xtream rows"
+        },
+        {
+          "kind": "new",
+          "text": "Port caption styling, timing, replay and track memory to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Live pause and provider DVR rewind on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Port live reconnect and backup streams to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Instant switch to cached playlists on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Channel numbers and flip back on Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Add Plex, Jellyfin and Emby playlists on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Port mini guide and start-on-last-channel to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Sync Tuned account backup on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Show Now and Next on Vega Live TV channel rows"
+        },
+        {
+          "kind": "new",
+          "text": "OpenSubtitles search on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Open YouTube trailers on Tizen and harden Vega remote path"
+        },
+        {
+          "kind": "new",
+          "text": "Sync whole-show Favourites on Samsung and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Port instant and scheduled recording to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Vega background refresh via Task Manager and media release"
+        },
+        {
+          "kind": "new",
+          "text": "Import Trakt and Simkl watched history on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Port actor filmography and episode artwork to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Import local M3U playlist files on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Add Vega audio and in-band CC track pickers"
+        },
+        {
+          "kind": "new",
+          "text": "Search programme titles in the guide on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Port episode queue, Skip intro and VOD speed to Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Recent channels and Order favourites on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Watched marks and new-episode badges on Tizen and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Add MAC portal playlists on Tizen and Vega"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drop loadSeasons call after filmography merge"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into MAC portal TV branch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep purged countries available in settings"
+        }
+      ]
+    },
+    {
       "version": "2.34.0",
       "date": "2026-12-02",
       "changes": [

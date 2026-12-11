@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_channel_locked">Cette chaîne est verrouillée. Ouvrez-la dans Tuned et saisissez le code.</string>
+    <string name="lock_refused">Cette chaîne est verrouillée.</string>
+    <string name="lock_channel">Verrouiller la chaîne</string>
+    <string name="lock_channel_off">Déverrouiller la chaîne</string>
+    <string name="lock_group">Verrouiller ce groupe</string>
+    <string name="lock_group_off">Déverrouiller ce groupe</string>
+    <string name="lock_locked">Verrouillée</string>
+    <string name="lock_open">Verrouillée, ouverte jusqu\'à la fermeture de Tuned</string>
+    <string name="lock_pin_open">Saisissez le code pour regarder</string>
+    <string name="lock_pin_change">Saisissez le code pour modifier ce verrou</string>
+    <string name="settings_locks_relock">Verrouiller de nouveau les chaînes</string>
+    <string name="settings_locks_relock_summary">Les chaînes verrouillées restent ouvertes jusqu\'à la fermeture de Tuned ou au changement de profil</string>
+    <string name="settings_locks_clear">Retirer tous les verrous de chaînes</string>
+    <plurals name="settings_locks_count">
+        <item quantity="one">%1$d chaîne ou groupe verrouillé par le code</item>
+        <item quantity="many">%1$d chaînes et groupes verrouillés par le code</item>
+        <item quantity="other">%1$d chaînes et groupes verrouillés par le code</item>
+    </plurals>
+</resources>

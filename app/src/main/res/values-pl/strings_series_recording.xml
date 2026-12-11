@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="series_record">Nagraj serial</string>
+    <string name="series_record_once">Nagraj raz</string>
+    <string name="series_recorded">%1$s będzie nagrywany przy każdej emisji</string>
+    <string name="series_already">Ten serial jest już nagrywany</string>
+    <string name="series_rules">Nagrania seriali</string>
+    <string name="series_rules_empty">Nie ma jeszcze reguł nagrywania seriali. Przytrzymaj Nagraj przy programie w przewodniku.</string>
+    <string name="series_rule_channel">Na %1$s</string>
+    <string name="series_rule_any_channel">Dowolny kanał</string>
+    <string name="series_rule_this_channel">Tylko ten kanał</string>
+    <string name="series_rule_skip_repeats">Pomijaj powtórki</string>
+    <string name="series_rule_keep">Zachowuj nagrania</string>
+    <string name="series_rule_keep_all">Zachowuj wszystkie</string>
+    <string name="series_rule_remove">Przestań nagrywać serial</string>
+    <string name="series_rule_removed">%1$s nie jest już nagrywany</string>
+    <string name="series_working">Aktualizowanie nagrań seriali…</string>
+    <plurals name="series_rule_keep_count">
+        <item quantity="one">Zachowuj %1$d najnowsze</item>
+        <item quantity="few">Zachowuj %1$d najnowszych</item>
+        <item quantity="many">Zachowuj %1$d najnowszych</item>
+        <item quantity="other">Zachowuj %1$d najnowszych</item>
+    </plurals>
+</resources>

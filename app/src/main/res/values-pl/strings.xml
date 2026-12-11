@@ -44,7 +44,6 @@
     <string name="player_now">Teraz: %1$s</string>
     <string name="player_next">Następnie: %1$s</string>
     <string name="player_not_allowed">To jest zablokowane w tym profilu. Otwórz Tuned, aby odblokować.</string>
-    <string name="player_error">Nie można odtworzyć tego strumienia (%1$s)</string>
     <string name="player_loading">Ładowanie…</string>
     <string name="player_resuming">Wznawianie od %1$s…</string>
     <string name="sync_channel">Odświeżanie kanałów</string>
