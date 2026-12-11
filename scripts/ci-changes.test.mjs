@@ -8,6 +8,7 @@ test("Markdown and docs/ need nothing", () => {
         web: false,
         tizen: false,
         vega: false,
+        apple: false,
         mac: false,
     });
 });
@@ -17,6 +18,7 @@ test("the website alone skips the app", () => {
         web: true,
         tizen: false,
         vega: false,
+        apple: false,
         mac: false,
     });
 });
@@ -36,17 +38,32 @@ test("the app alone skips the website", () => {
         web: false,
         tizen: false,
         vega: false,
+        apple: false,
         mac: false,
     });
 });
 test("both, or anything shared, runs both", () => {
-    assert.deepEqual(needs(["app/X.kt", "devices/api/backup.mjs"]), { mobile: true, web: true, tizen: false, vega: false, mac: false });
+    assert.deepEqual(needs(["app/X.kt", "devices/api/backup.mjs"]), {
+        mobile: true,
+        web: true,
+        tizen: false,
+        vega: false,
+        apple: false,
+        mac: false,
+    });
     for (const f of [".github/workflows/ci.yml", "scripts/next-version.mjs", "package.json", "prettier.config.mjs"]) {
-        assert.deepEqual(needs([f]), { mobile: true, web: true, tizen: true, vega: true, mac: true }, f);
+        assert.deepEqual(needs([f]), { mobile: true, web: true, tizen: true, vega: true, apple: true, mac: true }, f);
     }
 });
 test("blank lines are ignored", () => {
-    assert.deepEqual(needs(["", "devices/lib/auth.mjs", ""]), { mobile: false, web: true, tizen: false, vega: false, mac: false });
+    assert.deepEqual(needs(["", "devices/lib/auth.mjs", ""]), {
+        mobile: false,
+        web: true,
+        tizen: false,
+        vega: false,
+        apple: false,
+        mac: false,
+    });
 });
 
 test("the website's Markdown sources (posts and the privacy policy) run the website's tests", () => {
@@ -73,24 +90,52 @@ test("the Gradle cache is refreshed only when a build file changes", () => {
 });
 
 test("each TV app runs alone; what they share, and :core, runs both", () => {
-    assert.deepEqual(needs(["tv/tizen/src/app.tsx"]), { mobile: false, web: false, tizen: true, vega: false, mac: false });
-    assert.deepEqual(needs(["tv/vega/src/App.tsx"]), { mobile: false, web: false, tizen: false, vega: true, mac: false });
-    assert.deepEqual(needs(["tv/shared/src/xmltv.ts"]), { mobile: false, web: false, tizen: true, vega: true, mac: false });
-    assert.deepEqual(needs(["tv/core/build.gradle.kts"]), { mobile: false, web: false, tizen: true, vega: true, mac: false });
+    assert.deepEqual(needs(["tv/tizen/src/app.tsx"]), { mobile: false, web: false, tizen: true, vega: false, apple: false, mac: false });
+    assert.deepEqual(needs(["tv/vega/src/App.tsx"]), { mobile: false, web: false, tizen: false, vega: true, apple: false, mac: false });
+    assert.deepEqual(needs(["tv/shared/src/xmltv.ts"]), { mobile: false, web: false, tizen: true, vega: true, apple: false, mac: false });
+    assert.deepEqual(needs(["tv/core/build.gradle.kts"]), { mobile: false, web: false, tizen: true, vega: true, apple: false, mac: false });
     assert.deepEqual(needs(["core/src/main/kotlin/com/tunedplayer/app/core/Regions.kt"]), {
         mobile: true,
         web: false,
         tizen: true,
         vega: true,
+        apple: false,
         mac: false,
     });
-    assert.deepEqual(needs(["app/src/main/kotlin/X.kt"]), { mobile: true, web: false, tizen: false, vega: false, mac: false });
-    assert.deepEqual(needs(["tv/tizen/README.md"]), { mobile: false, web: false, tizen: false, vega: false, mac: false });
+    assert.deepEqual(needs(["app/src/main/kotlin/X.kt"]), {
+        mobile: true,
+        web: false,
+        tizen: false,
+        vega: false,
+        apple: false,
+        mac: false,
+    });
+    assert.deepEqual(needs(["tv/tizen/README.md"]), { mobile: false, web: false, tizen: false, vega: false, apple: false, mac: false });
+});
+
+test("the Apple TunedCore package runs alone; its Markdown is docs-only", () => {
+    assert.deepEqual(needs(["apple/TunedCore/Sources/TunedCore/M3uLines.swift"]), {
+        mobile: false,
+        web: false,
+        tizen: false,
+        vega: false,
+        apple: true,
+        mac: false,
+    });
+    assert.deepEqual(needs(["apple/README.md"]), { mobile: false, web: false, tizen: false, vega: false, apple: false, mac: false });
+    assert.equal(area("apple/TunedCore/Package.swift"), "apple");
 });
 
 test("Tuned Helper for Mac runs alone", () => {
     assert.equal(area("desktop/mac/Sources/HelperCore/Relay.swift"), "mac");
     assert.equal(area("desktop/mac/README.md"), "docs");
-    assert.deepEqual(needs(["desktop/mac/Package.swift"]), { mobile: false, web: false, tizen: false, vega: false, mac: true });
-    assert.deepEqual(needs(["desktop/mac/VERSION"]), { mobile: false, web: true, tizen: false, vega: false, mac: true });
+    assert.deepEqual(needs(["desktop/mac/Package.swift"]), {
+        mobile: false,
+        web: false,
+        tizen: false,
+        vega: false,
+        apple: false,
+        mac: true,
+    });
+    assert.deepEqual(needs(["desktop/mac/VERSION"]), { mobile: false, web: true, tizen: false, vega: false, apple: false, mac: true });
 });

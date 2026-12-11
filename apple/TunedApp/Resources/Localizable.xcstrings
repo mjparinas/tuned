@@ -1,0 +1,198 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "add_playlist" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إضافة قائمة تشغيل" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Playlist hinzufügen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a playlist" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir una lista" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter une playlist" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "प्लेलिस्ट जोड़ें" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Aggiungi una playlist" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Dodaj listę" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Adicionar uma playlist" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Добавить плейлист" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Çalma listesi ekle" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加播放列表" } }
+      }
+    },
+    "live_tv" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "البث المباشر" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Live-TV" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live TV" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "TV en directo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Télé en direct" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "लाइव टीवी" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "TV in diretta" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "TV na żywo" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "TV ao vivo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "ТВ в прямом эфире" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Canlı TV" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "直播电视" } }
+      }
+    },
+    "movies" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "أفلام" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Filme" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Movies" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Películas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Films" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "फ़िल्में" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Film" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Filmy" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Filmes" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Фильмы" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Filmler" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "电影" } }
+      }
+    },
+    "no_content" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "لا تتضمن Tuned أي محتوى. استخدمها مع قائمة تشغيل من مزودك." } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Tuned enthält keine Inhalte. Nutze sie mit einer Playlist deines eigenen Anbieters." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tuned includes no content. Use it with a playlist from your own provider." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tuned no incluye contenido. Úsala con una lista de tu propio proveedor." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tuned n’inclut aucun contenu. Utilisez-la avec une playlist de votre fournisseur." } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Tuned में कोई सामग्री नहीं है। इसे अपने प्रदाता की प्लेलिस्ट के साथ उपयोग करें।" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Tuned non include contenuti. Usala con una playlist del tuo provider." } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Tuned nie zawiera treści. Używaj jej z listą od własnego dostawcy." } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "A Tuned não inclui conteúdo. Use com uma playlist do seu provedor." } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "В Tuned нет контента. Используйте её с плейлистом вашего провайдера." } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Tuned içerik içermez. Kendi sağlayıcınızın çalma listesiyle kullanın." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Tuned 不包含任何内容。请使用您自己服务商提供的播放列表。" } }
+      }
+    },
+    "password" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "كلمة المرور" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Passwort" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Password" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Contraseña" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mot de passe" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "पासवर्ड" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Password" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Hasło" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Senha" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Пароль" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Şifre" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "密码" } }
+      }
+    },
+    "playlist_link" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "رابط قائمة التشغيل" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Playlist-Link" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Playlist link" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Enlace de la lista" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lien de playlist" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "प्लेलिस्ट लिंक" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Link della playlist" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Link do listy" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Link da playlist" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Ссылка на плейлист" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Çalma listesi bağlantısı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "播放列表链接" } }
+      }
+    },
+    "server" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الخادم" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Server" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Server" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Servidor" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Serveur" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सर्वर" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Server" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Serwer" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Servidor" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сервер" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Sunucu" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器" } }
+      }
+    },
+    "settings" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "الإعدادات" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Einstellungen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ajustes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réglages" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "सेटिंग्स" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Impostazioni" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Ustawienia" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Configurações" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Настройки" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Ayarlar" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "设置" } }
+      }
+    },
+    "shows" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "مسلسلات" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Serien" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Shows" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Series" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Séries" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "शो" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Serie" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Seriale" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Séries" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Сериалы" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Diziler" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "剧集" } }
+      }
+    },
+    "try_again" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "إعادة المحاولة" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Erneut versuchen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Try again" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Reintentar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réessayer" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "फिर कोशिश करें" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Riprova" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Spróbuj ponownie" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Tentar de novo" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Повторить" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Yeniden dene" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重试" } }
+      }
+    },
+    "username" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "اسم المستخدم" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Benutzername" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Username" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Usuario" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom d’utilisateur" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "उपयोगकर्ता नाम" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Nome utente" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Nazwa użytkownika" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Usuário" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Имя пользователя" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Kullanıcı adı" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "用户名" } }
+      }
+    },
+    "xtream" : {
+      "localizations" : {
+        "ar" : { "stringUnit" : { "state" : "translated", "value" : "تسجيل Xtream" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Xtream-Anmeldung" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Xtream login" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Inicio Xtream" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connexion Xtream" } },
+        "hi" : { "stringUnit" : { "state" : "translated", "value" : "Xtream लॉगिन" } },
+        "it" : { "stringUnit" : { "state" : "translated", "value" : "Accesso Xtream" } },
+        "pl" : { "stringUnit" : { "state" : "translated", "value" : "Logowanie Xtream" } },
+        "pt-BR" : { "stringUnit" : { "state" : "translated", "value" : "Login Xtream" } },
+        "ru" : { "stringUnit" : { "state" : "translated", "value" : "Вход Xtream" } },
+        "tr" : { "stringUnit" : { "state" : "translated", "value" : "Xtream girişi" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Xtream 登录" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}

@@ -2,6 +2,8 @@
 
 **Re-audited 2026-12-03** against `origin/staging` at `8e6eb97e` (inventory) plus this Channel health port, then checked again against the code at `628c40d0` (every Android screen, player feature and setting key searched for in `tv/`; see [Code audit at 628c40d0](#code-audit-at-628c40d0-2026-12-03)). Melvin, 2026-11-27: "can you make the vega and the tizen apps feature complete with the android app please", and "can you make a note of these differences please". Compares Android TV, the Android-based Fire OS `amazon` build, Samsung Tizen and Fire TV on Vega OS. Tuned plays sources supplied by the viewer. Detail for hard OS gaps and closest workable subsets follows the status tables (kept from the merged parity ports). The overview for agents also lives in [AGENTS.md](../../AGENTS.md#the-tv-apps-beside-android-melvin-2026-11-27).
 
+**Apple platforms (2026-12-05).** iPhone, iPad and Apple TV work started under `apple/` ([Apple](apple.md)): SwiftUI stack chosen, `TunedCore` Swift port of `:core` under way, no feature columns in the tables below until a milestone lands. When a feature ships on Apple, add an **Apple** column (or a short subsection) in the same pull request.
+
 **Reading the table** (status values):
 
 | Status                   | Meaning                                                                                                                                                |
