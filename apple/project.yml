@@ -1,0 +1,78 @@
+# XcodeGen: Tuned for iPhone, iPad and Apple TV (docs/decisions/apple.md).
+# Bundle id com.tunedplayer.app — Melvin, 2026-12-05.
+name: Tuned
+options:
+  bundleIdPrefix: com.tunedplayer
+  deploymentTarget:
+    iOS: "18.0"
+    tvOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "0.1.0"
+packages:
+  TunedCore:
+    path: TunedCore
+targetTemplates:
+  TunedApp:
+    type: application
+    sources:
+      - path: TunedApp/Sources/TunedApp
+      - path: TunedApp/Resources
+        buildPhase: resources
+      - path: TunedApp/Assets.xcassets
+    dependencies:
+      - package: TunedCore
+        product: TunedCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tunedplayer.app
+        PRODUCT_NAME: Tuned
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Tuned
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+        CODE_SIGN_ENTITLEMENTS: TunedApp/Tuned.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    entitlements:
+      path: TunedApp/Tuned.entitlements
+      properties:
+        com.apple.developer.applesignin:
+          - Default
+targets:
+  Tuned-iOS:
+    templates: [TunedApp]
+    platform: iOS
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "1,2"
+  Tuned-tvOS:
+    templates: [TunedApp]
+    platform: tvOS
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: "3"
+        # tvOS has no launch storyboard generation the same way
+        INFOPLIST_KEY_UILaunchScreen_Generation: NO
+schemes:
+  Tuned-iOS:
+    build:
+      targets:
+        Tuned-iOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  Tuned-tvOS:
+    build:
+      targets:
+        Tuned-tvOS: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -43,6 +43,7 @@ jobs:
       web: ${{ steps.diff.outputs.web }}
       tizen: ${{ steps.diff.outputs.tizen }}
       vega: ${{ steps.diff.outputs.vega }}
+      apple: ${{ steps.diff.outputs.apple }}
       record: ${{ steps.diff.outputs.record }}
       warm: ${{ steps.diff.outputs.warm }}
       tree: ${{ steps.diff.outputs.tree }}
@@ -59,7 +60,7 @@ jobs:
         run: |
           tree=$(git rev-parse 'HEAD^{tree}')
           echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          everything() { { echo "run=true"; echo "mobile=true"; echo "web=true"; echo "tizen=true"; echo "vega=true"; } >> "$GITHUB_OUTPUT"; exit 0; }
+          everything() { { echo "run=true"; echo "mobile=true"; echo "web=true"; echo "tizen=true"; echo "vega=true"; echo "apple=true"; } >> "$GITHUB_OUTPUT"; exit 0; }
           recorded() {
             desc=$(gh api "repos/$REPO/commits/$1/statuses?per_page=100" \
               --jq '[.[] | select(.context == "CI passed tree")][0] | select(.state == "success") | .description' 2>/dev/null || true)
@@ -140,6 +141,7 @@ jobs:
           fi
           grep -q 'mobile=true' <<< "$needs" || echo "::notice::The Android app didn't change, so its builds and tests are skipped."
           grep -q 'web=true' <<< "$needs" || echo "::notice::The website (devices/) didn't change, so its tests are skipped."
+          grep -q 'apple=true' <<< "$needs" || echo "::notice::The Apple TunedCore package didn't change, so its Swift tests are skipped."
 
   # Node only, so it needs no Java or Gradle and finishes in under a minute. ktlint runs in Checks, which has Gradle.
   # On a docs-only change only Prettier runs, and the website's tests run only when devices/ (or something shared) changed.
@@ -411,6 +413,26 @@ jobs:
           path: tv/tizen/dist-wgt/Tuned.wgt
           if-no-files-found: error
 
+  # TunedCore for iPhone, iPad and Apple TV (apple/TunedCore/, docs/decisions/apple.md): pure Swift rules, tested on
+  # Linux with the official Swift toolchain (about 3–5 minutes). No macOS runner yet — Xcode builds wait until there is
+  # an app target and Melvin's signing material (a macos-15 job would be ~15–25 minutes and much costlier).
+  apple:
+    name: Apple TunedCore
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apple/TunedCore
+    steps:
+      - uses: actions/checkout@v7
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+      - name: TunedCore tests
+        run: swift test
+
   # Tuned for Fire TV sticks on Vega OS (tv/vega/, docs/decisions/vega.md): type check, the Jest tests, every screen
   # drawn in the browser preview, and the .vpkg built with Amazon's Vega SDK (Ubuntu x86_64), kept as an artifact.
   vega:
@@ -470,7 +492,7 @@ jobs:
 
   passed:
     name: CI passed
-    needs: [changes, decisions, format, checks, android, device, tizen, vega]
+    needs: [changes, decisions, format, checks, android, device, tizen, vega, apple]
     if: always()
     runs-on: ubuntu-latest
     permissions:

@@ -5,12 +5,13 @@
 /**
  * What a changed file belongs to: "docs" (needs nothing), "web" (devices/), "mobile" (the Gradle build), "tizen"
  * (tv/tizen/, the Samsung TV app), "vega" (tv/vega/, the Vega OS app), "tv" (tv/shared/ and tv/core/, which both TV
- * apps use) or "both".
+ * apps use), "apple" (apple/, iPhone / iPad / Apple TV) or "both".
  */
 export function area(file) {
     if (file.startsWith("tv/tizen/")) return file.endsWith(".md") ? "docs" : "tizen";
     if (file.startsWith("tv/vega/")) return file.endsWith(".md") ? "docs" : "vega";
     if (file.startsWith("tv/")) return file.endsWith(".md") ? "docs" : "tv";
+    if (file.startsWith("apple/")) return file.endsWith(".md") ? "docs" : "apple";
     // The website is built from Markdown too: its posts, and the privacy policy behind /privacy/.
     if (file.startsWith("devices/site/") || file === "docs/privacy.md") return "web";
     if (file.endsWith(".md") || file.startsWith("docs/")) return "docs";
@@ -30,7 +31,7 @@ export function area(file) {
  */
 const buildsTvCore = (file) => /^(core|gradle)\//.test(file) || /^[^/]+\.gradle\.kts$/.test(file) || file === "gradle.properties";
 
-/** Whether the mobile app's jobs, the website's tests and each TV app's job need to run for these files. */
+/** Whether the mobile app's jobs, the website's tests and each TV / Apple job need to run for these files. */
 export function needs(files) {
     const list = files.filter(Boolean);
     const areas = new Set(list.map(area));
@@ -40,15 +41,16 @@ export function needs(files) {
         web: areas.has("web") || areas.has("both"),
         tizen: tv || areas.has("tizen"),
         vega: tv || areas.has("vega"),
+        apple: areas.has("apple") || areas.has("both"),
     };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
     const { readFileSync } = await import("node:fs");
-    const { mobile, web, tizen, vega } = needs(
+    const { mobile, web, tizen, vega, apple } = needs(
         readFileSync(0, "utf8")
             .split("\n")
             .map((f) => f.trim()),
     );
-    console.log(`mobile=${mobile}\nweb=${web}\ntizen=${tizen}\nvega=${vega}`);
+    console.log(`mobile=${mobile}\nweb=${web}\ntizen=${tizen}\nvega=${vega}\napple=${apple}`);
 }

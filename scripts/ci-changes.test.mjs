@@ -8,6 +8,7 @@ test("Markdown and docs/ need nothing", () => {
         web: false,
         tizen: false,
         vega: false,
+        apple: false,
     });
 });
 test("the website alone skips the app", () => {
@@ -16,6 +17,7 @@ test("the website alone skips the app", () => {
         web: true,
         tizen: false,
         vega: false,
+        apple: false,
     });
 });
 test("the app alone skips the website", () => {
@@ -34,16 +36,29 @@ test("the app alone skips the website", () => {
         web: false,
         tizen: false,
         vega: false,
+        apple: false,
     });
 });
 test("both, or anything shared, runs both", () => {
-    assert.deepEqual(needs(["app/X.kt", "devices/api/backup.mjs"]), { mobile: true, web: true, tizen: false, vega: false });
+    assert.deepEqual(needs(["app/X.kt", "devices/api/backup.mjs"]), {
+        mobile: true,
+        web: true,
+        tizen: false,
+        vega: false,
+        apple: false,
+    });
     for (const f of [".github/workflows/ci.yml", "scripts/next-version.mjs", "package.json", "prettier.config.mjs"]) {
-        assert.deepEqual(needs([f]), { mobile: true, web: true, tizen: true, vega: true }, f);
+        assert.deepEqual(needs([f]), { mobile: true, web: true, tizen: true, vega: true, apple: true }, f);
     }
 });
 test("blank lines are ignored", () => {
-    assert.deepEqual(needs(["", "devices/lib/auth.mjs", ""]), { mobile: false, web: true, tizen: false, vega: false });
+    assert.deepEqual(needs(["", "devices/lib/auth.mjs", ""]), {
+        mobile: false,
+        web: true,
+        tizen: false,
+        vega: false,
+        apple: false,
+    });
 });
 
 test("the website's Markdown sources (posts and the privacy policy) run the website's tests", () => {
@@ -53,16 +68,29 @@ test("the website's Markdown sources (posts and the privacy policy) run the webs
 });
 
 test("each TV app runs alone; what they share, and :core, runs both", () => {
-    assert.deepEqual(needs(["tv/tizen/src/app.tsx"]), { mobile: false, web: false, tizen: true, vega: false });
-    assert.deepEqual(needs(["tv/vega/src/App.tsx"]), { mobile: false, web: false, tizen: false, vega: true });
-    assert.deepEqual(needs(["tv/shared/src/xmltv.ts"]), { mobile: false, web: false, tizen: true, vega: true });
-    assert.deepEqual(needs(["tv/core/build.gradle.kts"]), { mobile: false, web: false, tizen: true, vega: true });
+    assert.deepEqual(needs(["tv/tizen/src/app.tsx"]), { mobile: false, web: false, tizen: true, vega: false, apple: false });
+    assert.deepEqual(needs(["tv/vega/src/App.tsx"]), { mobile: false, web: false, tizen: false, vega: true, apple: false });
+    assert.deepEqual(needs(["tv/shared/src/xmltv.ts"]), { mobile: false, web: false, tizen: true, vega: true, apple: false });
+    assert.deepEqual(needs(["tv/core/build.gradle.kts"]), { mobile: false, web: false, tizen: true, vega: true, apple: false });
     assert.deepEqual(needs(["core/src/main/kotlin/com/tunedplayer/app/core/Regions.kt"]), {
         mobile: true,
         web: false,
         tizen: true,
         vega: true,
+        apple: false,
     });
-    assert.deepEqual(needs(["app/src/main/kotlin/X.kt"]), { mobile: true, web: false, tizen: false, vega: false });
-    assert.deepEqual(needs(["tv/tizen/README.md"]), { mobile: false, web: false, tizen: false, vega: false });
+    assert.deepEqual(needs(["app/src/main/kotlin/X.kt"]), { mobile: true, web: false, tizen: false, vega: false, apple: false });
+    assert.deepEqual(needs(["tv/tizen/README.md"]), { mobile: false, web: false, tizen: false, vega: false, apple: false });
+});
+
+test("the Apple TunedCore package runs alone; its Markdown is docs-only", () => {
+    assert.deepEqual(needs(["apple/TunedCore/Sources/TunedCore/M3uLines.swift"]), {
+        mobile: false,
+        web: false,
+        tizen: false,
+        vega: false,
+        apple: true,
+    });
+    assert.deepEqual(needs(["apple/README.md"]), { mobile: false, web: false, tizen: false, vega: false, apple: false });
+    assert.equal(area("apple/TunedCore/Package.swift"), "apple");
 });
