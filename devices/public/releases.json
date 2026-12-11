@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "2.41.0",
+      "date": "2026-12-11",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Start Tuned for iPhone, iPad and Apple TV"
+        },
+        {
+          "kind": "new",
+          "text": "Premium trial-ending and cancel-comeback emails"
+        },
+        {
+          "kind": "fixed",
+          "text": "Find provider titles when searching"
+        },
+        {
+          "kind": "fixed",
+          "text": "Retry a stream the player cannot recognize"
+        }
+      ]
+    },
+    {
       "version": "2.40.0",
       "date": "2026-12-09",
       "changes": [
