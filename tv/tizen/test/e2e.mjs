@@ -61,7 +61,8 @@ const pinHash = (pin) => {
  * favourite is Treehouse, CBC News renamed on the website, and Simkl connected on the phone.
  */
 const backup = (base) =>
-    `{"fingerprint":"f1","changedAt":1,"copy":{"settings":{"adult_pin":{"s":"${pinHash("4321")}"}},` +
+    `{"fingerprint":"f1","changedAt":1,"copy":{"playlists":[{"playlistUrl":"${base}/get.m3u","guideUrl":"${base}/guide.xml","name":"Home"}],` +
+    `"settings":{"adult_pin":{"s":"${pinHash("4321")}"}},` +
     `"simkl":{"access":"s-acc","refresh":"s-ref","expiresAt":${now + 90 * 86400_000},"username":"Robin"},` +
     `"channelEdits":[{"itemId":${androidId(0, `${base}/live/0.webm`, "CBC News")},"name":"CBC National","logo":null}],"profiles":[` +
     `{"id":1,"name":"Sam","colour":1,"kids":false,"pinHash":"${pinHash("1234")}","createdAt":1,"avatar":"fox",` +
@@ -516,20 +517,7 @@ try {
         page = await freshTv("en-CA");
         phoneSignsIn = true;
         await page.goto(base);
-        await page.getByText("Signed in to your Tuned account.").waitFor({ timeout: 10_000 });
-        await page.waitForTimeout(300);
-        await page.getByText("Type a login with the remote").click();
-        await page.getByText("Xtream login").waitFor();
-        await page.waitForTimeout(200);
-        await key("ArrowRight");
-        await key("Enter");
-        await key("ArrowDown");
-        await page.keyboard.type(`${base}/get.m3u`);
-        await key("ArrowDown");
-        await page.keyboard.type(`${base}/guide.xml`);
-        await key("ArrowDown"); // optional name
-        await key("ArrowDown");
-        await key("Enter");
+        // Account sign-in restores the playlist saved in the backup, then asks who is watching.
         await page.getByText("Who's watching?").waitFor({ timeout: 20_000 });
         await page.waitForTimeout(300);
         await shot("10-whos-watching");
