@@ -63,11 +63,11 @@ Then, in order, walk the parity table: guide grid and catch-up, favourites and p
 
 ## CI (decided)
 
-| Job                                                      | Runner                                     | Expected time                            | When                                                          |
-| -------------------------------------------------------- | ------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------- |
-| `swift test` for `apple/TunedCore`                       | `ubuntu-latest` + official Swift toolchain | about **3–5 minutes** cold, **1–2** warm | Now (gated `apple` job in `ci.yml`)                           |
-| `xcodebuild` for the app on iPhone + Apple TV simulators | `macos-15`                                 | about **15–25 minutes** cold             | Once there is an app target worth compiling                   |
-| Full UI screenshot / TestFlight upload                   | `macos-15` + signing secrets               | **20+ minutes**                          | Only with Melvin's signing material and a submission go-ahead |
+| Job                                                      | Runner                                    | Expected time                            | When                                                          |
+| -------------------------------------------------------- | ----------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
+| `swift test` for `apple/TunedCore`                       | `ubuntu-24.04` + official Swift toolchain | about **3–5 minutes** cold, **1–2** warm | Now (gated `apple` job in `ci.yml`)                           |
+| `xcodebuild` for the app on iPhone + Apple TV simulators | `macos-15`                                | about **15–25 minutes** cold             | Once there is an app target worth compiling                   |
+| Full UI screenshot / TestFlight upload                   | `macos-15` + signing secrets              | **20+ minutes**                          | Only with Melvin's signing material and a submission go-ahead |
 
 ## Machine state
 
