@@ -75,7 +75,7 @@ object GuideSearchIndex {
                 sql.compileStatement("INSERT INTO `$TABLE` (docid, title) VALUES (?, ?)").use { insert ->
                     for ((rowId, title) in chunk) {
                         insert.bindLong(1, rowId)
-                        insert.bindString(2, Search.normalize(title))
+                        insert.bindString(2, Search.indexText(title))
                         insert.executeInsert()
                         insert.clearBindings()
                     }

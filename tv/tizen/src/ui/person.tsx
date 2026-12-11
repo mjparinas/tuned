@@ -2,7 +2,7 @@
 // playlist marked and openable (docs/decisions/people.md). Cast OK on a movie or show page opens this.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
-import { search } from "@tuned/shared/search";
+import { searchAll } from "@tuned/shared/search";
 import { creditKey, findCreditInPlaylist, type Credit, type PersonPage } from "@tuned/shared/tmdb";
 import { kindItems, shows, visibleItems } from "../app.ts";
 import { tmdb } from "../tmdb-client.ts";
@@ -150,11 +150,11 @@ async function matchCredits(credits: readonly Credit[]): Promise<Record<string, 
     const found: Record<string, InPlaylist> = {};
     for (const credit of credits) {
         if (credit.tv) {
-            const narrowed = search(showList, credit.title, (i) => i.showName ?? i.name, 50);
+            const narrowed = searchAll(showList, credit.title, (i) => i.showName ?? i.name, 50);
             const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : showList, (i) => i.showName ?? i.name);
             if (hit) found[creditKey(credit)] = { kind: "show", item: hit };
         } else {
-            const narrowed = search(movieList, credit.title, (i) => i.name, 50);
+            const narrowed = searchAll(movieList, credit.title, (i) => i.name, 50);
             const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : movieList, (i) => i.name);
             if (hit) found[creditKey(credit)] = { kind: "movie", item: hit };
         }

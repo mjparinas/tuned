@@ -123,7 +123,7 @@ class PersonViewModel(
         val items = container.db.items()
         val found = playable.value.toMutableMap()
         person.credits.forEachIndexed { index, credit ->
-            val match = Search.match(credit.title)
+            val match = Search.matchAll(credit.title)
             if (match.isNotEmpty()) {
                 val hit =
                     if (credit.tv) {

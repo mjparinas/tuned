@@ -60,7 +60,7 @@ object EpisodeCollapse {
                 id = M3uShow.standInId(showKey),
                 kind = ContentKind.SERIES.code,
                 name = showName,
-                searchName = Search.normalize(showName),
+                searchName = Search.indexText(showName),
                 groupName = first.groupName,
                 region = first.region,
                 adult = first.adult,
@@ -119,7 +119,7 @@ object EpisodeCollapse {
                     row.copy(
                         id = M3uShow.standInId(key),
                         name = showName,
-                        searchName = Search.normalize(showName),
+                        searchName = Search.indexText(showName),
                         url = M3uShow.standInUrl(key),
                         season = 0,
                         episode = 0,

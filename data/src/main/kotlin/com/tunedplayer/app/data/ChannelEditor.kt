@@ -35,7 +35,7 @@ class ChannelEditor(
         val newLogo = logo?.trim()?.takeIf { it.isNotEmpty() && it != originalLogo }
         if (newName == null && newLogo == null) {
             edits.delete(itemId)
-            edits.show(itemId, originalName, originalLogo, Search.normalize(originalName))
+            edits.show(itemId, originalName, originalLogo, Search.indexText(originalName))
         } else {
             val edit = ChannelEditEntity(itemId, newName, newLogo, originalName, originalLogo)
             edits.upsert(edit)

@@ -91,10 +91,10 @@ const fold = (s) => String(s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerC
 export function filterChannels(channels, { group = "", query = "", nowTitle = () => "" } = {}) {
     const words = fold(query).split(/\s+/).filter(Boolean);
     return channels.filter((c) => {
-        if (group && c.group !== group) return false;
+        if (group && !String(query ?? "").trim() && c.group !== group) return false;
         if (!words.length) return true;
         const hay = `${fold(c.name)} ${fold(nowTitle(c))}`;
-        return words.every((w) => hay.includes(w));
+        return titleMatches(query, c.name) || words.every((w) => hay.includes(w));
     });
 }
 
@@ -110,6 +110,90 @@ export const normalize = (text) =>
         .trim();
 
 const tokens = (text) => normalize(text).split(" ").filter(Boolean);
+
+const STOP = new Set([
+    "the",
+    "a",
+    "an",
+    "and",
+    "of",
+    "le",
+    "la",
+    "les",
+    "el",
+    "los",
+    "las",
+    "un",
+    "une",
+    "der",
+    "die",
+    "das",
+    "und",
+    "de",
+    "des",
+    "du",
+    "del",
+    "di",
+    "il",
+    "lo",
+]);
+
+function aliasesOf(name) {
+    const base = tokens(name);
+    const extra = new Set();
+    const compact = tokens(String(name ?? "").replace(/[''`´’‘ʼ]/g, ""));
+    if (compact.join(" ") !== base.join(" ")) for (const word of compact) extra.add(word);
+    for (let i = 0; i < base.length - 1; i++) {
+        extra.add(base[i] + base[i + 1]);
+        if (base[i + 1] === "s") extra.add(`${base[i]}s`);
+    }
+    let run = "";
+    const flush = () => {
+        if (run.length >= 2) extra.add(run);
+        run = "";
+    };
+    for (const word of base) {
+        if (word.length === 1) run += word;
+        else flush();
+    }
+    flush();
+    if (base.length >= 2 && base.length <= 10) extra.add(base.join(""));
+    return [...base, ...extra];
+}
+
+function joins(word, hay) {
+    for (let i = 0; i < hay.length; i++) {
+        let joined = "";
+        for (let j = i; j < hay.length; j++) {
+            joined += hay[j];
+            if (joined.startsWith(word)) return true;
+            if (joined.length >= word.length) break;
+        }
+    }
+    return false;
+}
+
+function wordHits(word, hay) {
+    if (hay.some((token) => token.startsWith(word))) return true;
+    if (joins(word, hay)) return true;
+    if (word.length >= 4 && word.endsWith("s")) {
+        const stem = word.slice(0, -1);
+        for (let i = 0; i < hay.length - 1; i++) {
+            if (hay[i].startsWith(stem) && hay[i + 1] === "s") return true;
+        }
+    }
+    return false;
+}
+
+/** Catalogue search: word starts, optional articles, apostrophes, and joined or split words. */
+export function titleMatches(query, name) {
+    const words = tokens(query);
+    if (!words.length) return true;
+    const content = words.filter((word) => !STOP.has(word));
+    const need = content.length ? content : words;
+    const hay = aliasesOf(name);
+    return need.every((word) => wordHits(word, hay)) || wordHits(need.join(""), hay);
+}
 
 /** Whether `text` has one of `words`: `sport*` starts a word, a word with a space is a phrase (core LiveTopic.matches). */
 export function hasWord(text, words) {
@@ -238,7 +322,7 @@ export function applyFilters(channels, f, nowOf = () => null) {
     const quality = QUALITIES.find((q) => q.key === f.quality);
     return channels.filter((c) => {
         if (f.favourites && !c.favourite) return false;
-        if (f.group && c.group !== f.group) return false;
+        if (f.group && !words.length && c.group !== f.group) return false;
         if (f.country && c.region !== f.country) return false;
         if (topic && !hasWord(c.name, topic.words) && !hasWord(c.group, topic.words)) return false;
         if (quality && !hasWord(c.name, quality.words)) return false;
@@ -247,7 +331,7 @@ export function applyFilters(channels, f, nowOf = () => null) {
         if (f.onNow && genreOf(on) !== f.onNow) return false;
         if (!words.length) return true;
         const hay = `${fold(c.name)} ${fold(on?.title ?? "")}`;
-        return words.every((w) => hay.includes(w));
+        return titleMatches(f.query ?? "", c.name) || words.every((w) => hay.includes(w));
     });
 }
 

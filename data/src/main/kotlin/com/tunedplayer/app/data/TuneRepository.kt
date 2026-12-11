@@ -114,7 +114,7 @@ class TuneRepository(
     ): List<TuneCandidate> {
         val originals = originalNames()
         val key = ChannelCopies.key(originals[item.id] ?: item.name) ?: return emptyList()
-        val rows = db.items().copyCandidates(item.id, Search.match(key), s.hiddenKeys(), s.showAdult)
+        val rows = db.items().copyCandidates(item.id, Search.matchAll(key), s.hiddenKeys(), s.showAdult)
         return rows
             .filter { ChannelCopies.key(originals[it.id] ?: it.name) == key && ChannelCopies.sameRegion(it.region, item.region) }
             .filter { !s.lockedNow(it.id, it.groupName) }

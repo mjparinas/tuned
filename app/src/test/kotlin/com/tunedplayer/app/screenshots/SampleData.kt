@@ -64,7 +64,7 @@ object SampleData {
                 id = id,
                 kind = kind.code,
                 name = name,
-                searchName = Search.normalize(name),
+                searchName = Search.indexText(name),
                 groupName = group,
                 region = region,
                 adult = false,

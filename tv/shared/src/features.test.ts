@@ -47,6 +47,12 @@ test("search takes off accents and punctuation, and every typed word must start 
     assert.equal(m("Télé-Québec"), true);
     assert.equal(m("Hotel Quebec"), false);
     assert.equal(matcher("  "), null);
+    assert.equal(matcher("The Santa Clause")!("EN - The Santa Clause 1 (1994)"), true);
+    assert.equal(matcher("The Santa Clause")!("Santa Clause"), true);
+    assert.equal(matcher("Oceans Eleven")!("Ocean's Eleven"), true);
+    assert.equal(matcher("spiderman")!("Spider-Man"), true);
+    assert.equal(matcher("Spider Man")!("SpiderMan"), true);
+    assert.equal(matcher("gun")!("Topgun"), false);
     const items = ["Northside News", "News at Noon", "Newsroom", "Kids"];
     assert.deepEqual(
         search(items, "news", (x) => x),

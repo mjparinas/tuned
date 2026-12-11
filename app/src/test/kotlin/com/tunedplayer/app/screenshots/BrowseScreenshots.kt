@@ -328,6 +328,36 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun search() = shot("browse-search", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
 
+    /** A provider-style film title, found by the words a person types. */
+    @Test
+    fun searchProviderTitle() {
+        runBlocking(Dispatchers.IO) {
+            val name = "EN - The Winter Clause 1 (1994)"
+            app.container.db.items().insertAll(
+                listOf(
+                    ItemEntity(
+                        id = PROVIDER_TITLE_ID,
+                        kind = ContentKind.MOVIE.code,
+                        name = name,
+                        searchName = Search.indexText(name),
+                        groupName = "Holiday",
+                        region = "EN",
+                        adult = false,
+                        logo = null,
+                        url = "http://example.invalid/winter",
+                        tvgId = null,
+                        showKey = null,
+                        showName = null,
+                        season = null,
+                        episode = null,
+                        sortOrder = 200,
+                    ),
+                ),
+            )
+        }
+        shot("browse-search-provider-title", SearchRoute("The Winter Clause"), wait = "Holiday")
+    }
+
     @Test fun searchLight() = shot("browse-search-light", SearchRoute("hockey"), wait = "Riverton Hockey Hour", settings = LIGHT)
 
     /** Whole-guide search: later programmes, with the day and time they start and their channel. */
@@ -497,3 +527,6 @@ private fun FirstRunSample() {
 
 /** Ids for the event channels [BrowseScreenshots.eventsFromChannelNames] adds, clear of the sample playlist's. */
 private const val EVENT_IDS = 9_000L
+
+/** Id for the provider-style film [BrowseScreenshots.searchProviderTitle] adds. */
+private const val PROVIDER_TITLE_ID = 9_100L

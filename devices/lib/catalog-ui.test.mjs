@@ -58,6 +58,15 @@ test("titleMatches needs every typed word to start a word in the name", () => {
     assert.equal(titleMatches("lost", "The Wire"), false);
 });
 
+test("titleMatches finds provider titles with tags, articles, apostrophes and joined words", () => {
+    assert.equal(titleMatches("The Santa Clause", "EN - The Santa Clause 1 (1994)"), true);
+    assert.equal(titleMatches("The Santa Clause", "Santa Clause"), true);
+    assert.equal(titleMatches("Oceans Eleven", "Ocean's Eleven"), true);
+    assert.equal(titleMatches("spiderman", "Spider-Man"), true);
+    assert.equal(titleMatches("Spider Man", "SpiderMan"), true);
+    assert.equal(titleMatches("Law and Order", "Law & Order"), true);
+});
+
 test("sortTitles orders az, year, rating and newest with unknowns last", () => {
     const list = [
         { name: "B", year: 2020, rating: 0, added: 1 },

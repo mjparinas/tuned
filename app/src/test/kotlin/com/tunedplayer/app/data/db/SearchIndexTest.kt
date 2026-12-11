@@ -36,6 +36,39 @@ class SearchIndexTest {
     }
 
     @Test
+    fun findsProviderTitlesWithTagsArticlesAndJoinedWords() = runTest {
+        db.items().insertAll(
+            listOf(
+                movie(1, "EN - The Santa Clause 1 (1994)"),
+                movie(2, "Ocean's Eleven"),
+                movie(3, "Spider-Man"),
+                movie(4, "SpiderMan"),
+                movie(5, "Law & Order"),
+                movie(6, "S.W.A.T."),
+                movie(7, "Santa Clause"),
+            ),
+        )
+
+        assertEquals(listOf(1L, 7L), movies("The Santa Clause"))
+        assertEquals(listOf(1L, 7L), movies("santa clause"))
+        assertEquals(listOf(2L), movies("Oceans Eleven"))
+        assertEquals(listOf(2L), movies("Ocean's Eleven"))
+        assertEquals(listOf(3L, 4L), movies("spiderman"))
+        assertEquals(listOf(3L, 4L), movies("Spider Man"))
+        assertEquals(listOf(5L), movies("Law and Order"))
+        assertEquals(listOf(6L), movies("swat"))
+    }
+
+    @Test
+    fun anOlderCacheFindsJoinedTitlesAfterTheSearchNamesFill() = runTest {
+        db.items().insertAll(listOf(movie(1, "Spider-Man").copy(searchName = Search.normalize("Spider-Man"))))
+
+        SearchNames.fillIfMissing(db)
+
+        assertEquals(listOf(1L), movies("spiderman"))
+    }
+
+    @Test
     fun aRenamedStreamIsFoundByItsNewNameOnly() = runTest {
         db.items().insertAll(listOf(movie(1, "Old Title")))
         // A refresh writes the same id again with a new name.
@@ -80,7 +113,7 @@ class SearchIndexTest {
         id = id,
         kind = 1,
         name = name,
-        searchName = Search.normalize(name),
+        searchName = Search.indexText(name),
         groupName = "Films",
         region = null,
         adult = false,

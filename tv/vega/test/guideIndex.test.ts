@@ -59,6 +59,29 @@ describe("GuideIndex", () => {
         expect(await index.search("mentary", NOW, () => true)).toEqual([]);
     });
 
+    it("finds programme titles with articles, apostrophes and joined words", async () => {
+        const store = memoryStore();
+        const index = new GuideIndex(store, "guide-match");
+        const [shard] = await index.plan(["films"], NOW);
+        await index.write(
+            shard.shard,
+            new Map([
+                [
+                    "films",
+                    [
+                        { title: "EN - The Santa Clause 1 (1994)", start: NOW + HOUR, stop: NOW + 2 * HOUR },
+                        { title: "Ocean's Eleven", start: NOW + 3 * HOUR, stop: NOW + 4 * HOUR },
+                        { title: "Spider-Man", start: NOW + 5 * HOUR, stop: NOW + 6 * HOUR },
+                    ],
+                ],
+            ]),
+            NOW,
+        );
+        expect((await index.search("The Santa Clause", NOW, () => true))?.map((h) => h.title)).toEqual(["EN - The Santa Clause 1 (1994)"]);
+        expect((await index.search("Oceans Eleven", NOW, () => true))?.map((h) => h.title)).toEqual(["Ocean's Eleven"]);
+        expect((await index.search("spiderman", NOW, () => true))?.map((h) => h.title)).toEqual(["Spider-Man"]);
+    });
+
     it("keeps a failed channel's previous rows on rewrite and re-plans that shard until it succeeds", async () => {
         const store = memoryStore();
         const index = new GuideIndex(store, "p1");
