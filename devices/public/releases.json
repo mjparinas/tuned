@@ -1,6 +1,44 @@
 {
   "releases": [
     {
+      "version": "2.40.0",
+      "date": "2026-12-09",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Sync in-progress movies and shows with the account"
+        },
+        {
+          "kind": "new",
+          "text": "Lock phone browse to portrait"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep captions still when the picture is stretched"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Android TV show hero info above the fold"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop Top rated freezing on mixed TMDB failures"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Android TV guide timeline still when moving channels"
+        },
+        {
+          "kind": "fixed",
+          "text": "Restore account playlists after TV phone sign-in"
+        },
+        {
+          "kind": "fixed",
+          "text": "Clear Android TV search — per-tab boxes and grouped everything"
+        }
+      ]
+    },
+    {
       "version": "2.39.0",
       "date": "2026-12-07",
       "changes": [
