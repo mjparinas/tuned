@@ -90,6 +90,7 @@ class OffMainTest {
         runBlocking { seed() }
         fromScreenThread { ChannelNumbers.fillIfMissing(db) }
         fromScreenThread { GuideSearchIndex.fillIfMissing(db) }
+        fromScreenThread { SearchNames.fillIfMissing(db) }
         fromScreenThread { GuideSearchIndex.search(db, "hockey", 0, emptyList(), adult = false, limit = 10) }
         fromScreenThread { Upkeep.optimize(db) }
     }

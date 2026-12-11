@@ -47,7 +47,7 @@ class GuideWriter(
                         insert.clearBindings()
                         // The title goes in the side index under the same row id, which the swap keeps.
                         index.bindLong(1, rowId)
-                        index.bindString(2, Search.normalize(p.title))
+                        index.bindString(2, Search.indexText(p.title))
                         index.executeInsert()
                         index.clearBindings()
                     }

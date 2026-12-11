@@ -1,6 +1,8 @@
 // Movies and Shows from the app's SharedCatalog copy on Channels and guide (docs/decisions/web.md › website cinema).
 // Pure helpers, tested in devices/lib/catalog-ui.test.mjs. No stream relay: the page opens VLC / copies links.
-import { channelId, fillLogin, hasWord, normalize } from "./core.mjs";
+import { channelId, fillLogin, titleMatches } from "./core.mjs";
+
+export { titleMatches };
 
 const enc = (s) => encodeURIComponent(String(s ?? ""));
 
@@ -37,13 +39,6 @@ export function noCatalogText(missing) {
                 fix: BACK_UP,
             };
     }
-}
-
-/** Every typed word must start a word in the title (core Search.normalize + LiveTopic word-start). */
-export function titleMatches(query, name) {
-    const words = normalize(query).split(" ").filter(Boolean);
-    if (!words.length) return true;
-    return words.every((w) => hasWord(name, [`${w}*`]));
 }
 
 /**
@@ -96,7 +91,7 @@ export function sortTitles(list, order) {
 export function filterTitles(list, { group = "", query = "", favourites = false } = {}) {
     return list.filter((t) => {
         if (favourites && !t.favourite) return false;
-        if (group && t.group !== group) return false;
+        if (group && !String(query ?? "").trim() && t.group !== group) return false;
         if (!titleMatches(query, t.name)) return false;
         return true;
     });

@@ -11,6 +11,7 @@ import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.core.XtreamApi
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.ItemTags
 import com.tunedplayer.app.data.db.ShowCoverEntity
 import com.tunedplayer.app.data.db.ShowGroups
 import com.tunedplayer.app.data.db.TunedDatabase
@@ -142,7 +143,7 @@ internal fun PlaylistEntry.toItemRow(): ItemEntity {
         id = StableId.of(this),
         kind = kind.code,
         name = name,
-        searchName = Search.normalize(name),
+        searchName = Search.indexText(name),
         groupName = group,
         region = region,
         adult = adult,
@@ -158,5 +159,7 @@ internal fun PlaylistEntry.toItemRow(): ItemEntity {
         year = if (kind == ContentKind.LIVE) null else year ?: TitleSort.yearInName(ep?.showName ?: name),
         rating = rating,
         sortTitle = if (kind == ContentKind.LIVE) "" else TitleSort.title(ep?.showName ?: name),
+        // Tags read the normalized name, not the joined search forms stored beside it.
+        tags = ItemTags.of(kind.code, name, group, Search.normalize(name)),
     )
 }

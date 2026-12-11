@@ -141,7 +141,7 @@ import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } 
 import { accountSnapshotKey, dropRemovedElsewhere } from "@tuned/shared/continue-edit";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
-import { search as searchItems, searchText } from "@tuned/shared/search";
+import { search as searchItems, searchAll, searchText } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
 import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
@@ -2393,11 +2393,11 @@ export class AppModel {
         const found: Record<string, InPlaylist> = {};
         for (const credit of credits) {
             if (credit.tv) {
-                const narrowed = searchItems(shows, credit.title, (t) => t.name, 50);
+                const narrowed = searchAll(shows, credit.title, (t) => t.name, 50);
                 const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : shows, (t) => t.name);
                 if (hit) found[creditKey(credit)] = { kind: "show", title: hit };
             } else {
-                const narrowed = searchItems(movies, credit.title, (t) => t.name, 50);
+                const narrowed = searchAll(movies, credit.title, (t) => t.name, 50);
                 const hit = findCreditInPlaylist(credit, narrowed.length ? narrowed : movies, (t) => t.name);
                 if (hit) found[creditKey(credit)] = { kind: "movie", title: hit };
             }

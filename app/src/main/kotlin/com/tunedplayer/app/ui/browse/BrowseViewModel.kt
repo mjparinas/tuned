@@ -36,6 +36,7 @@ import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.data.db.QuickLists
 import com.tunedplayer.app.data.db.QuickPagingSource
 import com.tunedplayer.app.data.db.RegionCount
+import com.tunedplayer.app.data.db.SearchNames
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.db.SortFields
 import com.tunedplayer.app.data.hiddenCountries
@@ -151,6 +152,11 @@ class BrowseViewModel(
         viewModelScope.launchSafely("BrowseViewModel") {
             container.quietStart.await()
             GuideSearchIndex.fillIfMissing(container.db)
+        }
+        // A cache from before joined search forms: write them once, in the background.
+        viewModelScope.launchSafely("BrowseViewModel") {
+            container.quietStart.await()
+            SearchNames.fillIfMissing(container.db)
         }
         // The Android TV home screen rows (Continue watching, favourites); nothing on phones.
         TvHome.schedule(app)
@@ -340,7 +346,7 @@ class BrowseViewModel(
                         q.now,
                         q.hidden,
                         q.adult,
-                        (q.filter as? Filter.Group)?.name,
+                        (q.filter as? Filter.Group)?.name.takeIf { q.search.isEmpty() },
                         q.search,
                         Search.match(q.search),
                         f.topic,
@@ -410,7 +416,7 @@ class BrowseViewModel(
                         ContentKind.MOVIE.code,
                         q.hidden,
                         q.adult,
-                        (q.filter as? Filter.Group)?.name,
+                        (q.filter as? Filter.Group)?.name.takeIf { q.search.isEmpty() },
                         q.filter == Filter.Favourites,
                         q.search,
                         Search.match(q.search),
@@ -465,7 +471,7 @@ class BrowseViewModel(
                             order,
                             q.hidden,
                             q.adult,
-                            group,
+                            group.takeIf { q.search.isEmpty() },
                             q.filter == Filter.Favourites,
                             q.search,
                             Search.match(q.search),

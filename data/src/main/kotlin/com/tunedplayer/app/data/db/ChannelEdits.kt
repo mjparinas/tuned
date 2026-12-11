@@ -26,7 +26,7 @@ data class ChannelEditEntity(
     val originalLogo: String?,
 ) {
     /** What search reads: the person's name and the provider's, so either finds the channel. */
-    val searchName: String get() = Search.normalize(if (name != null) "$name $originalName" else originalName)
+    val searchName: String get() = Search.indexText(if (name != null) "$name $originalName" else originalName)
 }
 
 @Dao
@@ -55,8 +55,23 @@ interface ChannelEditDao {
         searchName: String,
     ) {
         rename(itemId, name, logo, searchName)
-        retag(itemId)
+        val fields = tagFields(itemId) ?: return
+        val edit = namesOf(itemId)
+        val source = if (edit?.edited != null) "${edit.edited} ${edit.originalName}" else fields.name
+        writeTags(itemId, ItemTags.of(fields.kind, fields.name, fields.groupName, Search.normalize(source)))
     }
+
+    @Query("SELECT kind, name, groupName FROM items WHERE id = :itemId")
+    suspend fun tagFields(itemId: Long): ChannelTagFields?
+
+    @Query("SELECT name AS edited, originalName FROM channel_edits WHERE itemId = :itemId")
+    suspend fun namesOf(itemId: Long): ChannelEditNames?
+
+    @Query("UPDATE items SET tags = :tags WHERE id = :itemId")
+    suspend fun writeTags(
+        itemId: Long,
+        tags: Int,
+    )
 
     @Query("UPDATE items SET name = :name, logo = :logo, searchName = :searchName WHERE id = :itemId")
     suspend fun rename(
@@ -65,11 +80,20 @@ interface ChannelEditDao {
         logo: String?,
         searchName: String,
     )
-
-    /** Works out [ItemTags] again for a renamed stream. */
-    @Query("UPDATE items SET tags = ${ItemTags.SQL} WHERE id = :itemId")
-    suspend fun retag(itemId: Long)
 }
+
+/** The columns [ItemTags] reads for a renamed stream. */
+data class ChannelTagFields(
+    val kind: Int,
+    val name: String,
+    val groupName: String,
+)
+
+/** A rename's own name (null when only the logo changed) and the provider's name. */
+data class ChannelEditNames(
+    val edited: String?,
+    val originalName: String,
+)
 
 /** Lays the person's renames and logos over a fresh copy of the playlist as each refresh saves it ([PlaylistWriter]). */
 object ChannelEdits {
@@ -87,21 +111,35 @@ object ChannelEdits {
             }
         for ((id, name, logo) in edits) {
             val fresh =
-                sql.query("SELECT name, logo FROM $table WHERE id = ?", arrayOf<Any>(id)).use { c ->
-                    if (c.moveToFirst()) c.getString(0) to c.getStringOrNull(1) else null
+                sql.query("SELECT name, logo, kind, groupName FROM $table WHERE id = ?", arrayOf<Any>(id)).use { c ->
+                    if (c.moveToFirst()) {
+                        FreshChannel(c.getString(0), c.getStringOrNull(1), c.getInt(2), c.getString(3))
+                    } else {
+                        null
+                    }
                 } ?: continue
-            val edit = ChannelEditEntity(id, name, logo, fresh.first, fresh.second)
+            val edit = ChannelEditEntity(id, name, logo, fresh.name, fresh.logo)
             sql.execSQL(
                 "UPDATE channel_edits SET originalName = ?, originalLogo = ? WHERE itemId = ?",
                 arrayOf<Any?>(edit.originalName, edit.originalLogo, id),
             )
+            val display = name ?: edit.originalName
             sql.execSQL(
                 "UPDATE $table SET name = ?, logo = ?, searchName = ? WHERE id = ?",
-                arrayOf<Any?>(name ?: edit.originalName, logo ?: edit.originalLogo, edit.searchName, id),
+                arrayOf<Any?>(display, logo ?: edit.originalLogo, edit.searchName, id),
             )
-            sql.execSQL("UPDATE $table SET tags = ${ItemTags.SQL} WHERE id = ?", arrayOf<Any?>(id))
+            val source = if (name != null) "$name ${edit.originalName}" else display
+            val tags = ItemTags.of(fresh.kind, display, fresh.groupName, Search.normalize(source))
+            sql.execSQL("UPDATE $table SET tags = ? WHERE id = ?", arrayOf<Any>(tags, id))
         }
     }
 
     private fun android.database.Cursor.getStringOrNull(index: Int): String? = if (isNull(index)) null else getString(index)
+
+    private data class FreshChannel(
+        val name: String,
+        val logo: String?,
+        val kind: Int,
+        val groupName: String,
+    )
 }
