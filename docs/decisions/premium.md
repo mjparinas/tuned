@@ -50,11 +50,16 @@ Melvin, 2026-11-19: "for the paid version, it should limit the number of devices
 - **Purchases are checked with Play** (`devices/lib/play.mjs`, the Play Developer API as a service account with "View financial data"), at most every six hours per purchase, so a made-up token can't take seats.
 - **Builds.** The address comes from the repository variable `PREMIUM_DEVICES_URL` into `BuildConfig.DEVICES_URL`; a store build without it has no limit, and the `github` build never has one. The Vercel project is `tuned` (root `devices/`, production from `main`, built only when `devices/` changes). It needs the Vercel environment variables `GOOGLE_PLAY_SERVICE_ACCOUNT` and the Upstash `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
 
+## Apple App Store (Melvin, 2026-12-05)
+
+iPhone, iPad and Apple TV sell Premium through **StoreKit 2**, and also honour an existing Tuned-account Premium without a second purchase (guideline 3.1.3(b) multiplatform). Same free/Premium split as Play. Product ids and prices should match Play's (`premium_yearly`, `premium_lifetime`) once App Store Connect has them. Detail: [Apple](apple.md).
+
 ## Price
 
-Sold through Google Play Billing, checked on the device and cached, so Premium works offline and opening the app never waits on Play.
+Sold through Google Play Billing on Android, checked on the device and cached, so Premium works offline and opening the app never waits on Play. On Apple, StoreKit returns the localised prices.
 
 - US$9.99 a year (an auto-renewing subscription, `premium_yearly`) with a 7-day free trial.
 - US$24.99 once for life (`premium_lifetime`), US$14.99 for the first 30 days after launch.
 - Prices, the trial and the launch discount are set in Play Console on those two product ids; the app shows whatever Play returns.
 - No ads, ever: they slow the first screen and add trackers.
+- **Trial-ending email** (Melvin, 2026-12-09): Stripe yearly checkouts that include a trial get a two-day warning by email ([emails](emails.md)); the app still has no countdowns or nags (`PremiumActivity` only). Play's 7-day trial has no server-side end date yet, so that email is Stripe-only until Play purchases report trial end on the account.

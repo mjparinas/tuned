@@ -14,6 +14,13 @@ test("the admin's form is checked", () => {
     assert.equal(checkNewCode({ kind: "seats", quantity: 11 }).error, "Seats are 1 to 10.");
     const ok = checkNewCode({ kind: "premium", code: "launch", maxUses: 3, days: 30 });
     assert.deepEqual(ok, { code: "LAUNCH", kind: "premium", quantity: 1, maxUses: 3, days: 30, note: "" });
+    const comeback = checkNewCode({ kind: "premium_yearly", code: "COMEBACK", maxUses: 10_000 });
+    assert.deepEqual(comeback, { code: "COMEBACK", kind: "premium_yearly", quantity: 1, maxUses: 10_000, days: null, note: "" });
+    assert.equal(checkNewCode({ kind: "premium_yearly", quantity: 2 }).error, "Premium codes are one at a time.");
+});
+
+test("COMEBACK is shaped for the account-page redeem form", () => {
+    assert.equal(normalizeCode("COMEBACK"), "COMEBACK");
 });
 
 test("a code stops at its limit, its date, and one use per account", () => {

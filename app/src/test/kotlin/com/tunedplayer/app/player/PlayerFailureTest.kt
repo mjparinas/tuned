@@ -4,6 +4,8 @@ import androidx.media3.common.PlaybackException
 import com.tunedplayer.app.player.PlayerFailure.Trouble
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Delight audit, 2026-12-05: a stream that wouldn't play showed "Can't play this stream (ERROR_CODE_IO_BAD_HTTP_STATUS)".
@@ -19,6 +21,8 @@ class PlayerFailureTest {
         assertEquals(Trouble.Network, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
         assertEquals(Trouble.Network, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_IO_UNSPECIFIED))
         assertEquals(Trouble.Format, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED))
+        assertTrue(StreamPeek.Kind.Html.refused())
+        assertFalse(StreamPeek.Kind.Media.refused())
         assertEquals(Trouble.Format, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED))
         assertEquals(Trouble.Format, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
         assertEquals(Trouble.Other, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_UNSPECIFIED))

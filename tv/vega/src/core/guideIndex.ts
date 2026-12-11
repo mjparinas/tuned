@@ -10,7 +10,7 @@
 //
 // Filling is by shard, so each is written once however many channels it has: the caller asks which shards are due
 // (never filled, a day old, or a channel failed), reads those channels' guides, and hands the shard back whole.
-import { searchText } from "@tuned/shared/search";
+import { contentWords, matcher, searchText } from "@tuned/shared/search";
 import { GUIDE_SEARCH_DAYS, GUIDE_SEARCH_LIMIT } from "@tuned/shared/guide";
 import { PREFIX, type Store } from "./storage";
 
@@ -132,31 +132,45 @@ function eachShowing(showings: string, keys: readonly string[], take: (key: stri
 }
 
 /** The lines of a shard whose search text has every word at the start of a word, without parsing the rest. */
-function searchShard(text: string, words: readonly string[], take: (title: string, showings: string, keys: string[]) => void): void {
-    for (const word of words) if (text.indexOf(word) < 0) return;
+function searchShard(text: string, query: string, take: (title: string, showings: string, keys: string[]) => void): void {
+    const match = matcher(query);
+    if (!match) return;
     const firstLine = text.indexOf("\n");
     if (firstLine < 0) return;
     let keys: string[] | null = null;
-    // The longest word is the rarest, so it finds the fewest lines to look at.
-    const probe = words.reduce((a, b) => (b.length > a.length ? b : a));
-    let at = text.indexOf(probe, firstLine);
-    while (at >= 0) {
-        const lineStart = text.lastIndexOf("\n", at) + 1;
-        let lineEnd = text.indexOf("\n", at);
-        if (lineEnd < 0) lineEnd = text.length;
+    const consider = (lineStart: number, lineEnd: number) => {
         const tab = text.indexOf("\t", lineStart);
-        // A match after the first tab is in the shown title or the times, which aren't what is searched.
-        if (tab > at) {
-            const name = ` ${text.slice(lineStart, tab)}`;
-            if (words.every((w) => name.includes(` ${w}`))) {
-                const tab2 = text.indexOf("\t", tab + 1);
-                if (tab2 > 0 && tab2 < lineEnd) {
-                    keys ??= text.slice(0, firstLine).split("\t");
-                    take(text.slice(tab + 1, tab2), text.slice(tab2 + 1, lineEnd), keys);
-                }
-            }
+        if (tab < 0 || tab >= lineEnd) return;
+        const tab2 = text.indexOf("\t", tab + 1);
+        if (tab2 < 0 || tab2 >= lineEnd) return;
+        const shown = text.slice(tab + 1, tab2);
+        if (!match(shown)) return;
+        keys ??= text.slice(0, firstLine).split("\t");
+        take(shown, text.slice(tab2 + 1, lineEnd), keys);
+    };
+    const need = contentWords(query);
+    // The longest distinctive word is the rarest, so it finds the fewest lines to look at. A joined or
+    // possessive query can match a title that does not contain that word, so those shards are read line by line.
+    const probe = need.reduce((a, b) => (b.length > a.length ? b : a), "");
+    if (probe && need.every((word) => text.indexOf(word) >= 0)) {
+        let at = text.indexOf(probe, firstLine);
+        while (at >= 0) {
+            const lineStart = text.lastIndexOf("\n", at) + 1;
+            let lineEnd = text.indexOf("\n", at);
+            if (lineEnd < 0) lineEnd = text.length;
+            const tab = text.indexOf("\t", lineStart);
+            // A match after the first tab is in the shown title or the times, which aren't what is searched.
+            if (tab > at) consider(lineStart, lineEnd);
+            at = lineEnd < text.length ? text.indexOf(probe, lineEnd) : -1;
         }
-        at = lineEnd < text.length ? text.indexOf(probe, lineEnd) : -1;
+        return;
+    }
+    let lineStart = firstLine + 1;
+    while (lineStart < text.length) {
+        let lineEnd = text.indexOf("\n", lineStart);
+        if (lineEnd < 0) lineEnd = text.length;
+        consider(lineStart, lineEnd);
+        lineStart = lineEnd + 1;
     }
 }
 
@@ -363,8 +377,7 @@ export class GuideIndex {
     ): IndexHit[] | null {
         if (!this.headRead) return null;
         const head = this.head;
-        const words = searchText(query).split(" ").filter(Boolean);
-        if (!words.length || !head || limit <= 0) return [];
+        if (!searchText(query) || !head || limit <= 0) return [];
         for (let shard = 0; shard < head.shards; shard++) {
             if (head.at[shard] && !this.cache.has(shard)) return null;
         }
@@ -379,7 +392,7 @@ export class GuideIndex {
         for (let shard = 0; shard < head.shards; shard++) {
             if (!head.at[shard]) continue;
             const text = this.cache.get(shard)!;
-            searchShard(text, words, (title, showings, keys) => {
+            searchShard(text, query, (title, showings, keys) => {
                 eachShowing(showings, keys, (key, start, stop) => {
                     if (stop <= now || start >= until || start > latest || !wanted(key)) return;
                     hits.push({ key, title, start, stop });
@@ -404,9 +417,8 @@ export class GuideIndex {
         cancelled: () => boolean = () => false,
         rank: (key: string) => number = () => 0,
     ): Promise<IndexHit[] | null> {
-        const words = searchText(query).split(" ").filter(Boolean);
         const head = await this.readHead();
-        if (!words.length || !head || limit <= 0) return [];
+        if (!searchText(query) || !head || limit <= 0) return [];
         const until = now + GUIDE_SEARCH_DAYS * DAY;
         let hits: IndexHit[] = [];
         // Once `limit` hits are in hand, nothing starting strictly after the latest of them can make the list.
@@ -429,7 +441,7 @@ export class GuideIndex {
                 this.cache.delete(shard);
                 this.cache.set(shard, text);
             }
-            searchShard(text, words, (title, showings, keys) => {
+            searchShard(text, query, (title, showings, keys) => {
                 eachShowing(showings, keys, (key, start, stop) => {
                     if (stop <= now || start >= until || start > latest || !wanted(key)) return;
                     hits.push({ key, title, start, stop });

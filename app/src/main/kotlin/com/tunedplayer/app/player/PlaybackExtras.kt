@@ -8,6 +8,8 @@ import androidx.annotation.OptIn
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -18,6 +20,7 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.theme.playerAccent
 import kotlinx.coroutines.Job
@@ -59,6 +62,57 @@ internal class PlaybackExtras(
     /** A stream that won't play, said in the player with Try again and Back; see [PlayerFailure]. */
     val failure = PlayerFailure(activity, { playerView.player }, ::focusColour)
 
+    private val parseRetry = ParseRetry()
+
+    /** The last unreadable body was a provider page or an empty answer, not a format the device lacks. */
+    fun refusedBody(): Boolean = PlayerSources.lastStream.refused()
+
+    /**
+     * Tries an unreadable stream again when the bytes were a page, an empty answer, or an HLS playlist.
+     * Returns true when another attempt is under way, so the error stays off the picture until that ends.
+     */
+    fun retryUnreadable(
+        error: PlaybackException,
+        player: ExoPlayer,
+        showBusy: (String) -> Unit,
+        busyText: (Int, Int) -> String,
+    ): Boolean {
+        if (error.errorCode != PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) return false
+        val seen = PlayerSources.lastStream
+        AppLog.w("Player", "Unreadable stream body: ${seen.describe()}")
+        parseRetry.onItem(player.currentMediaItem?.mediaId)
+        PlayerSources.forgetRedirects()
+        if (!settings().autoReconnect) return false
+        if (parseRetry.takeHls(error.errorCode, seen.kind)) {
+            AppLog.i("Player") { "Stream body was a playlist; opening it as HLS" }
+            showBusy(busyText(1, ParseRetry.MAX))
+            val items =
+                (0 until player.mediaItemCount).map { i ->
+                    val item = player.getMediaItemAt(i)
+                    if (i == player.currentMediaItemIndex) {
+                        item.buildUpon().setMimeType(MimeTypes.APPLICATION_M3U8).build()
+                    } else {
+                        item
+                    }
+                }
+            player.setMediaItems(items, player.currentMediaItemIndex, player.currentPosition)
+            player.prepare()
+            player.playWhenReady = true
+            return true
+        }
+        if (!parseRetry.takeRetry(error.errorCode, seen.kind)) return false
+        showBusy(busyText(parseRetry.attempts, ParseRetry.MAX))
+        val wait = parseRetry.delayMs()
+        activity.lifecycleScope.launchSafely("Player") {
+            delay(wait)
+            if (player.playerError != null) {
+                player.prepare()
+                player.playWhenReady = true
+            }
+        }
+        return true
+    }
+
     /** Cancel was pressed on the countdown: the player waits at the end of this one episode only. */
     private var cancelledNext = false
 
@@ -81,6 +135,7 @@ internal class PlaybackExtras(
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) sleep.onItemEnded()
+                if (playbackState == Player.STATE_READY) parseRetry.ready()
             }
 
             override fun onPlayWhenReadyChanged(

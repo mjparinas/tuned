@@ -251,6 +251,18 @@ export async function createCode(c, actor) {
     return rows.length > 0;
 }
 
+/** Idempotent seed for the cancel-comeback offer (`lib/comeback-code.mjs`, docs/decisions/emails.md). */
+export async function ensureComebackCode({ code, kind, quantity, maxUses, days, note, createdBy }) {
+    const rows = await query(
+        `INSERT INTO codes (code, kind, quantity, max_uses, expires_at, note, created_by)
+         VALUES ($1, $2, $3, $4, CASE WHEN $5::int IS NULL THEN NULL ELSE now() + make_interval(days => $5::int) END, $6, $7)
+         ON CONFLICT (code) DO NOTHING
+         RETURNING code`,
+        [code, kind, quantity, maxUses, days ?? null, note, createdBy],
+    );
+    return rows.length > 0 ? { status: "created", code } : { status: "exists", code };
+}
+
 export async function setCodeDisabled(code, disabled) {
     await query(`UPDATE codes SET disabled = $2 WHERE code = $1`, [code, disabled]);
 }
@@ -275,7 +287,13 @@ export async function redeem(code, accountId) {
     }
     const allowed = checkoutAllowed(plan, product, quantity);
     if (allowed !== "ok") return { status: allowed };
-    const granted = await query(redeemSql(product === "seat_yearly"), [code, accountId, product, quantity, `code:${code}:${accountId}`]);
+    const granted = await query(redeemSql(product === "seat_yearly" || product === "premium_yearly"), [
+        code,
+        accountId,
+        product,
+        quantity,
+        `code:${code}:${accountId}`,
+    ]);
     return granted.length ? { status: "ok", product, quantity } : { status: "used up" };
 }
 
