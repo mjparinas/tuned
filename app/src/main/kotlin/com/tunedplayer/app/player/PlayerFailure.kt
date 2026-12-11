@@ -107,8 +107,14 @@ internal class PlayerFailure(
     fun show(
         error: PlaybackException?,
         noCopy: Boolean = false,
+        refused: Boolean = false,
     ) {
-        val trouble = if (noCopy) Trouble.NoCopy else troubleOf(error?.errorCode)
+        val trouble =
+            when {
+                noCopy -> Trouble.NoCopy
+                refused -> Trouble.Refused
+                else -> troubleOf(error?.errorCode)
+            }
         message.setText(trouble.words)
         view.visibility = View.VISIBLE
         view.bringToFront()
