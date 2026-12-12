@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Colora i canali dai loghi</string>
+    <string name="settings_channel_colours_summary">Le righe della TV in diretta e la guida prendono un colore soft dal logo di ogni canale, o dal nome se non c\'è.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Koloruj kanały z logo</string>
+    <string name="settings_channel_colours_summary">Wiersze TV na żywo i przewodnik biorą delikatny kolor z logo każdego kanału, albo z nazwy, gdy logo nie ma.</string>
+</resources>
