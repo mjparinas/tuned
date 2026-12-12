@@ -51,7 +51,9 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ChannelColour
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
+import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
@@ -72,9 +74,11 @@ import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedList
+import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.guide.GuideGridView
+import com.tunedplayer.app.ui.guide.GuideTimelineView
 
-/** Live TV as the channel list, or as the grid guide when that's switched on. */
+/** Live TV as the channel list, phone timeline, or guide grid. */
 @Composable
 internal fun LiveTab(
     vm: BrowseViewModel,
@@ -87,27 +91,57 @@ internal fun LiveTab(
     /** On a TV, the channel the remote moves onto, for the details beside the list. */
     onFocusChannel: ((ChannelWithNow) -> Unit)? = null,
 ) {
-    if (settings.liveGrid) {
-        val channels = vm.channels.collectAsLazyPagingItems()
-        Box(Modifier.fillMaxSize()) {
-            GuideGridView(channels, settings.guideDays, settings.channelColours, onPlay, onOpenGuide)
-            NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
-            NoPicks(channels, vm, ContentKind.LIVE)
-            NoQuickMatches(channels, vm)
-        }
-    } else {
-        LiveList(
-            vm,
-            settings.showGuideInList,
-            settings.channelNumbers,
-            settings.alwaysShowScrollbar,
-            settings.channelColours,
-            onPlay,
-            onOpenGuide,
-            onSearchEverything,
-            focusReturn,
-            onFocusChannel,
+    val mode =
+        LiveGuide.mode(
+            liveGrid = settings.liveGrid,
+            phoneTimeline = settings.phoneGuide == PhoneGuide.TIMELINE,
+            television = isTelevision(),
+            widthDp = windowWidthDp(),
         )
+    when (mode) {
+        LiveGuide.Mode.GRID -> {
+            val channels = vm.channels.collectAsLazyPagingItems()
+            Box(Modifier.fillMaxSize()) {
+                GuideGridView(channels, settings.guideDays, settings.channelColours, onPlay, onOpenGuide)
+                NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+                NoPicks(channels, vm, ContentKind.LIVE)
+                NoQuickMatches(channels, vm)
+            }
+        }
+
+        LiveGuide.Mode.TIMELINE -> {
+            val channels = vm.channels.collectAsLazyPagingItems()
+            val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+            Box(Modifier.fillMaxSize()) {
+                GuideTimelineView(
+                    channels = channels,
+                    showNumbers = settings.channelNumbers,
+                    alwaysShowScrollbar = settings.alwaysShowScrollbar,
+                    favourites = favourites,
+                    onPlay = onPlay,
+                    onOpenGuide = onOpenGuide,
+                    onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                )
+                NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+                NoPicks(channels, vm, ContentKind.LIVE)
+                NoQuickMatches(channels, vm)
+            }
+        }
+
+        LiveGuide.Mode.LIST -> {
+            LiveList(
+                vm,
+                settings.showGuideInList,
+                settings.channelNumbers,
+                settings.alwaysShowScrollbar,
+                settings.channelColours,
+                onPlay,
+                onOpenGuide,
+                onSearchEverything,
+                focusReturn,
+                onFocusChannel,
+            )
+        }
     }
 }
 

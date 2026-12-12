@@ -44,6 +44,12 @@ enum class VideoFit { FIT, ZOOM, STRETCH }
 /** Which browse tab opens with the app. [HOME] is For you. [LAST] reopens whichever tab was open. */
 enum class StartTab { HOME, LIVE, MOVIES, SHOWS, LAST }
 
+/**
+ * How Live TV looks on a phone when the guide grid is off (Melvin, 2026-12-12): a swipeable now-and-next timeline,
+ * or the denser channel list. Tablets and TVs ignore this and keep list/grid.
+ */
+enum class PhoneGuide { TIMELINE, LIST }
+
 /** How much video to hold before and during playback: quick starts or fewer stalls. */
 enum class BufferMode(
     val minMs: Int,
@@ -224,6 +230,11 @@ data class AppSettings(
     val showGuideInList: Boolean = true,
     /** Live TV as a grid guide (channels down the side, time across the top) instead of a list. */
     val liveGrid: Boolean = false,
+    /**
+     * On phones, Live TV without the grid: swipeable timeline (default) or the channel list
+     * (docs/decisions/playlist.md › Touch-first phone guide).
+     */
+    val phoneGuide: PhoneGuide = PhoneGuide.TIMELINE,
     /**
      * Soft colours on Live TV rows and the guide from each channel's logo (or its name when there is none). On by
      * default so the list has a little more colour; Settings › Channels and lists turns it off (docs/decisions/branding.md).

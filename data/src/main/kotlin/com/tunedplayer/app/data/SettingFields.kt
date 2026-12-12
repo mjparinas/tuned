@@ -115,6 +115,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("last_tab", { lastTab }) { copy(lastTab = it) }.notBackedUp(),
         bool("show_guide_in_list", { showGuideInList }) { copy(showGuideInList = it) },
         bool("live_grid", { liveGrid }) { copy(liveGrid = it) },
+        choice("phone_guide", { phoneGuide }) { copy(phoneGuide = it) },
         bool("channel_colours", { channelColours }) { copy(channelColours = it) },
         choice("movie_sort", { movieSort }) { copy(movieSort = it) },
         choice("show_sort", { showSort }) { copy(showSort = it) },

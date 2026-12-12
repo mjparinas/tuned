@@ -13,6 +13,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -53,6 +54,12 @@ internal fun ChannelsPage(
         settings.liveGrid,
         summary = stringResource(R.string.settings_live_grid_summary),
     ) { on -> vm.update { it.copy(liveGrid = on) } }
+    ChoiceRow(
+        stringResource(R.string.settings_phone_guide),
+        PhoneGuide.entries,
+        settings.phoneGuide,
+        label = { stringResource(phoneGuideLabel(it)) },
+    ) { g -> vm.update { it.copy(phoneGuide = g) } }
     SwitchRow(
         stringResource(R.string.settings_channel_colours),
         settings.channelColours,
@@ -129,6 +136,11 @@ private fun startTabLabel(tab: StartTab): Int = when (tab) {
     StartTab.MOVIES -> R.string.tab_movies
     StartTab.SHOWS -> R.string.tab_shows
     StartTab.LAST -> R.string.start_tab_last
+}
+
+private fun phoneGuideLabel(guide: PhoneGuide): Int = when (guide) {
+    PhoneGuide.TIMELINE -> R.string.phone_guide_timeline
+    PhoneGuide.LIST -> R.string.phone_guide_list
 }
 
 /** "118 countries hidden", with "and no country" when streams with no country are hidden too. */

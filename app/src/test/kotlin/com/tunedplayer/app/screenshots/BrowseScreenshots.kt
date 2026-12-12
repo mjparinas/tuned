@@ -27,6 +27,7 @@ import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.CurrentProfileEntity
@@ -60,6 +61,15 @@ import java.util.Locale
 class BrowseScreenshots : Screenshots() {
     @Test fun liveTv() = shot("browse-live-tv", HomeRoute, wait = "Maple News 24")
 
+    /** Phone default: swipeable now-and-next timeline (Melvin, 2026-12-12, UHF-inspired). */
+    @Test
+    fun liveTvTimeline() =
+        shot("browse-live-tv-timeline", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.TIMELINE))
+
+    /** Channel list on a phone when Settings › Phone Live TV guide is Channel list. */
+    @Test
+    fun liveTvList() = shot("browse-live-tv-list", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.LIST))
+
     /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
     @Test
     fun liveTvLocked() = shot(
@@ -91,9 +101,8 @@ class BrowseScreenshots : Screenshots() {
         HomeRoute,
         wait = "Maple News 24",
         then = {
-            // The chips row is the one sideways scroller on Home. Matched by that, not by a chip's text, because the
-            // chip it was found by scrolls out of the tree on the way to the group.
-            val chips = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
+            // Prefer the chips row that holds Favourites: the phone timeline also has horizontal programme strips.
+            val chips = hasScrollAction() and hasAnyDescendant(hasText(text(R.string.filter_favourites)))
             compose.onNode(chips).performScrollToNode(hasText("UK | News"))
             compose.onNode(hasText("UK | News")).performClick()
             compose.onNode(chips).performScrollToNode(hasText(text(R.string.group_hide)))

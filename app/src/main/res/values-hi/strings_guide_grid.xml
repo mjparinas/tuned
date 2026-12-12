@@ -5,6 +5,14 @@
     <string name="grid_now">अभी</string>
     <string name="grid_today">आज</string>
     <string name="grid_no_guide">कोई गाइड नहीं</string>
+    <string name="timeline_show">स्वाइप करने वाला गाइड दिखाएँ</string>
+    <string name="timeline_on_now">अभी</string>
+    <string name="timeline_next">अगला</string>
+    <string name="timeline_earlier">पहले</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, %3$s से %4$s</string>
+    <string name="settings_phone_guide">फ़ोन पर लाइव टीवी गाइड</string>
+    <string name="phone_guide_timeline">स्वाइप करने योग्य टाइमलाइन</string>
+    <string name="phone_guide_list">चैनल सूची</string>
     <string name="settings_live_grid">लाइव टीवी को गाइड ग्रिड की तरह दिखाएं</string>
     <string name="settings_live_grid_summary">किनारे पर चैनल और ऊपर समय। खोज के पास वाला बटन भी बदलता है।</string>
 </resources>

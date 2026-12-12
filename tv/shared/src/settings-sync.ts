@@ -400,6 +400,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     // Start and lists: phone chrome or Android-only options.
     "start_tab",
     "show_guide_in_list",
+    // Phone swipeable Live TV timeline; TVs keep list/grid and leave this preference in the backup.
+    "phone_guide",
     // Android Live TV logo colours; TV apps keep the preference in the backup until they draw the same tint.
     "channel_colours",
     "always_show_scrollbar",
