@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Startzeilen</string>
+    <string name="settings_home_rows_summary">Weiterschauen, Favoriten und mehr einblenden, ausblenden und sortieren</string>
+    <string name="settings_home_rows_hint">Änderungen gelten sofort bei Filme und Serien. Live-Events ist der Chip bei Live-TV. Die Trakt-Watchlist erscheint, wenn du bei Trakt angemeldet bist.</string>
+    <string name="home_row_trakt_watchlist">Trakt-Watchlist</string>
+</resources>

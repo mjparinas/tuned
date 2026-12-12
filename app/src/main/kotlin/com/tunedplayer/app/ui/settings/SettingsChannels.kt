@@ -18,6 +18,7 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteOrderRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
+import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.widget.AppShortcuts
@@ -68,6 +69,12 @@ internal fun ChannelsPage(
     ) { on -> vm.update { it.copy(alwaysShowScrollbar = on) } }
     AppShortcutsRow(settings, vm)
     RecentSearchesRow(settings, vm)
+    SettingRow(
+        stringResource(R.string.settings_home_rows),
+        stringResource(R.string.settings_home_rows_summary),
+        onClick = { onOpen(HomeRowsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
     SettingRow(
         stringResource(R.string.settings_favourite_order),
         stringResource(R.string.settings_favourite_order_summary),
