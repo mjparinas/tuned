@@ -13,6 +13,7 @@
     <string name="empty_list_live">Этот список пуст. Удерживайте канал и выберите «Добавить в список».</string>
     <string name="empty_list_titles">Этот список пуст. Удерживайте постер и выберите «Добавить в список».</string>
     <string name="search_hint">Ищите каналы, фильмы и сериалы, а также передачи в телегиде на этой неделе.</string>
+    <string name="search_type_more">Введите не меньше 3 букв для поиска</string>
     <string name="search_recent">Недавние запросы</string>
     <string name="search_recent_clear">Очистить всё</string>
     <string name="search_recent_remove">Удалить «%1$s»</string>

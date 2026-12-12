@@ -30,8 +30,8 @@ import org.robolectric.annotation.Config
  * On Melvin's TV (about 853 by 480 dp) the first download's seven numbered steps pushed the line under them, "Big
  * playlists can take a few minutes…", off the bottom of the screen (Melvin, 2026-11-21: "there's like descriptive text
  * that is slightly cut off at the very bottom"). Nothing on that screen takes focus, so a remote can't scroll to it:
- * every step and the line must show whole, inside the overscan margin, at once. It is drawn inside Home's rail and search
- * row, as on the TV, because those take the height the steps were short of.
+ * every step and the line must show whole, inside the overscan margin, at once. It is drawn inside Home's rail, as on the
+ * TV (browse tabs no longer carry a search row), because the rail takes some of the height the steps were short of.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w853dp-h480dp-land-television-xhdpi")
@@ -70,20 +70,10 @@ class FirstDownloadTvTest {
             MaterialTheme {
                 TvSafeArea {
                     Surface {
-                        // Home's own chrome on a TV, which the first run sits inside: the rail and the search row above it.
+                        // Home's own chrome on a TV, which the first run sits inside: the rail (no per-tab search row).
                         Row(Modifier.fillMaxSize()) {
                             HomeRail(selected = 0, onSelect = {}, onOpenDownloads = {}, onOpenSettings = {})
                             Column(Modifier.weight(1f)) {
-                                SearchBarRow(
-                                    text = "",
-                                    hint = "Search",
-                                    onChange = {},
-                                    grid = false,
-                                    onToggleGrid = {},
-                                    onOpenSearch = null,
-                                    profile = null,
-                                    onOpenProfiles = {},
-                                )
                                 FirstRun(refreshing = true, progress = progress.value, error = "", onRetry = {}, onChangeLogin = {})
                             }
                         }

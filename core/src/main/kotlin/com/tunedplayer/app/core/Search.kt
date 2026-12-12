@@ -46,6 +46,15 @@ object Search {
         .trim()
 
     /**
+     * Live catalogue search waits until the normalised query has this many characters (Android TV Search everything;
+     * Melvin, 2026-12-12), so one- and two-letter typing does not thrash huge playlists.
+     */
+    const val MIN_QUERY = 3
+
+    /** True once [text] is long enough to run a live search (spaces do not count toward the floor). */
+    fun ready(text: String): Boolean = normalize(text).count { it != ' ' } >= MIN_QUERY
+
+    /**
      * What the full-text index stores for a name: [normalize], plus joined forms so "spiderman" finds "Spider-Man",
      * "oceans" finds "Ocean's Eleven", and "swat" finds "S.W.A.T.".
      */

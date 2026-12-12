@@ -11,6 +11,7 @@
     <string name="empty_list_live">यह सूची खाली है। किसी चैनल को दबाकर रखें और सूची में जोड़ें चुनें।</string>
     <string name="empty_list_titles">यह सूची खाली है। किसी पोस्टर को दबाकर रखें और सूची में जोड़ें चुनें।</string>
     <string name="search_hint">चैनल, फ़िल्में और शो खोजें, और इस हफ़्ते गाइड में क्या आ रहा है।</string>
+    <string name="search_type_more">खोजने के लिए कम से कम 3 अक्षर टाइप करें</string>
     <string name="search_recent">हाल की खोजें</string>
     <string name="search_recent_clear">सब हटाएँ</string>
     <string name="search_recent_remove">%1$s हटाएँ</string>

@@ -12,6 +12,7 @@
     <string name="empty_list_live">Questo elenco è vuoto. Tieni premuto un canale e scegli Aggiungi a un elenco per metterlo qui.</string>
     <string name="empty_list_titles">Questo elenco è vuoto. Tieni premuto un poster e scegli Aggiungi a un elenco per metterlo qui.</string>
     <string name="search_hint">Cerca canali, film e serie, e cosa c’è nella guida questa settimana.</string>
+    <string name="search_type_more">Digita almeno 3 lettere per cercare</string>
     <string name="search_recent">Ricerche recenti</string>
     <string name="search_recent_clear">Cancella tutto</string>
     <string name="search_recent_remove">Rimuovi %1$s</string>
