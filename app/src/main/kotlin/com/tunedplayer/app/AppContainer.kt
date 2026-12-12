@@ -320,6 +320,7 @@ class AppContainer(
             quietStart = quietStart,
         )
     }
+
     /** Failures to Sentry through Tuned's server (docs/decisions/diagnostics.md#sentry-melvin-2026-12-11). */
     val errorReports by lazy {
         ErrorReports(

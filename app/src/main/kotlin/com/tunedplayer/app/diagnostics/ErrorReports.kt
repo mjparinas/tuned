@@ -1,5 +1,6 @@
 package com.tunedplayer.app.diagnostics
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import com.tunedplayer.app.BuildConfig
@@ -181,6 +182,7 @@ class ErrorReports(
         @Volatile private var enabled = true
 
         /** The running app's reporter, for [CrashReporter] and [FreezeWatch], which start before the app's objects. */
+        @SuppressLint("StaticFieldLeak") // it holds only the Application context, which lives as long as the process
         @Volatile var current: ErrorReports? = null
             private set
 
