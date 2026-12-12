@@ -303,9 +303,8 @@ private fun LazyGridScope.browseRows(
                         )
                     }
 
-                    HomeRows.Id.LIVE_EVENTS -> {
-                        Unit
-                    } // Live TV chip only; gated in HomeScreen.
+                    // Live TV chip only; gated in HomeScreen.
+                    HomeRows.Id.LIVE_EVENTS -> Unit
                 }
             }
         }
@@ -349,7 +348,7 @@ private fun FavouritesBlock(
     val library: LibraryViewModel = viewModel()
     val rows by (if (kind == ContentKind.SERIES) library.favouriteShows else library.favouriteFilms).collectAsStateWithLifecycle()
     if (rows.isEmpty() || !visible()) return
-    posterCarousel(stringResource(R.string.filter_favourites), rows, onOpenMovie, onOpenShow)
+    PosterCarousel(stringResource(R.string.filter_favourites), rows, onOpenMovie, onOpenShow)
 }
 
 @Composable
@@ -362,11 +361,11 @@ private fun PosterCarouselBlock(
 ) {
     val cards by rows.collectAsStateWithLifecycle()
     if (cards.isEmpty() || !visible()) return
-    posterCarousel(title, cards, onOpenMovie, onOpenShow)
+    PosterCarousel(title, cards, onOpenMovie, onOpenShow)
 }
 
 @Composable
-private fun posterCarousel(
+private fun PosterCarousel(
     title: String,
     rows: List<FavouriteCard>,
     onOpenMovie: (Long) -> Unit,
