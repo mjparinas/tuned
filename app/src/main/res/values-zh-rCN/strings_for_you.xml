@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">为你推荐</string>
+    <string name="for_you_empty">还没有可看的内容。直播、电影和剧集点一下就到。</string>
+    <string name="for_you_view_all">查看全部</string>
+    <string name="for_you_more_info">更多信息</string>
+    <string name="for_you_hero_continue">继续</string>
+    <string name="for_you_hero_favourite">收藏</string>
+    <string name="for_you_hero_popular">热门</string>
+    <string name="for_you_live_events">今日直播赛事</string>
+    <string name="for_you_favourite_channels">收藏的频道</string>
+    <string name="for_you_favourite_movies">收藏的电影</string>
+    <string name="for_you_favourite_shows">收藏的剧集</string>
+    <string name="for_you_watchlist">Trakt 片单</string>
+    <string name="for_you_trending_movies">趋势电影</string>
+    <string name="for_you_trending_shows">趋势剧集</string>
+    <string name="for_you_popular_movies">热门电影</string>
+    <string name="for_you_popular_shows">热门剧集</string>
+    <string name="for_you_hero_page">第 %1$d 个，共 %2$d 个</string>
+</resources>

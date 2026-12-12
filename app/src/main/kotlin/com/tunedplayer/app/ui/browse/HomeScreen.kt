@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,6 +35,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Movie
@@ -136,7 +136,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class Tab(
-    val kind: ContentKind,
+    /** Null is For you, which is not a catalogue. */
+    val kind: ContentKind?,
     val label: Int,
     val icon: ImageVector,
     val search: Int,
@@ -144,6 +145,7 @@ internal data class Tab(
 
 internal val tabs =
     listOf(
+        Tab(null, R.string.tab_for_you, Icons.Filled.Home, R.string.search_everything),
         Tab(ContentKind.LIVE, R.string.tab_live, Icons.Filled.Tv, R.string.search_live),
         Tab(ContentKind.MOVIE, R.string.tab_movies, Icons.Filled.Movie, R.string.search_movies),
         Tab(ContentKind.SERIES, R.string.tab_shows, Icons.Filled.VideoLibrary, R.string.search_shows),
@@ -168,10 +170,11 @@ fun HomeScreen(
 ) {
     val start =
         when (settings.startTab) {
-            StartTab.LIVE -> 0
-            StartTab.MOVIES -> 1
-            StartTab.SHOWS -> 2
-            StartTab.LAST -> settings.lastTab.coerceIn(0, 2)
+            StartTab.HOME -> 0
+            StartTab.LIVE -> 1
+            StartTab.MOVIES -> 2
+            StartTab.SHOWS -> 3
+            StartTab.LAST -> settings.lastTab.coerceIn(0, tabs.lastIndex)
         }
     var selected by rememberSaveable { mutableIntStateOf(start) }
     val tab = tabs[selected]
@@ -314,9 +317,31 @@ fun HomeScreen(
                     // Downloads has its own title bar. A TV has no per-tab search row: Search everything is on the rail,
                     // and Live TV's grid toggle sits in the category chips (Melvin, 2026-12-12).
                     if (downloads || tv) return@Scaffold
-                    val search = vm.search(tab.kind)
-                    val text by search.collectAsStateWithLifecycle()
                     val resources = LocalResources.current
+                    val kind = tab.kind
+                    // For you has no catalogue to filter. The box opens Search everything.
+                    if (kind == null) {
+                        var text by rememberSaveable { mutableStateOf("") }
+                        SearchBarRow(
+                            text = text,
+                            hint = stringResource(R.string.search_everything),
+                            onChange = { text = it },
+                            grid = null,
+                            onToggleGrid = {},
+                            onOpenSearch = { onOpenSearch(text.trim()) },
+                            profile = profile.takeIf { settings.profileCount > 1 },
+                            onOpenProfiles = onOpenProfiles,
+                            onVoiceFailure = { res ->
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    snackbar.showSnackbar(resources.getString(res))
+                                }
+                            },
+                        )
+                        return@Scaffold
+                    }
+                    val search = vm.search(kind)
+                    val text by search.collectAsStateWithLifecycle()
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
@@ -345,8 +370,8 @@ fun HomeScreen(
                                     label = { Text(stringResource(t.label)) },
                                 )
                             }
-                            DownloadsNavItem(downloads, openDownloads)
                             // Settings is the bar's last item on phones, one tap away rather than in a menu (Melvin, 2026-11-19).
+                            // Downloads stays on the tablet rail and on For you, so the phone bar stays at five.
                             if (openSettings != null) {
                                 NavigationBarItem(
                                     selected = false,
@@ -417,30 +442,46 @@ fun HomeScreen(
                     // Top rated's TMDB fill: sticky above the grid so a TV remote focusing the first poster can't scroll
                     // it away (Melvin, 2026-11-29). Shown whenever this tab is Top rated and a fill is under way, even if
                     // the other tab's titles are being looked up first.
-                    val tabSort by vm.sort(tab.kind).collectAsStateWithLifecycle()
-                    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
-                    if (tabSort == TitleSort.Order.RATING) {
-                        ratings?.let { RatingProgressBar(it) }
+                    val kind = tab.kind
+                    if (kind != null) {
+                        val tabSort by vm.sort(kind).collectAsStateWithLifecycle()
+                        val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
+                        if (tabSort == TitleSort.Order.RATING) {
+                            ratings?.let { RatingProgressBar(it) }
+                        }
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                    // Keep the category badges across the top on every tab. Movies and Shows give the poster grid the
-                    // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
+                    // Catalogue tabs keep their category chips. For you does not: it is shelves, not a filterable list.
                     // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).
-                    val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
+                    val tvLiveInfo = tv && kind == ContentKind.LIVE && !settings.liveGrid
                     val homeRows by vm.homeRows.collectAsStateWithLifecycle()
                     val events =
                         onOpenEvents.takeIf {
-                            tab.kind == ContentKind.LIVE && HomeRows.Id.LIVE_EVENTS in homeRows
+                            kind == ContentKind.LIVE && HomeRows.Id.LIVE_EVENTS in homeRows
                         }
                     val gridToggle =
                         when {
-                            !tv || tab.kind != ContentKind.LIVE || firstRun -> null
+                            !tv || kind != ContentKind.LIVE || firstRun -> null
                             else -> settings.liveGrid to { vm.setLiveGrid(!settings.liveGrid) }
                         }
-                    CategoryChips(vm, tab.kind, onGroupHidden, events, gridToggle = gridToggle)
+                    if (kind != null) CategoryChips(vm, kind, onGroupHidden, events, gridToggle = gridToggle)
                     val lists: @Composable () -> Unit = {
-                        tabPlaces.SaveableStateProvider(tab.kind.name) {
-                            when (tab.kind) {
+                        tabPlaces.SaveableStateProvider(kind?.name ?: "for-you") {
+                            when (kind) {
+                                null -> {
+                                    ForYouHome(
+                                        onPlay = onPlay,
+                                        onOpenMovie = openMovie,
+                                        onOpenShow = openShow,
+                                        onOpenLive = { select(tabs.indexOfFirst { it.kind == ContentKind.LIVE }) },
+                                        onOpenMovies = { select(tabs.indexOfFirst { it.kind == ContentKind.MOVIE }) },
+                                        onOpenShows = { select(tabs.indexOfFirst { it.kind == ContentKind.SERIES }) },
+                                        onOpenEvents = onOpenEvents,
+                                        onOpenDownloads = openDownloads,
+                                        onTune = onTune,
+                                    )
+                                }
+
                                 ContentKind.LIVE -> {
                                     LiveTab(
                                         vm,
@@ -822,23 +863,6 @@ private fun FirstRunBody(
             TextButton(onClick = onChangeLogin) { Text(stringResource(R.string.first_run_change_login)) }
         }
     }
-}
-
-/**
- * Downloads, beside the three sections: opens in their place with the bar still below, and has a badge while anything
- * is still to download.
- */
-@Composable
-private fun RowScope.DownloadsNavItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { DownloadsIcon() },
-        label = { Text(stringResource(R.string.downloads)) },
-    )
 }
 
 /** The downloads icon, with how many are still to come. */

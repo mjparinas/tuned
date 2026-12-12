@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">आपके लिए</string>
+    <string name="for_you_empty">अभी कुछ चुना नहीं है. लाइव टीवी, फ़िल्में और शो एक टैप दूर हैं.</string>
+    <string name="for_you_view_all">सभी देखें</string>
+    <string name="for_you_more_info">और जानकारी</string>
+    <string name="for_you_hero_continue">जारी रखें</string>
+    <string name="for_you_hero_favourite">पसंदीदा</string>
+    <string name="for_you_hero_popular">लोकप्रिय</string>
+    <string name="for_you_live_events">आज के लाइव इवेंट</string>
+    <string name="for_you_favourite_channels">पसंदीदा चैनल</string>
+    <string name="for_you_favourite_movies">पसंदीदा फ़िल्में</string>
+    <string name="for_you_favourite_shows">पसंदीदा शो</string>
+    <string name="for_you_watchlist">Trakt वॉचलिस्ट</string>
+    <string name="for_you_trending_movies">ट्रेंडिंग फ़िल्में</string>
+    <string name="for_you_trending_shows">ट्रेंडिंग शो</string>
+    <string name="for_you_popular_movies">लोकप्रिय फ़िल्में</string>
+    <string name="for_you_popular_shows">लोकप्रिय शो</string>
+    <string name="for_you_hero_page">शीर्षक %1$d / %2$d</string>
+</resources>

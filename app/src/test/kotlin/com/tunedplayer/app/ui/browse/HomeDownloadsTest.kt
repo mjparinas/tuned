@@ -21,7 +21,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Downloads opens as a section of Home, so the bar at the bottom stays and its tabs still work (Melvin, 2026-11-19). */
+/**
+ * The phone bar is For you, Live TV, Movies, Shows and Settings. Downloads stays on the tablet rail, and a tab
+ * still leaves it (Melvin, 2026-11-19, For you 2026-12-12).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class HomeDownloadsTest {
@@ -37,8 +40,7 @@ class HomeDownloadsTest {
 
     private fun tab(id: Int) = compose.onNode(hasText(app.getString(id)) and isSelectable())
 
-    @Test
-    fun theBarStaysOnDownloadsAndATabLeavesIt() {
+    private fun home() {
         compose.setContent {
             HomeScreen(
                 settings = AppSettings(),
@@ -55,6 +57,28 @@ class HomeDownloadsTest {
                 onOpenPlaylists = {},
             )
         }
+    }
+
+    @Test
+    fun thePhoneBarIsForYouLiveMoviesShowsAndSettings() {
+        home()
+        tab(R.string.tab_for_you).assertIsSelected()
+        tab(R.string.tab_live).assertIsDisplayed()
+        tab(R.string.tab_movies).assertIsDisplayed()
+        tab(R.string.tab_shows).assertIsDisplayed()
+        tab(R.string.settings).assertIsDisplayed()
+        compose.onNode(hasText(app.getString(R.string.downloads)) and isSelectable()).assertDoesNotExist()
+
+        tab(R.string.tab_movies).performClick()
+        compose.waitForIdle()
+        tab(R.string.tab_movies).assertIsSelected()
+        tab(R.string.tab_for_you).assertIsNotSelected()
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun theTabletRailKeepsDownloadsAndATabLeavesIt() {
+        home()
         tab(R.string.downloads).performClick()
         compose.waitForIdle()
         tab(R.string.downloads).assertIsSelected()

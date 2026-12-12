@@ -425,7 +425,7 @@ internal fun continueTitle(
 /** A Continue Watching card. On a phone a long press offers Remove; a TV uses the row's Edit ([ContinueHeader]). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContinueCard(
+internal fun ContinueCard(
     row: ContinueRow,
     episodeName: String?,
     onClick: () -> Unit,

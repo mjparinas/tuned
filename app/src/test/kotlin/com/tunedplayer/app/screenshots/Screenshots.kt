@@ -29,6 +29,7 @@ import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BrowseFilterStore
 import com.tunedplayer.app.data.HomeRowStore
+import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.ui.AppNav
 import com.tunedplayer.app.ui.browseScreens
@@ -160,8 +161,10 @@ abstract class Screenshots {
     ): String = app.getString(id)
 
     companion object {
-        val DARK = AppSettings(theme = ThemeMode.DARK)
-        val LIGHT = AppSettings(theme = ThemeMode.LIGHT)
+        // Pictures of Live TV were taken when that tab opened by default. The app itself opens on For you;
+        // a shot of For you passes StartTab.HOME.
+        val DARK = AppSettings(theme = ThemeMode.DARK, startTab = StartTab.LIVE)
+        val LIGHT = AppSettings(theme = ThemeMode.LIGHT, startTab = StartTab.LIVE)
 
         private const val WAIT_MS = 15_000L
     }

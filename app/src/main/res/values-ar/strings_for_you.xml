@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">لك</string>
+    <string name="for_you_empty">لا شيء مختار بعد. البث المباشر والأفلام والمسلسلات على بُعد نقرة.</string>
+    <string name="for_you_view_all">عرض الكل</string>
+    <string name="for_you_more_info">مزيد من المعلومات</string>
+    <string name="for_you_hero_continue">متابعة</string>
+    <string name="for_you_hero_favourite">المفضّلة</string>
+    <string name="for_you_hero_popular">رائج</string>
+    <string name="for_you_live_events">أحداث اليوم المباشرة</string>
+    <string name="for_you_favourite_channels">القنوات المفضّلة</string>
+    <string name="for_you_favourite_movies">الأفلام المفضّلة</string>
+    <string name="for_you_favourite_shows">المسلسلات المفضّلة</string>
+    <string name="for_you_watchlist">قائمة Trakt</string>
+    <string name="for_you_trending_movies">أفلام رائجة</string>
+    <string name="for_you_trending_shows">مسلسلات رائجة</string>
+    <string name="for_you_popular_movies">أفلام شائعة</string>
+    <string name="for_you_popular_shows">مسلسلات شائعة</string>
+    <string name="for_you_hero_page">العنوان %1$d من %2$d</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">Sizin için</string>
+    <string name="for_you_empty">Henüz bir seçim yok. Canlı TV, filmler ve diziler bir dokunuş uzağında.</string>
+    <string name="for_you_view_all">Tümünü gör</string>
+    <string name="for_you_more_info">Daha fazla bilgi</string>
+    <string name="for_you_hero_continue">Devam et</string>
+    <string name="for_you_hero_favourite">Favori</string>
+    <string name="for_you_hero_popular">Popüler</string>
+    <string name="for_you_live_events">Bugünün canlı etkinlikleri</string>
+    <string name="for_you_favourite_channels">Favori kanallar</string>
+    <string name="for_you_favourite_movies">Favori filmler</string>
+    <string name="for_you_favourite_shows">Favori diziler</string>
+    <string name="for_you_watchlist">Trakt izleme listesi</string>
+    <string name="for_you_trending_movies">Trend filmler</string>
+    <string name="for_you_trending_shows">Trend diziler</string>
+    <string name="for_you_popular_movies">Popüler filmler</string>
+    <string name="for_you_popular_shows">Popüler diziler</string>
+    <string name="for_you_hero_page">Başlık %1$d / %2$d</string>
+</resources>

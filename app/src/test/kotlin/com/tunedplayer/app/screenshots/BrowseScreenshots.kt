@@ -173,6 +173,14 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun liveTvLight() = shot("browse-live-tv-light", HomeRoute, wait = "Maple News 24", settings = LIGHT)
 
+    @Test
+    fun forYou() = shot("browse-for-you", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+
+    /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */
+    @Test
+    @Config(qualifiers = TV)
+    fun forYouOnTv() = shot("browse-for-you-tv", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+
     @Test fun movies() = shot("browse-movies", HomeRoute, wait = "Glass Harbour", settings = DARK.copy(startTab = StartTab.MOVIES))
 
     @Test
@@ -418,8 +426,9 @@ class BrowseScreenshots : Screenshots() {
     /** Series recording rules on Downloads (Melvin, 2026-12-05). */
     @Test fun seriesRules() = shot("browse-series-rules", DownloadsRoute, wait = text(R.string.series_rules))
 
-    /** Downloads from the bar on Home, which stays below it. */
+    /** Downloads from the tablet rail on Home. Phones reach it from For you; the phone bar no longer has it. */
     @Test
+    @Config(qualifiers = TABLET)
     fun downloadsOnHome() = shot(
         "browse-downloads-home",
         HomeRoute,

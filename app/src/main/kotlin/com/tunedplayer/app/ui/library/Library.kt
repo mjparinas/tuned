@@ -167,6 +167,7 @@ fun LazyGridScope.favouritesRow(
     }
 }
 
+/** A favourite film or show card. For you uses the same card on its shelves. */
 @Composable
 internal fun FavouriteCardView(
     row: FavouriteCard,
