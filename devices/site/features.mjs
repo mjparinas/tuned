@@ -11,15 +11,15 @@ export const FEATURE_GROUPS = [
         items: [
             {
                 title: "Xtream Codes logins",
-                body: "A server address, username and password, read through the Xtream API when a provider blocks the M3U.",
+                body: "Server, username and password — through the Xtream API when a provider blocks the M3U.",
             },
             { title: "M3U links and files", body: "Any M3U or M3U8 link, or a file on the device, with its XMLTV guide." },
             { title: "MAC portals", body: "Sign in to a Stalker portal with the MAC address your provider registered." },
             {
                 title: "Plex, Jellyfin and Emby",
-                body: "Add a home media server for Live TV, films and shows, with the server's own guide when it has one.",
+                body: "One home media server for Live TV, films and shows, with the server's own guide when it has one.",
             },
-            { title: "Several playlists", body: "Keep as many playlists as you like and switch between them.", premium: true },
+            { title: "Several playlists", body: "Keep as many as you like and switch between them.", premium: true },
             { title: "Switch back instantly", body: "Jump to a recent playlist without waiting on a full download again." },
             { title: "Kept fresh in the background", body: "Channels and the guide refresh on a schedule, on Wi-Fi only if you like." },
             {
@@ -30,7 +30,7 @@ export const FEATURE_GROUPS = [
             { title: "Guide fixes", body: "Move a channel's times, add extra guide links, or pick a channel's guide entry." },
             {
                 title: "Playlists and settings on the web",
-                body: "Manage them at tunedplayer.com from a browser; the app joins the backup with its own.",
+                body: "Manage them at tunedplayer.com; the app joins the backup with its own.",
                 premium: true,
             },
         ],
@@ -40,7 +40,7 @@ export const FEATURE_GROUPS = [
         title: "Live TV",
         icon: "live",
         items: [
-            { title: "Opens straight to your channels", body: "The list comes from the device, so nothing waits on the network." },
+            { title: "Opens straight to your channels", body: "From the device cache — nothing waits on the network." },
             { title: "Grid guide", body: "A full TV guide, with what's on now on every channel row." },
             { title: "Search the whole guide", body: "Find a show or team across every channel's programmes." },
             {
@@ -53,18 +53,18 @@ export const FEATURE_GROUPS = [
                 body: "Today's games and fights from the guide and from pay-per-view slots whose guide is empty. Tap Tune and Tuned tries streams one at a time until one plays.",
             },
             { title: "Follow teams and get alerts", body: "Follow a team, league or fighter and hear when they're on.", premium: true },
-            { title: "Pause and rewind live TV", body: "Go back in time on a live channel, then jump to live.", premium: true },
+            { title: "Pause and rewind live TV", body: "Go back on a live channel, then jump to live.", premium: true },
             { title: "Record what you're watching", body: "Save the channel on screen to the device.", premium: true },
             { title: "Record from the guide", body: "Schedule a programme from its row before it starts.", premium: true },
             {
                 title: "Backup copies",
-                body: "When a channel dies, Tuned switches to another copy of it — one connection at a time, in the player, with no home server.",
+                body: "When a channel dies, Tuned switches to another copy — one connection at a time, in the player, with no home server.",
             },
             { title: "Channel health", body: "A scan finds channels that never play and hides them, without blaming your internet." },
             { title: "Guide reminders", body: "A reminder before a programme starts." },
             {
                 title: "Channels and guide on the web",
-                body: "Live TV, Movies and Shows from your app's backup: the guide, poster grids, filters and favourites, and a click that opens VLC or copies the link.",
+                body: "Live TV, Movies and Shows from your app's backup: guide, posters, filters and favourites, with a click that opens VLC or copies the link.",
                 premium: true,
             },
             {
@@ -86,12 +86,12 @@ export const FEATURE_GROUPS = [
             { title: "Continue watching", body: "Pick up where you left off, and see new episodes since you last looked." },
             {
                 title: "Favourites and watched",
-                body: "Heart channels, films and whole shows to find them again, and mark what you've seen.",
+                body: "Heart channels, films and whole shows, and mark what you've seen.",
             },
             { title: "Skip intro and credits", body: "Buttons that learn each show's intro and credits." },
             {
                 title: "Downloads",
-                body: "Save films, episodes or a whole season on a phone or tablet and watch without a connection.",
+                body: "Save films, episodes or a whole season and watch without a connection.",
             },
             {
                 title: "Trakt",
@@ -106,14 +106,14 @@ export const FEATURE_GROUPS = [
         title: "The player",
         icon: "play",
         items: [
-            { title: "Fast start", body: "Media3 with fast-start buffering, and the controls out of the way until you tap." },
+            { title: "Fast start", body: "Media3 with fast-start buffering; controls stay out of the way until you tap." },
             { title: "Captions your way", body: "Size, font, colours and edges, timing in tenths of a second, and subtitle search." },
             { title: "Audio language and sound delay", body: "Pick the language, and line the sound up with the picture." },
             {
                 title: "Dolby and DTS where the device can't",
                 body: "Surround sound plays on phones and boxes that lack those decoders.",
             },
-            { title: "Cast to your TV", body: "Chromecast and DLNA TVs, with the phone as the remote while it plays." },
+            { title: "Cast to your TV", body: "Chromecast and DLNA, with the phone as the remote while it plays." },
             {
                 title: "Mini player, picture-in-picture and background play",
                 body: "Back shrinks live TV, films and episodes so you can browse; leave the app for a small window, or keep listening with the screen off.",
@@ -122,7 +122,7 @@ export const FEATURE_GROUPS = [
             { title: "Reconnects on its own", body: "A dropped stream comes back by itself." },
             { title: "Fit, zoom and lock", body: "Fit, fill or stretch the picture, and lock the screen against pockets." },
             { title: "Quality button", body: "Switch between a channel's 4K, FHD, HD and SD copies." },
-            { title: "Sleep timer", body: "Stop playback after a set time or when the current programme, episode or film ends." },
+            { title: "Sleep timer", body: "Stop after a set time or when the current programme, episode or film ends." },
             { title: "Playback speed", body: "Faster or slower films and episodes." },
         ],
     },
@@ -133,7 +133,7 @@ export const FEATURE_GROUPS = [
         items: [
             {
                 title: "Android TV and Google TV",
-                body: "Made for the remote: clear focus, Tuned's logo up top, dark by default, and layouts that use the big screen.",
+                body: "Clear focus, Tuned's mark up top, dark by default, and layouts that use the big screen.",
             },
             {
                 title: "Calibrate the TV screen",
@@ -196,14 +196,14 @@ export const FEATURE_GROUPS = [
         icon: "lock",
         items: [
             { title: "Your login stays encrypted", body: "Kept encrypted on the device until you sign out, and never logged." },
-            { title: "One stream at a time", body: "Tuned never opens a second connection, so your provider's limit is safe." },
+            { title: "One stream at a time", body: "Never a second connection — your provider's limit stays safe." },
             { title: "Watching comes first", body: "Downloads and scans wait while anything plays." },
             {
                 title: "Tuned account",
                 body: "Sign in with Google or Apple and every device keeps the same playlists and settings. If a first download fails, Live TV can fill from the account's copy.",
                 premium: true,
             },
-            { title: "No ads", body: "No ads, ever." },
+            { title: "No ads", body: "None. Ever." },
             {
                 title: "Updates itself",
                 body: "Tuned offers each new version, with real progress while it downloads and installs.",
