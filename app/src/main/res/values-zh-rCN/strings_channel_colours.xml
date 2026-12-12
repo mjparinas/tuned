@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">按台标为频道着色</string>
+    <string name="settings_channel_colours_summary">直播列表和节目指南会从各频道台标取柔和颜色；没有台标时则根据名称着色。</string>
+</resources>

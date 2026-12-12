@@ -212,6 +212,11 @@ data class AppSettings(
     val showGuideInList: Boolean = true,
     /** Live TV as a grid guide (channels down the side, time across the top) instead of a list. */
     val liveGrid: Boolean = false,
+    /**
+     * Soft colours on Live TV rows and the guide from each channel's logo (or its name when there is none). On by
+     * default so the list has a little more colour; Settings › Channels and lists turns it off (docs/decisions/branding.md).
+     */
+    val channelColours: Boolean = true,
     /** The order Movies are listed in, chosen on the tab (Melvin, 2026-11-20: "sort by newest first or ... rating"). */
     val movieSort: TitleSort.Order = TitleSort.Order.PROVIDER,
     /** The order Shows are listed in, chosen on the tab, apart from Movies'. */
