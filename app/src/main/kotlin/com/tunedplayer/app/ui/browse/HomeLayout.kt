@@ -101,6 +101,15 @@ internal fun HomeRail(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Spacer(Modifier.height(8.dp))
+            // On a TV, Search sits above Live TV so it is the first item under the mark (Melvin, 2026-12-12).
+            if (tvExtras != null) {
+                NavigationRailItem(
+                    selected = false,
+                    onClick = tvExtras.onOpenSearch,
+                    icon = { Icon(Icons.Filled.TravelExplore, contentDescription = null) },
+                    label = { Text(stringResource(R.string.rail_search)) },
+                )
+            }
             tabs.forEachIndexed { index, t ->
                 NavigationRailItem(
                     selected = index == selected,
@@ -116,14 +125,6 @@ internal fun HomeRail(
                     onClick = onOpenDownloads,
                     icon = { DownloadsIcon() },
                     label = { Text(stringResource(R.string.downloads)) },
-                )
-            }
-            if (tvExtras != null) {
-                NavigationRailItem(
-                    selected = false,
-                    onClick = tvExtras.onOpenSearch,
-                    icon = { Icon(Icons.Filled.TravelExplore, contentDescription = null) },
-                    label = { Text(stringResource(R.string.rail_search)) },
                 )
             }
             // Settings is in the rail on tablets and TV; phones keep it in the bottom bar.

@@ -1,5 +1,5 @@
-// The row along the top of the browse screens: the brand in the upper left (TvBrand on Android), then Live TV, Movies,
-// Shows, Search and Settings, the open one filled, and on the right what's refreshing, so a refresh is never silent,
+// The row along the top of the browse screens: the brand in the upper left (TvBrand on Android), then Search, Live TV,
+// Movies, Shows and Settings, the open one filled, and on the right what's refreshing, so a refresh is never silent,
 // or what a star just did.
 import * as React from "react";
 import { Text, View } from "react-native";
@@ -68,10 +68,10 @@ export function TopBar({ model, state, tab, status }: { model: AppModel; state?:
         <View style={{ flexDirection: "row", alignItems: "center", gap: dp(20), minHeight: dp(40) }}>
             <Brand />
             <View style={{ flexDirection: "row", gap: dp(6) }} accessibilityRole="tablist">
+                <TabButton label={t.search} on={tab === "search"} onPress={() => open("search")} />
                 <TabButton label={t.liveTv} on={tab === "live"} onPress={() => open("live")} />
                 <TabButton label={t.movies} on={tab === "movies"} onPress={() => open("movies")} />
                 <TabButton label={t.shows} on={tab === "shows"} onPress={() => open("shows")} />
-                <TabButton label={t.search} on={tab === "search"} onPress={() => open("search")} />
                 <TabButton label={t.settings} on={tab === "settings"} onPress={() => open("settings")} />
             </View>
             <View style={{ flex: 1, alignItems: "flex-end" }}>

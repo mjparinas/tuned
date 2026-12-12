@@ -1,4 +1,4 @@
-// Home: Tuned's mark atop a rail (Live TV, Movies, Shows, Search, Settings) and the section beside it. Landing on a
+// Home: Tuned's mark atop a rail (Search, Live TV, Movies, Shows, Settings) and the section beside it. Landing on a
 // rail item opens its section, so the remote needs no OK to move between them.
 import type { Tab } from "./nav.ts";
 import { open, setTab } from "./nav.ts";
@@ -24,10 +24,10 @@ const ICONS = {
 } satisfies Record<Tab, string>;
 
 const TABS: { tab: Tab; label: string }[] = [
+    { tab: "search", label: t.search },
     { tab: "live", label: t.live },
     { tab: "movie", label: t.movies },
     { tab: "series", label: t.shows },
-    { tab: "search", label: t.search },
     { tab: "settings", label: t.settings },
 ];
 

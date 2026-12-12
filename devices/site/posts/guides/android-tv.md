@@ -30,7 +30,7 @@ On a TV, Live TV's groups (Live events, Filters, Favourites, your lists, Recent 
 
 <img src="/blog/img/guides/live-tv-tv.webp" alt="Tuned's Live TV on a TV, with the side rail, channel chips across the top, the channel list and a details panel" width="640" height="360" loading="lazy">
 
-The side rail has Live TV, Movies, Shows, Search, Settings and your profile (no Downloads on a TV). Live TV has a button for the [grid guide](/blog/guides/tv-guide-epg/). There are no three-dot menus: every action is a button the remote can reach. Settings › Appearance › **Calibrate screen** moves and stretches the overscan margin so nothing is cropped on your set.
+The side rail has Search, Live TV, Movies, Shows, Settings and your profile (no Downloads on a TV). Live TV has a button for the [grid guide](/blog/guides/tv-guide-epg/). There are no three-dot menus: every action is a button the remote can reach. Settings › Appearance › **Calibrate screen** moves and stretches the overscan margin so nothing is cropped on your set.
 
 <figure><img src="/blog/img/guides/browse-guide-grid-tv.webp" alt="Tuned's TV guide grid on a TV, with channels down the side and times across the top" width="640" height="360" loading="lazy"><figcaption>The grid guide, one press away.</figcaption></figure>
 
