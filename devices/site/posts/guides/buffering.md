@@ -42,7 +42,7 @@ Providers often list a channel several times: "HD", "FHD", "4K", "(Backup)". Whe
 
 - A 1080p stream needs a steady 10 Mbps or so, and 4K needs 25 or more.
 - Wi-Fi far from the router, or on a crowded 2.4 GHz band, is the most common cause. Try a cable on a TV box, or the 5 GHz band.
-- A VPN adds a hop. Try with it off, or with a server closer to you.
+- A VPN adds a hop. Try with it off, or with a server closer to you. Tuned never embeds a VPN; if you use one, see [use your own VPN](/blog/guides/use-your-own-vpn/).
 
 ## 6. Only one stream at a time
 

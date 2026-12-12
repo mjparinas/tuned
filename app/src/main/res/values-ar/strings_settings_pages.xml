@@ -7,7 +7,7 @@
     <string name="settings_page_channels">القنوات والقوائم</string>
     <string name="settings_page_channels_summary">شاشة البدء وعرض الدليل والأرقام والبلدان والمجموعات المخفية</string>
     <string name="settings_page_guide">الدليل والتحديث</string>
-    <string name="settings_page_guide_summary">متى تُنزَّل قائمة التشغيل والدليل، وأيام الدليل والتذكيرات</string>
+    <string name="settings_page_guide_summary">عندما تُحمَّل قائمة القنوات والدليل، وVPN، وأيام الدليل والتذكيرات</string>
     <string name="settings_page_playback_summary">الصوت والمتابعة وتخطي المقدمة والإرجاع وعناصر تحكم المشغّل</string>
     <string name="settings_page_reliability">عند فشل قناة</string>
     <string name="settings_page_reliability_summary">إعادة الاتصال والنسخ الاحتياطية والضبط التلقائي وحالة القنوات</string>
@@ -15,6 +15,7 @@
     <string name="settings_page_about">التحديثات والخيارات المتقدمة</string>
     <string name="settings_page_about_summary">التحديثات ووكيل المستخدم والسجلات</string>
     <string name="settings_header_hidden">ما هو مخفي</string>
+    <string name="settings_header_network">الشبكة</string>
     <string name="settings_header_guide">الدليل</string>
     <string name="settings_header_screen">الشاشة وعناصر التحكم</string>
 </resources>

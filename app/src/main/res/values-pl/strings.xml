@@ -201,6 +201,16 @@
     <string name="settings_guide_days">Ile dni programu przechowywać</string>
     <string name="settings_unmetered">Tylko Wi-Fi</string>
     <string name="settings_unmetered_summary">Odświeżaj tylko w sieciach bez limitu danych</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Połączono</string>
+    <string name="settings_vpn_not_connected">Nie połączono</string>
+    <string name="settings_require_vpn">Odtwarzaj tylko przy połączonym VPN</string>
+    <string name="settings_require_vpn_summary">Blokuje otwieranie strumienia, dopóki Twoja aplikacja VPN nie jest połączona. Zapisane pobrania nadal się odtwarzają.</string>
+    <string name="vpn_open_settings">Otwórz ustawienia VPN</string>
+    <string name="vpn_open_settings_summary">Otwiera stronę Androida dla aplikacji VPN, których już używasz</string>
+    <string name="vpn_required_title">Połącz VPN, aby odtwarzać</string>
+    <string name="vpn_required_message">Opcja „Odtwarzaj tylko przy połączonym VPN” jest włączona i żaden VPN nie jest aktywny. Otwórz aplikację VPN, połącz się i spróbuj ponownie.</string>
+    <string name="vpn_badge_label">VPN połączony</string>
     <string name="refresh_off">Wył.</string>
     <string name="settings_playback">Odtwarzanie</string>
     <string name="settings_captions">Napisy</string>

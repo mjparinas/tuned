@@ -2,7 +2,7 @@
 
 **The login** (Melvin, 2026-11-17: "cache the username/password in the app permanently unless they sign out") is stored until Settings › Sign out, encrypted with AES-256-GCM using a key that lives in the Android Keystore and never leaves it (`CredentialStore`). Jetpack Security's EncryptedSharedPreferences is deprecated, so the Keystore is used directly. Signing out deletes the login, the cached playlist and guide, and cancels background refreshes.
 
-**Never in chat, logs or the repo.** Nobody asks for the login outside the app. Errors that might contain a URL pass through `XtreamUrls.redact`. `.gitignore` blocks playlists, guides and `.env` files. Testing against the real server uses a local `.env` on Melvin's machine.
+**Never in chat, logs or the repo.** Nobody asks for the login outside the app. Errors that might contain a URL pass through `XtreamUrls.redact`. `.gitignore` blocks playlists, guides and `.env` files. Testing against the real server uses a local `.env` on Melvin's machine. Bring-your-own VPN support never asks for, logs or stores a VPN login or key either ([vpn](vpn.md)).
 
 **Export as M3U is a secret** (Melvin, 2026-12-05; [playlist](playlist.md#export-as-m3u-melvin-2026-12-05)). An exported `.m3u` holds the login inside every Xtream stream link (and often the guide link). The person chooses where it is saved; Tuned never uploads the file, never keeps a second copy, never logs a stream row or a line of it (failures are a kind of error with the message redacted), and the screen and website warn before writing that anyone with the file can use the account.
 
