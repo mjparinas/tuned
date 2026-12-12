@@ -102,6 +102,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.TitleSort
@@ -425,7 +426,11 @@ fun HomeScreen(
                     // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
                     // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
-                    val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
+                    val homeRows by vm.homeRows.collectAsStateWithLifecycle()
+                    val events =
+                        onOpenEvents.takeIf {
+                            tab.kind == ContentKind.LIVE && HomeRows.Id.LIVE_EVENTS in homeRows
+                        }
                     val gridToggle =
                         when {
                             !tv || tab.kind != ContentKind.LIVE || firstRun -> null

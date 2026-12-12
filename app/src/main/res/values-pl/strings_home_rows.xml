@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Wiersze strony głównej</string>
+    <string name="settings_home_rows_summary">Pokazuj, ukrywaj i zmieniaj kolejność Kontynuuj oglądanie, Ulubionych i innych</string>
+    <string name="settings_home_rows_hint">Zmiany działają od razu w Filmach i Serialach. Wydarzenia na żywo to chip w Live TV. Lista Trakt pojawia się po zalogowaniu do Trakt.</string>
+    <string name="home_row_trakt_watchlist">Lista Trakt</string>
+</resources>

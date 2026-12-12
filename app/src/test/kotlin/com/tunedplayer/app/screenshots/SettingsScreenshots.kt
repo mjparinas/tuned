@@ -26,6 +26,7 @@ import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.ui.SettingsPageRoute
 import com.tunedplayer.app.ui.SettingsRoute
@@ -250,6 +251,10 @@ class SettingsScreenshots : Screenshots() {
         wait = "(AU)",
         settings = DARK.copy(hiddenRegions = setOf("AU"), seenRegions = SampleData.regions + "AU"),
     )
+
+    /** Settings › Home rows: show, hide and reorder browse carousels (docs/decisions/playlist.md). */
+    @Test
+    fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
 
     @Test
     fun signOut() = shot(

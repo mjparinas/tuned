@@ -60,6 +60,7 @@ import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.FavouriteShows
@@ -78,8 +79,10 @@ import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedGrid
 import com.tunedplayer.app.ui.common.windowWidthDp
+import com.tunedplayer.app.ui.library.FavouriteCard
+import com.tunedplayer.app.ui.library.FavouriteCardView
 import com.tunedplayer.app.ui.library.LibraryViewModel
-import com.tunedplayer.app.ui.library.favouritesRow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
 internal fun MovieGrid(
@@ -112,10 +115,10 @@ internal fun MovieGrid(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
-                continueWatching(vm, ContentKind.MOVIE, onPlay)
-                favouritesRow(
-                    shows = false,
-                    visible = { fullList(vm, ContentKind.MOVIE) },
+                browseRows(
+                    vm,
+                    ContentKind.MOVIE,
+                    onPlay = onPlay,
                     onOpenMovie = onOpenMovie,
                     onOpenShow = { _, _ -> },
                 )
@@ -188,8 +191,13 @@ internal fun ShowGrid(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
-                continueWatching(vm, ContentKind.SERIES, onPlay)
-                favouritesRow(shows = true, visible = { fullList(vm, ContentKind.SERIES) }, onOpenMovie = {}, onOpenShow = onOpenShow)
+                browseRows(
+                    vm,
+                    ContentKind.SERIES,
+                    onPlay = onPlay,
+                    onOpenMovie = {},
+                    onOpenShow = onOpenShow,
+                )
                 items(count = shows.itemCount, key = shows.itemKey { it.showKey }) { index ->
                     val show: ShowSummary? = shows[index]
                     if (show == null) {
@@ -251,34 +259,130 @@ private fun GridScrollbar(
 }
 
 /**
- * Continue Watching: a row across the top of Movies or Shows with what was started and not finished. Shows only on
- * the full list (no category, favourites or search), so it never pushes a search result down.
+ * Home / browse carousels in the profile's order ([HomeRows]): Continue watching, Favourites, Recently added, Trakt's
+ * watchlist. Live events belong on Live TV. Only on the full list (no category, favourites or search).
  */
-private fun LazyGridScope.continueWatching(
+private fun LazyGridScope.browseRows(
+    vm: BrowseViewModel,
+    kind: ContentKind,
+    onPlay: (Long) -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+) {
+    item(key = "browse-rows", span = { GridItemSpan(maxLineSpan) }, contentType = "browse-rows") {
+        val rows by vm.homeRows.collectAsStateWithLifecycle()
+        // The row list itself is a grid item so order can change without remounting each carousel's item keys mid-scroll.
+        Column {
+            for (row in rows) {
+                when (row) {
+                    HomeRows.Id.CONTINUE_WATCHING -> {
+                        ContinueWatchingBlock(vm, kind, onPlay)
+                    }
+
+                    HomeRows.Id.FAVOURITES -> {
+                        FavouritesBlock(kind, onOpenMovie, onOpenShow) { fullList(vm, kind) }
+                    }
+
+                    HomeRows.Id.RECENTLY_ADDED -> {
+                        PosterCarouselBlock(
+                            title = stringResource(R.string.sort_added),
+                            rows = vm.recentlyAdded(kind),
+                            visible = { fullList(vm, kind) },
+                            onOpenMovie = onOpenMovie,
+                            onOpenShow = onOpenShow,
+                        )
+                    }
+
+                    HomeRows.Id.TRAKT_WATCHLIST -> {
+                        PosterCarouselBlock(
+                            title = stringResource(R.string.home_row_trakt_watchlist),
+                            rows = vm.traktWatchlist(kind),
+                            visible = { fullList(vm, kind) },
+                            onOpenMovie = onOpenMovie,
+                            onOpenShow = onOpenShow,
+                        )
+                    }
+
+                    HomeRows.Id.LIVE_EVENTS -> {
+                        Unit
+                    } // Live TV chip only; gated in HomeScreen.
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContinueWatchingBlock(
     vm: BrowseViewModel,
     kind: ContentKind,
     onPlay: (Long) -> Unit,
 ) {
-    item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
-        val rows by vm.continueWatching(kind).collectAsStateWithLifecycle()
-        val names by vm.continueNames.collectAsStateWithLifecycle()
-        if (rows.isEmpty() || !fullList(vm, kind)) return@item
-        val context = LocalContext.current
-        Column {
-            ContinueHeader(kind, rows) { continueTitle(it, names[it.id]) }
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(rows, key = { it.id }) { row ->
-                    LaunchedEffect(row.id) { vm.loadEpisodeName(row) }
-                    ContinueCard(
-                        row,
-                        names[row.id],
-                        onClick = { onPlay(row.id) },
-                        onRemove = { ContinueEdits.remove(context, row.id) },
-                    )
+    val rows by vm.continueWatching(kind).collectAsStateWithLifecycle()
+    val names by vm.continueNames.collectAsStateWithLifecycle()
+    if (rows.isEmpty() || !fullList(vm, kind)) return
+    val context = LocalContext.current
+    Column {
+        ContinueHeader(kind, rows) { continueTitle(it, names[it.id]) }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(rows, key = { it.id }) { row ->
+                LaunchedEffect(row.id) { vm.loadEpisodeName(row) }
+                ContinueCard(
+                    row,
+                    names[row.id],
+                    onClick = { onPlay(row.id) },
+                    onRemove = { ContinueEdits.remove(context, row.id) },
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun FavouritesBlock(
+    kind: ContentKind,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+    visible: @Composable () -> Boolean,
+) {
+    val library: LibraryViewModel = viewModel()
+    val rows by (if (kind == ContentKind.SERIES) library.favouriteShows else library.favouriteFilms).collectAsStateWithLifecycle()
+    if (rows.isEmpty() || !visible()) return
+    posterCarousel(stringResource(R.string.filter_favourites), rows, onOpenMovie, onOpenShow)
+}
+
+@Composable
+private fun PosterCarouselBlock(
+    title: String,
+    rows: StateFlow<List<FavouriteCard>>,
+    visible: @Composable () -> Boolean,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+) {
+    val cards by rows.collectAsStateWithLifecycle()
+    if (cards.isEmpty() || !visible()) return
+    posterCarousel(title, cards, onOpenMovie, onOpenShow)
+}
+
+@Composable
+private fun posterCarousel(
+    title: String,
+    rows: List<FavouriteCard>,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(rows, key = { it.key }) { row ->
+                FavouriteCardView(row) {
+                    val show = row.showKey
+                    if (show != null) onOpenShow(show, row.title) else row.itemId?.let(onOpenMovie)
                 }
             }
-            Spacer(Modifier.height(6.dp))
         }
+        Spacer(Modifier.height(6.dp))
     }
 }
 
