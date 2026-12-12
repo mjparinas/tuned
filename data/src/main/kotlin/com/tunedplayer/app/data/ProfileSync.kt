@@ -1,5 +1,6 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.data.db.FavouriteEntity
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ListEntity
@@ -13,11 +14,13 @@ import kotlinx.serialization.Serializable
 
 /**
  * The "Who's watching" profiles in the sync copy ([SyncCopyRepository]), each with what it keeps: favourites, watch
- * later, its own lists, where it left off and the episodes it has seen (Melvin, 2026-11-19: "Does this also sync user
- * accounts? It should save All possible settings"). A profile's PIN travels as its salted hash, never the PIN.
+ * later, its own lists, where it left off, the episodes it has seen, and its Home / browse row layout (Melvin,
+ * 2026-11-19: "Does this also sync user accounts? It should save All possible settings"). A profile's PIN travels as
+ * its salted hash, never the PIN.
  */
 class ProfileSync(
     private val db: TunedDatabase,
+    private val homeRowStore: HomeRowStore,
 ) {
     @Serializable
     data class Profile(
@@ -33,6 +36,10 @@ class ProfileSync(
         val lists: List<OwnList> = emptyList(),
         val history: List<Progress> = emptyList(),
         val seen: List<Seen> = emptyList(),
+        /**
+         * Home / browse row order and visibility ([HomeRows.encode]); blank in older copies means the defaults.
+         */
+        val homeRows: String = "",
     )
 
     @Serializable
@@ -123,6 +130,8 @@ class ProfileSync(
                         .map { Progress(it.itemId, it.positionMs, it.durationMs, it.watchedAt) }
                         .sortedBy { it.itemId },
                 seen = seen[p.id].orEmpty().map { Seen(it.itemId, it.showKey) }.sortedBy { it.itemId },
+                // Always the encoded layout (defaults when never customized) so devices agree after a join.
+                homeRows = HomeRows.encode(HomeRows.decode(homeRowStore.get(p.id))),
             )
         }
     }
@@ -152,5 +161,6 @@ class ProfileSync(
                     },
             ),
         )
+        homeRowStore.replaceAll(profiles.associate { it.id to it.homeRows })
     }
 }

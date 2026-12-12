@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** Each profile's Home row layout stays on the device until changed (docs/decisions/playlist.md). */
+/** Each profile's Home row layout, synced with the account backup (docs/decisions/playlist.md). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HomeRowStoreTest {
@@ -38,5 +38,10 @@ class HomeRowStoreTest {
         assertNull(store.get(2))
         store.forget(1)
         assertNull(store.get(1))
+        store.set(1, encoded)
+        store.set(2, encoded)
+        store.replaceAll(mapOf(1L to encoded))
+        assertEquals(encoded, store.get(1))
+        assertNull(store.get(2))
     }
 }

@@ -171,7 +171,9 @@ class AppContainer(
 
     /** Series recording rules (Melvin, 2026-12-05; docs/decisions/player.md), synced through the Tuned account. */
     val seriesRules by lazy { SeriesRuleStore(context) }
-    val syncCopy by lazy { SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context), seriesRules) }
+    val syncCopy by lazy {
+        SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context), seriesRules, homeRows)
+    }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }
     val cloudSync by lazy {
         CloudSyncRepository(

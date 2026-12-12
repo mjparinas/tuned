@@ -46,6 +46,7 @@ import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.startFocus
+import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -89,6 +90,7 @@ class HomeRowsViewModel(
             val profileId = profileId() ?: return@launchSafely
             val current = container.homeRows.get(profileId)
             container.homeRows.set(profileId, HomeRows.setVisible(current, id, visible))
+            CloudSyncWorker.schedule(getApplication())
         }
     }
 
@@ -110,6 +112,7 @@ class HomeRowsViewModel(
             if (fullTo !in full.indices) return@launchSafely
             full.add(fullTo, full.removeAt(fullFrom))
             container.homeRows.set(profileId, HomeRows.encode(full))
+            CloudSyncWorker.schedule(getApplication())
         }
     }
 
