@@ -445,7 +445,7 @@ export function ctaCard(site, place) {
 <img src="/icon.svg" alt="" width="64" height="64" />
 <div>
 <h2 id="cta-${place}">Get Tuned on Google Play</h2>
-<p>A fast, quiet IPTV player for phones, tablets and Android TV. Free, with no ads.</p>
+<p>Your playlist, tuned in. Free on Android phones, tablets and Android TV — with no ads.</p>
 <div class="actions">${downloadButton(site, place)}</div>
 <p class="fine">Available on Google Play for Android phones, tablets and Android TV. Samsung TV, Fire TV and iOS are coming soon.</p>
 </div>
@@ -493,7 +493,7 @@ export const siteFooter = (site) => `<footer class="foot">
 <div class="wrap foot-grid">
 <div>
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="32" height="32" /><span>${site.name}</span></a>
-<p>A fast, quiet IPTV player for Android. Tuned doesn't sell or include any channels: bring a playlist from your TV provider or a Plex, Jellyfin or Emby server.</p>
+<p>Your playlist, tuned in. Tuned doesn't sell or include any channels — bring one from your TV provider or a Plex, Jellyfin or Emby server.</p>
 ${storeBadges(site, "footer")}
 </div>
 <nav aria-label="Tuned"><h2>Tuned</h2><a href="/#features">Features</a><a href="/blog/whats-new/">What's new</a><a href="${site.stores.googlePlay}" rel="noopener" data-cta="google-play-footer-nav">Google Play</a></nav>
@@ -871,8 +871,9 @@ ${more}
         .replaceAll("<!-- @download-hero -->", downloadButton(site, "hero"))
         .replaceAll("<!-- @latest-posts -->", latest)
         .replaceAll("<!-- @cta -->", ctaCard(site, "home"));
+    // Sparse, confident marketing voice (docs/decisions/website.md): lead with what Tuned is and isn't, keep length for search.
     const description =
-        "Tuned is a fast, quiet IPTV player for Android phones, tablets and Android TV. Xtream Codes, M3U, MAC portals, Plex, Jellyfin and Emby, a full TV guide, catch-up, downloads and casting. No ads.";
+        "Tuned plays the playlist you already have — Xtream, M3U, MAC portals, Plex, Jellyfin or Emby — on Android phones, tablets and TV. Free, no ads, one stream at a time.";
     return layout(site, {
         title: "Tuned: a fast IPTV player for Android and Android TV",
         fullTitle: true,
