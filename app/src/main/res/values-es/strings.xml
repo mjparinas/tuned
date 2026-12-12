@@ -46,6 +46,7 @@
     <string name="player_not_allowed">Esto está bloqueado en este perfil. Abre Tuned para desbloquearlo.</string>
     <string name="player_loading">Cargando…</string>
     <string name="player_resuming">Reanudando desde %1$s…</string>
+    <string name="player_buffering_progress">Búfer %1$d%%</string>
     <string name="sync_channel">Actualizando canales</string>
     <string name="sync_running">Actualizando canales y guía</string>
     <string name="sync_size_of">%1$s de %2$s</string>
@@ -485,6 +486,7 @@
     <string name="search_everything">Buscar en todo</string>
     <string name="search_nothing">No se encontró nada para \"%1$s\"</string>
     <string name="search_in_guide">En la guía</string>
+    <string name="search_badge_guide">Guía</string>
     <string name="search_guide_on_now">En emisión</string>
     <string name="voice_search">Buscar por voz</string>
     <string name="voice_prompt">Di un canal, película, serie o evento</string>

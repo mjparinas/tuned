@@ -46,6 +46,7 @@
     <string name="player_not_allowed">此内容在当前个人资料中已锁定。请打开 Tuned 解锁。</string>
     <string name="player_loading">正在加载…</string>
     <string name="player_resuming">从 %1$s 继续…</string>
+    <string name="player_buffering_progress">正在缓冲 %1$d%%</string>
     <string name="sync_channel">正在刷新频道</string>
     <string name="sync_running">正在刷新频道和节目单</string>
     <string name="sync_size_of">%1$s / %2$s</string>
@@ -447,6 +448,7 @@
     <string name="search_everything">搜索全部</string>
     <string name="search_nothing">未找到“%1$s”</string>
     <string name="search_in_guide">节目单中</string>
+    <string name="search_badge_guide">节目单</string>
     <string name="search_guide_on_now">正在播出</string>
     <string name="voice_search">语音搜索</string>
     <string name="voice_prompt">说出频道、电影、剧集或赛事名称</string>

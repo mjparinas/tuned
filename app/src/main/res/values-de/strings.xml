@@ -46,6 +46,7 @@
     <string name="player_not_allowed">Das ist in diesem Profil gesperrt. Öffne Tuned, um es zu entsperren.</string>
     <string name="player_loading">Wird geladen…</string>
     <string name="player_resuming">Fortsetzung ab %1$s…</string>
+    <string name="player_buffering_progress">Pufferung %1$d%%</string>
     <string name="sync_channel">Sender werden aktualisiert</string>
     <string name="sync_running">Sender und Programm werden aktualisiert</string>
     <string name="sync_size_of">%1$s von %2$s</string>
@@ -466,6 +467,7 @@
     <string name="search_everything">Alles durchsuchen</string>
     <string name="search_nothing">Nichts gefunden für \"%1$s\"</string>
     <string name="search_in_guide">Im Programm</string>
+    <string name="search_badge_guide">Programm</string>
     <string name="search_guide_on_now">Läuft gerade</string>
     <string name="voice_search">Sprachsuche</string>
     <string name="voice_prompt">Sag einen Sender, Film, eine Serie oder ein Event</string>

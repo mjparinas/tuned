@@ -54,6 +54,8 @@
     <string name="player_not_allowed">This is locked on this profile. Open Tuned to unlock it.</string>
     <string name="player_loading">Loading…</string>
     <string name="player_resuming">Resuming from %1$s…</string>
+    <!-- Mid-playback stall bar (TalkBack); %1$d is 0–100. -->
+    <string name="player_buffering_progress">Buffering %1$d%%</string>
 
     <string name="sync_channel">Refreshing channels</string>
     <string name="sync_running">Refreshing channels and guide</string>
@@ -506,6 +508,8 @@
     <string name="search_everything">Search everything</string>
     <string name="search_nothing">Nothing found for \"%1$s\"</string>
     <string name="search_in_guide">In the guide</string>
+    <!-- Short pill on each Search everything row; section header keeps search_in_guide. -->
+    <string name="search_badge_guide">Guide</string>
     <string name="search_guide_on_now">On now</string>
     <string name="search_guide_when" translatable="false">%1$s · %2$s</string>
     <string name="voice_search">Search by voice</string>

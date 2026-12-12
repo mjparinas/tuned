@@ -46,6 +46,7 @@
     <string name="player_not_allowed">C\'est verrouillé sur ce profil. Ouvrez Tuned pour le déverrouiller.</string>
     <string name="player_loading">Chargement…</string>
     <string name="player_resuming">Reprise à %1$s…</string>
+    <string name="player_buffering_progress">Mise en mémoire tampon %1$d%%</string>
     <string name="sync_channel">Actualisation des chaînes</string>
     <string name="sync_running">Actualisation des chaînes et du guide</string>
     <string name="sync_size_of">%1$s sur %2$s</string>
@@ -485,6 +486,7 @@
     <string name="search_everything">Tout rechercher</string>
     <string name="search_nothing">Rien trouvé pour « %1$s »</string>
     <string name="search_in_guide">Dans le guide</string>
+    <string name="search_badge_guide">Guide</string>
     <string name="search_guide_on_now">En ce moment</string>
     <string name="voice_search">Recherche vocale</string>
     <string name="voice_prompt">Dites une chaîne, un film, une série ou un événement</string>

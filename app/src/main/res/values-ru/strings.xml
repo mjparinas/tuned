@@ -46,6 +46,7 @@
     <string name="player_not_allowed">В этом профиле это заблокировано. Откройте Tuned, чтобы разблокировать.</string>
     <string name="player_loading">Загрузка…</string>
     <string name="player_resuming">Продолжение с %1$s…</string>
+    <string name="player_buffering_progress">Буферизация %1$d%%</string>
     <string name="sync_channel">Обновление каналов</string>
     <string name="sync_running">Обновление каналов и телегида</string>
     <string name="sync_size_of">%1$s из %2$s</string>
@@ -504,6 +505,7 @@
     <string name="search_everything">Искать везде</string>
     <string name="search_nothing">Ничего не найдено по запросу «%1$s»</string>
     <string name="search_in_guide">В телегиде</string>
+    <string name="search_badge_guide">Телегид</string>
     <string name="search_guide_on_now">Сейчас в эфире</string>
     <string name="voice_search">Голосовой поиск</string>
     <string name="voice_prompt">Назовите канал, фильм, сериал или событие</string>
