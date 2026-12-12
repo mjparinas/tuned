@@ -98,8 +98,8 @@ fun TvKeyboardPad(
     text: String,
     onChange: (String) -> Unit,
     onDone: () -> Unit,
-    firstKey: FocusRequester? = null,
     modifier: Modifier = Modifier,
+    firstKey: FocusRequester? = null,
     /** Tighter spacing when the pad shares the screen with search results. */
     compact: Boolean = false,
 ) {
