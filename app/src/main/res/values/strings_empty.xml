@@ -4,6 +4,10 @@
     <string name="empty_favourites_live">No favourite channels yet. Tap the heart on a channel to keep it here.</string>
     <string name="empty_favourites_movies">No favourite films yet. Press and hold a poster and choose Add to favourites to keep it here.</string>
     <string name="empty_favourites_shows">No favourite shows yet. Press and hold a poster and choose Add to favourites to keep it here.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d favourite is waiting for your channels, films and shows to finish loading.</item>
+        <item quantity="other">%d favourites are waiting for your channels, films and shows to finish loading.</item>
+    </plurals>
     <string name="empty_recent">No recent channels yet. The channels you watch show up here, newest first.</string>
     <string name="empty_list_live">This list is empty. Press and hold a channel and choose Add to list to put it here.</string>
     <string name="empty_list_titles">This list is empty. Press and hold a poster and choose Add to list to put it here.</string>

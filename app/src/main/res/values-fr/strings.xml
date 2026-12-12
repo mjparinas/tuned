@@ -488,4 +488,9 @@
     <string name="search_guide_on_now">En ce moment</string>
     <string name="voice_search">Recherche vocale</string>
     <string name="voice_prompt">Dites une chaîne, un film, une série ou un événement</string>
+    <string name="voice_error_failed">Impossible d’entendre. Réessayez avec le micro de Tuned, ou sélectionnez la zone de recherche et appuyez sur OK pour taper.</string>
+    <string name="voice_error_no_permission">Tuned a besoin du microphone pour la recherche vocale. Vous pouvez toujours sélectionner la zone de recherche et appuyer sur OK pour taper.</string>
+    <string name="voice_error_no_match">Pas compris. Réessayez avec le micro de Tuned, ou sélectionnez la zone de recherche et appuyez sur OK pour taper.</string>
+    <string name="voice_mic_hint_tv">OK sur le micro utilise la recherche vocale de Tuned — pas le bouton Assistant de la télécommande.</string>
+    <string name="vod_import_in_progress">Récupération des films et séries</string>
 </resources>

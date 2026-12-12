@@ -105,13 +105,14 @@ fun searchBoxTrailing(
     text: String,
     onChange: (String) -> Unit,
     voice: Boolean = true,
+    onVoiceFailure: ((Int) -> Unit)? = null,
 ): (@Composable () -> Unit)? {
     if (isTelevision()) return null
     return {
         if (text.isNotEmpty()) {
             ClearButton(onChange)
         } else if (voice) {
-            VoiceSearchButton(onResult = onChange)
+            VoiceSearchButton(onResult = onChange, onFailure = onVoiceFailure)
         }
     }
 }
@@ -119,14 +120,16 @@ fun searchBoxTrailing(
 /**
  * On a TV, the mic before the search box, with a focus ring; nothing on a phone, or where there is no speech
  * recogniser. [modifier] can carry a focus requester, so a screen can open with the remote on the mic.
+ * [onFailure] surfaces recognition errors so the person can retry Tuned's mic or type with the D-pad keyboard.
  */
 @Composable
 fun SearchBoxVoiceBefore(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onFailure: ((Int) -> Unit)? = null,
 ) {
     if (!isTelevision()) return
-    VoiceSearchButton(onResult = onChange, modifier = modifier.remoteButtonRing())
+    VoiceSearchButton(onResult = onChange, modifier = modifier.remoteButtonRing(), onFailure = onFailure)
 }
 
 /**
