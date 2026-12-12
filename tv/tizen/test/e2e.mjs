@@ -526,6 +526,9 @@ try {
         if (!(await focused()).includes("Sam")) throw new Error(`Focus is on "${await focused()}"`);
         await key("ArrowRight");
         await key("Enter");
+        // Search is first on the rail; if restore landed there, step to Live TV then into the list.
+        for (let i = 0; i < 4 && (await focused()).includes("Search"); i++) await key("ArrowDown");
+        if ((await focused()).includes("Live TV") || (await focused()).includes("Search")) await key("ArrowRight");
         await page.locator(".channel").first().waitFor({ timeout: 10_000 });
         await page.getByText("Favourites").first().waitFor({ timeout: 5000 });
         const names = await page.locator(".channel .name").allTextContents();
