@@ -3,6 +3,7 @@
 // sending wasn't set up yet. Play's 7-day trial isn't here yet — the server doesn't record trial end dates from Play.
 import { retentionStore } from "../../lib/email-store.mjs";
 import { mailReady, sendDueTrialEndings } from "../../lib/premium-retention.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 export async function GET(request) {
     const secret = process.env.CRON_SECRET;
@@ -14,7 +15,7 @@ export async function GET(request) {
         const sent = results.filter((r) => r.trial === "sent").length;
         return Response.json({ status: "ok", checked: results.length, trialSent: sent });
     } catch (error) {
-        console.error(error);
+        await reportError(error, "cron/retention");
         return Response.json({ status: "failed" }, { status: 500 });
     }
 }

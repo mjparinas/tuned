@@ -2,6 +2,7 @@
 import { list, parse } from "./seats.mjs";
 import { PRODUCTS } from "./play.mjs";
 import { load, save, sha, valid } from "./store.mjs";
+import { reportError } from "./sentry.mjs";
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -25,7 +26,7 @@ export async function seatRequest(request, decide) {
         await save(purchase, outcome.seats);
         return json({ status: outcome.status, devices: list(outcome.seats) });
     } catch (error) {
-        console.error(error);
+        await reportError(error, "http");
         return json({ status: "unavailable" }, 503);
     }
 }

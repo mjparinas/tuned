@@ -34,6 +34,10 @@ android {
         // Simkl's app key (docs/decisions/simkl.md): from the release workflow's secret, never committed. Without it
         // the Simkl settings stay hidden.
         buildConfigField("String", "SIMKL_CLIENT_ID", "\"${System.getenv("SIMKL_CLIENT_ID").orEmpty()}\"")
+        // Ties a release's error reports to the R8 mapping the Release workflow uploads to Sentry under the same id
+        // (docs/decisions/diagnostics.md#sentry-melvin-2026-12-11). Empty in other builds.
+        val proguardUuid = System.getenv("SENTRY_PROGUARD_UUID").orEmpty().trim()
+        buildConfigField("String", "SENTRY_PROGUARD_UUID", "\"$proguardUuid\"")
         // The commit this build came from, shown as plain text at the bottom of Settings (Melvin, 2026-11-18). CI and Release
         // pass GIT_COMMIT (a pull request's own head, not GitHub's merge commit); local builds ask git. Empty hides the line.
         val gitCommit =
