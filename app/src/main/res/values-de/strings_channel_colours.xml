@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Sender aus Logos einfärben</string>
+    <string name="settings_channel_colours_summary">Live-TV-Zeilen und der Guide übernehmen eine weiche Farbe aus dem Logo jedes Senders, oder aus seinem Namen, wenn keines da ist.</string>
+</resources>
