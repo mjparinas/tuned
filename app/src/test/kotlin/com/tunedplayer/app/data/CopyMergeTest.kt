@@ -125,4 +125,20 @@ class CopyMergeTest {
         val merged = CopyMerge.merge(base, local, remote, remoteWins = false)
         assertEquals(copy("""{"profiles":[{"id":1,"name":"Me","history":[$prog],"favourites":[$fav]}]}"""), merged)
     }
+
+    @Test
+    fun `Home row layout on a profile travels as a whole string`() {
+        val base = copy("""{"profiles":[{"id":1,"name":"Me","homeRows":"continue,favourites"}]}""")
+        val local = copy("""{"profiles":[{"id":1,"name":"Me","homeRows":"recent,continue,favourites"}]}""")
+        val remote = copy("""{"profiles":[{"id":1,"name":"Me","homeRows":"live,continue,favourites"}]}""")
+        // Both sides changed from the base: the newer backup's layout wins as a whole (not item by item).
+        assertEquals(
+            copy("""{"profiles":[{"id":1,"name":"Me","homeRows":"live,continue,favourites"}]}"""),
+            CopyMerge.merge(base, local, remote, remoteWins = true),
+        )
+        assertEquals(
+            copy("""{"profiles":[{"id":1,"name":"Me","homeRows":"recent,continue,favourites"}]}"""),
+            CopyMerge.merge(base, local, remote, remoteWins = false),
+        )
+    }
 }
