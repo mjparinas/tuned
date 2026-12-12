@@ -46,6 +46,7 @@
     <string name="player_not_allowed">В этом профиле это заблокировано. Откройте Tuned, чтобы разблокировать.</string>
     <string name="player_loading">Загрузка…</string>
     <string name="player_resuming">Продолжение с %1$s…</string>
+    <string name="player_buffering_progress">Буферизация %1$d%%</string>
     <string name="sync_channel">Обновление каналов</string>
     <string name="sync_running">Обновление каналов и телегида</string>
     <string name="sync_size_of">%1$s из %2$s</string>
@@ -200,6 +201,16 @@
     <string name="settings_guide_days">Сколько дней телегида хранить</string>
     <string name="settings_unmetered">Только Wi-Fi</string>
     <string name="settings_unmetered_summary">Обновлять только в безлимитных сетях</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Подключено</string>
+    <string name="settings_vpn_not_connected">Не подключено</string>
+    <string name="settings_require_vpn">Воспроизводить только при подключённом VPN</string>
+    <string name="settings_require_vpn_summary">Блокирует открытие потока, пока ваше VPN-приложение не подключено. Сохранённые загрузки всё равно воспроизводятся.</string>
+    <string name="vpn_open_settings">Открыть настройки VPN</string>
+    <string name="vpn_open_settings_summary">Открывает страницу Android для VPN-приложений, которые вы уже используете</string>
+    <string name="vpn_required_title">Подключите VPN для воспроизведения</string>
+    <string name="vpn_required_message">Включено «Воспроизводить только при подключённом VPN», и VPN не активен. Откройте своё VPN-приложение, подключитесь и попробуйте снова.</string>
+    <string name="vpn_badge_label">VPN подключён</string>
     <string name="refresh_off">Выкл.</string>
     <string name="settings_playback">Воспроизведение</string>
     <string name="settings_captions">Субтитры</string>
@@ -504,6 +515,7 @@
     <string name="search_everything">Искать везде</string>
     <string name="search_nothing">Ничего не найдено по запросу «%1$s»</string>
     <string name="search_in_guide">В телегиде</string>
+    <string name="search_badge_guide">Телегид</string>
     <string name="search_guide_on_now">Сейчас в эфире</string>
     <string name="voice_search">Голосовой поиск</string>
     <string name="voice_prompt">Назовите канал, фильм, сериал или событие</string>
