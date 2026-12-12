@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Colour channels from logos</string>
+    <string name="settings_channel_colours_summary">Live TV rows and the guide pick a soft colour from each channel\'s logo, or from its name when there is none.</string>
+</resources>

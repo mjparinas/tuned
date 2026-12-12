@@ -53,6 +53,11 @@ internal fun ChannelsPage(
         summary = stringResource(R.string.settings_live_grid_summary),
     ) { on -> vm.update { it.copy(liveGrid = on) } }
     SwitchRow(
+        stringResource(R.string.settings_channel_colours),
+        settings.channelColours,
+        summary = stringResource(R.string.settings_channel_colours_summary),
+    ) { on -> vm.update { it.copy(channelColours = on) } }
+    SwitchRow(
         stringResource(R.string.settings_channel_numbers),
         settings.channelNumbers,
         stringResource(R.string.settings_channel_numbers_summary),

@@ -386,8 +386,9 @@ try {
     });
     await step("Search finds a programme title in the guide", async () => {
         await key("ArrowLeft", 3);
-        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowDown");
-        // Land on the box itself; the rail can stay focused after ArrowDown onto Search.
+        // Search sits above Live TV on the rail.
+        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowUp");
+        // Land on the box itself; the rail can stay focused after ArrowUp onto Search.
         const box = page.locator("input[type=search]");
         await box.waitFor();
         await box.click();
@@ -405,14 +406,14 @@ try {
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
     });
     await step("Movies", async () => {
-        await key("ArrowLeft", 4);
-        for (let i = 0; i < 4 && !(await focused()).includes("Movies"); i++) await key("ArrowUp");
-        await page.locator(".poster").first().waitFor();
+        // Search sits above Live TV; ArrowDown would open Live and its list steals the remote before Movies.
+        await page.locator(".rail").getByText("Movies", { exact: true }).click();
+        await page.locator(".poster").first().waitFor({ timeout: 10_000 });
         await page.waitForTimeout(400);
         await shot("5-movies");
     });
     await step("Shows and a show's episodes", async () => {
-        await key("ArrowDown");
+        await page.locator(".rail").getByText("Shows", { exact: true }).click();
         await page.getByText("Coast Guard").first().waitFor();
         await page.waitForTimeout(300);
         await key("ArrowRight");
@@ -425,8 +426,7 @@ try {
         await key("Escape");
     });
     await step("Settings", async () => {
-        await key("ArrowLeft", 4);
-        for (let i = 0; i < 4 && !(await focused()).includes("Settings"); i++) await key("ArrowDown");
+        await page.locator(".rail").getByText("Settings", { exact: true }).click();
         await page.getByText("Channel numbers").waitFor();
         await page.waitForTimeout(300);
         await shot("7-settings");
@@ -524,6 +524,9 @@ try {
         if (!(await focused()).includes("Sam")) throw new Error(`Focus is on "${await focused()}"`);
         await key("ArrowRight");
         await key("Enter");
+        // Search is first on the rail; if restore landed there, step to Live TV then into the list.
+        for (let i = 0; i < 4 && (await focused()).includes("Search"); i++) await key("ArrowDown");
+        if ((await focused()).includes("Live TV") || (await focused()).includes("Search")) await key("ArrowRight");
         await page.locator(".channel").first().waitFor({ timeout: 10_000 });
         await page.getByText("Favourites").first().waitFor({ timeout: 5000 });
         const names = await page.locator(".channel .name").allTextContents();

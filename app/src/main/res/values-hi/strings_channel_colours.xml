@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">लोगो से चैनल रंगें</string>
+    <string name="settings_channel_colours_summary">लाइव टीवी पंक्तियाँ और गाइड हर चैनल के लोगो से एक नरम रंग लेती हैं, या लोगो न होने पर उसके नाम से।</string>
+</resources>
