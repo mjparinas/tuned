@@ -386,8 +386,9 @@ try {
     });
     await step("Search finds a programme title in the guide", async () => {
         await key("ArrowLeft", 3);
-        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowDown");
-        // Land on the box itself; the rail can stay focused after ArrowDown onto Search.
+        // Search sits above Live TV on the rail.
+        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowUp");
+        // Land on the box itself; the rail can stay focused after ArrowUp onto Search.
         const box = page.locator("input[type=search]");
         await box.waitFor();
         await box.click();
@@ -406,7 +407,8 @@ try {
     });
     await step("Movies", async () => {
         await key("ArrowLeft", 4);
-        for (let i = 0; i < 4 && !(await focused()).includes("Movies"); i++) await key("ArrowUp");
+        // From Search: Live TV, then Movies.
+        for (let i = 0; i < 4 && !(await focused()).includes("Movies"); i++) await key("ArrowDown");
         await page.locator(".poster").first().waitFor();
         await page.waitForTimeout(400);
         await shot("5-movies");

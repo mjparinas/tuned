@@ -61,6 +61,9 @@ export function Home(props: { tab: Tab }) {
                         class={x.tab === tab ? "rail-item picked" : "rail-item"}
                         aria-current={x.tab === tab ? "page" : undefined}
                         data-focus
+                        // The open tab, not Search at the top of the rail: when a layer closes or the list is still
+                        // loading, focusStart must land here so onFocus doesn't switch away from Live TV.
+                        data-start={x.tab === tab ? "" : undefined}
                         onFocus={() => x.tab !== tab && setTab(x.tab)}
                         onClick={() => setTab(x.tab)}
                     >
