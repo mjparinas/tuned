@@ -272,6 +272,9 @@ class SearchViewModel(
         container.picks.setFavourite(itemId, !favourite)
     }
 
+    /** The active playlist, for source badges when it is named or a media server. */
+    fun playlistSource() = container.credentials.load()
+
     private companion object {
         const val LIMIT = 25
         const val GUIDE_LIMIT = 40
@@ -316,6 +319,8 @@ fun SearchScreen(
     // Leaving for a result or going back keeps what was found as a recent search.
     DisposableEffect(vm) { onDispose { vm.keepSearch() } }
     val recent by vm.recent.collectAsStateWithLifecycle()
+    // Named playlist or media server: show on each badge so a hit's source is clear at a glance (UHF borrow).
+    val playlistName = remember { SearchSources.playlistLabel(vm.playlistSource()) }
     val ready = Search.ready(text)
     val shortQuery = text.isNotBlank() && !ready
     var voiceError by remember { mutableStateOf<Int?>(null) }
@@ -461,20 +466,48 @@ fun SearchScreen(
             // kind only (still under its section header when All is chosen).
             section(R.string.tab_live, r.channels) { c ->
                 val favourite = c.id in favourites
-                ResultRow(c.name, c.nowTitle ?: c.groupName, c.logo, trailing = {
-                    FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
-                }) { onPlay(c.id) }
+                ResultRow(
+                    c.name,
+                    c.nowTitle ?: c.groupName,
+                    c.logo,
+                    source = SearchSource.LIVE,
+                    playlistName = playlistName,
+                    trailing = {
+                        FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
+                    },
+                ) { onPlay(c.id) }
             }
-            section(R.string.tab_movies, r.movies) { m -> ResultRow(Titles.display(m.name), m.groupName, m.logo) { onOpenMovie(m.id) } }
+            section(R.string.tab_movies, r.movies) { m ->
+                ResultRow(
+                    Titles.display(m.name),
+                    m.groupName,
+                    m.logo,
+                    source = SearchSource.MOVIES,
+                    playlistName = playlistName,
+                ) { onOpenMovie(m.id) }
+            }
             section(R.string.tab_shows, r.shows) { s ->
-                ResultRow(Titles.display(s.showName), s.groupName, rememberShowArt(s.showName, s.logo).image) {
+                ResultRow(
+                    Titles.display(s.showName),
+                    s.groupName,
+                    rememberShowArt(s.showName, s.logo).image,
+                    source = SearchSource.SHOWS,
+                    playlistName = playlistName,
+                ) {
                     onOpenShow(s.showKey, s.showName)
                 }
             }
             // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
             section(R.string.search_in_guide, r.guide) { p ->
                 val onNow = p.start <= r.now
-                ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo, initialsOf = p.channelName) {
+                ResultRow(
+                    Titles.display(p.title),
+                    guideWhen(p, onNow, times),
+                    p.logo,
+                    source = SearchSource.GUIDE,
+                    playlistName = playlistName,
+                    initialsOf = p.channelName,
+                ) {
                     if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
                 }
             }
@@ -546,6 +579,8 @@ private fun ResultRow(
     title: String,
     subtitle: String,
     image: String?,
+    source: SearchSource,
+    playlistName: String? = null,
     /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
     initialsOf: String = title,
     trailing: @Composable () -> Unit = {},
@@ -570,6 +605,8 @@ private fun ResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // Colour + words: Live TV / Movies / Shows / Guide, and the playlist name when it helps.
+            SearchSourceBadge(source, playlistName)
         }
         trailing()
     }
