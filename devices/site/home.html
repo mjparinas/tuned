@@ -6,15 +6,16 @@
     Screenshots are the app's own screens drawn with sample data (docs/decisions/screenshots.md), in public/img/, each
     phone screen with a -light twin for a light page. public/home.js flips the hero phone between screens like a remote
     and runs the Live TV progress bar from the clock; the page works the same without it.
+    Marketing voice (Melvin UHF borrow list item 7, 2026-12-12): sparse confidence like getuhf.com — one hero, real UI,
+    short feature beats — while keeping Tuned's quieter homepage, colours and one-stream honesty.
 -->
 <section class="wrap hero">
     <div>
         <p class="eyebrow">IPTV player for Android</p>
         <h1>Your playlist, <span class="grad">tuned in.</span></h1>
         <p class="lede">
-            Tuned is a fast, quiet player for the playlist you already have — it doesn't sell channels. Add an Xtream Codes login, an M3U
-            link, a MAC portal, or a Plex, Jellyfin or Emby server, and your channels, guide, films and shows are ready in seconds on your
-            phone, tablet and Android TV.
+            Tuned doesn't sell channels. It plays the playlist you already have — fast, quiet, and free of ads — on your phone, tablet and
+            Android TV.
         </p>
         <div class="actions">
             <!-- @download-hero -->
@@ -55,7 +56,7 @@
                     aria-hidden="true"
                 >
                     <path d="m5 12.5 4.5 4.5L19 7.5" /></svg
-                >Phones, tablets and Android TV
+                >One stream at a time
             </li>
             <li>
                 <svg
@@ -75,6 +76,9 @@
         </ul>
     </div>
     <div class="hero-shots">
+        <div class="screen tablet" aria-hidden="true">
+            <img src="/img/tablet.webp" alt="" width="1200" height="750" />
+        </div>
         <div class="phone tuner">
             <div class="tuner-screen">
                 <picture>
@@ -118,49 +122,44 @@
 <section class="section" aria-labelledby="how">
     <div class="wrap">
         <p class="eyebrow">How it works</p>
-        <h2 id="how" class="section-title">From login to live TV in a minute</h2>
+        <h2 id="how" class="section-title">Add it. Cache it. Watch.</h2>
         <ol class="steps">
             <li>
                 <span class="num" aria-hidden="true">1</span>
                 <h3>Add your playlist</h3>
                 <p class="muted">
-                    Type the login from your TV provider, paste a link, pick a file, enter a MAC portal, or connect Plex, Jellyfin or Emby.
-                    On a TV, scan a code and type it on your phone instead.
+                    Xtream login, M3U link or file, MAC portal, or Plex, Jellyfin or Emby. On a TV, scan a code and finish on your phone.
                 </p>
             </li>
             <li>
                 <span class="num" aria-hidden="true">2</span>
-                <h3>Tuned keeps it on the device</h3>
+                <h3>Kept on the device</h3>
                 <p class="muted">
-                    Channels, the guide, films and shows are saved on the device and refreshed in the background, so the app opens straight
-                    to them.
+                    Channels, the guide, films and shows stay cached and refresh in the background, so Tuned opens straight to them.
                 </p>
             </li>
             <li>
                 <span class="num" aria-hidden="true">3</span>
                 <h3>Watch anywhere</h3>
-                <p class="muted">
-                    On the phone, a tablet, Android TV, or cast to the big screen. Your login stays encrypted on the device.
-                </p>
+                <p class="muted">Phone, tablet, Android TV, or cast to the big screen. Your login stays encrypted on the device.</p>
             </li>
         </ol>
     </div>
 </section>
 
-<section class="section" aria-labelledby="look">
+<section class="section look" aria-labelledby="look">
     <div class="wrap">
         <p class="eyebrow">A closer look</p>
-        <h2 id="look" class="section-title">Clean, quick, and out of your way</h2>
-        <p class="lede">Every screen is made to get you watching. No pop-ups, no clutter, and nothing waits on the network.</p>
+        <h2 id="look" class="section-title">Gets out of your way</h2>
+        <p class="lede">Real screens. No pop-ups. Nothing waits on the network before you can watch.</p>
 
         <article class="showcase">
             <div class="copy">
                 <p class="eyebrow">Live TV</p>
-                <h3>Every channel, and what's on now</h3>
+                <h3>Channels now. Guide when you need it.</h3>
                 <p class="muted">
-                    Your channels open at once from the device, with the programme on now and how far through it is. Flip to the full grid
-                    guide, filter by sport, quality or what's on now, or type a channel number on the remote. Filters stay until you change
-                    them.
+                    Your list opens from the device, with what's on and how far through it. Flip to the grid guide, filter by sport or
+                    quality, or type a channel number. Filters stay until you change them.
                 </p>
                 <ul>
                     <li>
@@ -226,10 +225,10 @@
         <article class="showcase flip">
             <div class="copy">
                 <p class="eyebrow">Movies and shows</p>
-                <h3>A real library, not a list of links</h3>
+                <h3>A library, not a dump of links</h3>
                 <p class="muted">
-                    Posters, ratings, summaries and trailers, real episode names instead of S1 E1, sort by newest or rating, actor pages,
-                    and Continue watching across everything.
+                    Posters, ratings, summaries and trailers. Real episode names instead of S1 E1. Sort by newest or rating, open actor
+                    pages, and continue watching across everything.
                 </p>
                 <ul>
                     <li>
@@ -306,8 +305,8 @@
                 <p class="eyebrow">The player</p>
                 <h3>Just the picture, until you tap</h3>
                 <p class="muted">
-                    The player starts fast and shows only video. A tap brings the time, the stream's details and the tools, each its own
-                    button: cast, record, channels, quality, fit and lock.
+                    Tuned starts fast and shows only video. A tap brings the time, stream details and tools — each its own button, never
+                    buried in a menu.
                 </p>
                 <ul>
                     <li>
@@ -378,8 +377,8 @@
                 <p class="eyebrow">Android TV</p>
                 <h3>Made for the remote</h3>
                 <p class="muted">
-                    The same app on Android TV and Google TV, with clear focus, cinematic show pages, Movies and Shows that use the whole
-                    screen, and a calibrate tool for overscan. Sign in by scanning a code with your phone instead of typing with the remote.
+                    The same app on Android TV and Google TV: clear focus, cinematic show pages, layouts that use the whole screen, and
+                    overscan calibration. Sign in by scanning a code with your phone.
                 </p>
                 <ul>
                     <li>
@@ -451,7 +450,7 @@
                 <h3>Everyone gets their own</h3>
                 <p class="muted">
                     Up to six profiles, each with its own favourites, history and picture. Kids profiles and PINs keep the right things in
-                    front of the right people, and widgets put favourite channels on the home screen.
+                    front of the right people. Widgets put favourite channels on the home screen.
                 </p>
             </div>
             <div class="shots">
@@ -480,8 +479,8 @@
         <p class="eyebrow">Features</p>
         <h2 id="all-features" class="section-title">Everything in Tuned</h2>
         <p class="lede">
-            A short list in each group; open Show more for the rest. Tuned is customizable too: most of what it does has a setting, with the
-            common choice already picked.
+            The essentials up front. Show more when you want the full list. Most behaviours have a setting, with the common choice already
+            picked.
         </p>
         <div class="feature-grid">
             <!-- @features -->
