@@ -121,6 +121,7 @@ import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
 import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
 import com.tunedplayer.app.ui.common.UpdateBanner
+import com.tunedplayer.app.ui.common.VpnBadge
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberTick
@@ -617,6 +618,8 @@ internal fun SearchBarRow(
                 modifier = Modifier.remoteTextInput(SearchBoxShape, text, onChange).weight(1f).heightIn(min = 52.dp),
             )
             SearchBoxButtonsBeside(text, onChange)
+            // Quiet VPN key when a system VPN is up (docs/decisions/vpn.md); hidden otherwise.
+            VpnBadge()
             // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening Who's
             // watching. Settings is in the bottom bar on phones and on the rail elsewhere.
             if (grid != null) GridToggleButton(grid, onToggleGrid)

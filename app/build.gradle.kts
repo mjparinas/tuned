@@ -343,6 +343,7 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.androidx.palette)
     implementation(libs.androidx.profileinstaller)
     implementation(libs.play.app.update)
     // Premium is sold through Play Billing in the store build only (docs/decisions/premium.md).

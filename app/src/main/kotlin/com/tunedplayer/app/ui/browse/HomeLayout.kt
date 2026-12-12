@@ -28,6 +28,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.ui.common.TvBrand
+import com.tunedplayer.app.ui.common.VpnBadge
 import com.tunedplayer.app.ui.details.MovieScreen
 import com.tunedplayer.app.ui.guide.GuideScreen
 import com.tunedplayer.app.ui.settings.ProfileBadge
@@ -85,10 +86,14 @@ internal fun HomeRail(
     /** On a TV only: search and the profile, which a tablet keeps in the menu beside search. */
     tvExtras: RailExtras? = null,
 ) {
-    // On a TV, Tuned's mark and name head the rail, in the screen's upper left (Melvin, 2026-11-21).
+    // On a TV, Tuned's mark and name head the rail, in the screen's upper left (Melvin, 2026-11-21). A quiet VPN key
+    // sits under the brand when a system VPN is up (docs/decisions/vpn.md).
     val header: (@Composable ColumnScope.() -> Unit)? =
         if (tvExtras != null) {
-            { TvBrand(stacked = true, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) }
+            {
+                TvBrand(stacked = true, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+                VpnBadge(iconSize = 20.dp, modifier = Modifier.padding(bottom = 4.dp))
+            }
         } else {
             null
         }
@@ -101,6 +106,15 @@ internal fun HomeRail(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Spacer(Modifier.height(8.dp))
+            // On a TV, Search sits above Live TV so it is the first item under the mark (Melvin, 2026-12-12).
+            if (tvExtras != null) {
+                NavigationRailItem(
+                    selected = false,
+                    onClick = tvExtras.onOpenSearch,
+                    icon = { Icon(Icons.Filled.TravelExplore, contentDescription = null) },
+                    label = { Text(stringResource(R.string.rail_search)) },
+                )
+            }
             tabs.forEachIndexed { index, t ->
                 NavigationRailItem(
                     selected = index == selected,
@@ -116,14 +130,6 @@ internal fun HomeRail(
                     onClick = onOpenDownloads,
                     icon = { DownloadsIcon() },
                     label = { Text(stringResource(R.string.downloads)) },
-                )
-            }
-            if (tvExtras != null) {
-                NavigationRailItem(
-                    selected = false,
-                    onClick = tvExtras.onOpenSearch,
-                    icon = { Icon(Icons.Filled.TravelExplore, contentDescription = null) },
-                    label = { Text(stringResource(R.string.rail_search)) },
                 )
             }
             // Settings is in the rail on tablets and TV; phones keep it in the bottom bar.

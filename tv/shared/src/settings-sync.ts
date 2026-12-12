@@ -400,6 +400,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     // Start and lists: phone chrome or Android-only options.
     "start_tab",
     "show_guide_in_list",
+    // Android Live TV logo colours; TV apps keep the preference in the backup until they draw the same tint.
+    "channel_colours",
     "always_show_scrollbar",
     "pull_to_refresh",
     "app_shortcuts",
@@ -408,6 +410,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "guide_refresh_hours",
     "time_zone",
     "unmetered_only",
+    // Bring-your-own VPN play gate: Android/Fire OS detect TRANSPORT_VPN; Tizen/Vega carry the choice until they gate too.
+    "require_vpn",
     "keep_playlist_copies",
     // Player: phone chrome or Media3 / OS-blocked options.
     "buffer",

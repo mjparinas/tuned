@@ -46,6 +46,7 @@
     <string name="player_not_allowed">C\'est verrouillé sur ce profil. Ouvrez Tuned pour le déverrouiller.</string>
     <string name="player_loading">Chargement…</string>
     <string name="player_resuming">Reprise à %1$s…</string>
+    <string name="player_buffering_progress">Mise en mémoire tampon %1$d%%</string>
     <string name="sync_channel">Actualisation des chaînes</string>
     <string name="sync_running">Actualisation des chaînes et du guide</string>
     <string name="sync_size_of">%1$s sur %2$s</string>
@@ -196,6 +197,16 @@
     <string name="settings_guide_days">Jours de guide à conserver</string>
     <string name="settings_unmetered">Wi-Fi uniquement</string>
     <string name="settings_unmetered_summary">Actualiser uniquement sur les réseaux non limités</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Connecté</string>
+    <string name="settings_vpn_not_connected">Non connecté</string>
+    <string name="settings_require_vpn">Lire seulement avec un VPN connecté</string>
+    <string name="settings_require_vpn_summary">Empêche d\'ouvrir un flux tant que votre appli VPN n\'est pas connectée. Les téléchargements enregistrés se lisent quand même.</string>
+    <string name="vpn_open_settings">Ouvrir les réglages VPN</string>
+    <string name="vpn_open_settings_summary">Ouvre la page Android des applis VPN que vous utilisez déjà</string>
+    <string name="vpn_required_title">Connectez un VPN pour lire</string>
+    <string name="vpn_required_message">« Lire seulement avec un VPN connecté » est activé et aucun VPN n\'est actif. Ouvrez votre appli VPN, connectez-vous, puis réessayez.</string>
+    <string name="vpn_badge_label">VPN connecté</string>
     <string name="refresh_off">Désactivé</string>
     <string name="settings_playback">Lecture</string>
     <string name="settings_captions">Sous-titres</string>
@@ -485,6 +496,7 @@
     <string name="search_everything">Tout rechercher</string>
     <string name="search_nothing">Rien trouvé pour « %1$s »</string>
     <string name="search_in_guide">Dans le guide</string>
+    <string name="search_badge_guide">Guide</string>
     <string name="search_guide_on_now">En ce moment</string>
     <string name="voice_search">Recherche vocale</string>
     <string name="voice_prompt">Dites une chaîne, un film, une série ou un événement</string>
