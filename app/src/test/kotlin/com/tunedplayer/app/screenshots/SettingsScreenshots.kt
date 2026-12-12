@@ -332,7 +332,8 @@ class SettingsScreenshots : Screenshots() {
         "settings-vpn-network",
         SettingsPageRoute(SettingsPage.GUIDE.name),
         wait = text(R.string.settings_require_vpn),
-        then = { compose.onNodeWithText(text(R.string.settings_header_network)).performScrollTo() },
+        // Scroll to the require-VPN row (section headers are drawn uppercase and miss onNodeWithText).
+        then = { compose.onNodeWithText(text(R.string.settings_require_vpn)).performScrollTo() },
     )
 
     /** Tuned Premium › More devices on a signed-in account with lifetime Premium: one-time seats from Play. */
