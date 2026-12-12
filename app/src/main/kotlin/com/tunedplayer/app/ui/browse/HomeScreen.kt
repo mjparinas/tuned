@@ -102,6 +102,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.TitleSort
@@ -122,6 +123,7 @@ import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
 import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
 import com.tunedplayer.app.ui.common.UpdateBanner
+import com.tunedplayer.app.ui.common.VpnBadge
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberTick
@@ -427,7 +429,11 @@ fun HomeScreen(
                     // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
                     // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
-                    val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
+                    val homeRows by vm.homeRows.collectAsStateWithLifecycle()
+                    val events =
+                        onOpenEvents.takeIf {
+                            tab.kind == ContentKind.LIVE && HomeRows.Id.LIVE_EVENTS in homeRows
+                        }
                     val gridToggle =
                         when {
                             !tv || tab.kind != ContentKind.LIVE || firstRun -> null
@@ -580,6 +586,8 @@ internal fun SearchBarRow(
                 modifier = Modifier.remoteTextInput(SearchBoxShape, text, onChange).weight(1f).heightIn(min = 52.dp),
             )
             SearchBoxButtonsBeside(text, onChange)
+            // Quiet VPN key when a system VPN is up (docs/decisions/vpn.md); hidden otherwise.
+            VpnBadge()
             // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening Who's
             // watching. Settings is in the bottom bar on phones and on the rail elsewhere.
             if (grid != null) GridToggleButton(grid, onToggleGrid, timelineElse = timelineElse)

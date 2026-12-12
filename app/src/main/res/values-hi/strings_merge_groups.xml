@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">समूह मिलाएँ</string>
+    <string name="merge_groups_summary">डुप्लिकेट लाइव टीवी श्रेणियों को एक में मिलाएँ</string>
+    <string name="merge_groups_help">दो या अधिक लाइव टीवी समूह चुनें और उन्हें एक नाम में मिलाएँ। चैनल साथ चले जाते हैं, और रीफ़्रेश उन्हें साथ रखता है। पिन, छिपाना और लॉक नए नाम का पालन करते हैं।</string>
+    <string name="merge_groups_tv_hint">समूह मिलाने के लिए टाइप करना पड़ता है, इसलिए फ़ोन या tunedplayer.com पर करें। वहाँ किए गए मेल यहाँ सिंक के बाद दिखते हैं।</string>
+    <string name="merge_groups_active">मिलाए गए</string>
+    <string name="merge_groups_into">%1$s के रूप में दिखता है</string>
+    <string name="merge_groups_unmerge">अलग करें</string>
+    <string name="merge_groups_similar">मिलते-जुलते नाम</string>
+    <string name="merge_groups_similar_summary">मिलाने के लिए इन्हें चुनें</string>
+    <string name="merge_groups_pick">समूह चुनें</string>
+    <string name="merge_groups_target">मिलाने के बाद का नाम</string>
+    <string name="merge_groups_action">मिलाएँ</string>
+    <string name="merge_groups_done">समूह मिला दिए गए</string>
+    <string name="merge_groups_clear">सब साफ़ करें</string>
+    <string name="merge_groups_clear_title">हर मेल साफ़ करें?</string>
+    <string name="merge_groups_clear_body">चैनल प्रोवाइडर के समूहों पर वापस जाते हैं। आप कभी भी फिर मिला सकते हैं।</string>
+    <string name="premium_feature_merge_groups">डुप्लिकेट लाइव टीवी समूह मिलाएँ</string>
+</resources>

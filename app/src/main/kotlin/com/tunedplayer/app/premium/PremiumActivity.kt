@@ -243,6 +243,7 @@ private val FEATURES =
         R.string.premium_feature_playlists,
         R.string.premium_feature_profiles,
         R.string.premium_feature_avatars,
+        R.string.premium_feature_merge_groups,
         R.string.premium_feature_rewind,
         R.string.premium_feature_record,
         R.string.premium_feature_downloads,

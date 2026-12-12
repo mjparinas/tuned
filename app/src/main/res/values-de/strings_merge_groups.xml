@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Gruppen zusammenführen</string>
+    <string name="merge_groups_summary">Doppelte Live-TV-Kategorien zu einer machen</string>
+    <string name="merge_groups_help">Wähle mindestens zwei Live-TV-Gruppen und führe sie unter einem Namen zusammen. Sender wechseln mit, und eine Aktualisierung hält sie zusammen. Anheften, Ausblenden und Sperren folgen dem neuen Namen.</string>
+    <string name="merge_groups_tv_hint">Zusammenführen braucht Tippen — mach das am Telefon oder auf tunedplayer.com. Zusammenführungen von dort erscheinen hier nach der Sync.</string>
+    <string name="merge_groups_active">Zusammengeführt</string>
+    <string name="merge_groups_into">Wird als %1$s angezeigt</string>
+    <string name="merge_groups_unmerge">Trennen</string>
+    <string name="merge_groups_similar">Ähnliche Namen</string>
+    <string name="merge_groups_similar_summary">Zum Zusammenführen auswählen</string>
+    <string name="merge_groups_pick">Gruppen wählen</string>
+    <string name="merge_groups_target">Name nach dem Zusammenführen</string>
+    <string name="merge_groups_action">Zusammenführen</string>
+    <string name="merge_groups_done">Gruppen zusammengeführt</string>
+    <string name="merge_groups_clear">Alle löschen</string>
+    <string name="merge_groups_clear_title">Alle Zusammenführungen löschen?</string>
+    <string name="merge_groups_clear_body">Sender kehren zu den Anbietergruppen zurück. Du kannst jederzeit wieder zusammenführen.</string>
+    <string name="premium_feature_merge_groups">Doppelte Live-TV-Gruppen zusammenführen</string>
+</resources>

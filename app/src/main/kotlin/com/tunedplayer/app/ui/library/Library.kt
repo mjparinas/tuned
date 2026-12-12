@@ -168,7 +168,7 @@ fun LazyGridScope.favouritesRow(
 }
 
 @Composable
-private fun FavouriteCardView(
+internal fun FavouriteCardView(
     row: FavouriteCard,
     onClick: () -> Unit,
 ) {

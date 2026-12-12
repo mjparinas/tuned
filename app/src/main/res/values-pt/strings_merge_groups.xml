@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Fundir grupos</string>
+    <string name="merge_groups_summary">Juntar categorias de TV ao vivo duplicadas</string>
+    <string name="merge_groups_help">Escolha dois ou mais grupos de TV ao vivo e funda-os num só nome. Os canais mudam e uma atualização mantém-nos juntos. Fixar, ocultar e bloqueios seguem o novo nome.</string>
+    <string name="merge_groups_tv_hint">Fundir grupos precisa de escrever; faça-o no telefone ou em tunedplayer.com. As fusões feitas lá aparecem aqui após a sincronização.</string>
+    <string name="merge_groups_active">Fundidos</string>
+    <string name="merge_groups_into">Mostra como %1$s</string>
+    <string name="merge_groups_unmerge">Separar</string>
+    <string name="merge_groups_similar">Nomes semelhantes</string>
+    <string name="merge_groups_similar_summary">Selecione estes para fundir</string>
+    <string name="merge_groups_pick">Escolher grupos</string>
+    <string name="merge_groups_target">Nome após a fusão</string>
+    <string name="merge_groups_action">Fundir</string>
+    <string name="merge_groups_done">Grupos fundidos</string>
+    <string name="merge_groups_clear">Limpar tudo</string>
+    <string name="merge_groups_clear_title">Limpar todas as fusões?</string>
+    <string name="merge_groups_clear_body">Os canais voltam aos grupos do fornecedor. Pode fundir outra vez a qualquer momento.</string>
+    <string name="premium_feature_merge_groups">Fundir grupos de TV ao vivo duplicados</string>
+</resources>

@@ -5,18 +5,30 @@ import android.os.Looper
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.tunedplayer.app.R
 import com.tunedplayer.app.data.Accent
 import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.player.NextEpisodeCountdown
 import com.tunedplayer.app.player.PlayerFailure
+import com.tunedplayer.app.player.VpnRequired
 import com.tunedplayer.app.player.placePlaybackAction
 import com.tunedplayer.app.ui.browse.AllSet
+import com.tunedplayer.app.ui.common.VpnBadge
 import com.tunedplayer.app.ui.theme.TunedTheme
 import com.tunedplayer.app.ui.theme.playerAccent
 import org.junit.Test
@@ -63,6 +75,53 @@ class MomentScreenshots {
         countdown.update(counting = true, remainingMs = 7_400)
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("player-next-episode-countdown.png")
+    }
+
+    /** VPN key on Home chrome while a system VPN is up (docs/decisions/vpn.md). */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun vpnBadge() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContentView(
+            ComposeView(activity).apply {
+                setContent {
+                    TunedTheme(ThemeMode.DARK, dynamicColour = false, pureBlack = false, accent = Accent.VIOLET) {
+                        Surface {
+                            Row(
+                                Modifier.fillMaxWidth().padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(stringResource(R.string.tab_live))
+                                VpnBadge(active = true)
+                            }
+                        }
+                    }
+                }
+            },
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.captureRoboImage("vpn-badge.png")
+    }
+
+    /** Require-VPN is on and no system VPN is up: Open VPN settings and Try again (docs/decisions/vpn.md). */
+    @Test
+    @Config(qualifiers = PHONE)
+    fun vpnRequired() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContentView(
+            ComposeView(activity).apply {
+                setContent {
+                    TunedTheme(ThemeMode.DARK, dynamicColour = false, pureBlack = false, accent = Accent.VIOLET) {
+                        Surface {
+                            VpnRequired.Dialog(onOpenSettings = {}, onRetry = {}, onDismiss = {})
+                        }
+                    }
+                }
+            },
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        activity.window.decorView.captureRoboImage("vpn-required.png")
     }
 
     /** The first download's last moment before the lists. */

@@ -100,6 +100,19 @@ class PlayerActivity : FragmentActivity() {
     }
     private val levelBars by lazy { LevelBars(this) }
 
+    /** Mid-playback stall: pause-to-buffer + bottom bar; see [StallBuffer]. */
+    private val stallBuffer by lazy {
+        StallBuffer(
+            activity = this,
+            player = { player },
+            playerView = { playerView },
+            buffer = { settings.buffer },
+            accent = { playerAccent(this, settings.accent, settings.dynamicColour) },
+            casting = { cast?.casting == true },
+            holdOpen = { autoTune?.searching == true || backups.searching },
+        )
+    }
+
     /** Picture size, frame rate and sound under the title; see [InfoPills]. */
     private val pills by lazy { InfoPills(this, { player }, { cast?.casting == true }) }
     private lateinit var tools: PlayerTools
@@ -280,8 +293,22 @@ class PlayerActivity : FragmentActivity() {
         hideSystemBars(window)
         // Nothing to show if the channel can't be read: log it and close rather than sit on a black screen.
         lifecycleScope.launchSafely("Player", onError = { finish() }) {
-            val launch = resolvePlayLaunch(container, intent)
+            val launch = resolvePlayLaunch(container, this@PlayerActivity, intent)
             settings = launch.settings
+            if (!launch.allowed) {
+                if (launch.needsVpn) {
+                    VpnRequired.show(
+                        this@PlayerActivity,
+                        launch.settings,
+                        onRetry = { recreate() },
+                        onDismiss = { finish() },
+                    )
+                } else {
+                    Toast.makeText(this@PlayerActivity, launch.refusal, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+                return@launchSafely
+            }
             if (settings.landscapePlayback) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             tools.applyFit(settings.videoFit)
             tintScrubber(playerView, playerAccent(this@PlayerActivity, settings.accent, settings.dynamicColour).also(castScreen::tint))
@@ -292,11 +319,6 @@ class PlayerActivity : FragmentActivity() {
                 return@launchSafely
             }
             val item = launch.item ?: return@launchSafely finish()
-            if (!launch.allowed) {
-                Toast.makeText(this@PlayerActivity, launch.refusal, Toast.LENGTH_LONG).show()
-                finish()
-                return@launchSafely
-            }
             // Start preparing this item immediately; sibling episodes/channels splice in behind it.
             queue = listOf(item)
             start(item, deferSiblings = launch.hasSiblings)
@@ -366,6 +388,7 @@ class PlayerActivity : FragmentActivity() {
         tuneNext.attach(root)
         zap.attach(root)
         levelBars.attach(root)
+        stallBuffer.attach(root)
         castScreen.attach(root, playerView)
     }
 
@@ -614,6 +637,7 @@ class PlayerActivity : FragmentActivity() {
                 addListener(subtitleSearch.listener)
                 addListener(pills.listener)
                 addListener(zap.listener)
+                addListener(stallBuffer.listener)
             }
     }
 

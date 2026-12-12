@@ -46,6 +46,7 @@
     <string name="player_not_allowed">Esto está bloqueado en este perfil. Abre Tuned para desbloquearlo.</string>
     <string name="player_loading">Cargando…</string>
     <string name="player_resuming">Reanudando desde %1$s…</string>
+    <string name="player_buffering_progress">Búfer %1$d%%</string>
     <string name="sync_channel">Actualizando canales</string>
     <string name="sync_running">Actualizando canales y guía</string>
     <string name="sync_size_of">%1$s de %2$s</string>
@@ -196,6 +197,16 @@
     <string name="settings_guide_days">Días de guía que se guardan</string>
     <string name="settings_unmetered">Solo Wi-Fi</string>
     <string name="settings_unmetered_summary">Actualizar solo en redes sin límite de datos</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Conectado</string>
+    <string name="settings_vpn_not_connected">No conectado</string>
+    <string name="settings_require_vpn">Reproducir solo con una VPN conectada</string>
+    <string name="settings_require_vpn_summary">Bloquea abrir un stream hasta que tu app de VPN esté conectada. Las descargas guardadas sí se reproducen.</string>
+    <string name="vpn_open_settings">Abrir ajustes de VPN</string>
+    <string name="vpn_open_settings_summary">Abre la página de Android para las apps de VPN que ya usas</string>
+    <string name="vpn_required_title">Conecta una VPN para reproducir</string>
+    <string name="vpn_required_message">«Reproducir solo con una VPN conectada» está activado y no hay ninguna VPN activa. Abre tu app de VPN, conéctate y vuelve a intentarlo.</string>
+    <string name="vpn_badge_label">VPN conectada</string>
     <string name="refresh_off">Desactivado</string>
     <string name="settings_playback">Reproducción</string>
     <string name="settings_captions">Subtítulos</string>
@@ -485,6 +496,7 @@
     <string name="search_everything">Buscar en todo</string>
     <string name="search_nothing">No se encontró nada para \"%1$s\"</string>
     <string name="search_in_guide">En la guía</string>
+    <string name="search_badge_guide">Guía</string>
     <string name="search_guide_on_now">En emisión</string>
     <string name="voice_search">Buscar por voz</string>
     <string name="voice_prompt">Di un canal, película, serie o evento</string>

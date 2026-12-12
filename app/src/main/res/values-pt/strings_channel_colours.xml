@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Colorir canais a partir dos logos</string>
+    <string name="settings_channel_colours_summary">As linhas da TV ao vivo e o guia pegam uma cor suave do logo de cada canal, ou do nome quando não houver logo.</string>
+</resources>

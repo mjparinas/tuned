@@ -52,15 +52,18 @@ internal fun tintScrubber(
 
 private const val BUFFERED_ALPHA = 0x66
 
-/** Puts the pills under the title in [titles] and the clock at the end of the top bar, after the tools. */
+/** Puts the pills under the title in [titles] and the VPN key plus clock at the end of the top bar, after the tools. */
 internal fun addGlance(
     overlay: LinearLayout,
     titles: LinearLayout,
     pills: InfoPills,
+    vpn: VpnGlance = VpnGlance(overlay.context),
 ) {
     val density = overlay.resources.displayMetrics.density
     val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
     titles.addView(pills.view, LinearLayout.LayoutParams(wrap, wrap).apply { topMargin = (6 * density).toInt() })
+    // VPN key before the clock when a system VPN is up (docs/decisions/vpn.md); hidden otherwise.
+    overlay.addView(vpn.view, VpnGlance.layoutParams(density))
     overlay.addView(playerClock(overlay.context), LinearLayout.LayoutParams(wrap, wrap).apply { marginStart = (12 * density).toInt() })
 }
 

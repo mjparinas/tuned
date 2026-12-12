@@ -19,7 +19,9 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteOrderRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
+import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
+import com.tunedplayer.app.ui.MergeGroupsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.TvHome
@@ -59,6 +61,11 @@ internal fun ChannelsPage(
         label = { stringResource(phoneGuideLabel(it)) },
     ) { g -> vm.update { it.copy(phoneGuide = g) } }
     SwitchRow(
+        stringResource(R.string.settings_channel_colours),
+        settings.channelColours,
+        summary = stringResource(R.string.settings_channel_colours_summary),
+    ) { on -> vm.update { it.copy(channelColours = on) } }
+    SwitchRow(
         stringResource(R.string.settings_channel_numbers),
         settings.channelNumbers,
         stringResource(R.string.settings_channel_numbers_summary),
@@ -71,6 +78,12 @@ internal fun ChannelsPage(
     AppShortcutsRow(settings, vm)
     RecentSearchesRow(settings, vm)
     SettingRow(
+        stringResource(R.string.settings_home_rows),
+        stringResource(R.string.settings_home_rows_summary),
+        onClick = { onOpen(HomeRowsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
         stringResource(R.string.settings_favourite_order),
         stringResource(R.string.settings_favourite_order_summary),
         onClick = { onOpen(FavouriteOrderRoute) },
@@ -80,6 +93,12 @@ internal fun ChannelsPage(
         stringResource(R.string.lists_manage),
         stringResource(R.string.lists_manage_summary),
         onClick = { onOpen(ManageListsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.merge_groups),
+        stringResource(R.string.merge_groups_summary),
+        onClick = { onOpen(MergeGroupsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SectionHeader(stringResource(R.string.settings_header_hidden))

@@ -26,6 +26,7 @@ import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.ui.SettingsPageRoute
 import com.tunedplayer.app.ui.SettingsRoute
@@ -251,6 +252,10 @@ class SettingsScreenshots : Screenshots() {
         settings = DARK.copy(hiddenRegions = setOf("AU"), seenRegions = SampleData.regions + "AU"),
     )
 
+    /** Settings › Home rows: show, hide and reorder browse carousels (docs/decisions/playlist.md). */
+    @Test
+    fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
+
     @Test
     fun signOut() = shot(
         "settings-sign-out",
@@ -324,6 +329,16 @@ class SettingsScreenshots : Screenshots() {
         SettingsPageRoute(SettingsPage.GUIDE.name),
         wait = text(R.string.settings_reminder_lead),
         then = { compose.onNodeWithText(text(R.string.settings_notifications)).performScrollTo() },
+    )
+
+    /** Settings › Guide and refresh › Network: VPN status, Open VPN settings, and require-VPN (docs/decisions/vpn.md). */
+    @Test
+    fun vpnNetwork() = shot(
+        "settings-vpn-network",
+        SettingsPageRoute(SettingsPage.GUIDE.name),
+        wait = text(R.string.settings_require_vpn),
+        // Scroll to the require-VPN row (section headers are drawn uppercase and miss onNodeWithText).
+        then = { compose.onNodeWithText(text(R.string.settings_require_vpn)).performScrollTo() },
     )
 
     /** Tuned Premium › More devices on a signed-in account with lifetime Premium: one-time seats from Play. */

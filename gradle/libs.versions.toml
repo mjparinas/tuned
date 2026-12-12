@@ -22,6 +22,7 @@ tvprovider = "1.1.0"
 datastore = "1.3.0"
 media3 = "1.11.1"
 glance = "1.1.1"
+palette = "1.0.0"
 splashscreen = "1.2.0"
 profileinstaller = "1.4.1"
 benchmark = "1.5.0"
@@ -94,6 +95,8 @@ androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "medi
 androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
+# Soft Live TV row colours from each channel's logo (docs/decisions/branding.md).
+androidx-palette = { module = "androidx.palette:palette-ktx", version.ref = "palette" }
 # Brings the Cast framework (and MediaRouter) at the version Media3 is tested with.
 androidx-media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }

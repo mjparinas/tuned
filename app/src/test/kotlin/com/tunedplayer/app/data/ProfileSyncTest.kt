@@ -1,8 +1,10 @@
 package com.tunedplayer.app.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.data.db.CurrentProfileEntity
 import com.tunedplayer.app.data.db.FavouriteEntity
 import com.tunedplayer.app.data.db.HistoryEntity
@@ -12,18 +14,23 @@ import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.data.db.SeenEpisodeEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.db.WatchLaterEntity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Sync used to carry only the profile in use's favourites, watch later and lists, and no profiles at all, so a TV
  * restored from Drive had one "Me" and a phone's kids profile never arrived (Melvin, 2026-11-19: "Does this also sync
- * user accounts?"). Every profile now travels with its avatar, PIN hash and everything it keeps.
+ * user accounts?"). Every profile now travels with its avatar, PIN hash and everything it keeps, including Home rows.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -31,9 +38,21 @@ class ProfileSyncTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val phone = Room.inMemoryDatabaseBuilder(context, TunedDatabase::class.java).allowMainThreadQueries().build()
     private val tv = Room.inMemoryDatabaseBuilder(context, TunedDatabase::class.java).allowMainThreadQueries().build()
+    private val scope = TestScope(UnconfinedTestDispatcher() + Job())
+    private val phoneRows = store("phone_home_rows")
+    private val tvRows = store("tv_home_rows")
+
+    private fun store(name: String) = HomeRowStore(
+        context,
+        PreferenceDataStoreFactory.create(scope = scope.backgroundScope) {
+            File(context.filesDir, "$name.preferences_pb")
+        },
+    )
 
     @After
-    fun close() {
+    fun close() = runTest {
+        phoneRows.clear()
+        tvRows.clear()
         phone.close()
         tv.close()
     }
@@ -54,13 +73,15 @@ class ProfileSyncTest {
         p.insertSeen(listOf(SeenEpisodeEntity(500, "show", profileId = 1)))
         p.insertLists(listOf(ListEntity(77, "Sports", 0, 5, profileId = 1)))
         p.insertListItems(listOf(ListItemEntity(77, 600, 6, 0)))
+        val layout = HomeRows.setVisible(null, HomeRows.Id.RECENTLY_ADDED, true)
+        phoneRows.set(1, layout)
 
         // The TV had its own single profile, in use as profile 3.
         tv.sync().insertProfiles(listOf(ProfileEntity(3, "TV", 1, kids = false, pinHash = null, createdAt = 1)))
         tv.sync().setCurrent(CurrentProfileEntity(profileId = 3))
         tv.sync().insertFavourites(listOf(FavouriteEntity(999, 1, 1, profileId = 3)))
 
-        ProfileSync(tv).replace(ProfileSync(phone).profiles())
+        ProfileSync(tv, tvRows).replace(ProfileSync(phone, phoneRows).profiles())
 
         val t = tv.sync()
         assertEquals(listOf("Melvin", "Kids"), t.profiles().map { it.name })
@@ -72,10 +93,12 @@ class ProfileSyncTest {
         assertEquals(listOf(500L), t.seenEpisodes().map { it.itemId })
         assertEquals(listOf(77L to 1L), t.lists().map { it.id to it.profileId })
         assertEquals(listOf(600L), t.listItems().map { it.itemId })
+        assertEquals(layout, tvRows.get(1))
+        assertNull(tvRows.get(3))
         // Profile 3 is gone, so the first synced profile takes over on the TV.
         assertEquals(1L, t.currentProfile())
         // And the copy reads the same on both devices.
-        assertEquals(ProfileSync(phone).profiles(), ProfileSync(tv).profiles())
+        assertEquals(ProfileSync(phone, phoneRows).profiles(), ProfileSync(tv, tvRows).profiles())
     }
 
     @Test
@@ -84,7 +107,7 @@ class ProfileSyncTest {
         tv.sync().insertProfiles(listOf(ProfileEntity(2, "B", 0, false, null, 2)))
         tv.sync().setCurrent(CurrentProfileEntity(profileId = 2))
 
-        ProfileSync(tv).replace(ProfileSync(phone).profiles())
+        ProfileSync(tv, tvRows).replace(ProfileSync(phone, phoneRows).profiles())
 
         assertEquals(2L, tv.sync().currentProfile())
     }
@@ -94,7 +117,7 @@ class ProfileSyncTest {
         tv.sync().insertProfiles(listOf(ProfileEntity(1, "TV", 0, false, null, 1)))
         tv.sync().insertFavourites(listOf(FavouriteEntity(9, 1, 1, profileId = 1)))
 
-        ProfileSync(tv).replace(emptyList())
+        ProfileSync(tv, tvRows).replace(emptyList())
 
         assertEquals(listOf("TV"), tv.sync().profiles().map { it.name })
         assertEquals(listOf(9L), tv.sync().favourites().map { it.itemId })

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Rangées d\'accueil</string>
+    <string name="settings_home_rows_summary">Afficher, masquer et réordonner Continuer à regarder, Favoris et plus</string>
+    <string name="settings_home_rows_hint">Les changements s\'appliquent tout de suite sur Films et Séries. Événements en direct est la puce de la TV en direct. La watchlist Trakt apparaît quand vous êtes connecté à Trakt.</string>
+    <string name="home_row_trakt_watchlist">Watchlist Trakt</string>
+</resources>
