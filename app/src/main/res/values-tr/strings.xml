@@ -469,4 +469,9 @@
     <string name="search_guide_on_now">Şimdi yayında</string>
     <string name="voice_search">Sesle ara</string>
     <string name="voice_prompt">Bir kanal, film, dizi veya etkinlik söyle</string>
+    <string name="voice_error_failed">Duyulamadı. Tuned mikrofonuyla yeniden deneyin veya arama kutusunu seçip yazmak için OK’ye basın.</string>
+    <string name="voice_error_no_permission">Tuned’in sesle arama için mikrofona ihtiyacı var. Yine de arama kutusunu seçip yazmak için OK’ye basabilirsiniz.</string>
+    <string name="voice_error_no_match">Anlaşılamadı. Tuned mikrofonuyla yeniden deneyin veya arama kutusunu seçip yazmak için OK’ye basın.</string>
+    <string name="voice_mic_hint_tv">Mikrofondaki OK, Tuned’in sesli aramasını kullanır — kumandanın Asistan düğmesini değil.</string>
+    <string name="vod_import_in_progress">Filmler ve diziler alınıyor</string>
 </resources>

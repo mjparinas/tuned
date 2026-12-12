@@ -510,4 +510,9 @@
     <string name="search_guide_when" translatable="false">%1$s · %2$s</string>
     <string name="voice_search">Search by voice</string>
     <string name="voice_prompt">Say a channel, film, show or event</string>
+    <string name="voice_error_failed">Couldn\'t hear that. Try Tuned\'s mic again, or select the search box and press OK to type.</string>
+    <string name="voice_error_no_permission">Tuned needs the microphone to search by voice. You can still select the search box and press OK to type.</string>
+    <string name="voice_error_no_match">Didn\'t catch that. Try Tuned\'s mic again, or select the search box and press OK to type.</string>
+    <string name="voice_mic_hint_tv">OK on the mic uses Tuned\'s voice search — not the remote\'s Assistant button.</string>
+    <string name="vod_import_in_progress">Getting films and shows</string>
 </resources>

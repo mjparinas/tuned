@@ -2,6 +2,7 @@
 // session cookie and the account page; an app sign-in goes back to the app with a one-time code (the app link
 // /app/signed-in).
 import { appleFinish, clearStateCookie, googleFinish, newLink, newSession } from "../../lib/auth.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 export async function GET(request) {
     const url = new URL(request.url);
@@ -14,7 +15,7 @@ export async function GET(request) {
         );
         return finish(url.origin, done);
     } catch (error) {
-        console.error(error);
+        await reportError(error, "auth/callback");
         return redirect(`${url.origin}/account?error=failed`);
     }
 }
@@ -28,7 +29,7 @@ export async function POST(request) {
         const done = await appleFinish(url.origin, form.get("state"), form.get("code"), form.get("user"));
         return finish(url.origin, done);
     } catch (error) {
-        console.error(error);
+        await reportError(error, "auth/callback");
         return redirect(`${url.origin}/account?error=failed`);
     }
 }

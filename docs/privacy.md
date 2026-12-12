@@ -56,6 +56,8 @@ Settings › Updates and advanced › Report a problem can send Tuned what you w
 
 When **Send crash and error reports automatically** is on (the default, in Settings › Updates and advanced › Privacy), Tuned also sends the same kind of scrubbed crash or freeze report, or a short error digest when the app leaves the screen if there were errors and no crash went up that sitting, without you tapping Send to Tuned. At most a few of these go up each day. Switch the setting off at any time; signing out clears the bookkeeping for them on the device. Manual Send to Tuned still works either way.
 
+With the same setting on, the app also sends each crash, freeze and unexpected error to Tuned's server, which passes it on to Sentry, the error-tracking service Tuned uses to group and rank problems. Each one carries only the kind of error, its message, where in Tuned's code it happened, the app's version and build, and the device's maker, model and Android version. Network errors aren't sent. The app takes logins out of the message first, and Tuned's server then removes every web address, email address, network address, login-shaped text and anything in quotes (where a channel, film or playlist name could be) before Sentry sees it. No log, install id, account or network address goes to Sentry. The Samsung and Fire TV (Vega OS) apps and the website's pages send their errors the same way, and Tuned's server sends its own. Sentry keeps them for 90 days.
+
 ## Sharing and selling
 
 Tuned doesn't sell, rent or share your information. Nothing is used for advertising.

@@ -545,4 +545,9 @@
     <string name="search_guide_on_now">يُعرض الآن</string>
     <string name="voice_search">البحث الصوتي</string>
     <string name="voice_prompt">قل اسم قناة أو فيلم أو مسلسل أو حدث</string>
+    <string name="voice_error_failed">تعذّر السماع. حاول مجددًا بميكروفون Tuned، أو حدّد مربع البحث واضغط OK للكتابة.</string>
+    <string name="voice_error_no_permission">يحتاج Tuned إلى الميكروفون للبحث بالصوت. يمكنك مع ذلك تحديد مربع البحث والضغط على OK للكتابة.</string>
+    <string name="voice_error_no_match">لم يُفهم. حاول مجددًا بميكروفون Tuned، أو حدّد مربع البحث واضغط OK للكتابة.</string>
+    <string name="voice_mic_hint_tv">OK على الميكروفون يستخدم البحث الصوتي في Tuned — وليس زر المساعد في جهاز التحكم.</string>
+    <string name="vod_import_in_progress">جارٍ جلب الأفلام والمسلسلات</string>
 </resources>

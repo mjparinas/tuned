@@ -112,8 +112,26 @@ jobs:
           GIT_COMMIT: ${{ github.sha }}
         run: |
           echo "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          # Ties this build's error reports to its R8 mapping in Sentry (docs/decisions/diagnostics.md#sentry-melvin-2026-12-11).
+          SENTRY_PROGUARD_UUID="$(cat /proc/sys/kernel/random/uuid)"
+          echo "SENTRY_PROGUARD_UUID=$SENTRY_PROGUARD_UUID" >> "$GITHUB_ENV"
+          export SENTRY_PROGUARD_UUID
           ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks" ./gradlew ${{ matrix.task }}
           rm "$RUNNER_TEMP/upload.jks"
+      # The mapping goes to Sentry under the id built into the app, so its crash traces read as Tuned's real names.
+      # Skips with a notice until the SENTRY_AUTH_TOKEN secret exists.
+      - name: R8 mapping to Sentry
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: grademap
+          SENTRY_PROJECT: tuned-android
+          MAPPING: app/build/outputs/mapping/${{ matrix.variant }}/mapping.txt
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice::SENTRY_AUTH_TOKEN is not set, so the R8 mapping wasn't sent to Sentry; crash traces from this build will show renamed classes."
+            exit 0
+          fi
+          npx --yes @sentry/cli@2 upload-proguard --uuid "$SENTRY_PROGUARD_UUID" "$MAPPING" || echo "::warning::Couldn't send the R8 mapping to Sentry."
       # Handed to the publish job: the build and R8's mapping for it, so a crash or freeze trace from this release can
       # be decoded (docs/decisions/diagnostics.md).
       - uses: actions/upload-artifact@v7

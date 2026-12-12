@@ -11,6 +11,7 @@ import { hashRecovery, newRecoveryCodes, newSecret, otpauth, useRecovery, verify
 import { sameOrigin } from "./session.mjs";
 import { AUTOMATIONS } from "./automations.mjs";
 import { tunedMail } from "../emails.mjs";
+import { reportError } from "../sentry.mjs";
 
 const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 const TWO_FACTOR_TRIES = 5;
@@ -303,7 +304,7 @@ export function adminApi(deps) {
                 ...(done.sent !== undefined ? { sent: done.sent } : {}),
             });
         } catch (error) {
-            console.error(error);
+            await reportError(error, "admin/api");
             return json({ status: "unavailable" }, 503);
         }
     };

@@ -5,6 +5,7 @@ import { checkEntitlement } from "./play.mjs";
 import { retentionStore, thanksStore } from "./email-store.mjs";
 import { afterEntitlementSaved } from "./premium-retention.mjs";
 import { sendThanks } from "./premium-thanks.mjs";
+import { reportError } from "./sentry.mjs";
 
 const RECHECK_MS = 6 * 3_600_000;
 
@@ -23,7 +24,7 @@ export async function reportPlay(accountId, purchases, known, now = Date.now()) 
         try {
             found = await checkEntitlement(product, token);
         } catch (error) {
-            console.error(error);
+            await reportError(error, "account-api");
             continue;
         }
         if (!found) continue;
@@ -35,7 +36,7 @@ export async function reportPlay(accountId, purchases, known, now = Date.now()) 
             await sendThanks(entitlement, { store: thanksStore });
             await afterEntitlementSaved(entitlement, was, { store: retentionStore });
         } catch (error) {
-            console.error(error);
+            await reportError(error, "account-api");
         }
     }
 }

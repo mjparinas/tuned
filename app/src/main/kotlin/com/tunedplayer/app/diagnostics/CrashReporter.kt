@@ -84,6 +84,7 @@ object CrashReporter {
                     lastRestartMs = lastRestart(dir),
                     nowMs = now,
                 )
+            ErrorReports.saveCrash(app, error, thread.name, crashed = action != CrashPolicy.Action.KEEP_GOING)
             when (action) {
                 CrashPolicy.Action.KEEP_GOING -> {
                     AppLog.e(TAG, "Caught a failure on ${thread.name}; the app carries on", error)

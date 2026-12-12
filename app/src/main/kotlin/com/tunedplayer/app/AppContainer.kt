@@ -50,6 +50,7 @@ import com.tunedplayer.app.data.WatchedHistoryImport
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.diagnostics.AutoReport
 import com.tunedplayer.app.diagnostics.DeviceClock
+import com.tunedplayer.app.diagnostics.ErrorReports
 import com.tunedplayer.app.diagnostics.UsageStats
 import com.tunedplayer.app.diagnostics.loggingHandler
 import com.tunedplayer.app.player.TvCasting
@@ -316,6 +317,18 @@ class AppContainer(
             scope = appScope,
             base = { tvSignInUrl },
             installId = { usage.idIfOn() },
+            quietStart = quietStart,
+        )
+    }
+
+    /** Failures to Sentry through Tuned's server (docs/decisions/diagnostics.md#sentry-melvin-2026-12-11). */
+    val errorReports by lazy {
+        ErrorReports(
+            context = context,
+            http = { http },
+            settings = settings,
+            scope = appScope,
+            base = { tvSignInUrl },
             quietStart = quietStart,
         )
     }

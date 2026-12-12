@@ -3,6 +3,12 @@
     <string name="empty_favourites_live">Избранных каналов пока нет. Нажмите на сердечко у канала, чтобы он был здесь.</string>
     <string name="empty_favourites_movies">Избранных фильмов пока нет. Удерживайте постер и выберите «Добавить в избранное».</string>
     <string name="empty_favourites_shows">Избранных сериалов пока нет. Удерживайте постер и выберите «Добавить в избранное».</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d избранное ждёт, пока каналы, фильмы и сериалы догрузятся.</item>
+        <item quantity="few">%d избранных ждут, пока каналы, фильмы и сериалы догрузятся.</item>
+        <item quantity="many">%d избранных ждут, пока каналы, фильмы и сериалы догрузятся.</item>
+        <item quantity="other">%d избранного ждёт, пока каналы, фильмы и сериалы догрузятся.</item>
+    </plurals>
     <string name="empty_recent">Недавних каналов пока нет. Каналы, которые вы смотрите, появятся здесь, новые сверху.</string>
     <string name="empty_list_live">Этот список пуст. Удерживайте канал и выберите «Добавить в список».</string>
     <string name="empty_list_titles">Этот список пуст. Удерживайте постер и выберите «Добавить в список».</string>

@@ -5,6 +5,7 @@ import { command } from "./redis.mjs";
 import { orderKey } from "./play.mjs";
 import { list, removeFromSite, SITE_DAYS } from "./seats.mjs";
 import { load, orderKeyFor, save } from "./store.mjs";
+import { reportError } from "./sentry.mjs";
 
 const LOOKUPS_PER_HOUR = 10;
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -48,7 +49,7 @@ export async function siteRequest(request, removing) {
         await save(purchase, left);
         return json({ status: "ok", devices: list(left), nextRemovalDays: SITE_DAYS });
     } catch (error) {
-        console.error(error);
+        await reportError(error, "site");
         return json({ status: "unavailable" }, 503);
     }
 }

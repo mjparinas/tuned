@@ -3,6 +3,7 @@
 // `?then=check`, or the web player with `?then=watch`.
 import { googleRedirect, overLimit, signInReady, validChallenge } from "../../lib/auth.mjs";
 import { normalizeCode } from "../../lib/tv.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 const THEN = new Set(["check", "watch"]);
 
@@ -19,7 +20,7 @@ export async function GET(request) {
         if (!after) return Response.redirect(`${url.origin}/account?error=failed`, 302);
         return await googleRedirect(url.origin, after);
     } catch (error) {
-        console.error(error);
+        await reportError(error, "auth/google");
     }
     return Response.redirect(`${url.origin}/account?error=failed`, 302);
 }

@@ -3,6 +3,14 @@
     <string name="empty_favourites_live">لا توجد قنوات مفضلة بعد. انقر على القلب في أي قناة لإبقائها هنا.</string>
     <string name="empty_favourites_movies">لا توجد أفلام مفضلة بعد. اضغط مطولًا على ملصق واختر إضافة إلى المفضلة لإبقائه هنا.</string>
     <string name="empty_favourites_shows">لا توجد مسلسلات مفضلة بعد. اضغط مطولًا على ملصق واختر إضافة إلى المفضلة لإبقائه هنا.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="zero">%d مفضّل بانتظار انتهاء تحميل القنوات والأفلام والمسلسلات.</item>
+        <item quantity="one">مفضّل واحد بانتظار انتهاء تحميل القنوات والأفلام والمسلسلات.</item>
+        <item quantity="two">مفضّلان بانتظار انتهاء تحميل القنوات والأفلام والمسلسلات.</item>
+        <item quantity="few">%d مفضّلات بانتظار انتهاء تحميل القنوات والأفلام والمسلسلات.</item>
+        <item quantity="many">%d مفضّلًا بانتظار انتهاء تحميل القنوات والأفلام والمسلسلات.</item>
+        <item quantity="other">%d مفضّل بانتظار انتهاء تحميل القنوات والأفلام والمسلسلات.</item>
+    </plurals>
     <string name="empty_recent">لا توجد قنوات حديثة بعد. تظهر هنا القنوات التي تشاهدها، الأحدث أولًا.</string>
     <string name="empty_list_live">هذه القائمة فارغة. اضغط مطولًا على قناة واختر إضافة إلى قائمة لوضعها هنا.</string>
     <string name="empty_list_titles">هذه القائمة فارغة. اضغط مطولًا على ملصق واختر إضافة إلى قائمة لوضعه هنا.</string>

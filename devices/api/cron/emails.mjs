@@ -4,6 +4,7 @@
 import { candidates, recordSends } from "../../lib/email-store.mjs";
 import { GAP_MS, SERIES_START, mailReady, nextEmail, readerPlan, sendBatch, seriesMail, unsubscribeUrl } from "../../lib/emails.mjs";
 import { SERIES } from "../../lib/email-series.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 export async function GET(request) {
     const secret = process.env.CRON_SECRET;
@@ -30,7 +31,7 @@ export async function GET(request) {
         }
         return Response.json({ status: "ok", due: due.length, sent });
     } catch (error) {
-        console.error(error);
+        await reportError(error, "cron/emails");
         return Response.json({ status: "failed" }, { status: 500 });
     }
 }

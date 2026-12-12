@@ -28,6 +28,14 @@ interface LibraryDao {
     @Query("SELECT itemId FROM favourites WHERE profileId = $ME")
     fun favouriteIds(): Flow<List<Long>>
 
+    /**
+     * Favourite ids with no matching `items` row yet (account sync ahead of the catalogue, or a whole-show favourite
+     * that uses [com.tunedplayer.app.data.FavouriteShows] ids). [com.tunedplayer.app.data.FavouritesResolve] drops the
+     * show ids that already resolve through `show_groups`.
+     */
+    @Query("SELECT itemId FROM favourites WHERE profileId = $ME AND itemId NOT IN (SELECT id FROM items)")
+    suspend fun favouriteIdsWithoutItem(): List<Long>
+
     /** Every favourite, newest first: the Shows tab's Favourites row picks the whole shows from it. */
     @Query("SELECT * FROM favourites WHERE profileId = $ME ORDER BY addedAt DESC")
     fun favouritesNewest(): Flow<List<FavouriteEntity>>

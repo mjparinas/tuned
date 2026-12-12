@@ -3,6 +3,11 @@
     <string name="empty_favourites_live">Ancora nessun canale preferito. Tocca il cuore su un canale per tenerlo qui.</string>
     <string name="empty_favourites_movies">Ancora nessun film preferito. Tieni premuto un poster e scegli Aggiungi ai preferiti per tenerlo qui.</string>
     <string name="empty_favourites_shows">Ancora nessuna serie preferita. Tieni premuto un poster e scegli Aggiungi ai preferiti per tenerla qui.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d preferito è in attesa che canali, film e serie finiscano di caricarsi.</item>
+        <item quantity="many">%d preferiti sono in attesa che canali, film e serie finiscano di caricarsi.</item>
+        <item quantity="other">%d preferiti sono in attesa che canali, film e serie finiscano di caricarsi.</item>
+    </plurals>
     <string name="empty_recent">Ancora nessun canale recente. I canali che guardi compaiono qui, i più recenti per primi.</string>
     <string name="empty_list_live">Questo elenco è vuoto. Tieni premuto un canale e scegli Aggiungi a un elenco per metterlo qui.</string>
     <string name="empty_list_titles">Questo elenco è vuoto. Tieni premuto un poster e scegli Aggiungi a un elenco per metterlo qui.</string>

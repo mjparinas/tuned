@@ -37,7 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -316,6 +318,12 @@ fun SearchScreen(
     val recent by vm.recent.collectAsStateWithLifecycle()
     val ready = Search.ready(text)
     val shortQuery = text.isNotBlank() && !ready
+    var voiceError by remember { mutableStateOf<Int?>(null) }
+    val onVoiceFailure: (Int) -> Unit = { voiceError = it }
+    val onQuery: (String) -> Unit = {
+        voiceError = null
+        vm.query.value = it
+    }
 
     Scaffold(
         topBar = {
@@ -328,13 +336,13 @@ fun SearchScreen(
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                         }
-                        SearchBoxVoiceBefore({ vm.query.value = it }, Modifier.focusRequester(voiceFocus))
+                        SearchBoxVoiceBefore(onQuery, Modifier.focusRequester(voiceFocus), onFailure = onVoiceFailure)
                         TextField(
                             value = text,
-                            onValueChange = { vm.query.value = it },
+                            onValueChange = onQuery,
                             // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
                             placeholder = { Text(stringResource(R.string.search_hint)) },
-                            trailingIcon = searchBoxTrailing(text, { vm.query.value = it }),
+                            trailingIcon = searchBoxTrailing(text, onQuery, onVoiceFailure = onVoiceFailure),
                             // TV types on the docked pad under the results, never a modal that covers them.
                             readOnly = tv,
                             singleLine = true,
@@ -350,13 +358,22 @@ fun SearchScreen(
                                         if (tv) {
                                             Modifier.focusRing(SearchBoxShape, MaterialTheme.colorScheme.primary)
                                         } else {
-                                            Modifier.remoteTextInput(SearchBoxShape, text) { vm.query.value = it }
+                                            Modifier.remoteTextInput(SearchBoxShape, text, onQuery)
                                         },
                                     ).weight(1f)
                                     .heightIn(min = 52.dp)
                                     .focusRequester(focus),
                         )
-                        SearchBoxButtonsBeside(text, { vm.query.value = it })
+                        SearchBoxButtonsBeside(text, onQuery)
+                    }
+                    // Inline on TV (snackbars are easy to miss without focus); same line on phone under the box.
+                    voiceError?.let { res ->
+                        Text(
+                            stringResource(res),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+                        )
                     }
                     SearchScopeChips(scope) { vm.scope.value = it }
                 }
@@ -376,7 +393,7 @@ fun SearchScreen(
             if (!tv) return@Scaffold
             TvSearchKeyboard(
                 text = text,
-                onChange = { vm.query.value = it },
+                onChange = onQuery,
                 onDone = {
                     attempt("SearchFocus", "Couldn't focus results") { resultsFocus.requestFocus() }
                 },
@@ -388,7 +405,7 @@ fun SearchScreen(
         if (text.isBlank()) {
             IdleSearch(
                 recent = recent,
-                onSearch = { vm.query.value = it },
+                onSearch = onQuery,
                 onRemove = vm::forgetSearch,
                 onClear = vm::clearSearches,
                 modifier = Modifier.padding(padding),
