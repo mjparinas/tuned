@@ -100,6 +100,19 @@ class PlayerActivity : FragmentActivity() {
     }
     private val levelBars by lazy { LevelBars(this) }
 
+    /** Mid-playback stall: pause-to-buffer + bottom bar; see [StallBuffer]. */
+    private val stallBuffer by lazy {
+        StallBuffer(
+            activity = this,
+            player = { player },
+            playerView = { playerView },
+            buffer = { settings.buffer },
+            accent = { playerAccent(this, settings.accent, settings.dynamicColour) },
+            casting = { cast?.casting == true },
+            holdOpen = { autoTune?.searching == true || backups.searching },
+        )
+    }
+
     /** Picture size, frame rate and sound under the title; see [InfoPills]. */
     private val pills by lazy { InfoPills(this, { player }, { cast?.casting == true }) }
     private lateinit var tools: PlayerTools
@@ -366,6 +379,7 @@ class PlayerActivity : FragmentActivity() {
         tuneNext.attach(root)
         zap.attach(root)
         levelBars.attach(root)
+        stallBuffer.attach(root)
         castScreen.attach(root, playerView)
     }
 
@@ -614,6 +628,7 @@ class PlayerActivity : FragmentActivity() {
                 addListener(subtitleSearch.listener)
                 addListener(pills.listener)
                 addListener(zap.listener)
+                addListener(stallBuffer.listener)
             }
     }
 
