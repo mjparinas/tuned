@@ -41,7 +41,8 @@ enum class Accent { VIOLET, BLUE, TEAL, GREEN, ORANGE, PINK, RED }
 /** How the picture fills the screen: whole picture with bars, cropped to fill, or stretched. */
 enum class VideoFit { FIT, ZOOM, STRETCH }
 
-enum class StartTab { LIVE, MOVIES, SHOWS, LAST }
+/** Which browse tab opens with the app. [HOME] is For you. [LAST] reopens whichever tab was open. */
+enum class StartTab { HOME, LIVE, MOVIES, SHOWS, LAST }
 
 /** How much video to hold before and during playback: quick starts or fewer stalls. */
 enum class BufferMode(
@@ -112,7 +113,12 @@ data class AppSettings(
      * (less padding), below 1 shrinks (more padding). Only used on a TV.
      */
     val tvZoom: Float = 1f,
-    val startTab: StartTab = StartTab.LIVE,
+    val startTab: StartTab = StartTab.HOME,
+    /**
+     * The browse tab last open, as an index into Home's tabs (0 For you, 1 Live TV, 2 Movies, 3 Shows). A value saved
+     * before For you existed (0 Live, 1 Movies, 2 Shows) is moved up one on read until the next save
+     * ([SettingsRepository]).
+     */
     val lastTab: Int = 0,
     val hiddenRegions: Set<String> = emptySet(),
     /** Every country the playlist had at the last check, so a new one can follow the rest ([com.tunedplayer.app.core.NewRegions]). */
@@ -418,13 +424,21 @@ class SettingsRepository(
         context.dataStore.edit { prefs -> write(prefs, change(read(prefs))) }
     }
 
-    private fun read(p: Preferences): AppSettings = SETTING_FIELDS.fold(AppSettings()) { s, field -> field.read(p, s) }
+    private fun read(p: Preferences): AppSettings {
+        val s = SETTING_FIELDS.fold(AppSettings()) { acc, field -> field.read(p, acc) }
+        // For you took index 0. A last tab saved before that (and not yet rewritten) still counts Live as 0.
+        if (p[K.forYouTabShift] == true) return s
+        val stored = p[intPreferencesKey("last_tab")] ?: return s
+        return s.copy(lastTab = (stored + 1).coerceIn(0, LAST_TAB))
+    }
 
     private fun write(
         p: MutablePreferences,
         s: AppSettings,
     ) {
         SETTING_FIELDS.forEach { it.write(p, s) }
+        // The shift above reads the original index each time until a save records that this version has applied it.
+        p[K.forYouTabShift] = true
         p.remove(K.oldTmdbKey)
     }
 
@@ -433,10 +447,16 @@ class SettingsRepository(
 
         /** The per-device TMDB key from before it was built in; deleted on the next save, so it leaves synced copies too. */
         val oldTmdbKey = stringPreferencesKey("tmdb_key")
+
+        /** Set once For you's tab index has been applied to [AppSettings.lastTab]. Not a synced setting. */
+        val forYouTabShift = booleanPreferencesKey("for_you_tab_shifted")
     }
 
     private companion object {
         /** Sync times, the open tab and the profile mirror belong to this phone; sync leaves them out. */
         val DEVICE_ONLY = SETTING_FIELDS.filter { it.deviceOnly }.map { it.key.name }.toSet()
+
+        /** Home's last tab index: For you, Live TV, Movies, Shows. */
+        const val LAST_TAB = 3
     }
 }

@@ -38,8 +38,9 @@
         "key": "start_tab",
         "type": "choice",
         "label": "Open on",
-        "default": "LIVE",
+        "default": "HOME",
         "options": [
+          ["HOME", "For you"],
           ["LIVE", "Live TV"],
           ["MOVIES", "Movies"],
           ["SHOWS", "Shows"],

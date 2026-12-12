@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
  * Every list query takes the same filters: hidden regions, whether adult categories show, an optional category and
  * an optional search. Region NULL (no country found) always shows.
  */
+@Suppress("TooManyFunctions") // For you shelves sit beside the lists whose filters they reuse.
 @Dao
 interface ItemDao {
     /**
@@ -87,6 +88,25 @@ interface ItemDao {
         quality: String,
         genre: Int,
     ): PagingSource<Int, ChannelWithNow>
+
+    /**
+     * Favourite channels for For you, in their own order, at most [HOME_SHELF]. [group], [query], [topic], [quality]
+     * and [genre] stay empty so the shelf is not narrowed; [quick] is `any` so every country stays.
+     */
+    @Suppress("LongParameterList") // The same Live TV filters as [favouriteChannels], so the shelf is one read.
+    @Query("$LIVE_FAVOURITES $LIVE_FAVOURITES_ORDER LIMIT $HOME_SHELF")
+    fun homeFavouriteChannels(
+        now: Long,
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+        query: String,
+        match: String,
+        topic: String,
+        quick: List<String>,
+        quality: String,
+        genre: Int,
+    ): Flow<List<ChannelWithNow>>
 
     /** Channels watched lately, latest first. */
     @Suppress("LongParameterList") // Every Live TV filter is a parameter of the one query, so the list stays one read.
@@ -205,6 +225,19 @@ interface ItemDao {
         adult: Boolean,
         limit: Int,
     ): List<ItemEntity>
+
+    /** Highest rated films For you already has a TMDB score for, hidden countries and groups left out. */
+    @Query(
+        "SELECT * FROM items i WHERE i.kind = 1 AND i.topRating IS NOT NULL " +
+            "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
+            "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+            "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+            "ORDER BY i.topRating DESC, i.sortOrder LIMIT $HOME_SHELF",
+    )
+    fun homeTopMovies(
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<ItemEntity>>
 
     @Query(
         """
@@ -344,3 +377,6 @@ interface ItemDao {
     @Query("SELECT COALESCE(region, 'none') AS region, COUNT(*) AS count FROM items GROUP BY region ORDER BY count DESC")
     fun regions(): Flow<List<RegionCount>>
 }
+
+/** How many titles a For you shelf keeps. */
+internal const val HOME_SHELF = 20

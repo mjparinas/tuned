@@ -105,6 +105,7 @@ internal fun ChannelsPage(
 }
 
 private fun startTabLabel(tab: StartTab): Int = when (tab) {
+    StartTab.HOME -> R.string.tab_for_you
     StartTab.LIVE -> R.string.tab_live
     StartTab.MOVIES -> R.string.tab_movies
     StartTab.SHOWS -> R.string.tab_shows

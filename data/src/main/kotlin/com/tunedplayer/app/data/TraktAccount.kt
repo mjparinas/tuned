@@ -2,6 +2,7 @@ package com.tunedplayer.app.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Trakt
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
@@ -82,6 +83,12 @@ class TraktAccount(
     private data class TitleYear(
         val title: String,
         val year: Int? = null,
+    )
+
+    @Serializable
+    private data class WatchlistRow(
+        val movie: TitleYear? = null,
+        val show: TitleYear? = null,
     )
 
     @Serializable
@@ -246,6 +253,28 @@ class TraktAccount(
             page++
         }
         return out
+    }
+
+    /**
+     * Films or shows on the person's watchlist, newest first, as titles For you can match into the playlist
+     * ([TitleMatch]). Null when signed out or Trakt couldn't be reached.
+     */
+    suspend fun watchlist(shows: Boolean): List<TitleMatch.Wanted>? {
+        if (!available) return null
+        val token = token() ?: return null
+        val answer = get(Trakt.watchlistPath(shows), token) ?: return null
+        if (answer.first != HTTP_OK) {
+            AppLog.w(TAG, "Trakt watchlist failed (HTTP ${answer.first})")
+            return null
+        }
+        val rows =
+            attempt(TAG, "Couldn't read Trakt's watchlist") {
+                json.decodeFromString(ListSerializer(WatchlistRow.serializer()), answer.second)
+            }.getOrNull() ?: return null
+        return rows.mapNotNull { row ->
+            val title = if (shows) row.show else row.movie
+            title?.let { TitleMatch.Wanted(it.title, it.year) }
+        }
     }
 
     /**

@@ -1,0 +1,209 @@
+package com.tunedplayer.app.ui.browse
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.tunedplayer.app.R
+import com.tunedplayer.app.ui.common.StartFocus
+import com.tunedplayer.app.ui.common.focusGrow
+import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.startFocus
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** How long a hero page stays before the next one, unless the person is moving it. */
+private const val ADVANCE_MS = 6_000L
+
+private val HeroShape = RoundedCornerShape(20.dp)
+
+/**
+ * For you's hero: a wide picture, what the title is, and More info. It advances on its own and waits while a finger
+ * or the remote is on it.
+ */
+@Composable
+internal fun HeroCarousel(
+    slides: List<HeroSlide>,
+    modifier: Modifier = Modifier,
+    onMoreInfo: (HeroSlide) -> Unit,
+) {
+    if (slides.isEmpty()) return
+    val pager = rememberPagerState(pageCount = { slides.size })
+    val start = rememberStartFocus()
+    val scope = rememberCoroutineScope()
+    var paused by remember { mutableStateOf(false) }
+    val page = pager.currentPage.coerceIn(0, slides.lastIndex)
+    val slide = slides[page]
+    LaunchedEffect(page, paused, slides.size) {
+        if (paused || slides.size < 2) return@LaunchedEffect
+        delay(ADVANCE_MS)
+        if (!pager.isScrollInProgress) pager.animateScrollToPage((page + 1) % slides.size)
+    }
+    val height = (LocalConfiguration.current.screenHeightDp * HERO_FRACTION).dp
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(HeroShape)
+            .focusRing(HeroShape, MaterialTheme.colorScheme.primary)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown || slides.size < 2) return@onPreviewKeyEvent false
+                val delta =
+                    when (event.key) {
+                        Key.DirectionRight -> 1
+                        Key.DirectionLeft -> -1
+                        else -> return@onPreviewKeyEvent false
+                    }
+                scope.launch { pager.animateScrollToPage((page + delta + slides.size) % slides.size) }
+                true
+            }.pointerInput(slides.size) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    paused = true
+                    waitForUpOrCancellation()
+                    paused = false
+                }
+            },
+    ) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
+            val picture = slides[index].image
+            if (picture != null) {
+                AsyncImage(
+                    model = picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
+            }
+        }
+        val scrim = if (slide.image != null) Color.Black else Color.Transparent
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, scrim.copy(alpha = 0.2f), scrim.copy(alpha = 0.86f)))),
+        )
+        HeroCopy(
+            slide,
+            onMore = { onMoreInfo(slide) },
+            start = start,
+            page = page,
+            count = slides.size,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+    }
+}
+
+@Composable
+private fun HeroCopy(
+    slide: HeroSlide,
+    onMore: () -> Unit,
+    start: StartFocus,
+    page: Int,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    val ink = if (slide.image != null) Color.White else MaterialTheme.colorScheme.onSurface
+    val muted = ink.copy(alpha = 0.84f)
+    Column(modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(slide.badge),
+            color = MaterialTheme.colorScheme.onPrimary,
+            style = MaterialTheme.typography.labelMedium,
+            modifier =
+                Modifier
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        Text(slide.title, color = ink, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val meta = heroMeta(slide)
+        if (meta.isNotEmpty()) {
+            Text(meta, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        slide.overview?.let {
+            Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        Button(
+            onClick = onMore,
+            modifier =
+                Modifier
+                    .focusGrow()
+                    .startFocus(start)
+                    .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
+        ) {
+            Text(stringResource(R.string.for_you_more_info))
+        }
+        if (count > 1) {
+            val dots = stringResource(R.string.for_you_hero_page, page + 1, count)
+            Row(
+                Modifier.semantics { contentDescription = dots },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(count) { index ->
+                    val on = index == page
+                    Box(
+                        Modifier
+                            .size(if (on) 8.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (on) ink else ink.copy(alpha = 0.4f)),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun heroMeta(slide: HeroSlide): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return listOfNotNull(slide.year, slide.rating?.let { String.format(locale, "%.1f", it) }).joinToString(" · ")
+}
+
+private const val HERO_FRACTION = 0.56f

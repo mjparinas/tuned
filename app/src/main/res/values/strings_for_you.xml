@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">For you</string>
+    <string name="for_you_empty">Nothing picked out yet. Live TV, Movies and Shows are one tap away.</string>
+    <string name="for_you_view_all">View all</string>
+    <string name="for_you_more_info">More info</string>
+    <string name="for_you_hero_continue">Continue</string>
+    <string name="for_you_hero_favourite">Favourite</string>
+    <string name="for_you_hero_popular">Popular</string>
+    <string name="for_you_live_events">Live events today</string>
+    <string name="for_you_favourite_channels">Favourite channels</string>
+    <string name="for_you_favourite_movies">Favourite movies</string>
+    <string name="for_you_favourite_shows">Favourite shows</string>
+    <string name="for_you_watchlist">Trakt watchlist</string>
+    <string name="for_you_trending_movies">Trending movies</string>
+    <string name="for_you_trending_shows">Trending shows</string>
+    <string name="for_you_popular_movies">Popular movies</string>
+    <string name="for_you_popular_shows">Popular shows</string>
+    <string name="for_you_hero_page">Title %1$d of %2$d</string>
+</resources>
