@@ -251,6 +251,23 @@ internal fun RefreshBar(progress: SyncProgress) {
 }
 
 /**
+ * After Live TV is already browseable, films and shows may still be importing. Same place as [RefreshBar], with a lead
+ * line that names VOD so Movies/Shows don't look empty without an explanation.
+ */
+@Composable
+internal fun VodImportBar(progress: SyncProgress) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            stringResource(R.string.vod_import_in_progress) + " · " + SyncText.describe(LocalContext.current, progress),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        SyncProgressBar(progress, Modifier.fillMaxWidth())
+    }
+}
+
+/**
  * The first download finished (delight audit, 2026-12-05): instead of the steps jumping straight to the lists, a tick,
  * "All set" and what came in ("4,212 channels · 9,870 films · 1,204 shows") show for a moment, then the lists. A tap or
  * any remote key goes on at once. Home shows it only after watching the first download, never when the channels were

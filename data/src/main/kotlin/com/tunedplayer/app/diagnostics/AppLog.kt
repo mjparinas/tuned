@@ -57,6 +57,12 @@ object AppLog {
     @Volatile private var secrets: List<String> = emptyList()
 
     /**
+     * Set by the app: every ERROR line that carries a failure is also handed here, for Sentry (the app's
+     * `ErrorReports`, docs/decisions/diagnostics.md#sentry-melvin-2026-12-11). It must not log at ERROR itself.
+     */
+    @Volatile var onFailure: ((tag: String, error: Throwable) -> Unit)? = null
+
+    /**
      * The login in use, so it is masked even where it doesn't look like one. Values shorter than 3 are ignored. Each is
      * also masked as it appears inside a link (`p%40ss` for `p@ss`), because an Xtream playlist's live links are
      * `http://host/<user>/<pass>/<id>` with no `/live/` for [LogScrubber] to spot.
@@ -130,6 +136,19 @@ object AppLog {
         }
         _changes.value++
         if (BuildConfig.DEBUG) logcat(entry)
+        if (level == LogLevel.ERROR && error != null) handOn(tag, error)
+    }
+
+    @Suppress("TooGenericExceptionCaught", "SwallowedException") // a failing listener must never break logging
+    private fun handOn(
+        tag: String,
+        error: Throwable,
+    ) {
+        try {
+            onFailure?.invoke(tag, error)
+        } catch (_: Exception) {
+            // Reporting is best effort.
+        }
     }
 
     private fun logcat(entry: LogEntry) {

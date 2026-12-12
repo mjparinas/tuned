@@ -8,6 +8,7 @@ import { entitlement, recordEvent, markRefunded, saveEntitlement, setStripeCusto
 import { retentionStore, thanksStore } from "../../lib/email-store.mjs";
 import { afterEntitlementSaved } from "../../lib/premium-retention.mjs";
 import { sendThanks } from "../../lib/premium-thanks.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 export async function POST(request) {
     const payload = await request.text();
@@ -37,7 +38,7 @@ export async function POST(request) {
         return new Response("ok");
     } catch (error) {
         // Stripe retries a failed event for three days, so a short outage loses nothing.
-        console.error(error);
+        await reportError(error, "stripe/webhook");
         return new Response("try again", { status: 500 });
     }
 }

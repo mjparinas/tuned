@@ -3,10 +3,17 @@
     <string name="empty_favourites_live">Nie masz jeszcze ulubionych kanałów. Stuknij serce przy kanale, aby go tu zatrzymać.</string>
     <string name="empty_favourites_movies">Nie masz jeszcze ulubionych filmów. Przytrzymaj plakat i wybierz Dodaj do ulubionych.</string>
     <string name="empty_favourites_shows">Nie masz jeszcze ulubionych seriali. Przytrzymaj plakat i wybierz Dodaj do ulubionych.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d ulubione czeka, aż skończą się ładować kanały, filmy i seriale.</item>
+        <item quantity="few">%d ulubione czekają, aż skończą się ładować kanały, filmy i seriale.</item>
+        <item quantity="many">%d ulubionych czeka, aż skończą się ładować kanały, filmy i seriale.</item>
+        <item quantity="other">%d ulubionego czeka, aż skończą się ładować kanały, filmy i seriale.</item>
+    </plurals>
     <string name="empty_recent">Brak ostatnich kanałów. Oglądane kanały pojawią się tutaj, od najnowszych.</string>
     <string name="empty_list_live">Ta lista jest pusta. Przytrzymaj kanał i wybierz Dodaj do listy.</string>
     <string name="empty_list_titles">Ta lista jest pusta. Przytrzymaj plakat i wybierz Dodaj do listy.</string>
     <string name="search_hint">Szukaj kanałów, filmów i seriali oraz tego, co w tym tygodniu jest w programie.</string>
+    <string name="search_type_more">Wpisz co najmniej 3 litery, aby wyszukać</string>
     <string name="search_recent">Ostatnie wyszukiwania</string>
     <string name="search_recent_clear">Wyczyść wszystko</string>
     <string name="search_recent_remove">Usuń %1$s</string>

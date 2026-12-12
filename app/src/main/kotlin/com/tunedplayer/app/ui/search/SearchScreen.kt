@@ -2,6 +2,7 @@ package com.tunedplayer.app.ui.search
 
 import android.app.Application
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,11 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -34,7 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -69,9 +74,11 @@ import com.tunedplayer.app.ui.common.SearchBoxShape
 import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
 import com.tunedplayer.app.ui.common.SearchStartFocus
 import com.tunedplayer.app.ui.common.TimeLabels
+import com.tunedplayer.app.ui.common.TvSearchKeyboard
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberTimeLabels
+import com.tunedplayer.app.ui.common.rememberVoiceSearchAvailable
 import com.tunedplayer.app.ui.common.remoteTextInput
 import com.tunedplayer.app.ui.common.searchBoxTrailing
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -95,6 +102,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Which catalogue kinds Search everything includes; All keeps the Live → Movies → Shows → Guide groups. */
+enum class SearchScope {
+    ALL,
+    LIVE,
+    MOVIES,
+    SHOWS,
+    GUIDE,
+}
+
 /** One search across Live TV, Movies and Shows, typed or spoken (also what the Assistant and TV remote open). */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class SearchViewModel(
@@ -102,6 +118,7 @@ class SearchViewModel(
 ) : AndroidViewModel(app) {
     private val container = app.container
     val query = MutableStateFlow("")
+    val scope = MutableStateFlow(SearchScope.ALL)
 
     /**
      * What a search found so far. Each section lands as soon as its own read is done (Melvin, 2026-11-28: "make the
@@ -125,20 +142,23 @@ class SearchViewModel(
     val results =
         combine(
             query.debounce(200).distinctUntilChanged(),
+            scope,
             container.settings.settings,
-        ) { q, s -> Triple(q, s.hiddenKeys(), s.showAdult) }
-            .flatMapLatest { (q, hidden, adult) ->
+        ) { q, scope, s -> Triple(q to scope, s.hiddenKeys(), s.showAdult) }
+            .flatMapLatest { (qScope, hidden, adult) ->
+                val (q, scope) = qScope
                 val text = Search.normalize(q).trim()
-                if (text.isEmpty()) {
-                    flowOf(null)
-                } else {
-                    search(text, hidden, adult).onEach { if (it.done && !it.empty) found = q.trim() }
+                when {
+                    text.isEmpty() -> flowOf(null)
+                    !Search.ready(q) -> flowOf(null)
+                    else -> search(text, scope, hidden, adult).onEach { if (it.done && !it.empty) found = q.trim() }
                 }
             }.onEach { shown = it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private fun search(
         text: String,
+        scope: SearchScope,
         hidden: List<String>,
         adult: Boolean,
     ): Flow<Results> = channelFlow {
@@ -149,7 +169,15 @@ class SearchViewModel(
         val now = System.currentTimeMillis()
         val lock = Mutex()
         var found = Results(now = now, done = false)
-        var left = SECTIONS
+        val wantLive = scope == SearchScope.ALL || scope == SearchScope.LIVE
+        val wantMovies = scope == SearchScope.ALL || scope == SearchScope.MOVIES
+        val wantShows = scope == SearchScope.ALL || scope == SearchScope.SHOWS
+        val wantGuide = scope == SearchScope.ALL || scope == SearchScope.GUIDE
+        var left = listOf(wantLive, wantMovies, wantShows, wantGuide).count { it }
+        if (left == 0) {
+            send(Results(now = now, done = true))
+            return@channelFlow
+        }
 
         // The four lists are separate reads, so they run side by side on the database's reader connections, and
         // each one shows as soon as it's read. A failed one is logged and stays empty; the rest still show.
@@ -165,11 +193,23 @@ class SearchViewModel(
                 send(found)
             }
         }
-        section("channels", { GuideSearchIndex.searchChannels(db, text, match, now, hidden, adult, LIMIT) }) { copy(channels = it) }
-        section("films", { items.searchMovies(match, hidden, adult, LIMIT) }) { copy(movies = it) }
-        section("shows", { items.searchShows(match, hidden, adult, LIMIT) }) { copy(shows = it) }
+        if (wantLive) {
+            section("channels", { GuideSearchIndex.searchChannels(db, text, match, now, hidden, adult, LIMIT) }) {
+                copy(channels = it)
+            }
+        }
+        if (wantMovies) {
+            section("films", { items.searchMovies(match, hidden, adult, LIMIT) }) { copy(movies = it) }
+        }
+        if (wantShows) {
+            section("shows", { items.searchShows(match, hidden, adult, LIMIT) }) { copy(shows = it) }
+        }
         // The whole week's guide, not only what's on within the hour (Melvin, 2026-11-20).
-        section("the guide", { GuideSearchIndex.search(db, text, now, hidden, adult, GUIDE_LIMIT) }) { copy(guide = it) }
+        if (wantGuide) {
+            section("the guide", { GuideSearchIndex.search(db, text, now, hidden, adult, GUIDE_LIMIT) }) {
+                copy(guide = it)
+            }
+        }
     }
 
     /** The last words that found something, kept as a recent search when the person leaves the screen. */
@@ -235,7 +275,6 @@ class SearchViewModel(
     private companion object {
         const val LIMIT = 25
         const val GUIDE_LIMIT = 40
-        const val SECTIONS = 4
     }
 }
 
@@ -252,51 +291,96 @@ fun SearchScreen(
 ) {
     LaunchedEffect(initialQuery) { if (initialQuery.isNotBlank()) vm.query.value = initialQuery }
     val text by vm.query.collectAsStateWithLifecycle()
+    val scope by vm.scope.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
     val favourites by vm.favourites.collectAsStateWithLifecycle()
     val times = rememberTimeLabels()
     val focus = remember { FocusRequester() }
     val voiceFocus = remember { FocusRequester() }
-    SearchStartFocus(box = focus, mic = voiceFocus, enabled = initialQuery.isBlank())
+    val keyboardFocus = remember { FocusRequester() }
+    val resultsFocus = remember { FocusRequester() }
+    val tv = isTelevision()
+    val voiceAvailable = rememberVoiceSearchAvailable()
+    // On a TV the docked keyboard is the typer; open on the mic when voice works, otherwise the first key.
+    if (tv) {
+        LaunchedEffect(Unit) {
+            if (initialQuery.isBlank()) {
+                attempt("SearchFocus", "Couldn't focus search") {
+                    (if (voiceAvailable) voiceFocus else keyboardFocus).requestFocus()
+                }
+            }
+        }
+    } else {
+        SearchStartFocus(box = focus, mic = voiceFocus, enabled = initialQuery.isBlank())
+    }
     // Leaving for a result or going back keeps what was found as a recent search.
     DisposableEffect(vm) { onDispose { vm.keepSearch() } }
     val recent by vm.recent.collectAsStateWithLifecycle()
+    val ready = Search.ready(text)
+    val shortQuery = text.isNotBlank() && !ready
+    var voiceError by remember { mutableStateOf<Int?>(null) }
+    val onVoiceFailure: (Int) -> Unit = { voiceError = it }
+    val onQuery: (String) -> Unit = {
+        voiceError = null
+        vm.query.value = it
+    }
 
     Scaffold(
         topBar = {
             Surface(color = MaterialTheme.colorScheme.surface) {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                    SearchBoxVoiceBefore({ vm.query.value = it }, Modifier.focusRequester(voiceFocus))
-                    TextField(
-                        value = text,
-                        onValueChange = { vm.query.value = it },
-                        // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
-                        placeholder = { Text(stringResource(R.string.search_hint)) },
-                        trailingIcon = searchBoxTrailing(text, { vm.query.value = it }),
-                        readOnly = isTelevision(),
-                        singleLine = true,
-                        shape = SearchBoxShape,
-                        colors =
-                            TextFieldDefaults.colors(
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                            ),
-                        modifier =
-                            Modifier
-                                .remoteTextInput(SearchBoxShape, text) { vm.query.value = it }
-                                .weight(1f)
-                                .heightIn(min = 52.dp)
-                                .focusRequester(focus),
-                    )
-                    SearchBoxButtonsBeside(text, { vm.query.value = it })
+                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                        }
+                        SearchBoxVoiceBefore(onQuery, Modifier.focusRequester(voiceFocus), onFailure = onVoiceFailure)
+                        TextField(
+                            value = text,
+                            onValueChange = onQuery,
+                            // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
+                            placeholder = { Text(stringResource(R.string.search_hint)) },
+                            trailingIcon = searchBoxTrailing(text, onQuery, onVoiceFailure = onVoiceFailure),
+                            // TV types on the docked pad under the results, never a modal that covers them.
+                            readOnly = tv,
+                            singleLine = true,
+                            shape = SearchBoxShape,
+                            colors =
+                                TextFieldDefaults.colors(
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                ),
+                            modifier =
+                                Modifier
+                                    .then(
+                                        if (tv) {
+                                            Modifier.focusRing(SearchBoxShape, MaterialTheme.colorScheme.primary)
+                                        } else {
+                                            Modifier.remoteTextInput(SearchBoxShape, text, onQuery)
+                                        },
+                                    ).weight(1f)
+                                    .heightIn(min = 52.dp)
+                                    .focusRequester(focus),
+                        )
+                        SearchBoxButtonsBeside(text, onQuery)
+                    }
+                    // Inline on TV (snackbars are easy to miss without focus); same line on phone under the box.
+                    voiceError?.let { res ->
+                        Text(
+                            stringResource(res),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                    }
+                    SearchScopeChips(scope) { vm.scope.value = it }
                 }
             }
         },
         floatingActionButton = {
+            // Tune when Live hits are on screen (All or the Live chip), same job the Live tab FAB used to do on a TV.
             if (results?.channels?.isNotEmpty() == true) {
                 ExtendedFloatingActionButton(
                     onClick = { onTune(text.trim()) },
@@ -305,15 +389,40 @@ fun SearchScreen(
                 )
             }
         },
+        bottomBar = {
+            if (!tv) return@Scaffold
+            TvSearchKeyboard(
+                text = text,
+                onChange = onQuery,
+                onDone = {
+                    attempt("SearchFocus", "Couldn't focus results") { resultsFocus.requestFocus() }
+                },
+                firstKey = keyboardFocus,
+            )
+        },
     ) { padding ->
         // Nothing typed yet: the last few searches to tap again, or what can be searched.
         if (text.isBlank()) {
             IdleSearch(
                 recent = recent,
-                onSearch = { vm.query.value = it },
+                onSearch = onQuery,
                 onRemove = vm::forgetSearch,
                 onClear = vm::clearSearches,
                 modifier = Modifier.padding(padding),
+            )
+            return@Scaffold
+        }
+        if (shortQuery) {
+            Text(
+                stringResource(R.string.search_type_more),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier =
+                    Modifier
+                        .padding(padding)
+                        .padding(24.dp)
+                        .focusRequester(resultsFocus)
+                        .focusable(),
             )
             return@Scaffold
         }
@@ -327,18 +436,29 @@ fun SearchScreen(
                 stringResource(R.string.search_nothing, text.trim()),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(padding).padding(24.dp),
+                modifier =
+                    Modifier
+                        .padding(padding)
+                        .padding(24.dp)
+                        .focusRequester(resultsFocus)
+                        .focusable(),
             )
             return@Scaffold
         }
         LazyColumn(
-            modifier = Modifier.padding(padding).fillMaxSize(),
+            modifier =
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .focusRequester(resultsFocus)
+                    .focusable(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (r == null) return@LazyColumn
             // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
-            // and shows (Melvin, 2026-12-08). In the guide stays under those three.
+            // and shows (Melvin, 2026-12-08). In the guide stays under those three. A single scope chip flattens to that
+            // kind only (still under its section header when All is chosen).
             section(R.string.tab_live, r.channels) { c ->
                 val favourite = c.id in favourites
                 ResultRow(c.name, c.nowTitle ?: c.groupName, c.logo, trailing = {
@@ -358,6 +478,33 @@ fun SearchScreen(
                     if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchScopeChips(
+    scope: SearchScope,
+    onScope: (SearchScope) -> Unit,
+) {
+    val chips =
+        listOf(
+            SearchScope.ALL to R.string.filter_all,
+            SearchScope.LIVE to R.string.tab_live,
+            SearchScope.MOVIES to R.string.tab_movies,
+            SearchScope.SHOWS to R.string.tab_shows,
+            SearchScope.GUIDE to R.string.search_in_guide,
+        )
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(chips, key = { it.first.name }) { (value, label) ->
+            FilterChip(
+                selected = scope == value,
+                onClick = { onScope(value) },
+                label = { Text(stringResource(label)) },
+            )
         }
     }
 }

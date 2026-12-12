@@ -70,6 +70,7 @@ class TunedApp :
         container.quietStart.begin()
         // Crash and error digests wait on QuietStart too (docs/decisions/diagnostics.md › Automatic reports).
         container.autoReport.start()
+        container.errorReports.start()
         // A sign-out the app was closed in the middle of finishes now, before the first screen is chosen.
         container.reset.resumeIfPending()
         container.appScope.launchSafely("Freeze") {

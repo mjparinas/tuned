@@ -3,6 +3,7 @@
 import * as data from "../../lib/admin/data.mjs";
 import { command } from "../../lib/redis.mjs";
 import { alertsToSend, resendMailer } from "../../lib/admin/automations.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 export async function GET(request) {
     const secret = process.env.CRON_SECRET;
@@ -27,7 +28,7 @@ export async function GET(request) {
         if (new Date(now).getUTCHours() === 4) await data.prune();
         return Response.json({ status: "ok", sent: alerts.map((a) => a.kind) });
     } catch (error) {
-        console.error(error);
+        await reportError(error, "cron/admin");
         return Response.json({ status: "failed" }, { status: 500 });
     }
 }

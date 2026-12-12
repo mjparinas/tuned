@@ -469,4 +469,9 @@
     <string name="search_guide_on_now">Läuft gerade</string>
     <string name="voice_search">Sprachsuche</string>
     <string name="voice_prompt">Sag einen Sender, Film, eine Serie oder ein Event</string>
+    <string name="voice_error_failed">Das war nicht zu verstehen. Nochmals mit Tuneds Mikrofon versuchen oder das Suchfeld wählen und OK drücken, um zu tippen.</string>
+    <string name="voice_error_no_permission">Tuned braucht das Mikrofon für die Sprachsuche. Du kannst trotzdem das Suchfeld wählen und OK drücken, um zu tippen.</string>
+    <string name="voice_error_no_match">Nicht verstanden. Nochmals mit Tuneds Mikrofon versuchen oder das Suchfeld wählen und OK drücken, um zu tippen.</string>
+    <string name="voice_mic_hint_tv">OK auf dem Mikrofon startet Tuneds Sprachsuche — nicht die Assistenten-Taste der Fernbedienung.</string>
+    <string name="vod_import_in_progress">Filme und Serien werden geladen</string>
 </resources>

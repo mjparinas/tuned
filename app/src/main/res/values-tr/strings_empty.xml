@@ -3,10 +3,15 @@
     <string name="empty_favourites_live">Henüz favori kanal yok. Burada tutmak için bir kanalın kalbine dokunun.</string>
     <string name="empty_favourites_movies">Henüz favori film yok. Bir afişe basılı tutun ve Favorilere ekle’yi seçin.</string>
     <string name="empty_favourites_shows">Henüz favori dizi yok. Bir afişe basılı tutun ve Favorilere ekle’yi seçin.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d favori, kanallarınız, filmleriniz ve dizileriniz yüklenene kadar bekliyor.</item>
+        <item quantity="other">%d favori, kanallarınız, filmleriniz ve dizileriniz yüklenene kadar bekliyor.</item>
+    </plurals>
     <string name="empty_recent">Henüz son kanal yok. İzlediğiniz kanallar en yenisi önce olmak üzere burada görünür.</string>
     <string name="empty_list_live">Bu liste boş. Bir kanala basılı tutun ve Listeye ekle’yi seçin.</string>
     <string name="empty_list_titles">Bu liste boş. Bir afişe basılı tutun ve Listeye ekle’yi seçin.</string>
     <string name="search_hint">Kanalları, filmleri, dizileri ve bu hafta rehberde neler olduğunu arayın.</string>
+    <string name="search_type_more">Aramak için en az 3 harf yazın</string>
     <string name="search_recent">Son aramalar</string>
     <string name="search_recent_clear">Tümünü temizle</string>
     <string name="search_recent_remove">%1$s kaldır</string>

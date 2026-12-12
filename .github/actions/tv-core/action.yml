@@ -6,5 +6,18 @@ runs:
   using: composite
   steps:
     - uses: ./.github/actions/setup-android
+    # Cold Gradle homes on the Samsung job sometimes fail resolving the Kotlin plugin on the first try (2026-12-12);
+    # two short retries cover that without waiting for the whole CI run to finish so a single job can be re-run.
     - shell: bash
-      run: ./gradlew :tvcore:jsNodeTest :tvcore:jsNodeProductionLibraryDistribution
+      run: |
+        for attempt in 1 2 3; do
+          if ./gradlew :tvcore:jsNodeTest :tvcore:jsNodeProductionLibraryDistribution; then
+            exit 0
+          fi
+          if [ "$attempt" -eq 3 ]; then
+            echo "::error::tvcore Gradle failed after three attempts."
+            exit 1
+          fi
+          echo "::warning::tvcore Gradle failed (attempt $attempt of 3); retrying in 20s…"
+          sleep 20
+        done

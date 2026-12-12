@@ -3,10 +3,15 @@
     <string name="empty_favourites_live">अभी कोई पसंदीदा चैनल नहीं। किसी चैनल का दिल टैप करें ताकि वह यहाँ रहे।</string>
     <string name="empty_favourites_movies">अभी कोई पसंदीदा फ़िल्म नहीं। किसी पोस्टर को दबाकर रखें और पसंदीदा में जोड़ें चुनें।</string>
     <string name="empty_favourites_shows">अभी कोई पसंदीदा शो नहीं। किसी पोस्टर को दबाकर रखें और पसंदीदा में जोड़ें चुनें।</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d पसंदीदा आपके चैनल, फ़िल्में और शो लोड होने का इंतज़ार कर रहा है।</item>
+        <item quantity="other">%d पसंदीदा आपके चैनल, फ़िल्में और शो लोड होने का इंतज़ार कर रहे हैं।</item>
+    </plurals>
     <string name="empty_recent">अभी कोई हाल के चैनल नहीं। आप जो चैनल देखते हैं वे यहाँ दिखते हैं, सबसे नए पहले।</string>
     <string name="empty_list_live">यह सूची खाली है। किसी चैनल को दबाकर रखें और सूची में जोड़ें चुनें।</string>
     <string name="empty_list_titles">यह सूची खाली है। किसी पोस्टर को दबाकर रखें और सूची में जोड़ें चुनें।</string>
     <string name="search_hint">चैनल, फ़िल्में और शो खोजें, और इस हफ़्ते गाइड में क्या आ रहा है।</string>
+    <string name="search_type_more">खोजने के लिए कम से कम 3 अक्षर टाइप करें</string>
     <string name="search_recent">हाल की खोजें</string>
     <string name="search_recent_clear">सब हटाएँ</string>
     <string name="search_recent_remove">%1$s हटाएँ</string>

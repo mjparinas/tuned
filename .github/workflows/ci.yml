@@ -297,8 +297,8 @@ jobs:
 
   # Pull requests only read the Gradle cache. A merge into staging whose tree already passed runs nothing, so the
   # cache would miss a new Gradle build file and every pull request would resolve dependencies again. These jobs build
-  # what Checks, the GitHub release build and the smoke test build, under their cache names, only when such a file
-  # changed. "CI passed" doesn't wait for them; a failure here only means a colder cache.
+  # what Checks, the GitHub release build, the smoke test and the Samsung TV :tvcore step build, under their cache
+  # names, only when such a file changed. "CI passed" doesn't wait for them; a failure here only means a colder cache.
   checks-cache:
     name: Gradle cache for the checks
     needs: changes
@@ -415,6 +415,11 @@ jobs:
     if: needs.changes.outputs.tizen == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # Shared with "Gradle cache for the Samsung TV core", so a staging warm after a Kotlin / Gradle bump fills the
+    # home this job reads (2026-12-12: empty Gradle homes were failing the Kotlin plugin resolve on the first try).
+    env: &tizen-cache
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB: tizen
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: ci
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/tv-core
@@ -458,6 +463,18 @@ jobs:
           name: tuned-tizen-wgt
           path: tv/tizen/dist-wgt/Tuned.wgt
           if-no-files-found: error
+
+  # Writes the Samsung job's Gradle home (Kotlin multiplatform / :tvcore) when a Gradle build file changed on staging.
+  tizen-cache:
+    name: Gradle cache for the Samsung TV core
+    needs: changes
+    if: needs.changes.outputs.warm == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: *tizen-cache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/tv-core
 
   # TunedCore for iPhone, iPad and Apple TV (apple/TunedCore/, docs/decisions/apple.md): pure Swift rules, tested on
   # Linux with the official Swift toolchain (about 3–5 minutes). No macOS runner yet — Xcode builds wait until there is

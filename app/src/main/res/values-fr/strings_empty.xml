@@ -3,10 +3,16 @@
     <string name="empty_favourites_live">Aucune chaîne favorite pour l’instant. Touchez le cœur d’une chaîne pour la garder ici.</string>
     <string name="empty_favourites_movies">Aucun film favori pour l’instant. Appuyez longuement sur une affiche et choisissez Ajouter aux favoris pour le garder ici.</string>
     <string name="empty_favourites_shows">Aucune série favorite pour l’instant. Appuyez longuement sur une affiche et choisissez Ajouter aux favoris pour la garder ici.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d favori attend que vos chaînes, films et séries finissent de se charger.</item>
+        <item quantity="many">%d favoris attendent que vos chaînes, films et séries finissent de se charger.</item>
+        <item quantity="other">%d favoris attendent que vos chaînes, films et séries finissent de se charger.</item>
+    </plurals>
     <string name="empty_recent">Aucune chaîne récente pour l’instant. Les chaînes que vous regardez s’affichent ici, les plus récentes en premier.</string>
     <string name="empty_list_live">Cette liste est vide. Appuyez longuement sur une chaîne et choisissez Ajouter à une liste pour l’y mettre.</string>
     <string name="empty_list_titles">Cette liste est vide. Appuyez longuement sur une affiche et choisissez Ajouter à une liste pour l’y mettre.</string>
     <string name="search_hint">Recherchez des chaînes, des films, des séries et ce qui passe au guide cette semaine.</string>
+    <string name="search_type_more">Saisissez au moins 3 lettres pour rechercher</string>
     <string name="search_recent">Recherches récentes</string>
     <string name="search_recent_clear">Tout effacer</string>
     <string name="search_recent_remove">Retirer %1$s</string>

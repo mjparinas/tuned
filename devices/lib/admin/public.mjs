@@ -5,11 +5,12 @@ import { createHash } from "node:crypto";
 import { cleanBatch, cleanPageView, cleanReport, countryOf, visitorHash } from "./analytics.mjs";
 import { flagsFor } from "./flags.mjs";
 import { normalizeCode } from "./codes.mjs";
+import { cleanReport as cleanError, dsnFor, reportError, send } from "../sentry.mjs";
 
 const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 const ipOf = (request) => (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
 const sha = (t) => createHash("sha256").update(t).digest("hex");
-const LIMITS = { collect: 120, report: 10, pv: 300, flags: 120, redeem: 10 };
+const LIMITS = { collect: 120, report: 10, pv: 300, flags: 120, redeem: 10, errors: 60 };
 
 async function body(request) {
     try {
@@ -19,7 +20,7 @@ async function body(request) {
     }
 }
 
-export function publicApi({ data, redis, env = process.env, auth }) {
+export function publicApi({ data, redis, env = process.env, auth, fetcher = fetch }) {
     async function overLimit(request, what) {
         const key = `rl:admin-${what}:${sha(ipOf(request))}`;
         const count = await redis.command("INCR", key);
@@ -31,7 +32,7 @@ export function publicApi({ data, redis, env = process.env, auth }) {
         try {
             return await work(request);
         } catch (error) {
-            console.error(error);
+            await reportError(error, "public", env, fetcher);
             return json({ status: "unavailable" }, 503);
         }
     };
@@ -71,6 +72,18 @@ export function publicApi({ data, redis, env = process.env, auth }) {
             const day = new Date().toISOString().slice(0, 10);
             const visitor = visitorHash(ipOf(request), request.headers.get("user-agent") ?? "", day, env.ANALYTICS_SECRET);
             await data.savePageView(view, visitor, countryOf(request));
+            return new Response(null, { status: 204 });
+        }),
+
+        /**
+         * POST /api/errors from the apps and the website's pages: one failure, cleaned and sent on to Sentry
+         * (lib/sentry.mjs). Answers 204 either way, so nothing ever waits on it or retries it.
+         */
+        errors: guarded(async (request) => {
+            const report = cleanError(await body(request));
+            const dsn = report && dsnFor(report.platform, env);
+            if (!dsn || (await overLimit(request, "errors"))) return new Response(null, { status: 204 });
+            await send(dsn, report.event, fetcher);
             return new Response(null, { status: 204 });
         }),
 

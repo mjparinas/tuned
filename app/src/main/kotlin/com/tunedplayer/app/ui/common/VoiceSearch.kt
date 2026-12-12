@@ -11,6 +11,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
@@ -50,21 +51,35 @@ internal fun voiceSearchAvailable(
     voiceIntent().resolveActivity(context.packageManager) != null
 }
 
+/**
+ * Maps a [SpeechRecognizer] error to a string the person can act on, or null when the failure is quiet (cancel /
+ * client teardown). No-match and timeouts still get a line so Tuned's keyboard is the obvious next step on a TV.
+ */
+@StringRes
+internal fun voiceErrorMessage(error: Int): Int? = when (error) {
+    SpeechRecognizer.ERROR_CLIENT -> null
+    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> R.string.voice_error_no_permission
+    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> R.string.voice_error_no_match
+    else -> R.string.voice_error_failed
+}
+
 private fun voiceIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
 
 /**
  * A mic button that fills a search with what was said, through the phone's own speech recogniser (Google's on most
- * phones). It hides itself on devices without one.
+ * phones). It hides itself on devices without one. [onFailure] receives a string resource when recognition fails so
+ * the search screen can say to use Tuned's mic retry or the D-pad keyboard (Android TV / Shield).
  */
 @Composable
 fun VoiceSearchButton(
     onResult: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onFailure: ((Int) -> Unit)? = null,
 ) {
     if (isTelevision()) {
-        TvVoiceSearchButton(onResult, modifier)
+        TvVoiceSearchButton(onResult, modifier, onFailure)
         return
     }
     val prompt = stringResource(R.string.voice_prompt)
@@ -83,10 +98,12 @@ fun VoiceSearchButton(
     IconButton(
         onClick = {
             // A recogniser that went away after the check (an update, a disabled Google app) must not crash the app.
-            attempt(
-                "VoiceSearch",
-                "Couldn't start voice search",
-            ) { launcher.launch(intent.putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)) }
+            val started =
+                attempt(
+                    "VoiceSearch",
+                    "Couldn't start voice search",
+                ) { launcher.launch(intent.putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)) }
+            if (started.isFailure) onFailure?.invoke(R.string.voice_error_failed)
         },
         modifier = modifier,
     ) {
@@ -99,6 +116,7 @@ fun VoiceSearchButton(
 private fun TvVoiceSearchButton(
     onResult: (String) -> Unit,
     modifier: Modifier,
+    onFailure: ((Int) -> Unit)?,
 ) {
     val context = LocalContext.current
     if (!rememberVoiceSearchAvailable()) return
@@ -110,7 +128,7 @@ private fun TvVoiceSearchButton(
             ?: return
     val intent = remember { voiceIntent() }
     val listener =
-        remember(onResult) {
+        remember(onResult, onFailure) {
             object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     listening = true
@@ -129,8 +147,10 @@ private fun TvVoiceSearchButton(
 
                 override fun onError(error: Int) {
                     listening = false
-                    if (error != SpeechRecognizer.ERROR_CLIENT && error != SpeechRecognizer.ERROR_NO_MATCH) {
+                    val message = voiceErrorMessage(error)
+                    if (message != null) {
                         AppLog.w("VoiceSearch", "Speech recognition stopped with error $error")
+                        onFailure?.invoke(message)
                     }
                 }
 
@@ -158,14 +178,24 @@ private fun TvVoiceSearchButton(
         }
     }
     val start = {
-        attempt("VoiceSearch", "Couldn't start voice search") {
-            listening = true
-            recogniser.startListening(intent)
+        val started =
+            attempt("VoiceSearch", "Couldn't start voice search") {
+                listening = true
+                recogniser.startListening(intent)
+            }
+        if (started.isFailure) {
+            listening = false
+            onFailure?.invoke(R.string.voice_error_failed)
         }
     }
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) start() else listening = false
+            if (granted) {
+                start()
+            } else {
+                listening = false
+                onFailure?.invoke(R.string.voice_error_no_permission)
+            }
         }
     IconButton(
         onClick = {
