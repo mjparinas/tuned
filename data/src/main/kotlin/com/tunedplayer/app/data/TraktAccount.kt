@@ -73,6 +73,16 @@ class TraktAccount(
     )
 
     @Serializable
+    private data class WatchlistMovieRow(
+        val movie: TitleYear,
+    )
+
+    @Serializable
+    private data class WatchlistShowRow(
+        val show: TitleYear,
+    )
+
+    @Serializable
     private data class WatchedShowRow(
         @SerialName("last_watched_at") val lastWatchedAt: String? = null,
         val show: TitleYear,
@@ -182,6 +192,42 @@ class TraktAccount(
         val s = sessionFlow.value ?: return
         clear()
         post("/oauth/revoke", jsonBody(Trakt.revokeBody(BuildConfig.TRAKT_CLIENT_ID, s.access)), token = null)
+    }
+
+    /**
+     * Films on the Trakt watchlist (first page), for the Home row. Null when signed out or Trakt couldn't be reached;
+     * an empty list when there are none. Reuses [Trakt.WatchedFilm] so [Trakt.matchFilms] can match them to the playlist.
+     */
+    suspend fun watchlistFilms(): List<Trakt.WatchedFilm>? {
+        val token = token() ?: return null
+        val answer = get("/sync/watchlist/movies?limit=$WATCHLIST_LIMIT", token) ?: return null
+        if (answer.first != HTTP_OK) {
+            AppLog.w(TAG, "Trakt watchlist films failed (HTTP ${answer.first}): ${answer.second.take(MAX_ERROR)}")
+            return null
+        }
+        val rows =
+            attempt(TAG, "Couldn't read Trakt's film watchlist") {
+                json.decodeFromString(ListSerializer(WatchlistMovieRow.serializer()), answer.second)
+            }.getOrNull() ?: return null
+        return rows.map { Trakt.WatchedFilm(it.movie.title, it.movie.year, watchedAtMs = 0L) }
+    }
+
+    /**
+     * Shows on the Trakt watchlist (first page), for the Home row. Null when signed out or Trakt couldn't be reached;
+     * an empty list when there are none.
+     */
+    suspend fun watchlistShows(): List<Trakt.WatchedFilm>? {
+        val token = token() ?: return null
+        val answer = get("/sync/watchlist/shows?limit=$WATCHLIST_LIMIT", token) ?: return null
+        if (answer.first != HTTP_OK) {
+            AppLog.w(TAG, "Trakt watchlist shows failed (HTTP ${answer.first}): ${answer.second.take(MAX_ERROR)}")
+            return null
+        }
+        val rows =
+            attempt(TAG, "Couldn't read Trakt's show watchlist") {
+                json.decodeFromString(ListSerializer(WatchlistShowRow.serializer()), answer.second)
+            }.getOrNull() ?: return null
+        return rows.map { Trakt.WatchedFilm(it.show.title, it.show.year, watchedAtMs = 0L) }
     }
 
     /**
@@ -436,6 +482,9 @@ class TraktAccount(
         const val HTTP_BAD_REQUEST = 400
         const val HTTP_UNAUTHORIZED = 401
         const val HTTP_CONFLICT = 409 // the same scrobble twice in a row: already recorded
+
+        /** First page of the watchlist for the Home row; enough for a carousel, no full sync. */
+        const val WATCHLIST_LIMIT = 40
         val JSON_TYPE = "application/json".toMediaType()
     }
 }

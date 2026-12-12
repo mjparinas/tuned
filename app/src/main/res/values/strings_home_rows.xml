@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Home rows</string>
+    <string name="settings_home_rows_summary">Show, hide and reorder Continue watching, Favourites and more</string>
+    <string name="settings_home_rows_hint">Changes apply on Movies and Shows right away. Live events is the chip on Live TV. Trakt\'s watchlist appears when you are signed in to Trakt.</string>
+    <string name="home_row_trakt_watchlist">Trakt watchlist</string>
+</resources>

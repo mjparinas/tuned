@@ -39,6 +39,7 @@ class SyncCopyRepository(
     private val simkl: SimklAccount,
     private val intros: IntroStore,
     private val series: SeriesRuleStore,
+    private val homeRows: HomeRowStore,
 ) {
     /** What taking a copy changed here. */
     data class Applied(
@@ -234,7 +235,7 @@ class SyncCopyRepository(
                         .all()
                         .map { ChannelEdit(it.itemId, it.name, it.logo) }
                         .sortedBy { it.itemId },
-                profiles = ProfileSync(db).profiles(),
+                profiles = ProfileSync(db, homeRows).profiles(),
                 guideFixes =
                     db
                         .sync()
@@ -284,7 +285,7 @@ class SyncCopyRepository(
         val refreshBefore = settings.snapshot()[REFRESH_KEY]
         settings.restore(contents.settings.decoded(), takenFrom?.let { decodeContents(it).settings.decoded() })
         if (contents.profiles.isNotEmpty()) {
-            ProfileSync(db).replace(contents.profiles)
+            ProfileSync(db, homeRows).replace(contents.profiles)
             profiles.sync()
         } else {
             applyLegacyLibrary(contents)

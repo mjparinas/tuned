@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Строки на главной</string>
+    <string name="settings_home_rows_summary">Показывать, скрывать и менять порядок «Продолжить просмотр», избранного и другого</string>
+    <string name="settings_home_rows_hint">Изменения сразу видны в «Фильмах» и «Сериалах». «Прямые трансляции» — чип в Live TV. Список Trakt появляется, когда вы вошли в Trakt.</string>
+    <string name="home_row_trakt_watchlist">Список Trakt</string>
+</resources>

@@ -116,6 +116,26 @@ interface ShowDao {
     ): Flow<List<GroupCount>>
 
     /**
+     * Newest shows for the Recently added Home row: a short page from the per-show table
+     * ([com.tunedplayer.app.core.HomeRows]).
+     */
+    @Query(
+        """
+        SELECT showKey, showName, logo FROM show_groups
+        WHERE COALESCE(region, 'none') NOT IN (:hidden) AND ('g:2:' || groupName) NOT IN (:hidden) AND (:adult OR adult = 0)
+            $KIDS_ONLY_GROUPS
+            $ROUND_THE_CLOCK_GROUPS
+        GROUP BY showKey
+        ORDER BY MAX(added) DESC, MIN(sortOrder)
+        LIMIT 24
+        """,
+    )
+    fun recentlyAdded(
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<WarmShowArtRow>>
+
+    /**
      * Episodes already fetched for shows read from the Xtream API (`core/XtreamApi`) or a portal (`core/Stalker`), or
      * expanded from deferred M3U rows (`core/M3uShow`): every episode with a real link.
      * A refresh keeps them in place of the show's stand-in row, so an opened show doesn't fold back to one row.

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Filas de inicio</string>
+    <string name="settings_home_rows_summary">Mostrar, ocultar y reordenar Seguir viendo, Favoritos y más</string>
+    <string name="settings_home_rows_hint">Los cambios se aplican al momento en Películas y Series. Eventos en directo es el chip de TV en directo. La lista de Trakt aparece cuando has iniciado sesión en Trakt.</string>
+    <string name="home_row_trakt_watchlist">Lista de Trakt</string>
+</resources>
