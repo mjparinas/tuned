@@ -183,7 +183,8 @@ class ErrorReports(
 
         /** The running app's reporter, for [CrashReporter] and [FreezeWatch], which start before the app's objects. */
         @SuppressLint("StaticFieldLeak") // it holds only the Application context, which lives as long as the process
-        @Volatile var current: ErrorReports? = null
+        @Volatile
+        var current: ErrorReports? = null
             private set
 
         private val seen = mutableSetOf<String>()
