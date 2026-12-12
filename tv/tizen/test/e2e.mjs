@@ -406,15 +406,14 @@ try {
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
     });
     await step("Movies", async () => {
-        await key("ArrowLeft", 4);
-        // From Search: Live TV, then Movies.
-        for (let i = 0; i < 4 && !(await focused()).includes("Movies"); i++) await key("ArrowDown");
-        await page.locator(".poster").first().waitFor();
+        // Search sits above Live TV; ArrowDown would open Live and its list steals the remote before Movies.
+        await page.locator(".rail").getByText("Movies", { exact: true }).click();
+        await page.locator(".poster").first().waitFor({ timeout: 10_000 });
         await page.waitForTimeout(400);
         await shot("5-movies");
     });
     await step("Shows and a show's episodes", async () => {
-        await key("ArrowDown");
+        await page.locator(".rail").getByText("Shows", { exact: true }).click();
         await page.getByText("Coast Guard").first().waitFor();
         await page.waitForTimeout(300);
         await key("ArrowRight");
@@ -427,8 +426,7 @@ try {
         await key("Escape");
     });
     await step("Settings", async () => {
-        await key("ArrowLeft", 4);
-        for (let i = 0; i < 4 && !(await focused()).includes("Settings"); i++) await key("ArrowDown");
+        await page.locator(".rail").getByText("Settings", { exact: true }).click();
         await page.getByText("Channel numbers").waitFor();
         await page.waitForTimeout(300);
         await shot("7-settings");
