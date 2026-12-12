@@ -3,6 +3,7 @@
 // of the TV's poll secret and the sealed box are kept, under a hash of the code, and only for ten minutes. Nothing
 // here can open a box.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { reportError } from "./sentry.mjs";
 
 export const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const CODE_LENGTH = 8;
@@ -72,7 +73,7 @@ export function tvRelay(redis) {
         try {
             return await work();
         } catch (error) {
-            console.error(error);
+            await reportError(error, "tv");
             return json({ status: "unavailable" }, 503);
         }
     }

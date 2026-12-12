@@ -2,6 +2,7 @@
 // digest): emails to ADMIN_EMAILS only, each kind switchable, each at most once every 6 hours (the digest once a day).
 
 import { SITE, tunedMail } from "../emails.mjs";
+import { reportError } from "../sentry.mjs";
 
 export const AUTOMATIONS = [
     { key: "purchase", label: "A new purchase", detail: "Premium or seats bought on Play or the website." },
@@ -103,7 +104,7 @@ export function resendMailer(env = process.env, fetcher = fetch) {
                 });
                 return response.ok;
             } catch (error) {
-                console.error(error);
+                await reportError(error, "admin/automations");
                 return false;
             }
         },

@@ -12,6 +12,7 @@
     "./backup-sync": "./src/backup-sync.ts",
     "./bytes": "./src/bytes.ts",
     "./cloud-sync": "./src/cloud-sync.ts",
+    "./errors": "./src/errors.ts",
     "./copy-merge": "./src/copy-merge.ts",
     "./handoff": "./src/handoff.ts",
     "./login": "./src/login.ts",

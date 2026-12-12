@@ -69,11 +69,9 @@ object FreezeWatch {
     }
 
     private fun report(context: Context) {
-        val stack =
-            Looper
-                .getMainLooper()
-                .thread.stackTrace
-                .joinToString("\n") { "  at $it" }
+        val trace = Looper.getMainLooper().thread.stackTrace
+        val stack = trace.joinToString("\n") { "  at $it" }
+        ErrorReports.current?.freeze(trace, "The screen stopped answering for ${LIMIT_MS / 1_000} seconds")
         AppLog.w(TAG, "The screen stopped answering for ${LIMIT_MS / 1_000} seconds")
         CrashReporter.saveFreeze(
             context,

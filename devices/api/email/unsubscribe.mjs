@@ -4,6 +4,7 @@
 // "List-Unsubscribe=One-Click" to this same address). The token is an HMAC of the account id, so nothing is stored.
 import { checkUnsubscribe, unsubscribePage } from "../../lib/emails.mjs";
 import { setTips } from "../../lib/email-store.mjs";
+import { reportError } from "../../lib/sentry.mjs";
 
 const html = (body, status = 200) =>
     new Response(body, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
@@ -44,7 +45,7 @@ export async function POST(request) {
         await setTips(a, false);
     } catch (error) {
         // An account deleted since the email went out has nothing left to unsubscribe.
-        console.error(error);
+        await reportError(error, "email/unsubscribe");
     }
     return html(
         unsubscribePage({

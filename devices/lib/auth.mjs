@@ -17,6 +17,7 @@ import {
     validChallenge,
 } from "./accounts.mjs";
 import { accountFor, deviceFor } from "./account-store.mjs";
+import { reportError } from "./sentry.mjs";
 
 export const SESSION_COOKIE = "tuned_session";
 const SESSION_SECONDS = 30 * 86_400;
@@ -40,7 +41,7 @@ export async function guarded(work) {
     try {
         return await work();
     } catch (error) {
-        console.error(error);
+        await reportError(error, "auth");
         return json({ status: "unavailable" }, 503);
     }
 }

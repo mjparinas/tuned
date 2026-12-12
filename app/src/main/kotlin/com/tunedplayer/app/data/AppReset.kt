@@ -87,6 +87,7 @@ class AppReset(
                     // A fresh install gets a new id, so the stats never tie the time before signing out to the time after.
                     step("the usage stats") { c.usage.forget() },
                     step("the auto-report state") { c.autoReport.forget() },
+                    step("the waiting error reports") { c.errorReports.forget() },
                     step("the saved flags") { ServerFlags.forget(context) },
                     // Anything mid-write finishes before the database is emptied under it.
                     step("background work") { stopAllWork() },
