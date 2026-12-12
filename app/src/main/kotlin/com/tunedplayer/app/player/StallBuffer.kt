@@ -2,17 +2,19 @@ package com.tunedplayer.app.player
 
 import android.app.Activity
 import android.content.res.ColorStateList
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import androidx.activity.ComponentActivity
+import androidx.annotation.OptIn
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
@@ -32,6 +34,7 @@ import kotlin.math.roundToInt
  *
  * Lives outside [PlayerActivity] so that activity stays under detekt's LargeClass limit.
  */
+@OptIn(UnstableApi::class)
 internal class StallBuffer(
     private val activity: Activity,
     private val player: () -> ExoPlayer?,
@@ -47,7 +50,7 @@ internal class StallBuffer(
             max = PROGRESS_MAX
             progress = 0
             isIndeterminate = false
-            visibility = View.GONE
+            isVisible = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -201,7 +204,7 @@ internal class StallBuffer(
 
     private fun show(fraction: Float) {
         if (pip()) {
-            bar.visibility = View.GONE
+            bar.isVisible = false
             return
         }
         val colour = accent()
@@ -210,18 +213,18 @@ internal class StallBuffer(
         val pct = (fraction * 100).roundToInt().coerceIn(0, 100)
         bar.progress = (fraction * PROGRESS_MAX).roundToInt().coerceIn(0, PROGRESS_MAX)
         bar.contentDescription = activity.getString(R.string.player_buffering_progress, pct)
-        if (bar.visibility != View.VISIBLE) {
+        if (!bar.isVisible) {
             // Centre spinner is noisy for mid-playback stalls; the bottom bar is the feedback.
             playerView().setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-            bar.visibility = View.VISIBLE
+            bar.isVisible = true
         }
     }
 
     private fun hide() {
         tick?.cancel()
         tick = null
-        if (bar.visibility == View.VISIBLE) {
-            bar.visibility = View.GONE
+        if (bar.isVisible) {
+            bar.isVisible = false
             if (!casting()) playerView().setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
         }
     }
@@ -251,7 +254,7 @@ internal class StallBuffer(
         }
     }
 
-    private fun pip(): Boolean = Build.VERSION.SDK_INT >= 24 && activity.isInPictureInPictureMode
+    private fun pip(): Boolean = activity.isInPictureInPictureMode
 
     private fun bufferedMs(p: ExoPlayer): Long {
         val total = p.totalBufferedDuration

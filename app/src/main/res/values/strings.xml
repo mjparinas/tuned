@@ -55,7 +55,7 @@
     <string name="player_loading">Loading…</string>
     <string name="player_resuming">Resuming from %1$s…</string>
     <!-- Mid-playback stall bar (TalkBack); %1$d is 0–100. -->
-    <string name="player_buffering_progress">Buffering, %1$d percent</string>
+    <string name="player_buffering_progress">Buffering %1$d%%</string>
 
     <string name="sync_channel">Refreshing channels</string>
     <string name="sync_running">Refreshing channels and guide</string>
