@@ -196,6 +196,10 @@ export const FEATURE_GROUPS = [
         icon: "lock",
         items: [
             { title: "Your login stays encrypted", body: "Kept encrypted on the device until you sign out, and never logged." },
+            {
+                title: "Bring your own VPN",
+                body: "See when a VPN is connected, open Android's VPN settings, and optionally play only while your VPN app is up. Tuned never embeds a VPN client.",
+            },
             { title: "One stream at a time", body: "Tuned never opens a second connection, so your provider's limit is safe." },
             { title: "Watching comes first", body: "Downloads and scans wait while anything plays." },
             {

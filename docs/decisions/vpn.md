@@ -12,4 +12,6 @@
 
 **Sync.** `require_vpn` is backed up with the account. On Samsung Tizen and Vega it is pass-through until those apps gate play the same way; Android phones, tablets, Android TV and Fire OS detect `TRANSPORT_VPN` in this app ([tv-parity](tv-parity.md)).
 
+**Website.** Listed under Private and dependable in `devices/site/features.mjs`, with the guide [Use your own VPN with Tuned](../../devices/site/posts/guides/use-your-own-vpn.md) on the blog ([website](website.md)).
+
 **Out of scope.** Built-in VPN protocols, bundling provider apps, multi-view, and forcing a VPN mid-stream if it drops (reconnect stays the person's VPN app's job).
