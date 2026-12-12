@@ -31,12 +31,14 @@ import com.tunedplayer.app.diagnostics.AppLog
         ListEntity::class,
         ListItemEntity::class,
         ChannelEditEntity::class,
+        GroupMergeEntity::class,
+        GroupMergeMemberEntity::class,
         ShowCoverEntity::class,
         CatchUpItemEntity::class,
         ShowDetailsEntity::class,
         DeferredEpisodeEntity::class,
     ],
-    version = 30,
+    version = 31,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -86,6 +88,8 @@ abstract class TunedDatabase : RoomDatabase() {
 
     abstract fun channelEdits(): ChannelEditDao
 
+    abstract fun groupMerges(): GroupMergeDao
+
     abstract fun titleSorts(): TitleSortDao
 
     /** The browse lists a page at a time, first rows before the count ([QuickPagingSource]). */
@@ -134,6 +138,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_27_28,
                 MIGRATION_28_29,
                 MIGRATION_29_30,
+                MIGRATION_30_31,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -550,6 +555,21 @@ abstract class TunedDatabase : RoomDatabase() {
             object : Migration(29, 30) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE `metadata` ADD COLUMN `logo` TEXT")
+                }
+            }
+
+        /** Live TV group merges (UHF-style tidy) and the member rows that let an unmerge restore channels. */
+        val MIGRATION_30_31 =
+            object : Migration(30, 31) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `group_merges` (`sourceGroup` TEXT NOT NULL, `targetGroup` TEXT NOT NULL, " +
+                            "PRIMARY KEY(`sourceGroup`))",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `group_merge_members` (`itemId` INTEGER NOT NULL, `sourceGroup` TEXT NOT NULL, " +
+                            "PRIMARY KEY(`itemId`))",
+                    )
                 }
             }
 

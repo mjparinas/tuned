@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Grupları birleştir</string>
+    <string name="merge_groups_summary">Yinelenen Canlı TV kategorilerini tek grupta birleştir</string>
+    <string name="merge_groups_help">İki veya daha fazla Canlı TV grubu seçip tek bir ad altında birleştirin. Kanallar taşınır ve yenileme onları birlikte tutar. Sabitleme, gizleme ve kilitler yeni adı izler.</string>
+    <string name="merge_groups_tv_hint">Grup birleştirmek yazmayı gerektirir; telefonunuzda veya tunedplayer.com’da yapın. Orada yaptığınız birleştirmeler senkron sonrası burada görünür.</string>
+    <string name="merge_groups_active">Birleştirilmiş</string>
+    <string name="merge_groups_into">%1$s olarak gösterilir</string>
+    <string name="merge_groups_unmerge">Ayır</string>
+    <string name="merge_groups_similar">Benzer adlar</string>
+    <string name="merge_groups_similar_summary">Birleştirmek için bunları seçin</string>
+    <string name="merge_groups_pick">Grupları seç</string>
+    <string name="merge_groups_target">Birleştirmeden sonraki ad</string>
+    <string name="merge_groups_action">Birleştir</string>
+    <string name="merge_groups_done">Gruplar birleştirildi</string>
+    <string name="merge_groups_clear">Tümünü temizle</string>
+    <string name="merge_groups_clear_title">Tüm birleştirmeler temizlensin mi?</string>
+    <string name="merge_groups_clear_body">Kanallar sağlayıcı gruplarına döner. İstediğiniz zaman yeniden birleştirebilirsiniz.</string>
+    <string name="premium_feature_merge_groups">Yinelenen Canlı TV gruplarını birleştir</string>
+</resources>

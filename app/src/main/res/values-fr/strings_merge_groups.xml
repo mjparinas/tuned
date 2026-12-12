@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Fusionner les groupes</string>
+    <string name="merge_groups_summary">Regrouper les catégories TV en direct en double</string>
+    <string name="merge_groups_help">Choisissez au moins deux groupes TV en direct et fusionnez-les sous un seul nom. Les chaînes suivent, et un rafraîchissement les garde ensemble. Épinglage, masquage et verrous suivent le nouveau nom.</string>
+    <string name="merge_groups_tv_hint">Fusionner des groupes demande de taper, faites-le sur votre téléphone ou sur tunedplayer.com. Les fusions faites là apparaissent ici après la sync.</string>
+    <string name="merge_groups_active">Fusionnés</string>
+    <string name="merge_groups_into">Affiché comme %1$s</string>
+    <string name="merge_groups_unmerge">Séparer</string>
+    <string name="merge_groups_similar">Noms similaires</string>
+    <string name="merge_groups_similar_summary">Sélectionnez-les pour fusionner</string>
+    <string name="merge_groups_pick">Choisir les groupes</string>
+    <string name="merge_groups_target">Nom après fusion</string>
+    <string name="merge_groups_action">Fusionner</string>
+    <string name="merge_groups_done">Groupes fusionnés</string>
+    <string name="merge_groups_clear">Tout effacer</string>
+    <string name="merge_groups_clear_title">Effacer toutes les fusions ?</string>
+    <string name="merge_groups_clear_body">Les chaînes retrouvent les groupes du fournisseur. Vous pourrez fusionner à nouveau à tout moment.</string>
+    <string name="premium_feature_merge_groups">Fusionner les groupes TV en direct en double</string>
+</resources>

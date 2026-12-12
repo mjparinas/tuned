@@ -14,6 +14,7 @@ import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.data.Connectivity
 import com.tunedplayer.app.data.CredentialStore
 import com.tunedplayer.app.data.EventsRepository
+import com.tunedplayer.app.data.GroupMerger
 import com.tunedplayer.app.data.GuideFixRepository
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.MediaServerLinks
@@ -198,6 +199,7 @@ class AppContainer(
     val recordings by lazy { Recordings(context) }
     val lists by lazy { OwnLists(db) }
     val channelEditor by lazy { ChannelEditor(db) }
+    val groupMerger by lazy { GroupMerger(db, settings) }
 
     /** Settings › Playlists › Export as M3U: the playlist in use written to a file the person picks (it holds the login). */
     val playlistExport by lazy { PlaylistExport(db, credentials::load) { sync.headerGuideLink() } }

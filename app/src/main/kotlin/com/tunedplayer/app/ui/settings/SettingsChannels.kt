@@ -19,6 +19,7 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteOrderRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
+import com.tunedplayer.app.ui.MergeGroupsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.TvHome
@@ -73,6 +74,12 @@ internal fun ChannelsPage(
         stringResource(R.string.lists_manage),
         stringResource(R.string.lists_manage_summary),
         onClick = { onOpen(ManageListsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.merge_groups),
+        stringResource(R.string.merge_groups_summary),
+        onClick = { onOpen(MergeGroupsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SectionHeader(stringResource(R.string.settings_header_hidden))

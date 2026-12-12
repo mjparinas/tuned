@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Combinar grupos</string>
+    <string name="merge_groups_summary">Unir categorías de TV en directo duplicadas</string>
+    <string name="merge_groups_help">Elige dos o más grupos de TV en directo y combínalos en un solo nombre. Los canales se mueven y un refresco los mantiene juntos. Fijar, ocultar y bloqueos siguen el nombre nuevo.</string>
+    <string name="merge_groups_tv_hint">Combinar grupos requiere escribir; hazlo en el teléfono o en tunedplayer.com. Las combinaciones hechas allí aparecen aquí tras la sincronización.</string>
+    <string name="merge_groups_active">Combinados</string>
+    <string name="merge_groups_into">Se muestra como %1$s</string>
+    <string name="merge_groups_unmerge">Separar</string>
+    <string name="merge_groups_similar">Nombres parecidos</string>
+    <string name="merge_groups_similar_summary">Selecciona estos para combinar</string>
+    <string name="merge_groups_pick">Elegir grupos</string>
+    <string name="merge_groups_target">Nombre tras combinar</string>
+    <string name="merge_groups_action">Combinar</string>
+    <string name="merge_groups_done">Grupos combinados</string>
+    <string name="merge_groups_clear">Borrar todo</string>
+    <string name="merge_groups_clear_title">¿Borrar todas las combinaciones?</string>
+    <string name="merge_groups_clear_body">Los canales vuelven a los grupos del proveedor. Puedes combinar de nuevo cuando quieras.</string>
+    <string name="premium_feature_merge_groups">Combinar grupos de TV en directo duplicados</string>
+</resources>
