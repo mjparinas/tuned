@@ -326,6 +326,15 @@ class SettingsScreenshots : Screenshots() {
         then = { compose.onNodeWithText(text(R.string.settings_notifications)).performScrollTo() },
     )
 
+    /** Settings › Guide and refresh › Network: VPN status, Open VPN settings, and require-VPN (docs/decisions/vpn.md). */
+    @Test
+    fun vpnNetwork() = shot(
+        "settings-vpn-network",
+        SettingsPageRoute(SettingsPage.GUIDE.name),
+        wait = text(R.string.settings_require_vpn),
+        then = { compose.onNodeWithText(text(R.string.settings_header_network)).performScrollTo() },
+    )
+
     /** Tuned Premium › More devices on a signed-in account with lifetime Premium: one-time seats from Play. */
     @Test
     fun premiumMoreDevices() = shot(

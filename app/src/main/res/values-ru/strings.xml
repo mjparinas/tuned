@@ -200,6 +200,15 @@
     <string name="settings_guide_days">Сколько дней телегида хранить</string>
     <string name="settings_unmetered">Только Wi-Fi</string>
     <string name="settings_unmetered_summary">Обновлять только в безлимитных сетях</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Подключено</string>
+    <string name="settings_vpn_not_connected">Не подключено</string>
+    <string name="settings_require_vpn">Воспроизводить только при подключённом VPN</string>
+    <string name="settings_require_vpn_summary">Блокирует открытие потока, пока ваше VPN-приложение не подключено. Сохранённые загрузки всё равно воспроизводятся.</string>
+    <string name="vpn_open_settings">Открыть настройки VPN</string>
+    <string name="vpn_open_settings_summary">Открывает страницу Android для VPN-приложений, которые вы уже используете</string>
+    <string name="vpn_required_title">Подключите VPN для воспроизведения</string>
+    <string name="vpn_required_message">Включено «Воспроизводить только при подключённом VPN», и VPN не активен. Откройте своё VPN-приложение, подключитесь и попробуйте снова.</string>
     <string name="refresh_off">Выкл.</string>
     <string name="settings_playback">Воспроизведение</string>
     <string name="settings_captions">Субтитры</string>

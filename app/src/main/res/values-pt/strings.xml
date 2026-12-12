@@ -196,6 +196,15 @@
     <string name="settings_guide_days">Dias de guia para manter</string>
     <string name="settings_unmetered">Só Wi-Fi</string>
     <string name="settings_unmetered_summary">Atualizar só em redes sem limite de dados</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Conectado</string>
+    <string name="settings_vpn_not_connected">Não conectado</string>
+    <string name="settings_require_vpn">Reproduzir só com uma VPN conectada</string>
+    <string name="settings_require_vpn_summary">Impede abrir um stream até o seu app de VPN estar conectado. Downloads salvos ainda reproduzem.</string>
+    <string name="vpn_open_settings">Abrir configurações de VPN</string>
+    <string name="vpn_open_settings_summary">Abre a página do Android para apps de VPN que você já usa</string>
+    <string name="vpn_required_title">Conecte uma VPN para reproduzir</string>
+    <string name="vpn_required_message">«Reproduzir só com uma VPN conectada» está ligado e nenhuma VPN está ativa. Abra seu app de VPN, conecte e tente de novo.</string>
     <string name="refresh_off">Desativado</string>
     <string name="settings_playback">Reprodução</string>
     <string name="settings_captions">Legendas</string>

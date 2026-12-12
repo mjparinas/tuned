@@ -280,8 +280,22 @@ class PlayerActivity : FragmentActivity() {
         hideSystemBars(window)
         // Nothing to show if the channel can't be read: log it and close rather than sit on a black screen.
         lifecycleScope.launchSafely("Player", onError = { finish() }) {
-            val launch = resolvePlayLaunch(container, intent)
+            val launch = resolvePlayLaunch(container, this@PlayerActivity, intent)
             settings = launch.settings
+            if (!launch.allowed) {
+                if (launch.needsVpn) {
+                    VpnRequired.show(
+                        this@PlayerActivity,
+                        launch.settings,
+                        onRetry = { recreate() },
+                        onDismiss = { finish() },
+                    )
+                } else {
+                    Toast.makeText(this@PlayerActivity, launch.refusal, Toast.LENGTH_LONG).show()
+                    finish()
+                }
+                return@launchSafely
+            }
             if (settings.landscapePlayback) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             tools.applyFit(settings.videoFit)
             tintScrubber(playerView, playerAccent(this@PlayerActivity, settings.accent, settings.dynamicColour).also(castScreen::tint))
@@ -292,11 +306,6 @@ class PlayerActivity : FragmentActivity() {
                 return@launchSafely
             }
             val item = launch.item ?: return@launchSafely finish()
-            if (!launch.allowed) {
-                Toast.makeText(this@PlayerActivity, launch.refusal, Toast.LENGTH_LONG).show()
-                finish()
-                return@launchSafely
-            }
             // Start preparing this item immediately; sibling episodes/channels splice in behind it.
             queue = listOf(item)
             start(item, deferSiblings = launch.hasSiblings)

@@ -143,6 +143,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("guide_offset_minutes", { guideOffsetMinutes }) { copy(guideOffsetMinutes = it) },
         string("time_zone", { timeZone }) { copy(timeZone = it) },
         bool("unmetered_only", { unmeteredOnly }) { copy(unmeteredOnly = it) },
+        // Bring-your-own VPN gate for streams; synced so every device of the account keeps the same choice.
+        bool("require_vpn", { requireVpn }) { copy(requireVpn = it) },
         // Set by the website's "Refresh on my devices" and synced, so every device downloads its playlist again.
         long("refresh_requested_at", { refreshRequestedAt }) { copy(refreshRequestedAt = it) },
         bool("keep_playlist_copies", { keepPlaylistCopies }) { copy(keepPlaylistCopies = it) },
