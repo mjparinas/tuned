@@ -63,8 +63,8 @@ object SearchSources {
 @Composable
 fun SearchSourceBadge(
     source: SearchSource,
-    playlistName: String? = null,
     modifier: Modifier = Modifier,
+    playlistName: String? = null,
 ) {
     val colour = source.colour()
     val section = stringResource(source.labelRes)

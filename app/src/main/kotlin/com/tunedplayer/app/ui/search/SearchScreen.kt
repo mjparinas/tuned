@@ -606,7 +606,7 @@ private fun ResultRow(
                 overflow = TextOverflow.Ellipsis,
             )
             // Colour + words: Live TV / Movies / Shows / Guide, and the playlist name when it helps.
-            SearchSourceBadge(source, playlistName)
+            SearchSourceBadge(source, playlistName = playlistName)
         }
         trailing()
     }
