@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.42.0",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Consolidate Android TV search onto one rail destination"
+        },
+        {
+          "kind": "new",
+          "text": "Report errors from every platform to Sentry"
+        },
+        {
+          "kind": "fixed",
+          "text": "Android TV voice, favourites lag, and VOD import feedback"
+        }
+      ]
+    },
+    {
       "version": "2.41.0",
       "date": "2026-12-11",
       "changes": [
