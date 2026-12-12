@@ -39,7 +39,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -82,7 +83,12 @@ internal fun HeroCarousel(
         delay(ADVANCE_MS)
         if (!pager.isScrollInProgress) pager.animateScrollToPage((page + 1) % slides.size)
     }
-    val height = (LocalConfiguration.current.screenHeightDp * HERO_FRACTION).dp
+    // Window size, not Configuration's rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
+    val height =
+        with(LocalDensity.current) {
+            LocalWindowInfo.current.containerSize.height
+                .toDp() * HERO_FRACTION
+        }
     Box(
         modifier
             .fillMaxWidth()
