@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Scal grupy</string>
+    <string name="merge_groups_summary">Połącz zduplikowane kategorie telewizji na żywo</string>
+    <string name="merge_groups_help">Wybierz co najmniej dwie grupy telewizji na żywo i scal je pod jedną nazwą. Kanały się przenoszą, a odświeżenie trzyma je razem. Przypięcie, ukrycie i blokady idą za nową nazwą.</string>
+    <string name="merge_groups_tv_hint">Scalanie grup wymaga wpisywania — zrób to w telefonie lub na tunedplayer.com. Scalenia stamtąd pojawią się tu po synchronizacji.</string>
+    <string name="merge_groups_active">Scalone</string>
+    <string name="merge_groups_into">Wyświetlane jako %1$s</string>
+    <string name="merge_groups_unmerge">Rozdziel</string>
+    <string name="merge_groups_similar">Podobne nazwy</string>
+    <string name="merge_groups_similar_summary">Wybierz je, aby scalić</string>
+    <string name="merge_groups_pick">Wybierz grupy</string>
+    <string name="merge_groups_target">Nazwa po scaleniu</string>
+    <string name="merge_groups_action">Scal</string>
+    <string name="merge_groups_done">Grupy scalone</string>
+    <string name="merge_groups_clear">Wyczyść wszystko</string>
+    <string name="merge_groups_clear_title">Wyczyścić wszystkie scalenia?</string>
+    <string name="merge_groups_clear_body">Kanały wracają do grup dostawcy. Możesz scalić je ponownie w każdej chwili.</string>
+    <string name="premium_feature_merge_groups">Scal zduplikowane grupy telewizji na żywo</string>
+</resources>

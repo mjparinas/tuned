@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">合并分组</string>
+    <string name="merge_groups_summary">将重复的直播电视分类合并为一</string>
+    <string name="merge_groups_help">选择两个或更多直播电视分组，合并到一个名称下。频道会一并移动，刷新后仍保持在一起。置顶、隐藏和锁定会跟随新名称。</string>
+    <string name="merge_groups_tv_hint">合并分组需要打字，请在手机或 tunedplayer.com 上操作。那边的合并会在同步后出现在这里。</string>
+    <string name="merge_groups_active">已合并</string>
+    <string name="merge_groups_into">显示为 %1$s</string>
+    <string name="merge_groups_unmerge">取消合并</string>
+    <string name="merge_groups_similar">相似名称</string>
+    <string name="merge_groups_similar_summary">选择这些以合并</string>
+    <string name="merge_groups_pick">选择分组</string>
+    <string name="merge_groups_target">合并后的名称</string>
+    <string name="merge_groups_action">合并</string>
+    <string name="merge_groups_done">分组已合并</string>
+    <string name="merge_groups_clear">全部清除</string>
+    <string name="merge_groups_clear_title">清除所有合并？</string>
+    <string name="merge_groups_clear_body">频道会回到提供商的分组。你可以随时再次合并。</string>
+    <string name="premium_feature_merge_groups">合并重复的直播电视分组</string>
+</resources>

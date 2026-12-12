@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Объединить группы</string>
+    <string name="merge_groups_summary">Свести дубликаты категорий ТВ в прямом эфире в одну</string>
+    <string name="merge_groups_help">Выберите две или больше групп ТВ в прямом эфире и объедините их под одним именем. Каналы переходят, а обновление держит их вместе. Закрепление, скрытие и блокировки следуют новому имени.</string>
+    <string name="merge_groups_tv_hint">Объединение групп требует ввода — сделайте это на телефоне или на tunedplayer.com. Объединения оттуда появятся здесь после синхронизации.</string>
+    <string name="merge_groups_active">Объединённые</string>
+    <string name="merge_groups_into">Показывается как %1$s</string>
+    <string name="merge_groups_unmerge">Разъединить</string>
+    <string name="merge_groups_similar">Похожие названия</string>
+    <string name="merge_groups_similar_summary">Выберите их для объединения</string>
+    <string name="merge_groups_pick">Выберите группы</string>
+    <string name="merge_groups_target">Имя после объединения</string>
+    <string name="merge_groups_action">Объединить</string>
+    <string name="merge_groups_done">Группы объединены</string>
+    <string name="merge_groups_clear">Очистить всё</string>
+    <string name="merge_groups_clear_title">Очистить все объединения?</string>
+    <string name="merge_groups_clear_body">Каналы вернутся к группам провайдера. Вы можете объединить снова в любое время.</string>
+    <string name="premium_feature_merge_groups">Объединять дубликаты групп ТВ в прямом эфире</string>
+</resources>
