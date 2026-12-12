@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -11,6 +12,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -76,39 +78,92 @@ private fun TvKeyboard(
         // The field's current text, so every search and follow box shares one keyboard without a second input.
         title = { Text(text.ifEmpty { "\u00A0" }, maxLines = 1, modifier = Modifier.testTag(TV_KEYBOARD_TITLE_TAG)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                KEY_ROWS.forEachIndexed { rowIndex, row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEachIndexed { index, character ->
-                            OutlinedButton(
-                                onClick = { update(text + character) },
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .then(if (rowIndex == 0 && index == 0) Modifier.focusRequester(firstKey) else Modifier)
-                                        .testTag("$TV_KEYBOARD_KEY_TAG$character"),
-                            ) { Text(character.uppercase()) }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { update(text.dropLast(1)) }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                    OutlinedButton(onClick = { update("") }) {
-                        Icon(Icons.Filled.Close, stringResource(R.string.search_clear))
-                    }
-                    OutlinedButton(onClick = { update("$text ") }, modifier = Modifier.weight(1f).widthIn(min = 120.dp)) {
-                        Text("\u2423")
-                    }
-                    Button(onClick = onDismiss, modifier = Modifier.testTag(TV_KEYBOARD_DONE_TAG)) {
-                        Text(stringResource(R.string.profiles_done))
-                    }
-                }
-            }
+            TvKeyboardPad(
+                text = text,
+                onChange = ::update,
+                onDone = onDismiss,
+                firstKey = firstKey,
+            )
         },
         confirmButton = {},
     )
+}
+
+/**
+ * The letter grid and Done row used by the modal keyboard and by Search everything on a TV, where it sits docked under
+ * the results so live matches stay visible while typing (Melvin, 2026-12-12).
+ */
+@Composable
+fun TvKeyboardPad(
+    text: String,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    firstKey: FocusRequester? = null,
+    modifier: Modifier = Modifier,
+    /** Tighter spacing when the pad shares the screen with search results. */
+    compact: Boolean = false,
+) {
+    val gap = if (compact) 4.dp else 6.dp
+    val rowGap = if (compact) 4.dp else 8.dp
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(rowGap)) {
+        KEY_ROWS.forEachIndexed { rowIndex, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEachIndexed { index, character ->
+                    OutlinedButton(
+                        onClick = { onChange(text + character) },
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .then(
+                                    if (rowIndex == 0 && index == 0 && firstKey != null) {
+                                        Modifier.focusRequester(firstKey)
+                                    } else {
+                                        Modifier
+                                    },
+                                ).testTag("$TV_KEYBOARD_KEY_TAG$character"),
+                    ) { Text(character.uppercase()) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { onChange(text.dropLast(1)) }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+            }
+            OutlinedButton(onClick = { onChange("") }) {
+                Icon(Icons.Filled.Close, stringResource(R.string.search_clear))
+            }
+            OutlinedButton(onClick = { onChange("$text ") }, modifier = Modifier.weight(1f).widthIn(min = 120.dp)) {
+                Text("\u2423")
+            }
+            Button(onClick = onDone, modifier = Modifier.testTag(TV_KEYBOARD_DONE_TAG)) {
+                Text(stringResource(R.string.profiles_done))
+            }
+        }
+    }
+}
+
+/**
+ * Docked under Search everything on a TV: results stay above while each key updates the query. [onDone] moves focus
+ * into the results (or leaves the pad) rather than closing a dialog.
+ */
+@Composable
+fun TvSearchKeyboard(
+    text: String,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    firstKey: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    Surface(modifier.fillMaxWidth(), tonalElevation = 2.dp) {
+        TvKeyboardPad(
+            text = text,
+            onChange = onChange,
+            onDone = onDone,
+            firstKey = firstKey,
+            compact = true,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
 }
 
 /** Opens the host keyboard. Kept here so the modifier does not expose the host's implementation. */

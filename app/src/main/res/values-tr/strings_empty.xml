@@ -7,6 +7,7 @@
     <string name="empty_list_live">Bu liste boş. Bir kanala basılı tutun ve Listeye ekle’yi seçin.</string>
     <string name="empty_list_titles">Bu liste boş. Bir afişe basılı tutun ve Listeye ekle’yi seçin.</string>
     <string name="search_hint">Kanalları, filmleri, dizileri ve bu hafta rehberde neler olduğunu arayın.</string>
+    <string name="search_type_more">Aramak için en az 3 harf yazın</string>
     <string name="search_recent">Son aramalar</string>
     <string name="search_recent_clear">Tümünü temizle</string>
     <string name="search_recent_remove">%1$s kaldır</string>

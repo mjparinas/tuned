@@ -7,6 +7,7 @@
     <string name="empty_list_live">Esta lista está vazia. Mantenha um canal pressionado e escolha Adicionar à lista.</string>
     <string name="empty_list_titles">Esta lista está vazia. Mantenha um pôster pressionado e escolha Adicionar à lista.</string>
     <string name="search_hint">Pesquise canais, filmes e séries, e o que passa no guia nesta semana.</string>
+    <string name="search_type_more">Escreva pelo menos 3 letras para pesquisar</string>
     <string name="search_recent">Pesquisas recentes</string>
     <string name="search_recent_clear">Limpar tudo</string>
     <string name="search_recent_remove">Remover %1$s</string>

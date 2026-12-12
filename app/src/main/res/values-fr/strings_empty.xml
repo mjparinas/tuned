@@ -7,6 +7,7 @@
     <string name="empty_list_live">Cette liste est vide. Appuyez longuement sur une chaîne et choisissez Ajouter à une liste pour l’y mettre.</string>
     <string name="empty_list_titles">Cette liste est vide. Appuyez longuement sur une affiche et choisissez Ajouter à une liste pour l’y mettre.</string>
     <string name="search_hint">Recherchez des chaînes, des films, des séries et ce qui passe au guide cette semaine.</string>
+    <string name="search_type_more">Saisissez au moins 3 lettres pour rechercher</string>
     <string name="search_recent">Recherches récentes</string>
     <string name="search_recent_clear">Tout effacer</string>
     <string name="search_recent_remove">Retirer %1$s</string>

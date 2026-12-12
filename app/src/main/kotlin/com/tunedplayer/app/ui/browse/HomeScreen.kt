@@ -197,8 +197,9 @@ fun HomeScreen(
     val requestedProgress by vm.requestedProgress.collectAsStateWithLifecycle()
     val requestedRefreshing by vm.requestedRefreshing.collectAsStateWithLifecycle()
     val requestedPending by vm.requestedPending.collectAsStateWithLifecycle()
-    val liveSearch by vm.search(ContentKind.LIVE).collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    // Phone Live-tab Tune only; a TV uses Search everything's Tune instead.
+    val liveSearch by vm.search(ContentKind.LIVE).collectAsStateWithLifecycle()
     val widthDp = windowWidthDp()
     val tv = isTelevision()
     // A TV always has the rail: everything is on screen there, one press away, with no menu (Melvin, 2026-11-19).
@@ -280,8 +281,10 @@ fun HomeScreen(
                     // On a TV the menu's other items move to the rail too.
                     tvExtras =
                         if (tv) {
+                            // Search is only on the rail on a TV; browse tabs keep the height for channels and posters
+                            // (Melvin, 2026-12-12).
                             RailExtras(
-                                onOpenSearch = { onOpenSearch(vm.search(tab.kind).value.trim()) },
+                                onOpenSearch = { onOpenSearch("") },
                                 profile = profile.takeIf { settings.profileCount > 1 },
                                 onOpenProfiles = onOpenProfiles,
                             )
@@ -294,8 +297,8 @@ fun HomeScreen(
                 modifier = Modifier.weight(1 - ScreenLayout.DETAIL_FRACTION),
                 snackbarHost = { SnackbarHost(snackbar) },
                 floatingActionButton = {
-                    // Auto-tune: with a search on Live TV (a channel or an event, say "UFC"), find one that works and play it.
-                    if (!downloads && tab.kind == ContentKind.LIVE && liveSearch.isNotBlank()) {
+                    // Auto-tune on a phone while Live TV's tab search has words; on a TV Tune lives on Search everything.
+                    if (!tv && !downloads && tab.kind == ContentKind.LIVE && liveSearch.isNotBlank()) {
                         ExtendedFloatingActionButton(
                             onClick = { onTune(liveSearch.trim()) },
                             icon = { Icon(Icons.Filled.Radar, contentDescription = null) },
@@ -304,28 +307,19 @@ fun HomeScreen(
                     }
                 },
                 topBar = {
-                    // Downloads has its own title bar.
-                    if (downloads) return@Scaffold
-                    // Each tab's box searches that tab (channels, movies or shows), on a phone and a TV. The rail's
-                    // Search (and the box's start icon) opens Search everything across all three plus the guide
-                    // (Melvin, 2026-12-08: the one rail search alone wasn't clear about what it did).
+                    // Downloads has its own title bar. A TV has no per-tab search row: Search everything is on the rail,
+                    // and Live TV's grid toggle sits in the category chips (Melvin, 2026-12-12).
+                    if (downloads || tv) return@Scaffold
                     val search = vm.search(tab.kind)
                     val text by search.collectAsStateWithLifecycle()
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
                         onChange = { search.value = it },
-                        // On a TV there is no list or guide to switch while the first download is getting ready.
-                        grid =
-                            when {
-                                tab.kind != ContentKind.LIVE -> null
-                                tv && firstRun -> null
-                                else -> settings.liveGrid
-                            },
+                        grid = if (tab.kind == ContentKind.LIVE) settings.liveGrid else null,
                         onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
                         onOpenSearch = { onOpenSearch(text.trim()) },
-                        // Profile sits on the TV rail; on a phone it stays beside the box.
-                        profile = profile.takeIf { settings.profileCount > 1 && !tv },
+                        profile = profile.takeIf { settings.profileCount > 1 },
                         onOpenProfiles = onOpenProfiles,
                     )
                 },
@@ -371,7 +365,13 @@ fun HomeScreen(
                     }
                     return@Scaffold
                 }
-                Column(Modifier.padding(padding).fillMaxSize()) {
+                // Without a search top bar on a TV, keep the lists clear of the status bar / overscan.
+                Column(
+                    Modifier
+                        .padding(padding)
+                        .then(if (tv) Modifier.statusBarsPadding() else Modifier)
+                        .fillMaxSize(),
+                ) {
                     allSet?.let { counts ->
                         AllSet(counts, onDone = { allSet = null })
                         return@Column
@@ -407,9 +407,15 @@ fun HomeScreen(
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     // Keep the category badges across the top on every tab. Movies and Shows give the poster grid the
                     // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
+                    // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).
                     val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
                     val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
-                    CategoryChips(vm, tab.kind, onGroupHidden, events)
+                    val gridToggle =
+                        when {
+                            !tv || tab.kind != ContentKind.LIVE || firstRun -> null
+                            else -> settings.liveGrid to { vm.setLiveGrid(!settings.liveGrid) }
+                        }
+                    CategoryChips(vm, tab.kind, onGroupHidden, events, gridToggle = gridToggle)
                     val lists: @Composable () -> Unit = {
                         tabPlaces.SaveableStateProvider(tab.kind.name) {
                             when (tab.kind) {
@@ -585,6 +591,8 @@ private fun CategoryChips(
     onHidden: (ContentKind, String, String) -> Unit,
     /** Live events, first in Live TV's row (it used to be an icon beside search). Null elsewhere. */
     onOpenEvents: (() -> Unit)?,
+    /** Live guide/list toggle on a TV, where the search row that used to hold it is gone. */
+    gridToggle: Pair<Boolean, () -> Unit>? = null,
     modifier: Modifier = Modifier,
 ) {
     val groups by vm.groups(kind).collectAsStateWithLifecycle()
@@ -595,6 +603,11 @@ private fun CategoryChips(
     // Live TV's groups can be locked behind the PIN; a kids profile sees the padlock but not the chip that changes it.
     val locks = LocalChannelLocks.current.takeIf { kind == ContentKind.LIVE }
     val content: LazyListScope.() -> Unit = {
+        if (gridToggle != null) {
+            item(key = "grid") {
+                GridToggleButton(grid = gridToggle.first, onToggle = gridToggle.second)
+            }
+        }
         if (onOpenEvents != null) {
             item(key = "events") {
                 AssistChip(

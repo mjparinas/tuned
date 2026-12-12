@@ -7,6 +7,7 @@
     <string name="empty_list_live">هذه القائمة فارغة. اضغط مطولًا على قناة واختر إضافة إلى قائمة لوضعها هنا.</string>
     <string name="empty_list_titles">هذه القائمة فارغة. اضغط مطولًا على ملصق واختر إضافة إلى قائمة لوضعه هنا.</string>
     <string name="search_hint">ابحث في القنوات والأفلام والمسلسلات وما يُعرض في الدليل هذا الأسبوع.</string>
+    <string name="search_type_more">اكتب 3 أحرف على الأقل للبحث</string>
     <string name="search_recent">عمليات البحث الأخيرة</string>
     <string name="search_recent_clear">مسح الكل</string>
     <string name="search_recent_remove">إزالة %1$s</string>

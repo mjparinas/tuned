@@ -55,4 +55,14 @@ class SearchTest {
         assertEquals("the* santa* clause*", Search.matchAll("The Santa Clause"))
         assertEquals("top* gu*", Search.matchAll("Top  Gu"))
     }
+
+    @Test
+    fun liveSearchWaitsForThreeCharacters() {
+        assertFalse(Search.ready(""))
+        assertFalse(Search.ready("ab"))
+        assertFalse(Search.ready("a b"))
+        assertTrue(Search.ready("abc"))
+        assertTrue(Search.ready("UFC"))
+        assertTrue(Search.ready("  HBO  "))
+    }
 }
