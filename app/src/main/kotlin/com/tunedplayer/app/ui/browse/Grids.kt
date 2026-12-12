@@ -303,8 +303,9 @@ private fun LazyGridScope.browseRows(
                         )
                     }
 
-                    // Live TV chip only; gated in HomeScreen.
-                    HomeRows.Id.LIVE_EVENTS -> Unit
+                    HomeRows.Id.LIVE_EVENTS -> {
+                        // Live TV chip only; gated in HomeScreen.
+                    }
                 }
             }
         }
