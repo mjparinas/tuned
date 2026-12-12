@@ -214,6 +214,7 @@
     <string name="vpn_open_settings_summary">Opens Android\'s page for VPN apps you already use</string>
     <string name="vpn_required_title">Connect a VPN to play</string>
     <string name="vpn_required_message">Only play when a VPN is connected is on, and no VPN is active. Open your VPN app, connect, then try again.</string>
+    <string name="vpn_badge_label">VPN connected</string>
     <string name="refresh_off">Off</string>
 
     <string name="settings_playback">Playback</string>

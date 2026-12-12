@@ -205,6 +205,7 @@
     <string name="vpn_open_settings_summary">Abre la página de Android para las apps de VPN que ya usas</string>
     <string name="vpn_required_title">Conecta una VPN para reproducir</string>
     <string name="vpn_required_message">«Reproducir solo con una VPN conectada» está activado y no hay ninguna VPN activa. Abre tu app de VPN, conéctate y vuelve a intentarlo.</string>
+    <string name="vpn_badge_label">VPN conectada</string>
     <string name="refresh_off">Desactivado</string>
     <string name="settings_playback">Reproducción</string>
     <string name="settings_captions">Subtítulos</string>

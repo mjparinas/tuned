@@ -201,6 +201,7 @@
     <string name="vpn_open_settings_summary">Öffnet Androids Seite für VPN-Apps, die du bereits nutzt</string>
     <string name="vpn_required_title">VPN verbinden zum Wiedergeben</string>
     <string name="vpn_required_message">„Nur mit verbundenem VPN wiedergeben“ ist an, und kein VPN ist aktiv. Öffne deine VPN-App, verbinde dich und versuche es erneut.</string>
+    <string name="vpn_badge_label">VPN verbunden</string>
     <string name="refresh_off">Aus</string>
     <string name="settings_playback">Wiedergabe</string>
     <string name="settings_captions">Untertitel</string>

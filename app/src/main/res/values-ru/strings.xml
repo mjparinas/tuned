@@ -209,6 +209,7 @@
     <string name="vpn_open_settings_summary">Открывает страницу Android для VPN-приложений, которые вы уже используете</string>
     <string name="vpn_required_title">Подключите VPN для воспроизведения</string>
     <string name="vpn_required_message">Включено «Воспроизводить только при подключённом VPN», и VPN не активен. Откройте своё VPN-приложение, подключитесь и попробуйте снова.</string>
+    <string name="vpn_badge_label">VPN подключён</string>
     <string name="refresh_off">Выкл.</string>
     <string name="settings_playback">Воспроизведение</string>
     <string name="settings_captions">Субтитры</string>

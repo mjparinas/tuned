@@ -209,6 +209,7 @@
     <string name="vpn_open_settings_summary">Otwiera stronę Androida dla aplikacji VPN, których już używasz</string>
     <string name="vpn_required_title">Połącz VPN, aby odtwarzać</string>
     <string name="vpn_required_message">Opcja „Odtwarzaj tylko przy połączonym VPN” jest włączona i żaden VPN nie jest aktywny. Otwórz aplikację VPN, połącz się i spróbuj ponownie.</string>
+    <string name="vpn_badge_label">VPN połączony</string>
     <string name="refresh_off">Wył.</string>
     <string name="settings_playback">Odtwarzanie</string>
     <string name="settings_captions">Napisy</string>

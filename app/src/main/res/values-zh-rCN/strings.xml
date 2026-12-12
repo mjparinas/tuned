@@ -197,6 +197,7 @@
     <string name="vpn_open_settings_summary">打开 Android 上您已使用的 VPN 应用页面</string>
     <string name="vpn_required_title">连接 VPN 后播放</string>
     <string name="vpn_required_message">已开启“仅在 VPN 连接时播放”，且当前没有活动的 VPN。打开您的 VPN 应用并连接，然后重试。</string>
+    <string name="vpn_badge_label">VPN 已连接</string>
     <string name="refresh_off">关闭</string>
     <string name="settings_playback">播放</string>
     <string name="settings_captions">字幕</string>

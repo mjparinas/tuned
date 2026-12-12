@@ -205,6 +205,7 @@
     <string name="vpn_open_settings_summary">Ouvre la page Android des applis VPN que vous utilisez déjà</string>
     <string name="vpn_required_title">Connectez un VPN pour lire</string>
     <string name="vpn_required_message">« Lire seulement avec un VPN connecté » est activé et aucun VPN n\'est actif. Ouvrez votre appli VPN, connectez-vous, puis réessayez.</string>
+    <string name="vpn_badge_label">VPN connecté</string>
     <string name="refresh_off">Désactivé</string>
     <string name="settings_playback">Lecture</string>
     <string name="settings_captions">Sous-titres</string>

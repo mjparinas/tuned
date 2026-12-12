@@ -201,6 +201,7 @@
     <string name="vpn_open_settings_summary">आपके पहले से इस्तेमाल VPN ऐप्स के लिए Android का पेज खोलता है</string>
     <string name="vpn_required_title">चलाने के लिए VPN कनेक्ट करें</string>
     <string name="vpn_required_message">«केवल VPN कनेक्ट होने पर चलाएँ» चालू है, और कोई VPN सक्रिय नहीं है। अपना VPN ऐप खोलें, कनेक्ट करें, फिर फिर से कोशिश करें।</string>
+    <string name="vpn_badge_label">VPN कनेक्टेड</string>
     <string name="refresh_off">बंद</string>
     <string name="settings_playback">प्लेबैक</string>
     <string name="settings_captions">कैप्शन</string>

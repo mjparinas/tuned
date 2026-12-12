@@ -3,10 +3,15 @@ package com.tunedplayer.app.data
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.provider.Settings
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.startActivitySafely
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
  * Bring-your-own VPN helpers: detect the system's active VPN, open Android's VPN settings, and decide whether play
@@ -27,6 +32,38 @@ object Vpn {
             }.getOrNull()
         return caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
+
+    /**
+     * Emits whenever the default network's VPN transport changes, for the Home and player badges. Starts with
+     * [active] now; a missing ConnectivityManager emits false once and stays quiet.
+     */
+    fun changes(context: Context): Flow<Boolean> = callbackFlow {
+        val app = context.applicationContext
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        if (cm == null) {
+            trySend(false)
+            awaitClose()
+            return@callbackFlow
+        }
+        trySend(active(app))
+        val callback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    caps: NetworkCapabilities,
+                ) {
+                    trySend(caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+                }
+
+                override fun onLost(network: Network) {
+                    trySend(active(app))
+                }
+            }
+        val registered = attempt(TAG, "Couldn't watch VPN status") { cm.registerDefaultNetworkCallback(callback) }.isSuccess
+        awaitClose {
+            if (registered) attempt(TAG, "Couldn't stop watching VPN status") { cm.unregisterNetworkCallback(callback) }
+        }
+    }.distinctUntilChanged()
 
     /**
      * Blocks opening a provider stream when the person opted in to require a VPN and none is up. Saved files and

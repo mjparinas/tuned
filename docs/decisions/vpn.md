@@ -8,6 +8,8 @@
 
 **Play gate.** When that switch is on and no VPN is active, opening a provider stream shows a dialog: connect a VPN, **Open VPN settings**, and **Try again** — never a mystery freeze ([player](player.md)). Saved downloads and recordings on the device still play: they open no provider connection. The gate runs in `resolvePlayLaunch` so browse, auto-tune, catch-up, reminders and TV-home play intents all hit it.
 
+**Badge when connected** (Melvin, 2026-12-12: "it would be cool to have a vpn symbol somewhere in the app when it's enabled. maybe on the video player screen and on the homepage"). A quiet VPN key appears only while `TRANSPORT_VPN` is up: beside Home's search row on phones/tablets, under the brand on a TV rail, and beside the player's clock when the controls show. Tapping opens system VPN settings. Hidden otherwise so the chrome stays out of the way.
+
 **Diagnostics.** Device details already listed VPN under network type; they also say whether a VPN is active and whether require-VPN is on, for Report a problem.
 
 **Sync.** `require_vpn` is backed up with the account. On Samsung Tizen and Vega it is pass-through until those apps gate play the same way; Android phones, tablets, Android TV and Fire OS detect `TRANSPORT_VPN` in this app ([tv-parity](tv-parity.md)).

@@ -201,6 +201,7 @@
     <string name="vpn_open_settings_summary">Zaten kullandığınız VPN uygulamaları için Android sayfasını açar</string>
     <string name="vpn_required_title">Oynamak için bir VPN bağlayın</string>
     <string name="vpn_required_message">«Yalnızca VPN bağlıyken oynat» açık ve etkin bir VPN yok. VPN uygulamanızı açın, bağlanın, sonra yeniden deneyin.</string>
+    <string name="vpn_badge_label">VPN bağlı</string>
     <string name="refresh_off">Kapalı</string>
     <string name="settings_playback">Oynatma</string>
     <string name="settings_captions">Altyazılar</string>
