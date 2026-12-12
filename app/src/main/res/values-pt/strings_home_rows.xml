@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Linhas da página inicial</string>
+    <string name="settings_home_rows_summary">Mostrar, ocultar e reordenar Continuar assistindo, Favoritos e mais</string>
+    <string name="settings_home_rows_hint">As alterações valem na hora em Filmes e Séries. Eventos ao vivo é o chip na TV ao vivo. A lista do Trakt aparece quando você está conectado ao Trakt.</string>
+    <string name="home_row_trakt_watchlist">Lista do Trakt</string>
+</resources>

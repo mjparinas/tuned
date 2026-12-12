@@ -285,13 +285,15 @@ test("the privacy policy is a page on the site, linked from every footer", async
 test("the landing page links Google Play everywhere and shows coming soon badges in Platforms and the footer (Melvin, 2026-12-02)", async () => {
     const { readFile } = await import("node:fs/promises");
     const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-    const hero = html.slice(html.indexOf('class="wrap hero"'), html.indexOf('class="facts"'));
+    const hero = html.slice(html.indexOf('class="wrap hero"'), html.indexOf('aria-labelledby="how"'));
     assert.ok(hero.includes('data-cta="google-play-hero"'));
     assert.ok(hero.includes(SITE.stores.googlePlay));
     assert.equal((hero.match(/class="button/g) || []).length, 1, "hero has only the primary Play Store button");
     assert.ok(!hero.includes("features-hero"), "no secondary features CTA in the hero");
     assert.ok(hero.includes("hero-install"), "platform availability sits under the primary CTA");
     assert.ok(!hero.includes("store-badge"), "no store badges in the hero");
+    assert.ok(!html.includes('class="facts"'), "no facts strip on the landing page (Melvin, 2026-12-12)");
+    assert.ok(!html.includes("Tuned at a glance"), "no facts strip label on the landing page");
     assert.equal(html.split('class="badges"').length - 1, 2, "store badges appear in Platforms and the shared footer");
     const footer = html.slice(html.indexOf('<footer class="foot">'));
     assert.ok(footer.includes('data-cta="google-play-footer"'), "footer links Google Play badge");

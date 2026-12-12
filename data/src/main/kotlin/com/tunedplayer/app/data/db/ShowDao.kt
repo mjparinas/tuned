@@ -38,6 +38,14 @@ interface ShowDao {
         group: String?,
     ): PagingSource<Int, ShowSummary>
 
+    /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
+    @Query("$SHOWS_TAB HAVING MAX(s.rating) IS NOT NULL ORDER BY MAX(s.rating) DESC, MIN(s.sortOrder) LIMIT $HOME_SHELF")
+    fun homeTopShows(
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+    ): Flow<List<ShowSummary>>
+
     /**
      * [showsTab], highest rated first, shows without a rating last (Melvin, 2026-11-23: "without a rating need to go
      * all the way to the bottom" / "highest scores first").
@@ -106,6 +114,26 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
     ): Flow<List<GroupCount>>
+
+    /**
+     * Newest shows for the Recently added Home row: a short page from the per-show table
+     * ([com.tunedplayer.app.core.HomeRows]).
+     */
+    @Query(
+        """
+        SELECT showKey, showName, logo FROM show_groups
+        WHERE COALESCE(region, 'none') NOT IN (:hidden) AND ('g:2:' || groupName) NOT IN (:hidden) AND (:adult OR adult = 0)
+            $KIDS_ONLY_GROUPS
+            $ROUND_THE_CLOCK_GROUPS
+        GROUP BY showKey
+        ORDER BY MAX(added) DESC, MIN(sortOrder)
+        LIMIT 24
+        """,
+    )
+    fun recentlyAdded(
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<WarmShowArtRow>>
 
     /**
      * Episodes already fetched for shows read from the Xtream API (`core/XtreamApi`) or a portal (`core/Stalker`), or

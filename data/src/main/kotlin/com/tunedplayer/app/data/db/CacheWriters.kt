@@ -171,6 +171,8 @@ class PlaylistWriter(
             sql.execSQL("CREATE UNIQUE INDEX $NEXT_ID ON $NEXT (id)")
             // The person's renamed channels and logos go over the provider's, before the cache takes them.
             ChannelEdits.applyTo(sql, NEXT)
+            // Live TV group merges (UHF-style tidy) fold duplicate categories after renames land.
+            GroupMergesSql.applyTo(sql, NEXT)
         }
         if (fresh) {
             rebuild(onApply)

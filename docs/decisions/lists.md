@@ -22,3 +22,7 @@ Melvin, 2026-11-19: "do the rename if people want it. yes it should be premium."
 - Each refresh lays the edits over the provider's copy before the cache takes it (`ChannelEdits.applyTo`), noting the provider's current name and logo as the originals, so a refresh never undoes an edit. Backup copies and the HQ button still match a renamed channel by the provider's name, so renaming "US| ESPN FHD" to "ESPN" doesn't lose its copies.
 - Edits belong to the playlist, not a profile (a channel is called the same whoever watches), and sync carries them.
 - Premium in the store build, like your own lists.
+
+## Merging Live TV groups
+
+2026-12-12 (UHF borrow: tidy duplicate categories). Beside renaming a channel, phones and tablets can **merge** two or more Live TV groups into one from Settings › Channels and lists › Merge groups ([playlist](playlist.md#merge-live-tv-groups-2026-12-12-uhf-style-content-management)). The same Premium gate as rename applies in the store build: tidy edits that rewrite the catalogue are paid extras, while pin/hide/favourites stay free. Android TV does not offer the merge action on the remote (typing); it can show merges synced from the phone. Rules travel in the Tuned account backup (`groupMerges`) with channel edits.

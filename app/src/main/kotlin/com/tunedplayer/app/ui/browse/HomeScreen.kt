@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,6 +35,7 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Movie
@@ -102,11 +102,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.VodImport
@@ -121,6 +123,7 @@ import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
 import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
 import com.tunedplayer.app.ui.common.UpdateBanner
+import com.tunedplayer.app.ui.common.VpnBadge
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberTick
@@ -134,7 +137,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class Tab(
-    val kind: ContentKind,
+    /** Null is For you, which is not a catalogue. */
+    val kind: ContentKind?,
     val label: Int,
     val icon: ImageVector,
     val search: Int,
@@ -142,6 +146,7 @@ internal data class Tab(
 
 internal val tabs =
     listOf(
+        Tab(null, R.string.tab_for_you, Icons.Filled.Home, R.string.search_everything),
         Tab(ContentKind.LIVE, R.string.tab_live, Icons.Filled.Tv, R.string.search_live),
         Tab(ContentKind.MOVIE, R.string.tab_movies, Icons.Filled.Movie, R.string.search_movies),
         Tab(ContentKind.SERIES, R.string.tab_shows, Icons.Filled.VideoLibrary, R.string.search_shows),
@@ -166,10 +171,11 @@ fun HomeScreen(
 ) {
     val start =
         when (settings.startTab) {
-            StartTab.LIVE -> 0
-            StartTab.MOVIES -> 1
-            StartTab.SHOWS -> 2
-            StartTab.LAST -> settings.lastTab.coerceIn(0, 2)
+            StartTab.HOME -> 0
+            StartTab.LIVE -> 1
+            StartTab.MOVIES -> 2
+            StartTab.SHOWS -> 3
+            StartTab.LAST -> settings.lastTab.coerceIn(0, tabs.lastIndex)
         }
     var selected by rememberSaveable { mutableIntStateOf(start) }
     val tab = tabs[selected]
@@ -312,15 +318,38 @@ fun HomeScreen(
                     // Downloads has its own title bar. A TV has no per-tab search row: Search everything is on the rail,
                     // and Live TV's grid toggle sits in the category chips (Melvin, 2026-12-12).
                     if (downloads || tv) return@Scaffold
-                    val search = vm.search(tab.kind)
-                    val text by search.collectAsStateWithLifecycle()
                     val resources = LocalResources.current
+                    val kind = tab.kind
+                    // For you has no catalogue to filter. The box opens Search everything.
+                    if (kind == null) {
+                        var text by rememberSaveable { mutableStateOf("") }
+                        SearchBarRow(
+                            text = text,
+                            hint = stringResource(R.string.search_everything),
+                            onChange = { text = it },
+                            grid = null,
+                            onToggleGrid = {},
+                            onOpenSearch = { onOpenSearch(text.trim()) },
+                            profile = profile.takeIf { settings.profileCount > 1 },
+                            onOpenProfiles = onOpenProfiles,
+                            onVoiceFailure = { res ->
+                                scope.launch {
+                                    snackbar.currentSnackbarData?.dismiss()
+                                    snackbar.showSnackbar(resources.getString(res))
+                                }
+                            },
+                        )
+                        return@Scaffold
+                    }
+                    val search = vm.search(kind)
+                    val text by search.collectAsStateWithLifecycle()
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
                         onChange = { search.value = it },
                         grid = if (tab.kind == ContentKind.LIVE) settings.liveGrid else null,
                         onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
+                        timelineElse = tab.kind == ContentKind.LIVE && settings.phoneGuide == PhoneGuide.TIMELINE,
                         onOpenSearch = { onOpenSearch(text.trim()) },
                         profile = profile.takeIf { settings.profileCount > 1 },
                         onOpenProfiles = onOpenProfiles,
@@ -343,8 +372,8 @@ fun HomeScreen(
                                     label = { Text(stringResource(t.label)) },
                                 )
                             }
-                            DownloadsNavItem(downloads, openDownloads)
                             // Settings is the bar's last item on phones, one tap away rather than in a menu (Melvin, 2026-11-19).
+                            // Downloads stays on the tablet rail and on For you, so the phone bar stays at five.
                             if (openSettings != null) {
                                 NavigationBarItem(
                                     selected = false,
@@ -415,26 +444,46 @@ fun HomeScreen(
                     // Top rated's TMDB fill: sticky above the grid so a TV remote focusing the first poster can't scroll
                     // it away (Melvin, 2026-11-29). Shown whenever this tab is Top rated and a fill is under way, even if
                     // the other tab's titles are being looked up first.
-                    val tabSort by vm.sort(tab.kind).collectAsStateWithLifecycle()
-                    val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
-                    if (tabSort == TitleSort.Order.RATING) {
-                        ratings?.let { RatingProgressBar(it) }
+                    val kind = tab.kind
+                    if (kind != null) {
+                        val tabSort by vm.sort(kind).collectAsStateWithLifecycle()
+                        val ratings by vm.ratingProgress.collectAsStateWithLifecycle()
+                        if (tabSort == TitleSort.Order.RATING) {
+                            ratings?.let { RatingProgressBar(it) }
+                        }
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                    // Keep the category badges across the top on every tab. Movies and Shows give the poster grid the
-                    // full width (Melvin, 2026-11-29: no right-side preview pane); Live TV keeps its channel details.
+                    // Catalogue tabs keep their category chips. For you does not: it is shelves, not a filterable list.
                     // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).
-                    val tvLiveInfo = tv && tab.kind == ContentKind.LIVE && !settings.liveGrid
-                    val events = onOpenEvents.takeIf { tab.kind == ContentKind.LIVE }
+                    val tvLiveInfo = tv && kind == ContentKind.LIVE && !settings.liveGrid
+                    val homeRows by vm.homeRows.collectAsStateWithLifecycle()
+                    val events =
+                        onOpenEvents.takeIf {
+                            kind == ContentKind.LIVE && HomeRows.Id.LIVE_EVENTS in homeRows
+                        }
                     val gridToggle =
                         when {
-                            !tv || tab.kind != ContentKind.LIVE || firstRun -> null
+                            !tv || kind != ContentKind.LIVE || firstRun -> null
                             else -> settings.liveGrid to { vm.setLiveGrid(!settings.liveGrid) }
                         }
-                    CategoryChips(vm, tab.kind, onGroupHidden, events, gridToggle = gridToggle)
+                    if (kind != null) CategoryChips(vm, kind, onGroupHidden, events, gridToggle = gridToggle)
                     val lists: @Composable () -> Unit = {
-                        tabPlaces.SaveableStateProvider(tab.kind.name) {
-                            when (tab.kind) {
+                        tabPlaces.SaveableStateProvider(kind?.name ?: "for-you") {
+                            when (kind) {
+                                null -> {
+                                    ForYouHome(
+                                        onPlay = onPlay,
+                                        onOpenMovie = openMovie,
+                                        onOpenShow = openShow,
+                                        onOpenLive = { select(tabs.indexOfFirst { it.kind == ContentKind.LIVE }) },
+                                        onOpenMovies = { select(tabs.indexOfFirst { it.kind == ContentKind.MOVIE }) },
+                                        onOpenShows = { select(tabs.indexOfFirst { it.kind == ContentKind.SERIES }) },
+                                        onOpenEvents = onOpenEvents,
+                                        onOpenDownloads = openDownloads,
+                                        onTune = onTune,
+                                    )
+                                }
+
                                 ContentKind.LIVE -> {
                                     LiveTab(
                                         vm,
@@ -529,6 +578,8 @@ internal fun SearchBarRow(
     onChange: (String) -> Unit,
     grid: Boolean?,
     onToggleGrid: () -> Unit,
+    /** When leaving the grid on a phone, name the timeline rather than the channel list. */
+    timelineElse: Boolean = false,
     /** Search everything, from the button at the box's start and the keyboard's search key (also on the TV rail). */
     onOpenSearch: (() -> Unit)?,
     /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
@@ -576,9 +627,11 @@ internal fun SearchBarRow(
                 modifier = Modifier.remoteTextInput(SearchBoxShape, text, onChange).weight(1f).heightIn(min = 52.dp),
             )
             SearchBoxButtonsBeside(text, onChange)
+            // Quiet VPN key when a system VPN is up (docs/decisions/vpn.md); hidden otherwise.
+            VpnBadge()
             // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening Who's
             // watching. Settings is in the bottom bar on phones and on the rail elsewhere.
-            if (grid != null) GridToggleButton(grid, onToggleGrid)
+            if (grid != null) GridToggleButton(grid, onToggleGrid, timelineElse = timelineElse)
             if (profile != null) {
                 val switchLabel = stringResource(R.string.profile_switch)
                 // As tall as the search box beside it (Melvin, 2026-11-19: "make the user button bigger"). The ring
@@ -816,23 +869,6 @@ private fun FirstRunBody(
     }
 }
 
-/**
- * Downloads, beside the three sections: opens in their place with the bar still below, and has a badge while anything
- * is still to download.
- */
-@Composable
-private fun RowScope.DownloadsNavItem(
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        icon = { DownloadsIcon() },
-        label = { Text(stringResource(R.string.downloads)) },
-    )
-}
-
 /** The downloads icon, with how many are still to come. */
 @Composable
 internal fun DownloadsIcon(downloads: DownloadsViewModel = viewModel()) {
@@ -852,16 +888,24 @@ private val PROFILE_BUTTON = 56.dp
 private val PROFILE_BADGE = 48.dp
 
 /**
- * Live TV: the list or the guide grid, one press away beside search instead of in a menu. A TV has room for its words;
- * a phone or tablet shows the icon alone, named for a screen reader.
+ * Live TV: the list/timeline or the guide grid, one press away beside search instead of in a menu. A TV has room for
+ * its words; a phone or tablet shows the icon alone, named for a screen reader.
  */
 @Composable
 private fun GridToggleButton(
     grid: Boolean,
     onToggle: () -> Unit,
+    timelineElse: Boolean = false,
 ) {
     val icon = if (grid) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView
-    val label = stringResource(if (grid) R.string.grid_hide else R.string.grid_show)
+    val label =
+        stringResource(
+            when {
+                !grid -> R.string.grid_show
+                timelineElse -> R.string.timeline_show
+                else -> R.string.grid_hide
+            },
+        )
     if (!isTelevision()) {
         IconButton(onClick = onToggle, modifier = Modifier.padding(start = 4.dp)) { Icon(icon, contentDescription = label) }
         return

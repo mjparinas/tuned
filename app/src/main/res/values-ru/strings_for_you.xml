@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">Для вас</string>
+    <string name="for_you_empty">Пока нечего предложить. Эфир, фильмы и сериалы — в одном нажатии.</string>
+    <string name="for_you_view_all">Показать все</string>
+    <string name="for_you_more_info">Подробнее</string>
+    <string name="for_you_hero_continue">Продолжить</string>
+    <string name="for_you_hero_favourite">Избранное</string>
+    <string name="for_you_hero_popular">Популярное</string>
+    <string name="for_you_live_events">События сегодня</string>
+    <string name="for_you_favourite_channels">Избранные каналы</string>
+    <string name="for_you_favourite_movies">Избранные фильмы</string>
+    <string name="for_you_favourite_shows">Избранные сериалы</string>
+    <string name="for_you_watchlist">Список Trakt</string>
+    <string name="for_you_trending_movies">Фильмы в тренде</string>
+    <string name="for_you_trending_shows">Сериалы в тренде</string>
+    <string name="for_you_popular_movies">Популярные фильмы</string>
+    <string name="for_you_popular_shows">Популярные сериалы</string>
+    <string name="for_you_hero_page">Название %1$d из %2$d</string>
+</resources>

@@ -5,6 +5,14 @@
     <string name="grid_now">Teraz</string>
     <string name="grid_today">Dzisiaj</string>
     <string name="grid_no_guide">Brak programu</string>
+    <string name="timeline_show">Pokaż przewijany przewodnik</string>
+    <string name="timeline_on_now">Teraz</string>
+    <string name="timeline_next">Następnie</string>
+    <string name="timeline_earlier">Wcześniej</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, %3$s–%4$s</string>
+    <string name="settings_phone_guide">Przewodnik TV na żywo na telefonie</string>
+    <string name="phone_guide_timeline">Przesuwana oś czasu</string>
+    <string name="phone_guide_list">Lista kanałów</string>
     <string name="settings_live_grid">Pokazuj TV na żywo jako siatkę programu</string>
     <string name="settings_live_grid_summary">Kanały z boku, godziny u góry. Przycisk obok wyszukiwania też przełącza widok.</string>
 </resources>

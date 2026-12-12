@@ -46,6 +46,7 @@
     <string name="player_not_allowed">Bu, bu profilde kilitli. Kilidi açmak için Tuned\'ı aç.</string>
     <string name="player_loading">Yükleniyor…</string>
     <string name="player_resuming">%1$s konumundan sürdürülüyor…</string>
+    <string name="player_buffering_progress">Arabelleğe alınıyor %1$d%%</string>
     <string name="sync_channel">Kanallar yenileniyor</string>
     <string name="sync_running">Kanallar ve rehber yenileniyor</string>
     <string name="sync_size_of">%1$s / %2$s</string>
@@ -192,6 +193,16 @@
     <string name="settings_guide_days">Saklanacak rehber günleri</string>
     <string name="settings_unmetered">Yalnızca Wi-Fi</string>
     <string name="settings_unmetered_summary">Yalnızca kotasız ağlarda yenile</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Bağlı</string>
+    <string name="settings_vpn_not_connected">Bağlı değil</string>
+    <string name="settings_require_vpn">Yalnızca VPN bağlıyken oynat</string>
+    <string name="settings_require_vpn_summary">VPN uygulamanız bağlanana kadar bir yayın açmayı engeller. Kayıtlı indirmeler yine de oynar.</string>
+    <string name="vpn_open_settings">VPN ayarlarını aç</string>
+    <string name="vpn_open_settings_summary">Zaten kullandığınız VPN uygulamaları için Android sayfasını açar</string>
+    <string name="vpn_required_title">Oynamak için bir VPN bağlayın</string>
+    <string name="vpn_required_message">«Yalnızca VPN bağlıyken oynat» açık ve etkin bir VPN yok. VPN uygulamanızı açın, bağlanın, sonra yeniden deneyin.</string>
+    <string name="vpn_badge_label">VPN bağlı</string>
     <string name="refresh_off">Kapalı</string>
     <string name="settings_playback">Oynatma</string>
     <string name="settings_captions">Altyazılar</string>
@@ -466,6 +477,7 @@
     <string name="search_everything">Her yerde ara</string>
     <string name="search_nothing">\"%1$s\" için bir şey bulunamadı</string>
     <string name="search_in_guide">Rehberde</string>
+    <string name="search_badge_guide">Rehber</string>
     <string name="search_guide_on_now">Şimdi yayında</string>
     <string name="voice_search">Sesle ara</string>
     <string name="voice_prompt">Bir kanal, film, dizi veya etkinlik söyle</string>

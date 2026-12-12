@@ -154,6 +154,15 @@ object Trakt {
         }
     }
 
+    /** How much of the watchlist For you reads: the newest first, enough for one shelf after matching. */
+    const val WATCHLIST_LIMIT = 60
+
+    /** The person's watchlist of films or shows, most recently added first (For you's Trakt watchlist shelf). */
+    fun watchlistPath(shows: Boolean): String {
+        val kind = if (shows) "shows" else "movies"
+        return "/sync/watchlist/$kind/added/desc?page=1&limit=$WATCHLIST_LIMIT"
+    }
+
     /** Films page size for `/sync/watched/movies` (Trakt's usual maximum). */
     const val WATCHED_PAGE = 250
 

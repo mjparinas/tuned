@@ -5,6 +5,14 @@
     <string name="grid_now">الآن</string>
     <string name="grid_today">اليوم</string>
     <string name="grid_no_guide">لا يوجد دليل</string>
+    <string name="timeline_show">إظهار الدليل القابل للتمرير</string>
+    <string name="timeline_on_now">الآن</string>
+    <string name="timeline_next">التالي</string>
+    <string name="timeline_earlier">سابقاً</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s، من %3$s إلى %4$s</string>
+    <string name="settings_phone_guide">دليل البث المباشر على الهاتف</string>
+    <string name="phone_guide_timeline">خط زمني قابل للتمرير</string>
+    <string name="phone_guide_list">قائمة القنوات</string>
     <string name="settings_live_grid">عرض البث المباشر كشبكة دليل</string>
     <string name="settings_live_grid_summary">القنوات على الجانب والوقت في الأعلى. الزر بجانب البحث يبدّل أيضًا.</string>
 </resources>

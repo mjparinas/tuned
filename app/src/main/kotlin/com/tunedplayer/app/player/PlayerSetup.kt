@@ -47,9 +47,12 @@ internal object PlayerSetup {
     ): LoadControl {
         val buffer = settings.buffer
         val startMs = if (live) buffer.startMs else min(buffer.startMs, BufferMode.FAST_START.startMs)
+        // After a mid-playback stall, wait for StallBuffer's refill target (Balanced/Smooth longer than Fast start)
+        // so playback doesn't resume with a 1–2 s cushion and stutter again.
+        val afterMs = StallBuffer.Policy.afterRebufferMs(buffer)
         return DefaultLoadControl
             .Builder()
-            .setBufferDurationsMs(buffer.minMs, buffer.maxMs, startMs, startMs * 2)
+            .setBufferDurationsMs(buffer.minMs, buffer.maxMs, startMs, afterMs)
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
     }

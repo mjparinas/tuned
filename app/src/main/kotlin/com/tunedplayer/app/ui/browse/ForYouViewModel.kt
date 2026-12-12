@@ -1,0 +1,417 @@
+package com.tunedplayer.app.ui.browse
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.tunedplayer.app.R
+import com.tunedplayer.app.container
+import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.core.HeroPicks
+import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.TitleMatch
+import com.tunedplayer.app.core.Titles
+import com.tunedplayer.app.data.FavouriteShows
+import com.tunedplayer.app.data.Metadata
+import com.tunedplayer.app.data.db.ChannelWithNow
+import com.tunedplayer.app.data.db.ContinueRow
+import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.ShowSummary
+import com.tunedplayer.app.data.db.WarmArtRow
+import com.tunedplayer.app.data.db.WarmShowArtRow
+import com.tunedplayer.app.data.hiddenKeys
+import com.tunedplayer.app.diagnostics.AppLog
+import com.tunedplayer.app.diagnostics.launchSafely
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+
+/**
+ * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist and TMDB's trending list are
+ * matched into the playlist only after [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal class ForYouViewModel(
+    app: Application,
+) : AndroidViewModel(app) {
+    private val container = app.container
+    private val items = container.db.items()
+    private val shows = container.db.shows()
+
+    private val filters =
+        container.settings.settings
+            .map { it.hiddenKeys() to it.showAdult }
+            .distinctUntilChanged()
+
+    private val now =
+        flow {
+            while (true) {
+                emit(System.currentTimeMillis())
+                delay(MINUTE_MS)
+            }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, System.currentTimeMillis())
+
+    /** Null until Room has answered, so an empty shelf is not mistaken for one still loading. */
+    val favouriteChannels: StateFlow<List<ChannelWithNow>?> =
+        filters
+            .combine(now) { (hidden, adult), at -> Triple(hidden, adult, at) }
+            .flatMapLatest { (hidden, adult, at) ->
+                items.homeFavouriteChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val continueRows: StateFlow<List<ContinueRow>?> =
+        filters
+            .flatMapLatest { (hidden, adult) ->
+                combine(
+                    items.continueWatching(ContentKind.MOVIE.code, hidden, adult),
+                    items.continueWatching(ContentKind.SERIES.code, hidden, adult),
+                ) { films, episodes ->
+                    (films + episodes).sortedByDescending { it.watchedAt }.take(SHELF)
+                }
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val favouriteFilms: StateFlow<List<ShelfTitle>?> =
+        container.db
+            .library()
+            .favouriteFilms()
+            .map { rows -> rows.take(SHELF).map { it.toFilmShelf() } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val favouriteShows: StateFlow<List<ShelfTitle>?> =
+        container.db
+            .library()
+            .favouritesNewest()
+            .mapLatest { favs -> favouriteShowShelves(favs.map { it.itemId }) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val popularMovies: StateFlow<List<ShelfTitle>?> =
+        filters
+            .flatMapLatest { (hidden, adult) -> items.homeTopMovies(hidden, adult) }
+            .map { rows -> rows.map { it.toFilmShelf() } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val popularShows: StateFlow<List<ShelfTitle>?> =
+        filters
+            .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null) }
+            .map { rows -> rows.map { it.toShowShelf() } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val events = MutableStateFlow<List<Events.Event>?>(null)
+    val watchlist = MutableStateFlow<List<ShelfTitle>>(emptyList())
+    val trendingMovies = MutableStateFlow<List<ShelfTitle>>(emptyList())
+    val trendingShows = MutableStateFlow<List<ShelfTitle>>(emptyList())
+
+    /** True once the network shelves have been filled, or there is nothing to ask for. */
+    val networkDone = MutableStateFlow(false)
+
+    private val blurbs = MutableStateFlow<Map<String, Metadata>>(emptyMap())
+    private val askedArt = mutableSetOf<String>()
+
+    val hero: StateFlow<List<HeroSlide>> =
+        combine(
+            combine(continueRows, favouriteFilms, favouriteShows, popularMovies, popularShows) { w, f, s, m, h ->
+                if (w == null || f == null || s == null || m == null || h == null) {
+                    null
+                } else {
+                    Sources(w, f, s, m, h)
+                }
+            },
+            blurbs,
+        ) { sources, art ->
+            sources?.let { buildSlides(it, art) }.orEmpty()
+        }.distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val episodeNames = MutableStateFlow<Map<Long, String>>(emptyMap())
+    private val askedNames = mutableSetOf<Long>()
+    val continueNames: StateFlow<Map<Long, String>> = episodeNames
+
+    fun loadEpisodeName(row: ContinueRow) {
+        val show = row.showName ?: return
+        val season = row.season ?: return
+        val episode = row.episode ?: return
+        if (!askedNames.add(row.id)) return
+        viewModelScope.launchSafely("ForYou") {
+            val info =
+                container.metadata.cachedEpisode(show, season, episode)
+                    ?: container.metadata.episode(show, season, episode)
+            info?.name?.let { name -> episodeNames.value += row.id to name }
+        }
+    }
+
+    init {
+        viewModelScope.launchSafely("ForYou") {
+            now.collect { at -> events.value = container.events.events(at) }
+        }
+        viewModelScope.launchSafely("ForYou", onError = { networkDone.value = true }) {
+            if (!wantsNetwork()) {
+                networkDone.value = true
+                return@launchSafely
+            }
+            container.quietStart.await()
+            fillFromNetwork()
+            networkDone.value = true
+        }
+        viewModelScope.launchSafely("ForYou") {
+            container.quietStart.await()
+            hero.collect { slides ->
+                for (slide in slides) {
+                    if (!askedArt.add(slide.key)) continue
+                    launchSafely("ForYou") {
+                        val meta = container.metadata.summary(slide.lookupName, slide.tv) ?: return@launchSafely
+                        blurbs.value += slide.key to meta
+                    }
+                }
+            }
+        }
+    }
+
+    private fun wantsNetwork(): Boolean {
+        val trakt = container.trakt
+        return container.metadata.hasKey() || (trakt.available && trakt.signedIn)
+    }
+
+    private suspend fun fillFromNetwork() {
+        val settings = container.settings.settings.first()
+        val hidden = settings.hiddenKeys()
+        val adult = settings.showAdult
+        val trakt = container.trakt
+        if (trakt.available && trakt.signedIn) {
+            val films = trakt.watchlist(shows = false).orEmpty()
+            val series = trakt.watchlist(shows = true).orEmpty()
+            watchlist.value = (matchMovies(films, hidden, adult) + matchShows(series, hidden, adult)).take(SHELF)
+        }
+        if (!container.metadata.hasKey()) return
+        trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
+        trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
+    }
+
+    private suspend fun matchMovies(
+        wanted: List<TitleMatch.Wanted>,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ShelfTitle> = TitleMatch
+        .pick(wanted, SHELF, { it.id }, { it.name }, { it.year }) { title ->
+            val match = Search.match(title.title)
+            if (match.isEmpty()) emptyList() else items.searchMovies(match, hidden, adult, LOOKUP)
+        }.map { it.toFilmShelf() }
+
+    private suspend fun matchShows(
+        wanted: List<TitleMatch.Wanted>,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ShelfTitle> = TitleMatch
+        .pick(
+            wanted,
+            SHELF,
+            { it.showKey },
+            { it.showName },
+            { TitleMatch.year(it.showName, null) },
+        ) { title ->
+            val match = Search.match(title.title)
+            if (match.isEmpty()) emptyList() else items.searchShows(match, hidden, adult, LOOKUP)
+        }.map { it.toShowShelf() }
+
+    @Suppress("TooGenericExceptionCaught") // A bad favourite row costs the shelf, not the rest of For you.
+    private suspend fun favouriteShowShelves(ids: List<Long>): List<ShelfTitle> = try {
+        val keys = FavouriteShows.keys(container.db, ids.toSet())
+        val art = shows.showArt(keys).associateBy { FavouriteShows.id(it.showKey) }
+        ids.mapNotNull { id -> art[id]?.toShowShelf() }.take(SHELF)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        AppLog.w("ForYou", "Favourite shows failed", e)
+        emptyList()
+    }
+
+    private companion object {
+        const val SHELF = 20
+        const val MINUTE_MS = 60_000L
+        const val LOOKUP = 8
+        const val ANY_COUNTRY = "any"
+    }
+}
+
+/** A film or show on a For you shelf, already matched to a row in the playlist. */
+internal data class ShelfTitle(
+    val key: String,
+    val title: String,
+    val image: String?,
+    val itemId: Long?,
+    val showKey: String?,
+    val lookupName: String,
+    val tv: Boolean,
+    val year: Int?,
+)
+
+/** One hero page: the picture, the line under the title, and what More info opens. */
+internal data class HeroSlide(
+    val key: String,
+    val title: String,
+    val badge: Int,
+    val year: String?,
+    val rating: Double?,
+    val overview: String?,
+    val image: String?,
+    val itemId: Long?,
+    val showKey: String?,
+    val lookupName: String,
+    val tv: Boolean,
+)
+
+private data class Sources(
+    val watching: List<ContinueRow>,
+    val films: List<ShelfTitle>,
+    val shows: List<ShelfTitle>,
+    val movies: List<ShelfTitle>,
+    val series: List<ShelfTitle>,
+)
+
+private data class Pick(
+    val key: String,
+    val title: String,
+    val lookupName: String,
+    val tv: Boolean,
+    val year: Int?,
+    val badge: Int,
+    val image: String?,
+    val itemId: Long?,
+    val showKey: String?,
+)
+
+private fun buildSlides(
+    sources: Sources,
+    art: Map<String, Metadata>,
+): List<HeroSlide> {
+    val picked =
+        HeroPicks.pick(
+            listOf(
+                continuePicks(sources.watching),
+                shelfPicks(interleave(sources.films, sources.shows), R.string.for_you_hero_favourite),
+                shelfPicks(interleave(sources.movies, sources.series), R.string.for_you_hero_popular),
+            ),
+            Pick::key,
+            { it.image != null },
+        )
+    return picked.map { pick -> pick.toSlide(art[pick.key]) }
+}
+
+private fun continuePicks(rows: List<ContinueRow>): List<Pick> = rows.map { row ->
+    val show = row.showName
+    if (show != null) {
+        val key = Episodes.showKey(show)
+        Pick(
+            "s:$key",
+            Titles.display(show),
+            show,
+            tv = true,
+            year = null,
+            R.string.for_you_hero_continue,
+            row.logo,
+            row.id,
+            key,
+        )
+    } else {
+        Pick(
+            "m:${row.id}",
+            Titles.display(row.name),
+            row.name,
+            tv = false,
+            year = null,
+            R.string.for_you_hero_continue,
+            row.logo,
+            row.id,
+            null,
+        )
+    }
+}
+
+private fun shelfPicks(
+    rows: List<ShelfTitle>,
+    badge: Int,
+): List<Pick> = rows.map { row ->
+    Pick(row.key, row.title, row.lookupName, row.tv, row.year, badge, row.image, row.itemId, row.showKey)
+}
+
+private fun Pick.toSlide(meta: Metadata?) = HeroSlide(
+    key = key,
+    title = title,
+    badge = badge,
+    year = meta?.year ?: year?.toString(),
+    rating = meta?.rating,
+    overview = meta?.overview,
+    image = meta?.backdrop ?: image,
+    itemId = itemId,
+    showKey = showKey,
+    lookupName = lookupName,
+    tv = tv,
+)
+
+private fun <T> interleave(
+    a: List<T>,
+    b: List<T>,
+): List<T> {
+    val out = ArrayList<T>(a.size + b.size)
+    val n = maxOf(a.size, b.size)
+    for (i in 0 until n) {
+        a.getOrNull(i)?.let { out += it }
+        b.getOrNull(i)?.let { out += it }
+    }
+    return out
+}
+
+private fun WarmArtRow.toFilmShelf() = ShelfTitle(
+    key = "m:$id",
+    title = Titles.display(name),
+    image = logo,
+    itemId = id,
+    showKey = null,
+    lookupName = name,
+    tv = false,
+    year = null,
+)
+
+private fun ItemEntity.toFilmShelf() = ShelfTitle(
+    key = "m:$id",
+    title = Titles.display(name),
+    image = logo,
+    itemId = id,
+    showKey = null,
+    lookupName = name,
+    tv = false,
+    year = year,
+)
+
+private fun ShowSummary.toShowShelf() = ShelfTitle(
+    key = "s:$showKey",
+    title = Titles.display(showName),
+    image = logo,
+    itemId = null,
+    showKey = showKey,
+    lookupName = showName,
+    tv = true,
+    year = TitleMatch.year(showName, null),
+)
+
+private fun WarmShowArtRow.toShowShelf() = ShelfTitle(
+    key = "s:$showKey",
+    title = Titles.display(showName),
+    image = logo,
+    itemId = null,
+    showKey = showKey,
+    lookupName = showName,
+    tv = true,
+    year = TitleMatch.year(showName, null),
+)

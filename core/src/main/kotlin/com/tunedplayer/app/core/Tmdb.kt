@@ -143,6 +143,12 @@ object Tmdb {
         key: String,
     ): String = "$API/tv/$id/season/$season" + apiKey(key).replaceFirst('&', '?')
 
+    /** This week's trending films or shows (For you's Trending shelves), one page of twenty. */
+    fun trending(
+        tv: Boolean,
+        key: String,
+    ): String = "$API/trending/${if (tv) "tv" else "movie"}/week" + apiKey(key).replaceFirst('&', '?')
+
     /** A person's page in one answer: name, photo, biography and every film and show they were in. */
     fun person(
         id: Long,

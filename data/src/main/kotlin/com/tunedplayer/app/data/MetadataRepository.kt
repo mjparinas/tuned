@@ -2,12 +2,14 @@ package com.tunedplayer.app.data
 
 import com.tunedplayer.app.core.MetadataCache
 import com.tunedplayer.app.core.SharedMetadata
+import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Tmdb
 import com.tunedplayer.app.data.db.MetadataDao
 import com.tunedplayer.app.data.db.MetadataEntity
 import com.tunedplayer.app.data.db.TmdbSeasonEntity
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.launchSafely
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -168,6 +170,31 @@ class MetadataRepository(
         lookup(name, tv, full = false)
     } catch (_: TooManyRequests) {
         null
+    }
+
+    /**
+     * This week's trending films or shows, as titles For you can match into the playlist ([TitleMatch]). Empty without
+     * a key, offline, or when TMDB can't be read.
+     */
+    suspend fun trendingWanted(tv: Boolean): List<TitleMatch.Wanted> {
+        if (apiKey.isBlank() || !online()) return emptyList()
+        val page =
+            try {
+                withContext(Dispatchers.IO) { get<Results<Hit>>(Tmdb.trending(tv, apiKey), apiKey) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                AppLog.w(TAG, "Couldn't read TMDB trending", e)
+                return emptyList()
+            } catch (e: SerializationException) {
+                AppLog.w(TAG, "Couldn't read TMDB trending", e)
+                return emptyList()
+            }
+        return page.results.mapNotNull { hit ->
+            val title = (if (tv) hit.name else hit.title) ?: hit.name ?: hit.title ?: return@mapNotNull null
+            val year = (if (tv) hit.firstAirDate else hit.releaseDate)?.take(YEAR_CHARS)?.toIntOrNull()
+            TitleMatch.Wanted(title, year)
+        }
     }
 
     /** Everything for the details page: the summary plus genres, runtime, cast and trailer, cached. */
@@ -623,6 +650,7 @@ class MetadataRepository(
     )
 
     private companion object {
+        const val YEAR_CHARS = 4
         const val MIN_VOTES = 10
         const val MAX_CAST = 15
         const val TAG = "Metadata"

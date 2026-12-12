@@ -10,6 +10,7 @@ This file keeps the decisions that don't belong to one area yet: what Tuned will
 - **Backup files.** Melvin, 2026-11-18: "Remove the file back up feature". Saving the login, settings and favourites to a passphrase-locked file, and restoring from one, is removed; sync between devices through Google Drive covers moving to a new device ([sync](sync.md)). Don't add it back or suggest it.
 - **A three-dot menu in the player, stream info and open in another player.** Melvin, 2026-11-19: "On the player I don't like the 3 dots. Get rid of stream info, get rid of open in another player. Make fit a button". The player's tools are buttons in its top row ([player](player.md)); don't put them back behind a menu or bring those two back.
 - **IMDb ratings through OMDb.** Offered and then dropped (2026-11-17): ratings stay on TMDB, so one free key is all a person needs.
+- **Facts strip on the website home page.** Melvin, 2026-12-12: remove the "Tuned at a glance" number strip (1 stream, 0 ads, 5 playlist ways, 6 profiles) and never bring it back ([website](website.md)).
 
 ## Decided, being built
 

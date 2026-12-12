@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">صفوف الرئيسية</string>
+    <string name="settings_home_rows_summary">إظهار وإخفاء وإعادة ترتيب متابعة المشاهدة والمفضّلة والمزيد</string>
+    <string name="settings_home_rows_hint">تُطبَّق التغييرات فورًا في الأفلام والمسلسلات. الأحداث المباشرة هي الشريحة في البث المباشر. تظهر قائمة Trakt عند تسجيل الدخول إلى Trakt.</string>
+    <string name="home_row_trakt_watchlist">قائمة Trakt</string>
+</resources>

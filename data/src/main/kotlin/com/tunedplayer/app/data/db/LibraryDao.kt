@@ -49,6 +49,29 @@ interface LibraryDao {
     )
     fun favouriteFilms(): Flow<List<WarmArtRow>>
 
+    /**
+     * Newest films (or any one kind) for the Recently added Home row: a short page from Room, never a stream
+     * ([com.tunedplayer.app.core.HomeRows]).
+     */
+    @Query(
+        """
+        SELECT i.id, i.name, i.logo FROM items i
+        WHERE i.kind = :kind
+            AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
+            AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $TAGGED_HIDDEN_I
+            AND (:adult OR i.adult = 0)
+            $KIDS_ONLY_I
+        ORDER BY i.added DESC, i.sortOrder
+        LIMIT 24
+        """,
+    )
+    fun recentlyAdded(
+        kind: Int,
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<WarmArtRow>>
+
     @Query("SELECT EXISTS(SELECT 1 FROM favourites WHERE itemId = :itemId AND profileId = $ME)")
     fun isFavourite(itemId: Long): Flow<Boolean>
 

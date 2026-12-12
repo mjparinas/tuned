@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Unisci gruppi</string>
+    <string name="merge_groups_summary">Unisci le categorie TV in diretta duplicate</string>
+    <string name="merge_groups_help">Scegli due o più gruppi TV in diretta e uniscili sotto un solo nome. I canali si spostano e un aggiornamento li tiene insieme. Fissa, nascondi e blocchi seguono il nuovo nome.</string>
+    <string name="merge_groups_tv_hint">Unire i gruppi richiede di digitare: fallo sul telefono o su tunedplayer.com. Le unioni fatte lì compaiono qui dopo la sync.</string>
+    <string name="merge_groups_active">Uniti</string>
+    <string name="merge_groups_into">Mostrato come %1$s</string>
+    <string name="merge_groups_unmerge">Separa</string>
+    <string name="merge_groups_similar">Nomi simili</string>
+    <string name="merge_groups_similar_summary">Selezionali per unire</string>
+    <string name="merge_groups_pick">Scegli i gruppi</string>
+    <string name="merge_groups_target">Nome dopo l\'unione</string>
+    <string name="merge_groups_action">Unisci</string>
+    <string name="merge_groups_done">Gruppi uniti</string>
+    <string name="merge_groups_clear">Cancella tutto</string>
+    <string name="merge_groups_clear_title">Cancellare tutte le unioni?</string>
+    <string name="merge_groups_clear_body">I canali tornano ai gruppi del provider. Puoi unire di nuovo in qualsiasi momento.</string>
+    <string name="premium_feature_merge_groups">Unisci i gruppi TV in diretta duplicati</string>
+</resources>

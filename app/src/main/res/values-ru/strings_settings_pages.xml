@@ -7,7 +7,7 @@
     <string name="settings_page_channels">Каналы и списки</string>
     <string name="settings_page_channels_summary">Стартовый экран, вид телегида, номера, скрытые страны и группы</string>
     <string name="settings_page_guide">Телегид и обновление</string>
-    <string name="settings_page_guide_summary">Когда загружаются плейлист и телегид, дни телегида и напоминания</string>
+    <string name="settings_page_guide_summary">Когда скачиваются плейлист и телегид, VPN, дни гида и напоминания</string>
     <string name="settings_page_playback_summary">Аудио, продолжение, пропуск заставки, перемотка и управление плеером</string>
     <string name="settings_page_reliability">Когда канал не работает</string>
     <string name="settings_page_reliability_summary">Переподключение, резервные копии, автонастройка и состояние каналов</string>
@@ -15,6 +15,7 @@
     <string name="settings_page_about">Обновления и дополнительно</string>
     <string name="settings_page_about_summary">Обновления, user agent и журналы</string>
     <string name="settings_header_hidden">Что скрыто</string>
+    <string name="settings_header_network">Сеть</string>
     <string name="settings_header_guide">Телегид</string>
     <string name="settings_header_screen">Экран и управление</string>
 </resources>

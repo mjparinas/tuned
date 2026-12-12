@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">تلوين القنوات من الشعارات</string>
+    <string name="settings_channel_colours_summary">صفوف البث المباشر ودليل البرامج يأخذان لونًا هادئًا من شعار كل قناة، أو من اسمها إن لم يكن هناك شعار.</string>
+</resources>
