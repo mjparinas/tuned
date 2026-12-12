@@ -410,6 +410,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "guide_refresh_hours",
     "time_zone",
     "unmetered_only",
+    // Bring-your-own VPN play gate: Android/Fire OS detect TRANSPORT_VPN; Tizen/Vega carry the choice until they gate too.
+    "require_vpn",
     "keep_playlist_copies",
     // Player: phone chrome or Media3 / OS-blocked options.
     "buffer",

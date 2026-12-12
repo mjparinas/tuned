@@ -197,6 +197,16 @@
     <string name="settings_guide_days">Giorni di guida da conservare</string>
     <string name="settings_unmetered">Solo Wi-Fi</string>
     <string name="settings_unmetered_summary">Aggiorna solo su reti senza limiti di traffico</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Connesso</string>
+    <string name="settings_vpn_not_connected">Non connesso</string>
+    <string name="settings_require_vpn">Riproduci solo con una VPN collegata</string>
+    <string name="settings_require_vpn_summary">Blocca l\'apertura di uno stream finché la tua app VPN non è collegata. I download salvati si riproducono comunque.</string>
+    <string name="vpn_open_settings">Apri impostazioni VPN</string>
+    <string name="vpn_open_settings_summary">Apre la pagina di Android per le app VPN che usi già</string>
+    <string name="vpn_required_title">Collega una VPN per riprodurre</string>
+    <string name="vpn_required_message">«Riproduci solo con una VPN collegata» è attivo e nessuna VPN è attiva. Apri la tua app VPN, collegati e riprova.</string>
+    <string name="vpn_badge_label">VPN connessa</string>
     <string name="refresh_off">Disattivato</string>
     <string name="settings_playback">Riproduzione</string>
     <string name="settings_captions">Sottotitoli</string>

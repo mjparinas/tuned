@@ -218,6 +218,11 @@ export function blogImages({ phone, tv, browser, player, event, stack, tiles, ma
             chip: "What Tuned stores",
             body: stack(phone("settings-logs.png", -3), phone("settings-sign-out.png", 3)),
         },
+        "vpn-guide": {
+            chip: "Bring your own VPN",
+            body: `<div class="flow">${step("on", "Your VPN app", "Nord, Surfshark, WireGuard…")}${arrow}${step("wait", "Android", "reports VPN connected")}${arrow}${step("on", "Tuned", "plays when you allow")}</div>
+            <p class="big">No VPN client inside Tuned. Ever.</p>`,
+        },
         profiles: {
             chip: "Profiles, kids and PINs",
             premium: true,

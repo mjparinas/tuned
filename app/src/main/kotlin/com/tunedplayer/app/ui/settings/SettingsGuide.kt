@@ -4,15 +4,23 @@ import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.Vpn
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.startActivitySafely
 import com.tunedplayer.app.ui.SyncText
@@ -52,6 +60,7 @@ internal fun GuidePage(
     ) { on ->
         vm.update { it.copy(unmeteredOnly = on) }
     }
+    NetworkVpnRows(settings, vm)
     SwitchRow(
         stringResource(R.string.settings_playlist_copies),
         settings.keepPlaylistCopies,
@@ -87,6 +96,43 @@ internal fun GuidePage(
         },
     ) { m -> vm.update { it.copy(reminderLeadMinutes = m) } }
     NotificationsRow()
+}
+
+/**
+ * Bring-your-own VPN: status, a link to Android's VPN settings, and the optional play gate (docs/decisions/vpn.md).
+ * Status refreshes when the screen comes back, so connecting a VPN in Settings and returning updates the row.
+ */
+@Composable
+private fun NetworkVpnRows(
+    settings: AppSettings,
+    vm: SettingsViewModel,
+) {
+    SectionHeader(stringResource(R.string.settings_header_network))
+    val context = LocalContext.current
+    var vpnOn by remember { mutableStateOf(Vpn.active(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) vpnOn = Vpn.active(context)
+            }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    SettingRow(
+        stringResource(R.string.settings_vpn_status),
+        if (vpnOn) stringResource(R.string.settings_vpn_connected) else stringResource(R.string.settings_vpn_not_connected),
+    )
+    SettingRow(
+        stringResource(R.string.vpn_open_settings),
+        stringResource(R.string.vpn_open_settings_summary),
+        onClick = { Vpn.openSettings(context) },
+    )
+    SwitchRow(
+        stringResource(R.string.settings_require_vpn),
+        settings.requireVpn,
+        stringResource(R.string.settings_require_vpn_summary),
+    ) { on -> vm.update { it.copy(requireVpn = on) } }
 }
 
 @Composable

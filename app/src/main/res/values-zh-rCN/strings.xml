@@ -189,6 +189,16 @@
     <string name="settings_guide_days">保留节目单天数</string>
     <string name="settings_unmetered">仅限 Wi-Fi</string>
     <string name="settings_unmetered_summary">仅在不按流量计费的网络上刷新</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">已连接</string>
+    <string name="settings_vpn_not_connected">未连接</string>
+    <string name="settings_require_vpn">仅在 VPN 连接时播放</string>
+    <string name="settings_require_vpn_summary">在您的 VPN 应用连接之前阻止打开流。已保存的下载仍可播放。</string>
+    <string name="vpn_open_settings">打开 VPN 设置</string>
+    <string name="vpn_open_settings_summary">打开 Android 上您已使用的 VPN 应用页面</string>
+    <string name="vpn_required_title">连接 VPN 后播放</string>
+    <string name="vpn_required_message">已开启“仅在 VPN 连接时播放”，且当前没有活动的 VPN。打开您的 VPN 应用并连接，然后重试。</string>
+    <string name="vpn_badge_label">VPN 已连接</string>
     <string name="refresh_off">关闭</string>
     <string name="settings_playback">播放</string>
     <string name="settings_captions">字幕</string>

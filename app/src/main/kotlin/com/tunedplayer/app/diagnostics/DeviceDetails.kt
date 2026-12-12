@@ -22,6 +22,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.work.TvHome
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.net.URLEncoder
 import java.util.Locale
@@ -54,6 +55,12 @@ object DeviceDetails {
         val inUse = saved.indexOfFirst { current?.samePlaylist(it) == true }
         val secrets =
             saved.flatMap { listOf(it.password, it.username, it.playlistUrl, it.guideUrl) + it.extraGuides }
+        val requireVpn =
+            attempt(TAG, "Couldn't read the VPN play setting") {
+                c.settings.settings
+                    .first()
+                    .requireVpn
+            }.getOrNull()
         val sections =
             listOf(
                 app(context),
@@ -61,7 +68,7 @@ object DeviceDetails {
                 screen(context),
                 memory(context),
                 storage(context),
-                network(context),
+                network(context, requireVpn),
                 power(context),
                 region(context),
                 account(context),
@@ -194,7 +201,10 @@ object DeviceDetails {
         add("Downloads folder") { context.getExternalFilesDir(null)?.let { mb(size(it)) } }
     }
 
-    private fun network(context: Context) = section("Network") {
+    private fun network(
+        context: Context,
+        requireVpn: Boolean?,
+    ) = section("Network") {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val caps = cm?.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         add("Connected") { caps != null }
@@ -210,6 +220,8 @@ object DeviceDetails {
             }
         }
         add("Internet checked") { caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) }
+        add("VPN active") { caps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+        add("Require VPN to play") { requireVpn }
         add("Metered") { cm?.isActiveNetworkMetered }
         add("Speed estimate") {
             caps?.let { "${it.linkDownstreamBandwidthKbps / KBPS} Mbps down, ${it.linkUpstreamBandwidthKbps / KBPS} Mbps up" }

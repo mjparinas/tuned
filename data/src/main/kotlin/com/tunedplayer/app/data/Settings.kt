@@ -142,6 +142,12 @@ data class AppSettings(
     /** The zone guide and event times show in, as a zone id; blank follows the phone (Settings › Guide). */
     val timeZone: String = "",
     val unmeteredOnly: Boolean = false,
+    /**
+     * Only open a provider stream when Android reports an active VPN (Settings › Guide and refresh). Off by default;
+     * saved files on the device still play. Bring-your-own VPN only — Tuned never embeds a VPN client
+     * (docs/decisions/vpn.md).
+     */
+    val requireVpn: Boolean = false,
     /** When "Refresh on my devices" was last pressed on the website; a newer time downloads the playlist again. */
     val refreshRequestedAt: Long = 0,
     /** Keep the last few playlists' channels and guide when switching, so switching back is instant (Settings › Guide and refresh). */
