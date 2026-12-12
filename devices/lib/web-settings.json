@@ -49,6 +49,16 @@
       { "key": "start_on_last_channel", "type": "bool", "label": "Start on the last channel", "default": false },
       { "key": "show_guide_in_list", "type": "bool", "label": "Show what's on in the channel list", "default": true },
       { "key": "live_grid", "type": "bool", "label": "Live TV as a grid guide", "default": false },
+      {
+        "key": "phone_guide",
+        "type": "choice",
+        "label": "Phone Live TV guide",
+        "default": "TIMELINE",
+        "options": [
+          ["TIMELINE", "Swipeable timeline"],
+          ["LIST", "Channel list"]
+        ]
+      },
       { "key": "channel_numbers", "type": "bool", "label": "Channel numbers", "default": true },
       { "key": "hide_dead_channels", "type": "bool", "label": "Hide channels that failed two channel scans", "default": true },
       { "key": "hide_placeholders", "type": "bool", "label": "Hide empty event slots", "default": true },

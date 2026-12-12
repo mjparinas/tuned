@@ -5,6 +5,14 @@
     <string name="grid_now">Ahora</string>
     <string name="grid_today">Hoy</string>
     <string name="grid_no_guide">Sin guía</string>
+    <string name="timeline_show">Mostrar la guía deslizable</string>
+    <string name="timeline_on_now">Ahora</string>
+    <string name="timeline_next">A continuación</string>
+    <string name="timeline_earlier">Anterior</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, de %3$s a %4$s</string>
+    <string name="settings_phone_guide">Guía de TV en directo en el teléfono</string>
+    <string name="phone_guide_timeline">Línea de tiempo deslizable</string>
+    <string name="phone_guide_list">Lista de canales</string>
     <string name="settings_live_grid">Mostrar la TV en directo como parrilla</string>
     <string name="settings_live_grid_summary">Canales en el lateral y horas arriba. El botón junto a la búsqueda también cambia la vista.</string>
 </resources>

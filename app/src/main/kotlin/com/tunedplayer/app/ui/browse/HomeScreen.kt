@@ -107,6 +107,7 @@ import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.VodImport
@@ -321,6 +322,7 @@ fun HomeScreen(
                         onChange = { search.value = it },
                         grid = if (tab.kind == ContentKind.LIVE) settings.liveGrid else null,
                         onToggleGrid = { vm.setLiveGrid(!settings.liveGrid) },
+                        timelineElse = tab.kind == ContentKind.LIVE && settings.phoneGuide == PhoneGuide.TIMELINE,
                         onOpenSearch = { onOpenSearch(text.trim()) },
                         profile = profile.takeIf { settings.profileCount > 1 },
                         onOpenProfiles = onOpenProfiles,
@@ -529,6 +531,8 @@ internal fun SearchBarRow(
     onChange: (String) -> Unit,
     grid: Boolean?,
     onToggleGrid: () -> Unit,
+    /** When leaving the grid on a phone, name the timeline rather than the channel list. */
+    timelineElse: Boolean = false,
     /** Search everything, from the button at the box's start and the keyboard's search key (also on the TV rail). */
     onOpenSearch: (() -> Unit)?,
     /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
@@ -578,7 +582,7 @@ internal fun SearchBarRow(
             SearchBoxButtonsBeside(text, onChange)
             // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening Who's
             // watching. Settings is in the bottom bar on phones and on the rail elsewhere.
-            if (grid != null) GridToggleButton(grid, onToggleGrid)
+            if (grid != null) GridToggleButton(grid, onToggleGrid, timelineElse = timelineElse)
             if (profile != null) {
                 val switchLabel = stringResource(R.string.profile_switch)
                 // As tall as the search box beside it (Melvin, 2026-11-19: "make the user button bigger"). The ring
@@ -852,16 +856,24 @@ private val PROFILE_BUTTON = 56.dp
 private val PROFILE_BADGE = 48.dp
 
 /**
- * Live TV: the list or the guide grid, one press away beside search instead of in a menu. A TV has room for its words;
- * a phone or tablet shows the icon alone, named for a screen reader.
+ * Live TV: the list/timeline or the guide grid, one press away beside search instead of in a menu. A TV has room for
+ * its words; a phone or tablet shows the icon alone, named for a screen reader.
  */
 @Composable
 private fun GridToggleButton(
     grid: Boolean,
     onToggle: () -> Unit,
+    timelineElse: Boolean = false,
 ) {
     val icon = if (grid) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView
-    val label = stringResource(if (grid) R.string.grid_hide else R.string.grid_show)
+    val label =
+        stringResource(
+            when {
+                !grid -> R.string.grid_show
+                timelineElse -> R.string.timeline_show
+                else -> R.string.grid_hide
+            },
+        )
     if (!isTelevision()) {
         IconButton(onClick = onToggle, modifier = Modifier.padding(start = 4.dp)) { Icon(icon, contentDescription = label) }
         return

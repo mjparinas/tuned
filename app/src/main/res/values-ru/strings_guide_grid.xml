@@ -5,6 +5,14 @@
     <string name="grid_now">Сейчас</string>
     <string name="grid_today">Сегодня</string>
     <string name="grid_no_guide">Нет телегида</string>
+    <string name="timeline_show">Показать прокручиваемый гид</string>
+    <string name="timeline_on_now">Сейчас</string>
+    <string name="timeline_next">Далее</string>
+    <string name="timeline_earlier">Ранее</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, с %3$s до %4$s</string>
+    <string name="settings_phone_guide">ТВ-гид на телефоне</string>
+    <string name="phone_guide_timeline">Прокручиваемая шкала</string>
+    <string name="phone_guide_list">Список каналов</string>
     <string name="settings_live_grid">Показывать ТВ в эфире сеткой телегида</string>
     <string name="settings_live_grid_summary">Каналы сбоку, время сверху. Кнопка рядом с поиском тоже переключает вид.</string>
 </resources>

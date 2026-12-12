@@ -27,6 +27,7 @@ import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.CurrentProfileEntity
@@ -59,6 +60,15 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 class BrowseScreenshots : Screenshots() {
     @Test fun liveTv() = shot("browse-live-tv", HomeRoute, wait = "Maple News 24")
+
+    /** Phone default: swipeable now-and-next timeline (Melvin, 2026-12-12, UHF-inspired). */
+    @Test
+    fun liveTvTimeline() =
+        shot("browse-live-tv-timeline", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.TIMELINE))
+
+    /** Channel list on a phone when Settings › Phone Live TV guide is Channel list. */
+    @Test
+    fun liveTvList() = shot("browse-live-tv-list", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.LIST))
 
     /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
     @Test

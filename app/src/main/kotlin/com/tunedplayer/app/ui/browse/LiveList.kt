@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +51,9 @@ import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
+import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
@@ -70,8 +73,9 @@ import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedList
 import com.tunedplayer.app.ui.guide.GuideGridView
+import com.tunedplayer.app.ui.guide.GuideTimelineView
 
-/** Live TV as the channel list, or as the grid guide when that's switched on. */
+/** Live TV as the channel list, phone timeline, or guide grid. */
 @Composable
 internal fun LiveTab(
     vm: BrowseViewModel,
@@ -84,26 +88,57 @@ internal fun LiveTab(
     /** On a TV, the channel the remote moves onto, for the details beside the list. */
     onFocusChannel: ((ChannelWithNow) -> Unit)? = null,
 ) {
-    if (settings.liveGrid) {
-        val channels = vm.channels.collectAsLazyPagingItems()
-        Box(Modifier.fillMaxSize()) {
-            GuideGridView(channels, settings.guideDays, onPlay, onOpenGuide)
-            NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
-            NoPicks(channels, vm, ContentKind.LIVE)
-            NoQuickMatches(channels, vm)
-        }
-    } else {
-        LiveList(
-            vm,
-            settings.showGuideInList,
-            settings.channelNumbers,
-            settings.alwaysShowScrollbar,
-            onPlay,
-            onOpenGuide,
-            onSearchEverything,
-            focusReturn,
-            onFocusChannel,
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    val mode =
+        LiveGuide.mode(
+            liveGrid = settings.liveGrid,
+            phoneTimeline = settings.phoneGuide == PhoneGuide.TIMELINE,
+            television = isTelevision(),
+            widthDp = widthDp,
         )
+    when (mode) {
+        LiveGuide.Mode.GRID -> {
+            val channels = vm.channels.collectAsLazyPagingItems()
+            Box(Modifier.fillMaxSize()) {
+                GuideGridView(channels, settings.guideDays, onPlay, onOpenGuide)
+                NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+                NoPicks(channels, vm, ContentKind.LIVE)
+                NoQuickMatches(channels, vm)
+            }
+        }
+
+        LiveGuide.Mode.TIMELINE -> {
+            val channels = vm.channels.collectAsLazyPagingItems()
+            val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+            Box(Modifier.fillMaxSize()) {
+                GuideTimelineView(
+                    channels = channels,
+                    showNumbers = settings.channelNumbers,
+                    alwaysShowScrollbar = settings.alwaysShowScrollbar,
+                    favourites = favourites,
+                    onPlay = onPlay,
+                    onOpenGuide = onOpenGuide,
+                    onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                )
+                NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+                NoPicks(channels, vm, ContentKind.LIVE)
+                NoQuickMatches(channels, vm)
+            }
+        }
+
+        LiveGuide.Mode.LIST -> {
+            LiveList(
+                vm,
+                settings.showGuideInList,
+                settings.channelNumbers,
+                settings.alwaysShowScrollbar,
+                onPlay,
+                onOpenGuide,
+                onSearchEverything,
+                focusReturn,
+                onFocusChannel,
+            )
+        }
     }
 }
 

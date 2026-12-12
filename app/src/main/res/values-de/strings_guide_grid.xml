@@ -5,6 +5,14 @@
     <string name="grid_now">Jetzt</string>
     <string name="grid_today">Heute</string>
     <string name="grid_no_guide">Kein Programm</string>
+    <string name="timeline_show">Wischbaren Guide anzeigen</string>
+    <string name="timeline_on_now">Jetzt</string>
+    <string name="timeline_next">Als Nächstes</string>
+    <string name="timeline_earlier">Früher</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, %3$s bis %4$s</string>
+    <string name="settings_phone_guide">Live-TV-Guide auf dem Telefon</string>
+    <string name="phone_guide_timeline">Wischbare Zeitleiste</string>
+    <string name="phone_guide_list">Senderliste</string>
     <string name="settings_live_grid">Live-TV als Programmraster anzeigen</string>
     <string name="settings_live_grid_summary">Sender an der Seite, Zeit oben. Die Taste neben der Suche schaltet ebenfalls um.</string>
 </resources>

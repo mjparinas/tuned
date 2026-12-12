@@ -2,10 +2,18 @@
 <resources>
     <string name="grid_show">Show the TV guide grid</string>
     <string name="grid_hide">Show the channel list</string>
+    <string name="timeline_show">Show the swipeable guide</string>
     <string name="grid_now">Now</string>
     <string name="grid_today">Today</string>
     <string name="grid_no_guide">No guide</string>
     <string name="grid_time_range" translatable="false">%1$s – %2$s</string>
+    <string name="timeline_on_now">On now</string>
+    <string name="timeline_next">Next</string>
+    <string name="timeline_earlier">Earlier</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, %3$s to %4$s</string>
     <string name="settings_live_grid">Show Live TV as a guide grid</string>
     <string name="settings_live_grid_summary">Channels down the side and time across the top. The button beside search switches too.</string>
+    <string name="settings_phone_guide">Phone Live TV guide</string>
+    <string name="phone_guide_timeline">Swipeable timeline</string>
+    <string name="phone_guide_list">Channel list</string>
 </resources>
