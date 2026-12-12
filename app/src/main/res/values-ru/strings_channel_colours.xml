@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Цвет каналов из логотипов</string>
+    <string name="settings_channel_colours_summary">Строки прямого эфира и телегид берут мягкий цвет из логотипа каждого канала или из названия, если логотипа нет.</string>
+</resources>

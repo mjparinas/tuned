@@ -45,6 +45,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -61,13 +63,17 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.ChannelColour
 import com.tunedplayer.app.core.GuideGrid
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.common.composeFill
+import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -211,6 +217,7 @@ internal object GuideTimelineBringIntoView : BringIntoViewSpec {
 fun GuideGridView(
     channels: LazyPagingItems<ChannelWithNow>,
     guideDays: Int,
+    channelColours: Boolean,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
     grid: GuideGridViewModel = viewModel(),
@@ -306,7 +313,8 @@ fun GuideGridView(
                             Spacer(Modifier.fillMaxWidth().height(guideRowHeight()))
                         } else {
                             GuideGridChannelRow {
-                                ChannelCell(channel, channelWidth) { onPlay(channel.id) }
+                                val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
+                                ChannelCell(channel, channelWidth, swatch) { onPlay(channel.id) }
                                 ProgrammeRow(
                                     channel = channel,
                                     grid = grid,
@@ -316,6 +324,7 @@ fun GuideGridView(
                                     now = now,
                                     xOf = xOf,
                                     pxPerMinute = pxPerMinute,
+                                    swatch = swatch,
                                     onPlay = { onPlay(channel.id) },
                                     onOpenGuide = { onOpenGuide(channel.id) },
                                     onFocus = reveal,
@@ -391,15 +400,19 @@ private fun TimeHeader(
 private fun ChannelCell(
     channel: ChannelWithNow,
     width: Dp,
+    swatch: ChannelColour.Swatch?,
     onPlay: () -> Unit,
 ) {
+    val colours = MaterialTheme.colorScheme
+    val dark = colours.background.luminance() < 0.5f
+    val fill = swatch?.composeFill(dark, ChannelColour.Role.ROW) ?: colours.surfaceContainer
     Row(
         Modifier
             .width(width)
             .fillMaxHeight()
             .padding(end = 2.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(fill)
             .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
             .clickable(onClick = onPlay)
             .padding(horizontal = 6.dp),
@@ -426,6 +439,7 @@ private fun ProgrammeRow(
     now: Long,
     xOf: (Long) -> Int,
     pxPerMinute: Float,
+    swatch: ChannelColour.Swatch?,
     onPlay: () -> Unit,
     onOpenGuide: () -> Unit,
     onFocus: (Long, Long) -> Unit,
@@ -448,6 +462,9 @@ private fun ProgrammeRow(
             programmes?.let { GuideGrid.overlapping(it, windowFrom, windowTo, { p -> p.start }, { p -> p.stop }) }
         }
     val density = LocalDensity.current
+    val colours = MaterialTheme.colorScheme
+    val dark = colours.background.luminance() < 0.5f
+    val emptyFill = swatch?.composeFill(dark, ChannelColour.Role.EMPTY) ?: colours.surfaceContainerLow
     Box(modifier.fillMaxHeight().clipToBounds()) {
         if (shown != null && shown.isEmpty()) {
             // No guide for this channel: one cell across the row that plays it.
@@ -456,7 +473,7 @@ private fun ProgrammeRow(
                     .fillMaxSize()
                     .padding(horizontal = 1.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .background(emptyFill)
                     .focusRing(RoundedCornerShape(6.dp), MaterialTheme.colorScheme.primary)
                     .clickable(onClick = onPlay)
                     .padding(horizontal = 10.dp),
@@ -478,6 +495,7 @@ private fun ProgrammeRow(
                     now = now,
                     width = widthDp,
                     x = { xOf(p.start) },
+                    swatch = swatch,
                     onClick = { if (p.start <= now && p.stop > now) onPlay() else onOpenGuide() },
                     onFocus = { onFocus(p.start, p.stop) },
                 )
@@ -492,6 +510,7 @@ internal fun ProgrammeCell(
     now: Long,
     width: Dp,
     x: () -> Int,
+    swatch: ChannelColour.Swatch? = null,
     onClick: () -> Unit,
     onFocus: () -> Unit,
 ) {
@@ -500,14 +519,23 @@ internal fun ProgrammeCell(
     val onNowLabel = stringResource(R.string.a11y_on_now)
     val past = programme.stop <= now
     val colours = MaterialTheme.colorScheme
-    val background =
+    val dark = colours.background.luminance() < 0.5f
+    val role =
         when {
+            onNow -> ChannelColour.Role.ON_NOW
+            past -> ChannelColour.Role.PAST
+            else -> ChannelColour.Role.UPCOMING
+        }
+    val background: Color =
+        when {
+            swatch != null -> swatch.composeFill(dark, role)
             onNow -> colours.primaryContainer
             past -> colours.surfaceContainerLow
             else -> colours.surfaceContainerHigh
         }
-    val text =
+    val text: Color =
         when {
+            swatch != null -> swatch.composeTitle(dark, role)
             past -> colours.onSurfaceVariant
             onNow -> colours.onPrimaryContainer
             else -> colours.onSurface
