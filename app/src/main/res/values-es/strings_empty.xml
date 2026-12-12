@@ -5,6 +5,7 @@
     <string name="empty_favourites_shows">Aún no hay series favoritas. Mantén pulsado un póster y elige Añadir a favoritos para tenerla aquí.</string>
     <plurals name="empty_favourites_pending">
         <item quantity="one">%d favorito espera a que terminen de cargarse tus canales, películas y series.</item>
+        <item quantity="many">%d favoritos esperan a que terminen de cargarse tus canales, películas y series.</item>
         <item quantity="other">%d favoritos esperan a que terminen de cargarse tus canales, películas y series.</item>
     </plurals>
     <string name="empty_recent">Aún no hay canales recientes. Los canales que ves aparecen aquí, los más nuevos primero.</string>

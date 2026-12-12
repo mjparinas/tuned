@@ -5,6 +5,7 @@
     <string name="empty_favourites_shows">Aucune série favorite pour l’instant. Appuyez longuement sur une affiche et choisissez Ajouter aux favoris pour la garder ici.</string>
     <plurals name="empty_favourites_pending">
         <item quantity="one">%d favori attend que vos chaînes, films et séries finissent de se charger.</item>
+        <item quantity="many">%d favoris attendent que vos chaînes, films et séries finissent de se charger.</item>
         <item quantity="other">%d favoris attendent que vos chaînes, films et séries finissent de se charger.</item>
     </plurals>
     <string name="empty_recent">Aucune chaîne récente pour l’instant. Les chaînes que vous regardez s’affichent ici, les plus récentes en premier.</string>

@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -312,7 +313,7 @@ fun HomeScreen(
                     // (Melvin, 2026-12-08: the one rail search alone wasn't clear about what it did).
                     val search = vm.search(tab.kind)
                     val text by search.collectAsStateWithLifecycle()
-                    val voiceContext = LocalContext.current
+                    val resources = LocalResources.current
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
@@ -332,7 +333,7 @@ fun HomeScreen(
                         onVoiceFailure = { res ->
                             scope.launch {
                                 snackbar.currentSnackbarData?.dismiss()
-                                snackbar.showSnackbar(voiceContext.getString(res))
+                                snackbar.showSnackbar(resources.getString(res))
                             }
                         },
                     )
