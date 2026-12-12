@@ -3,6 +3,10 @@
     <string name="empty_favourites_live">Ainda não há canais favoritos. Toque no coração de um canal para mantê-lo aqui.</string>
     <string name="empty_favourites_movies">Ainda não há filmes favoritos. Mantenha um pôster pressionado e escolha Adicionar aos favoritos.</string>
     <string name="empty_favourites_shows">Ainda não há séries favoritas. Mantenha um pôster pressionado e escolha Adicionar aos favoritos.</string>
+    <plurals name="empty_favourites_pending">
+        <item quantity="one">%d favorito está aguardando seus canais, filmes e séries terminarem de carregar.</item>
+        <item quantity="other">%d favoritos estão aguardando seus canais, filmes e séries terminarem de carregar.</item>
+    </plurals>
     <string name="empty_recent">Ainda não há canais recentes. Os canais que você assiste aparecem aqui, os mais novos primeiro.</string>
     <string name="empty_list_live">Esta lista está vazia. Mantenha um canal pressionado e escolha Adicionar à lista.</string>
     <string name="empty_list_titles">Esta lista está vazia. Mantenha um pôster pressionado e escolha Adicionar à lista.</string>

@@ -469,4 +469,9 @@
     <string name="search_guide_on_now">अभी चल रहा है</string>
     <string name="voice_search">आवाज़ से खोजें</string>
     <string name="voice_prompt">कोई चैनल, फ़िल्म, शो या इवेंट बोलें</string>
+    <string name="voice_error_failed">सुनाई नहीं दिया। Tuned के माइक से फिर कोशिश करें, या सर्च बॉक्स चुनकर टाइप करने के लिए OK दबाएँ।</string>
+    <string name="voice_error_no_permission">आवाज़ से खोज के लिए Tuned को माइक्रोफ़ोन चाहिए। आप फिर भी सर्च बॉक्स चुनकर टाइप करने के लिए OK दबा सकते हैं।</string>
+    <string name="voice_error_no_match">समझ नहीं आया। Tuned के माइक से फिर कोशिश करें, या सर्च बॉक्स चुनकर टाइप करने के लिए OK दबाएँ।</string>
+    <string name="voice_mic_hint_tv">माइक पर OK Tuned की आवाज़ खोज इस्तेमाल करता है — रिमोट का Assistant बटन नहीं।</string>
+    <string name="vod_import_in_progress">फ़िल्में और शो लाए जा रहे हैं</string>
 </resources>

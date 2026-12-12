@@ -507,4 +507,9 @@
     <string name="search_guide_on_now">Teraz na antenie</string>
     <string name="voice_search">Szukaj głosowo</string>
     <string name="voice_prompt">Powiedz nazwę kanału, filmu, serialu lub wydarzenia</string>
+    <string name="voice_error_failed">Nie udało się usłyszeć. Spróbuj ponownie mikrofonem Tuned albo wybierz pole wyszukiwania i naciśnij OK, aby wpisać.</string>
+    <string name="voice_error_no_permission">Tuned potrzebuje mikrofonu do wyszukiwania głosowego. Nadal możesz wybrać pole wyszukiwania i nacisnąć OK, aby wpisać.</string>
+    <string name="voice_error_no_match">Nie zrozumiano. Spróbuj ponownie mikrofonem Tuned albo wybierz pole wyszukiwania i naciśnij OK, aby wpisać.</string>
+    <string name="voice_mic_hint_tv">OK na mikrofonie uruchamia wyszukiwanie głosowe Tuned — nie przycisk Asystenta na pilocie.</string>
+    <string name="vod_import_in_progress">Pobieranie filmów i seriali</string>
 </resources>

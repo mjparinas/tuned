@@ -488,4 +488,9 @@
     <string name="search_guide_on_now">En emisión</string>
     <string name="voice_search">Buscar por voz</string>
     <string name="voice_prompt">Di un canal, película, serie o evento</string>
+    <string name="voice_error_failed">No se pudo oír. Prueba otra vez con el micrófono de Tuned, o selecciona el cuadro de búsqueda y pulsa OK para escribir.</string>
+    <string name="voice_error_no_permission">Tuned necesita el micrófono para buscar por voz. Aun así puedes seleccionar el cuadro de búsqueda y pulsar OK para escribir.</string>
+    <string name="voice_error_no_match">No se entendió. Prueba otra vez con el micrófono de Tuned, o selecciona el cuadro de búsqueda y pulsa OK para escribir.</string>
+    <string name="voice_mic_hint_tv">OK en el micrófono usa la búsqueda por voz de Tuned, no el botón del Asistente del mando.</string>
+    <string name="vod_import_in_progress">Obteniendo películas y series</string>
 </resources>

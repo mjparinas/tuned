@@ -488,4 +488,9 @@
     <string name="search_guide_on_now">No ar agora</string>
     <string name="voice_search">Buscar por voz</string>
     <string name="voice_prompt">Diga um canal, filme, série ou evento</string>
+    <string name="voice_error_failed">Não foi possível ouvir. Tente de novo com o microfone do Tuned, ou selecione a caixa de pesquisa e pressione OK para digitar.</string>
+    <string name="voice_error_no_permission">O Tuned precisa do microfone para pesquisar por voz. Você ainda pode selecionar a caixa de pesquisa e pressionar OK para digitar.</string>
+    <string name="voice_error_no_match">Não entendi. Tente de novo com o microfone do Tuned, ou selecione a caixa de pesquisa e pressione OK para digitar.</string>
+    <string name="voice_mic_hint_tv">OK no microfone usa a pesquisa por voz do Tuned — não o botão do Assistente do controle.</string>
+    <string name="vod_import_in_progress">Obtendo filmes e séries</string>
 </resources>

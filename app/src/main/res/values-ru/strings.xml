@@ -507,4 +507,9 @@
     <string name="search_guide_on_now">Сейчас в эфире</string>
     <string name="voice_search">Голосовой поиск</string>
     <string name="voice_prompt">Назовите канал, фильм, сериал или событие</string>
+    <string name="voice_error_failed">Не удалось распознать. Попробуйте снова микрофоном Tuned или выберите поле поиска и нажмите OK, чтобы ввести текст.</string>
+    <string name="voice_error_no_permission">Tuned нужен микрофон для голосового поиска. Вы всё равно можете выбрать поле поиска и нажать OK, чтобы ввести текст.</string>
+    <string name="voice_error_no_match">Не распознано. Попробуйте снова микрофоном Tuned или выберите поле поиска и нажмите OK, чтобы ввести текст.</string>
+    <string name="voice_mic_hint_tv">OK на микрофоне запускает голосовой поиск Tuned — не кнопку Ассистента на пульте.</string>
+    <string name="vod_import_in_progress">Загрузка фильмов и сериалов</string>
 </resources>

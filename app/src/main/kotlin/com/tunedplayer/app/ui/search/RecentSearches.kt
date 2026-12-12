@@ -30,11 +30,13 @@ import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.ui.common.EmptyState
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberVoiceSearchAvailable
 
 /**
  * Search before anything is typed (docs/decisions/settings.md › Recent searches): the profile's last few searches,
  * newest first, a tap to search again, an × to forget one and Clear all; or, with none kept, a line saying what Search
- * looks through.
+ * looks through. On a TV with voice search, also says OK on Tuned's mic (not the remote's Assistant) starts listening.
  */
 @Composable
 internal fun IdleSearch(
@@ -45,7 +47,13 @@ internal fun IdleSearch(
     modifier: Modifier = Modifier,
 ) {
     if (recent.isEmpty()) {
-        EmptyState(Icons.Filled.Search, stringResource(R.string.search_hint), modifier)
+        val hint =
+            if (isTelevision() && rememberVoiceSearchAvailable()) {
+                stringResource(R.string.search_hint) + "\n\n" + stringResource(R.string.voice_mic_hint_tv)
+            } else {
+                stringResource(R.string.search_hint)
+            }
+        EmptyState(Icons.Filled.Search, hint, modifier)
         return
     }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp)) {

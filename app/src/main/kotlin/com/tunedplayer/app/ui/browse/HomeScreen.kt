@@ -108,6 +108,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
+import com.tunedplayer.app.data.VodImport
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ProfileEntity
@@ -311,6 +312,7 @@ fun HomeScreen(
                     // (Melvin, 2026-12-08: the one rail search alone wasn't clear about what it did).
                     val search = vm.search(tab.kind)
                     val text by search.collectAsStateWithLifecycle()
+                    val voiceContext = LocalContext.current
                     SearchBarRow(
                         text = text,
                         hint = stringResource(tab.search),
@@ -327,6 +329,12 @@ fun HomeScreen(
                         // Profile sits on the TV rail; on a phone it stays beside the box.
                         profile = profile.takeIf { settings.profileCount > 1 && !tv },
                         onOpenProfiles = onOpenProfiles,
+                        onVoiceFailure = { res ->
+                            scope.launch {
+                                snackbar.currentSnackbarData?.dismiss()
+                                snackbar.showSnackbar(voiceContext.getString(res))
+                            }
+                        },
                     )
                 },
                 bottomBar = {
@@ -391,8 +399,15 @@ fun HomeScreen(
                     }
                     // From the tap on, not only once the refresh reports: a refresh waiting to start (for a connection, or for
                     // the first screen to settle) says so too (Melvin, 2026-11-21: "There should always be some type of
-                    // feedback that something's happening").
+                    // feedback that something's happening"). When Live is already up but films/shows are still importing,
+                    // name that so Movies/Shows never look empty without an explanation.
+                    val counts by vm.libraryCountsFlow.collectAsStateWithLifecycle()
+                    val vodProgress =
+                        VodImport.activeProgress(progress, requestedProgress).takeIf {
+                            VodImport.showBanner(firstRun, counts.channels, refreshing, progress, requestedProgress)
+                        }
                     when {
+                        vodProgress != null -> VodImportBar(vodProgress)
                         requestedProgress != null -> RefreshBar(checkNotNull(requestedProgress))
                         requestedPending == true -> RefreshStarting()
                     }
@@ -512,6 +527,7 @@ internal fun SearchBarRow(
     /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
     profile: ProfileEntity?,
     onOpenProfiles: () -> Unit,
+    onVoiceFailure: ((Int) -> Unit)? = null,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(
@@ -521,7 +537,7 @@ internal fun SearchBarRow(
                 .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SearchBoxVoiceBefore(onChange)
+            SearchBoxVoiceBefore(onChange, onFailure = onVoiceFailure)
             TextField(
                 value = text,
                 onValueChange = onChange,
@@ -537,7 +553,7 @@ internal fun SearchBarRow(
                         Icon(Icons.Filled.Search, contentDescription = null)
                     }
                 },
-                trailingIcon = searchBoxTrailing(text, onChange),
+                trailingIcon = searchBoxTrailing(text, onChange, onVoiceFailure = onVoiceFailure),
                 // TV types through Tuned's D-pad keyboard, so the system IME (and its "use the keyboard on your device"
                 // strip) never opens.
                 readOnly = isTelevision(),

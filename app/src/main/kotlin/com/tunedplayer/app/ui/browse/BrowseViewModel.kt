@@ -19,6 +19,7 @@ import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.FavouriteShows
+import com.tunedplayer.app.data.FavouritesResolve
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.TitleRatings
 import com.tunedplayer.app.data.WatchLaterFold
@@ -558,6 +559,22 @@ class BrowseViewModel(
 
     /** Shown changed the moment a heart is tapped ([com.tunedplayer.app.data.Picks]). */
     val favouriteIds: StateFlow<Set<Long>> = container.picks.favourites.value
+
+    /**
+     * Favourites whose catalogue rows are not on this device yet (backup ahead of playlist import). Recounts when
+     * hearts change, items land, or a refresh step moves.
+     */
+    val unresolvedFavourites: StateFlow<Int> =
+        combine(favouriteIds, items.countFlow(), progress) { ids, _, _ -> ids }
+            .mapLatest { if (it.isEmpty()) 0 else FavouritesResolve.unresolvedCount(container.db) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Channel / film / show totals for Live-ready vs VOD-still-importing banners. */
+    val libraryCountsFlow: StateFlow<LibraryCounts> =
+        items
+            .countFlow()
+            .mapLatest { container.db.libraryCounts().counts() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryCounts(0, 0, 0))
 
     val lastError = settings.map { it?.lastSyncError.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 

@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -79,18 +80,24 @@ internal fun NoPicks(
     val filter by vm.filter(kind).collectAsStateWithLifecycle()
     val search by vm.search(kind).collectAsStateWithLifecycle()
     val quick by vm.liveQuick.collectAsStateWithLifecycle()
+    val unresolved by vm.unresolvedFavourites.collectAsStateWithLifecycle()
     val empty = items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading
     if (!empty || search.isNotBlank() || (kind == ContentKind.LIVE && !quick.isEmpty)) return
     val live = kind == ContentKind.LIVE
     val (icon, message) =
         when (filter) {
             Filter.Favourites -> {
-                Icons.Filled.FavoriteBorder to
-                    when (kind) {
-                        ContentKind.LIVE -> R.string.empty_favourites_live
-                        ContentKind.MOVIE -> R.string.empty_favourites_movies
-                        else -> R.string.empty_favourites_shows
-                    }
+                // Hearts from another device can land before the catalogue row exists — don't look like "no favourites".
+                if (unresolved > 0) {
+                    Icons.Filled.FavoriteBorder to null
+                } else {
+                    Icons.Filled.FavoriteBorder to
+                        when (kind) {
+                            ContentKind.LIVE -> R.string.empty_favourites_live
+                            ContentKind.MOVIE -> R.string.empty_favourites_movies
+                            else -> R.string.empty_favourites_shows
+                        }
+                }
             }
 
             Filter.Recent -> {
@@ -105,5 +112,11 @@ internal fun NoPicks(
                 return
             }
         }
-    EmptyState(icon, stringResource(message))
+    val text =
+        if (message == null) {
+            pluralStringResource(R.plurals.empty_favourites_pending, unresolved, unresolved)
+        } else {
+            stringResource(message)
+        }
+    EmptyState(icon, text)
 }
