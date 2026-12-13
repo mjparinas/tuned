@@ -14,6 +14,7 @@
     <string name="for_you_new">आपके लिए नया</string>
     <string name="for_you_watchlist">Trakt वॉचलिस्ट</string>
     <string name="for_you_because_you_watched">क्योंकि आपने %1$s देखा</string>
+    <string name="for_you_more_with">%1$s के साथ और</string>
     <string name="for_you_trending_movies">ट्रेंडिंग फ़िल्में</string>
     <string name="for_you_trending_shows">ट्रेंडिंग शो</string>
     <string name="for_you_popular_movies">लोकप्रिय फ़िल्में</string>
