@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 32,
-    "identityHash": "e68aaeaa5357732613508ac2e535853c",
+    "identityHash": "a163dcf46ebfec72216e93cd1ecd242e",
     "entities": [
       {
         "tableName": "items",
@@ -531,7 +531,7 @@
       },
       {
         "tableName": "metadata",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `found` INTEGER NOT NULL, `full` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `title` TEXT NOT NULL, `year` TEXT, `overview` TEXT, `rating` REAL, `poster` TEXT, `backdrop` TEXT, `genres` TEXT NOT NULL, `runtime` TEXT, `cast` TEXT NOT NULL, `trailer` TEXT, `fetchedAt` INTEGER NOT NULL, `logo` TEXT, `certification` TEXT, PRIMARY KEY(`cacheKey`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `found` INTEGER NOT NULL, `full` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `title` TEXT NOT NULL, `year` TEXT, `overview` TEXT, `rating` REAL, `poster` TEXT, `backdrop` TEXT, `genres` TEXT NOT NULL, `runtime` TEXT, `cast` TEXT NOT NULL, `trailer` TEXT, `fetchedAt` INTEGER NOT NULL, `logo` TEXT, `tomatoMeter` INTEGER, `popcornMeter` INTEGER, `imdbRating` REAL, `imdbVotes` INTEGER, `scoresFetchedAt` INTEGER, PRIMARY KEY(`cacheKey`))",
         "fields": [
           {
             "fieldPath": "cacheKey",
@@ -622,9 +622,29 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "certification",
-            "columnName": "certification",
-            "affinity": "TEXT"
+            "fieldPath": "tomatoMeter",
+            "columnName": "tomatoMeter",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "popcornMeter",
+            "columnName": "popcornMeter",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "imdbRating",
+            "columnName": "imdbRating",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "imdbVotes",
+            "columnName": "imdbVotes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "scoresFetchedAt",
+            "columnName": "scoresFetchedAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1627,7 +1647,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e68aaeaa5357732613508ac2e535853c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a163dcf46ebfec72216e93cd1ecd242e')"
     ]
   }
 }

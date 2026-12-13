@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
 import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
-import { episodeArt, runtimeText } from "@tuned/shared/tmdb";
+import { episodeArt, formatImdbVotes, runtimeText } from "@tuned/shared/tmdb";
 import { episodesOf, favourites } from "../app.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
@@ -89,13 +89,32 @@ function useDetails(item: Item, kind: "movie" | "show") {
 }
 
 function Meta(props: { item: Item; details: Details | null }) {
-    const rating = props.details?.rating ?? props.item.rating;
-    const year = props.item.year ?? props.details?.year;
-    const genres = props.details?.genres.length ? props.details.genres.slice(0, 3).join(", ") : props.item.group;
-    const line = [props.details?.certification, year, rating ? t.rating(rating) : null, runtimeText(props.details?.runtime), genres]
-        .filter(Boolean)
-        .join(" · ");
-    return line ? <p class="muted">{line}</p> : null;
+    const d = props.details;
+    const hasScores = d && (d.tomatoMeter != null || d.popcornMeter != null || d.imdbRating != null);
+    const rating = hasScores ? null : (d?.rating ?? props.item.rating);
+    const year = props.item.year ?? d?.year;
+    const genres = d?.genres.length ? d.genres.slice(0, 3).join(", ") : props.item.group;
+    const line = [d?.certification, year, rating ? t.rating(rating) : null, runtimeText(d?.runtime), genres].filter(Boolean).join(" · ");
+    const scores = scoreLine(d);
+    if (!line && !scores) return null;
+    return (
+        <>
+            {line ? <p class="muted">{line}</p> : null}
+            {scores ? <p class="muted scores">{scores}</p> : null}
+        </>
+    );
+}
+
+function scoreLine(details: Details | null): string | null {
+    if (!details) return null;
+    const parts: string[] = [];
+    if (details.tomatoMeter != null) parts.push(`Tomatometer ${details.tomatoMeter}%`);
+    if (details.popcornMeter != null) parts.push(`Popcornmeter ${details.popcornMeter}%`);
+    if (details.imdbRating != null) {
+        const votes = formatImdbVotes(details.imdbVotes);
+        parts.push(votes ? `IMDb ${details.imdbRating} (${votes})` : `IMDb ${details.imdbRating}`);
+    }
+    return parts.length ? parts.join(" · ") : null;
 }
 
 function Plot(props: { details: Details | null }) {

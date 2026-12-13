@@ -38,7 +38,7 @@ import com.tunedplayer.app.diagnostics.AppLog
         ShowDetailsEntity::class,
         DeferredEpisodeEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -140,6 +140,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_29_30,
                 MIGRATION_30_31,
                 MIGRATION_31_32,
+                MIGRATION_32_33,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -574,9 +575,21 @@ abstract class TunedDatabase : RoomDatabase() {
                 }
             }
 
-        /** TMDB's age rating (PG-13, TV-14, …) on a film or show page, kept with the rest of its details. */
+        /** Tomatometer, Popcornmeter and IMDb scores kept with a film or show's details (null until asked). */
         val MIGRATION_31_32 =
             object : Migration(31, 32) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `tomatoMeter` INTEGER")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `popcornMeter` INTEGER")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `imdbRating` REAL")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `imdbVotes` INTEGER")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `scoresFetchedAt` INTEGER")
+                }
+            }
+
+        /** TMDB's age rating (PG-13, TV-14, …) on a film or show page, kept with the rest of its details. */
+        val MIGRATION_32_33 =
+            object : Migration(32, 33) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("ALTER TABLE `metadata` ADD COLUMN `certification` TEXT")
                 }

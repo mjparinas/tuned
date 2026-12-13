@@ -8,4 +8,9 @@
     <string name="details_age_rating">Classificação etária %1$s</string>
     <string name="details_source">Detalhes do The Movie Database (TMDB)</string>
     <string name="details_no_key">Esta versão não tem chave do TMDB, então notas, sinopses e trailers estão desativados.</string>
+    <string name="details_scores_source">Tomatometer, Popcornmeter e IMDb via MDBList</string>
+    <string name="score_tomatometer_a11y">Tomatometer %1$d%%</string>
+    <string name="score_popcornmeter_a11y">Popcornmeter %1$d%%</string>
+    <string name="score_imdb_a11y">Classificação IMDb %1$s</string>
+    <string name="score_imdb_a11y_votes">Classificação IMDb %1$s de %2$s votos</string>
 </resources>

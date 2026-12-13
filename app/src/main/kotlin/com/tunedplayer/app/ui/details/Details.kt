@@ -262,17 +262,25 @@ fun tvDetailsBackdropHeight(screenHeight: Dp): Dp = screenHeight.coerceAtLeast(0
 
 private const val TV_BACKDROP_OF_SCREEN = 0.42f
 
-/** Age rating, TMDB score, year and runtime on one line. */
+/** Age rating, year and runtime on one line; Tomatometer / Popcornmeter / IMDb when MDBList has them. */
 @Composable
 fun MetaLine(details: Metadata?) {
     if (details == null) return
     val locale = LocalConfiguration.current.locales[0]
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        details.certification?.let { CertificationChip(it) }
-        details.rating?.let { RatingChip(String.format(locale, "%.1f", it)) }
-        listOfNotNull(details.year, details.runtime).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val hasExternal =
+        details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            details.certification?.let { CertificationChip(it) }
+            // TMDB's star stays when external scores aren't on the device yet.
+            if (!hasExternal) {
+                details.rating?.let { RatingChip(String.format(locale, "%.1f", it)) }
+            }
+            listOfNotNull(details.year, details.runtime).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+        if (hasExternal) ScoreBadges(details)
     }
 }
 
@@ -350,6 +358,13 @@ fun DetailsBody(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null) {
+            Text(
+                stringResource(R.string.details_scores_source),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

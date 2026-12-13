@@ -3,7 +3,7 @@
 // TMDB's details (summary, genres, running time, rating, backdrop, title logo and cast) fill in once read, and the playlist's own
 // show meanwhile or when TMDB can't be reached. The remote starts on the likely choice: Resume or Play, or the first
 // episode of the first season.
-import { episodeArt, type Details, type Person } from "@tuned/shared/tmdb";
+import { episodeArt, formatImdbVotes, type Details, type Person } from "@tuned/shared/tmdb";
 import * as React from "react";
 import { resumeFrom } from "@tuned/shared/player-prefs";
 import { FlatList, Image, ScrollView, Text, View } from "react-native";
@@ -20,7 +20,8 @@ const EPISODE_ROW = 88;
 
 function Meta({ title, details, category }: { title: Title; details?: Details | null; category?: string }) {
     const dp = useDp();
-    const rating = details?.rating ?? title.rating;
+    const hasScores = details && (details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null);
+    const rating = hasScores ? null : (details?.rating ?? title.rating);
     const genres = details?.genres.length ? details.genres.slice(0, 3).join(", ") : category;
     const line = [
         details?.certification,
@@ -31,7 +32,26 @@ function Meta({ title, details, category }: { title: Title; details?: Details | 
     ]
         .filter(Boolean)
         .join("  ·  ");
-    return line ? <Text style={{ color: colours.muted, fontSize: dp(15) }}>{line}</Text> : null;
+    const scores = scoreLine(details);
+    if (!line && !scores) return null;
+    return (
+        <View style={{ gap: dp(4) }}>
+            {line ? <Text style={{ color: colours.muted, fontSize: dp(15) }}>{line}</Text> : null}
+            {scores ? <Text style={{ color: colours.muted, fontSize: dp(14) }}>{scores}</Text> : null}
+        </View>
+    );
+}
+
+function scoreLine(details?: Details | null): string | null {
+    if (!details) return null;
+    const parts: string[] = [];
+    if (details.tomatoMeter != null) parts.push(`Tomatometer ${details.tomatoMeter}%`);
+    if (details.popcornMeter != null) parts.push(`Popcornmeter ${details.popcornMeter}%`);
+    if (details.imdbRating != null) {
+        const votes = formatImdbVotes(details.imdbVotes);
+        parts.push(votes ? `IMDb ${details.imdbRating} (${votes})` : `IMDb ${details.imdbRating}`);
+    }
+    return parts.length ? parts.join("  ·  ") : null;
 }
 
 function Plot({ text, lines = 4 }: { text?: string | null; lines?: number }) {
