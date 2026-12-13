@@ -51,7 +51,8 @@ class HomeNewShowsTest {
                 SeenEpisodeEntity(11, snow, Profiles.FIRST),
             ),
         )
-        val rows = db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG)).first()
+        val rows =
+            db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG), genreMask = 0).first()
         assertEquals(listOf("Harbour Town"), rows.map { it.showName })
         assertEquals(2, rows.single().newEpisodes)
     }
@@ -62,7 +63,10 @@ class HomeNewShowsTest {
         db.profiles().setCurrent(CurrentProfileEntity(profileId = Profiles.FIRST))
         db.items().insertAll(listOf(episode(1, "Fresh"), episode(2, "Fresh")))
         ShowGroups.rebuild(db)
-        assertEquals(emptyList(), db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG)).first())
+        assertEquals(
+            emptyList(),
+            db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG), genreMask = 0).first(),
+        )
     }
 
     private fun episode(

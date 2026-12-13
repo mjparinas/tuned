@@ -80,6 +80,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): Flow<List<ShowSummary>>
 
     /**

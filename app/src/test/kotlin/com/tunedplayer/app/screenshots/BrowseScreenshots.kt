@@ -222,8 +222,9 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun liveTvLight() = shot("browse-live-tv-light", HomeRoute, wait = "Maple News 24", settings = LIGHT)
 
+    // Wait for New for you — the hero may say Play or Resume depending on which slide is first.
     @Test
-    fun forYou() = shot("browse-for-you", HomeRoute, wait = text(R.string.details_resume), settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYou() = shot("browse-for-you", HomeRoute, wait = text(R.string.for_you_new), settings = DARK.copy(startTab = StartTab.HOME))
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
     @Test
@@ -238,11 +239,11 @@ class BrowseScreenshots : Screenshots() {
         },
     )
 
-    /** The same Home on a TV: the remote starts on Play/Resume when the hero has a clear stream. */
+    /** The same Home on a TV: New for you and the hero, with TV shelf scroll. */
     @Test
     @Config(qualifiers = TV)
     fun forYouOnTv() =
-        shot("browse-for-you-tv", HomeRoute, wait = text(R.string.details_resume), settings = DARK.copy(startTab = StartTab.HOME))
+        shot("browse-for-you-tv", HomeRoute, wait = text(R.string.for_you_new), settings = DARK.copy(startTab = StartTab.HOME))
 
     @Test fun movies() = shot("browse-movies", HomeRoute, wait = "Glass Harbour", settings = DARK.copy(startTab = StartTab.MOVIES))
 

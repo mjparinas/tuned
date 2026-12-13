@@ -104,8 +104,9 @@ internal class ForYouViewModel(
     /** Shows opened before that gained episodes after a refresh (docs/decisions/home.md § New for you). */
     val newForYou: StateFlow<List<ShelfTitle>?> =
         filters
-            .flatMapLatest { (hidden, adult) -> shows.homeNewShows(hidden, adult, null, listOf(QuickLists.ANY_LANG)) }
-            .map { rows -> rows.map { it.toShowShelf() } }
+            .flatMapLatest { (hidden, adult) ->
+                shows.homeNewShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0)
+            }.map { rows -> rows.map { it.toShowShelf() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val popularMovies: StateFlow<List<ShelfTitle>?> =
