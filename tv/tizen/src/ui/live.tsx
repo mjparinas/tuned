@@ -122,7 +122,10 @@ export function LiveTv(props: { height: number }) {
     useEffect(() => {
         if (jump) pick(ALL);
     }, [jump]);
-    const groups = useMemo(() => groupsOf(items, recentIds.length), [items, favs, recentIds.length, s.pinnedGroups, s.hiddenGroups]);
+    const groups = useMemo(
+        () => groupsOf(items, recentIds.length),
+        [items, favs, recentIds.length, s.pinnedGroups, s.orderedGroups, s.hiddenGroups],
+    );
     const hasSports = useMemo(() => items.some((item) => sportyChannel(item.name, item.group)), [items]);
     const filtered = useMemo(() => {
         if (liveQuickEmpty(quick) || !filtersApi) return items;

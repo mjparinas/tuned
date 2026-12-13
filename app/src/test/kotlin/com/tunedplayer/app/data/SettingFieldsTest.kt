@@ -159,6 +159,7 @@ private val KNOWN_KEYS =
         "hidden_groups",
         "locks",
         "pinned_groups",
+        "ordered_groups",
         "app_shortcuts",
         "recent_searches",
         "followed_events",

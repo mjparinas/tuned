@@ -81,6 +81,11 @@ export const es: Strings = {
     orderFavourites: "Ordenar favoritos",
     orderFavouritesSummary: "Elige el orden de tus canales favoritos",
     orderFavouritesEmpty: "Aún no hay canales favoritos. Marca un canal como favorito para añadirlo.",
+    orderGroups: "Ordenar grupos",
+    orderGroupsSummary: "Reordena las categorías de TV en directo, Películas y Series",
+    orderGroupsHint:
+        "Los grupos fijados se quedan al frente. Reordena el resto aquí. Los grupos nuevos tras una actualización aparecen al final.",
+    orderGroupsEmpty: "Aún no hay grupos en esta sección.",
     moveUp: (name: string) => `Subir ${name}`,
     moveDown: (name: string) => `Bajar ${name}`,
     nothingHere: "Aún no hay nada aquí.",

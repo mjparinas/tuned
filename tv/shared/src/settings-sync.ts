@@ -49,6 +49,8 @@ export interface TvSettings {
     readonly tuneWaitS: number;
     /** Pinned category chips, Android `pinned_groups` (`g:<kind>:<group>` keys, one per line). */
     readonly pinnedGroups: string;
+    /** Custom category order, Android `ordered_groups` (`g:<kind>:<group>` keys, one per line). */
+    readonly orderedGroups: string;
     /** Hidden category chips, Android `hidden_groups` (`g:<kind>:<group>` keys). */
     readonly hiddenGroups: readonly string[];
     /** Channels and Live TV groups locked behind the parental PIN, Android `locks` (`@tuned/shared/locks` keys). */
@@ -117,6 +119,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     channelNumbers: true,
     tuneWaitS: 8,
     pinnedGroups: "",
+    orderedGroups: "",
     hiddenGroups: [],
     hiddenRegions: [],
     hideDeadChannels: true,
@@ -257,6 +260,7 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     field({ key: "channel_numbers", prop: "channelNumbers", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "start_on_last_channel", prop: "startOnLastChannel", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "pinned_groups", prop: "pinnedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
+    field({ key: "ordered_groups", prop: "orderedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
     // What's hidden
     field({
         key: "hidden_regions",

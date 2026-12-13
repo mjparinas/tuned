@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">Grupları sırala</string>
+    <string name="settings_order_groups_summary">Canlı TV, Filmler ve Diziler kategori çiplerini yeniden sırala</string>
+    <string name="settings_order_groups_hint">Sabitlenen gruplar önde kalır. Gerisini burada sırala. Yenilemeden sonra yeni gruplar sonda görünür. Sabitleme ve gizleme gibi ücretsiz.</string>
+    <string name="settings_order_groups_empty">Bu bölümde henüz grup yok.</string>
+</resources>

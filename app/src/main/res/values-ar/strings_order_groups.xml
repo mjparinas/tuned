@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">ترتيب المجموعات</string>
+    <string name="settings_order_groups_summary">أعد ترتيب فئات التلفاز المباشر والأفلام والمسلسلات</string>
+    <string name="settings_order_groups_hint">المجموعات المثبّتة تبقى في المقدمة. رتّب الباقي هنا. المجموعات الجديدة بعد التحديث تظهر في النهاية. مجاني، مثل التثبيت والإخفاء.</string>
+    <string name="settings_order_groups_empty">لا توجد مجموعات في هذا القسم بعد.</string>
+</resources>

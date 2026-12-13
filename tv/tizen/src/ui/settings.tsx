@@ -278,6 +278,10 @@ export function Settings(props: { height: number }) {
                     <span class="grow">{t.orderFavourites}</span>
                     <span class="muted">{t.orderFavouritesSummary}</span>
                 </button>
+                <button type="button" class="row" data-focus onClick={() => open({ name: "order-groups" })}>
+                    <span class="grow">{t.orderGroups}</span>
+                    <span class="muted">{t.orderGroupsSummary}</span>
+                </button>
             </section>
             <Services />
             {subtitleSearchOn() ? <SubtitlesSection s={s} /> : null}

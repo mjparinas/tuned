@@ -72,7 +72,13 @@ function appState(): VoiceApplicationState {
         if (route.tab === "settings") return "Setting";
         return "List";
     }
-    if (route.name === "log" || route.name === "signin" || route.name === "manual" || route.name === "favourite-order") {
+    if (
+        route.name === "log" ||
+        route.name === "signin" ||
+        route.name === "manual" ||
+        route.name === "favourite-order" ||
+        route.name === "order-groups"
+    ) {
         return "Setting";
     }
     return "List";

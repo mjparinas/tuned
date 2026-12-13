@@ -33,6 +33,7 @@
     "./filters": "./src/filters.ts",
     "./live-filters": "./src/live-filters.ts",
     "./pinned-groups": "./src/pinned-groups.ts",
+    "./ordered-groups": "./src/ordered-groups.ts",
     "./locks": "./src/locks.ts",
     "./regions": "./src/regions.ts",
     "./region-names": "./src/region-names.ts",

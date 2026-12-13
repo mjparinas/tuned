@@ -625,6 +625,7 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     ) : null}
                     <Section title={t.channelsAndLists}>
                         <Choice label={t.orderFavourites} value={t.orderFavouritesSummary} onPress={() => model.go("favourite-order")} />
+                        <Choice label={t.orderGroups} value={t.orderGroupsSummary} onPress={() => model.go("order-groups")} />
                     </Section>
                     <Section title={t.recordings}>
                         <Line text={t.recordingPeriodicNote} />
