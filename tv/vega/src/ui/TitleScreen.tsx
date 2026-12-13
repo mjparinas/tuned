@@ -3,6 +3,7 @@
 // TMDB's details (summary, genres, running time, rating, backdrop, title logo and cast) fill in once read, and the playlist's own
 // show meanwhile or when TMDB can't be reached. The remote starts on the likely choice: Resume or Play, or the first
 // episode of the first season.
+import { LIBRARY_COPIES_WORDS } from "@tuned/shared/library-copies-strings";
 import { episodeArt, formatImdbVotes, type Details, type Person } from "@tuned/shared/tmdb";
 import * as React from "react";
 import { resumeFrom } from "@tuned/shared/player-prefs";
@@ -12,7 +13,8 @@ import type { Episode, Playable, Title } from "../core/models";
 import { clockTime } from "../core/progress";
 import { Poster } from "./BrowseScreen";
 import { Brand, Button, Focusable, Screen, Skeleton, Spinner } from "./parts";
-import { t } from "./strings";
+import { SourcePicker } from "./SourcePicker";
+import { language, t } from "./strings";
 import { TitleArt } from "./TitleArt";
 import { colours, useDp } from "./theme";
 
@@ -133,27 +135,22 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
     const at = resumeFrom(state.prefs, state.positions[title.id]);
     const watched = state.watchedIds.has(title.id);
     const details = state.details[title.id];
-    const item = {
-        id: title.id,
-        titleId: title.id,
-        title: title.name,
-        url: title.url ?? "",
-        scrobble: { type: "movie" as const, title: title.name, year: title.year, tmdbId: details?.tmdbId },
-    };
+    const copyWords = LIBRARY_COPIES_WORDS[language];
     return (
         <View style={{ gap: dp(14), flex: 1 }}>
             <TitleArt title={title.name} logo={details?.logo} size={30} />
             <Meta title={title} details={details} category={category} />
             <Plot text={title.plot ?? details?.overview} />
             <DetailsStatus state={state} title={title} />
+            {state.switchingPlaylist ? <Spinner line={copyWords.switchingFrom(state.switchingPlaylist)} /> : null}
             <View style={{ flexDirection: "row", gap: dp(12), marginTop: dp(8), flexWrap: "wrap" }}>
                 {at > 0 ? (
                     <>
-                        <Button label={t.resume(clockTime(at))} filled start onPress={() => void model.playVod(item, at)} />
-                        <Button label={t.fromStart} onPress={() => void model.playVod(item, 0)} />
+                        <Button label={t.resume(clockTime(at))} filled start onPress={() => void model.playFilm(title, at)} />
+                        <Button label={t.fromStart} onPress={() => void model.playFilm(title, 0)} />
                     </>
                 ) : (
-                    <Button label={t.play} filled start onPress={() => void model.playVod(item, 0)} />
+                    <Button label={t.play} filled start onPress={() => void model.playFilm(title, 0)} />
                 )}
                 {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
                 <FavouriteButton model={model} state={state} title={title} />
@@ -168,6 +165,7 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
             <View style={{ marginTop: dp(10) }}>
                 <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
             </View>
+            {state.playSources ? <SourcePicker model={model} sources={state.playSources} /> : null}
         </View>
     );
 }

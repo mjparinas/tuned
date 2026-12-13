@@ -401,6 +401,8 @@ object ShowGroups {
             sql.execSQL(TitleGenresSql.SHOWS)
         }
         sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")
+        // Quality copies of films and shows: one card each (docs/decisions/playlist.md › Unified library).
+        LibraryCopiesDb.refill(db)
     }
 }
 

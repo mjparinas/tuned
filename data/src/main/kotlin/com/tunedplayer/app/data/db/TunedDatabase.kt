@@ -37,8 +37,10 @@ import com.tunedplayer.app.diagnostics.AppLog
         CatchUpItemEntity::class,
         ShowDetailsEntity::class,
         DeferredEpisodeEntity::class,
+        LibraryCopyFilmEntity::class,
+        LibraryCopyShowEntity::class,
     ],
-    version = 34,
+    version = 35,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -142,6 +144,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_31_32,
                 MIGRATION_32_33,
                 MIGRATION_33_34,
+                MIGRATION_34_35,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -607,6 +610,27 @@ abstract class TunedDatabase : RoomDatabase() {
                     db.execSQL("ALTER TABLE `items` ADD COLUMN `genreMask` INTEGER NOT NULL DEFAULT 0")
                     db.execSQL("ALTER TABLE `show_groups` ADD COLUMN `genreMask` INTEGER NOT NULL DEFAULT 0")
                     db.execSQL("ALTER TABLE `metadata` ADD COLUMN `genreMask` INTEGER")
+                }
+            }
+
+        /** Quality-copy siblings for unified library cards (docs/decisions/playlist.md › Unified library). */
+        val MIGRATION_34_35 =
+            object : Migration(34, 35) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `library_copy_films` (`itemId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, " +
+                            "`picture` INTEGER NOT NULL, `hidden` INTEGER NOT NULL, PRIMARY KEY(`itemId`))",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_library_copy_films_groupKey` ON `library_copy_films` (`groupKey`)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `library_copy_shows` (`showKey` TEXT NOT NULL, `groupKey` TEXT NOT NULL, " +
+                            "`picture` INTEGER NOT NULL, `hidden` INTEGER NOT NULL, PRIMARY KEY(`showKey`))",
+                    )
+                    db.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_library_copy_shows_groupKey` ON `library_copy_shows` (`groupKey`)",
+                    )
                 }
             }
 

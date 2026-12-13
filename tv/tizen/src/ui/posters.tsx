@@ -12,9 +12,10 @@ import {
     matchesTitleLanguage,
     type TitleLanguage,
 } from "@tuned/shared/live-filters";
+import { hiddenSiblingIds, withoutHiddenCopies } from "@tuned/shared/library-copies";
 import { episodesWithNew, newEpisodeCount } from "@tuned/shared/seen";
 import { nextSort } from "@tuned/shared/sort";
-import { currentId, favourites, groupsOf, inGroup, profileId, saveSettings, settings, shows } from "../app.ts";
+import { ALL, currentId, FAVOURITES, favourites, groupsOf, inGroup, profileId, saveSettings, settings, shows } from "../app.ts";
 import { CONTINUE, continueItems, ordered } from "../browse.ts";
 import { kv } from "../db.ts";
 import { useStore } from "../state.ts";
@@ -107,14 +108,31 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     }, [all, favs, watching]);
     const groupId = groups.some((g) => g.id === picked) ? picked : (groups[0]?.id ?? "");
     const order = props.kind === "movie" ? prefs.sortMovies : prefs.sortShows;
+    // One card per quality group on All / provider groups; Favourites and own lists still show a starred sibling.
+    const hiddenCopies = useMemo(
+        () =>
+            hiddenSiblingIds(
+                all,
+                (i) => i.name,
+                (i) => i.year,
+                (i) => i.order,
+                (i) => i.id,
+            ),
+        [all],
+    );
     const shown = useMemo(() => {
         if (groupId === CONTINUE) return watching;
         const byLanguage = language
             ? all.filter((item) => matchesTitleLanguage(item.region ?? regionTag(item.name, item.group), language))
             : all;
         const inIt = inGroup(byLanguage, groupId);
-        return ordered(inIt, order, (item) => ratings[item.id] ?? null);
-    }, [all, groupId, watching, order, ratings, language]);
+        const sorted = ordered(inIt, order, (item) => ratings[item.id] ?? null);
+        if (groupId === FAVOURITES || groupId.startsWith("__list:")) return sorted;
+        if (groupId === ALL || !groupId.startsWith("__")) {
+            return withoutHiddenCopies(sorted, hiddenCopies, (i) => i.id, favs);
+        }
+        return sorted;
+    }, [all, groupId, watching, order, ratings, language, hiddenCopies, favs]);
     if (loading) return <GridSkeleton columns={6} rows={Math.ceil((props.height - 96) / cellHeight)} cellHeight={cellHeight} />;
     if (!all.length) return <p class="empty">{t.nothingHere}</p>;
     // Continue watching has Edit beside it, as on Android TV (ContinueHeader); the other groups have Sort.

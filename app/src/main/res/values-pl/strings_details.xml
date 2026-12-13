@@ -3,6 +3,7 @@
     <string name="details_trailer">Zwiastun</string>
     <string name="details_play">Odtwórz</string>
     <string name="details_resume">Wznów</string>
+    <string name="details_play_source">Odtwórz z</string>
     <string name="details_cast">Obsada</string>
     <string name="play_now">Odtwórz teraz</string>
     <string name="details_age_rating">Kategoria wiekowa %1$s</string>

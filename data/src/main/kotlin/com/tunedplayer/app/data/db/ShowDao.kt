@@ -249,6 +249,7 @@ internal const val SHOWS_TAB_WHERE = """
             $ROUND_THE_CLOCK_S
             $TITLE_LANG_S
             AND (:group IS NULL OR s.groupName = :group)
+            $LIBRARY_COPY_SHOWS_HIDDEN
             $GENRES_S
 """
 

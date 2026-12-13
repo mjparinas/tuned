@@ -87,8 +87,11 @@ internal class BrowseHomeShelves(
         settings
             .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
             .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) -> items.continueWatching(kind.code, hidden, adult) }
-            .stateIn(scope, SharingStarted.Eagerly, emptyList())
+            .flatMapLatest { (hidden, adult) ->
+                items.continueWatching(kind.code, hidden, adult).map { rows ->
+                    if (kind == ContentKind.MOVIE) unifyContinueMovies(rows) else rows
+                }
+            }.stateIn(scope, SharingStarted.Eagerly, emptyList())
     }
 
     /** Newest titles for the Recently added Home row on Movies or Shows. */
@@ -212,3 +215,7 @@ internal class BrowseHomeShelves(
         }
     }
 }
+
+/** One Continue watching card per film across quality copies (newest progress wins). */
+private fun unifyContinueMovies(rows: List<ContinueRow>): List<ContinueRow> = com.tunedplayer.app.core.LibraryCopies
+    .firstOfEachTitle(rows, name = ContinueRow::name)

@@ -3,6 +3,7 @@
     <string name="details_trailer">Tráiler</string>
     <string name="details_play">Reproducir</string>
     <string name="details_resume">Reanudar</string>
+    <string name="details_play_source">Reproducir desde</string>
     <string name="details_cast">Reparto</string>
     <string name="play_now">Reproducir ahora</string>
     <string name="details_age_rating">Clasificación %1$s</string>
