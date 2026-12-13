@@ -13,15 +13,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.tunedplayer.app.diagnostics.Lighter
 import kotlinx.coroutines.launch
 
 /** How long the outline takes to fade in or out, and a card to grow or settle (delight audit, 2026-12-05). */
@@ -31,21 +33,25 @@ internal const val FOCUS_ANIMATION_MS = 110
 private const val FOCUS_GROW = 1.04f
 
 /**
- * Animates [to] on [node]'s scope, or jumps there in Lighter mode, where the focus moves without animation so a slow
- * TV spends nothing on it.
+ * Animates [to] on [node]'s scope with Samsung/Vega ease-out, or jumps there when Lighter or reduced motion is on, so
+ * a slow TV spends nothing on it.
  */
 private fun Animatable<Float, *>.follow(
-    node: Modifier.Node,
+    node: CompositionLocalConsumerModifierNode,
     to: Float,
 ) {
-    if (!node.isAttached) return
-    node.coroutineScope.launch { if (Lighter.on.value) snapTo(to) else animateTo(to, tween(FOCUS_ANIMATION_MS)) }
+    val host = node as Modifier.Node
+    if (!host.isAttached) return
+    host.coroutineScope.launch {
+        val still = stillMotion(node.currentValueOf(LocalContext))
+        if (still) snapTo(to) else animateTo(to, tween(FOCUS_ANIMATION_MS, easing = FocusEase))
+    }
 }
 
 /**
  * A clear outline in [color] while the clickable after it has focus, so a TV remote (or a keyboard) shows where it is.
  * Touch never focuses these items, so on a phone nothing changes. Put it before `clickable` in the chain. It fades in
- * and out over [FOCUS_ANIMATION_MS] rather than snapping, and snaps in Lighter mode.
+ * and out over [FOCUS_ANIMATION_MS] with ease-out rather than snapping, and snaps in Lighter or reduced motion.
  */
 fun Modifier.focusRing(
     shape: Shape,
@@ -94,6 +100,7 @@ private class FocusRingNode(
     var width: Dp,
     var within: Boolean,
 ) : Modifier.Node(),
+    CompositionLocalConsumerModifierNode,
     FocusEventModifierNode,
     DrawModifierNode {
     private var focused = false
@@ -133,7 +140,8 @@ private class FocusRingNode(
  * A poster or card grows a little while the remote is on anything inside it and settles back when it leaves, as a
  * profile's picture does on "Who's watching?", so a move of the remote feels answered (delight audit, 2026-12-05).
  * Put it first in the chain, before `clip`, so the whole card grows rather than its insides. Left off list rows, where
- * the neighbours sit too close. Nothing grows in Lighter mode, and touch never focuses, so phones are unchanged.
+ * the neighbours sit too close. Nothing grows in Lighter or reduced motion, and touch never focuses, so phones are
+ * unchanged.
  */
 fun Modifier.focusGrow(): Modifier = this then FocusGrowElement
 
@@ -149,6 +157,7 @@ private data object FocusGrowElement : ModifierNodeElement<FocusGrowNode>() {
 
 private class FocusGrowNode :
     Modifier.Node(),
+    CompositionLocalConsumerModifierNode,
     FocusEventModifierNode,
     LayoutModifierNode {
     private var focused = false
@@ -162,7 +171,8 @@ private class FocusGrowNode :
     override fun onFocusEvent(focusState: FocusState) {
         if (focusState.hasFocus == focused) return
         focused = focusState.hasFocus
-        val to = if (focused && !Lighter.on.value) FOCUS_GROW else 1f
+        val still = stillMotion(currentValueOf(LocalContext))
+        val to = if (focused && !still) FOCUS_GROW else 1f
         scale.follow(this, to)
     }
 

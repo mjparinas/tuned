@@ -71,6 +71,7 @@ import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberFastScroll
 import com.tunedplayer.app.ui.common.rememberTick
+import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedList
@@ -166,6 +167,7 @@ private fun LiveList(
     val canEditChannel = !isTelevision()
     val state = rememberLazyListState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(channels, listState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         if (channels.firstLoad) {
@@ -183,6 +185,7 @@ private fun LiveList(
                 modifier = Modifier.fillMaxSize().tvPagedList(focus, state),
                 contentPadding = LIST_PADDING,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                flingBehavior = fling,
             ) {
                 items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
                     val channel = channels[index]
