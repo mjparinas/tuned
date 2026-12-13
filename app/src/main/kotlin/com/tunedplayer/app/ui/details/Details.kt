@@ -242,13 +242,15 @@ fun MovieScreen(
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TitleArt(details?.title ?: Titles.display(item?.name.orEmpty()), details?.logo)
-                        MetaLine(details)
+                        // Scores sit full-width under the poster row — beside the title they were clipped and scrolled.
+                        MetaLine(details, includeScores = false)
                     }
                 }
                 Column(
                     Modifier.padding(horizontal = 20.dp).offset(y = (-56).dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    details?.let { if (it.hasExternalScores()) ScoreBadges(it) }
                     // Every action on the film in sight, wrapping to a second line on a narrow phone rather than squeezing.
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -352,11 +354,13 @@ private const val TV_BACKDROP_OF_SCREEN = 0.42f
 
 /** Age rating, year and runtime on one line; Tomatometer / Popcornmeter / IMDb when MDBList has them. */
 @Composable
-fun MetaLine(details: Metadata?) {
+fun MetaLine(
+    details: Metadata?,
+    includeScores: Boolean = true,
+) {
     if (details == null) return
     val locale = LocalConfiguration.current.locales[0]
-    val hasExternal =
-        details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null
+    val hasExternal = details.hasExternalScores()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             details.certification?.let { CertificationChip(it) }
@@ -368,9 +372,12 @@ fun MetaLine(details: Metadata?) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (hasExternal) ScoreBadges(details)
+        if (includeScores && hasExternal) ScoreBadges(details)
     }
 }
+
+/** True when MDBList left Tomatometer, Popcornmeter or IMDb on this title. */
+fun Metadata.hasExternalScores(): Boolean = tomatoMeter != null || popcornMeter != null || imdbRating != null
 
 /** PG-13 / TV-14 from TMDB on the film and show page (age rating, beside the star score). */
 @Composable

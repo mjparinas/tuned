@@ -134,6 +134,23 @@ fun rememberShowArt(
     return art
 }
 
+/**
+ * TMDB's star for a film or show card that isn't already looking up show art ([rememberShowArt]): device cache first,
+ * then one summary ask. Used by Continue watching and For you / Favourites film covers.
+ */
+@Composable
+fun rememberTitleRating(
+    name: String,
+    tv: Boolean,
+): Double? {
+    val metadata = LocalContext.current.container.metadata
+    val rating by produceState<Double?>(null, name, tv) {
+        value = attempt(TAG, "cached title rating") { metadata.cached(name, tv) }.getOrNull()?.rating
+        value = attempt(TAG, "title rating") { metadata.summary(name, tv) }.getOrNull()?.rating ?: value
+    }
+    return rating
+}
+
 private const val TAG = "Posters"
 
 @OptIn(ExperimentalFoundationApi::class)

@@ -45,7 +45,9 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.browse.RatingBadge
 import com.tunedplayer.app.ui.browse.rememberShowArt
+import com.tunedplayer.app.ui.browse.rememberTitleRating
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.work.CloudSyncWorker
@@ -235,8 +237,11 @@ internal fun FavouriteCardView(
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            // A show's cover, TMDB's poster first, rather than an episode's still.
-            val image = if (row.showKey != null) rememberShowArt(row.title, row.image).image else row.image
+            // A show's cover, TMDB's poster first, rather than an episode's still; the same lookup supplies its rating.
+            val show = row.showKey != null
+            val showArt = if (show) rememberShowArt(row.title, row.image) else null
+            val image = showArt?.image ?: row.image
+            val rating = showArt?.rating ?: if (!show) rememberTitleRating(row.title, tv = false) else null
             AsyncImage(
                 model = image ?: R.drawable.placeholder_poster,
                 contentDescription = null,
@@ -257,6 +262,7 @@ internal fun FavouriteCardView(
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                 )
             }
+            rating?.let { RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
         }
         Text(
             row.title,
