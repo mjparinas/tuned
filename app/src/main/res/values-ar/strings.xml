@@ -91,11 +91,14 @@
     <string name="sync_step_now">قيد التنفيذ</string>
     <string name="sync_step_waiting">لم يبدأ</string>
     <string name="settings_refresh_now">التحديث الآن</string>
+    <string name="settings_refresh_now_summary">تنزيل قائمة التشغيل والدليل مرة أخرى</string>
     <string name="settings_pull_to_refresh">اسحب للأسفل للتحديث</string>
     <string name="settings_pull_to_refresh_summary">سحب القائمة للأسفل يُنزّل قائمة التشغيل والدليل من جديد</string>
+    <string name="settings_last_refreshed">آخر تحديث</string>
     <string name="settings_last_synced">آخر تحديث %1$s</string>
     <string name="settings_never_synced">لم يُحدَّث بعد</string>
     <string name="settings_last_error">فشل آخر تحديث: %1$s</string>
+    <string name="sync_updating">جارٍ التحديث…</string>
     <string name="settings_sign_out">تسجيل الخروج</string>
     <string name="settings_sign_out_summary">إعادة Tuned إلى حالته عند التثبيت</string>
     <string name="settings_sign_out_title">تسجيل الخروج؟</string>

@@ -85,11 +85,14 @@
     <string name="sync_step_now">W toku</string>
     <string name="sync_step_waiting">Nie rozpoczęto</string>
     <string name="settings_refresh_now">Odśwież teraz</string>
+    <string name="settings_refresh_now_summary">Pobierz ponownie listę i przewodnik</string>
     <string name="settings_pull_to_refresh">Przeciągnij w dół, aby odświeżyć</string>
     <string name="settings_pull_to_refresh_summary">Przeciągnięcie listy w dół ponownie pobiera playlistę i program</string>
+    <string name="settings_last_refreshed">Ostatnie odświeżenie</string>
     <string name="settings_last_synced">Zaktualizowano %1$s</string>
     <string name="settings_never_synced">Jeszcze nie zaktualizowano</string>
     <string name="settings_last_error">Ostatnie odświeżanie nie powiodło się: %1$s</string>
+    <string name="sync_updating">Aktualizacja…</string>
     <string name="settings_sign_out">Wyloguj się</string>
     <string name="settings_sign_out_summary">Przywróć Tuned do stanu po instalacji</string>
     <string name="settings_sign_out_title">Wylogować się?</string>

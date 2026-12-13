@@ -79,11 +79,14 @@
     <string name="sync_step_now">Läuft</string>
     <string name="sync_step_waiting">Noch nicht gestartet</string>
     <string name="settings_refresh_now">Jetzt aktualisieren</string>
+    <string name="settings_refresh_now_summary">Playlist und Programm erneut herunterladen</string>
     <string name="settings_pull_to_refresh">Zum Aktualisieren nach unten ziehen</string>
     <string name="settings_pull_to_refresh_summary">Eine Liste nach unten zu ziehen lädt Playlist und Programm erneut herunter</string>
+    <string name="settings_last_refreshed">Zuletzt aktualisiert</string>
     <string name="settings_last_synced">Aktualisiert %1$s</string>
     <string name="settings_never_synced">Noch nicht aktualisiert</string>
     <string name="settings_last_error">Letzte Aktualisierung fehlgeschlagen: %1$s</string>
+    <string name="sync_updating">Aktualisierung…</string>
     <string name="settings_sign_out">Abmelden</string>
     <string name="settings_sign_out_summary">Tuned auf den Zustand nach der Installation zurücksetzen</string>
     <string name="settings_sign_out_title">Abmelden?</string>

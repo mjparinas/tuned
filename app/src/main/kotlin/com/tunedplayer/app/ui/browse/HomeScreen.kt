@@ -109,6 +109,7 @@ import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.PhoneGuide
+import com.tunedplayer.app.data.QuietUpdating
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.VodImport
@@ -395,11 +396,35 @@ fun HomeScreen(
                     // processing on the downloads page").
                     Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
                         val firstRun = empty == true && refreshing
+                        val pending = requestedPending == true
+                        val quietProgress =
+                            QuietUpdating.backgroundProgress(progress, requestedProgress).takeIf {
+                                QuietUpdating.showBanner(firstRun, refreshing, progress, requestedProgress, pending, vodShowing = false)
+                            }
                         when {
-                            firstRun && progress != null -> RefreshBar(checkNotNull(progress))
-                            firstRun -> RefreshStarting()
-                            requestedProgress != null -> RefreshBar(checkNotNull(requestedProgress))
-                            requestedPending == true -> RefreshStarting()
+                            firstRun && progress != null -> {
+                                RefreshBar(checkNotNull(progress))
+                            }
+
+                            firstRun -> {
+                                RefreshStarting()
+                            }
+
+                            requestedProgress != null -> {
+                                RefreshBar(checkNotNull(requestedProgress))
+                            }
+
+                            pending -> {
+                                RefreshStarting()
+                            }
+
+                            quietProgress != null -> {
+                                UpdatingBar(quietProgress)
+                            }
+
+                            QuietUpdating.showStarting(firstRun, refreshing, progress, requestedProgress, pending, vodShowing = false) -> {
+                                UpdatingStarting()
+                            }
                         }
                         Box(Modifier.weight(1f).fillMaxWidth()) { DownloadsScreen(onPlay = onPlay, onBack = null) }
                     }
@@ -432,16 +457,39 @@ fun HomeScreen(
                     // From the tap on, not only once the refresh reports: a refresh waiting to start (for a connection, or for
                     // the first screen to settle) says so too (Melvin, 2026-11-21: "There should always be some type of
                     // feedback that something's happening"). When Live is already up but films/shows are still importing,
-                    // name that so Movies/Shows never look empty without an explanation.
+                    // name that so Movies/Shows never look empty without an explanation. Scheduled work uses a quieter
+                    // "Updating…" strip so browsing never stalls and people still trust the cache (2026-12-12).
                     val counts by vm.libraryCountsFlow.collectAsStateWithLifecycle()
                     val vodProgress =
                         VodImport.activeProgress(progress, requestedProgress).takeIf {
                             VodImport.showBanner(firstRun, counts.channels, refreshing, progress, requestedProgress)
                         }
+                    val vodShowing = vodProgress != null
+                    val pending = requestedPending == true
+                    val quietProgress =
+                        QuietUpdating.backgroundProgress(progress, requestedProgress).takeIf {
+                            QuietUpdating.showBanner(firstRun, refreshing, progress, requestedProgress, pending, vodShowing)
+                        }
                     when {
-                        vodProgress != null -> VodImportBar(vodProgress)
-                        requestedProgress != null -> RefreshBar(checkNotNull(requestedProgress))
-                        requestedPending == true -> RefreshStarting()
+                        vodProgress != null -> {
+                            VodImportBar(vodProgress)
+                        }
+
+                        requestedProgress != null -> {
+                            RefreshBar(checkNotNull(requestedProgress))
+                        }
+
+                        pending -> {
+                            RefreshStarting()
+                        }
+
+                        quietProgress != null -> {
+                            UpdatingBar(quietProgress)
+                        }
+
+                        QuietUpdating.showStarting(firstRun, refreshing, progress, requestedProgress, pending, vodShowing) -> {
+                            UpdatingStarting()
+                        }
                     }
                     // Top rated's TMDB fill: sticky above the grid so a TV remote focusing the first poster can't scroll
                     // it away (Melvin, 2026-11-29). Shown whenever this tab is Top rated and a fill is under way, even if

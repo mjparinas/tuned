@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.QuietUpdating
 import com.tunedplayer.app.data.Vpn
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.startActivitySafely
@@ -39,6 +40,7 @@ internal fun GuidePage(
         if (h == 0) stringResource(R.string.refresh_off) else pluralStringResource(R.plurals.refresh_every_hours, h, h)
     }
     RefreshNowRow(settings, vm)
+    LastRefreshedRow(settings, vm)
     ChoiceRow(stringResource(R.string.settings_playlist_refresh), hours, settings.playlistRefreshHours, hoursLabel) { h ->
         vm.update { it.copy(playlistRefreshHours = h) }
     }
@@ -155,7 +157,8 @@ private fun LoadAllEpisodesRow(vm: SettingsViewModel) {
 
 /**
  * Refresh now: while the refresh it started waits or runs, says which step it is on (the same line as the bar above the
- * lists) with a spinner, and then when it last refreshed or what went wrong.
+ * lists) with a spinner; a scheduled refresh shows the quieter Updating line; otherwise a short hint (Last refreshed
+ * has its own row).
  */
 @Composable
 private fun RefreshNowRow(
@@ -164,13 +167,71 @@ private fun RefreshNowRow(
 ) {
     val pending by vm.refreshPending.collectAsStateWithLifecycle()
     val progress by vm.refreshProgress.collectAsStateWithLifecycle()
+    val anyRefreshing by vm.anyRefreshing.collectAsStateWithLifecycle()
+    val anyProgress by vm.anyProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val quiet = QuietUpdating.backgroundProgress(anyProgress, progress)
+    val summary =
+        when {
+            progress != null -> {
+                SyncText.describe(context, checkNotNull(progress))
+            }
+
+            pending -> {
+                stringResource(R.string.settings_refresh_starting)
+            }
+
+            quiet != null -> {
+                SyncText.updating(context, quiet)
+            }
+
+            anyRefreshing -> {
+                stringResource(R.string.sync_updating)
+            }
+
+            settings.lastSyncError.isNotBlank() -> {
+                DeviceClock.explain(context, stringResource(R.string.settings_last_error, syncErrorText(settings.lastSyncError)))
+            }
+
+            else -> {
+                stringResource(R.string.settings_refresh_now_summary)
+            }
+        }
     SettingRow(
         stringResource(R.string.settings_refresh_now),
-        progress?.let { SyncText.describe(context, it) }
-            ?: if (pending) stringResource(R.string.settings_refresh_starting) else lastSync(settings),
+        summary,
         onClick = vm::refreshNow,
-        trailing = if (pending || progress != null) ({ RowSpinner() }) else null,
+        trailing = if (pending || progress != null || anyRefreshing) ({ RowSpinner() }) else null,
+    )
+}
+
+/**
+ * Explicit "Last refreshed" so people trust the on-device cache instead of hammering Refresh. Shows Updating… while any
+ * playlist or guide refresh runs.
+ */
+@Composable
+private fun LastRefreshedRow(
+    settings: AppSettings,
+    vm: SettingsViewModel,
+) {
+    val pending by vm.refreshPending.collectAsStateWithLifecycle()
+    val progress by vm.refreshProgress.collectAsStateWithLifecycle()
+    val anyRefreshing by vm.anyRefreshing.collectAsStateWithLifecycle()
+    val anyProgress by vm.anyProgress.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val quiet = QuietUpdating.backgroundProgress(anyProgress, progress)
+    val summary =
+        when {
+            progress != null -> SyncText.describe(context, checkNotNull(progress))
+            pending -> stringResource(R.string.settings_refresh_starting)
+            quiet != null -> SyncText.updating(context, quiet)
+            anyRefreshing -> stringResource(R.string.sync_updating)
+            else -> lastSync(settings)
+        }
+    SettingRow(
+        stringResource(R.string.settings_last_refreshed),
+        summary,
+        trailing = if (pending || progress != null || anyRefreshing) ({ RowSpinner() }) else null,
     )
 }
 
@@ -223,24 +284,24 @@ private fun TimeZoneRow(
 }
 
 @Composable
-private fun lastSync(settings: AppSettings): String = when {
-    settings.lastSyncError.isNotBlank() -> {
-        DeviceClock.explain(LocalContext.current, stringResource(R.string.settings_last_error, syncErrorText(settings.lastSyncError)))
-    }
+private fun lastSync(settings: AppSettings): String {
+    val at = QuietUpdating.lastRefreshedAt(settings.lastPlaylistSync, settings.lastGuideSync)
+    return when {
+        settings.lastSyncError.isNotBlank() -> {
+            DeviceClock.explain(LocalContext.current, stringResource(R.string.settings_last_error, syncErrorText(settings.lastSyncError)))
+        }
 
-    settings.lastPlaylistSync == 0L -> {
-        stringResource(R.string.settings_never_synced)
-    }
+        at == 0L -> {
+            stringResource(R.string.settings_never_synced)
+        }
 
-    else -> {
-        stringResource(
-            R.string.settings_last_synced,
-            DateUtils
-                .getRelativeTimeSpanString(
-                    settings.lastPlaylistSync,
-                    System.currentTimeMillis(),
-                    DateUtils.MINUTE_IN_MILLIS,
-                ).toString(),
-        )
+        else -> {
+            stringResource(
+                R.string.settings_last_synced,
+                DateUtils
+                    .getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                    .toString(),
+            )
+        }
     }
 }

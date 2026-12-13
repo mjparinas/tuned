@@ -82,11 +82,14 @@
     <string name="sync_step_now">In corso</string>
     <string name="sync_step_waiting">Non iniziato</string>
     <string name="settings_refresh_now">Aggiorna ora</string>
+    <string name="settings_refresh_now_summary">Scarica di nuovo la playlist e la guida</string>
     <string name="settings_pull_to_refresh">Trascina verso il basso per aggiornare</string>
     <string name="settings_pull_to_refresh_summary">Trascinare in basso un elenco scarica di nuovo playlist e guida</string>
+    <string name="settings_last_refreshed">Ultimo aggiornamento</string>
     <string name="settings_last_synced">Aggiornato %1$s</string>
     <string name="settings_never_synced">Non ancora aggiornato</string>
     <string name="settings_last_error">Ultimo aggiornamento non riuscito: %1$s</string>
+    <string name="sync_updating">Aggiornamento…</string>
     <string name="settings_sign_out">Esci</string>
     <string name="settings_sign_out_summary">Riporta Tuned com\'era appena installato</string>
     <string name="settings_sign_out_title">Uscire?</string>
