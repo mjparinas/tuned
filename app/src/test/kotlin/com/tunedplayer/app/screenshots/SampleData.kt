@@ -174,6 +174,12 @@ object SampleData {
                     fetchedAt = now,
                     // A drawn title logo over Harbour Town's hero, as TMDB's clearlogos are; the other shows keep text.
                     logo = if (i == 0) titleLogo(show) else null,
+                    // Harbour Town shows the three score pills on its page; the others keep the TMDB star.
+                    tomatoMeter = if (i == 0) 91 else null,
+                    popcornMeter = if (i == 0) 96 else null,
+                    imdbRating = if (i == 0) 7.5 else null,
+                    imdbVotes = if (i == 0) 71_300 else null,
+                    scoresFetchedAt = if (i == 0) now else null,
                 ),
             )
         }
@@ -184,7 +190,7 @@ object SampleData {
                 MetadataEntity(
                     cacheKey = "movie|$name",
                     found = true,
-                    full = false,
+                    full = i == 0,
                     tmdbId = 500L + i,
                     title = name,
                     year = null,
@@ -199,6 +205,12 @@ object SampleData {
                     fetchedAt = now,
                     // The first film's page draws its title logo in place of the name.
                     logo = if (i == 0) titleLogo(name) else null,
+                    // First film also shows Tomatometer, Popcornmeter and IMDb on its details page.
+                    tomatoMeter = if (i == 0) 91 else null,
+                    popcornMeter = if (i == 0) 96 else null,
+                    imdbRating = if (i == 0) 7.5 else null,
+                    imdbVotes = if (i == 0) 71_300 else null,
+                    scoresFetchedAt = if (i == 0) now else null,
                 ),
             )
         }

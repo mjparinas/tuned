@@ -635,6 +635,8 @@ export interface Services {
     quietStart?: () => Promise<void>;
     /** The app's TMDB key, built in at build time (platform/keys.ts); empty turns details off. */
     tmdbKey?: string;
+    /** MDBList key for Tomatometer / Popcornmeter / IMDb; empty leaves those badges off. */
+    mdblistKey?: string;
     /** Simkl's and Trakt's app ids (SIMKL_CLIENT_ID, TRAKT_CLIENT_ID), built in the same way; empty hides that one. */
     simklId?: string;
     traktId?: string;
@@ -864,7 +866,14 @@ export class AppModel {
         );
         const shared = sharedStore(services.store);
         this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
-        this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
+        this.tmdb = new Tmdb(
+            services.fetch,
+            shared,
+            services.tmdbKey ?? "",
+            Date.now,
+            services.language ?? "en-CA",
+            services.mdblistKey ?? "",
+        );
         this.opensubtitles = new OpenSubtitlesClient({
             fetch: services.fetch,
             store: shared,

@@ -7,4 +7,9 @@
     <string name="play_now">Şimdi oynat</string>
     <string name="details_source">The Movie Database (TMDB) ayrıntıları</string>
     <string name="details_no_key">Bu derlemede TMDB anahtarı yok, bu yüzden puanlar, özetler ve fragmanlar kapalı.</string>
+    <string name="details_scores_source">Tomatometer, Popcornmeter ve IMDb MDBList üzerinden</string>
+    <string name="score_tomatometer_a11y">Tomatometer yüzde %1$d</string>
+    <string name="score_popcornmeter_a11y">Popcornmeter yüzde %1$d</string>
+    <string name="score_imdb_a11y">IMDb puanı %1$s</string>
+    <string name="score_imdb_a11y_votes">IMDb puanı %1$s, %2$s oy</string>
 </resources>

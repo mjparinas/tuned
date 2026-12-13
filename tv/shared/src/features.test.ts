@@ -201,6 +201,10 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
         seasons: null,
         trailer: "dQw4w9WgXcQ",
         logo: null,
+        tomatoMeter: null,
+        popcornMeter: null,
+        imdbRating: null,
+        imdbVotes: null,
     });
     assert.match(fetch.calls[0].url, /api_key=k3y/);
     const asked = fetch.calls.length;

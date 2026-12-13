@@ -39,6 +39,7 @@ export const App = makeApp(
         deviceName: "Fire TV (Vega OS)",
         quietStart,
         tmdbKey: KEYS.tmdb,
+        mdblistKey: KEYS.mdblist,
         simklId: KEYS.simkl,
         traktId: KEYS.trakt,
         opensubtitlesKey: KEYS.opensubtitles,

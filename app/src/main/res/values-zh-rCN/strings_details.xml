@@ -7,4 +7,9 @@
     <string name="play_now">立即播放</string>
     <string name="details_source">详情来自 The Movie Database (TMDB)</string>
     <string name="details_no_key">此版本没有 TMDB 密钥，因此评分、简介和预告片均不可用。</string>
+    <string name="details_scores_source">Tomatometer、Popcornmeter 和 IMDb 来自 MDBList</string>
+    <string name="score_tomatometer_a11y">烂番茄新鲜度百分之 %1$d</string>
+    <string name="score_popcornmeter_a11y">爆米花指数百分之 %1$d</string>
+    <string name="score_imdb_a11y">IMDb 评分 %1$s</string>
+    <string name="score_imdb_a11y_votes">IMDb 评分 %1$s，共 %2$s 票</string>
 </resources>
