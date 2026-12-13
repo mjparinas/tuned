@@ -6,7 +6,7 @@ import type { Item } from "@tuned/shared";
 import type { KeyPress } from "../keys.ts";
 import { store } from "../state.ts";
 
-export type Tab = "live" | "movie" | "series" | "search" | "settings";
+export type Tab = "forYou" | "live" | "movie" | "series" | "search" | "settings";
 
 export type Route =
     | { readonly name: "home"; readonly tab: Tab }
@@ -25,7 +25,8 @@ export type Route =
     | { readonly name: "whats-new" }
     | { readonly name: "events" };
 
-export const routes = store<Route[]>([{ name: "home", tab: "live" }]);
+// Home opens on For you until the saved Settings › Open on is read (app.ts start()).
+export const routes = store<Route[]>([{ name: "home", tab: "forYou" }]);
 
 export const top = (): Route => routes.get()[routes.get().length - 1];
 

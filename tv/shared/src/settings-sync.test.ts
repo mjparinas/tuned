@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_CAPTIONS } from "./captions.ts";
+import { nextStartTab } from "./for-you.ts";
 import {
     applyTvCaptions,
     applyTvSettingsTo,
@@ -141,6 +142,7 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         skip_credits_ms: { l: DEFAULT_TV_SETTINGS.skipCreditsMs },
         skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
         start_on_last_channel: { b: false },
+        start_tab: { s: "HOME" },
         tune_timeout_ms: { i: 5000 },
     });
     // Optional keys not present on the TV are omitted rather than overwriting the backup.
@@ -354,4 +356,18 @@ test("every Android SETTING_FIELDS key is classified into exactly one sync categ
     const extra = [...seen.keys()].filter((k) => !androidKeys.includes(k));
     assert.deepEqual(missing, [], `unclassified Android SETTING_FIELDS keys: ${missing.join(", ")}`);
     assert.deepEqual(extra, [], `classified keys missing from SettingFields.kt: ${extra.join(", ")}`);
+});
+
+test("Open on (start_tab) syncs both ways with Android's StartTab names, For you by default", () => {
+    assert.equal(DEFAULT_TV_SETTINGS.startTab, "HOME");
+    assert.equal(tvSettingsFromBackup({ start_tab: { s: "MOVIES" } }).startTab, "MOVIES");
+    assert.equal(tvSettingsFromBackup({ start_tab: { s: "NOPE" } }).startTab, undefined);
+    assert.deepEqual(encodeTvSettings({ startTab: "LAST" }).start_tab, { s: "LAST" });
+    assert.equal(PASSTHROUGH_SETTING_KEYS.includes("start_tab" as never), false);
+    assert.deepEqual(changedSettingKeys({ startTab: "LIVE" }), ["start_tab"]);
+    assert.equal(nextStartTab("HOME"), "LIVE");
+    assert.equal(nextStartTab("LAST"), "HOME");
+    assert.equal(nextStartTab(undefined), "LIVE");
+    const applied = applyTvSettingsTo({ startTab: "HOME" }, { startTab: "SHOWS" });
+    assert.equal(applied.startTab, "SHOWS");
 });

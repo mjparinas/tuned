@@ -1,5 +1,5 @@
 // The Samsung TV app end to end in desktop Chromium, driven with the remote's keys: the welcome screen and its code,
-// typing a playlist link, the numbered first download, Live TV with the guide, playing, channel up, Back, then Movies,
+// typing a playlist link, the numbered first download, For you, Live TV with the guide, playing, channel up, Back, then Movies,
 // Shows and Settings. A local stand-in serves the playlist, the guide, three short clips and the sign-in relay. It
 // checks there was never more than one stream connection, in the app and at the server, and saves a picture of each
 // screen in test/out/.
@@ -237,6 +237,16 @@ const focused = () =>
     page.evaluate(() =>
         document.activeElement && document.activeElement !== document.body ? (document.activeElement.textContent ?? "") : "",
     );
+/** For you is Home (docs/decisions/home.md); Live TV is the rail's third item, under Search and For you. */
+const openLive = async (toward = "ArrowRight") => {
+    await page.locator(".rail .rail-item").nth(2).click();
+    await page.locator(".channel").first().waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(200);
+    await key(toward);
+    // Right (left in Arabic) from the rail lands on the chips above the list; down goes into the channels.
+    const onChannel = () => page.evaluate(() => !!document.activeElement?.querySelector(".channel"));
+    for (let i = 0; i < 4 && !(await onChannel()); i++) await key("ArrowDown");
+};
 
 try {
     await page.goto(base);
@@ -261,6 +271,19 @@ try {
         await key("ArrowDown");
         if (!(await focused()).includes("Add playlist")) throw new Error(`Focus is on "${await focused()}"`);
         await key("Enter");
+    });
+    await step("For you after the first download, with Live TV one click away", async () => {
+        await page.locator(".for-you").waitFor({ timeout: 20_000 });
+        await page.locator(".rail-item.picked", { hasText: "For you" }).waitFor();
+        // Today's game, found in the guide, is a shelf; nothing here plays until it is picked.
+        await page.locator(".shelf", { hasText: "Live events" }).getByText("Canucks vs Oilers").waitFor({ timeout: 10_000 });
+        await page.waitForTimeout(300);
+        await shot("3a-for-you");
+        if (!(await page.evaluate(() => !!document.activeElement?.closest(".for-you"))))
+            throw new Error(`For you left the remote on "${await focused()}"`);
+        // Nothing on For you previews a stream: the stand-in provider hasn't had one connection yet.
+        if (highest > 0) throw new Error("For you opened a stream");
+        await openLive();
     });
     await step("Live TV with the guide", async () => {
         await page.locator(".channel").first().waitFor({ timeout: 20_000 });
@@ -386,8 +409,8 @@ try {
     });
     await step("Search finds a programme title in the guide", async () => {
         await key("ArrowLeft", 3);
-        // Search sits above Live TV on the rail.
-        for (let i = 0; i < 4 && !(await focused()).includes("Search"); i++) await key("ArrowUp");
+        // Search sits above For you and Live TV on the rail.
+        for (let i = 0; i < 6 && !(await focused()).includes("Search"); i++) await key("ArrowUp");
         // Land on the box itself; the rail can stay focused after ArrowUp onto Search.
         const box = page.locator("input[type=search]");
         await box.waitFor();
@@ -406,7 +429,6 @@ try {
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
     });
     await step("Movies", async () => {
-        // Search sits above Live TV; ArrowDown would open Live and its list steals the remote before Movies.
         await page.locator(".rail").getByText("Movies", { exact: true }).click();
         await page.locator(".poster").first().waitFor({ timeout: 10_000 });
         await page.waitForTimeout(400);
@@ -501,12 +523,15 @@ try {
             await key("ArrowDown"); // optional name
             await key("ArrowDown");
             await key("Enter");
-            await page.locator(".channel").first().waitFor({ timeout: 20_000 });
+            await page.locator(".for-you").waitFor({ timeout: 20_000 });
+            await page.waitForTimeout(300);
+            await shot(`${tag}-2-for-you`);
+            await openLive(toward);
             await page.getByText("The National").first().waitFor({ timeout: 10_000 });
             await page.waitForTimeout(300);
             await shot(`${tag}-2-live-tv`);
             await key(away, 4);
-            for (let i = 0; i < 4 && !(await focused()).includes(words.settings); i++) await key("ArrowDown");
+            for (let i = 0; i < 7 && !(await focused()).includes(words.settings); i++) await key("ArrowDown");
             await page.getByText(words.channelNumbers).waitFor();
             await page.waitForTimeout(300);
             await shot(`${tag}-3-settings`);
@@ -524,9 +549,9 @@ try {
         if (!(await focused()).includes("Sam")) throw new Error(`Focus is on "${await focused()}"`);
         await key("ArrowRight");
         await key("Enter");
-        // Search is first on the rail; if restore landed there, step to Live TV then into the list.
-        for (let i = 0; i < 4 && (await focused()).includes("Search"); i++) await key("ArrowDown");
-        if ((await focused()).includes("Live TV") || (await focused()).includes("Search")) await key("ArrowRight");
+        // A kids profile opens on For you too, with its favourite channel as a shelf.
+        await page.locator(".shelf", { hasText: "Favourite channels" }).getByText("Treehouse").waitFor({ timeout: 10_000 });
+        await openLive();
         await page.locator(".channel").first().waitFor({ timeout: 10_000 });
         await page.getByText("Favourites").first().waitFor({ timeout: 5000 });
         const names = await page.locator(".channel .name").allTextContents();
@@ -535,7 +560,7 @@ try {
         await page.waitForTimeout(300);
         await shot("11-kids-profile");
         await key("ArrowLeft", 3);
-        for (let i = 0; i < 6 && !(await focused()).includes("Robin"); i++) await key("ArrowDown");
+        for (let i = 0; i < 7 && !(await focused()).includes("Robin"); i++) await key("ArrowDown");
         await key("Enter");
         await page.getByText("Who's watching?").waitFor();
         await page.waitForTimeout(300);
@@ -552,13 +577,25 @@ try {
         await page.waitForTimeout(200);
         await key("Enter");
         await page.getByText("Who's watching?").waitFor({ state: "detached", timeout: 10_000 });
+        // Sam's For you: the hero starts on what Sam was watching, the remote on More info, and right moves it on.
+        await page.locator(".hero .hero-badge", { hasText: "Continue" }).waitFor({ timeout: 10_000 });
+        await page.locator(".shelf", { hasText: "Continue watching" }).getByRole("button", { name: "Harbour Town" }).waitFor();
+        await page.waitForTimeout(300);
+        if ((await focused()).trim() !== "More info") throw new Error(`For you's hero left the remote on "${await focused()}"`);
+        await shot("12b-for-you");
+        const first = await page.locator(".hero-title").textContent();
+        await key("ArrowRight");
+        if ((await page.locator(".hero-title").textContent()) === first) throw new Error("Right didn't move the hero");
+        if ((await focused()).trim() !== "More info") throw new Error(`Right moved the remote to "${await focused()}"`);
+        await openLive();
         await page.locator(".channel").nth(3).waitFor({ timeout: 10_000 });
         phoneSignsIn = false;
     });
     await step("Your own lists, a renamed channel, and Favourites in the account", async () => {
         await page.getByText("CBC National").first().waitFor({ timeout: 5000 });
         await page.locator(".chip", { hasText: "Game night" }).waitFor({ timeout: 5000 });
-        await key("ArrowRight");
+        // Live TV was opened from For you with the remote in the list already.
+        if (!(await page.evaluate(() => !!document.activeElement?.querySelector(".channel")))) await key("ArrowRight");
         for (let i = 0; i < 4 && !(await focused()).includes("CBC National"); i++) await key("ArrowUp");
         if (!(await focused()).includes("CBC National")) throw new Error(`Focus is on "${await focused()}"`);
         await remote(BLUE);

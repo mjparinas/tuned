@@ -303,7 +303,12 @@ export class Tmdb {
      * (a details page from before title logos) is still returned at once and asked for again behind it, so the page
      * never waits on the network.
      */
-    private async cached<T>(key: string, load: () => Promise<T | null>, stale?: (value: T) => boolean): Promise<T | null> {
+    private async cached<T>(
+        key: string,
+        load: () => Promise<T | null>,
+        stale?: (value: T) => boolean,
+        keepMs: number = KEEP_MS,
+    ): Promise<T | null> {
         const storeKey = `tmdb.${key}`;
         const save = async () => {
             const value = await load();
@@ -314,7 +319,7 @@ export class Tmdb {
             const raw = await this.store.get(storeKey);
             if (raw) {
                 const saved = JSON.parse(raw) as { at: number; value: T | null };
-                if (this.now() - saved.at < (saved.value === null ? MISS_MS : KEEP_MS)) {
+                if (this.now() - saved.at < (saved.value === null ? MISS_MS : keepMs)) {
                     if (saved.value !== null && stale?.(saved.value)) void save().catch(() => undefined);
                     return saved.value;
                 }
@@ -481,6 +486,18 @@ export class Tmdb {
                 credits,
             } satisfies PersonPage;
         });
+    }
+
+    /**
+     * This week's trending films or shows (`/trending/{movie|tv}/week`, one page of twenty) as `read` makes them (For
+     * you's, in `@tuned/shared/for-you`). Kept a day, as trending changes through the week; empty without a key,
+     * offline, or when TMDB can't be read.
+     */
+    async trending<T>(tv: boolean, read: (page: unknown) => T[]): Promise<T[]> {
+        if (!this.enabled) return [];
+        const kind = tv ? "tv" : "movie";
+        const load = async () => read(await this.get(this.url(`/trending/${kind}/week`)));
+        return (await this.cached(`trending.${kind}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
     }
 
     /** TMDB's id for a cast name saved without one: the first person of that name. */

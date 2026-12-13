@@ -39,7 +39,9 @@ import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { hiddenRegionSet, regionKey, withoutHiddenRegions } from "@tuned/shared/regions";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
+import { isHomeTab, isStartTab, openingTab, type HomeTab, type StartTab } from "@tuned/shared/settings-sync";
 import { applyAppearance, calibrationOf } from "./appearance.ts";
+import { routes, type Tab } from "./ui/nav.ts";
 import {
     NO_HISTORY,
     NO_LISTS,
@@ -106,6 +108,10 @@ export interface Settings extends BrowsePrefs, CaptionPrefs, PlayerPrefs {
     readonly guideGrid: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     readonly startOnLastChannel: boolean;
+    /** Settings › Open on (Android `start_tab`, synced): For you unless changed (home.md). */
+    readonly startTab: StartTab;
+    /** The Home tab last open, for Open on › Where I left off; kept on the TV only, as Android's `last_tab`. */
+    readonly lastTab: HomeTab;
     /** Settings › Appearance › Accent colour (Android `Accent` name). */
     readonly accent: Accent;
     /** Settings › Appearance › Pure black, for OLED. */
@@ -134,6 +140,8 @@ export const settings = store<Settings>({
     channelNumbers: true,
     guideGrid: false,
     startOnLastChannel: false,
+    startTab: "HOME",
+    lastTab: "forYou",
     accent: "VIOLET",
     pureBlack: false,
     tvOffsetX: DEFAULT_TV_CALIBRATION.offsetX,
@@ -243,6 +251,8 @@ export async function start(): Promise<void> {
                     channelNumbers: parsed.channelNumbers !== false,
                     guideGrid: parsed.guideGrid === true,
                     startOnLastChannel: parsed.startOnLastChannel === true,
+                    startTab: isStartTab(parsed.startTab) ? parsed.startTab : "HOME",
+                    lastTab: isHomeTab(parsed.lastTab) ? parsed.lastTab : "forYou",
                     accent: isAccent(parsed.accent) ? parsed.accent : "VIOLET",
                     pureBlack: parsed.pureBlack === true,
                     tvOffsetX: cal.offsetX,
@@ -254,6 +264,7 @@ export async function start(): Promise<void> {
                     ...playerPrefs(parsed),
                 });
             }
+            routes.set((r) => [{ name: "home", tab: homeTab() }, ...r.slice(1)]);
             const keptFixes = JSON.parse((await kv.get(KEYS.guideFixes)) ?? "null") as GuideFixMap | null;
             if (keptFixes && typeof keptFixes === "object") guideFixes.set(keptFixes);
             applyAppearance({
@@ -343,6 +354,23 @@ export async function saveSettings(next: Partial<Settings>): Promise<void> {
     const kind = current()?.login.kind;
     if (reveal && (kind === "m3u" || kind === "file")) void refreshNow();
     // Backup sync runs after QuietStart, after a successful refresh, and Back up now — not on every prefs tap.
+}
+
+/** The rail's tab for each Home tab Settings › Open on can name. */
+const TAB_OF: Record<HomeTab, Tab> = { forYou: "forYou", live: "live", movies: "movie", shows: "series" };
+
+/** Where Home opens: Settings › Open on, For you unless changed (home.md). */
+export function homeTab(): Tab {
+    const s = settings.get();
+    return TAB_OF[openingTab(s.startTab, s.lastTab)];
+}
+
+/** Keeps the Home tab in use for Open on › Where I left off, on the TV only and without a backup. */
+export function rememberHomeTab(tab: Tab): void {
+    const home = (Object.keys(TAB_OF) as HomeTab[]).find((h) => TAB_OF[h] === tab);
+    if (!home || settings.get().lastTab === home) return;
+    settings.set({ ...settings.get(), lastTab: home });
+    void kv.set(KEYS.settings, JSON.stringify(storedSettings(settings.get()))).catch(() => undefined);
 }
 
 /** Free: one playlist. More than one is Premium, through the Tuned account (premium.md). */

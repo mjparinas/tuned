@@ -39,13 +39,17 @@ enum class SearchSource(
 }
 
 /**
- * When to name the active playlist on a search badge. Tuned keeps one active playlist (no merged multi-playlist
- * search); a custom name or a media server still helps at a glance.
+ * When to name a playlist on a search badge. Single-playlist search names a custom name or media server; Search all
+ * playlists always names the source so hits from other copies are obvious (docs/decisions/playlist.md).
  */
 object SearchSources {
-    fun playlistLabel(login: Credentials?): String? {
+    fun playlistLabel(
+        login: Credentials?,
+        always: Boolean = false,
+    ): String? {
         if (login == null) return null
         return when {
+            always -> login.label
             login.name.isNotBlank() -> login.label
             login.kind.isMediaServer -> login.label
             else -> null

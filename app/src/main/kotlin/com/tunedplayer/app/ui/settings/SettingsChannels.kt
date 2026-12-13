@@ -78,6 +78,11 @@ internal fun ChannelsPage(
     ) { on -> vm.update { it.copy(alwaysShowScrollbar = on) } }
     AppShortcutsRow(settings, vm)
     RecentSearchesRow(settings, vm)
+    SwitchRow(
+        stringResource(R.string.settings_search_all_playlists),
+        settings.searchAllPlaylists,
+        stringResource(R.string.settings_search_all_playlists_summary),
+    ) { on -> vm.update { it.copy(searchAllPlaylists = on) } }
     SettingRow(
         stringResource(R.string.settings_home_rows),
         stringResource(R.string.settings_home_rows_summary),

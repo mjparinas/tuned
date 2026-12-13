@@ -164,7 +164,26 @@ import { t } from "../ui/strings";
 import { shareIdForLogin } from "@tuned/shared/account-channels";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
-import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
+import {
+    changedCaptionKeys,
+    changedSettingKeys,
+    isHomeTab,
+    isStartTab,
+    openingTab,
+    tvSettingsFromBackup,
+    type HomeTab,
+    type StartTab,
+} from "@tuned/shared/settings-sync";
+import {
+    FOR_YOU_SHELF,
+    heroFor,
+    networkShelves,
+    NO_NETWORK_SHELVES,
+    popularTitles,
+    wantsNetwork,
+    type HeroPick,
+    type NetworkShelves,
+} from "@tuned/shared/for-you";
 import { DEFAULT_PLAYER_PREFS, playerPrefs, resumeFrom, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { DEFAULT_SMALL_SETTINGS, smallSettings, type SmallSettings } from "@tuned/shared/small-settings";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
@@ -239,6 +258,7 @@ export type Route =
     | "signin"
     | "manual"
     | "loading"
+    | "forYou"
     | "live"
     | "events"
     | "movies"
@@ -291,6 +311,10 @@ export interface Prefs extends Hiding, PlayerPrefs {
     channelNumbers: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     startOnLastChannel: boolean;
+    /** Settings › Open on (Android `start_tab`, synced): For you unless changed (home.md). */
+    startTab: StartTab;
+    /** The Home tab last open, for Open on › Where I left off; kept on the stick only, as Android's `last_tab`. */
+    lastTab: HomeTab;
     /** Preferred language for OpenSubtitles search (blank = English). Caption styling is another thread. */
     captionLanguage: string;
     /** A film or episode with no stream captions gets the best OpenSubtitles match by itself. */
@@ -356,6 +380,8 @@ export const DEFAULT_PREFS: Prefs = {
     backupCopies: true,
     channelNumbers: true,
     startOnLastChannel: false,
+    startTab: "HOME",
+    lastTab: "forYou",
     captionLanguage: "",
     autoSubtitles: true,
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
@@ -543,6 +569,8 @@ export interface State {
     due: Reminder | null;
     /** Today's games, fights and pay-per-views, live first. */
     events: LiveEvent[];
+    /** For you's Trakt watchlist and TMDB trending shelves, matched into the playlist after QuietStart (home.md). */
+    forYouNet: NetworkShelves<Title>;
     /** Reading sports channels' guides for them, with progress, and how it ended. */
     eventsLoad: Busy;
     /** Teams, leagues and fighters followed on the phone or the website, from the account's backup. */
@@ -577,6 +605,18 @@ export interface State {
     locksOpen: boolean;
     /** The parental PIN asked before a locked channel opens (`open`) or a lock changes, over whatever is on screen. */
     lockAsk: { open: boolean } | null;
+}
+
+/** For you's hero and shelves, in Android's order (docs/decisions/home.md). */
+export interface ForYouShelves extends NetworkShelves<Title> {
+    hero: HeroPick<Title>[];
+    continuing: Title[];
+    events: LiveEvent[];
+    channels: Channel[];
+    favouriteMovies: Title[];
+    favouriteShows: Title[];
+    popularMovies: Title[];
+    popularShows: Title[];
 }
 
 /** What a channel's row shows: nothing, a padlock, or an open padlock while the PIN has opened the locks. */
@@ -694,6 +734,7 @@ export class AppModel {
         recordingBusy: null,
         due: null,
         events: [],
+        forYouNet: NO_NETWORK_SHELVES,
         eventsLoad: { busy: false },
         follows: [],
         tune: null,
@@ -920,7 +961,9 @@ export class AppModel {
     getState = () => this.state;
 
     private set(patch: Partial<State>): void {
+        const from = this.state.route;
         this.state = { ...this.state, ...patch };
+        if (patch.route && patch.route !== from) this.landedOn(patch.route, from);
         for (const l of this.listeners) {
             try {
                 l();
@@ -1071,9 +1114,120 @@ export class AppModel {
         ]);
     }
 
-    /** Where opening the app lands: "Who's watching?" while there are profiles to pick from, else Live TV. */
+    /** Where opening the app lands: "Who's watching?" while there are profiles to pick from, else Settings › Open on. */
     private home(): Route {
-        return this.state.profiles.profiles.length > 1 && !this.picked ? "profiles" : "live";
+        return this.state.profiles.profiles.length > 1 && !this.picked ? "profiles" : this.homeRoute();
+    }
+
+    /** Settings › Open on as a screen: For you unless changed, Where I left off the last of the four (home.md). */
+    homeRoute(): Route {
+        return openingTab(this.state.prefs.startTab, this.state.prefs.lastTab);
+    }
+
+    /**
+     * Where Back from a browse screen goes: For you, or the tab Settings › Open on names when it is Live TV, Movies or
+     * Shows. Null on that screen itself, where Back leaves the app as Amazon expects.
+     */
+    backRoute(): Route | null {
+        const start = this.state.prefs.startTab;
+        const home: Route = start === "LIVE" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
+        return this.state.route === home ? null : home;
+    }
+
+    // ---- For you (docs/decisions/home.md) ----
+
+    private settledOnce: Promise<void> | null = null;
+    /** Where stopping a channel returns: For you when a shelf started it, else Live TV. */
+    private playerFrom: Route = "live";
+    private forYouAsked = -1;
+
+    /** QuietStart once per app open: For you's network and saved movies wait until the first screen is up. */
+    private settled(): Promise<void> {
+        this.settledOnce ??= (this.services.quietStart?.() ?? Promise.resolve()).catch(() => undefined);
+        return this.settledOnce;
+    }
+
+    /** A Home tab opened: kept for Where I left off; For you, Movies and Shows read what they need from the stick. */
+    private landedOn(route: Route, from: Route): void {
+        if (route === "player") this.playerFrom = from === "forYou" ? "forYou" : "live";
+        if (isHomeTab(route) && this.state.prefs.lastTab !== route) {
+            const prefs = { ...this.state.prefs, lastTab: route };
+            this.state = { ...this.state, prefs };
+            this.shared.set(PREFS_KEY, JSON.stringify(prefs)).catch((e) => log.warn("AppModel", "save last tab", e));
+        }
+        if (route === "forYou") launchSafely("forYou", () => this.enterForYou());
+        else if ((route === "movies" || route === "shows") && !this.state.library) {
+            launchSafely("browse.library", () => this.readSavedLibrary());
+        }
+    }
+
+    /** For you: events from what the stick has at once; saved movies and shows, then Trakt and TMDB, once settled. */
+    private async enterForYou(): Promise<void> {
+        this.buildEvents();
+        await this.settled();
+        await this.readSavedLibrary();
+        if (this.state.route !== "forYou") return;
+        this.heroDetails();
+        if (this.forYouAsked === this.generation) return;
+        this.forYouAsked = this.generation;
+        const generation = this.generation;
+        const network = { trakt: this.trackers.trakt as Trakt, tmdb: this.tmdb };
+        if (!(await wantsNetwork(network))) return;
+        const got = await networkShelves(network, {
+            movies: this.shownTitles("movies"),
+            shows: this.shownTitles("shows"),
+            id: (x) => x.id,
+            name: (x) => x.name,
+            year: (x) => x.year,
+        });
+        if (generation === this.generation) this.set({ forYouNet: got });
+        this.heroDetails();
+    }
+
+    /** The hero's wide pictures and summaries from TMDB (the stick's cache first), without the title page's spinner. */
+    private heroDetails(): void {
+        if (!this.tmdb.enabled) return;
+        for (const { item } of this.forYouShelves().hero) {
+            if (item.id in this.state.details) continue;
+            launchSafely("forYou.details", async () => {
+                const details = await this.tmdb.details(item.kind, item.name, item.year).catch(() => null);
+                if (!(item.id in this.state.details)) this.set({ details: { ...this.state.details, [item.id]: details } });
+            });
+        }
+    }
+
+    /** For you's hero and shelves, from what the stick has (Continue watching, favourites, events, popular). */
+    forYouShelves(now = Date.now()): ForYouShelves {
+        const movies = this.shownTitles("movies");
+        const shows = this.shownTitles("shows");
+        const byId = new Map<string, Title>([...movies, ...shows].map((x) => [x.id, x]));
+        const seen = new Set<string>();
+        const continuing = this.state.watching
+            .flatMap((w) => byId.get(w.titleId) ?? [])
+            .filter((x) => !seen.has(x.id) && !!seen.add(x.id))
+            .slice(0, FOR_YOU_SHELF);
+        const favs = [...this.state.favourites];
+        const inFavs = (list: Title[]) => favouritesInOrder(list, favs).slice(0, FOR_YOU_SHELF);
+        const rating = (x: Title) => this.state.details[x.id]?.rating ?? x.rating;
+        const favouriteMovies = inFavs(movies);
+        const favouriteShows = inFavs(shows);
+        const popularMovies = popularTitles(movies, rating);
+        const popularShows = popularTitles(shows, rating);
+        return {
+            hero: heroFor(
+                { watching: continuing, favouriteMovies, favouriteShows, popularMovies, popularShows },
+                (x) => x.id,
+                (x) => !!x.poster,
+            ),
+            continuing,
+            events: this.state.events.filter((e) => e.stop > now).slice(0, FOR_YOU_SHELF),
+            channels: favouritesInOrder(this.shownChannels(), favs).slice(0, FOR_YOU_SHELF),
+            favouriteMovies,
+            favouriteShows,
+            popularMovies,
+            popularShows,
+            ...this.state.forYouNet,
+        };
     }
 
     /** The playlists kept on the stick; a stick from before there could be several has just its one login. */
@@ -1468,6 +1622,8 @@ export class AppModel {
                     channelNumbers: typeof saved.channelNumbers === "boolean" ? saved.channelNumbers : DEFAULT_PREFS.channelNumbers,
                     startOnLastChannel:
                         typeof saved.startOnLastChannel === "boolean" ? saved.startOnLastChannel : DEFAULT_PREFS.startOnLastChannel,
+                    startTab: isStartTab(saved.startTab) ? saved.startTab : DEFAULT_PREFS.startTab,
+                    lastTab: isHomeTab(saved.lastTab) ? saved.lastTab : DEFAULT_PREFS.lastTab,
                     captionLanguage: typeof saved.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_PREFS.captionLanguage,
                     autoSubtitles: saved.autoSubtitles !== false,
                     playlistRefreshHours: isRefreshHours(saved.playlistRefreshHours)
@@ -3195,7 +3351,7 @@ export class AppModel {
         this.backups?.cancel();
         if (this.state.playerNote) this.set({ playerNote: null });
         await this.stream.stop();
-        this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : "live", vod: null });
+        this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : this.playerFrom, vod: null });
     }
 
     /** Now and next for a channel that just started playing: the same short EPG the list uses. */
@@ -4287,7 +4443,7 @@ export class AppModel {
             await this.syncProgressFromAccount();
             await this.syncSeenFromAccount();
         }
-        if (opening && read.profiles.length > 1 && !this.picked && this.state.route === "live") this.go("profiles");
+        if (opening && read.profiles.length > 1 && !this.picked && isHomeTab(this.state.route)) this.go("profiles");
         else this.showFavourites();
     }
 
@@ -4336,7 +4492,7 @@ export class AppModel {
         return this.pins.record(ok);
     }
 
-    /** Watches as `id` from now on, its PIN asked already: its favourites and Continue watching, kids rules, Live TV. */
+    /** Watches as `id` from now on, its PIN asked already: its favourites and Continue watching, kids rules, then Home. */
     async useProfile(id: string): Promise<void> {
         this.picked = true;
         await this.shared.set(PROFILE_KEY, id).catch((e) => log.warn("AppModel", "save profile", e));
@@ -4347,7 +4503,7 @@ export class AppModel {
         const last = await this.lastChannels.load(this.state.playlistId, this.state.profileId).catch(() => null);
         const start = resolveStartChannel(last, this.shownChannels());
         if (start) this.set({ channelId: start.id });
-        this.set({ route: "live" });
+        this.set({ route: this.homeRoute() });
         launchSafely("profile.autostart", () => this.maybeStartLastChannel());
     }
 

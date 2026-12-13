@@ -46,4 +46,11 @@ class SearchSourcesTest {
         assertEquals("Live TV", SearchSources.badgeText("Live TV", ""))
         assertEquals("Movies · Living room", SearchSources.badgeText("Movies", "Living room"))
     }
+
+    @Test
+    fun searchAllPlaylistsAlwaysNamesTheSource() {
+        val login = Credentials("http://x", "u", "p")
+        assertNull(SearchSources.playlistLabel(login))
+        assertEquals("u @ x", SearchSources.playlistLabel(login, always = true))
+    }
 }

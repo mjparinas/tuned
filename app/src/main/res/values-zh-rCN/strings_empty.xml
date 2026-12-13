@@ -17,4 +17,10 @@
     <string name="search_recent_again">再次搜索</string>
     <string name="settings_recent_searches">最近搜索</string>
     <string name="settings_recent_searches_summary">在搜索页面显示你最近的搜索。关闭后会清除这些记录</string>
+    <string name="settings_search_all_playlists">搜索所有播放列表</string>
+    <string name="settings_search_all_playlists_summary">也会在本机已有副本的其他已登录播放列表中搜索。点按结果会先切换到该播放列表。需要即时切换播放列表</string>
+    <string name="search_switching_playlist">正在切换到 %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="other">还有 %d 个播放列表尚未下载到本机</item>
+    </plurals>
 </resources>

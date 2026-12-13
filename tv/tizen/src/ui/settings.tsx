@@ -15,6 +15,9 @@ import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
+import { FOR_YOU_WORDS } from "@tuned/shared/for-you-strings";
+import { nextStartTab } from "@tuned/shared/for-you";
+import type { StartTab } from "@tuned/shared/settings-sync";
 import { WHATS_NEW } from "@tuned/shared/whats-new-copy";
 import {
     account,
@@ -388,6 +391,11 @@ export function Settings(props: { height: number }) {
             <section>
                 <h2>{t.settings}</h2>
                 <Toggle label={t.channelNumbers} on={s.channelNumbers} onChange={(on) => void saveSettings({ channelNumbers: on })} />
+                <Choice
+                    label={FOR_YOU_WORDS[language].openOn}
+                    value={startTabName(s.startTab)}
+                    onClick={() => void saveSettings({ startTab: nextStartTab(s.startTab) })}
+                />
                 <Toggle
                     label={t.startOnLastChannel}
                     on={s.startOnLastChannel}
@@ -560,6 +568,23 @@ function HiddenGroupsDialog(props: { onClose: () => void }) {
             </Screen>
         </div>
     );
+}
+
+/** Settings › Open on's choices in the TV's words, as Android's (home.md). */
+function startTabName(tab: StartTab): string {
+    const w = FOR_YOU_WORDS[language];
+    switch (tab) {
+        case "LIVE":
+            return t.live;
+        case "MOVIES":
+            return t.movies;
+        case "SHOWS":
+            return t.shows;
+        case "LAST":
+            return w.whereILeftOff;
+        default:
+            return w.forYou;
+    }
 }
 
 /** A row that steps through its choices with OK, showing the one in use at its end. */
