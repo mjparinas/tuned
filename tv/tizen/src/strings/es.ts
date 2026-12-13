@@ -358,6 +358,8 @@ export const es: Strings = {
     markUnwatched: "Marcar como no visto",
     markSeasonWatched: "Marcar temporada como vista",
     markSeasonUnwatched: "Marcar temporada como no vista",
+    markShowWatched: "Marcar serie como vista",
+    markShowUnwatched: "Marcar serie como no vista",
     episodeNew: "Nuevo",
     episodeCount: (n) => `${n.toLocaleString("es-ES")} ${n === 1 ? "episodio" : "episodios"}`,
     newEpisodes: (n) => `${n.toLocaleString("es-ES")} ${n === 1 ? "nuevo" : "nuevos"}`,

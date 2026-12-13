@@ -237,6 +237,8 @@ export const zh: Strings = {
     markUnwatched: "标记为未观看",
     markSeasonWatched: "将本季标记为已观看",
     markSeasonUnwatched: "将本季标记为未观看",
+    markShowWatched: "将整部剧标记为已观看",
+    markShowUnwatched: "将整部剧标记为未观看",
     episodeNew: "新",
     newEpisodes: (n: number) => `${num(n)} 集新内容`,
     sortButton: (order: string) => `排序：${order}`,

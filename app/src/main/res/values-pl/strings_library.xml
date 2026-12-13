@@ -5,4 +5,6 @@
     <string name="mark_unwatched">Oznacz jako nieobejrzane</string>
     <string name="mark_season_watched">Oznacz sezon jako obejrzany</string>
     <string name="mark_season_unwatched">Oznacz sezon jako nieobejrzany</string>
+    <string name="mark_show_watched">Oznacz serial jako obejrzany</string>
+    <string name="mark_show_unwatched">Oznacz serial jako nieobejrzany</string>
 </resources>
