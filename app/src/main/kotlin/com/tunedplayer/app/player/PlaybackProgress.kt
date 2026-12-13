@@ -11,7 +11,10 @@ import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Where each film and episode was left, saved every few seconds, and live channels for the Recent filter. */
+/**
+ * Where each film and episode was left, saved every few seconds, and live channel visits for Live TV › Recent.
+ * Continue watching is films and episodes only; live never stores a resume position ([LibraryDao.saveProgress]).
+ */
 internal class PlaybackProgress(
     private val app: AppContainer,
 ) {
@@ -24,7 +27,7 @@ internal class PlaybackProgress(
         return if (h.positionMs > 30_000 && !nearlyDone) h.positionMs else C.TIME_UNSET
     }
 
-    /** Live channels go into history too (no position), for the Recent filter on Live TV. */
+    /** Live channels go into history with no position, for Live TV › Recent — never Continue watching. */
     fun rememberChannel(id: Long) {
         app.appScope.launch {
             app.db.library().saveProgress(HistoryEntity(id, 0, 0, System.currentTimeMillis()))
