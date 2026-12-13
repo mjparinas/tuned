@@ -319,6 +319,8 @@ fun HomeScreen(
                             grid = null,
                             onToggleGrid = {},
                             onOpenSearch = { onOpenSearch(text.trim()) },
+                            // Phones reach Downloads from For you's search row (always on screen), not a button under the shelves.
+                            onOpenDownloads = openDownloads,
                             profile = profile.takeIf { settings.profileCount > 1 },
                             onOpenProfiles = onOpenProfiles,
                             onVoiceFailure = { res ->
@@ -363,7 +365,7 @@ fun HomeScreen(
                                 )
                             }
                             // Settings is the bar's last item on phones, one tap away rather than in a menu (Melvin, 2026-11-19).
-                            // Downloads stays on the tablet rail and on For you, so the phone bar stays at five.
+                            // Downloads stays on the tablet rail and For you's search row, so the phone bar stays at five.
                             if (openSettings != null) {
                                 NavigationBarItem(
                                     selected = false,
@@ -518,7 +520,6 @@ fun HomeScreen(
                                         onOpenMovies = { select(tabs.indexOfFirst { it.kind == ContentKind.MOVIE }) },
                                         onOpenShows = { select(tabs.indexOfFirst { it.kind == ContentKind.SERIES }) },
                                         onOpenEvents = onOpenEvents,
-                                        onOpenDownloads = openDownloads,
                                         onTune = onTune,
                                         homeRows = homeRows,
                                         onCustomize = onCustomizeHomeRows.takeUnless { settings.kidsProfile },
@@ -623,6 +624,8 @@ internal fun SearchBarRow(
     timelineElse: Boolean = false,
     /** Search everything, from the button at the box's start and the keyboard's search key (also on the TV rail). */
     onOpenSearch: (() -> Unit)?,
+    /** For you on a phone: Downloads sits here so it stays reachable without scrolling past every shelf. */
+    onOpenDownloads: (() -> Unit)? = null,
     /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
     profile: ProfileEntity?,
     onOpenProfiles: () -> Unit,
@@ -673,6 +676,15 @@ internal fun SearchBarRow(
             // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening Who's
             // watching. Settings is in the bottom bar on phones and on the rail elsewhere.
             if (grid != null) GridToggleButton(grid, onToggleGrid, timelineElse = timelineElse)
+            if (onOpenDownloads != null) {
+                val downloadsLabel = stringResource(R.string.downloads)
+                IconButton(
+                    onClick = onOpenDownloads,
+                    modifier = Modifier.semantics { contentDescription = downloadsLabel },
+                ) {
+                    DownloadsIcon()
+                }
+            }
             if (profile != null) {
                 val switchLabel = stringResource(R.string.profile_switch)
                 // As tall as the search box beside it (Melvin, 2026-11-19: "make the user button bigger"). The ring
