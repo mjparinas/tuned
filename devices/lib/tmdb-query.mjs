@@ -68,9 +68,13 @@ export function searchUrl(q, tv, key) {
     return `${API}/search/${tv ? "tv" : "movie"}?query=${enc(q.title)}${year}&include_adult=false${apiKeyParam(key)}`;
 }
 
-/** TMDB details with credits (cast), for shared cache fills. */
+/**
+ * TMDB details in one ask: credits, videos, images and age ratings — everything the shared cache stores from details.
+ * Matches core/Tmdb.details append list (language-neutral logos).
+ */
 export function detailsUrl(tmdbId, tv, key) {
-    return `${API}/${tv ? "tv" : "movie"}/${tmdbId}?append_to_response=credits${apiKeyParam(key)}`;
+    const extras = tv ? "videos,credits,images,content_ratings" : "videos,credits,images,release_dates";
+    return `${API}/${tv ? "tv" : "movie"}/${tmdbId}?append_to_response=${extras}&include_image_language=en,null${apiKeyParam(key)}`;
 }
 
 /** MDBList scores URL by TMDB id. */

@@ -220,6 +220,10 @@ class TunedAccount(
                             id = person.id,
                         )
                     },
+                runtime = it.runtime,
+                trailer = it.trailer,
+                logo = it.logo,
+                certification = it.certification,
             )
         }
     }
@@ -259,6 +263,10 @@ class TunedAccount(
                                         id = person.id,
                                     )
                                 },
+                            runtime = it.runtime,
+                            trailer = it.trailer,
+                            logo = it.logo,
+                            certification = it.certification,
                         )
                     },
                 ),
@@ -528,6 +536,10 @@ class TunedAccount(
         val imdbVotes: Int? = null,
         val scoresFetchedAt: Long? = null,
         val cast: List<MetaCast> = emptyList(),
+        val runtime: String? = null,
+        val trailer: String? = null,
+        val logo: String? = null,
+        val certification: String? = null,
     )
 
     @Serializable

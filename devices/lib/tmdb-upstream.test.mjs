@@ -1,131 +1,143 @@
-// Shared TMDB / MDBList fill-on-miss (lib/tmdb-upstream.mjs).
+// Shared TMDB / MDBList one-pass fill (lib/tmdb-upstream.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enrichCast, enrichScores, fetchForKey, keysToFill, MAX_FILL_PER_LOOKUP } from "./tmdb-upstream.mjs";
+import { enrichIncomplete, fetchForKey, keysToFill, MAX_FILL_PER_LOOKUP } from "./tmdb-upstream.mjs";
 
-test("keysToFill takes misses first then cast then score gaps, up to the limit", () => {
+test("keysToFill takes misses first then incomplete rows", () => {
     const known = new Map([
         ["movie|A", { key: "movie|A", found: true, tmdbId: 1, cast: [], scoresFetchedAt: null }],
         ["movie|B", { key: "movie|B", found: true, tmdbId: 2, cast: [{ name: "X" }], tomatoMeter: 90, scoresFetchedAt: 1 }],
     ]);
     const todo = keysToFill(["movie|Miss", "movie|A", "movie|B", "movie|Other"], known, {
         limit: 2,
+        fillIncomplete: true,
         fillScores: true,
-        fillCast: true,
     });
     assert.deepEqual(
         todo.map((t) => [t.key, t.kind]),
         [
             ["movie|Miss", "miss"],
-            ["movie|A", "cast"],
+            ["movie|A", "incomplete"],
         ],
     );
     assert.equal(MAX_FILL_PER_LOOKUP, 6);
 });
 
-test("fetchForKey stores a miss and a hit with cast, genres and scores", async () => {
-    const calls = [];
-    const fetcher = async (url) => {
-        calls.push(url);
-        if (url.includes("/search/")) {
-            return {
-                ok: true,
-                status: 200,
-                json: async () => ({
-                    results: [
-                        {
-                            id: 438_631,
-                            title: "Dune",
-                            release_date: "2021-10-22",
-                            overview: "A desert.",
-                            vote_average: 8.1,
-                            vote_count: 100,
-                            poster_path: "/x.jpg",
-                            backdrop_path: "/y.jpg",
-                            genre_ids: [12, 878],
-                        },
-                    ],
-                }),
-            };
-        }
-        if (url.includes("api.themoviedb.org") && url.includes("/movie/")) {
-            return {
-                ok: true,
-                status: 200,
-                json: async () => ({
-                    genres: [
-                        { id: 12, name: "Adventure" },
-                        { id: 878, name: "Science Fiction" },
-                    ],
-                    credits: {
-                        cast: [
-                            { id: 1190668, name: "Timothée Chalamet", character: "Paul Atreides", profile_path: "/t.jpg" },
-                            { id: 2, name: "Zendaya", character: "Chani", profile_path: "/z.jpg" },
+test("summary fill asks TMDB search once", async () => {
+    let calls = 0;
+    const row = await fetchForKey(
+        "movie|Dune (2021)",
+        { tmdb: "tmdb-key", mdblist: "mdb-key" },
+        {
+            full: false,
+            now: () => 1_700,
+            fetcher: async (url) => {
+                calls += 1;
+                assert.match(url, /\/search\//);
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        results: [
+                            {
+                                id: 438_631,
+                                title: "Dune",
+                                release_date: "2021-10-22",
+                                overview: "A desert.",
+                                vote_average: 8.1,
+                                vote_count: 100,
+                                poster_path: "/x.jpg",
+                                genre_ids: [12, 878],
+                            },
                         ],
-                    },
-                }),
-            };
-        }
-        return {
-            ok: true,
-            status: 200,
-            json: async () => ({
-                ratings: [
-                    { source: "tomatoes", value: 83 },
-                    { source: "popcorn", value: 90 },
-                    { source: "imdb", value: 8.0, votes: 700_000 },
-                ],
-            }),
-        };
-    };
-    const row = await fetchForKey("movie|Dune (2021)", { tmdb: "tmdb-key", mdblist: "mdb-key" }, fetcher, () => 1_700);
-    assert.equal(row.found, true);
+                    }),
+                };
+            },
+        },
+    );
+    assert.equal(calls, 1);
     assert.equal(row.payload.tmdbId, 438_631);
     assert.deepEqual(row.payload.genreIds, [12, 878]);
-    assert.deepEqual(row.payload.genres, ["Adventure", "Science Fiction"]);
-    assert.equal(row.payload.cast[0].name, "Timothée Chalamet");
-    assert.equal(row.payload.cast[0].photo, "https://image.tmdb.org/t/p/w185/t.jpg");
-    assert.equal(row.payload.tomatoMeter, 83);
-    assert.equal(row.payload.popcornMeter, 90);
-    assert.equal(row.payload.imdbRating, 8);
-    assert.equal(row.payload.imdbVotes, 700_000);
-    assert.equal(row.payload.poster, "https://image.tmdb.org/t/p/w500/x.jpg");
-    assert.equal(calls.length, 3);
-
-    const miss = await fetchForKey(
-        "movie|No Such",
-        { tmdb: "tmdb-key", mdblist: "" },
-        async () => ({ ok: true, status: 200, json: async () => ({ results: [] }) }),
-        () => 2,
-    );
-    assert.deepEqual(miss.payload, { found: false });
+    assert.equal(row.payload.cast.length, 0);
+    assert.equal(row.payload.scoresFetchedAt, null);
 });
 
-test("enrichScores adds MDBList fields to an existing row", async () => {
-    const row = await enrichScores(
+test("full fill asks search then details and mdblist in parallel", async () => {
+    const calls = [];
+    const row = await fetchForKey(
+        "movie|Dune (2021)",
+        { tmdb: "tmdb-key", mdblist: "mdb-key" },
         {
-            key: "tv|Lost",
-            found: true,
-            fetchedAt: 100,
-            tmdbId: 4607,
-            title: "Lost",
-            scoresFetchedAt: null,
+            full: true,
+            now: () => 1_700,
+            fetcher: async (url) => {
+                calls.push(url);
+                if (url.includes("/search/")) {
+                    return {
+                        ok: true,
+                        status: 200,
+                        json: async () => ({
+                            results: [
+                                {
+                                    id: 438_631,
+                                    title: "Dune",
+                                    release_date: "2021-10-22",
+                                    overview: "A desert.",
+                                    vote_average: 8.1,
+                                    vote_count: 100,
+                                    poster_path: "/x.jpg",
+                                    backdrop_path: "/y.jpg",
+                                    genre_ids: [12, 878],
+                                },
+                            ],
+                        }),
+                    };
+                }
+                if (url.includes("api.themoviedb.org") && url.includes("/movie/")) {
+                    return {
+                        ok: true,
+                        status: 200,
+                        json: async () => ({
+                            runtime: 155,
+                            genres: [
+                                { id: 12, name: "Adventure" },
+                                { id: 878, name: "Science Fiction" },
+                            ],
+                            credits: {
+                                cast: [{ id: 1190668, name: "Timothée Chalamet", character: "Paul Atreides", profile_path: "/t.jpg" }],
+                            },
+                            videos: { results: [{ site: "YouTube", type: "Trailer", key: "abc", official: true }] },
+                            images: { logos: [{ file_path: "/logo.png", iso_639_1: "en", aspect_ratio: 2.5, vote_average: 1 }] },
+                            release_dates: { results: [{ iso_3166_1: "US", release_dates: [{ certification: "PG-13", type: 3 }] }] },
+                        }),
+                    };
+                }
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        ratings: [
+                            { source: "tomatoes", value: 83 },
+                            { source: "popcorn", value: 90 },
+                            { source: "imdb", value: 8.0, votes: 700_000 },
+                        ],
+                    }),
+                };
+            },
         },
-        { tmdb: "t", mdblist: "m" },
-        async () => ({
-            ok: true,
-            status: 200,
-            json: async () => ({ ratings: [{ source: "imdb", value: 8.3, votes: 500 }] }),
-        }),
-        () => 200,
     );
-    assert.equal(row.payload.imdbRating, 8.3);
-    assert.equal(row.payload.scoresFetchedAt, 200);
-    assert.equal(row.fetchedAt, 200);
+    assert.equal(calls.length, 3);
+    assert.equal(row.payload.cast[0].name, "Timothée Chalamet");
+    assert.equal(row.payload.runtime, "2h 35m");
+    assert.equal(row.payload.trailer, "abc");
+    assert.equal(row.payload.certification, "PG-13");
+    assert.equal(row.payload.tomatoMeter, 83);
+    assert.match(row.payload.logo, /logo\.png$/);
 });
 
-test("enrichCast adds cast from TMDB details", async () => {
-    const row = await enrichCast(
+test("enrichIncomplete loads details and scores together when both missing", async () => {
+    const calls = [];
+    const row = await enrichIncomplete(
         {
             key: "movie|Dune",
             found: true,
@@ -133,18 +145,32 @@ test("enrichCast adds cast from TMDB details", async () => {
             tmdbId: 438_631,
             title: "Dune",
             cast: [],
+            scoresFetchedAt: null,
         },
-        { tmdb: "tmdb-key", mdblist: "" },
-        async () => ({
-            ok: true,
-            status: 200,
-            json: async () => ({
-                genres: [{ id: 12, name: "Adventure" }],
-                credits: { cast: [{ id: 1, name: "Timothée Chalamet", character: "Paul", profile_path: "/t.jpg" }] },
-            }),
-        }),
-        () => 300,
+        { tmdb: "tmdb-key", mdblist: "mdb-key" },
+        {
+            now: () => 300,
+            fetcher: async (url) => {
+                calls.push(url);
+                if (url.includes("api.themoviedb.org")) {
+                    return {
+                        ok: true,
+                        status: 200,
+                        json: async () => ({
+                            genres: [{ id: 12, name: "Adventure" }],
+                            credits: { cast: [{ id: 1, name: "Timothée Chalamet", character: "Paul", profile_path: "/t.jpg" }] },
+                        }),
+                    };
+                }
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({ ratings: [{ source: "imdb", value: 8.3, votes: 500 }] }),
+                };
+            },
+        },
     );
+    assert.equal(calls.length, 2);
     assert.equal(row.payload.cast[0].name, "Timothée Chalamet");
-    assert.deepEqual(row.payload.genres, ["Adventure"]);
+    assert.equal(row.payload.imdbRating, 8.3);
 });

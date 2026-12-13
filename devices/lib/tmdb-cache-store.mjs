@@ -74,6 +74,10 @@ function mergePreserved(row, old) {
     if ((!payload.cast || payload.cast.length === 0) && old.cast?.length) {
         payload.cast = old.cast;
     }
+    if (!payload.runtime && old.runtime) payload.runtime = old.runtime;
+    if (!payload.trailer && old.trailer) payload.trailer = old.trailer;
+    if (!payload.logo && old.logo) payload.logo = old.logo;
+    if (!payload.certification && old.certification) payload.certification = old.certification;
     if (payload.scoresFetchedAt == null && old.scoresFetchedAt != null) {
         payload.tomatoMeter = old.tomatoMeter ?? null;
         payload.popcornMeter = old.popcornMeter ?? null;

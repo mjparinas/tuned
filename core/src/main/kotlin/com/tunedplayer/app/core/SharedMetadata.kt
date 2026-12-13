@@ -1,10 +1,9 @@
 package com.tunedplayer.app.core
 
 /**
- * TMDB fields shared between accounts through Tuned's server (docs/decisions/player.md). Keys match Room's
- * `metadata.cacheKey`: `movie|<playlist name>` / `tv|<show name>`. Trailer stays on-device; genres, cast and MDBList
- * scores (Tomatometer / Popcornmeter / IMDb) ride along so every account benefits. Tuned fills misses from TMDB /
- * MDBList when those keys are set on the server.
+ * TMDB / MDBList fields shared between accounts through Tuned's server (docs/decisions/player.md). Keys match Room's
+ * `metadata.cacheKey`: `movie|<playlist name>` / `tv|<show name>`. Devices ask the shared cache first and only fall
+ * back to TMDB / MDBList on a miss; Tuned fills misses in one pass when those keys are set on the server.
  */
 object SharedMetadata {
     const val MAX_BATCH = 200
@@ -36,11 +35,19 @@ object SharedMetadata {
         val popcornMeter: Int? = null,
         val imdbRating: Double? = null,
         val imdbVotes: Int? = null,
-        /** When MDBList was asked (0 / null when never). */
+        /** When MDBList was asked (null when never). */
         val scoresFetchedAt: Long? = null,
-        /** Cast from TMDB credits; empty until a details fill or contribute. */
+        /** Cast from TMDB credits; empty until a details fill. */
         val cast: List<Person> = emptyList(),
-    )
+        val runtime: String? = null,
+        /** YouTube video id. */
+        val trailer: String? = null,
+        val logo: String? = null,
+        val certification: String? = null,
+    ) {
+        /** Enough for a details page without asking TMDB again. */
+        fun hasDetails(): Boolean = found && cast.isNotEmpty()
+    }
 
     fun cacheKey(
         name: String,

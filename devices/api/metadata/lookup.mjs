@@ -1,9 +1,8 @@
 // POST /api/metadata/lookup: a signed-in device, or the person's own signed-in browser from our page (Channels
-// cinema), asks for shared TMDB summary rows by Room cache key (docs/decisions/player.md, web.md).
+// cinema), asks for shared TMDB rows by Room cache key (docs/decisions/player.md, web.md).
 // Body `{ keys: string[] }`; answer `{ status: "ok", rows: [...] }`.
-// Misses (and found rows still missing cast / MDBList scores) are filled from TMDB / MDBList when those keys are set
-// on the server — bounded per request and rate-limited globally so a Top rated pass can't burn the upstream quota.
-// Cast enrichment for already-cached summaries runs only on small lookups (details pages), not 200-key batches.
+// Misses are filled from TMDB / MDBList when those keys are set — one pass per title (search only for big batches;
+// search + details + scores for small / details lookups). Incomplete rows are enriched the same way on small lookups.
 import { body, deviceCaller, guarded, json, webAccount } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";
 import { flagsFor } from "../../lib/admin/flags.mjs";
@@ -13,8 +12,7 @@ import { reportError } from "../../lib/sentry.mjs";
 import { readLookup } from "../../lib/tmdb-cache.mjs";
 import { contributeRows, lookupRows } from "../../lib/tmdb-cache-store.mjs";
 import {
-    enrichCast,
-    enrichScores,
+    enrichIncomplete,
     fetchForKey,
     keysToFill,
     MAX_FILL_PER_LOOKUP,
@@ -53,24 +51,22 @@ export function POST(request) {
         const byKey = new Map(known.map((r) => [r.key, r]));
         const keys = upstreamKeys();
         if (keys.tmdb) {
+            // Details pages ask for few keys — fill full details. Top rated batches only need a search summary.
+            const full = read.keys.length <= MAX_FILL_PER_LOOKUP;
             const todo = keysToFill(read.keys, byKey, {
                 limit: MAX_FILL_PER_LOOKUP,
-                fillScores: Boolean(keys.mdblist),
-                // Details pages ask for one key; Top rated batches should not burn fills re-fetching cast.
-                fillCast: read.keys.length <= MAX_FILL_PER_LOOKUP,
+                fillIncomplete: full,
+                fillScores: full && Boolean(keys.mdblist),
             });
             if (todo.length && !(await limited("rl:meta-upstream", UPSTREAM_PER_HOUR))) {
                 const filled = [];
                 for (const item of todo) {
                     try {
                         if (item.kind === "miss") {
-                            const row = await fetchForKey(item.key, keys);
+                            const row = await fetchForKey(item.key, keys, { full });
                             if (row) filled.push(row);
-                        } else if (item.kind === "cast") {
-                            const row = await enrichCast(item.row, keys);
-                            if (row) filled.push(row);
-                        } else if (item.kind === "scores") {
-                            const row = await enrichScores(item.row, keys);
+                        } else if (item.kind === "incomplete") {
+                            const row = await enrichIncomplete(item.row, keys);
                             if (row) filled.push(row);
                         }
                     } catch (e) {

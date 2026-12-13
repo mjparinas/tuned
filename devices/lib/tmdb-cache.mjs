@@ -1,6 +1,6 @@
-// Shared TMDB metadata cache (docs/decisions/player.md): devices contribute summary answers, and Tuned also
-// fills misses from TMDB / MDBList. Keys match Room (`movie|<name>` / `tv|<name>`). Trailer stays on-device;
-// genres, cast and MDBList scores are shared so every account benefits.
+// Shared TMDB metadata cache (docs/decisions/player.md): devices contribute answers, and Tuned also fills misses
+// from TMDB / MDBList. Keys match Room (`movie|<name>` / `tv|<name>`). One upstream pass extracts summary, genres,
+// cast, runtime, trailer, logo, certification and MDBList scores so every account benefits.
 // Plain functions, so they are tested without a server.
 
 /** Most keys one lookup may ask for. */
@@ -40,7 +40,7 @@ export function readLookup(body) {
 }
 
 /**
- * Checks one contribute row. Summary + genres + cast + MDBList scores (no trailer). Returns the normalised row or null.
+ * Checks one contribute row. Summary + details fields + MDBList scores. Returns the normalised row or null.
  */
 export function readRow(row) {
     if (!row || typeof row !== "object") return null;
@@ -61,6 +61,20 @@ export function readRow(row) {
     const genres = readGenres(row.genres);
     const genreIds = readGenreIds(row.genreIds);
     const cast = readCast(row.cast);
+    const runtime = row.runtime == null || row.runtime === "" ? null : isText(row.runtime) && row.runtime.length <= 32 ? row.runtime : null;
+    const trailer =
+        row.trailer == null || row.trailer === ""
+            ? null
+            : isText(row.trailer) && row.trailer.length <= 64 && /^[A-Za-z0-9_-]+$/.test(row.trailer)
+              ? row.trailer
+              : null;
+    const logo = urlOrNull(row.logo);
+    const certification =
+        row.certification == null || row.certification === ""
+            ? null
+            : isText(row.certification) && row.certification.length <= 32
+              ? row.certification
+              : null;
     const tomatoMeter = scoreInt(row.tomatoMeter, 100);
     const popcornMeter = scoreInt(row.popcornMeter, 100);
     const imdbRating =
@@ -84,6 +98,10 @@ export function readRow(row) {
             genres,
             genreIds,
             cast,
+            runtime,
+            trailer,
+            logo,
+            certification,
             tomatoMeter,
             popcornMeter,
             imdbRating,
@@ -129,6 +147,10 @@ export function publicRow(key, found, fetchedAt, payload) {
         genres: Array.isArray(p.genres) ? p.genres : [],
         genreIds: Array.isArray(p.genreIds) ? p.genreIds : [],
         cast: Array.isArray(p.cast) ? p.cast : [],
+        runtime: p.runtime ?? null,
+        trailer: p.trailer ?? null,
+        logo: p.logo ?? null,
+        certification: p.certification ?? null,
         tomatoMeter: p.tomatoMeter ?? null,
         popcornMeter: p.popcornMeter ?? null,
         imdbRating: p.imdbRating ?? null,

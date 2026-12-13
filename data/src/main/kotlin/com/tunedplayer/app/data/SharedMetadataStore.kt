@@ -4,8 +4,9 @@ import com.tunedplayer.app.core.SharedMetadata
 import java.io.IOException
 
 /**
- * Tuned's shared TMDB / MDBList cache (docs/decisions/player.md). Implemented in the app against
- * `/api/metadata/lookup` and `/api/metadata/contribute`; `:data` stays free of the account client.
+ * Tuned's shared TMDB / MDBList cache (docs/decisions/player.md). Devices ask here before TMDB / MDBList.
+ * Implemented in the app against `/api/metadata/lookup` and `/api/metadata/contribute`; `:data` stays free of the
+ * account client.
  */
 interface SharedMetadataStore {
     /** Whether a batch lookup / contribute may run (signed in, flag on, online, not paused after a 429). */

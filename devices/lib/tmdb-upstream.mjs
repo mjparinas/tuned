@@ -1,14 +1,12 @@
 // Fills shared metadata from TMDB + MDBList when Tuned's cache misses (docs/decisions/player.md).
-// Keys and summary fields match what devices contribute; genres, cast and scores ride along so every account benefits.
-import { MAX_CAST } from "./tmdb-cache.mjs";
-import { hasScores, mdblistScores } from "./mdblist-scores.mjs";
-import { backdropUrl, detailsUrl, isToken, mdblistUrl, parseKey, posterUrl, profileUrl, query, searchUrl } from "./tmdb-query.mjs";
+// Each provider is asked at most once per title; payloads are extracted in one pass (lib/tmdb-extract.mjs).
+import { extractPayload, hasAskedScores, hasDetails } from "./tmdb-extract.mjs";
+import { detailsUrl, isToken, mdblistUrl, parseKey, query, searchUrl } from "./tmdb-query.mjs";
 
 /** Most upstream fills one lookup may start (matches the app's six-at-a-time Top rated scrape). */
 export const MAX_FILL_PER_LOOKUP = 6;
 /** Shared TMDB/MDBList asks per hour across every account (Redis). */
 export const UPSTREAM_PER_HOUR = 3_000;
-const MIN_VOTES = 50;
 
 /**
  * @param {object} [env]
@@ -30,20 +28,125 @@ export function tmdbHeaders(key) {
 }
 
 /**
- * Searches TMDB for one cache key, loads cast from details/credits, and optionally MDBList scores.
- * Returns a contribute-shaped row or null when the key is bad or the upstream key is missing.
+ * Fills one cache key from TMDB / MDBList.
+ * - `full: false` (Top rated / posters): one TMDB search only.
+ * - `full: true` (details): search, then details + MDBList in parallel — each API once, extract everything once.
  *
  * @param {string} key
  * @param {{ tmdb: string, mdblist: string }} keys
- * @param {typeof fetch} [fetcher]
- * @param {() => number} [now]
+ * @param {{ full?: boolean, fetcher?: typeof fetch, now?: () => number }} [opts]
  */
-export async function fetchForKey(key, keys, fetcher = fetch, now = Date.now) {
+export async function fetchForKey(key, keys, opts = {}) {
+    const fetcher = opts.fetcher ?? fetch;
+    const now = opts.now ?? Date.now;
+    const full = opts.full === true;
     const parsed = parseKey(key);
     if (!parsed || !keys.tmdb) return null;
     const q = query(parsed.name);
-    const url = searchUrl(q, parsed.tv, keys.tmdb);
-    const res = await fetcher(url, { headers: tmdbHeaders(keys.tmdb) });
+    const hit = await searchHit(q, parsed.tv, keys.tmdb, fetcher);
+    const fetchedAt = Math.floor(now());
+    if (!hit) {
+        return { key, found: false, fetchedAt, payload: { found: false } };
+    }
+    if (!full) {
+        return {
+            key,
+            found: true,
+            fetchedAt,
+            payload: extractPayload({ hit, details: null, ratings: null, tv: parsed.tv, fetchedAt, askedScores: false }),
+        };
+    }
+    const [details, ratings] = await Promise.all([
+        loadDetails(hit.id, parsed.tv, keys.tmdb, fetcher),
+        keys.mdblist ? loadRatings(hit.id, parsed.tv, keys.mdblist, fetcher) : Promise.resolve(null),
+    ]);
+    return {
+        key,
+        found: true,
+        fetchedAt,
+        payload: extractPayload({
+            hit,
+            details,
+            ratings,
+            tv: parsed.tv,
+            fetchedAt,
+            askedScores: Boolean(keys.mdblist),
+        }),
+    };
+}
+
+/**
+ * Completes an existing found row in one pass: details and/or MDBList only for what's still missing, in parallel.
+ */
+export async function enrichIncomplete(row, keys, opts = {}) {
+    const fetcher = opts.fetcher ?? fetch;
+    const now = opts.now ?? Date.now;
+    if (!row?.found || !keys.tmdb) return null;
+    const payload = row.payload ?? row;
+    const tmdbId = payload.tmdbId;
+    if (!tmdbId || tmdbId <= 0) return null;
+    const needDetails = !hasDetails(payload);
+    const needScores = Boolean(keys.mdblist) && !hasAskedScores(payload);
+    if (!needDetails && !needScores) return null;
+    const parsed = parseKey(row.key);
+    if (!parsed) return null;
+    const [details, ratings] = await Promise.all([
+        needDetails ? loadDetails(tmdbId, parsed.tv, keys.tmdb, fetcher) : Promise.resolve(null),
+        needScores ? loadRatings(tmdbId, parsed.tv, keys.mdblist, fetcher) : Promise.resolve(null),
+    ]);
+    if (needDetails && !details && !needScores) return null;
+    const fetchedAt = Math.floor(now());
+    const hit = {
+        id: tmdbId,
+        title: payload.title,
+        name: payload.title,
+        overview: payload.overview,
+        vote_average: payload.rating,
+        vote_count: payload.rating != null ? 100 : 0,
+        poster_path: null,
+        backdrop_path: null,
+        genre_ids: payload.genreIds ?? [],
+        release_date: payload.year ? `${payload.year}-01-01` : null,
+        first_air_date: payload.year ? `${payload.year}-01-01` : null,
+    };
+    const extracted = extractPayload({
+        hit,
+        details: needDetails ? details : null,
+        ratings: needScores ? ratings : null,
+        tv: parsed.tv,
+        fetchedAt,
+        askedScores: needScores || hasAskedScores(payload),
+    });
+    return {
+        key: row.key,
+        found: true,
+        fetchedAt: Math.max(row.fetchedAt ?? fetchedAt, fetchedAt),
+        payload: {
+            ...extracted,
+            title: payload.title || extracted.title,
+            year: payload.year ?? extracted.year,
+            overview: payload.overview ?? extracted.overview,
+            rating: payload.rating ?? extracted.rating,
+            poster: payload.poster ?? extracted.poster,
+            backdrop: payload.backdrop ?? extracted.backdrop,
+            genres: needDetails && extracted.genres.length ? extracted.genres : payload.genres?.length ? payload.genres : extracted.genres,
+            genreIds: extracted.genreIds?.length ? extracted.genreIds : (payload.genreIds ?? []),
+            cast: needDetails && extracted.cast.length ? extracted.cast : payload.cast?.length ? payload.cast : extracted.cast,
+            runtime: (needDetails ? extracted.runtime : null) ?? payload.runtime ?? extracted.runtime,
+            trailer: (needDetails ? extracted.trailer : null) ?? payload.trailer ?? extracted.trailer,
+            logo: (needDetails ? extracted.logo : null) ?? payload.logo ?? extracted.logo,
+            certification: (needDetails ? extracted.certification : null) ?? payload.certification ?? extracted.certification,
+            tomatoMeter: needScores ? extracted.tomatoMeter : (payload.tomatoMeter ?? extracted.tomatoMeter),
+            popcornMeter: needScores ? extracted.popcornMeter : (payload.popcornMeter ?? extracted.popcornMeter),
+            imdbRating: needScores ? extracted.imdbRating : (payload.imdbRating ?? extracted.imdbRating),
+            imdbVotes: needScores ? extracted.imdbVotes : (payload.imdbVotes ?? extracted.imdbVotes),
+            scoresFetchedAt: needScores ? fetchedAt : (payload.scoresFetchedAt ?? extracted.scoresFetchedAt),
+        },
+    };
+}
+
+async function searchHit(q, tv, key, fetcher) {
+    const res = await fetcher(searchUrl(q, tv, key), { headers: tmdbHeaders(key) });
     if (res.status === 429) {
         const err = new Error("TMDB rate limited");
         err.status = 429;
@@ -56,106 +159,10 @@ export async function fetchForKey(key, keys, fetcher = fetch, now = Date.now) {
     }
     const body = await res.json();
     const hit = Array.isArray(body?.results) ? body.results[0] : null;
-    const fetchedAt = Math.floor(now());
-    if (!hit || !hit.id) {
-        return { key, found: false, fetchedAt, payload: { found: false } };
-    }
-    const details = await fetchDetails(hit.id, parsed.tv, keys.tmdb, fetcher);
-    const title = (parsed.tv ? hit.name : hit.title) || hit.name || hit.title || q.title;
-    const date = parsed.tv ? hit.first_air_date : hit.release_date;
-    const year = typeof date === "string" && /^\d{4}/.test(date) ? date.slice(0, 4) : null;
-    const votes = typeof hit.vote_count === "number" ? hit.vote_count : 0;
-    const rating = typeof hit.vote_average === "number" && hit.vote_average > 0 && votes >= MIN_VOTES ? hit.vote_average : null;
-    const genreIds = mergeGenreIds(hit.genre_ids, details?.genres);
-    const genres = (details?.genres ?? [])
-        .map((g) => (typeof g?.name === "string" ? g.name.trim() : ""))
-        .filter(Boolean)
-        .slice(0, 32);
-    const cast = details?.cast ?? [];
-    const scores = keys.mdblist ? await fetchScores(hit.id, parsed.tv, keys.mdblist, fetcher) : emptyScores();
-    const payload = {
-        found: true,
-        tmdbId: Math.floor(hit.id),
-        title: String(title),
-        year,
-        overview: typeof hit.overview === "string" && hit.overview.trim() ? hit.overview.trim() : null,
-        rating,
-        poster: posterUrl(hit.poster_path),
-        backdrop: backdropUrl(hit.backdrop_path),
-        genres,
-        genreIds,
-        cast,
-        tomatoMeter: scores.tomatoMeter,
-        popcornMeter: scores.popcornMeter,
-        imdbRating: scores.imdbRating,
-        imdbVotes: scores.imdbVotes,
-        scoresFetchedAt: keys.mdblist ? fetchedAt : null,
-    };
-    return { key, found: true, fetchedAt, payload };
+    return hit?.id ? hit : null;
 }
 
-/**
- * Adds MDBList scores to an existing found payload when Tuned has a key and the row lacks them.
- * Returns a new row to upsert, or null when nothing to do.
- */
-export async function enrichScores(row, keys, fetcher = fetch, now = Date.now) {
-    if (!row?.found || !keys.mdblist) return null;
-    const payload = row.payload ?? row;
-    const tmdbId = payload.tmdbId;
-    if (!tmdbId || tmdbId <= 0) return null;
-    if (hasScores(payload) && payload.scoresFetchedAt) return null;
-    const parsed = parseKey(row.key);
-    if (!parsed) return null;
-    const scores = await fetchScores(tmdbId, parsed.tv, keys.mdblist, fetcher);
-    const fetchedAt = Math.floor(now());
-    return {
-        key: row.key,
-        found: true,
-        fetchedAt: Math.max(row.fetchedAt ?? fetchedAt, fetchedAt),
-        payload: {
-            ...payload,
-            found: true,
-            tomatoMeter: scores.tomatoMeter,
-            popcornMeter: scores.popcornMeter,
-            imdbRating: scores.imdbRating,
-            imdbVotes: scores.imdbVotes,
-            scoresFetchedAt: fetchedAt,
-        },
-    };
-}
-
-/**
- * Adds cast (and English genre names) from TMDB details when a found row still lacks them.
- */
-export async function enrichCast(row, keys, fetcher = fetch, now = Date.now) {
-    if (!row?.found || !keys.tmdb) return null;
-    const payload = row.payload ?? row;
-    const tmdbId = payload.tmdbId;
-    if (!tmdbId || tmdbId <= 0) return null;
-    if (Array.isArray(payload.cast) && payload.cast.length > 0) return null;
-    const parsed = parseKey(row.key);
-    if (!parsed) return null;
-    const details = await fetchDetails(tmdbId, parsed.tv, keys.tmdb, fetcher);
-    if (!details) return null;
-    const fetchedAt = Math.floor(now());
-    const genres =
-        Array.isArray(payload.genres) && payload.genres.length ? payload.genres : (details.genres ?? []).map((g) => g.name).filter(Boolean);
-    const genreIds = mergeGenreIds(payload.genreIds, details.genres);
-    return {
-        key: row.key,
-        found: true,
-        fetchedAt: Math.max(row.fetchedAt ?? fetchedAt, fetchedAt),
-        payload: {
-            ...payload,
-            found: true,
-            genres,
-            genreIds,
-            cast: details.cast,
-        },
-    };
-}
-
-async function fetchDetails(tmdbId, tv, key, fetcher) {
+async function loadDetails(tmdbId, tv, key, fetcher) {
     try {
         const res = await fetcher(detailsUrl(tmdbId, tv, key), { headers: tmdbHeaders(key) });
         if (res.status === 429) {
@@ -164,67 +171,33 @@ async function fetchDetails(tmdbId, tv, key, fetcher) {
             throw err;
         }
         if (!res.ok) return null;
-        const body = await res.json();
-        const cast = [];
-        for (const c of body?.credits?.cast ?? []) {
-            if (!c?.name || typeof c.name !== "string") continue;
-            cast.push({
-                name: String(c.name).slice(0, 128),
-                character: typeof c.character === "string" && c.character.trim() ? c.character.trim().slice(0, 128) : null,
-                photo: profileUrl(c.profile_path),
-                id: typeof c.id === "number" && c.id > 0 ? Math.floor(c.id) : null,
-            });
-            if (cast.length >= MAX_CAST) break;
-        }
-        return { genres: Array.isArray(body?.genres) ? body.genres : [], cast };
+        return await res.json();
     } catch (e) {
         if (e?.status === 429) throw e;
         return null;
     }
 }
 
-async function fetchScores(tmdbId, tv, key, fetcher) {
+async function loadRatings(tmdbId, tv, key, fetcher) {
     try {
         const res = await fetcher(mdblistUrl(tmdbId, tv, key), { headers: { Accept: "application/json" } });
-        if (!res.ok) return emptyScores();
+        if (!res.ok) return [];
         const body = await res.json();
-        return mdblistScores(body?.ratings ?? []);
+        return body?.ratings ?? [];
     } catch {
-        return emptyScores();
+        return [];
     }
-}
-
-function emptyScores() {
-    return { tomatoMeter: null, popcornMeter: null, imdbRating: null, imdbVotes: null };
-}
-
-function mergeGenreIds(fromSearch, fromDetails) {
-    const out = [];
-    const seen = new Set();
-    for (const id of Array.isArray(fromSearch) ? fromSearch : []) {
-        if (typeof id !== "number" || id <= 0 || seen.has(id)) continue;
-        seen.add(id);
-        out.push(Math.floor(id));
-    }
-    for (const g of Array.isArray(fromDetails) ? fromDetails : []) {
-        const id = g?.id;
-        if (typeof id !== "number" || id <= 0 || seen.has(id)) continue;
-        seen.add(id);
-        out.push(Math.floor(id));
-    }
-    return out.slice(0, 32);
 }
 
 /**
- * Picks which missing / incomplete keys to fill this request (bounded).
- * @param {string[]} requested
- * @param {Map<string, object>} known by key
- * @param {{ fillScores?: boolean, fillCast?: boolean, limit?: number }} [opts]
+ * Picks which keys to fill this request (bounded).
+ * - miss: not in cache
+ * - incomplete: found but missing details and/or scores (only when opts say so)
  */
 export function keysToFill(requested, known, opts = {}) {
     const limit = opts.limit ?? MAX_FILL_PER_LOOKUP;
+    const fillIncomplete = opts.fillIncomplete === true;
     const fillScores = opts.fillScores === true;
-    const fillCast = opts.fillCast === true;
     const out = [];
     for (const key of requested) {
         if (out.length >= limit) break;
@@ -233,13 +206,10 @@ export function keysToFill(requested, known, opts = {}) {
             out.push({ key, kind: "miss" });
             continue;
         }
-        if (fillCast && row.found && row.tmdbId > 0 && !(Array.isArray(row.cast) && row.cast.length)) {
-            out.push({ key, kind: "cast", row });
-            continue;
-        }
-        if (fillScores && row.found && row.tmdbId > 0 && !hasScores(row) && row.scoresFetchedAt == null) {
-            out.push({ key, kind: "scores", row });
-        }
+        if (!fillIncomplete || !row.found || !(row.tmdbId > 0)) continue;
+        const needDetails = !hasDetails(row);
+        const needScores = fillScores && !hasAskedScores(row);
+        if (needDetails || needScores) out.push({ key, kind: "incomplete", row });
     }
     return out;
 }
