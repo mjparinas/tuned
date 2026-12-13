@@ -41,8 +41,12 @@ enum class Accent { VIOLET, BLUE, TEAL, GREEN, ORANGE, PINK, RED }
 /** How the picture fills the screen: whole picture with bars, cropped to fill, or stretched. */
 enum class VideoFit { FIT, ZOOM, STRETCH }
 
-/** Which browse tab opens with the app. [HOME] is For you. [LAST] reopens whichever tab was open. */
-enum class StartTab { HOME, LIVE, MOVIES, SHOWS, LAST }
+/**
+ * Which browse tab opens with the app. [HOME] is For you. [FAVOURITES] is Live TV already on the Favourites chip
+ * (phone timeline vs list still follows [PhoneGuide]). [LAST] reopens whichever tab was open. Start on the last
+ * channel still wins when that setting is on.
+ */
+enum class StartTab { HOME, LIVE, FAVOURITES, MOVIES, SHOWS, LAST }
 
 /**
  * How Live TV looks on a phone when the guide grid is off (Melvin, 2026-12-12): a swipeable now-and-next timeline,

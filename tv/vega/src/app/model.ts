@@ -1148,7 +1148,8 @@ export class AppModel {
      */
     backRoute(): Route | null {
         const start = this.state.prefs.startTab;
-        const home: Route = start === "LIVE" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
+        const home: Route =
+            start === "LIVE" || start === "FAVOURITES" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
         return this.state.route === home ? null : home;
     }
 

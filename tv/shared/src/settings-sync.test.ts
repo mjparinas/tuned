@@ -361,8 +361,10 @@ test("every Android SETTING_FIELDS key is classified into exactly one sync categ
 test("Open on (start_tab) syncs both ways with Android's StartTab names, For you by default", () => {
     assert.equal(DEFAULT_TV_SETTINGS.startTab, "HOME");
     assert.equal(tvSettingsFromBackup({ start_tab: { s: "MOVIES" } }).startTab, "MOVIES");
+    assert.equal(tvSettingsFromBackup({ start_tab: { s: "FAVOURITES" } }).startTab, "FAVOURITES");
     assert.equal(tvSettingsFromBackup({ start_tab: { s: "NOPE" } }).startTab, undefined);
     assert.deepEqual(encodeTvSettings({ startTab: "LAST" }).start_tab, { s: "LAST" });
+    assert.deepEqual(encodeTvSettings({ startTab: "FAVOURITES" }).start_tab, { s: "FAVOURITES" });
     assert.equal(PASSTHROUGH_SETTING_KEYS.includes("start_tab" as never), false);
     assert.deepEqual(changedSettingKeys({ startTab: "LIVE" }), ["start_tab"]);
     assert.equal(nextStartTab("HOME"), "LIVE");
