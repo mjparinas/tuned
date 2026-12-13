@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Hacer copia ahora</string>
     <string name="tuned_account_never">Aún sin copia de seguridad</string>
     <string name="tuned_account_last">Última copia %1$s</string>
-    <string name="tuned_account_offline">No se pudo conectar con tu copia de seguridad. Se volverá a intentar.</string>
+    <string name="tuned_account_offline">No se pudo sincronizar. Comprueba la conexión e inténtalo de nuevo.</string>
     <string name="tuned_account_sign_out">Cerrar sesión en tu cuenta de Tuned</string>
     <string name="tuned_account_sign_out_summary">Cierra la sesión en este dispositivo. Tu copia de seguridad y lo que hay en el dispositivo se mantienen.</string>
     <string name="restore_account">Restaurar desde tu cuenta de Tuned</string>

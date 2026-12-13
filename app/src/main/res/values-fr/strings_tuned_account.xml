@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Sauvegarder maintenant</string>
     <string name="tuned_account_never">Pas encore sauvegardé</string>
     <string name="tuned_account_last">Dernière sauvegarde %1$s</string>
-    <string name="tuned_account_offline">Impossible de joindre votre sauvegarde. Nouvel essai plus tard.</string>
+    <string name="tuned_account_offline">Impossible de synchroniser. Vérifiez la connexion et réessayez.</string>
     <string name="tuned_account_sign_out">Se déconnecter du compte Tuned</string>
     <string name="tuned_account_sign_out_summary">Déconnecte cet appareil. Votre sauvegarde et ce qui est sur cet appareil restent.</string>
     <string name="restore_account">Restaurer depuis votre compte Tuned</string>

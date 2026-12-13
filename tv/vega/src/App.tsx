@@ -105,6 +105,14 @@ export function Shell({ model, player }: { model: AppModel; player: VegaPlayer }
         );
     }, [model]);
 
+    // Pull the other device's resume time when this stick comes back to the front.
+    React.useEffect(() => {
+        const sub = AppState.addEventListener("change", (next: RnAppStateStatus) => {
+            if (next === "active") model.syncSoon();
+        });
+        return () => sub.remove();
+    }, [model]);
+
     React.useEffect(() => () => model.stopPeriodicRefresh(), [model]);
 
     return (

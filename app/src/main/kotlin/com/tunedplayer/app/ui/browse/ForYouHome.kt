@@ -195,15 +195,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.continueShelf(
     item(key = "continue") {
         val context = LocalContext.current
         Shelf(stringResource(R.string.continue_watching), onViewAll = null) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-                items(rows, key = { it.id }) { row ->
-                    LaunchedEffect(row.id) { onLoadName(row) }
-                    ContinueCard(
-                        row,
-                        names[row.id],
-                        onClick = { onPlay(row.id) },
-                        onRemove = { ContinueEdits.remove(context, row.id) },
-                    )
+            Column {
+                ContinueSyncHint(Modifier.padding(horizontal = 16.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                    items(rows, key = { it.id }) { row ->
+                        LaunchedEffect(row.id) { onLoadName(row) }
+                        ContinueCard(
+                            row,
+                            names[row.id],
+                            onClick = { onPlay(row.id) },
+                            onRemove = { ContinueEdits.remove(context, row.id) },
+                        )
+                    }
                 }
             }
         }
