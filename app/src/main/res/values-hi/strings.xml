@@ -443,6 +443,10 @@
     <string name="sort_rating_preparing">रेटिंग तैयार हो रही है…</string>
     <string name="sort_rating_progress">रेटिंग ला रहे हैं: %2$s में से %1$s</string>
     <string name="sort_title">A से Z</string>
+    <string name="title_language_chip_a11y">भाषा: %1$s</string>
+    <string name="title_language_movies">फ़िल्में फ़िल्टर करें</string>
+    <string name="title_language_shows">शो फ़िल्टर करें</string>
+    <string name="title_language_none">इस भाषा से कोई शीर्षक मेल नहीं खाता</string>
     <string name="live_filters">फ़िल्टर</string>
     <string name="live_filters_title">चैनल फ़िल्टर करें</string>
     <string name="live_filters_type">प्रकार</string>
@@ -461,6 +465,9 @@
     <string name="live_filter_adult">वयस्क</string>
     <string name="live_filter_adult_locked">पैरेंटल PIN चाहिए</string>
     <string name="continue_watching">देखना जारी रखें</string>
+    <string name="continue_syncing">सिंक हो रहा है…</string>
+    <string name="continue_synced_just_now">अभी सिंक हो गया</string>
+    <string name="continue_sync_failed">सिंक नहीं हो सका</string>
     <string name="continue_episode">%1$s · S%2$d E%3$d</string>
     <string name="continue_edit">संपादित करें</string>
     <string name="continue_remove">देखना जारी रखें से हटाएँ</string>

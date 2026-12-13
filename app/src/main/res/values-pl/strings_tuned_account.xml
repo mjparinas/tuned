@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Utwórz kopię teraz</string>
     <string name="tuned_account_never">Brak kopii zapasowej</string>
     <string name="tuned_account_last">Ostatnia kopia %1$s</string>
-    <string name="tuned_account_offline">Nie udało się połączyć z kopią zapasową. Spróbujemy ponownie.</string>
+    <string name="tuned_account_offline">Nie udało się zsynchronizować. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="tuned_account_sign_out">Wyloguj się z konta Tuned</string>
     <string name="tuned_account_sign_out_summary">Wylogowuje to urządzenie. Kopia zapasowa i dane na tym urządzeniu zostają.</string>
     <string name="restore_account">Przywróć z konta Tuned</string>
