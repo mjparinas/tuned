@@ -11,6 +11,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ChannelQuality
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.HiddenGroups
+import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.OrderedGroups
@@ -131,6 +132,7 @@ private data class LiveRegionsQuery(
 )
 
 /** One per section. Lists are paged straight from Room, so 50,000 movies scroll as fast as 50. */
+@Suppress("TooManyFunctions") // Each browse shelf and filter owns a flow; custom Home carousels join that set.
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class BrowseViewModel(
     app: Application,
@@ -532,6 +534,7 @@ class BrowseViewModel(
 
     private val continueFlows = mutableMapOf<ContentKind, StateFlow<List<ContinueRow>>>()
     private val recentlyAddedFlows = mutableMapOf<ContentKind, StateFlow<List<FavouriteCard>>>()
+    private val customCarouselFlows = mutableMapOf<ContentKind, StateFlow<List<CustomBrowseShelf>>>()
 
     /**
      * Visible Home / browse rows for the profile in use, in order ([HomeRows]). Trakt's watchlist is left out while
@@ -552,6 +555,33 @@ class BrowseViewModel(
             SharingStarted.Eagerly,
             HomeRows.visible(null) { it != HomeRows.Id.TRAKT_WATCHLIST },
         )
+
+    /**
+     * Custom Trakt / TMDB carousels for Movies or Shows (playlist matches only). Reloads after QuietStart when the
+     * profile's definitions change ([CustomHomeLoader]).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun customCarousels(kind: ContentKind): StateFlow<List<CustomBrowseShelf>> = customCarouselFlows.getOrPut(kind) {
+        settings
+            .map { it?.profileId }
+            .distinctUntilChanged()
+            .flatMapLatest { id ->
+                if (id == null || kind == ContentKind.LIVE) {
+                    flowOf(emptyList())
+                } else {
+                    container.homeCarousels.flow(id).mapLatest { stored ->
+                        container.quietStart.await()
+                        CustomHomeLoader.shelves(
+                            container,
+                            kind,
+                            HomeCarousels.visible(stored),
+                            settings.value?.hiddenKeys().orEmpty(),
+                            settings.value?.showAdult ?: false,
+                        )
+                    }
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
 
     /** Continue Watching for Movies (kind MOVIE) or Shows (episodes, kind SERIES). */
     fun continueWatching(kind: ContentKind): StateFlow<List<ContinueRow>> = continueFlows.getOrPut(kind) {

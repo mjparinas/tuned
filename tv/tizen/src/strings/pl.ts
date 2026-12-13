@@ -370,6 +370,8 @@ export const pl: Strings = {
     markUnwatched: "Oznacz jako nieobejrzane",
     markSeasonWatched: "Oznacz sezon jako obejrzany",
     markSeasonUnwatched: "Oznacz sezon jako nieobejrzany",
+    markShowWatched: "Oznacz serial jako obejrzany",
+    markShowUnwatched: "Oznacz serial jako nieobejrzany",
     episodeNew: "Nowy",
     episodeCount: (n) => {
         const x = n.toLocaleString("pl-PL");

@@ -130,6 +130,12 @@ object SampleData {
         db.library().saveProgress(HistoryEntity(SHOW_IDS, positionMs = 2_400_000, durationMs = 2_700_000, watchedAt = now))
         db.library().saveProgress(HistoryEntity(SHOW_IDS + 1, positionMs = 900_000, durationMs = 2_700_000, watchedAt = now - 1))
         db.library().saveProgress(HistoryEntity(MOVIE_IDS, positionMs = 1_800_000, durationMs = 6_600_000, watchedAt = now - 2))
+        // Snowline finished: Shows posters show a watched check when every episode is done (2026-12-12).
+        items.filter { it.showName == "Snowline" }.forEachIndexed { i, ep ->
+            db.library().saveProgress(
+                HistoryEntity(ep.id, positionMs = 2_700_000, durationMs = 2_700_000, watchedAt = now - 4 - i),
+            )
+        }
         seedDownloads(db, items, now)
     }
 

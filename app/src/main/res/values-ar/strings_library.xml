@@ -5,4 +5,6 @@
     <string name="mark_unwatched">وضع علامة كغير مُشاهَد</string>
     <string name="mark_season_watched">وضع علامة على الموسم كمُشاهَد</string>
     <string name="mark_season_unwatched">وضع علامة على الموسم كغير مُشاهَد</string>
+    <string name="mark_show_watched">وضع علامة على المسلسل كمُشاهَد</string>
+    <string name="mark_show_unwatched">وضع علامة على المسلسل كغير مُشاهَد</string>
 </resources>

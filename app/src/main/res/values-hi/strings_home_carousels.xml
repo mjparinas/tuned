@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_carousels">कस्टम होम</string>
+    <string name="settings_home_carousels_summary">अपनी Trakt सूची और TMDB Discover शेल्फ़ बनाएँ</string>
+    <string name="settings_home_carousels_hint">होम पर केवल आपकी प्लेलिस्ट के शीर्षक दिखते हैं। कोई स्ट्रीम पूर्वावलोकन नहीं। बदलाव आपके Tuned खाते से सिंक होते हैं।</string>
+    <string name="settings_home_carousels_from_rows">अपनी बनाएँ…</string>
+    <string name="settings_home_carousels_add">कैरोसेल जोड़ें</string>
+    <string name="settings_home_carousels_add_trakt">Trakt सूची जोड़ें</string>
+    <string name="settings_home_carousels_add_tmdb">TMDB Discover जोड़ें</string>
+    <string name="settings_home_carousels_empty">अभी कोई कस्टम शेल्फ़ नहीं। Trakt सूची या TMDB Discover फ़ीड जोड़ें।</string>
+    <string name="settings_home_carousels_unavailable">कस्टम शेल्फ़ जोड़ने के लिए Trakt में साइन इन करें या TMDB कुंजी वाली बिल्ड उपयोग करें।</string>
+    <string name="settings_home_carousels_edit">%1$s संपादित करें</string>
+    <string name="settings_home_carousels_edit_title">कैरोसेल संपादित करें</string>
+    <string name="settings_home_carousels_remove">हटाएँ</string>
+    <string name="settings_home_carousels_remove_title">यह कैरोसेल हटाएँ?</string>
+    <string name="settings_home_carousels_remove_body">“%1$s” होम से हट जाएगा। आपकी प्लेलिस्ट नहीं बदलेगी।</string>
+    <string name="settings_home_carousels_kind">प्रकार</string>
+    <string name="settings_home_carousels_kind_trakt">Trakt सूची</string>
+    <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_title">होम पर नाम</string>
+    <string name="settings_home_carousels_trakt_list">आपकी सूचियाँ</string>
+    <string name="settings_home_carousels_trakt_pick">सूची चुनें</string>
+    <string name="settings_home_carousels_trakt_loading">Trakt सूचियाँ लोड हो रही हैं…</string>
+    <string name="settings_home_carousels_trakt_user">सार्वजनिक उपयोगकर्ता नाम (वैकल्पिक)</string>
+    <string name="settings_home_carousels_trakt_user_hint">अपनी सूचियों के लिए खाली छोड़ें। सार्वजनिक सूची के लिए मालिक का उपयोगकर्ता नाम लिखें।</string>
+    <string name="settings_home_carousels_trakt_list_id">सूची id या slug</string>
+    <string name="settings_home_carousels_media">शीर्षक</string>
+    <string name="settings_home_carousels_media_both">फ़िल्में और शो</string>
+    <string name="settings_home_carousels_sort">क्रम</string>
+    <string name="settings_home_carousels_sort_popular">लोकप्रिय</string>
+    <string name="settings_home_carousels_sort_rating">शीर्ष रेटेड</string>
+    <string name="settings_home_carousels_sort_newest">नवीनतम</string>
+    <string name="settings_home_carousels_sort_revenue">सबसे ज़्यादा कमाई</string>
+    <string name="settings_home_carousels_language">भाषा (वैकल्पिक)</string>
+    <string name="settings_home_carousels_language_hint">दो अक्षरों का कोड जैसे en या fr। खाली का मतलब कोई भी।</string>
+    <string name="settings_home_carousels_year_from">वर्ष से</string>
+    <string name="settings_home_carousels_year_to">वर्ष तक</string>
+</resources>

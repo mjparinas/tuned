@@ -176,6 +176,8 @@ internal fun ShowGrid(
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+    val library: LibraryViewModel = viewModel()
+    val watchedShows by library.watchedShows.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     WarmVisibleArt(shows, gridState = state) { it.logo }
@@ -208,6 +210,7 @@ internal fun ShowGrid(
                         val art = rememberShowArt(show.showName, show.logo)
                         // The show itself as a favourite, not one of its episodes (Melvin, 2026-11-27).
                         val favourite = FavouriteShows.id(show.showKey) in favourites
+                        val done = show.showKey in watchedShows
                         Poster(
                             modifier =
                                 Modifier
@@ -229,8 +232,15 @@ internal fun ShowGrid(
                                     pluralEpisodes(show.episodes)
                                 },
                             favourite = favourite,
+                            watched = done,
                             onClick = { onOpenShow(show.showKey, show.showName) },
                             onToggleFavourite = { vm.toggleShowFavourite(show.showKey, favourite) },
+                            extraMenu =
+                                listOf(
+                                    stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched) to {
+                                        library.setShowWatched(show.showKey, !done)
+                                    },
+                                ),
                         )
                     }
                 }
@@ -310,7 +320,22 @@ private fun LazyGridScope.browseRows(
                     }
                 }
             }
+            CustomCarouselsBlock(vm, kind, onOpenMovie, onOpenShow)
         }
+    }
+}
+
+@Composable
+private fun CustomCarouselsBlock(
+    vm: BrowseViewModel,
+    kind: ContentKind,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+) {
+    val shelves by vm.customCarousels(kind).collectAsStateWithLifecycle()
+    if (shelves.isEmpty() || !fullList(vm, kind)) return
+    for (shelf in shelves) {
+        PosterCarousel(shelf.title, shelf.cards, onOpenMovie, onOpenShow)
     }
 }
 

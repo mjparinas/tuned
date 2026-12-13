@@ -5,4 +5,6 @@
     <string name="mark_unwatched">नहीं देखा मार्क करें</string>
     <string name="mark_season_watched">सीज़न देखा गया मार्क करें</string>
     <string name="mark_season_unwatched">सीज़न नहीं देखा मार्क करें</string>
+    <string name="mark_show_watched">शो देखा गया मार्क करें</string>
+    <string name="mark_show_unwatched">शो नहीं देखा मार्क करें</string>
 </resources>

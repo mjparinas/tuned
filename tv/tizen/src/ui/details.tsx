@@ -234,14 +234,25 @@ export function ShowPage(props: { item: Item }) {
     const seasonInfo = tmdbEpisodes[season];
     const tmdbName = (episode: Item) => seasonInfo?.find((info) => info.episode === episode.episode)?.name ?? null;
     const allWatched = inSeason.length > 0 && inSeason.every((e) => done.has(e.id));
+    const showWatched = (episodes?.length ?? 0) > 0 && (episodes ?? []).every((e) => done.has(e.id));
     return (
         <Screen class="detail show">
             <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
-                <Poster item={props.item} />
+                <Poster item={props.item} watched={showWatched} />
                 <div class="buttons" data-row>
                     {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
                     <FavouriteButton item={props.item} />
+                    {episodes?.length ? (
+                        <Button
+                            label={showWatched ? t.markShowUnwatched : t.markShowWatched}
+                            onClick={() => {
+                                void (async () => {
+                                    for (const episode of episodes) await setWatched(episode, !showWatched);
+                                })();
+                            }}
+                        />
+                    ) : null}
                 </div>
             </div>
             <div class="detail-text">
