@@ -14,6 +14,7 @@
     <string name="for_you_new">为你更新</string>
     <string name="for_you_watchlist">Trakt 片单</string>
     <string name="for_you_because_you_watched">因为你看过 %1$s</string>
+    <string name="for_you_more_with">更多 %1$s 作品</string>
     <string name="for_you_trending_movies">趋势电影</string>
     <string name="for_you_trending_shows">趋势剧集</string>
     <string name="for_you_popular_movies">热门电影</string>

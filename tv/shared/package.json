@@ -34,6 +34,7 @@
     "./filters": "./src/filters.ts",
     "./live-filters": "./src/live-filters.ts",
     "./title-genre": "./src/title-genre.ts",
+    "./genre-strings": "./src/genre-strings.ts",
     "./pinned-groups": "./src/pinned-groups.ts",
     "./ordered-groups": "./src/ordered-groups.ts",
     "./locks": "./src/locks.ts",
