@@ -1,7 +1,8 @@
 package com.tunedplayer.app.ui.search
 
 import android.app.Application
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,6 +84,7 @@ import com.tunedplayer.app.ui.common.SearchStartFocus
 import com.tunedplayer.app.ui.common.TimeLabels
 import com.tunedplayer.app.ui.common.TvSearchKeyboard
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.rememberVoiceSearchAvailable
@@ -668,6 +670,7 @@ private fun SearchBody(
                     c.logo,
                     source = SearchSource.LIVE,
                     playlistName = hit.sourceName,
+                    onClickLabel = stringResource(R.string.a11y_play),
                     trailing = {
                         if (hit.login == null) {
                             FavouriteButton(favourite) { onToggleFavourite(c.id, favourite) }
@@ -675,15 +678,20 @@ private fun SearchBody(
                     },
                 ) { onOpenFrom(hit.login) { onPlay(c.id) } }
             }
+            // Films play on tap/OK (UHF's extra Play step); details stay on a long press on the phone.
             section(R.string.tab_movies, r.movies) { hit ->
                 val m = hit.row
+                val openDetails = { onOpenFrom(hit.login) { onOpenMovie(m.id) } }
                 ResultRow(
                     Titles.display(m.name),
                     m.groupName,
                     m.logo,
                     source = SearchSource.MOVIES,
                     playlistName = hit.sourceName,
-                ) { onOpenFrom(hit.login) { onOpenMovie(m.id) } }
+                    onClickLabel = stringResource(R.string.a11y_play),
+                    onLongClickLabel = if (!isTelevision()) stringResource(R.string.a11y_details) else null,
+                    onLongClick = if (!isTelevision()) openDetails else null,
+                ) { onOpenFrom(hit.login) { onPlay(m.id) } }
             }
             section(R.string.tab_shows, r.shows) { hit ->
                 val s = hit.row
@@ -693,6 +701,7 @@ private fun SearchBody(
                     rememberShowArt(s.showName, s.logo).image,
                     source = SearchSource.SHOWS,
                     playlistName = hit.sourceName,
+                    onClickLabel = stringResource(R.string.a11y_details),
                 ) {
                     onOpenFrom(hit.login) { onOpenShow(s.showKey, s.showName) }
                 }
@@ -708,6 +717,7 @@ private fun SearchBody(
                     source = SearchSource.GUIDE,
                     playlistName = hit.sourceName,
                     initialsOf = p.channelName,
+                    onClickLabel = stringResource(if (onNow) R.string.a11y_play else R.string.a11y_details),
                 ) {
                     onOpenFrom(hit.login) {
                         if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
@@ -812,6 +822,7 @@ private fun <T> LazyListScope.section(
     items(rows) { row(it) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ResultRow(
     title: String,
@@ -821,6 +832,9 @@ private fun ResultRow(
     playlistName: String? = null,
     /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
     initialsOf: String = title,
+    onClickLabel: String? = null,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
@@ -828,8 +842,13 @@ private fun ResultRow(
         Modifier
             .fillMaxWidth()
             .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .combinedClickable(
+                onClickLabel = onClickLabel,
+                onClick = onClick,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
+                hapticFeedbackEnabled = hapticsOn(),
+            ).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Logo(image, Modifier.size(44.dp), name = initialsOf)
