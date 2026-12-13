@@ -332,6 +332,10 @@ Android TV's Live TV Filters sheet (`LiveFilters` / `LiveQuick`), pinned categor
 
 **Honest leftover:** guide-backed "On now" genre offers are warmer when short EPG rows are already loaded (Vega list rows / Tizen now-and-next); without that, topic / country / language / quality / catch-up / watched / guide still apply. Hidden **countries** (`hidden_regions`) are Settings › Countries and languages on both TVs since 2026-12-03 (below), and the sheet only offers countries that aren't hidden there.
 
+## Genre filters on Movies and Shows (2026-12-12)
+
+Android's Genres chip ([playlist](playlist.md)) narrows Movies and Shows to titles in every genre chosen. The TV apps share the rules now: `@tuned/shared/title-genre` has the same genre bits, TMDB id mapping and all-of-them match (`matchesTitleGenres`), and `SavedBrowseFilters` reads and writes `movieGenres` / `showGenres` in the same form as Android's `SavedFilters`. **Leftover:** the Genres chip and sheet on Samsung and Vega aren't built yet; their Movies and Shows lists need each title's TMDB genre ids (`genre_ids` from search) kept beside it before the chip can filter.
+
 ## Guide fixes (2026-12-03)
 
 Android's guide fixes ([playlist](playlist.md): per-channel offset or remap in `guide_fixes` / the account backup's `guideFixes`, whole-guide `guide_offset_minutes`, and encrypted extra guide links on the playlist) did not reach either TV port. Both now apply phone-made fixes to the grid, now and next, the mini guide, catch-up, reminders and guide search through `@tuned/shared/guide-fixes`, and can set the channel and whole-guide offsets on the remote. Extra guide links stay on the phone and website ([tv](tv.md#watch-first-admin): typing a URL on a TV remote is poor); the TV still _reads_ them from the account playlist and fills gaps on the next guide refresh.

@@ -22,6 +22,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest first: the newest episode or the provider's last change. */
@@ -32,6 +34,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest release year first, shows without one last. */
@@ -42,6 +46,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
@@ -52,6 +58,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): Flow<List<ShowSummary>>
 
     /**
@@ -85,6 +93,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], A to Z by title without tags. */
@@ -95,6 +105,8 @@ interface ShowDao {
         group: String?,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     @Query("DELETE FROM show_groups")
@@ -235,6 +247,7 @@ internal const val SHOWS_TAB_WHERE = """
             $ROUND_THE_CLOCK_S
             $TITLE_LANG_S
             AND (:group IS NULL OR s.groupName = :group)
+            $GENRES_S
 """
 
 /**

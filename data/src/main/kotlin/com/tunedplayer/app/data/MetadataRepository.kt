@@ -3,6 +3,7 @@ package com.tunedplayer.app.data
 import com.tunedplayer.app.core.Mdblist
 import com.tunedplayer.app.core.MetadataCache
 import com.tunedplayer.app.core.SharedMetadata
+import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Tmdb
 import com.tunedplayer.app.data.db.MetadataDao
@@ -130,16 +131,30 @@ class MetadataRepository(
      * slow down (429), or the ask failed with nothing cached. Screens that only need a poster still use [summary].
      * [useShared] is false for the per-title loop after [fillFromShared], so titles the batch pass missed don't each
      * spend another shared-cache request (Melvin, 2026-11-30).
+     *
+     * With [genres], for the genre filters ([TitleGenres]): answered only when the device knows the title's genres (or
+     * that TMDB has no such title). An answer kept before genres were, or one from the shared cache (which has none),
+     * is fetched again as the kind it was, so a details page keeps its cast.
      */
     suspend fun ask(
         name: String,
         tv: Boolean,
         useShared: Boolean = true,
+        genres: Boolean = false,
     ): RatingAsk {
-        if (answered(name, tv)) return RatingAsk.ANSWERED
+        val key = cacheKey(name, tv)
+        val known = { row: MetadataEntity? -> row != null && (!genres || !row.found || row.genreMask != null) }
+        if (known(dao.get(key))) return RatingAsk.ANSWERED
         return try {
-            lookup(name, tv, full = false, useShared = useShared)
-            if (answered(name, tv)) RatingAsk.ANSWERED else RatingAsk.FAILED
+            if (genres) {
+                locks.getOrPut(key) { Mutex() }.withLock {
+                    val row = dao.get(key)
+                    if (!known(row)) fetch(key, name, tv, full = row?.full == true, old = row)
+                }
+            } else {
+                lookup(name, tv, full = false, useShared = useShared)
+            }
+            if (known(dao.get(key))) RatingAsk.ANSWERED else RatingAsk.FAILED
         } catch (_: TooManyRequests) {
             RatingAsk.RATE_LIMITED
         }
@@ -471,6 +486,8 @@ class MetadataRepository(
             poster = hit.posterPath?.let { Tmdb.IMAGES + it },
             backdrop = hit.backdropPath?.let { Tmdb.BACKDROPS + it },
             genres = more?.genres.orEmpty().joinToString(",") { it.name },
+            // By id, so the genre filters read it in any language, and from the search alone for a summary.
+            genreMask = TitleGenre.maskOf(hit.genreIds + more?.genres.orEmpty().mapNotNull { it.id }),
             runtime = Tmdb.runtime(more?.runtime ?: more?.episodeRunTime?.firstOrNull()),
             cast =
                 more
@@ -700,6 +717,7 @@ class MetadataRepository(
         @SerialName("vote_count") val voteCount: Int? = null,
         @SerialName("poster_path") val posterPath: String? = null,
         @SerialName("backdrop_path") val backdropPath: String? = null,
+        @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
     )
 
     @Serializable
@@ -763,6 +781,7 @@ class MetadataRepository(
 
     @Serializable
     private data class Genre(
+        val id: Int? = null,
         val name: String,
     )
 

@@ -13,6 +13,7 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.ProgrammeGenre
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.data.db.CatchUpItemEntity
@@ -28,6 +29,7 @@ import com.tunedplayer.app.data.db.Profiles
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.data.db.SeenEpisodeEntity
 import com.tunedplayer.app.data.db.ShowGroups
+import com.tunedplayer.app.data.db.TitleGenresSql
 import com.tunedplayer.app.data.db.TitleRatingsSql
 import com.tunedplayer.app.data.db.TunedDatabase
 
@@ -166,6 +168,7 @@ object SampleData {
         seedShowMetadata(db, now)
         seedMovieMetadata(db, now)
         TitleRatingsSql.applyAll(db)
+        TitleGenresSql.applyAll(db)
     }
 
     /** Every show but one has its TMDB poster. Kitchen Rules has none, so its card shows the provider's wide still. */
@@ -236,6 +239,7 @@ object SampleData {
                     fetchedAt = now,
                     // The first film's page draws its title logo in place of the name.
                     logo = if (featured) titleLogo(name) else null,
+                    genreMask = TitleGenre.maskOf(MOVIE_GENRES[name].orEmpty()),
                     certification = if (featured) "PG-13" else null,
                     // First film also shows Tomatometer, Popcornmeter and IMDb on its details page.
                     tomatoMeter = if (featured) 91 else null,
@@ -285,6 +289,20 @@ object SampleData {
             "Tidewater" to "Adventure",
             "The Quiet Season" to "Drama",
             "Prairie Static" to "Sci-fi",
+        )
+
+    /** The films' TMDB genres, for the genre filters: Drama and Comedy together find two. */
+    private val MOVIE_GENRES =
+        mapOf(
+            "Northern Lights" to setOf(TitleGenre.DRAMA, TitleGenre.ROMANCE),
+            "The Long Portage" to setOf(TitleGenre.ADVENTURE, TitleGenre.DRAMA, TitleGenre.HISTORY),
+            "Glass Harbour" to setOf(TitleGenre.THRILLER, TitleGenre.MYSTERY, TitleGenre.CRIME),
+            "Maple & Ash" to setOf(TitleGenre.COMEDY, TitleGenre.ROMANCE, TitleGenre.DRAMA),
+            "Last Train to Moose Jaw" to setOf(TitleGenre.DRAMA, TitleGenre.COMEDY),
+            "Signal Fire" to setOf(TitleGenre.THRILLER, TitleGenre.ACTION),
+            "Tidewater" to setOf(TitleGenre.ADVENTURE, TitleGenre.ACTION, TitleGenre.FAMILY),
+            "The Quiet Season" to setOf(TitleGenre.DRAMA),
+            "Prairie Static" to setOf(TitleGenre.SCI_FI, TitleGenre.MYSTERY, TitleGenre.THRILLER),
         )
 
     val shows =

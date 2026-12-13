@@ -33,6 +33,7 @@ internal fun movieList(
     q: Query,
     order: TitleSort.Order,
     langs: List<String>,
+    genreMask: Int,
 ): QuickQuery<ItemEntity> = QuickLists.titles(
     order,
     ContentKind.MOVIE.code,
@@ -44,6 +45,7 @@ internal fun movieList(
     Search.match(q.search),
     (q.filter as? Filter.OwnList)?.id ?: 0,
     langs,
+    genreMask,
 )
 
 /** Shows list for the language chip: per-show table when nothing narrows it, else episodes. */
@@ -54,7 +56,7 @@ internal fun showList(
     val (q, order, favs) = shows
     val group = (q.filter as? Filter.Group)?.name
     return if (q.search.isEmpty() && q.filter != Filter.Favourites) {
-        QuickLists.showsTab(order, q.hidden, q.adult, group, shows.flat, langs)
+        QuickLists.showsTab(order, q.hidden, q.adult, group, shows.flat, langs, shows.genreMask)
     } else {
         QuickLists.shows(
             order,
@@ -66,6 +68,7 @@ internal fun showList(
             Search.match(q.search),
             favs,
             langs,
+            shows.genreMask,
         )
     }
 }

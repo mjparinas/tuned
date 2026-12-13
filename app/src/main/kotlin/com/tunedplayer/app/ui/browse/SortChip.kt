@@ -103,16 +103,21 @@ internal fun sortName(order: TitleSort.Order): Int = when (order) {
  * poster can't scroll it away (Melvin, 2026-11-29). [Progress.total] of 0 means still preparing, with an indeterminate bar.
  */
 @Composable
-internal fun RatingProgressBar(progress: TitleRatings.Progress) {
+internal fun RatingProgressBar(
+    progress: TitleRatings.Progress,
+    /** What the line says while counting, and then how far it has got; the genre filters' fill says "genres". */
+    preparing: Int = R.string.sort_rating_preparing,
+    counting: Int = R.string.sort_rating_progress,
+) {
     val context = LocalContext.current
     val line =
         if (progress.total <= 0) {
-            stringResource(R.string.sort_rating_preparing)
+            stringResource(preparing)
         } else {
             val numbers = NumberFormat.getIntegerInstance()
             ProgressEta.withEta(
                 context,
-                stringResource(R.string.sort_rating_progress, numbers.format(progress.done), numbers.format(progress.total)),
+                stringResource(counting, numbers.format(progress.done), numbers.format(progress.total)),
                 progress.done.toLong(),
                 progress.total.toLong(),
                 progress.startedAt,
