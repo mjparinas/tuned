@@ -458,7 +458,8 @@ const FOLLOWS_KEY = "events.follows";
 const LISTS_KEY = "lists.account";
 const HISTORY_KEY = "history.account";
 /** How often an unfinished film or episode is pushed to the account while it plays. */
-const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
+/** Mid-watch push: 45 s (was 2 min) so pause-on-phone / resume-on-TV feels instant (accounts.md 2026-12-12). */
+const PROGRESS_SYNC_EVERY_MS = 45_000;
 /** A list's category in Live TV and Movies: this and the list's Android id. */
 export const LIST = "__list:";
 
@@ -4265,6 +4266,18 @@ export class AppModel {
     }
 
     /**
+     * Quiet pull/push when the stick returns to the front (pause-on-phone / resume-on-TV). Coalesced so AppState
+     * chatter does not hammer the backup.
+     */
+    syncSoon(): void {
+        if (!this.state.account || this.state.backup.busy) return;
+        const now = Date.now();
+        if (now - this.lastResumeSyncAt < 30_000) return;
+        this.lastResumeSyncAt = now;
+        launchSafely("resume.backup", () => this.runBackupSync());
+    }
+
+    /**
      * One Tuned-account backup round-trip: join settings and compatible playlists, pull or push as Android does.
      * Quiet when run in the background; Settings › Back up now uses [backupNow] for feedback.
      */
@@ -4607,6 +4620,8 @@ export class AppModel {
     private progressStoreKey = "";
     /** Last time an in-progress film or episode was pushed to the account while still playing. */
     private lastProgressSyncAt = 0;
+    /** Last quiet resume pull ([syncSoon]); coalesces AppState active flips. */
+    private lastResumeSyncAt = 0;
     private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */

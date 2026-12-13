@@ -538,6 +538,9 @@
     <string name="live_filter_adult">بالغين</string>
     <string name="live_filter_adult_locked">يتطلب رقم PIN الأبوي</string>
     <string name="continue_watching">متابعة المشاهدة</string>
+    <string name="continue_syncing">جارٍ المزامنة…</string>
+    <string name="continue_synced_just_now">تمت المزامنة للتو</string>
+    <string name="continue_sync_failed">تعذّرت المزامنة</string>
     <string name="continue_episode">%1$s · م%2$d ح%3$d</string>
     <string name="continue_edit">تعديل</string>
     <string name="continue_remove">إزالة من متابعة المشاهدة</string>

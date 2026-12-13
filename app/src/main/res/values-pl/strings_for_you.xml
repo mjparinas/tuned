@@ -12,6 +12,7 @@
     <string name="for_you_favourite_movies">Ulubione filmy</string>
     <string name="for_you_favourite_shows">Ulubione seriale</string>
     <string name="for_you_watchlist">Lista Trakt</string>
+    <string name="for_you_because_you_watched">Bo obejrzałeś %1$s</string>
     <string name="for_you_trending_movies">Filmy na czasie</string>
     <string name="for_you_trending_shows">Seriale na czasie</string>
     <string name="for_you_popular_movies">Popularne filmy</string>

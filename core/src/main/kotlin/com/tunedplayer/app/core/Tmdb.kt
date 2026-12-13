@@ -149,6 +149,13 @@ object Tmdb {
         key: String,
     ): String = "$API/trending/${if (tv) "tv" else "movie"}/week" + apiKey(key).replaceFirst('&', '?')
 
+    /** Titles TMDB recommends from one film or show (For you's "Because you watched…"), one page of twenty. */
+    fun recommendations(
+        id: Long,
+        tv: Boolean,
+        key: String,
+    ): String = "$API/${if (tv) "tv" else "movie"}/$id/recommendations" + apiKey(key).replaceFirst('&', '?')
+
     /**
      * TMDB Discover for a custom Home carousel: [sort] is a Discover `sort_by` value, [language] an ISO 639-1 original
      * language (blank = any), and [yearFrom]/[yearTo] bound the release / first-air year when set.

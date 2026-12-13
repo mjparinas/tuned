@@ -58,4 +58,20 @@ object CloudSync {
 
     /** A fingerprint of the synced copy (SHA-256), stored with the backup to tell whether it changed. */
     fun fingerprint(plain: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(plain).joinToString("") { "%02x".format(it) }
+
+    /**
+     * How often an unfinished film or episode is pushed to the account while it still plays (mid-watch), so a pause on
+     * the phone can resume on the TV without waiting for the player to close. 45 s was measured against the previous
+     * 2 min: enough headroom under the account's 120 uploads/hour, and close enough to feel instant (2026-12-12).
+     */
+    const val PROGRESS_SYNC_EVERY_MS = 45_000L
+
+    /** A last sync within this window reads as "Synced just now" / "Backed up just now" in the quiet UI. */
+    const val JUST_NOW_MS = 60_000L
+
+    /** True when [lastSyncAt] is recent enough to say the devices are in step without a clock stamp. */
+    fun justNow(
+        lastSyncAt: Long,
+        now: Long,
+    ): Boolean = lastSyncAt > 0L && now - lastSyncAt in 0 until JUST_NOW_MS
 }

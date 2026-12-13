@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Şimdi yedekle</string>
     <string name="tuned_account_never">Henüz yedeklenmedi</string>
     <string name="tuned_account_last">Son yedek %1$s</string>
-    <string name="tuned_account_offline">Yedeğine ulaşılamadı. Tekrar denenecek.</string>
+    <string name="tuned_account_offline">Eşitlenemedi. Bağlantını kontrol edip yeniden dene.</string>
     <string name="tuned_account_sign_out">Tuned hesabından çıkış yap</string>
     <string name="tuned_account_sign_out_summary">Bu cihazın oturumunu kapatır. Yedeğin ve bu cihazdakiler kalır.</string>
     <string name="restore_account">Tuned hesabından geri yükle</string>
