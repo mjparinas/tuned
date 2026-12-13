@@ -3,6 +3,7 @@
 // (scripts/keys.mjs), and a build without a key turns its feature off (no TMDB details, no Simkl, no Trakt).
 export const KEYS = {
     tmdb: "",
+    mdblist: "",
     simkl: "",
     trakt: "",
     opensubtitles: "",
