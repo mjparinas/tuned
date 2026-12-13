@@ -212,7 +212,7 @@ class BrowseScreenshots : Screenshots() {
     @Test fun liveTvLight() = shot("browse-live-tv-light", HomeRoute, wait = "Maple News 24", settings = LIGHT)
 
     @Test
-    fun forYou() = shot("browse-for-you", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYou() = shot("browse-for-you", HomeRoute, wait = text(R.string.details_resume), settings = DARK.copy(startTab = StartTab.HOME))
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
     @Test
@@ -224,10 +224,11 @@ class BrowseScreenshots : Screenshots() {
         then = { compose.onNodeWithText(text(R.string.for_you_customize)).performScrollTo() },
     )
 
-    /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */
+    /** The same Home on a TV: the remote starts on Play/Resume when the hero has a clear stream. */
     @Test
     @Config(qualifiers = TV)
-    fun forYouOnTv() = shot("browse-for-you-tv", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYouOnTv() =
+        shot("browse-for-you-tv", HomeRoute, wait = text(R.string.details_resume), settings = DARK.copy(startTab = StartTab.HOME))
 
     @Test fun movies() = shot("browse-movies", HomeRoute, wait = "Glass Harbour", settings = DARK.copy(startTab = StartTab.MOVIES))
 
