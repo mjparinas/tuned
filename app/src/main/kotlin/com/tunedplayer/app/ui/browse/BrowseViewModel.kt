@@ -11,8 +11,6 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ChannelQuality
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.HiddenGroups
-import com.tunedplayer.app.core.HomeCarousels
-import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.OrderedGroups
 import com.tunedplayer.app.core.PinnedGroups
@@ -21,7 +19,6 @@ import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleSort
-import com.tunedplayer.app.core.Trakt
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.data.FavouritesResolve
@@ -45,13 +42,11 @@ import com.tunedplayer.app.data.db.RegionCount
 import com.tunedplayer.app.data.db.SearchNames
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.db.SortFields
-import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.data.hiddenCountries
 import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
-import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.settings.PinActions
 import com.tunedplayer.app.ui.settings.PinResult
 import com.tunedplayer.app.ui.settings.matches
@@ -76,7 +71,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -191,6 +185,9 @@ class BrowseViewModel(
     fun search(kind: ContentKind): MutableStateFlow<String> = searches.getOrPut(kind) { MutableStateFlow("") }
 
     private val settings: StateFlow<AppSettings?> = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Home shelves live beside this class so BrowseViewModel stays under detekt's LargeClass limit. */
+    private val home = BrowseHomeShelves(container, items, settings, viewModelScope)
 
     /**
      * The pinned groups, as [PinnedGroups] stores them: first in each tab's chip row. Declared before [channels], whose
@@ -532,172 +529,26 @@ class BrowseViewModel(
                 Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
             }.cachedIn(viewModelScope)
 
-    private val continueFlows = mutableMapOf<ContentKind, StateFlow<List<ContinueRow>>>()
-    private val recentlyAddedFlows = mutableMapOf<ContentKind, StateFlow<List<FavouriteCard>>>()
-    private val customCarouselFlows = mutableMapOf<ContentKind, StateFlow<List<CustomBrowseShelf>>>()
+    /** Visible Home / browse rows; see [BrowseHomeShelves.homeRows]. */
+    val homeRows get() = home.homeRows
 
-    /**
-     * Visible Home / browse rows for the profile in use, in order ([HomeRows]). Trakt's watchlist is left out while
-     * signed out of Trakt.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val homeRows: StateFlow<List<HomeRows.Id>> =
-        combine(
-            settings
-                .map { it?.profileId }
-                .distinctUntilChanged()
-                .flatMapLatest { id -> if (id == null) flowOf(null) else container.homeRows.flow(id) },
-            container.trakt.session,
-        ) { stored, session ->
-            HomeRows.visible(stored) { id -> id != HomeRows.Id.TRAKT_WATCHLIST || session != null }
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.Eagerly,
-            HomeRows.visible(null) { it != HomeRows.Id.TRAKT_WATCHLIST },
-        )
+    /** Custom Trakt / TMDB carousels; see [BrowseHomeShelves.customCarousels]. */
+    fun customCarousels(kind: ContentKind) = home.customCarousels(kind)
 
-    /**
-     * Custom Trakt / TMDB carousels for Movies or Shows (playlist matches only). Reloads after QuietStart when the
-     * profile's definitions change ([CustomHomeLoader]).
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun customCarousels(kind: ContentKind): StateFlow<List<CustomBrowseShelf>> = customCarouselFlows.getOrPut(kind) {
-        settings
-            .map { it?.profileId }
-            .distinctUntilChanged()
-            .flatMapLatest { id ->
-                if (id == null || kind == ContentKind.LIVE) {
-                    flowOf(emptyList())
-                } else {
-                    container.homeCarousels.flow(id).mapLatest { stored ->
-                        container.quietStart.await()
-                        CustomHomeLoader.shelves(
-                            container,
-                            kind,
-                            HomeCarousels.visible(stored),
-                            settings.value?.hiddenKeys().orEmpty(),
-                            settings.value?.showAdult ?: false,
-                        )
-                    }
-                }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    }
+    /** Continue Watching for Movies or Shows; see [BrowseHomeShelves.continueWatching]. */
+    fun continueWatching(kind: ContentKind) = home.continueWatching(kind)
 
-    /** Continue Watching for Movies (kind MOVIE) or Shows (episodes, kind SERIES). */
-    fun continueWatching(kind: ContentKind): StateFlow<List<ContinueRow>> = continueFlows.getOrPut(kind) {
-        settings
-            .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
-            .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) -> items.continueWatching(kind.code, hidden, adult) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    }
+    /** Recently added Home row; see [BrowseHomeShelves.recentlyAdded]. */
+    fun recentlyAdded(kind: ContentKind) = home.recentlyAdded(kind)
 
-    /** Newest titles for the Recently added Home row on Movies or Shows. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun recentlyAdded(kind: ContentKind): StateFlow<List<FavouriteCard>> = recentlyAddedFlows.getOrPut(kind) {
-        settings
-            .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
-            .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) ->
-                if (kind == ContentKind.SERIES) {
-                    container.db.shows().recentlyAdded(hidden, adult).map { rows ->
-                        rows.map { FavouriteCard("s:${it.showKey}", null, it.showKey, it.showName, it.logo) }
-                    }
-                } else {
-                    container.db.library().recentlyAdded(kind.code, hidden, adult).map { rows ->
-                        rows.map { FavouriteCard("m:${it.id}", it.id, null, it.name, it.logo) }
-                    }
-                }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    }
+    /** Trakt watchlist matches; see [BrowseHomeShelves.traktWatchlist]. */
+    fun traktWatchlist(kind: ContentKind) = home.traktWatchlist(kind)
 
-    /**
-     * Trakt watchlist titles that match the playlist, for the Home row. Empty while signed out, while Trakt has none,
-     * or when nothing in the playlist matches — never opens a stream. Matching reads the catalogue already on the device
-     * (same path as history import), not a speculative stream.
-     */
-    fun traktWatchlist(kind: ContentKind): StateFlow<List<FavouriteCard>> = container.trakt.session
-        .flatMapLatest { session ->
-            flow {
-                if (session == null || kind == ContentKind.LIVE) {
-                    emit(emptyList())
-                    return@flow
-                }
-                emit(loadTraktWatchlist(kind))
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** TMDB episode names for Continue Watching; see [BrowseHomeShelves.continueNames]. */
+    val continueNames get() = home.continueNames
 
-    private suspend fun loadTraktWatchlist(kind: ContentKind): List<FavouriteCard> =
-        attempt("BrowseViewModel", "Couldn't match Trakt's watchlist") {
-            when (kind) {
-                ContentKind.MOVIE -> {
-                    val wanted = container.trakt.watchlistFilms().orEmpty()
-                    if (wanted.isEmpty()) return@attempt emptyList()
-                    val local =
-                        offMain {
-                            container.db.openHelper.readableDatabase.query(TRAKT_FILMS_SQL).use { c ->
-                                buildList {
-                                    while (c.moveToNext()) {
-                                        add(Trakt.localFilm(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getInt(2)))
-                                    }
-                                }
-                            }
-                        }
-                    val ids =
-                        Trakt
-                            .matchFilms(local, wanted)
-                            .map { it.itemId }
-                            .distinct()
-                            .take(24)
-                    if (ids.isEmpty()) return@attempt emptyList()
-                    val byId = items.getAll(ids).associateBy { it.id }
-                    ids.mapNotNull { id -> byId[id]?.let { FavouriteCard("m:${it.id}", it.id, null, it.name, it.logo) } }
-                }
-
-                ContentKind.SERIES -> {
-                    val wanted = container.trakt.watchlistShows().orEmpty()
-                    if (wanted.isEmpty()) return@attempt emptyList()
-                    val shows =
-                        offMain {
-                            container.db.openHelper.readableDatabase.query(TRAKT_SHOWS_SQL).use { c ->
-                                buildList {
-                                    while (c.moveToNext()) {
-                                        add(Triple(c.getString(0), c.getString(1), c.getString(2)))
-                                    }
-                                }
-                            }
-                        }
-                    val byTitle = shows.groupBy { Trakt.localFilm(0, it.second, year = null).title }
-                    wanted
-                        .mapNotNull { film -> byTitle[Trakt.localFilm(0, film.title, film.year).title]?.firstOrNull() }
-                        .distinctBy { it.first }
-                        .take(24)
-                        .map { (showKey, showName, logo) -> FavouriteCard("s:$showKey", null, showKey, showName, logo) }
-                }
-
-                ContentKind.LIVE -> {
-                    emptyList()
-                }
-            }
-        }.getOrDefault(emptyList())
-
-    private val episodeNames = MutableStateFlow<Map<Long, String>>(emptyMap())
-    private val askedNames = mutableSetOf<Long>()
-
-    /** TMDB's names for the episodes in Continue Watching ("Kamp Krusty"), by item id, as they become known. */
-    val continueNames: StateFlow<Map<Long, String>> = episodeNames
-
-    /** Looks up one episode's TMDB name: from the device when known, else one cached TMDB request per season. */
-    fun loadEpisodeName(row: ContinueRow) {
-        val show = row.showName ?: return
-        val season = row.season ?: return
-        val episode = row.episode ?: return
-        if (!askedNames.add(row.id)) return
-        viewModelScope.launchSafely("BrowseViewModel") {
-            val info = container.metadata.cachedEpisode(show, season, episode) ?: container.metadata.episode(show, season, episode)
-            info?.name?.let { name -> episodeNames.value += row.id to name }
-        }
-    }
+    /** Looks up one Continue Watching episode's TMDB name. */
+    fun loadEpisodeName(row: ContinueRow) = home.loadEpisodeName(row)
 
     fun groups(kind: ContentKind): StateFlow<List<GroupCount>> = groupFlows.getOrPut(kind) {
         // orderedGroups is read from settings here (not combine(orderedGroups)): a second combine with that
@@ -967,8 +818,5 @@ class BrowseViewModel(
 
         /** How long a saved category waits for the tab's categories before it is trusted as it is. */
         const val GONE_WAIT_MS = 15_000L
-
-        val TRAKT_FILMS_SQL = "SELECT id, name, year FROM items WHERE kind = ${ContentKind.MOVIE.code}"
-        const val TRAKT_SHOWS_SQL = "SELECT showKey, showName, logo FROM show_groups GROUP BY showKey"
     }
 }
