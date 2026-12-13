@@ -47,6 +47,17 @@ class PlayerQueueTest {
     }
 
     @Test
+    fun `favourites flip context keeps that list not the category`() = runTest {
+        val sport = listOf(channel(1, "Sport 1"), channel(2, "Sport 2"), channel(3, "Sport 3"))
+        val news = channel(10, "News 1").copy(groupName = "News")
+        db.items().insertAll(sport + news)
+
+        val queue = playerSiblings(db, AppSettings(), sport[1], flipIds = listOf(2L, 10L, 1L))
+
+        assertEquals(listOf(2L, 10L, 1L), queue.map { it.id })
+    }
+
+    @Test
     fun `deferred queue splits sibling episodes around the active one`() = runTest {
         val eps = listOf(episode(10, 1, 1), episode(11, 1, 2), episode(12, 1, 3), episode(13, 2, 1))
         db.items().insertAll(eps)

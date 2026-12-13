@@ -201,6 +201,16 @@ data class AppSettings(
     val matchFrameRate: Boolean = true,
     /** Plays the sound this many milliseconds later (or earlier when negative) than the picture, for lip sync (Settings › Player). */
     val audioDelayMs: Int = 0,
+    /**
+     * Pause between closing one live stream and opening the next (Settings › Playback › Channel zapping delay). Off (0)
+     * by default; set a short gap for providers that still count a hang-up for a moment (UHF-style).
+     */
+    val channelZapDelayMs: Int = 0,
+    /**
+     * A light tick on the phone when the live channel changes (Settings › Playback). On (subtle) by default; still
+     * respects Appearance › Vibrate on taps and the system's touch feedback. Hidden on a TV.
+     */
+    val channelZapHaptic: Boolean = true,
     /** Android TV: the TV's own video hardware keeps picture and sound together (Settings › Player). Off by default. */
     val tunneledPlayback: Boolean = false,
     /** Minutes of a live channel kept on the device to pause and rewind; 0 turns it off (Settings › Player). */

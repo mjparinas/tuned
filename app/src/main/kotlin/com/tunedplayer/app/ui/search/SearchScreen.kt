@@ -72,6 +72,7 @@ import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.player.FlipContext
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
@@ -623,7 +624,14 @@ fun SearchScreen(
                                 FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
                             }
                         },
-                    ) { vm.openFrom(hit.login) { onPlay(c.id) } }
+                    ) {
+                        vm.openFrom(hit.login) {
+                            if (hit.login == null) {
+                                FlipContext.arm(r.channels.mapNotNull { h -> h.row.id.takeIf { h.login == null } })
+                            }
+                            onPlay(c.id)
+                        }
+                    }
                 }
                 section(R.string.tab_movies, r.movies) { hit ->
                     val m = hit.row

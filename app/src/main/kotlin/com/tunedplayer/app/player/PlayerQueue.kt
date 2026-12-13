@@ -7,6 +7,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.AppContainer
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.FlipList
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
@@ -21,19 +22,32 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Live: the other channels in the same category, so next/previous flips channels. Shows: the show's episodes. */
+/**
+ * Live: the other channels in the same category, so next/previous flips channels — or [flipIds] when the channel was
+ * opened from Favourites, Search or a filter ([FlipList]). Shows: the show's episodes.
+ */
 suspend fun playerSiblings(
     db: TunedDatabase,
     settings: AppSettings,
     item: ItemEntity,
+    flipIds: List<Long>? = null,
 ): List<ItemEntity> {
     val items = db.items()
     return when (ContentKind.fromCode(item.kind)) {
         // Channel up and down skip a locked channel while the locks are shut (docs/decisions/profiles.md).
         ContentKind.LIVE -> {
-            items
-                .channelsInGroup(item.groupName, settings.hiddenKeys(), settings.showAdult)
-                .filter { it.id == item.id || !settings.lockedNow(it.id, it.groupName) }
+            val category =
+                items
+                    .channelsInGroup(item.groupName, settings.hiddenKeys(), settings.showAdult)
+                    .filter { it.id == item.id || !settings.lockedNow(it.id, it.groupName) }
+            val siblingIds = category.map { it.id }
+            val orderedIds = FlipList.ids(item.id, flipIds, siblingIds)
+            if (orderedIds == siblingIds) {
+                category
+            } else {
+                val byId = items.getAll(orderedIds).associateBy { it.id }
+                orderedIds.mapNotNull(byId::get).filter { it.id == item.id || !settings.lockedNow(it.id, it.groupName) }
+            }
         }
 
         ContentKind.SERIES -> {

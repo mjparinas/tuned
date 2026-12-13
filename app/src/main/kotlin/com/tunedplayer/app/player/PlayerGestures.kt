@@ -94,7 +94,7 @@ class PlayerGestures(
                     if (mode != Mode.None || !isLive()) return false
                     val dx = e.x - start.x
                     if (abs(dx) < playerView.width / FLING_FRACTION || abs(vx) < abs(vy)) return false
-                    playerView.tick()
+                    // Haptic for the channel change lives in [ChannelZap] (Settings › Channel change vibration).
                     onChannel(dx < 0)
                     return true
                 }

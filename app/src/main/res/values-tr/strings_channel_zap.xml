@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The channel-change card: the programme after the one on now, and when it starts. -->
     <string name="player_zap_next">Sonra: %1$s, %2$s</string>
+    <string name="settings_channel_zap_delay">Kanal değiştirme gecikmesi</string>
+    <string name="settings_channel_zap_delay_off">Kapalı</string>
+    <string name="settings_channel_zap_haptic">Kanal değişince titret</string>
+    <string name="settings_channel_zap_haptic_summary">Her kanal değişiminde hafif bir titreşim. Dokununca titret ve sistem dokunsal geri bildirimini yine dikkate alır.</string>
 </resources>
