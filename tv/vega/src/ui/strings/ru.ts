@@ -248,6 +248,8 @@ export const ru: Strings = {
     markUnwatched: "Отметить как непросмотренное",
     markSeasonWatched: "Отметить сезон как просмотренный",
     markSeasonUnwatched: "Отметить сезон как непросмотренный",
+    markShowWatched: "Отметить сериал как просмотренный",
+    markShowUnwatched: "Отметить сериал как непросмотренный",
     episodeNew: "Новое",
     newEpisodes: (n: number) => {
         const m = n % 10,

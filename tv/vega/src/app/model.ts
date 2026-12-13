@@ -2691,6 +2691,20 @@ export class AppModel {
         }
     }
 
+    /** Marks every loaded episode of a show watched or unwatched (check beside Favourites on the show page). */
+    async setShowWatched(title: Title, watched: boolean): Promise<void> {
+        const episodes = this.episodesOf(title) ?? [];
+        for (const episode of episodes) {
+            await this.setWatched(episode.id, title.id, watched, this.episodeAndroidId(title, episode));
+        }
+    }
+
+    /** Whether every known episode of the show is watched (poster check on Shows). */
+    showWatched(title: Title): boolean {
+        const ids = this.episodeIdsFor(title);
+        return ids.length > 0 && ids.every((id) => this.state.watchedIds.has(id));
+    }
+
     /** A movie or an episode, from `from` seconds: the old stream closes before this one opens. */
     async playVod(item: Playable, from = 0): Promise<void> {
         const previous = this.state.vod;

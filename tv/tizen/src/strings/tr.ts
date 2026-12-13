@@ -357,6 +357,8 @@ export const tr: Strings = {
     markUnwatched: "İzlenmedi olarak işaretle",
     markSeasonWatched: "Sezonu izlendi olarak işaretle",
     markSeasonUnwatched: "Sezonu izlenmedi olarak işaretle",
+    markShowWatched: "Diziyi izlendi olarak işaretle",
+    markShowUnwatched: "Diziyi izlenmedi olarak işaretle",
     episodeNew: "Yeni",
     episodeCount: (n) => `${n.toLocaleString("tr-TR")} bölüm`,
     newEpisodes: (n) => `${n.toLocaleString("tr-TR")} yeni`,

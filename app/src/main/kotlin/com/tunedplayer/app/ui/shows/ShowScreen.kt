@@ -86,6 +86,7 @@ import com.tunedplayer.app.ui.details.MetaLine
 import com.tunedplayer.app.ui.details.TitleArt
 import com.tunedplayer.app.ui.details.TrailerButton
 import com.tunedplayer.app.ui.library.LibraryViewModel
+import com.tunedplayer.app.ui.library.ShowWatchedButton
 import com.tunedplayer.app.ui.offline.DownloadButton
 import com.tunedplayer.app.ui.offline.SeasonDownloadButton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -325,6 +326,7 @@ private fun PhoneShowDetails(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         metadata?.trailer?.let { TrailerButton(it) }
                         ShowFavouriteButton(showKey)
+                        ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
                     }
                     Spacer(Modifier.height(12.dp))
                     DetailsBody(metadata, hasKey, onOpenPerson = onOpenPerson)
@@ -431,6 +433,7 @@ private fun TvShowPage(
                         ) {
                             metadata?.trailer?.let { TrailerButton(it) }
                             ShowFavouriteButton(showKey)
+                            ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
                         }
                         DetailsBody(metadata, hasKey, onOpenPerson = onOpenPerson)
                         if (seasons.size > 1) {

@@ -55,9 +55,10 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * The Favourites row across the top of Movies and Shows, and marking films and episodes watched or unwatched by hand
- * (Melvin, 2026-11-17). Watch later used to be its own list here; it is part of Favourites now (Melvin, 2026-11-27:
- * "Merge into Favourites"), so the heart saves a film or a whole show for later ([com.tunedplayer.app.data.WatchLaterFold]).
+ * The Favourites row across the top of Movies and Shows, and marking films, episodes and whole shows watched or
+ * unwatched by hand (Melvin, 2026-11-17; show-level 2026-12-12). Watch later used to be its own list here; it is part of
+ * Favourites now (Melvin, 2026-11-27: "Merge into Favourites"), so the heart saves a film or a whole show for later
+ * ([com.tunedplayer.app.data.WatchLaterFold]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryViewModel(
@@ -96,11 +97,32 @@ class LibraryViewModel(
             .map { it.toSet() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    /** Show keys whose every real episode on the device is watched, for the check on Shows posters. */
+    val watchedShows: StateFlow<Set<String>> =
+        db
+            .library()
+            .watchedShowKeys()
+            .map { it.toSet() }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
     fun setWatched(
         ids: List<Long>,
         watched: Boolean,
     ) {
         viewModelScope.launchSafely("Library") {
+            if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
+            CloudSyncWorker.schedule(getApplication())
+        }
+    }
+
+    /** Marks every real episode of [showKey] watched or unwatched (poster long-press and the show page). */
+    fun setShowWatched(
+        showKey: String,
+        watched: Boolean,
+    ) {
+        viewModelScope.launchSafely("Library") {
+            val ids = db.items().realEpisodesForShow(showKey).map { it.id }
+            if (ids.isEmpty()) return@launchSafely
             if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
             CloudSyncWorker.schedule(getApplication())
         }
@@ -119,6 +141,25 @@ fun WatchedButton(
         Icon(
             if (done) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
             contentDescription = stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched),
+            tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Marks every loaded episode of a show watched or unwatched, beside the heart on the show page. */
+@Composable
+fun ShowWatchedButton(
+    episodeIds: List<Long>,
+    onToggle: (List<Long>, Boolean) -> Unit,
+    vm: LibraryViewModel = viewModel(),
+) {
+    if (episodeIds.isEmpty()) return
+    val watched by vm.watched.collectAsStateWithLifecycle()
+    val done = episodeIds.all { it in watched }
+    IconButton(onClick = { onToggle(episodeIds, !done) }) {
+        Icon(
+            if (done) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+            contentDescription = stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched),
             tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

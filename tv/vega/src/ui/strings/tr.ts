@@ -239,6 +239,8 @@ export const tr: Strings = {
     markUnwatched: "İzlenmedi olarak işaretle",
     markSeasonWatched: "Sezonu izlendi olarak işaretle",
     markSeasonUnwatched: "Sezonu izlenmedi olarak işaretle",
+    markShowWatched: "Diziyi izlendi olarak işaretle",
+    markShowUnwatched: "Diziyi izlenmedi olarak işaretle",
     episodeNew: "Yeni",
     newEpisodes: (n: number) => `${num(n)} yeni`,
     sortButton: (order: string) => `Sırala: ${order}`,
