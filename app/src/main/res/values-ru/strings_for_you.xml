@@ -14,6 +14,7 @@
     <string name="for_you_new">Новое для вас</string>
     <string name="for_you_watchlist">Список Trakt</string>
     <string name="for_you_because_you_watched">Потому что вы смотрели %1$s</string>
+    <string name="for_you_more_with">Ещё с %1$s</string>
     <string name="for_you_trending_movies">Фильмы в тренде</string>
     <string name="for_you_trending_shows">Сериалы в тренде</string>
     <string name="for_you_popular_movies">Популярные фильмы</string>
