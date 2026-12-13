@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.BecauseYou
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.Events
@@ -41,9 +42,9 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list and custom
- * Home carousels are matched into the playlist only after [com.tunedplayer.app.work.QuietStart], and only for titles
- * the playlist has.
+ * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list,
+ * "Because you watched…" recommendations and custom Home carousels are matched into the playlist only after
+ * [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ForYouViewModel(
@@ -115,6 +116,12 @@ internal class ForYouViewModel(
     val watchlist = MutableStateFlow<List<ShelfTitle>>(emptyList())
     val trendingMovies = MutableStateFlow<List<ShelfTitle>>(emptyList())
     val trendingShows = MutableStateFlow<List<ShelfTitle>>(emptyList())
+
+    /** Playlist titles recommended from what this profile watched or favourited; empty until QuietStart. */
+    val becauseYouWatched = MutableStateFlow<List<ShelfTitle>>(emptyList())
+
+    /** Display name for the seed that leads the "Because you watched…" shelf, or null when the shelf is empty. */
+    val becauseYouSeed = MutableStateFlow<String?>(null)
 
     /** Custom Trakt / TMDB shelves the profile added; empty until QuietStart fills them. */
     val customShelves = MutableStateFlow<List<CustomShelf>>(emptyList())
@@ -206,6 +213,7 @@ internal class ForYouViewModel(
             watchlist.value = (matchMovies(films, hidden, adult) + matchShows(series, hidden, adult)).take(SHELF)
         }
         if (container.metadata.hasKey()) {
+            fillBecauseYouWatched(hidden, adult)
             trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
             trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
         }
@@ -281,6 +289,63 @@ internal class ForYouViewModel(
                 HomeCarousels.Media.BOTH -> (films + series).take(SHELF)
             }
         }
+    }
+
+    /**
+     * Asks TMDB for recommendations from up to [BecauseYou.MAX_SEEDS] Continue watching / favourite titles that already
+     * have a cached TMDB id, then keeps only playlist matches. Seeds never hit the network.
+     */
+    private suspend fun fillBecauseYouWatched(
+        hidden: List<String>,
+        adult: Boolean,
+    ) {
+        data class Candidate(
+            val name: String,
+            val tv: Boolean,
+            val tmdbId: Long?,
+        )
+
+        suspend fun candidate(
+            name: String,
+            tv: Boolean,
+        ) = Candidate(name, tv, container.metadata.knownId(name, tv))
+        val watching = continueRows.value.orEmpty()
+        val films = favouriteFilms.value.orEmpty()
+        val series = favouriteShows.value.orEmpty()
+        val seeds =
+            BecauseYou.seeds(
+                watching.map { candidate(it.showName ?: it.name, tv = it.showName != null) },
+                films.map { candidate(it.lookupName, tv = false) },
+                series.map { candidate(it.lookupName, tv = true) },
+                title = Candidate::name,
+                tv = Candidate::tv,
+                tmdbId = Candidate::tmdbId,
+            )
+        if (seeds.isEmpty()) {
+            becauseYouWatched.value = emptyList()
+            becauseYouSeed.value = null
+            return
+        }
+        val pages = seeds.map { seed -> container.metadata.recommendationsWanted(seed.tmdbId, seed.tv) }
+        val exclude =
+            BecauseYou.excludeKeys(
+                watching.map { it.showName ?: it.name } + films.map { it.lookupName } + series.map { it.lookupName },
+            )
+        val wanted = BecauseYou.merge(pages, seeds, exclude, SHELF)
+        // Recommendations mix films and shows; match each kind and keep the merged order.
+        val filmHits = matchMovies(wanted, hidden, adult).associateBy { TitleMatch.key(it.lookupName) }
+        val showHits = matchShows(wanted, hidden, adult).associateBy { TitleMatch.key(it.lookupName) }
+        val matched = ArrayList<ShelfTitle>(SHELF)
+        val seen = HashSet<String>()
+        for (w in wanted) {
+            if (matched.size >= SHELF) break
+            val key = TitleMatch.key(w.title)
+            if (key.isEmpty() || !seen.add(key)) continue
+            val hit = filmHits[key] ?: showHits[key] ?: continue
+            matched += hit
+        }
+        becauseYouWatched.value = matched
+        becauseYouSeed.value = if (matched.isEmpty()) null else Titles.display(seeds.first().title)
     }
 
     private suspend fun matchMovies(

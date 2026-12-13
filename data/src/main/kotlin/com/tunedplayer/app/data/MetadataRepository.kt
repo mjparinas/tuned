@@ -81,7 +81,7 @@ data class Metadata(
  * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked. Tomatometer,
  * Popcornmeter and IMDb scores come from MDBList once a details page is opened, with the same cache-first rule.
  */
-@Suppress("TooManyFunctions") // TMDB search, details, seasons, trending and Discover each need their own entry.
+@Suppress("TooManyFunctions") // TMDB search, details, seasons, trending, recommendations and Discover each need their own entry.
 class MetadataRepository(
     private val http: OkHttpClient,
     /** The app's TMDB key (v3 key or v4 read token), built in from the release secret; blank turns TMDB off. */
@@ -202,6 +202,30 @@ class MetadataRepository(
                 return emptyList()
             } catch (e: SerializationException) {
                 AppLog.w(TAG, "Couldn't read TMDB trending", e)
+                return emptyList()
+            }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
+    }
+
+    /**
+     * Titles TMDB recommends from one film or show ([tmdbId]), for For you's "Because you watched…" shelf. Empty without
+     * a key, offline, or when TMDB can't be read. One page; callers cap how many seeds they ask.
+     */
+    suspend fun recommendationsWanted(
+        tmdbId: Long,
+        tv: Boolean,
+    ): List<TitleMatch.Wanted> {
+        if (apiKey.isBlank() || !online() || tmdbId <= 0) return emptyList()
+        val page =
+            try {
+                withContext(Dispatchers.IO) { get<Results<Hit>>(Tmdb.recommendations(tmdbId, tv, apiKey), apiKey) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
+                return emptyList()
+            } catch (e: SerializationException) {
+                AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
                 return emptyList()
             }
         return page.results.mapNotNull { hit -> hit.toWanted(tv) }
