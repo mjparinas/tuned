@@ -429,7 +429,7 @@ class PlayerScreenshots {
                 number = 7,
             )
         val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
-        val zap = ChannelZap(activity, { listOf(channel) }) { false }
+        val zap = ChannelZap(activity, { listOf(channel) }, casting = { false })
         zap.attach(root)
         activity.setContentView(root)
         zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
@@ -464,7 +464,7 @@ class PlayerScreenshots {
                 number = 7,
             )
         val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
-        val zap = ChannelZap(activity, { listOf(channel) }) { false }
+        val zap = ChannelZap(activity, { listOf(channel) }, casting = { false })
         zap.attach(root)
         activity.setContentView(root)
         zap.listener.onMediaItemTransition(MediaItem.Builder().setMediaId("7").build(), Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)

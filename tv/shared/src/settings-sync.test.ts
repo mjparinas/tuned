@@ -140,6 +140,7 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         pure_black: { b: false },
         show_sort: { s: "PROVIDER" },
         skip_credits_ms: { l: DEFAULT_TV_SETTINGS.skipCreditsMs },
+        channel_zap_delay_ms: { i: DEFAULT_TV_SETTINGS.channelZapDelayMs },
         skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
         start_on_last_channel: { b: false },
         start_tab: { s: "HOME" },

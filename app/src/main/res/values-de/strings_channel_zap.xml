@@ -2,4 +2,8 @@
 <resources>
     <!-- The channel-change card: the programme after the one on now, and when it starts. -->
     <string name="player_zap_next">Danach: %1$s um %2$s</string>
+    <string name="settings_channel_zap_delay">Verzögerung beim Umschalten</string>
+    <string name="settings_channel_zap_delay_off">Aus</string>
+    <string name="settings_channel_zap_haptic">Bei Senderwechsel vibrieren</string>
+    <string name="settings_channel_zap_haptic_summary">Ein leichter Impuls bei jedem Senderwechsel. Beachtet weiterhin „Bei Tippen vibrieren“ und die Systemeinstellung.</string>
 </resources>

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The channel-change card: the programme after the one on now, and when it starts. -->
     <string name="player_zap_next">Далее: %1$s в %2$s</string>
+    <string name="settings_channel_zap_delay">Задержка переключения каналов</string>
+    <string name="settings_channel_zap_delay_off">Выкл.</string>
+    <string name="settings_channel_zap_haptic">Вибрация при смене канала</string>
+    <string name="settings_channel_zap_haptic_summary">Лёгкая вибрация при каждой смене канала. По-прежнему учитывает «Вибрация при нажатии» и системную отдачу.</string>
 </resources>

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The channel-change card: the programme after the one on now, and when it starts. -->
     <string name="player_zap_next">A seguir: %1$s às %2$s</string>
+    <string name="settings_channel_zap_delay">Atraso ao mudar de canal</string>
+    <string name="settings_channel_zap_delay_off">Desligado</string>
+    <string name="settings_channel_zap_haptic">Vibrar ao mudar de canal</string>
+    <string name="settings_channel_zap_haptic_summary">Um toque leve em cada mudança de canal. Continua a respeitar Vibrar ao tocar e o feedback tátil do sistema.</string>
 </resources>

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The channel-change card: the programme after the one on now, and when it starts. -->
     <string name="player_zap_next">अगला: %1$s, %2$s बजे</string>
+    <string name="settings_channel_zap_delay">चैनल बदलने में देरी</string>
+    <string name="settings_channel_zap_delay_off">बंद</string>
+    <string name="settings_channel_zap_haptic">चैनल बदलते समय कंपन</string>
+    <string name="settings_channel_zap_haptic_summary">हर चैनल बदलाव पर हल्का कंपन। टैप पर कंपन और सिस्टम के टच फ़ीडबैक का सम्मान करता रहता है।</string>
 </resources>
