@@ -54,6 +54,7 @@ class SettingsPhoneOnlyTvTest {
             R.string.settings_mini_player,
             R.string.settings_background_play,
             R.string.settings_gestures,
+            R.string.settings_channel_zap_haptic,
             R.string.settings_pull_to_refresh,
             R.string.settings_vibrate,
         ).forEach { id ->

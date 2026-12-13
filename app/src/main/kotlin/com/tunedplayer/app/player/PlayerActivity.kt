@@ -272,7 +272,7 @@ class PlayerActivity : FragmentActivity() {
     }
 
     /** The channel card and quick flips; see [ChannelZap]. */
-    private val zap by lazy { ChannelZap(this, { queue }) { cast?.casting == true } }
+    private val zap by lazy { channelZapFor(this, { queue }, { cast?.casting == true }) { settings } }
 
     private val frameRate by lazy { FrameRateMatch(this) { settings.matchFrameRate && cast?.casting != true } }
 
@@ -319,9 +319,11 @@ class PlayerActivity : FragmentActivity() {
                 return@launchSafely
             }
             val item = launch.item ?: return@launchSafely finish()
-            // Start preparing this item immediately; sibling episodes/channels splice in behind it.
-            queue = listOf(item)
-            start(item, deferSiblings = launch.hasSiblings)
+            // Favourites / Search / a filter keep that list; else siblings splice in behind ([openingQueue]).
+            val flipIds = intent.getLongArrayExtra(EXTRA_FLIP)?.toList()
+            val (openQueue, deferSiblings) = openingQueue(container.db, settings, item, flipIds)
+            queue = openQueue
+            start(item, deferSiblings = deferSiblings && launch.hasSiblings)
         }
     }
 
@@ -894,8 +896,9 @@ class PlayerActivity : FragmentActivity() {
         fun start(
             context: Context,
             itemId: Long,
+            flipIds: List<Long>? = null,
         ) {
-            MiniPlayer.open(context, intent(context, itemId))
+            startPlayback(context, itemId, flipIds)
         }
 
         /** A recording of a live channel ([com.tunedplayer.app.data.Recordings]), from the device. */

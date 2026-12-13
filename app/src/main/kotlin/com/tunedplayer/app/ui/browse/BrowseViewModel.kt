@@ -141,7 +141,8 @@ private data class LiveRegionsQuery(
 class BrowseViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
-    private val container = app.container
+    // Internal so [armLiveFlipContext] can live outside this class (LargeClass).
+    internal val container = app.container
     private val items = container.db.items()
 
     init {
@@ -194,7 +195,8 @@ class BrowseViewModel(
 
     fun search(kind: ContentKind): MutableStateFlow<String> = searches.getOrPut(kind) { MutableStateFlow("") }
 
-    private val settings: StateFlow<AppSettings?> = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    // Internal so [armLiveFlipContext] can live outside this class (LargeClass).
+    internal val settings: StateFlow<AppSettings?> = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Home shelves live beside this class so BrowseViewModel stays under detekt's LargeClass limit. */
     private val home = BrowseHomeShelves(container, items, settings, viewModelScope)
@@ -244,9 +246,10 @@ class BrowseViewModel(
 
     /**
      * How long each list is, counted in the background so the first rows never wait on it ([QuickPagingSource]). The
-     * last lengths are kept in the cache folder, which signing out empties (data/AppReset).
+     * last lengths are kept in the cache folder, which signing out empties (data/AppReset). Internal so
+     * [armLiveFlipContext] can live outside this class (LargeClass).
      */
-    private val counts = ListCounts(container.db, viewModelScope, app.cacheDir.resolve(LIST_COUNTS_FILE))
+    internal val counts = ListCounts(container.db, viewModelScope, app.cacheDir.resolve(LIST_COUNTS_FILE))
 
     /** Live TV's quick filters (Sports, PPV, a country or a language), on top of the chip chosen. */
     val liveQuick = MutableStateFlow(LiveQuick())

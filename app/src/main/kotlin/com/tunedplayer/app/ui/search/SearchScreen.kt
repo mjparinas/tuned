@@ -73,6 +73,7 @@ import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.player.FlipContext
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
@@ -676,7 +677,15 @@ private fun SearchBody(
                             FavouriteButton(favourite) { onToggleFavourite(c.id, favourite) }
                         }
                     },
-                ) { onOpenFrom(hit.login) { onPlay(c.id) } }
+                ) {
+                    onOpenFrom(hit.login) {
+                        // Keep Search's channel hits as next/previous ([FlipContext]), not the whole category.
+                        if (hit.login == null) {
+                            FlipContext.arm(r.channels.mapNotNull { h -> h.row.id.takeIf { h.login == null } })
+                        }
+                        onPlay(c.id)
+                    }
+                }
             }
             // Films play on tap/OK (UHF's extra Play step); details stay on a long press on the phone.
             section(R.string.tab_movies, r.movies) { hit ->
