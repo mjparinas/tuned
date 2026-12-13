@@ -458,6 +458,9 @@
     <string name="live_filter_adult">Erwachsene</string>
     <string name="live_filter_adult_locked">Erfordert die Eltern-PIN</string>
     <string name="continue_watching">Weiterschauen</string>
+    <string name="continue_syncing">Synchronisiere…</string>
+    <string name="continue_synced_just_now">Gerade synchronisiert</string>
+    <string name="continue_sync_failed">Synchronisierung fehlgeschlagen</string>
     <string name="continue_episode">%1$s · S%2$d F%3$d</string>
     <string name="continue_edit">Bearbeiten</string>
     <string name="continue_remove">Aus Weiterschauen entfernen</string>

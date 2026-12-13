@@ -13,6 +13,7 @@
     <string name="for_you_favourite_shows">Serie preferite</string>
     <string name="for_you_new">Novità per te</string>
     <string name="for_you_watchlist">Lista Trakt</string>
+    <string name="for_you_because_you_watched">Perché hai guardato %1$s</string>
     <string name="for_you_trending_movies">Film di tendenza</string>
     <string name="for_you_trending_shows">Serie di tendenza</string>
     <string name="for_you_popular_movies">Film popolari</string>

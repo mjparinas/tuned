@@ -113,6 +113,7 @@ class LibraryViewModel(
     ) {
         viewModelScope.launchSafely("Library") {
             if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
+            CloudSyncWorker.syncSoon(getApplication())
             CloudSyncWorker.schedule(getApplication())
         }
     }
@@ -126,6 +127,7 @@ class LibraryViewModel(
             val ids = db.items().realEpisodesForShow(showKey).map { it.id }
             if (ids.isEmpty()) return@launchSafely
             if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
+            CloudSyncWorker.syncSoon(getApplication())
             CloudSyncWorker.schedule(getApplication())
         }
     }

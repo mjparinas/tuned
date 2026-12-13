@@ -13,6 +13,7 @@
     <string name="for_you_favourite_shows">المسلسلات المفضّلة</string>
     <string name="for_you_new">جديد لك</string>
     <string name="for_you_watchlist">قائمة Trakt</string>
+    <string name="for_you_because_you_watched">لأنك شاهدت %1$s</string>
     <string name="for_you_trending_movies">أفلام رائجة</string>
     <string name="for_you_trending_shows">مسلسلات رائجة</string>
     <string name="for_you_popular_movies">أفلام شائعة</string>

@@ -26,6 +26,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.CloudSync
 import com.tunedplayer.app.core.TvHandoff
 import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.data.ServerFlags
@@ -248,7 +249,16 @@ fun TunedAccountRows(vm: TunedAccountViewModel = viewModel()) {
                 LockedRow(stringResource(R.string.tuned_account_backup_now))
             } else {
                 SettingRow(
-                    stringResource(R.string.tuned_account_backup_now),
+                    // A failed or offline run turns the row into Try again (Melvin feedback rules).
+                    stringResource(
+                        if (backupResult == TunedAccountViewModel.BackupResult.FAILED ||
+                            (!status.running && status.problem == CloudSyncRepository.Problem.OFFLINE)
+                        ) {
+                            R.string.tuned_account_try_again
+                        } else {
+                            R.string.tuned_account_backup_now
+                        },
+                    ),
                     backupText(status, backupResult),
                     onClick = vm::backUpNow,
                     trailing = if (status.running) ({ RowSpinner() }) else null,
@@ -290,6 +300,10 @@ private fun statusText(status: CloudSyncRepository.Status): String = when {
 
     status.lastSyncAt == 0L -> {
         stringResource(R.string.tuned_account_never)
+    }
+
+    CloudSync.justNow(status.lastSyncAt, System.currentTimeMillis()) -> {
+        stringResource(R.string.tuned_account_backed_up)
     }
 
     else -> {
