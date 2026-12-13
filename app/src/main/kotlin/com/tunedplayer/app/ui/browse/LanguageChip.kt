@@ -122,8 +122,10 @@ private fun TitleLanguageSheet(
         stringResource(
             if (kind == ContentKind.MOVIE) R.string.title_language_movies else R.string.title_language_shows,
         )
+    // On a TV the remote shows where it is with an outline on each chip, and starts on the first language.
+    val ring = Modifier.focusRing(MaterialTheme.shapes.small, MaterialTheme.colorScheme.primary)
+    val start = rememberStartFocus()
     TunedSheet(onDismissRequest = onClose) {
-        val start = rememberStartFocus()
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).semantics { heading() })
@@ -133,7 +135,7 @@ private fun TitleLanguageSheet(
                         onClose()
                     }) { Text(stringResource(R.string.live_filters_clear)) }
                 }
-                TextButton(onClick = onClose, modifier = Modifier.startFocus(start)) {
+                TextButton(onClick = onClose) {
                     Text(stringResource(R.string.live_filters_done))
                 }
             }
@@ -149,16 +151,16 @@ private fun TitleLanguageSheet(
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp).semantics { heading() },
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        languages.forEach { (code, tags) ->
+                        languages.forEachIndexed { i, (code, tags) ->
                             val on = chosen?.code == code
                             FilterChip(
+                                modifier = if (i == 0) Modifier.startFocus(start).then(ring) else ring,
                                 selected = on,
                                 onClick = {
                                     onPick(if (on) null else LivePlace.Language(code, tags))
                                     onClose()
                                 },
                                 label = { Text(languageName(code)) },
-                                modifier = Modifier.focusRing(),
                             )
                         }
                     }
