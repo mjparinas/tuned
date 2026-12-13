@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">帮助</string>
+    <string name="help_summary">如何设置 Tuned，以及常见问题的简短解答。需要更多时打开 Tuned 的指南。</string>
+    <string name="help_intro">简短解答和 Tuned 指南链接。除非使用报告问题，否则不会发送任何内容。</string>
+    <string name="help_header_howto">如何…</string>
+    <string name="help_header_snags">常见问题</string>
+    <string name="help_header_more">更多</string>
+    <string name="help_howto_xtream">添加 Xtream Codes 播放列表</string>
+    <string name="help_howto_xtream_summary">来自服务商的服务器、用户名和密码</string>
+    <string name="help_howto_m3u">添加 M3U 播放列表</string>
+    <string name="help_howto_m3u_summary">播放列表链接或本机上的文件</string>
+    <string name="help_howto_mac">添加 MAC 门户</string>
+    <string name="help_howto_mac_summary">门户地址以及服务商登记的 MAC</string>
+    <string name="help_howto_tv_phone">用手机在电视上登录</string>
+    <string name="help_howto_tv_phone_summary">在手机上输入一次登录信息；电视会收到</string>
+    <string name="help_howto_guide">设置电视节目指南</string>
+    <string name="help_howto_guide_summary">指南链接、时区和频道匹配</string>
+    <string name="help_snag_not_working">频道无法播放</string>
+    <string name="help_snag_not_working_summary">完全加载不了，或只有一个频道失败</string>
+    <string name="help_snag_not_working_answer">试试不同分组里的几个频道。若只有一个失败，多半是服务商那边该频道不可用。若全部失败，检查订阅、是否有其他设备占用连接，然后重启路由器和盒子。错误的日期和时间也会导致安全连接失败。</string>
+    <string name="help_snag_buffering">缓冲或卡顿</string>
+    <string name="help_snag_buffering_summary">画面不停停下来追赶进度</string>
+    <string name="help_snag_buffering_answer">通常是服务商服务器或你的网络。在本机测速，靠近路由器或改用有线，并在设置 › 播放 › 缓冲中选择流畅（更少卡顿）。若每个播放器在同一时段都缓冲，请告知服务商。</string>
+    <string name="help_snag_guide">电视指南为空或错误</string>
+    <string name="help_snag_guide_summary">没有节目，或时间差一小时</string>
+    <string name="help_snag_guide_answer">Xtream 和 MAC 门户自带指南；M3U 播放列表需要指南链接。检查设置 › 指南与刷新以及时区。单个频道差一小时可从其指南的日历按钮修正。</string>
+    <string name="help_snag_errors">服务商错误信息</string>
+    <string name="help_snag_errors_summary">登录被拒、已过期或连接数过多</string>
+    <string name="help_snag_errors_answer">多数信息来自服务商，不是 Tuned。已过期通常表示订阅结束。连接数过多表示另一台设备已在观看。登录错误常是服务器、用户名或密码打错。</string>
+    <string name="help_snag_user_agent">拒绝 Tuned 的服务器</string>
+    <string name="help_snag_user_agent_summary">频道在其他应用能播，这里不行</string>
+    <string name="help_snag_user_agent_answer">有些服务器只响应认识的播放器。打开设置 › 更新与高级 › 用户代理，试试 VLC 或列表中的其他名称，然后再播一个频道。</string>
+    <string name="help_snag_open_hint">Tuned 网站上的完整指南有更长的检查清单和配图。</string>
+    <string name="help_open_guide">打开指南</string>
+    <string name="help_all_guides">浏览全部指南</string>
+    <string name="help_all_guides_summary">tunedplayer.com 上所有“如何…”与故障排除文章</string>
+</resources>

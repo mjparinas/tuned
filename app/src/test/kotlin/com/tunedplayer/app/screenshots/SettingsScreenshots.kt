@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,6 +29,7 @@ import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HelpRoute
 import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
@@ -129,6 +131,24 @@ class SettingsScreenshots : Screenshots() {
         SettingsPageRoute(SettingsPage.PLAYBACK.name),
         wait = text(R.string.settings_resume),
         then = { compose.onNodeWithText(text(R.string.settings_audio_delay)).performScrollTo() },
+    )
+
+    /** Help, under Troubleshooting in Settings › Updates and advanced. */
+    @Test
+    fun help() = shot("settings-help", HelpRoute, wait = text(R.string.help_header_howto))
+
+    /** A common-snag answer dialog on Help, with Open the guide. */
+    @Test
+    fun helpSnagDialog() = shot(
+        "settings-help-snag",
+        HelpRoute,
+        wait = text(R.string.help_snag_not_working),
+        then = {
+            compose.onNodeWithText(text(R.string.help_snag_not_working)).performScrollTo().performClick()
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(hasText(text(R.string.help_open_guide))).fetchSemanticsNodes().isNotEmpty()
+            }
+        },
     )
 
     /** Report a problem, under Troubleshooting in Settings › About. */

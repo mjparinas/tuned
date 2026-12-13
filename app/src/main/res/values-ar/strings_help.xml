@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">المساعدة</string>
+    <string name="help_summary">كيفية إعداد Tuned وإجابات قصيرة للمشاكل الشائعة. يفتح أدلة Tuned عندما تريد المزيد.</string>
+    <string name="help_intro">إجابات قصيرة وروابط إلى أدلة Tuned. لا يُرسل شيء إلا إذا استخدمت الإبلاغ عن مشكلة.</string>
+    <string name="help_header_howto">كيفية…</string>
+    <string name="help_header_snags">مشاكل شائعة</string>
+    <string name="help_header_more">المزيد</string>
+    <string name="help_howto_xtream">إضافة قائمة Xtream Codes</string>
+    <string name="help_howto_xtream_summary">الخادم واسم المستخدم وكلمة المرور من مزوّدك</string>
+    <string name="help_howto_m3u">إضافة قائمة M3U</string>
+    <string name="help_howto_m3u_summary">رابط قائمة أو ملف على هذا الجهاز</string>
+    <string name="help_howto_mac">إضافة بوابة MAC</string>
+    <string name="help_howto_mac_summary">عنوان البوابة وعنوان MAC الذي سجّله مزوّدك</string>
+    <string name="help_howto_tv_phone">تسجيل الدخول على التلفاز بالهاتف</string>
+    <string name="help_howto_tv_phone_summary">اكتب بيانات الدخول مرة على الهاتف؛ يصل التلفاز إليها</string>
+    <string name="help_howto_guide">إعداد دليل التلفاز</string>
+    <string name="help_howto_guide_summary">روابط الدليل والمناطق الزمنية ومطابقة القنوات</string>
+    <string name="help_snag_not_working">القنوات لا تعمل</string>
+    <string name="help_snag_not_working_summary">لا يُحمَّل شيء، أو تفشل قناة بينما تعمل أخرى</string>
+    <string name="help_snag_not_working_answer">جرّب بضع قنوات من مجموعات مختلفة. إذا فشلت واحدة فقط فالقناة متوقفة لدى المزوّد. إذا فشل كل شيء فتحقق من الاشتراك ومن أن جهازًا آخر لا يستخدم اتصالك، ثم أعد تشغيل الموجّه والجهاز. التاريخ والوقت الخاطئان قد يكسران الاتصالات الآمنة أيضًا.</string>
+    <string name="help_snag_buffering">تخزين مؤقت أو توقفات</string>
+    <string name="help_snag_buffering_summary">الصورة تتوقف مرارًا لتلحق</string>
+    <string name="help_snag_buffering_answer">عادة خادم المزوّد أو الإنترنت. اختبر السرعة على هذا الجهاز، اقترب من الموجّه أو استخدم كابلًا، وفي الإعدادات › التشغيل › التخزين المؤقت اختر سلس (توقفات أقل). إذا خُزّن مؤقتًا كل مشغّل في الوقت نفسه فأخبر المزوّد.</string>
+    <string name="help_snag_guide">دليل التلفاز فارغ أو خاطئ</string>
+    <string name="help_snag_guide_summary">لا برامج، أو الأوقات متأخرة ساعة</string>
+    <string name="help_snag_guide_answer">Xtream وبوابات MAC يجلبان دليلهما؛ قائمة M3U تحتاج رابط دليل. تحقق من الإعدادات › الدليل والتحديث والمنطقة الزمنية. قناة واحدة متأخرة ساعة يمكن إصلاحها من زر التقويم في دليلها.</string>
+    <string name="help_snag_errors">رسائل خطأ المزوّد</string>
+    <string name="help_snag_errors_summary">رُفض الدخول أو انتهت الصلاحية أو اتصالات كثيرة</string>
+    <string name="help_snag_errors_answer">معظم الرسائل من المزوّد لا من Tuned. انتهت الصلاحية تعني عادة انتهاء الاشتراك. اتصالات كثيرة تعني أن جهازًا آخر يشاهد. دخول خاطئ غالبًا خطأ إملائي في الخادم أو اسم المستخدم أو كلمة المرور.</string>
+    <string name="help_snag_user_agent">خوادم ترفض Tuned</string>
+    <string name="help_snag_user_agent_summary">القنوات تعمل في تطبيق آخر لا هنا</string>
+    <string name="help_snag_user_agent_answer">بعض الخوادم لا تجيب إلا مشغّلات تعرفها. افتح الإعدادات › التحديثات والخيارات المتقدمة › وكيل المستخدم وجرّب VLC أو اسمًا آخر من القائمة، ثم شغّل قناة مرة أخرى.</string>
+    <string name="help_snag_open_hint">الدليل الكامل على موقع Tuned فيه قائمة أطول وصور.</string>
+    <string name="help_open_guide">فتح الدليل</string>
+    <string name="help_all_guides">تصفّح كل الأدلة</string>
+    <string name="help_all_guides_summary">كل مقالات كيفية… وحل المشكلات على tunedplayer.com</string>
+</resources>

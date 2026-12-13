@@ -39,6 +39,7 @@ import com.tunedplayer.app.diagnostics.ProblemReport
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.premium.PremiumRow
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HelpRoute
 import com.tunedplayer.app.ui.common.DialogWideMaxWidth
 import com.tunedplayer.app.ui.common.TunedDialog
 import com.tunedplayer.app.ui.common.isTelevision
@@ -71,6 +72,13 @@ internal fun AboutPage(
         stringResource(R.string.settings_auto_report_summary),
     ) { on -> vm.update { it.copy(autoReport = on) } }
     SectionHeader(stringResource(R.string.settings_header_troubleshooting))
+    // Help is opt-in: short How to… answers and deep links into the website guides, never a first-run tour.
+    SettingRow(
+        stringResource(R.string.help_title),
+        stringResource(R.string.help_summary),
+        onClick = { onOpen(HelpRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
     // A TV has no keyboard to say what happened (Melvin, 2026-11-21: "on android tv, remove report a problem because
     // people can't type"); there, Logs' Report button sends everything with one press.
     if (!isTelevision()) ReportProblemRow()

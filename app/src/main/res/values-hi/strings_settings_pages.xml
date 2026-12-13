@@ -13,7 +13,7 @@
     <string name="settings_page_reliability_summary">फिर से कनेक्ट करना, बैकअप कॉपी, ऑटो-ट्यून और चैनल की स्थिति</string>
     <string name="settings_page_appearance_summary">थीम, रंग, पूरा काला, अगली स्क्रीन तैयार रखें और टीवी स्क्रीन कैलिब्रेशन</string>
     <string name="settings_page_about">अपडेट और उन्नत</string>
-    <string name="settings_page_about_summary">अपडेट, यूज़र एजेंट और लॉग</string>
+    <string name="settings_page_about_summary">अपडेट, यूज़र एजेंट, मदद और लॉग</string>
     <string name="settings_header_hidden">क्या छिपा है</string>
     <string name="settings_header_network">नेटवर्क</string>
     <string name="settings_header_guide">गाइड</string>

@@ -8,6 +8,7 @@ import com.tunedplayer.app.ui.settings.CaptionSettingsScreen
 import com.tunedplayer.app.ui.settings.ChannelHealthScreen
 import com.tunedplayer.app.ui.settings.DeveloperLogScreen
 import com.tunedplayer.app.ui.settings.FavouriteOrderScreen
+import com.tunedplayer.app.ui.settings.HelpScreen
 import com.tunedplayer.app.ui.settings.HiddenGroupsScreen
 import com.tunedplayer.app.ui.settings.HomeCarouselsScreen
 import com.tunedplayer.app.ui.settings.HomeRowsScreen
@@ -51,6 +52,9 @@ import kotlinx.serialization.Serializable
 
 /** Settings › Updates and advanced › Logs. */
 @Serializable data object DeveloperLogRoute
+
+/** Settings › Updates and advanced › Help. */
+@Serializable data object HelpRoute
 
 /** Settings › Appearance › Calibrate screen (Android TV). */
 @Serializable data object TvScreenCalibrateRoute
@@ -98,6 +102,7 @@ fun NavGraphBuilder.settingsScreens(app: AppNav) {
     composable<MergeGroupsRoute> { MergeGroupsScreen(onBack = { app.nav.popBackStack() }) }
     composable<OrderGroupsRoute> { OrderGroupsScreen(onBack = { app.nav.popBackStack() }) }
     composable<DeveloperLogRoute> { DeveloperLogScreen(onBack = { app.nav.popBackStack() }) }
+    composable<HelpRoute> { HelpScreen(onBack = { app.nav.popBackStack() }) }
     composable<TvScreenCalibrateRoute> {
         val vm: SettingsViewModel = viewModel()
         TvScreenCalibrateScreen(

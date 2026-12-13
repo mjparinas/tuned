@@ -34,6 +34,11 @@ export interface Details {
     /** In minutes; a show's usual episode length. */
     runtime: number | null;
     genres: string[];
+    /**
+     * TMDB genre ids from the details page (or the shared cache). Used for Movies/Shows genre filters on the TV apps
+     * ([title-genre]); missing on answers saved before ids were kept.
+     */
+    genreIds?: number[];
     poster: string | null;
     backdrop: string | null;
     cast: Person[];
@@ -536,6 +541,10 @@ export class Tmdb {
                       })),
                   ) satisfies AgeRating[]);
             const scores = await this.scores(Number(d.id), tv);
+            const genreRows = ((d.genres ?? []) as Json[]).map((g) => ({
+                id: Number(g.id),
+                name: String(g.name ?? ""),
+            }));
             const details = {
                 tmdbId: Number(d.id),
                 title: String(d.title ?? d.name ?? query.title),
@@ -543,7 +552,8 @@ export class Tmdb {
                 year: yearOf(d.release_date ?? d.first_air_date),
                 rating: Number.isFinite(rating) && rating > 0 ? Math.round(rating * 10) / 10 : null,
                 runtime: Number.isFinite(runtime) && runtime > 0 ? runtime : null,
-                genres: ((d.genres ?? []) as Json[]).map((g) => String(g.name ?? "")).filter(Boolean),
+                genres: genreRows.map((g) => g.name).filter(Boolean),
+                genreIds: genreRows.map((g) => g.id).filter((id) => Number.isFinite(id) && id > 0),
                 poster: image(IMAGES, d.poster_path),
                 backdrop: image(BACKDROPS, d.backdrop_path),
                 cast: ((d.credits?.cast ?? []) as Json[]).slice(0, 12).map((c) => ({
@@ -690,7 +700,7 @@ export class Tmdb {
 
     /**
      * Titles TMDB recommends from one film or show (`/{movie|tv}/{id}/recommendations`), as `read` makes them (For
-     * you's "Because you watched…"). Kept a day; empty without a key. Android wires the shelf first; TV apps follow.
+     * you's "Because you watched…" on Android, Samsung and Vega). Kept a day; empty without a key.
      */
     async recommendations<T>(tmdbId: number, tv: boolean, read: (page: unknown) => T[]): Promise<T[]> {
         if (!this.providerEnabled || !Number.isFinite(tmdbId) || tmdbId <= 0) return [];
@@ -723,6 +733,7 @@ export function sharedRowToDetails(row: SharedMetaRow): Details {
         rating: row.rating ?? null,
         runtime: parseRuntime(row.runtime),
         genres: Array.isArray(row.genres) ? row.genres.filter(Boolean) : [],
+        genreIds: Array.isArray(row.genreIds) ? row.genreIds.filter((id) => typeof id === "number" && id > 0) : [],
         poster: row.poster ?? null,
         backdrop: row.backdrop ?? null,
         cast: (row.cast ?? [])
@@ -760,7 +771,7 @@ export function detailsToSharedRow(key: string, details: Details, fetchedAt: num
         poster: details.poster,
         backdrop: details.backdrop,
         genres: details.genres,
-        genreIds: [],
+        genreIds: details.genreIds ?? [],
         cast: details.cast.map((c) => ({
             name: c.name,
             character: c.character,
