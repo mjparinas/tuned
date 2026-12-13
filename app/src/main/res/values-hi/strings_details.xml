@@ -5,6 +5,7 @@
     <string name="details_resume">जारी रखें</string>
     <string name="details_cast">कलाकार</string>
     <string name="play_now">अभी चलाएं</string>
+    <string name="details_age_rating">आयु रेटिंग %1$s</string>
     <string name="details_source">विवरण The Movie Database (TMDB) से</string>
     <string name="details_no_key">इस बिल्ड में TMDB कुंजी नहीं है, इसलिए रेटिंग, सारांश और ट्रेलर बंद हैं।</string>
 </resources>

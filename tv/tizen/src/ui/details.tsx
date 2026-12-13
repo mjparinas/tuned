@@ -92,7 +92,9 @@ function Meta(props: { item: Item; details: Details | null }) {
     const rating = props.details?.rating ?? props.item.rating;
     const year = props.item.year ?? props.details?.year;
     const genres = props.details?.genres.length ? props.details.genres.slice(0, 3).join(", ") : props.item.group;
-    const line = [year, rating ? t.rating(rating) : null, runtimeText(props.details?.runtime), genres].filter(Boolean).join(" · ");
+    const line = [props.details?.certification, year, rating ? t.rating(rating) : null, runtimeText(props.details?.runtime), genres]
+        .filter(Boolean)
+        .join(" · ");
     return line ? <p class="muted">{line}</p> : null;
 }
 

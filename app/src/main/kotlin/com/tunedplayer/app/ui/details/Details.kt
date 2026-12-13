@@ -57,6 +57,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -260,16 +262,35 @@ fun tvDetailsBackdropHeight(screenHeight: Dp): Dp = screenHeight.coerceAtLeast(0
 
 private const val TV_BACKDROP_OF_SCREEN = 0.42f
 
-/** Year, runtime and rating on one line. */
+/** Age rating, TMDB score, year and runtime on one line. */
 @Composable
 fun MetaLine(details: Metadata?) {
     if (details == null) return
     val locale = LocalConfiguration.current.locales[0]
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        details.certification?.let { CertificationChip(it) }
         details.rating?.let { RatingChip(String.format(locale, "%.1f", it)) }
         listOfNotNull(details.year, details.runtime).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** PG-13 / TV-14 from TMDB on the film and show page (age rating, beside the star score). */
+@Composable
+private fun CertificationChip(text: String) {
+    val label = stringResource(R.string.details_age_rating, text)
+    Surface(
+        shape = RoundedCornerShape(6.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.semantics { contentDescription = label },
+    ) {
+        Text(
+            text,
+            Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

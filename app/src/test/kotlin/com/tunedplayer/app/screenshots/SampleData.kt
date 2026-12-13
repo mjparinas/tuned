@@ -174,31 +174,33 @@ object SampleData {
                     fetchedAt = now,
                     // A drawn title logo over Harbour Town's hero, as TMDB's clearlogos are; the other shows keep text.
                     logo = if (i == 0) titleLogo(show) else null,
+                    certification = listOf("TV-14", "TV-PG", "TV-MA", "TV-Y7")[i % 4],
                 ),
             )
         }
         // The films' TMDB ratings, as their posters' stars show them and Top rated sorts them; the last has too few
-        // votes for one, so it goes last.
+        // votes for one, so it goes last. The first film's page is full so its age rating shows beside the star score.
         movies.forEachIndexed { i, (name, _) ->
             db.metadata().upsert(
                 MetadataEntity(
                     cacheKey = "movie|$name",
                     found = true,
-                    full = false,
+                    full = i == 0,
                     tmdbId = 500L + i,
                     title = name,
-                    year = null,
-                    overview = null,
+                    year = if (i == 0) "2023" else null,
+                    overview = if (i == 0) "A quiet harbour town faces a winter that won't end." else null,
                     rating = if (i == movies.lastIndex) null else 4.1 + (i * 13 % 50) / 10.0,
                     poster = null,
                     backdrop = null,
-                    genres = "",
-                    runtime = null,
+                    genres = if (i == 0) "Drama" else "",
+                    runtime = if (i == 0) "1h 48m" else null,
                     cast = "",
                     trailer = null,
                     fetchedAt = now,
                     // The first film's page draws its title logo in place of the name.
                     logo = if (i == 0) titleLogo(name) else null,
+                    certification = if (i == 0) "PG-13" else null,
                 ),
             )
         }

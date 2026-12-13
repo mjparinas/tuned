@@ -38,7 +38,7 @@ import com.tunedplayer.app.diagnostics.AppLog
         ShowDetailsEntity::class,
         DeferredEpisodeEntity::class,
     ],
-    version = 31,
+    version = 32,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -139,6 +139,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_28_29,
                 MIGRATION_29_30,
                 MIGRATION_30_31,
+                MIGRATION_31_32,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -570,6 +571,14 @@ abstract class TunedDatabase : RoomDatabase() {
                         "CREATE TABLE IF NOT EXISTS `group_merge_members` (`itemId` INTEGER NOT NULL, `sourceGroup` TEXT NOT NULL, " +
                             "PRIMARY KEY(`itemId`))",
                     )
+                }
+            }
+
+        /** TMDB's age rating (PG-13, TV-14, …) on a film or show page, kept with the rest of its details. */
+        val MIGRATION_31_32 =
+            object : Migration(31, 32) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `certification` TEXT")
                 }
             }
 
