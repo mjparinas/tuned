@@ -87,5 +87,13 @@ object Mdblist {
         }
     }
 
+    /**
+     * Rotten Tomatoes' fresh / full-popcorn cut-off: 60% and up draws the tomato or filled bucket; below that the
+     * splat or spilled popcorn.
+     */
+    fun fresh(score: Int): Boolean = score >= FRESH_SCORE
+
+    private const val FRESH_SCORE = 60
+
     private fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
 }
