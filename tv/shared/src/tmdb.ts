@@ -43,10 +43,97 @@ export interface Details {
      * TV can draw. Missing (undefined) on an answer saved before logos were kept, which is refreshed behind the page.
      */
     logo?: string | null;
+    /**
+     * Age rating / certification (PG-13, TV-14, …), or null when TMDB has none. Missing (undefined) on an answer saved
+     * before certifications were kept, which is refreshed behind the page.
+     */
+    certification?: string | null;
+    /** Rotten Tomatoes Tomatometer 0–100 from MDBList, or null when unknown. */
+    tomatoMeter?: number | null;
+    /** Rotten Tomatoes Popcornmeter 0–100 from MDBList, or null when unknown. */
+    popcornMeter?: number | null;
+    /** IMDb score out of 10 from MDBList, or null when unknown. */
+    imdbRating?: number | null;
+    /** IMDb vote count from MDBList, or null when unknown. */
+    imdbVotes?: number | null;
 }
 
-/** A details answer saved before title logos were kept: shown at once, then asked for again behind the page. */
-const noLogoYet = (saved: Details) => saved.logo === undefined;
+/** One MDBList rating source (`tomatoes`, `popcorn` / `tomatoesaudience`, `imdb`). */
+export interface MdblistRating {
+    source?: string | null;
+    value?: number | null;
+    votes?: number | null;
+}
+
+/** Pulls Tomatometer, Popcornmeter and IMDb from MDBList's ratings array (core/Mdblist.scores). */
+export function mdblistScores(ratings: readonly MdblistRating[]): {
+    tomatoMeter: number | null;
+    popcornMeter: number | null;
+    imdbRating: number | null;
+    imdbVotes: number | null;
+} {
+    let tomatoMeter: number | null = null;
+    let popcornMeter: number | null = null;
+    let imdbRating: number | null = null;
+    let imdbVotes: number | null = null;
+    for (const rating of ratings) {
+        const source = (rating.source ?? "").toLowerCase().trim();
+        const value = typeof rating.value === "number" && rating.value > 0 ? rating.value : null;
+        if (value == null) continue;
+        if (source === "tomatoes") tomatoMeter = Math.min(100, Math.max(0, Math.round(value)));
+        else if (source === "popcorn" || source === "tomatoesaudience" || source === "audience") {
+            popcornMeter = Math.min(100, Math.max(0, Math.round(value)));
+        } else if (source === "imdb") {
+            imdbRating = Math.min(10, Math.max(0, Math.round(value * 10) / 10));
+            imdbVotes = typeof rating.votes === "number" && rating.votes > 0 ? rating.votes : null;
+        }
+    }
+    return { tomatoMeter, popcornMeter, imdbRating, imdbVotes };
+}
+
+/** Compact vote count for the IMDb line ("71.3k"), or null. */
+export function formatImdbVotes(votes: number | null | undefined): string | null {
+    if (!votes || votes <= 0) return null;
+    if (votes >= 1_000_000) return `${(votes / 1_000_000).toFixed(1)}m`;
+    if (votes >= 1_000) return `${(votes / 1_000).toFixed(1)}k`;
+    return String(votes);
+}
+
+/** A details answer saved before title logos or age ratings were kept: shown at once, then asked for again. */
+const needsDetailsRefresh = (saved: Details) => saved.logo === undefined || saved.certification === undefined;
+
+/** One country's age rating from TMDB (Android's Tmdb.AgeRating). */
+export interface AgeRating {
+    country: string;
+    rating: string;
+    /** Movie release type (theatrical 3, digital 4, …); 0 for a TV content rating. */
+    type?: number;
+}
+
+/**
+ * The age rating to show: the TV's [country] first, then US, then CA / GB / AU, then any (Android's Tmdb.certification).
+ * For films, theatrical beats digital beats the rest in that country.
+ */
+export function pickCertification(ratings: readonly AgeRating[], country: string | null | undefined): string | null {
+    const usable = ratings
+        .map((r) => ({ country: (r.country ?? "").trim(), rating: (r.rating ?? "").trim(), type: r.type ?? 0 }))
+        .filter((r) => r.rating && r.country);
+    if (!usable.length) return null;
+    const want = (country ?? "").trim().toUpperCase();
+    const prefer = want.length === 2 ? want : "";
+    const rank = (type: number) => (type === 3 ? 0 : type === 4 ? 1 : type === 0 ? 2 : 3);
+    const bestIn = (cc: string) => {
+        const forCountry = usable.filter((r) => r.country.toUpperCase() === cc);
+        if (!forCountry.length) return null;
+        return forCountry.sort((a, b) => rank(a.type) - rank(b.type) || a.rating.localeCompare(b.rating))[0]!.rating;
+    };
+    return (
+        (prefer && bestIn(prefer)) ||
+        bestIn("US") ||
+        ["CA", "GB", "AU"].map(bestIn).find(Boolean) ||
+        usable.sort((a, b) => rank(a.type) - rank(b.type) || a.rating.localeCompare(b.rating))[0]!.rating
+    );
+}
 
 /** Title logos: about 500 pixels wide is sharp at 110 dp tall (core/Tmdb.LOGOS). */
 export const LOGOS = "https://image.tmdb.org/t/p/w500";
@@ -265,17 +352,20 @@ export class Tmdb {
     private readonly key: string;
     private readonly now: () => number;
     private readonly language: string;
+    private readonly mdblistKey: string;
 
     /**
      * `key` is a v3 API key (in the link) or a v4 read token (in a header); empty turns TMDB off. `language` is the
-     * TV's ("fr-CA"), for names and summaries in it where TMDB has them.
+     * TV's ("fr-CA"), for names and summaries in it where TMDB has them. `mdblistKey` adds Tomatometer / Popcornmeter /
+     * IMDb once a details page is opened; blank leaves those off.
      */
-    constructor(fetch: Fetch, store: KeyValueStore, key: string, now: () => number = Date.now, language = "en-CA") {
+    constructor(fetch: Fetch, store: KeyValueStore, key: string, now: () => number = Date.now, language = "en-CA", mdblistKey = "") {
         this.fetch = fetch;
         this.store = store;
         this.key = key;
         this.now = now;
         this.language = language;
+        this.mdblistKey = mdblistKey.trim();
     }
 
     get enabled(): boolean {
@@ -365,7 +455,7 @@ export class Tmdb {
         const wantYear = query.year ?? year;
         const tv = kind === "show";
         const cacheKey = `${kind}.${query.title.toLowerCase()}.${wantYear ?? ""}.${this.language}`;
-        return this.refreshing(cacheKey, noLogoYet, async () => {
+        return this.refreshing(cacheKey, needsDetailsRefresh, async () => {
             const params: Record<string, string> = { query: query.title, include_adult: "false" };
             if (wantYear) params[tv ? "first_air_date_year" : "primary_release_year"] = String(wantYear);
             let results = ((await this.get(this.url(`/search/${tv ? "tv" : "movie"}`, params))).results ?? []) as Json[];
@@ -375,11 +465,12 @@ export class Tmdb {
             }
             const hit = results[0];
             if (!hit?.id) return null;
-            // Title logos ride on the same request: the TV's language, English and language-neutral.
+            // Title logos and age ratings ride on the same request: the TV's language, English and language-neutral.
             const lang = this.language.toLowerCase().split(/[-_]/)[0];
+            const country = this.language.split(/[-_]/)[1] ?? null;
             const d = await this.get(
                 this.url(`/${tv ? "tv" : "movie"}/${hit.id}`, {
-                    append_to_response: "credits,videos,images",
+                    append_to_response: tv ? "credits,videos,images,content_ratings" : "credits,videos,images,release_dates",
                     include_image_language: [...new Set([lang, "en"])]
                         .filter((l) => /^[a-z]{2}$/.test(l))
                         .concat("null")
@@ -406,6 +497,19 @@ export class Tmdb {
                         official: !!v.official,
                     }) satisfies Video,
             );
+            const ageRatings: AgeRating[] = tv
+                ? (((d.content_ratings?.results ?? []) as Json[]).map((r) => ({
+                      country: String(r.iso_3166_1 ?? ""),
+                      rating: String(r.rating ?? ""),
+                  })) satisfies AgeRating[])
+                : (((d.release_dates?.results ?? []) as Json[]).flatMap((c) =>
+                      ((c.release_dates ?? []) as Json[]).map((r) => ({
+                          country: String(c.iso_3166_1 ?? ""),
+                          rating: String(r.certification ?? ""),
+                          type: Number(r.type) || 0,
+                      })),
+                  ) satisfies AgeRating[]);
+            const scores = await this.scores(Number(d.id), tv);
             return {
                 tmdbId: Number(d.id),
                 title: String(d.title ?? d.name ?? query.title),
@@ -425,8 +529,37 @@ export class Tmdb {
                 seasons: tv && Number.isFinite(Number(d.number_of_seasons)) ? Number(d.number_of_seasons) : null,
                 trailer: trailer(videos),
                 logo: pickLogo(logos, lang),
+                certification: pickCertification(ageRatings, country),
+                tomatoMeter: scores.tomatoMeter,
+                popcornMeter: scores.popcornMeter,
+                imdbRating: scores.imdbRating,
+                imdbVotes: scores.imdbVotes,
             } satisfies Details;
         });
+    }
+
+    /** Tomatometer / Popcornmeter / IMDb from MDBList for a TMDB id; empty when the key is blank or the ask fails. */
+    private async scores(
+        tmdbId: number,
+        tv: boolean,
+    ): Promise<{
+        tomatoMeter: number | null;
+        popcornMeter: number | null;
+        imdbRating: number | null;
+        imdbVotes: number | null;
+    }> {
+        const empty = { tomatoMeter: null, popcornMeter: null, imdbRating: null, imdbVotes: null };
+        if (!this.mdblistKey || !tmdbId) return empty;
+        try {
+            const kind = tv ? "show" : "movie";
+            const url = `https://api.mdblist.com/tmdb/${kind}/${tmdbId}?apikey=${encodeURIComponent(this.mdblistKey)}`;
+            const res = await this.fetch(url);
+            if (!res.ok) return empty;
+            const body = (await res.json()) as { ratings?: MdblistRating[] };
+            return mdblistScores(body.ratings ?? []);
+        } catch {
+            return empty;
+        }
     }
 
     /** One season's episodes with their real names, summaries and stills. */
@@ -498,6 +631,17 @@ export class Tmdb {
         const kind = tv ? "tv" : "movie";
         const load = async () => read(await this.get(this.url(`/trending/${kind}/week`)));
         return (await this.cached(`trending.${kind}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
+    }
+
+    /**
+     * Titles TMDB recommends from one film or show (`/{movie|tv}/{id}/recommendations`), as `read` makes them (For
+     * you's "Because you watched…"). Kept a day; empty without a key. Android wires the shelf first; TV apps follow.
+     */
+    async recommendations<T>(tmdbId: number, tv: boolean, read: (page: unknown) => T[]): Promise<T[]> {
+        if (!this.enabled || !Number.isFinite(tmdbId) || tmdbId <= 0) return [];
+        const kind = tv ? "tv" : "movie";
+        const load = async () => read(await this.get(this.url(`/${kind}/${tmdbId}/recommendations`)));
+        return (await this.cached(`recs.${kind}.${tmdbId}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
     }
 
     /** TMDB's id for a cast name saved without one: the first person of that name. */

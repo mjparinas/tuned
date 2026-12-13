@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +88,8 @@ internal fun ForYouHome(
     val popularShows by vm.popularShows.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
+    val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
+    val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
     val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
     val customShelves by vm.customShelves.collectAsStateWithLifecycle()
@@ -110,6 +113,7 @@ internal fun ForYouHome(
             !popularShows.isNullOrEmpty() ||
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
+            becauseYouWatched.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
             trendingShows.isNotEmpty() ||
             customShelves.isNotEmpty()
@@ -126,8 +130,8 @@ internal fun ForYouHome(
             onOpenMovie(film)
         }
     }
-    // Stable keys for every shelf that is on screen, so QuietStart inserts (trending, custom) keep scroll and focus
-    // on the row the remote was on instead of thrashing to a new index (docs/decisions/tv.md › Kinetic polish).
+    // Stable keys for every shelf that is on screen, so QuietStart inserts (trending, Because you, custom) keep scroll
+    // and focus on the row the remote was on instead of thrashing to a new index (docs/decisions/tv.md › Kinetic polish).
     val shelfKeys =
         remember(
             hero,
@@ -138,6 +142,8 @@ internal fun ForYouHome(
             shows,
             events,
             watchlist,
+            becauseYouWatched,
+            becauseYouSeed,
             trendingMovies,
             trendingShows,
             customShelves,
@@ -174,6 +180,7 @@ internal fun ForYouHome(
                         }
                     }
                 }
+                if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
                 if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
                 if (trendingShows.isNotEmpty()) add(R.string.for_you_trending_shows)
                 for (shelf in customShelves) {
@@ -191,6 +198,7 @@ internal fun ForYouHome(
         LazyColumn(
             Modifier
                 .fillMaxSize()
+                .testTag("for_you")
                 .then(if (tv) Modifier.focusRestorer() else Modifier),
             state = listState,
             contentPadding = PaddingValues(bottom = 24.dp),
@@ -198,10 +206,14 @@ internal fun ForYouHome(
         ) {
             if (hero.isNotEmpty()) {
                 item(key = "hero") {
-                    HeroCarousel(hero) { slide ->
-                        val show = slide.showKey
-                        if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
-                    }
+                    HeroCarousel(
+                        slides = hero,
+                        onPlay = { slide -> slide.itemId?.let(onPlay) },
+                        onMoreInfo = { slide ->
+                            val show = slide.showKey
+                            if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
+                        },
+                    )
                 }
             }
             // Shelves that share [HomeRows] follow that order and visibility; For-you-only shelves stay after.
@@ -231,6 +243,8 @@ internal fun ForYouHome(
                     }
                 }
             }
+            // For-you-only: recommendations from Continue watching / favourites, after Home rows, before trending.
+            becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle, fling)
             titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle, fling)
             for (shelf in customShelves) {
@@ -264,20 +278,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.continueShelf(
     item(key = "continue") {
         val context = LocalContext.current
         Shelf(stringResource(R.string.continue_watching), onViewAll = null) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                flingBehavior = fling,
-                modifier = Modifier.focusRestorer(),
-            ) {
-                items(rows, key = { it.id }) { row ->
-                    LaunchedEffect(row.id) { onLoadName(row) }
-                    ContinueCard(
-                        row,
-                        names[row.id],
-                        onClick = { onPlay(row.id) },
-                        onRemove = { ContinueEdits.remove(context, row.id) },
-                    )
+            Column {
+                ContinueSyncHint(Modifier.padding(horizontal = 16.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    flingBehavior = fling,
+                    modifier = Modifier.focusRestorer(),
+                ) {
+                    items(rows, key = { it.id }) { row ->
+                        LaunchedEffect(row.id) { onLoadName(row) }
+                        ContinueCard(
+                            row,
+                            names[row.id],
+                            onClick = { onPlay(row.id) },
+                            onRemove = { ContinueEdits.remove(context, row.id) },
+                        )
+                    }
                 }
             }
         }
@@ -340,6 +357,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
     if (rows.isEmpty()) return
     item(key = title) {
         Shelf(stringResource(title), onViewAll) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
+                items(rows, key = { it.key }) { row ->
+                    FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.becauseYouShelf(
+    rows: List<ShelfTitle>,
+    seed: String?,
+    onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
+) {
+    if (rows.isEmpty() || seed.isNullOrBlank()) return
+    item(key = "because-you") {
+        Shelf(stringResource(R.string.for_you_because_you_watched, seed), onViewAll = null) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),

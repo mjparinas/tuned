@@ -47,6 +47,15 @@ class CastCodecsTest {
     }
 
     @Test
+    fun formatErrorsAreTheOnesTheTvCantDecode() {
+        assertTrue(CastCodecs.isFormatError(102))
+        assertTrue(CastCodecs.isFormatError(104))
+        assertFalse(CastCodecs.isFormatError(103))
+        assertFalse(CastCodecs.isFormatError(311))
+        assertFalse(CastCodecs.isFormatError(null))
+    }
+
+    @Test
     fun fivePointOneIsMixedForTwoSpeakers() {
         // One frame: front left, front right, centre, low frequency, back left, back right.
         val mixed = CastCodecs.downmix(shortArrayOf(1000, 2000, 1000, 30000, 1000, 0), channels = 6)

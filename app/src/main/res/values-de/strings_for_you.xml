@@ -12,6 +12,7 @@
     <string name="for_you_favourite_movies">Lieblingsfilme</string>
     <string name="for_you_favourite_shows">Lieblingsserien</string>
     <string name="for_you_watchlist">Trakt-Watchlist</string>
+    <string name="for_you_because_you_watched">Weil du %1$s gesehen hast</string>
     <string name="for_you_trending_movies">Trendfilme</string>
     <string name="for_you_trending_shows">Trendserien</string>
     <string name="for_you_popular_movies">Beliebte Filme</string>
