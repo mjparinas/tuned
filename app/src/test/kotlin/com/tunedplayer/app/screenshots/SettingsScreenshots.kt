@@ -265,6 +265,15 @@ class SettingsScreenshots : Screenshots() {
     @Test
     fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
 
+    /** Settings › Channels and lists › Search all playlists (docs/decisions/playlist.md). */
+    @Test
+    fun searchAllPlaylists() = shot(
+        "settings-search-all-playlists",
+        SettingsPageRoute(SettingsPage.CHANNELS.name),
+        wait = text(R.string.settings_search_all_playlists),
+        then = { compose.onNodeWithText(text(R.string.settings_search_all_playlists)).performScrollTo() },
+    )
+
     @Test
     fun signOut() = shot(
         "settings-sign-out",

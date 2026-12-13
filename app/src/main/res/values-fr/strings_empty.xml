@@ -19,4 +19,12 @@
     <string name="search_recent_again">Rechercher à nouveau</string>
     <string name="settings_recent_searches">Recherches récentes</string>
     <string name="settings_recent_searches_summary">Affiche vos dernières recherches sur l’écran Recherche. Les désactiver les efface</string>
+    <string name="settings_search_all_playlists">Rechercher dans toutes les listes</string>
+    <string name="settings_search_all_playlists_summary">Cherche aussi dans les autres listes connectées qui ont une copie sur cet appareil. Toucher un résultat change d’abord de liste. Nécessite le Changement instantané de liste</string>
+    <string name="search_switching_playlist">Passage à %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d liste n’est pas encore téléchargée sur cet appareil</item>
+        <item quantity="many">%d listes ne sont pas encore téléchargées sur cet appareil</item>
+        <item quantity="other">%d listes ne sont pas encore téléchargées sur cet appareil</item>
+    </plurals>
 </resources>
