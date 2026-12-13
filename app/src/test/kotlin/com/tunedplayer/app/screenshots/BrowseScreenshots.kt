@@ -222,8 +222,20 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun liveTvLight() = shot("browse-live-tv-light", HomeRoute, wait = "Maple News 24", settings = LIGHT)
 
+    /**
+     * For you with New for you in frame. Wait for a row that paints above the fold (Harbour Town on Continue /
+     * favourites), then scroll to the New for you heading — LazyColumn only composes visible shelves.
+     */
     @Test
-    fun forYou() = shot("browse-for-you", HomeRoute, wait = text(R.string.details_resume), settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYou() = shot(
+        "browse-for-you",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME),
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
+        },
+    )
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
     @Test
@@ -238,11 +250,18 @@ class BrowseScreenshots : Screenshots() {
         },
     )
 
-    /** The same Home on a TV: the remote starts on Play/Resume when the hero has a clear stream. */
+    /** The same Home on a TV: scroll New for you into frame under the hero. */
     @Test
     @Config(qualifiers = TV)
-    fun forYouOnTv() =
-        shot("browse-for-you-tv", HomeRoute, wait = text(R.string.details_resume), settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYouOnTv() = shot(
+        "browse-for-you-tv",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME),
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
+        },
+    )
 
     @Test fun movies() = shot("browse-movies", HomeRoute, wait = "Glass Harbour", settings = DARK.copy(startTab = StartTab.MOVIES))
 

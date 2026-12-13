@@ -11,6 +11,7 @@
     <string name="for_you_favourite_channels">Favori kanallar</string>
     <string name="for_you_favourite_movies">Favori filmler</string>
     <string name="for_you_favourite_shows">Favori diziler</string>
+    <string name="for_you_new">Sizin için yeni</string>
     <string name="for_you_watchlist">Trakt izleme listesi</string>
     <string name="for_you_because_you_watched">%1$s izlediğin için</string>
     <string name="for_you_trending_movies">Trend filmler</string>

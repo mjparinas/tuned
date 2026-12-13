@@ -27,6 +27,7 @@ import com.tunedplayer.app.data.db.MetadataEntity
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.data.db.Profiles
 import com.tunedplayer.app.data.db.ProgrammeEntity
+import com.tunedplayer.app.data.db.SeenEpisodeEntity
 import com.tunedplayer.app.data.db.ShowGroups
 import com.tunedplayer.app.data.db.TitleGenresSql
 import com.tunedplayer.app.data.db.TitleRatingsSql
@@ -136,6 +137,11 @@ object SampleData {
                 HistoryEntity(ep.id, positionMs = 2_700_000, durationMs = 2_700_000, watchedAt = now - 4 - i),
             )
         }
+        // Harbour Town opened earlier: all but the last two episodes are seen, so For you shows New for you with "2 new".
+        val harbour = items.filter { it.showName == "Harbour Town" }
+        db.seenEpisodes().insert(
+            harbour.dropLast(2).map { SeenEpisodeEntity(it.id, it.showKey!!, Profiles.FIRST) },
+        )
         seedDownloads(db, items, now)
     }
 

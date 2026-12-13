@@ -27,9 +27,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -174,6 +176,8 @@ data class FavouriteCard(
     val showKey: String?,
     val title: String,
     val image: String?,
+    /** Episodes added since the show was last opened; drawn on New for you posters. */
+    val newEpisodes: Int = 0,
 )
 
 /**
@@ -239,6 +243,20 @@ internal fun FavouriteCardView(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            if (row.newEpisodes > 0) {
+                Text(
+                    pluralStringResource(R.plurals.new_episodes, row.newEpisodes, row.newEpisodes),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
         }
         Text(
             row.title,

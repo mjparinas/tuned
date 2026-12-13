@@ -101,6 +101,14 @@ internal class ForYouViewModel(
             .mapLatest { favs -> favouriteShowShelves(favs.map { it.itemId }) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** Shows opened before that gained episodes after a refresh (docs/decisions/home.md § New for you). */
+    val newForYou: StateFlow<List<ShelfTitle>?> =
+        filters
+            .flatMapLatest { (hidden, adult) ->
+                shows.homeNewShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0)
+            }.map { rows -> rows.map { it.toShowShelf() } }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     val popularMovies: StateFlow<List<ShelfTitle>?> =
         filters
             .flatMapLatest { (hidden, adult) -> items.homeTopMovies(hidden, adult) }
@@ -405,6 +413,8 @@ internal data class ShelfTitle(
     val lookupName: String,
     val tv: Boolean,
     val year: Int?,
+    /** Episodes added since the show was last opened; only set on New for you. */
+    val newEpisodes: Int = 0,
 )
 
 /** One custom Home carousel filled with playlist matches. */
@@ -561,6 +571,7 @@ private fun ShowSummary.toShowShelf() = ShelfTitle(
     lookupName = showName,
     tv = true,
     year = TitleMatch.year(showName, null),
+    newEpisodes = newEpisodes,
 )
 
 private fun WarmShowArtRow.toShowShelf() = ShelfTitle(

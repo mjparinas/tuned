@@ -279,7 +279,8 @@ private fun GridScrollbar(
 
 /**
  * Home / browse carousels in the profile's order ([HomeRows]): Continue watching, Favourites, Recently added, Trakt's
- * watchlist. Live events belong on Live TV. Only on the full list (no category, favourites or search).
+ * watchlist. New for you is For you only; Live events belong on Live TV. Only on the full list (no category, favourites
+ * or search).
  */
 private fun LazyGridScope.browseRows(
     vm: BrowseViewModel,
@@ -296,6 +297,10 @@ private fun LazyGridScope.browseRows(
                 when (row) {
                     HomeRows.Id.CONTINUE_WATCHING -> {
                         ContinueWatchingBlock(vm, kind, onPlay)
+                    }
+
+                    HomeRows.Id.NEW_FOR_YOU -> {
+                        // For you only; BrowseViewModel is at detekt's LargeClass limit.
                     }
 
                     HomeRows.Id.FAVOURITES -> {
