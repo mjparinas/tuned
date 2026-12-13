@@ -117,9 +117,9 @@ class SyncScheduler(
     val progress: Flow<SyncProgress?> by lazy { progressOf(NOW, PLAYLIST, GUIDE) }
 
     /**
-     * The same, only for a refresh the person started (Refresh now, pull to refresh, a new playlist), for the bar
-     * above the lists. Scheduled refreshes run unseen: the cache stays usable throughout, so there is nothing to wait
-     * for (Melvin, 2026-11-18: "i see 'saving channels' a lot, why").
+     * The same, only for a refresh the person started (Refresh now, pull to refresh, a new playlist), for the loud bar
+     * above the lists. Scheduled refreshes stay non-blocking and use a quieter "Updating…" cue instead of that step
+     * dump (Melvin, 2026-11-18 hid the loud bar; quiet confidence 2026-12-12).
      */
     val requestedProgress: Flow<SyncProgress?> by lazy { progressOf(NOW) }
 

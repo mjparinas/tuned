@@ -79,11 +79,14 @@
     <string name="sync_step_now">चल रहा है</string>
     <string name="sync_step_waiting">शुरू नहीं हुआ</string>
     <string name="settings_refresh_now">अभी रीफ़्रेश करें</string>
+    <string name="settings_refresh_now_summary">प्लेलिस्ट और गाइड फिर से डाउनलोड करें</string>
     <string name="settings_pull_to_refresh">रीफ़्रेश करने के लिए नीचे खींचें</string>
     <string name="settings_pull_to_refresh_summary">किसी सूची को नीचे खींचने से प्लेलिस्ट और गाइड फिर से डाउनलोड होती हैं</string>
+    <string name="settings_last_refreshed">अंतिम रीफ़्रेश</string>
     <string name="settings_last_synced">%1$s को अपडेट किया गया</string>
     <string name="settings_never_synced">अभी अपडेट नहीं हुआ</string>
     <string name="settings_last_error">पिछला रीफ़्रेश विफल रहा: %1$s</string>
+    <string name="sync_updating">अपडेट हो रहा है…</string>
     <string name="settings_sign_out">साइन आउट करें</string>
     <string name="settings_sign_out_summary">Tuned को इंस्टॉल होने की स्थिति में वापस लाएं</string>
     <string name="settings_sign_out_title">साइन आउट करें?</string>

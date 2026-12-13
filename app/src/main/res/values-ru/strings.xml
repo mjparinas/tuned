@@ -85,11 +85,14 @@
     <string name="sync_step_now">Выполняется</string>
     <string name="sync_step_waiting">Не начато</string>
     <string name="settings_refresh_now">Обновить сейчас</string>
+    <string name="settings_refresh_now_summary">Скачать плейлист и программу снова</string>
     <string name="settings_pull_to_refresh">Потяните вниз для обновления</string>
     <string name="settings_pull_to_refresh_summary">Если потянуть список вниз, плейлист и телегид загрузятся заново</string>
+    <string name="settings_last_refreshed">Последнее обновление</string>
     <string name="settings_last_synced">Обновлено %1$s</string>
     <string name="settings_never_synced">Ещё не обновлялось</string>
     <string name="settings_last_error">Последнее обновление не удалось: %1$s</string>
+    <string name="sync_updating">Обновление…</string>
     <string name="settings_sign_out">Выйти</string>
     <string name="settings_sign_out_summary">Вернуть Tuned в состояние после установки</string>
     <string name="settings_sign_out_title">Выйти?</string>

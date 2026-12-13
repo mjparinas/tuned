@@ -76,11 +76,14 @@
     <string name="sync_step_now">进行中</string>
     <string name="sync_step_waiting">未开始</string>
     <string name="settings_refresh_now">立即刷新</string>
+    <string name="settings_refresh_now_summary">重新下载播放列表和节目指南</string>
     <string name="settings_pull_to_refresh">下拉刷新</string>
     <string name="settings_pull_to_refresh_summary">在列表上下拉会重新下载播放列表和节目单</string>
+    <string name="settings_last_refreshed">上次刷新</string>
     <string name="settings_last_synced">更新于 %1$s</string>
     <string name="settings_never_synced">尚未更新</string>
     <string name="settings_last_error">上次刷新失败：%1$s</string>
+    <string name="sync_updating">正在更新…</string>
     <string name="settings_sign_out">退出登录</string>
     <string name="settings_sign_out_summary">将 Tuned 恢复到刚安装时的状态</string>
     <string name="settings_sign_out_title">退出登录？</string>

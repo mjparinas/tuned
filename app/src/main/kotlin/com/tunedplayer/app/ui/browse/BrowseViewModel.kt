@@ -590,7 +590,7 @@ class BrowseViewModel(
     val progress: StateFlow<SyncProgress?> =
         container.scheduler.progress.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Only refreshes the person started show above the lists; scheduled ones run unseen. */
+    /** Person-started refreshes get the loud step bar; scheduled ones use the quieter Updating cue. */
     val requestedProgress: StateFlow<SyncProgress?> =
         container.scheduler.requestedProgress.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

@@ -25,11 +25,36 @@ object SyncText {
                 context.getString(name(progress.step)),
                 detail(context, progress),
             ).joinToString(" · ")
-        return if (progress.total > 0) {
-            ProgressEta.withEta(context, line, progress.done, progress.total, progress.startedAt, now)
-        } else {
-            line
-        }
+        return withEta(context, line, progress, now)
+    }
+
+    /**
+     * Quieter line for a scheduled background refresh: "Updating… · Processing channels · 45% · about 3 min left".
+     * Skips the step numbers so the cue stays out of the way while still naming the work and ETA.
+     */
+    fun updating(
+        context: Context,
+        progress: SyncProgress,
+        now: Long = System.currentTimeMillis(),
+    ): String {
+        val line =
+            listOfNotNull(
+                context.getString(R.string.sync_updating),
+                context.getString(name(progress.step)),
+                detail(context, progress),
+            ).joinToString(" · ")
+        return withEta(context, line, progress, now)
+    }
+
+    private fun withEta(
+        context: Context,
+        line: String,
+        progress: SyncProgress,
+        now: Long,
+    ): String = if (progress.total > 0) {
+        ProgressEta.withEta(context, line, progress.done, progress.total, progress.startedAt, now)
+    } else {
+        line
     }
 
     /** What a step is called, such as "Downloading channels". */
