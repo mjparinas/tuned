@@ -6,4 +6,10 @@
         <item quantity="many">%1$d nouveaux</item>
         <item quantity="other">%1$d nouveaux</item>
     </plurals>
+    <string name="new_episodes_channel">Nouveaux épisodes</string>
+    <plurals name="new_episodes_notice_many">
+        <item quantity="one">%1$d série a de nouveaux épisodes</item>
+        <item quantity="many">%1$d séries ont de nouveaux épisodes</item>
+        <item quantity="other">%1$d séries ont de nouveaux épisodes</item>
+    </plurals>
 </resources>

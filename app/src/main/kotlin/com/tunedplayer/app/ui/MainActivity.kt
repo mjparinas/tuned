@@ -44,6 +44,7 @@ import com.tunedplayer.app.ui.theme.TunedTheme
 import com.tunedplayer.app.updates.UpdateNotice
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.widget.Widgets
+import com.tunedplayer.app.work.NewEpisodesNotice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -164,9 +165,25 @@ class MainActivity : ComponentActivity() {
             val name = screen ?: return@LaunchedEffect
             if (container.credentials.load() != null) {
                 when (name) {
-                    AppShortcuts.SEARCH -> nav.navigate(SearchRoute()) { launchSingleTop = true }
-                    AppShortcuts.EVENTS -> nav.navigate(EventsRoute) { launchSingleTop = true }
-                    else -> openNotice(nav, name)
+                    AppShortcuts.SEARCH -> {
+                        nav.navigate(SearchRoute()) { launchSingleTop = true }
+                    }
+
+                    AppShortcuts.EVENTS -> {
+                        nav.navigate(EventsRoute) { launchSingleTop = true }
+                    }
+
+                    AppShortcuts.FOR_YOU -> {
+                        // New-episode notices open For you (never a stream); clear the shade entry's icon dot.
+                        NewEpisodesNotice.clear(this@MainActivity)
+                        container.settings.update { it.copy(lastTab = 0) }
+                        container.openHomeTab.tryEmit(0)
+                        nav.navigate(HomeRoute) { launchSingleTop = true }
+                    }
+
+                    else -> {
+                        openNotice(nav, name)
+                    }
                 }
             }
             incomingScreen.value = null

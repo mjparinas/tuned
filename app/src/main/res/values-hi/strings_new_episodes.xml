@@ -5,4 +5,9 @@
         <item quantity="one">%1$d नया</item>
         <item quantity="other">%1$d नए</item>
     </plurals>
+    <string name="new_episodes_channel">नए एपिसोड</string>
+    <plurals name="new_episodes_notice_many">
+        <item quantity="one">%1$d शो में नए एपिसोड हैं</item>
+        <item quantity="other">%1$d शो में नए एपिसोड हैं</item>
+    </plurals>
 </resources>

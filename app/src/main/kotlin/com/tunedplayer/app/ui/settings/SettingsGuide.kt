@@ -97,6 +97,11 @@ internal fun GuidePage(
             }
         },
     ) { m -> vm.update { it.copy(reminderLeadMinutes = m) } }
+    SwitchRow(
+        stringResource(R.string.settings_notify_new_episodes),
+        settings.notifyNewEpisodes,
+        stringResource(R.string.settings_notify_new_episodes_summary),
+    ) { on -> vm.update { it.copy(notifyNewEpisodes = on) } }
     NotificationsRow()
 }
 

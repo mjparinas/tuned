@@ -5,8 +5,10 @@
     <string name="remind_me">Напомнить</string>
     <string name="reminder_cancel">Отменить напоминание</string>
     <string name="settings_reminder_lead">Напоминать до начала передачи</string>
+    <string name="settings_notify_new_episodes">Уведомления о новых сериях</string>
+    <string name="settings_notify_new_episodes_summary">Тихо сообщать, когда у открытых вами сериалов появляются новые серии после обновления</string>
     <string name="settings_notifications">Уведомления</string>
-    <string name="settings_notifications_summary">Напоминания и оповещения добавляют точку на значок приложения. Отключите её или измените звуки в настройках Android</string>
+    <string name="settings_notifications_summary">Напоминания, оповещения и новые серии добавляют точку на значок приложения. Отключите её или измените звуки в настройках Android</string>
     <string name="playback_channel">Сейчас играет</string>
     <string name="reminder_at_start">В момент начала</string>
     <plurals name="minutes_before">
