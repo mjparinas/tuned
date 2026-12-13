@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "2.44.0",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add UHF-style Order groups for Live TV, Movies and Shows"
+        },
+        {
+          "kind": "new",
+          "text": "Bring For you Home to Samsung and Vega TVs"
+        },
+        {
+          "kind": "new",
+          "text": "Search across all playlists from on-device copies"
+        },
+        {
+          "kind": "new",
+          "text": "For you Customize and sound delay stepper"
+        }
+      ]
+    },
+    {
       "version": "2.43.0",
       "date": "2026-12-12",
       "changes": [
