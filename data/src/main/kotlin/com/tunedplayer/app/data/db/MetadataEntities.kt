@@ -35,6 +35,11 @@ data class MetadataEntity(
      * (a row saved before logos were kept, or a summary only).
      */
     val logo: String? = null,
+    /**
+     * Age rating / certification from TMDB (e.g. "PG-13", "TV-14"): the string to show, "" when TMDB has none for the
+     * countries we try, or null when not asked yet (a summary-only row, or a page saved before certifications).
+     */
+    val certification: String? = null,
     /** Rotten Tomatoes critics score 0–100, or null when unknown. */
     val tomatoMeter: Int? = null,
     /** Rotten Tomatoes audience (Popcornmeter) 0–100, or null when unknown. */

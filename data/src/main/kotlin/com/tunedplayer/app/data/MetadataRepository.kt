@@ -64,6 +64,8 @@ data class Metadata(
     val trailer: String?,
     /** TMDB's title logo, drawn over the backdrop in place of the title; null when there is none or not yet known. */
     val logo: String? = null,
+    /** Age rating from TMDB (PG-13, TV-14, …); null when unknown or not yet asked. */
+    val certification: String? = null,
     /** Rotten Tomatoes Tomatometer 0–100 from MDBList, or null when unknown. */
     val tomatoMeter: Int? = null,
     /** Rotten Tomatoes Popcornmeter 0–100 from MDBList, or null when unknown. */
@@ -345,8 +347,13 @@ class MetadataRepository(
                 now = System.currentTimeMillis(),
                 online = online(),
             )
-        // A page saved before title logos were kept shows at once and asks once more behind it, for the logo.
-        val missingLogo = full && row != null && row.found && row.full && row.logo == null
+        // A page saved before title logos or age ratings were kept shows at once and asks once more behind it.
+        val missingExtras =
+            full &&
+                row != null &&
+                row.found &&
+                row.full &&
+                (row.logo == null || row.certification == null)
         // Same for MDBList scores: a full page that never asked (or whose answer is a week old) asks once more.
         val scoresAt = row?.scoresFetchedAt
         val missingScores =
@@ -357,7 +364,7 @@ class MetadataRepository(
                 row.full &&
                 row.tmdbId > 0 &&
                 (scoresAt == null || (scoresAt > 0L && System.currentTimeMillis() - scoresAt >= KEEP_SCORES_MS))
-        return if (use == MetadataCache.Use.CACHED && (missingLogo || missingScores) && online()) {
+        return if (use == MetadataCache.Use.CACHED && (missingExtras || missingScores) && online()) {
             MetadataCache.Use.CACHED_THEN_REFRESH
         } else {
             use
@@ -441,7 +448,8 @@ class MetadataRepository(
         val hit =
             get<Results<Hit>>(Tmdb.search(query, tv, key), key).results.firstOrNull()
                 ?: return MetadataEntity(cacheKey, false, false, 0, query.title, null, null, null, null, null, "", null, "", null, now)
-        val language = Locale.getDefault().language
+        val locale = Locale.getDefault()
+        val language = locale.language
         val more = if (full) get<Details>(Tmdb.details(hit.id, tv, key, language), key) else null
         val videos =
             more
@@ -491,6 +499,9 @@ class MetadataRepository(
                             language,
                         ).orEmpty()
                 } ?: old?.logo,
+            certification =
+                more?.let { Tmdb.certification(it.ageRatings(tv), locale.country).orEmpty() }
+                    ?: old?.certification,
         ).withMdblistScores(fetched, old, now)
     }
 
@@ -618,6 +629,7 @@ class MetadataRepository(
             },
         trailer = trailer,
         logo = logo?.ifBlank { null },
+        certification = certification?.ifBlank { null },
         tomatoMeter = tomatoMeter,
         popcornMeter = popcornMeter,
         imdbRating = imdbRating,
@@ -698,6 +710,42 @@ class MetadataRepository(
         val videos: Results<VideoJson>? = null,
         val credits: Credits? = null,
         val images: Images? = null,
+        @SerialName("release_dates") val releaseDates: Results<CountryReleases>? = null,
+        @SerialName("content_ratings") val contentRatings: Results<ContentRating>? = null,
+    ) {
+        fun ageRatings(tv: Boolean): List<Tmdb.AgeRating> = if (tv) {
+            contentRatings
+                ?.results
+                .orEmpty()
+                .map { Tmdb.AgeRating(it.country.orEmpty(), it.rating.orEmpty()) }
+        } else {
+            releaseDates
+                ?.results
+                .orEmpty()
+                .flatMap { country ->
+                    country.releases.map { release ->
+                        Tmdb.AgeRating(country.country.orEmpty(), release.certification.orEmpty(), release.type)
+                    }
+                }
+        }
+    }
+
+    @Serializable
+    private data class CountryReleases(
+        @SerialName("iso_3166_1") val country: String? = null,
+        @SerialName("release_dates") val releases: List<ReleaseDate> = emptyList(),
+    )
+
+    @Serializable
+    private data class ReleaseDate(
+        val certification: String? = null,
+        val type: Int = 0,
+    )
+
+    @Serializable
+    private data class ContentRating(
+        @SerialName("iso_3166_1") val country: String? = null,
+        val rating: String? = null,
     )
 
     @Serializable
