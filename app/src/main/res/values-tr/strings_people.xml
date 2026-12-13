@@ -6,7 +6,7 @@
     <string name="person_as">%1$s rolünde</string>
     <string name="person_in_your_playlist">Listende</string>
     <string name="person_unavailable">Bu sayfa yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
-    <string name="person_no_credits">TMDB bu kişi için henüz film veya dizi listelemiyor.</string>
+    <string name="person_no_credits">Bu kişi için henüz film veya dizi listelenmiyor.</string>
     <string name="person_none_in_playlist">Bunların hiçbiri listende yok.</string>
     <string name="person_open">%1$s filmlerini ve dizilerini aç</string>
     <plurals name="person_in_playlist">

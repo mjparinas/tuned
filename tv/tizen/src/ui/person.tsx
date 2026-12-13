@@ -105,7 +105,6 @@ export function PersonPageScreen(props: { personId: number; name: string }) {
                             })}
                         </div>
                         {!credits.length ? <p class="muted">{onlyPlayable ? t.personNoneInPlaylist : t.personNoCredits}</p> : null}
-                        <p class="muted person-source">{t.detailsSource}</p>
                     </>
                 )}
             </div>

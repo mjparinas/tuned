@@ -7,9 +7,7 @@
     <string name="details_cast">В ролях</string>
     <string name="play_now">Смотреть сейчас</string>
     <string name="details_age_rating">Возрастной рейтинг %1$s</string>
-    <string name="details_source">Данные из The Movie Database (TMDB)</string>
-    <string name="details_no_key">В этой сборке нет ключа TMDB, поэтому рейтинги, описания и трейлеры отключены.</string>
-    <string name="details_scores_source">Tomatometer, Popcornmeter и IMDb через MDBList</string>
+    <string name="details_no_key">В этой сборке рейтинги, описания и трейлеры недоступны.</string>
     <string name="score_tomatometer_a11y">Томатометр %1$d%%</string>
     <string name="score_popcornmeter_a11y">Попкорнометр %1$d%%</string>
     <string name="score_imdb_a11y">Рейтинг IMDb %1$s</string>

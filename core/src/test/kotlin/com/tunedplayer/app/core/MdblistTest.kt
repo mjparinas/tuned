@@ -66,4 +66,12 @@ class MdblistTest {
         assertNull(Mdblist.formatVotes(null))
         assertNull(Mdblist.formatVotes(0))
     }
+
+    @Test
+    fun freshUsesRottenTomatoesSixtyPercentCutOff() {
+        assertTrue(Mdblist.fresh(60))
+        assertTrue(Mdblist.fresh(91))
+        assertFalse(Mdblist.fresh(59))
+        assertFalse(Mdblist.fresh(0))
+    }
 }
