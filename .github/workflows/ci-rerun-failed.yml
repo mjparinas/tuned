@@ -1,9 +1,11 @@
 name: Re-run failed CI jobs once
 
-# After a CI run finishes with failures, ask GitHub to re-run only the failed jobs (and their dependents) once.
-# GitHub refuses a single-job re-run while the workflow is still going, so flakes that die early (cold Gradle /
-# plugin resolve on Samsung TV) otherwise wait for every sibling. run_attempt == 1 stops a loop: a re-run becomes
-# attempt 2 and this workflow does nothing when that finishes red (2026-12-12).
+# After a CI run finishes with failures, re-run only the known-flaky jobs (emulator, Samsung TV, Vega) once.
+# Lint, unit tests, Formatting and the rest stay unretried: those fail for real bugs and are fixed at the cause
+# (AGENTS.md). GitHub refuses a single-job re-run while the workflow is still going, so flakes that die early
+# otherwise wait for every sibling. run_attempt == 1 stops a loop: a re-run becomes attempt 2 and this workflow
+# does nothing when that finishes red (2026-12-12). Step-level scripts/retry-once.sh covers the same jobs first;
+# this is the second layer when the whole runner was bad.
 
 on:
   workflow_run:
@@ -23,17 +25,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Re-run failed jobs from the first attempt
+      - name: Re-run flaky-prone failed jobs from the first attempt
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
+          # Only jobs whose flakes we can't always fix in product code (device emulator, Playwright, cold
+          # Gradle/SDK). A typo in strings.xml or a broken unit test must stay red without a free re-run.
+          flaky_re='^(Device smoke test|Samsung TV app|Vega \(Fire TV\))$'
           failed=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --paginate \
-            --jq '[.jobs[] | select(.conclusion == "failure")] | length')
+            --jq "[.jobs[] | select(.conclusion == \"failure\" and (.name | test(\"$flaky_re\")))] | length")
           if [ "${failed:-0}" -eq 0 ]; then
-            echo "No failed jobs (cancelled or skipped only); nothing to re-run."
+            echo "No flaky-prone failed jobs; leaving deterministic failures red."
             exit 0
           fi
-          echo "Re-running $failed failed job(s) from CI run $RUN_ID (attempt 1 only)."
+          other=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --paginate \
+            --jq "[.jobs[] | select(.conclusion == \"failure\" and (.name | test(\"$flaky_re\") | not))] | length")
+          if [ "${other:-0}" -gt 0 ]; then
+            echo "$failed flaky-prone and $other deterministic failure(s); not re-running (fix deterministic ones at the cause)."
+            exit 0
+          fi
+          echo "Re-running $failed flaky-prone failed job(s) from CI run $RUN_ID (attempt 1 only)."
           gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs"
