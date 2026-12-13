@@ -1,5 +1,6 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.Mdblist
 import com.tunedplayer.app.core.MetadataCache
 import com.tunedplayer.app.core.SharedMetadata
 import com.tunedplayer.app.core.TitleMatch
@@ -63,13 +64,22 @@ data class Metadata(
     val trailer: String?,
     /** TMDB's title logo, drawn over the backdrop in place of the title; null when there is none or not yet known. */
     val logo: String? = null,
+    /** Rotten Tomatoes Tomatometer 0–100 from MDBList, or null when unknown. */
+    val tomatoMeter: Int? = null,
+    /** Rotten Tomatoes Popcornmeter 0–100 from MDBList, or null when unknown. */
+    val popcornMeter: Int? = null,
+    /** IMDb score out of 10 from MDBList, or null when unknown. */
+    val imdbRating: Double? = null,
+    /** IMDb vote count from MDBList, or null when unknown. */
+    val imdbVotes: Int? = null,
 )
 
 /**
  * Looks films and shows up on TMDB with the key from Settings and keeps every answer in the database, so a page or
  * a rating seen once loads from the device after that (Melvin, 2026-11-17: "grab from the cache first"). The device's
  * answer always comes first: an answer over a month old (a week for "nothing found") is still shown at once and
- * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked.
+ * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked. Tomatometer,
+ * Popcornmeter and IMDb scores come from MDBList once a details page is opened, with the same cache-first rule.
  */
 @Suppress("TooManyFunctions") // TMDB search, details, seasons, trending, recommendations and Discover each need their own entry.
 class MetadataRepository(
@@ -81,8 +91,11 @@ class MetadataRepository(
     private val online: () -> Boolean,
     /** Shared Tuned cache; null when the app has no account client wired. */
     private val shared: SharedMetadataStore? = null,
+    /** The app's MDBList key for Tomatometer / Popcornmeter / IMDb; blank leaves those badges off. */
+    private val mdblistKey: String = "",
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val scores = MdblistScores(http, mdblistKey)
 
     /** One lookup per title at a time, so a grid asking for the same poster twice makes one request. */
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -334,7 +347,21 @@ class MetadataRepository(
             )
         // A page saved before title logos were kept shows at once and asks once more behind it, for the logo.
         val missingLogo = full && row != null && row.found && row.full && row.logo == null
-        return if (use == MetadataCache.Use.CACHED && missingLogo && online()) MetadataCache.Use.CACHED_THEN_REFRESH else use
+        // Same for MDBList scores: a full page that never asked (or whose answer is a week old) asks once more.
+        val scoresAt = row?.scoresFetchedAt
+        val missingScores =
+            full &&
+                scores.hasKey() &&
+                row != null &&
+                row.found &&
+                row.full &&
+                row.tmdbId > 0 &&
+                (scoresAt == null || (scoresAt > 0L && System.currentTimeMillis() - scoresAt >= KEEP_SCORES_MS))
+        return if (use == MetadataCache.Use.CACHED && (missingLogo || missingScores) && online()) {
+            MetadataCache.Use.CACHED_THEN_REFRESH
+        } else {
+            use
+        }
     }
 
     private suspend fun fetch(
@@ -347,7 +374,7 @@ class MetadataRepository(
         if (apiKey.isEmpty()) return old?.takeIf { it.found }?.toMetadata()
         val row =
             try {
-                withContext(Dispatchers.IO) { download(cacheKey, Tmdb.query(name), tv, full, apiKey) }
+                withContext(Dispatchers.IO) { download(cacheKey, Tmdb.query(name), tv, full, apiKey, old) }
             } catch (e: TooManyRequests) {
                 throw e
             } catch (_: IOException) {
@@ -408,6 +435,7 @@ class MetadataRepository(
         tv: Boolean,
         full: Boolean,
         key: String,
+        old: MetadataEntity?,
     ): MetadataEntity {
         val now = System.currentTimeMillis()
         val hit =
@@ -421,6 +449,8 @@ class MetadataRepository(
                 ?.results
                 .orEmpty()
                 .map { Tmdb.Video(it.site, it.type, it.key, it.official) }
+        // Keep any scores the device already has when this ask fails or this is only a summary refresh.
+        val fetched = if (full) scores.fetch(hit.id, tv) else null
         return MetadataEntity(
             cacheKey = cacheKey,
             found = true,
@@ -460,8 +490,8 @@ class MetadataRepository(
                                 .map { Tmdb.Logo(it.filePath, it.language, it.aspectRatio, it.voteAverage) },
                             language,
                         ).orEmpty()
-                },
-        )
+                } ?: old?.logo,
+        ).withMdblistScores(fetched, old, now)
     }
 
     /** A season's episodes the device already has, by episode number, without asking the network. */
@@ -588,6 +618,10 @@ class MetadataRepository(
             },
         trailer = trailer,
         logo = logo?.ifBlank { null },
+        tomatoMeter = tomatoMeter,
+        popcornMeter = popcornMeter,
+        imdbRating = imdbRating,
+        imdbVotes = imdbVotes,
     )
 
     private fun cacheKey(
@@ -713,10 +747,26 @@ class MetadataRepository(
 
         /** A season still airing gains episodes, so its answer is kept fresh for a week. */
         const val KEEP_SEASON_MS = 7L * 24 * 3_600_000
+
+        /** MDBList scores refresh after a week (their personal-use cache guidance). */
+        const val KEEP_SCORES_MS = 7L * 24 * 3_600_000
         const val HTTP_NOT_FOUND = 404
         const val HTTP_TOO_MANY = 429
     }
 }
+
+/** Applies a fresh MDBList answer, or keeps [old]'s scores when the ask failed / was skipped. */
+private fun MetadataEntity.withMdblistScores(
+    fetched: Mdblist.Scores?,
+    old: MetadataEntity?,
+    now: Long,
+): MetadataEntity = copy(
+    tomatoMeter = fetched?.tomatoMeter ?: old?.tomatoMeter.takeIf { fetched == null },
+    popcornMeter = fetched?.popcornMeter ?: old?.popcornMeter.takeIf { fetched == null },
+    imdbRating = fetched?.imdbRating ?: old?.imdbRating.takeIf { fetched == null },
+    imdbVotes = fetched?.imdbVotes ?: old?.imdbVotes.takeIf { fetched == null },
+    scoresFetchedAt = if (fetched != null) now else old?.scoresFetchedAt,
+)
 
 /** How asking TMDB about one title for Top rated went ([MetadataRepository.ask]). */
 enum class RatingAsk {
