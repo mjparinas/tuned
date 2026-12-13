@@ -5,4 +5,6 @@
     <string name="mark_unwatched">标记为未观看</string>
     <string name="mark_season_watched">将本季标记为已观看</string>
     <string name="mark_season_unwatched">将本季标记为未观看</string>
+    <string name="mark_show_watched">将整部剧标记为已观看</string>
+    <string name="mark_show_unwatched">将整部剧标记为未观看</string>
 </resources>

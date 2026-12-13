@@ -246,6 +246,8 @@ export const pl: Strings = {
     markUnwatched: "Oznacz jako nieobejrzane",
     markSeasonWatched: "Oznacz sezon jako obejrzany",
     markSeasonUnwatched: "Oznacz sezon jako nieobejrzany",
+    markShowWatched: "Oznacz serial jako obejrzany",
+    markShowUnwatched: "Oznacz serial jako nieobejrzany",
     episodeNew: "Nowy",
     newEpisodes: (n: number) => {
         const w = n === 1 ? "nowy" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? "nowe" : "nowych";

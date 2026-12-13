@@ -5,4 +5,6 @@
     <string name="mark_unwatched">Marcar como não assistido</string>
     <string name="mark_season_watched">Marcar temporada como assistida</string>
     <string name="mark_season_unwatched">Marcar temporada como não assistida</string>
+    <string name="mark_show_watched">Marcar série como assistida</string>
+    <string name="mark_show_unwatched">Marcar série como não assistida</string>
 </resources>

@@ -356,6 +356,8 @@ export const ar: Strings = {
     markUnwatched: "وضع علامة كغير مُشاهَد",
     markSeasonWatched: "وضع علامة على الموسم كمُشاهَد",
     markSeasonUnwatched: "وضع علامة على الموسم كغير مُشاهَد",
+    markShowWatched: "وضع علامة على المسلسل كمُشاهَد",
+    markShowUnwatched: "وضع علامة على المسلسل كغير مُشاهَد",
     episodeNew: "جديد",
     episodeCount: (n) => `الحلقات: ${n.toLocaleString("ar")}`,
     newEpisodes: (n) => `${n.toLocaleString("ar")} جديدة`,

@@ -10,6 +10,7 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HeroPicks
+import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Titles
@@ -23,6 +24,7 @@ import com.tunedplayer.app.data.db.WarmArtRow
 import com.tunedplayer.app.data.db.WarmShowArtRow
 import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.AppLog
+import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,8 +42,8 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list and
- * "Because you watched…" recommendations are matched into the playlist only after
+ * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list,
+ * "Because you watched…" recommendations and custom Home carousels are matched into the playlist only after
  * [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -121,6 +123,9 @@ internal class ForYouViewModel(
     /** Display name for the seed that leads the "Because you watched…" shelf, or null when the shelf is empty. */
     val becauseYouSeed = MutableStateFlow<String?>(null)
 
+    /** Custom Trakt / TMDB shelves the profile added; empty until QuietStart fills them. */
+    val customShelves = MutableStateFlow<List<CustomShelf>>(emptyList())
+
     /** True once the network shelves have been filled, or there is nothing to ask for. */
     val networkDone = MutableStateFlow(false)
 
@@ -186,25 +191,104 @@ internal class ForYouViewModel(
         }
     }
 
-    private fun wantsNetwork(): Boolean {
+    private suspend fun wantsNetwork(): Boolean {
         val trakt = container.trakt
-        return container.metadata.hasKey() || (trakt.available && trakt.signedIn)
+        if (container.metadata.hasKey() || (trakt.available && trakt.signedIn)) return true
+        val profileId =
+            container.settings.settings
+                .first()
+                .profileId
+        return HomeCarousels.visible(container.homeCarousels.get(profileId)).isNotEmpty()
     }
 
     private suspend fun fillFromNetwork() {
         val settings = container.settings.settings.first()
         val hidden = settings.hiddenKeys()
         val adult = settings.showAdult
+        val profileId = settings.profileId
         val trakt = container.trakt
         if (trakt.available && trakt.signedIn) {
             val films = trakt.watchlist(shows = false).orEmpty()
             val series = trakt.watchlist(shows = true).orEmpty()
             watchlist.value = (matchMovies(films, hidden, adult) + matchShows(series, hidden, adult)).take(SHELF)
         }
-        if (!container.metadata.hasKey()) return
-        fillBecauseYouWatched(hidden, adult)
-        trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
-        trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
+        if (container.metadata.hasKey()) {
+            fillBecauseYouWatched(hidden, adult)
+            trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
+            trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
+        }
+        customShelves.value = loadCustomShelves(profileId, hidden, adult)
+    }
+
+    private suspend fun loadCustomShelves(
+        profileId: Long,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<CustomShelf> {
+        val defs = HomeCarousels.visible(container.homeCarousels.get(profileId))
+        if (defs.isEmpty()) return emptyList()
+        return defs.mapNotNull { def ->
+            attempt("ForYou", "Couldn't fill custom Home carousel ${def.id}") {
+                val titles = titlesFor(def, hidden, adult)
+                if (titles.isEmpty()) null else CustomShelf(def.id, def.title, titles)
+            }.getOrNull()
+        }
+    }
+
+    private suspend fun titlesFor(
+        def: HomeCarousels.Carousel,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ShelfTitle> = when (def.kind) {
+        HomeCarousels.Kind.TRAKT_LIST -> {
+            val wanted = container.trakt.listItems(def.traktListId, def.traktUser).orEmpty()
+            (matchMovies(wanted, hidden, adult) + matchShows(wanted, hidden, adult)).take(SHELF)
+        }
+
+        HomeCarousels.Kind.TMDB_DISCOVER -> {
+            val films =
+                if (def.media != HomeCarousels.Media.TV) {
+                    matchMovies(
+                        container.metadata.discoverWanted(
+                            tv = false,
+                            sort = def.tmdbSort,
+                            language = def.tmdbLanguage,
+                            yearFrom = def.yearFrom,
+                            yearTo = def.yearTo,
+                        ),
+                        hidden,
+                        adult,
+                    )
+                } else {
+                    emptyList()
+                }
+            val series =
+                if (def.media != HomeCarousels.Media.MOVIE) {
+                    val sort =
+                        when (def.tmdbSort) {
+                            "primary_release_date.desc" -> "first_air_date.desc"
+                            else -> def.tmdbSort
+                        }
+                    matchShows(
+                        container.metadata.discoverWanted(
+                            tv = true,
+                            sort = sort,
+                            language = def.tmdbLanguage,
+                            yearFrom = def.yearFrom,
+                            yearTo = def.yearTo,
+                        ),
+                        hidden,
+                        adult,
+                    )
+                } else {
+                    emptyList()
+                }
+            when (def.media) {
+                HomeCarousels.Media.MOVIE -> films
+                HomeCarousels.Media.TV -> series
+                HomeCarousels.Media.BOTH -> (films + series).take(SHELF)
+            }
+        }
     }
 
     /**
@@ -320,6 +404,13 @@ internal data class ShelfTitle(
     val lookupName: String,
     val tv: Boolean,
     val year: Int?,
+)
+
+/** One custom Home carousel filled with playlist matches. */
+internal data class CustomShelf(
+    val id: String,
+    val title: String,
+    val titles: List<ShelfTitle>,
 )
 
 /** One hero page: the picture, the line under the title, and what More info opens. */

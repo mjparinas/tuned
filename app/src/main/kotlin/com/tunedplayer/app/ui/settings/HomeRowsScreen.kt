@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -125,6 +126,7 @@ class HomeRowsViewModel(
 @Composable
 fun HomeRowsScreen(
     onBack: () -> Unit,
+    onOpenCustom: (() -> Unit)? = null,
     vm: HomeRowsViewModel = viewModel(),
 ) {
     val rows by vm.rows.collectAsStateWithLifecycle()
@@ -136,6 +138,11 @@ fun HomeRowsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            if (onOpenCustom != null) {
+                TextButton(onClick = onOpenCustom, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.settings_home_carousels_from_rows))
+                }
+            }
             HomeRowsList(rows, vm::setVisible, vm::move, Modifier.fillMaxSize())
         }
     }

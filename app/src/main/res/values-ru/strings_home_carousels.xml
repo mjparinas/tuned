@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_carousels">Своя главная</string>
+    <string name="settings_home_carousels_summary">Создавайте полки из списков Trakt и TMDB Discover</string>
+    <string name="settings_home_carousels_hint">На главной показываются только названия из вашего плейлиста. Ничего не предпросматривает поток. Изменения синхронизируются с аккаунтом Tuned.</string>
+    <string name="settings_home_carousels_from_rows">Создать свои…</string>
+    <string name="settings_home_carousels_add">Добавить карусель</string>
+    <string name="settings_home_carousels_add_trakt">Добавить список Trakt</string>
+    <string name="settings_home_carousels_add_tmdb">Добавить TMDB Discover</string>
+    <string name="settings_home_carousels_empty">Пока нет своих полок. Добавьте список Trakt или ленту TMDB Discover.</string>
+    <string name="settings_home_carousels_unavailable">Войдите в Trakt или используйте сборку с ключом TMDB, чтобы добавить свои полки.</string>
+    <string name="settings_home_carousels_edit">Изменить %1$s</string>
+    <string name="settings_home_carousels_edit_title">Изменить карусель</string>
+    <string name="settings_home_carousels_remove">Удалить</string>
+    <string name="settings_home_carousels_remove_title">Удалить эту карусель?</string>
+    <string name="settings_home_carousels_remove_body">«%1$s» исчезнет с главной. Плейлист не изменится.</string>
+    <string name="settings_home_carousels_kind">Тип</string>
+    <string name="settings_home_carousels_kind_trakt">Список Trakt</string>
+    <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_title">Название на главной</string>
+    <string name="settings_home_carousels_trakt_list">Ваши списки</string>
+    <string name="settings_home_carousels_trakt_pick">Выберите список</string>
+    <string name="settings_home_carousels_trakt_loading">Загрузка списков Trakt…</string>
+    <string name="settings_home_carousels_trakt_user">Публичное имя пользователя (необязательно)</string>
+    <string name="settings_home_carousels_trakt_user_hint">Оставьте пустым для своих списков. Для публичного списка введите имя владельца.</string>
+    <string name="settings_home_carousels_trakt_list_id">Id или slug списка</string>
+    <string name="settings_home_carousels_media">Названия</string>
+    <string name="settings_home_carousels_media_both">Фильмы и сериалы</string>
+    <string name="settings_home_carousels_sort">Сортировка</string>
+    <string name="settings_home_carousels_sort_popular">Популярные</string>
+    <string name="settings_home_carousels_sort_rating">С высоким рейтингом</string>
+    <string name="settings_home_carousels_sort_newest">Новейшие</string>
+    <string name="settings_home_carousels_sort_revenue">Самые кассовые</string>
+    <string name="settings_home_carousels_language">Язык (необязательно)</string>
+    <string name="settings_home_carousels_language_hint">Двухбуквенный код, например en или fr. Пусто значит любой.</string>
+    <string name="settings_home_carousels_year_from">С года</string>
+    <string name="settings_home_carousels_year_to">По год</string>
+</resources>

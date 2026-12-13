@@ -118,7 +118,8 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
                               : n > 0
                                 ? t.newEpisodes(n)
                                 : null;
-                    return <Poster item={item} subtitle={subtitle} progress={progress.get(item.id)} />;
+                    const showDone = ids.length > 0 && ids.every((id) => done.has(id));
+                    return <Poster item={item} watched={showDone} subtitle={subtitle} progress={progress.get(item.id)} />;
                 }}
                 onPick={(item) => open(props.kind === "movie" ? { name: "movie", item } : { name: "show", item })}
             />

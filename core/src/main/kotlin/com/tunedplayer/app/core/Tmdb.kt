@@ -156,6 +156,41 @@ object Tmdb {
         key: String,
     ): String = "$API/${if (tv) "tv" else "movie"}/$id/recommendations" + apiKey(key).replaceFirst('&', '?')
 
+    /**
+     * TMDB Discover for a custom Home carousel: [sort] is a Discover `sort_by` value, [language] an ISO 639-1 original
+     * language (blank = any), and [yearFrom]/[yearTo] bound the release / first-air year when set.
+     */
+    fun discover(
+        tv: Boolean,
+        key: String,
+        sort: String = "popularity.desc",
+        language: String = "",
+        yearFrom: Int? = null,
+        yearTo: Int? = null,
+    ): String {
+        val sortBy = sort.ifBlank { "popularity.desc" }
+        val lang = language.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } }
+        val from = yearFrom?.takeIf { it in 1900..2100 }
+        val to = yearTo?.takeIf { it in 1900..2100 }
+        val dateField = if (tv) "first_air_date" else "primary_release_date"
+        val parts =
+            buildList {
+                add("sort_by=${enc(sortBy)}")
+                add("include_adult=false")
+                add("page=1")
+                if (lang != null) add("with_original_language=$lang")
+                if (from != null) add("$dateField.gte=$from-01-01")
+                if (to != null) add("$dateField.lte=$to-12-31")
+            }
+        val query = parts.joinToString("&")
+        val auth = apiKey(key)
+        return if (auth.isEmpty()) {
+            "$API/discover/${if (tv) "tv" else "movie"}?$query"
+        } else {
+            "$API/discover/${if (tv) "tv" else "movie"}?$query$auth"
+        }
+    }
+
     /** A person's page in one answer: name, photo, biography and every film and show they were in. */
     fun person(
         id: Long,

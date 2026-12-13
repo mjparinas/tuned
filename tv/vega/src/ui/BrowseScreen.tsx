@@ -359,7 +359,7 @@ export function BrowseScreen({
                                                 key={title.id}
                                                 title={title}
                                                 favourite={state.favourites.has(title.id)}
-                                                watched={kind === "movies" ? state.watchedIds.has(title.id) : false}
+                                                watched={kind === "movies" ? state.watchedIds.has(title.id) : model.showWatched(title)}
                                                 progress={leftAt.get(title.id) ?? null}
                                                 subtitle={subtitle}
                                                 start={title.id === startId}

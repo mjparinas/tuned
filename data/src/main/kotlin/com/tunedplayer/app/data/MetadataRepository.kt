@@ -71,7 +71,7 @@ data class Metadata(
  * answer always comes first: an answer over a month old (a week for "nothing found") is still shown at once and
  * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked.
  */
-@Suppress("TooManyFunctions") // For you shelves each need a short cache-first reader (trending, recommendations, …).
+@Suppress("TooManyFunctions") // TMDB search, details, seasons, trending, recommendations and Discover each need their own entry.
 class MetadataRepository(
     private val http: OkHttpClient,
     /** The app's TMDB key (v3 key or v4 read token), built in from the release secret; blank turns TMDB off. */
@@ -191,7 +191,7 @@ class MetadataRepository(
                 AppLog.w(TAG, "Couldn't read TMDB trending", e)
                 return emptyList()
             }
-        return page.results.mapNotNull { hit -> hit.wanted(tv) }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
     }
 
     /**
@@ -215,11 +215,40 @@ class MetadataRepository(
                 AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
                 return emptyList()
             }
-        return page.results.mapNotNull { hit -> hit.wanted(tv) }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
     }
 
-    private fun Hit.wanted(tv: Boolean): TitleMatch.Wanted? {
-        val title = (if (tv) name else title) ?: name ?: title ?: return null
+    /**
+     * TMDB Discover results for a custom Home carousel ([TitleMatch]). Empty without a key, offline, or when TMDB
+     * can't be read. Never opens a stream.
+     */
+    suspend fun discoverWanted(
+        tv: Boolean,
+        sort: String = "popularity.desc",
+        language: String = "",
+        yearFrom: Int? = null,
+        yearTo: Int? = null,
+    ): List<TitleMatch.Wanted> {
+        if (apiKey.isBlank() || !online()) return emptyList()
+        val page =
+            try {
+                withContext(Dispatchers.IO) {
+                    get<Results<Hit>>(Tmdb.discover(tv, apiKey, sort, language, yearFrom, yearTo), apiKey)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                AppLog.w(TAG, "Couldn't read TMDB Discover", e)
+                return emptyList()
+            } catch (e: SerializationException) {
+                AppLog.w(TAG, "Couldn't read TMDB Discover", e)
+                return emptyList()
+            }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
+    }
+
+    private fun Hit.toWanted(tv: Boolean): TitleMatch.Wanted? {
+        val title = (if (tv) name else title) ?: name ?: this.title ?: return null
         val year = (if (tv) firstAirDate else releaseDate)?.take(YEAR_CHARS)?.toIntOrNull()
         return TitleMatch.Wanted(title, year)
     }

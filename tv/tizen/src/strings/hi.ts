@@ -355,6 +355,8 @@ export const hi: Strings = {
     markUnwatched: "नहीं देखा मार्क करें",
     markSeasonWatched: "सीज़न देखा गया मार्क करें",
     markSeasonUnwatched: "सीज़न नहीं देखा मार्क करें",
+    markShowWatched: "शो देखा गया मार्क करें",
+    markShowUnwatched: "शो नहीं देखा मार्क करें",
     episodeNew: "नया",
     episodeCount: (n) => `${n.toLocaleString("hi-IN")} एपिसोड`,
     newEpisodes: (n) => (n === 1 ? `${n.toLocaleString("hi-IN")} नया` : `${n.toLocaleString("hi-IN")} नए`),

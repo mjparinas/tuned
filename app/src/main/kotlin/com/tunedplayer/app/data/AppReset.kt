@@ -102,6 +102,7 @@ class AppReset(
                     step("the remembered playback tracks") { clearPlaybackTrackChoices(context) },
                     step("the chosen filters") { c.browseFilters.clear() },
                     step("the Home rows") { c.homeRows.clear() },
+                    step("the custom Home carousels") { c.homeCarousels.clear() },
                     step("the recent searches") { c.recentSearches.clear() },
                     step("the channel scan report") { c.channelScan.forgetReport() },
                     step("the files") { files() },

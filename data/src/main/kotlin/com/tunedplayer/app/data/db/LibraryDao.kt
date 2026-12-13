@@ -117,6 +117,26 @@ interface LibraryDao {
     @Query("SELECT itemId FROM history WHERE profileId = $ME AND durationMs > 0 AND positionMs >= durationMs * 92 / 100")
     fun watchedIds(): Flow<List<Long>>
 
+    /**
+     * Shows whose every real episode on the device is watched (92% or marked). Stand-in rows (`xtream-series:`,
+     * `m3u-show:` and the other API/portal/media prefixes) are left out, so a never-opened show never counts as done.
+     */
+    @Query(
+        """
+        SELECT showKey FROM items
+        WHERE kind = 2 AND showKey IS NOT NULL
+            AND url NOT LIKE 'm3u-show:%' AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
+            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
+        GROUP BY showKey
+        HAVING COUNT(*) > 0
+            AND SUM(CASE WHEN id IN (
+                SELECT itemId FROM history
+                WHERE profileId = $ME AND durationMs > 0 AND positionMs >= durationMs * 92 / 100
+            ) THEN 1 ELSE 0 END) = COUNT(*)
+        """,
+    )
+    fun watchedShowKeys(): Flow<List<String>>
+
     /** Marks [ids] watched without playing them: a finished entry, so they leave Continue Watching too. */
     @Transaction
     suspend fun markWatched(ids: List<Long>) {

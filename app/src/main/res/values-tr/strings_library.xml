@@ -5,4 +5,6 @@
     <string name="mark_unwatched">İzlenmedi olarak işaretle</string>
     <string name="mark_season_watched">Sezonu izlendi olarak işaretle</string>
     <string name="mark_season_unwatched">Sezonu izlenmedi olarak işaretle</string>
+    <string name="mark_show_watched">Diziyi izlendi olarak işaretle</string>
+    <string name="mark_show_unwatched">Diziyi izlenmedi olarak işaretle</string>
 </resources>

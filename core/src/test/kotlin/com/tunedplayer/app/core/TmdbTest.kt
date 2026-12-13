@@ -88,6 +88,29 @@ class TmdbTest {
     }
 
     @Test
+    fun discoverBuildsSortLanguageAndYearBounds() {
+        val url =
+            Tmdb.discover(
+                tv = false,
+                key = "abc",
+                sort = "vote_average.desc",
+                language = "en",
+                yearFrom = 1990,
+                yearTo = 1999,
+            )
+        assertTrue(url.startsWith("https://api.themoviedb.org/3/discover/movie?"))
+        assertTrue("sort_by=vote_average.desc" in url)
+        assertTrue("with_original_language=en" in url)
+        assertTrue("primary_release_date.gte=1990-01-01" in url)
+        assertTrue("primary_release_date.lte=1999-12-31" in url)
+        assertTrue("api_key=abc" in url)
+        val shows = Tmdb.discover(tv = true, key = "abc", sort = "popularity.desc")
+        assertTrue("/discover/tv?" in shows)
+        assertFalse("first_air_date" in shows)
+        assertFalse("api_key" in Tmdb.discover(tv = false, key = "eyJhbGciOi.x.y"))
+    }
+
+    @Test
     fun aGridTileGetsTheSmallerPosterAndABigViewKeepsTheFullOne() {
         val poster = "https://image.tmdb.org/t/p/w500/abc.jpg"
         assertEquals("https://image.tmdb.org/t/p/w342/abc.jpg", Tmdb.posterFor(poster, 300))
