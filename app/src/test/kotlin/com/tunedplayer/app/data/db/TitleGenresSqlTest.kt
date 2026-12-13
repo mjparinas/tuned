@@ -41,11 +41,11 @@ class TitleGenresSqlTest {
     private suspend fun movies(
         mask: Int,
         order: Order = Order.PROVIDER,
-    ) = db.sortedItems(order, 1, emptyList(), false, null, false, "", "", 0, mask).all().map { it.name }
+    ) = db.sortedItems(order, 1, emptyList(), false, null, false, "", "", 0, genreMask = mask).all().map { it.name }
 
     /** The same list as the Movies tab reads it ([QuickLists]). */
     private suspend fun quickMovies(mask: Int) =
-        QuickLists.titles(Order.PROVIDER, 1, emptyList(), false, null, false, "", "", 0, mask).let { q ->
+        QuickLists.titles(Order.PROVIDER, 1, emptyList(), false, null, false, "", "", 0, genreMask = mask).let { q ->
             q.read(db.quick(), q.rows(500, 0)).map { it.name }
         }
 
@@ -75,7 +75,7 @@ class TitleGenresSqlTest {
 
         val sciFiAnimation = TitleGenre.SCI_FI.bit or animation
         for (order in Order.entries) {
-            val tab = db.sortedShowsTab(order, emptyList(), false, null, sciFiAnimation).all()
+            val tab = db.sortedShowsTab(order, emptyList(), false, null, genreMask = sciFiAnimation).all()
             assertEquals(listOf("Space Squad"), tab.map { it.showName }, "Shows by $order")
         }
         val flat = QuickLists.showsTab(Order.PROVIDER, emptyList(), false, null, oneRowEach = true, genreMask = TitleGenre.DRAMA.bit)
@@ -91,7 +91,7 @@ class TitleGenresSqlTest {
     fun choosingGenresStillReadsDownTheSortsIndex() {
         // The bit test can't use an index, so it rides along on the sort's: no list is sorted whole for a page.
         for ((order, index) in listOf(Order.ADDED to "added", Order.YEAR to "year", Order.RATING to "topRating")) {
-            val q = QuickLists.titles(order, 1, listOf(""), false, null, false, "", "", 0, action or comedy)
+            val q = QuickLists.titles(order, 1, listOf(""), false, null, false, "", "", 0, genreMask = action or comedy)
             val (sql, values) = SqlArgs.bind("EXPLAIN QUERY PLAN ${q.sql} ${q.orderBy} LIMIT 60", q.args)
             val plan =
                 db.openHelper.readableDatabase.query(sql, values).use { c ->
