@@ -1,9 +1,11 @@
 // Details from The Movie Database for the TV apps, as core/Tmdb.kt and MetadataRepository do it on Android: a summary,
 // genres, running time, rating, backdrop, cast and YouTube trailer id for a movie or show, and each episode's real
 // name (Melvin, 2026-11-17: real names over "S1 E1"). The key is the app's own (TMDB_API_KEY, built in at build time,
-// never typed in and never sent through Tuned's server). Answers are kept in the app's store for 30 days, so a page
-// opened twice asks the network once (AGENTS.md: saved before streamed). `@tuned/shared/tmdb`, with no tv/core.
-// Person pages and episode stills match Android's PeopleRepository / Filmography / ShowScreen (docs/decisions/people.md).
+// never typed in). When signed in, Tuned's shared cache is asked first and provider answers are contributed back
+// (docs/decisions/player.md). Answers are kept in the app's store for 30 days, so a page opened twice asks the
+// network once (AGENTS.md: saved before streamed). `@tuned/shared/tmdb`, with no tv/core. Person pages and episode
+// stills match Android's PeopleRepository / Filmography / ShowScreen (docs/decisions/people.md).
+import { metadataCacheKey, parseRuntime, rowHasDetails, type MetadataCache, type SharedMetaRow } from "./metadata-cache.ts";
 import type { Fetch, KeyValueStore } from "./platform.ts";
 import { searchText } from "./search.ts";
 
@@ -353,22 +355,37 @@ export class Tmdb {
     private readonly now: () => number;
     private readonly language: string;
     private readonly mdblistKey: string;
+    private readonly shared: MetadataCache | null;
 
     /**
-     * `key` is a v3 API key (in the link) or a v4 read token (in a header); empty turns TMDB off. `language` is the
-     * TV's ("fr-CA"), for names and summaries in it where TMDB has them. `mdblistKey` adds Tomatometer / Popcornmeter /
-     * IMDb once a details page is opened; blank leaves those off.
+     * `key` is a v3 API key (in the link) or a v4 read token (in a header); empty turns TMDB off unless `shared` can
+     * answer. `language` is the TV's ("fr-CA"), for names and summaries in it where TMDB has them. `mdblistKey` adds
+     * Tomatometer / Popcornmeter / IMDb once a details page is opened; blank leaves those off. `shared` is Tuned's
+     * account cache (lookup before providers, contribute after).
      */
-    constructor(fetch: Fetch, store: KeyValueStore, key: string, now: () => number = Date.now, language = "en-CA", mdblistKey = "") {
+    constructor(
+        fetch: Fetch,
+        store: KeyValueStore,
+        key: string,
+        now: () => number = Date.now,
+        language = "en-CA",
+        mdblistKey = "",
+        shared: MetadataCache | null = null,
+    ) {
         this.fetch = fetch;
         this.store = store;
         this.key = key;
         this.now = now;
         this.language = language;
         this.mdblistKey = mdblistKey.trim();
+        this.shared = shared;
     }
 
     get enabled(): boolean {
+        return !!this.key.trim() || !!this.shared;
+    }
+
+    private get providerEnabled(): boolean {
         return !!this.key.trim();
     }
 
@@ -448,6 +465,7 @@ export class Tmdb {
     /**
      * A movie's or show's details by its name as the playlist gives it, or null when TMDB has no match. Throws when
      * TMDB can't be reached, so the screen can say so; a page still shows the playlist's own details either way.
+     * Signed-in TVs ask Tuned's shared cache first (Android's MetadataRepository), then the providers.
      */
     async details(kind: "movie" | "show", name: string, year: number | null = null): Promise<Details | null> {
         if (!this.enabled) return null;
@@ -456,6 +474,11 @@ export class Tmdb {
         const tv = kind === "show";
         const cacheKey = `${kind}.${query.title.toLowerCase()}.${wantYear ?? ""}.${this.language}`;
         return this.refreshing(cacheKey, needsDetailsRefresh, async () => {
+            const sharedHit = await this.fromShared(name, tv);
+            if (sharedHit === "miss") return null;
+            if (sharedHit) return sharedHit;
+
+            if (!this.providerEnabled) return null;
             const params: Record<string, string> = { query: query.title, include_adult: "false" };
             if (wantYear) params[tv ? "first_air_date_year" : "primary_release_year"] = String(wantYear);
             let results = ((await this.get(this.url(`/search/${tv ? "tv" : "movie"}`, params))).results ?? []) as Json[];
@@ -464,7 +487,10 @@ export class Tmdb {
                 results = ((await this.get(this.url(`/search/${tv ? "tv" : "movie"}`, params))).results ?? []) as Json[];
             }
             const hit = results[0];
-            if (!hit?.id) return null;
+            if (!hit?.id) {
+                this.shareMiss(name, tv);
+                return null;
+            }
             // Title logos and age ratings ride on the same request: the TV's language, English and language-neutral.
             const lang = this.language.toLowerCase().split(/[-_]/)[0];
             const country = this.language.split(/[-_]/)[1] ?? null;
@@ -510,7 +536,7 @@ export class Tmdb {
                       })),
                   ) satisfies AgeRating[]);
             const scores = await this.scores(Number(d.id), tv);
-            return {
+            const details = {
                 tmdbId: Number(d.id),
                 title: String(d.title ?? d.name ?? query.title),
                 overview: typeof d.overview === "string" && d.overview.trim() ? d.overview.trim() : null,
@@ -535,7 +561,36 @@ export class Tmdb {
                 imdbRating: scores.imdbRating,
                 imdbVotes: scores.imdbVotes,
             } satisfies Details;
+            this.shareDetails(name, tv, details);
+            return details;
         });
+    }
+
+    /**
+     * Tuned's shared cache for [name]: details when the row has cast, `"miss"` when the cache says TMDB has no such
+     * title, or null when there is no useful shared row (providers should be asked).
+     */
+    private async fromShared(name: string, tv: boolean): Promise<Details | "miss" | null> {
+        if (!this.shared) return null;
+        const key = metadataCacheKey(name, tv);
+        const result = await this.shared.lookup([key]);
+        if (!result.ok) return null;
+        const row = result.rows[0];
+        if (!row) return null;
+        if (!row.found) return "miss";
+        if (!rowHasDetails(row)) return null;
+        return sharedRowToDetails(row);
+    }
+
+    private shareDetails(name: string, tv: boolean, details: Details): void {
+        if (!this.shared) return;
+        const row = detailsToSharedRow(metadataCacheKey(name, tv), details, this.now());
+        void this.shared.contribute([row]).catch(() => undefined);
+    }
+
+    private shareMiss(name: string, tv: boolean): void {
+        if (!this.shared) return;
+        void this.shared.contribute([{ key: metadataCacheKey(name, tv), found: false, fetchedAt: this.now() }]).catch(() => undefined);
     }
 
     /** Tomatometer / Popcornmeter / IMDb from MDBList for a TMDB id; empty when the key is blank or the ask fails. */
@@ -564,7 +619,7 @@ export class Tmdb {
 
     /** One season's episodes with their real names, summaries and stills. */
     async season(tmdbId: number, season: number): Promise<EpisodeInfo[]> {
-        if (!this.enabled) return [];
+        if (!this.providerEnabled) return [];
         const list = await this.cached(`season.${tmdbId}.${season}.${this.language}`, async () => {
             const d = await this.get(this.url(`/tv/${tmdbId}/season/${season}`));
             return ((d.episodes ?? []) as Json[]).map((e) => ({
@@ -584,7 +639,7 @@ export class Tmdb {
      * `tmdb.person.<id>.<language>` for 30 days, as Android's PeopleRepository does with `person|<id>`.
      */
     async person(id: number): Promise<PersonPage | null> {
-        if (!this.enabled || !Number.isFinite(id) || id <= 0) return null;
+        if (!this.providerEnabled || !Number.isFinite(id) || id <= 0) return null;
         return this.cached(`person.${id}.${this.language}`, async () => {
             const d = await this.get(this.url(`/person/${id}`, { append_to_response: "combined_credits" }));
             const cast = ((d.combined_credits?.cast ?? []) as Json[]).filter((c) => c.media_type === "movie" || c.media_type === "tv");
@@ -627,7 +682,7 @@ export class Tmdb {
      * offline, or when TMDB can't be read.
      */
     async trending<T>(tv: boolean, read: (page: unknown) => T[]): Promise<T[]> {
-        if (!this.enabled) return [];
+        if (!this.providerEnabled) return [];
         const kind = tv ? "tv" : "movie";
         const load = async () => read(await this.get(this.url(`/trending/${kind}/week`)));
         return (await this.cached(`trending.${kind}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
@@ -638,7 +693,7 @@ export class Tmdb {
      * you's "Because you watched…"). Kept a day; empty without a key. Android wires the shelf first; TV apps follow.
      */
     async recommendations<T>(tmdbId: number, tv: boolean, read: (page: unknown) => T[]): Promise<T[]> {
-        if (!this.enabled || !Number.isFinite(tmdbId) || tmdbId <= 0) return [];
+        if (!this.providerEnabled || !Number.isFinite(tmdbId) || tmdbId <= 0) return [];
         const kind = tv ? "tv" : "movie";
         const load = async () => read(await this.get(this.url(`/${kind}/${tmdbId}/recommendations`)));
         return (await this.cached(`recs.${kind}.${tmdbId}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
@@ -646,7 +701,7 @@ export class Tmdb {
 
     /** TMDB's id for a cast name saved without one: the first person of that name. */
     async searchPerson(name: string): Promise<number | null> {
-        if (!this.enabled) return null;
+        if (!this.providerEnabled) return null;
         const query = name.trim();
         if (!query) return null;
         return this.cached(`person.search.${query.toLowerCase()}.${this.language}`, async () => {
@@ -655,4 +710,77 @@ export class Tmdb {
             return Number.isFinite(id) && id > 0 ? id : null;
         });
     }
+}
+
+/** Details from a shared-cache row that already has cast. */
+export function sharedRowToDetails(row: SharedMetaRow): Details {
+    const yearNum = row.year && /^\d{4}$/.test(row.year) ? Number(row.year) : null;
+    return {
+        tmdbId: Number(row.tmdbId) || 0,
+        title: row.title || substringAfterPipe(row.key),
+        overview: row.overview ?? null,
+        year: yearNum,
+        rating: row.rating ?? null,
+        runtime: parseRuntime(row.runtime),
+        genres: Array.isArray(row.genres) ? row.genres.filter(Boolean) : [],
+        poster: row.poster ?? null,
+        backdrop: row.backdrop ?? null,
+        cast: (row.cast ?? [])
+            .filter((c) => c.name)
+            .map((c) => ({
+                id: typeof c.id === "number" && c.id > 0 ? c.id : 0,
+                name: c.name,
+                character: c.character ?? null,
+                photo: c.photo ?? null,
+            })),
+        seasons: null,
+        trailer: row.trailer ?? null,
+        logo: row.logo ?? null,
+        certification: row.certification ?? null,
+        tomatoMeter: row.tomatoMeter ?? null,
+        popcornMeter: row.popcornMeter ?? null,
+        imdbRating: row.imdbRating ?? null,
+        imdbVotes: row.imdbVotes ?? null,
+    };
+}
+
+/** Shared-cache row from a details page this TV fetched from the providers. */
+export function detailsToSharedRow(key: string, details: Details, fetchedAt: number): SharedMetaRow {
+    const hasScores =
+        details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null || details.imdbVotes != null;
+    return {
+        key,
+        found: true,
+        fetchedAt,
+        tmdbId: details.tmdbId,
+        title: details.title,
+        year: details.year != null ? String(details.year) : null,
+        overview: details.overview,
+        rating: details.rating,
+        poster: details.poster,
+        backdrop: details.backdrop,
+        genres: details.genres,
+        genreIds: [],
+        cast: details.cast.map((c) => ({
+            name: c.name,
+            character: c.character,
+            photo: c.photo,
+            id: c.id > 0 ? c.id : null,
+        })),
+        runtime: runtimeText(details.runtime),
+        trailer: details.trailer,
+        logo: details.logo ?? null,
+        certification: details.certification ?? null,
+        tomatoMeter: details.tomatoMeter ?? null,
+        popcornMeter: details.popcornMeter ?? null,
+        imdbRating: details.imdbRating ?? null,
+        imdbVotes: details.imdbVotes ?? null,
+        scoresFetchedAt: hasScores ? fetchedAt : null,
+    };
+}
+
+/** `movie|Title` → `Title`. */
+function substringAfterPipe(key: string): string {
+    const i = key.indexOf("|");
+    return i >= 0 ? key.slice(i + 1) : key;
 }
