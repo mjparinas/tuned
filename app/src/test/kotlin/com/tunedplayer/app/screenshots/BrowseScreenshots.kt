@@ -50,6 +50,7 @@ import com.tunedplayer.app.ui.browse.FirstDownload
 import com.tunedplayer.app.ui.browse.FirstRun
 import com.tunedplayer.app.ui.browse.HomeRail
 import com.tunedplayer.app.ui.browse.RefreshBar
+import com.tunedplayer.app.ui.browse.UpdatingBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -623,6 +624,14 @@ class BrowseScreenshots : Screenshots() {
     fun refreshBar() = part("browse-refresh-bar", "Step 5 of 7") {
         Column {
             RefreshBar(SyncProgress(SyncProgress.Step.DownloadGuide, 6_200_000, 18_500_000, steps = SAMPLE_STEPS))
+        }
+    }
+
+    /** Quiet cue while a scheduled background refresh runs (cache stays browseable). */
+    @Test
+    fun updatingBar() = part("browse-updating-bar", "Updating") {
+        Column {
+            UpdatingBar(SyncProgress(SyncProgress.Step.DownloadGuide, 6_200_000, 18_500_000, steps = SAMPLE_STEPS))
         }
     }
 }

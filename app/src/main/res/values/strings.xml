@@ -91,11 +91,14 @@
     <string name="sync_step_waiting">Not started</string>
 
     <string name="settings_refresh_now">Refresh now</string>
+    <string name="settings_refresh_now_summary">Download the playlist and guide again</string>
     <string name="settings_pull_to_refresh">Pull down to refresh</string>
     <string name="settings_pull_to_refresh_summary">Pulling down on a list downloads the playlist and guide again</string>
+    <string name="settings_last_refreshed">Last refreshed</string>
     <string name="settings_last_synced">Updated %1$s</string>
     <string name="settings_never_synced">Not updated yet</string>
     <string name="settings_last_error">Last refresh failed: %1$s</string>
+    <string name="sync_updating">Updating…</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_summary">Reset Tuned to how it was when installed</string>
     <string name="settings_sign_out_title">Sign out?</string>
