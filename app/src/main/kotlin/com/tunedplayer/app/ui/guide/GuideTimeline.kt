@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +47,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.ChannelColour
 import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
@@ -57,8 +60,11 @@ import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LockBadge
 import com.tunedplayer.app.ui.common.LockMark
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
+import com.tunedplayer.app.ui.common.composeFill
+import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.firstLoad
 import com.tunedplayer.app.ui.common.peekOrNull
+import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberFastScroll
 import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTimeLabels
@@ -75,6 +81,7 @@ fun GuideTimelineView(
     channels: LazyPagingItems<ChannelWithNow>,
     showNumbers: Boolean,
     alwaysShowScrollbar: Boolean,
+    channelColours: Boolean,
     favourites: Set<Long>,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
@@ -111,6 +118,7 @@ fun GuideTimelineView(
                             channel = channel,
                             favourite = channel.id in favourites,
                             showNumber = showNumbers,
+                            channelColours = channelColours,
                             now = now,
                             onPlay = { onPlay(channel.id) },
                             onOpenGuide = { onOpenGuide(channel.id) },
@@ -131,6 +139,7 @@ private fun TimelineChannelCard(
     channel: ChannelWithNow,
     favourite: Boolean,
     showNumber: Boolean,
+    channelColours: Boolean,
     now: Long,
     onPlay: () -> Unit,
     onOpenGuide: () -> Unit,
@@ -138,11 +147,15 @@ private fun TimelineChannelCard(
 ) {
     val locks = LocalChannelLocks.current
     val tick = rememberTick()
+    val colours = MaterialTheme.colorScheme
+    val dark = colours.background.luminance() < 0.5f
+    val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
+    val rowFill = swatch?.composeFill(dark, ChannelColour.Role.ROW) ?: colours.surfaceContainerLow
     Column(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(rowFill)
             .padding(top = 10.dp, bottom = 12.dp),
     ) {
         Row(
@@ -183,7 +196,7 @@ private fun TimelineChannelCard(
             }
         }
         Spacer(Modifier.height(8.dp))
-        TimelineStrip(channel = channel, now = now, onPlay = onPlay, onOpenGuide = onOpenGuide)
+        TimelineStrip(channel = channel, now = now, swatch = swatch, onPlay = onPlay, onOpenGuide = onOpenGuide)
     }
 }
 
@@ -191,6 +204,7 @@ private fun TimelineChannelCard(
 private fun TimelineStrip(
     channel: ChannelWithNow,
     now: Long,
+    swatch: ChannelColour.Swatch?,
     onPlay: () -> Unit,
     onOpenGuide: () -> Unit,
 ) {
@@ -224,6 +238,7 @@ private fun TimelineStrip(
                 programme = p,
                 onNow = onNow,
                 now = now,
+                swatch = swatch,
                 onClick = if (onNow) onPlay else onOpenGuide,
             )
         }
@@ -235,13 +250,15 @@ private fun ProgrammeChip(
     programme: ProgrammeEntity,
     onNow: Boolean,
     now: Long,
+    swatch: ChannelColour.Swatch?,
     onClick: () -> Unit,
 ) {
     val times = rememberTimeLabels()
+    val past = programme.stop <= now
     val label =
         if (onNow) {
             stringResource(R.string.timeline_on_now)
-        } else if (programme.stop <= now) {
+        } else if (past) {
             stringResource(R.string.timeline_earlier)
         } else {
             stringResource(R.string.timeline_next)
@@ -254,27 +271,47 @@ private fun ProgrammeChip(
             times.time(programme.start),
             times.time(programme.stop),
         )
+    val colours = MaterialTheme.colorScheme
+    val dark = colours.background.luminance() < 0.5f
+    val role =
+        when {
+            onNow -> ChannelColour.Role.ON_NOW
+            past -> ChannelColour.Role.PAST
+            else -> ChannelColour.Role.UPCOMING
+        }
+    val chipFill: Color =
+        when {
+            swatch != null -> swatch.composeFill(dark, role)
+            onNow -> colours.primaryContainer
+            else -> colours.surfaceContainerHighest
+        }
+    val titleColor: Color =
+        when {
+            swatch != null -> swatch.composeTitle(dark, role)
+            onNow -> colours.onPrimaryContainer
+            else -> colours.onSurface
+        }
+    val metaColor: Color =
+        when {
+            swatch != null -> swatch.composeTitle(dark, role).copy(alpha = if (onNow) 0.85f else 0.7f)
+            onNow -> colours.onPrimaryContainer
+            else -> colours.onSurfaceVariant
+        }
     val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier
             .widthIn(min = 148.dp, max = 200.dp)
             .width(176.dp)
             .clip(shape)
-            .background(
-                if (onNow) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-            ).clickable(onClick = onClick)
+            .background(chipFill)
+            .clickable(onClick = onClick)
             .semantics { contentDescription = a11y }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Text(
             "$label · ${times.time(programme.start)}",
             style = MaterialTheme.typography.labelMedium,
-            color =
-                if (onNow) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+            color = metaColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -282,7 +319,7 @@ private fun ProgrammeChip(
         Text(
             programme.title,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (onNow) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            color = titleColor,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             minLines = 2,
