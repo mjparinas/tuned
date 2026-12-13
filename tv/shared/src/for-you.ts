@@ -1,8 +1,9 @@
 // For you on the TV apps (docs/decisions/home.md), the shelf and hero rules of Android's ForYouViewModel: shelves come
-// from what is on the device first; Trakt's watchlist, TMDB's trending list and "Because you watched…" recommendations
-// are matched into the playlist only after the first screen has settled, and only for titles the playlist has. Generic
-// over each app's own title shape, so the Samsung app (Item) and the Vega app (Title) share it. Nothing here previews a
-// stream. `@tuned/shared/for-you`.
+// from what is on the device first; Trakt's watchlist, TMDB's trending list, "Because you watched…" recommendations and
+// "More with…" cast credits are matched into the playlist only after the first screen has settled, and only for titles
+// the playlist has. Generic over each app's own title shape, so the Samsung app (Item) and the Vega app (Title) share
+// it. Nothing here previews a stream. `@tuned/shared/for-you`.
+import { orderCredits, type Credit } from "./tmdb.ts";
 import { heroPicks } from "./hero-picks.ts";
 import { newEpisodeCount, type SeenEpisode } from "./seen.ts";
 import { pickMatches, titleIndex, titleKey, type Wanted } from "./title-match.ts";
@@ -12,6 +13,9 @@ export const FOR_YOU_SHELF = 20;
 
 /** How many seeds Android asks TMDB about for "Because you watched…" (core/BecauseYou). */
 export const BECAUSE_YOU_MAX_SEEDS = 3;
+
+/** How many cast people Android may try for "More with…" (core/MoreWith). */
+export const MORE_WITH_MAX_PEOPLE = 3;
 
 import { START_TABS, type StartTab } from "./settings-sync.ts";
 
@@ -154,6 +158,79 @@ export function becauseExcludeKeys(names: Iterable<string>): Set<string> {
     }
     return out;
 }
+
+/** Someone in a title's cast with a known TMDB person id (core/MoreWith.CastRef). */
+export interface CastRef {
+    readonly name: string;
+    readonly personId: number;
+}
+
+/** A person seed for "More with…" (core/MoreWith.PersonSeed). */
+export interface MoreWithPerson {
+    readonly name: string;
+    readonly personId: number;
+}
+
+/**
+ * Up to `limit` distinct people from Continue watching then favourites; cast without a positive id is left out
+ * (core/MoreWith.people).
+ */
+export function pickMoreWithPeople<T>(
+    watching: readonly T[],
+    favouriteMovies: readonly T[],
+    favouriteShows: readonly T[],
+    cast: (item: T) => readonly CastRef[],
+    limit = MORE_WITH_MAX_PEOPLE,
+): MoreWithPerson[] {
+    if (limit <= 0) return [];
+    const out: MoreWithPerson[] = [];
+    const seen = new Set<number>();
+    const takeFrom = (item: T) => {
+        if (out.length >= limit) return;
+        for (const member of cast(item)) {
+            if (out.length >= limit) return;
+            const id = member.personId;
+            if (typeof id !== "number" || !Number.isFinite(id) || id <= 0 || seen.has(id)) continue;
+            const name = member.name.trim();
+            if (!name) continue;
+            seen.add(id);
+            out.push({ name, personId: id });
+        }
+    };
+    watching.forEach(takeFrom);
+    const n = Math.max(favouriteMovies.length, favouriteShows.length);
+    for (let i = 0; i < n && out.length < limit; i++) {
+        if (i < favouriteMovies.length) takeFrom(favouriteMovies[i]!);
+        if (out.length >= limit) break;
+        if (i < favouriteShows.length) takeFrom(favouriteShows[i]!);
+    }
+    return out;
+}
+
+/**
+ * Ordered filmography as titles to match: newest first, undated last, dropping `exclude` (core/MoreWith.wanted).
+ */
+export function moreWithWanted(credits: readonly Credit[], exclude: ReadonlySet<string> = new Set(), limit = FOR_YOU_SHELF): Wanted[] {
+    if (limit <= 0 || credits.length === 0) return [];
+    const ordered = orderCredits(credits);
+    const datedEnd = ordered.findIndex((c) => !c.date?.trim());
+    const split = datedEnd < 0 ? ordered.length : datedEnd;
+    const discovery = [...ordered.slice(0, split).reverse(), ...ordered.slice(split)];
+    const out: Wanted[] = [];
+    const seen = new Set<string>();
+    for (const credit of discovery) {
+        if (out.length >= limit) break;
+        const key = titleKey(credit.title);
+        if (!key || exclude.has(key) || seen.has(key)) continue;
+        seen.add(key);
+        const year = credit.date?.trim().slice(0, 4);
+        out.push({ title: credit.title, year: year && /^\d{4}$/.test(year) ? Number(year) : null });
+    }
+    return out;
+}
+
+/** Same exclude keys as Because you watched (core/MoreWith.excludeKeys). */
+export const moreWithExcludeKeys = becauseExcludeKeys;
 
 /** Two lists taken in turn (favourite movies and shows, popular movies and shows), as Android's interleave. */
 export function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
