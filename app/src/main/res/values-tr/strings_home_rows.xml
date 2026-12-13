@@ -2,6 +2,6 @@
 <resources>
     <string name="settings_home_rows">Ana sayfa satırları</string>
     <string name="settings_home_rows_summary">İzlemeye devam, Favoriler ve diğerlerini göster, gizle ve sırala</string>
-    <string name="settings_home_rows_hint">Değişiklikler Filmler ve Diziler\'de hemen uygulanır. Canlı etkinlikler, Canlı TV\'deki çiptir. Trakt izleme listesi, Trakt\'a giriş yaptığında görünür.</string>
+    <string name="settings_home_rows_hint">Değişiklikler Sizin için, Filmler ve Diziler\'de hemen uygulanır. Sizin için\'deki Özelleştir bu listeyi açar. Canlı etkinlikler, Canlı TV\'deki çiptir. Trakt izleme listesi, Trakt\'a giriş yaptığında görünür.</string>
     <string name="home_row_trakt_watchlist">Trakt izleme listesi</string>
 </resources>

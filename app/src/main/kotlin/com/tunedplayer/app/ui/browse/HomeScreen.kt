@@ -167,6 +167,8 @@ fun HomeScreen(
     onOpenEvents: () -> Unit,
     onTune: (String) -> Unit,
     onOpenPlaylists: () -> Unit,
+    /** For you › Customize: the shared Home rows editor (hook for a fuller editor later). */
+    onCustomizeHomeRows: () -> Unit = {},
     vm: BrowseViewModel = viewModel(),
 ) {
     val start =
@@ -481,6 +483,8 @@ fun HomeScreen(
                                         onOpenEvents = onOpenEvents,
                                         onOpenDownloads = openDownloads,
                                         onTune = onTune,
+                                        homeRows = homeRows,
+                                        onCustomize = onCustomizeHomeRows.takeUnless { settings.kidsProfile },
                                     )
                                 }
 

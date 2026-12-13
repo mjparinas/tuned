@@ -16,7 +16,9 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
@@ -184,6 +186,16 @@ class BrowseScreenshots : Screenshots() {
 
     @Test
     fun forYou() = shot("browse-for-you", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+
+    /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
+    @Test
+    fun forYouCustomize() = shot(
+        "browse-for-you-customize",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME),
+        then = { compose.onNodeWithText(text(R.string.for_you_customize)).performScrollTo() },
+    )
 
     /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */
     @Test
