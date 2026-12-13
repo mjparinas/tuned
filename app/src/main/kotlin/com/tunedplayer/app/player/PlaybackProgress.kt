@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.AppContainer
+import com.tunedplayer.app.core.CloudSync
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.CloudSyncWorker
@@ -73,19 +74,16 @@ internal class PlaybackProgress(
             TvHome.schedule(context) // the TV home screen's Continue watching row
             Widgets.refresh(context) // and the Continue watching widget
             lastProgressSyncAt = System.currentTimeMillis()
-            CloudSyncWorker.schedule(context) // sync resume time to other devices
+            // Immediate push so the next device can resume; WorkManager alone can wait minutes.
+            CloudSyncWorker.syncSoon(context)
+            CloudSyncWorker.schedule(context)
         }
     }
 
     private fun syncProgressSoon(context: Context) {
         val now = System.currentTimeMillis()
-        if (now - lastProgressSyncAt < PROGRESS_SYNC_EVERY_MS) return
+        if (now - lastProgressSyncAt < CloudSync.PROGRESS_SYNC_EVERY_MS) return
         lastProgressSyncAt = now
-        CloudSyncWorker.schedule(context)
-    }
-
-    private companion object {
-        /** How often an unfinished film or episode is pushed to the account while it plays. */
-        const val PROGRESS_SYNC_EVERY_MS = 2 * 60 * 1000L
+        CloudSyncWorker.syncSoon(context)
     }
 }

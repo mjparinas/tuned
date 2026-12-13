@@ -18,7 +18,7 @@
     <string name="tuned_account_never">Not backed up yet</string>
     <!-- %1$s: when, such as "5 minutes ago". -->
     <string name="tuned_account_last">Last backed up %1$s</string>
-    <string name="tuned_account_offline">Couldn\'t reach your backup. It will try again.</string>
+    <string name="tuned_account_offline">Couldn\'t sync. Check your connection and try again.</string>
     <string name="tuned_account_sign_out">Sign out of your Tuned account</string>
     <string name="tuned_account_sign_out_summary">Signs this device out. Your backup and what\'s on this device stay.</string>
     <!-- The welcome screen's Restore from your Tuned account -->

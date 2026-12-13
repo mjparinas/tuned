@@ -109,7 +109,7 @@ private fun BusyRows() {
             RowSpinner()
         }
         SettingRow(stringResource(R.string.tuned_account_backup_now), stringResource(R.string.tuned_account_backed_up))
-        SettingRow(stringResource(R.string.tuned_account_backup_now), stringResource(R.string.tuned_account_backup_failed))
+        SettingRow(stringResource(R.string.tuned_account_try_again), stringResource(R.string.tuned_account_backup_failed))
         SettingRow(
             stringResource(R.string.settings_refresh_now),
             SyncText.describe(context, SyncProgress(SyncProgress.Step.DownloadPlaylist, 6_200_000, 18_500_000)),

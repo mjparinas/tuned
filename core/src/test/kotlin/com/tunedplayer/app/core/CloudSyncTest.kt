@@ -3,7 +3,9 @@ package com.tunedplayer.app.core
 import com.tunedplayer.app.core.CloudSync.Step
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class CloudSyncTest {
     private fun decide(
@@ -51,5 +53,21 @@ class CloudSyncTest {
         assertEquals(5, CloudSync.backupVersion("", "W/\"5\""))
         assertEquals(null, CloudSync.backupVersion(null, "W/\"619e04087f\""))
         assertEquals(null, CloudSync.backupVersion(null, null))
+    }
+
+    @Test
+    fun justNowIsOnlyTheLastMinute() {
+        assertFalse(CloudSync.justNow(0, 1_000))
+        assertTrue(CloudSync.justNow(1_000, 1_000))
+        assertTrue(CloudSync.justNow(1_000, 1_000 + CloudSync.JUST_NOW_MS - 1))
+        assertFalse(CloudSync.justNow(1_000, 1_000 + CloudSync.JUST_NOW_MS))
+        assertFalse(CloudSync.justNow(2_000, 1_000))
+    }
+
+    @Test
+    fun midWatchPushIsFasterThanTwoMinutes() {
+        // Before: 2 min; after: 45 s — pause-on-phone / resume-on-TV while still watching (2026-12-12).
+        assertEquals(45_000L, CloudSync.PROGRESS_SYNC_EVERY_MS)
+        assertTrue(CloudSync.PROGRESS_SYNC_EVERY_MS < 2 * 60_000L)
     }
 }
