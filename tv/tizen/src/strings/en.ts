@@ -71,6 +71,7 @@ export const en = {
         server: "Your provider's server had a problem. Try again in a few minutes.",
     } as Record<string, string>,
     changeLogin: "Change login",
+    forYou: "For you",
     live: "Live TV",
     movies: "Movies",
     shows: "Shows",

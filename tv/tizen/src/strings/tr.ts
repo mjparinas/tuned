@@ -68,6 +68,7 @@ export const tr: Strings = {
         server: "Sağlayıcının sunucusunda bir sorun oldu. Birkaç dakika sonra tekrar dene.",
     },
     changeLogin: "Girişi değiştir",
+    forYou: "Sizin için",
     live: "Canlı TV",
     movies: "Filmler",
     shows: "Diziler",
