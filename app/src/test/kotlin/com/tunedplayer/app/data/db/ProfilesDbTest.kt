@@ -6,6 +6,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.Search
 import kotlinx.coroutines.flow.first
@@ -30,7 +31,13 @@ class ProfilesDbTest {
 
     @Test
     fun eachProfileHasItsOwnFavouritesHistoryAndWatchLater() = runTest {
-        db.items().insertAll(listOf(item(1, "News", "CBC News"), item(2, "News", "CTV News")))
+        // Progress is a film: live visits never keep a resume position (Continue watching hygiene).
+        db.items().insertAll(
+            listOf(
+                item(1, "News", "CBC News"),
+                item(2, "Movies", "Paper Boats", kind = ContentKind.MOVIE.code),
+            ),
+        )
         db.library().addFavourite(FavouriteEntity(1, addedAt = 100))
         db.library().saveProgress(HistoryEntity(2, positionMs = 60_000, durationMs = 600_000, watchedAt = 5))
         db.watchLater().add(WatchLaterEntity("m:9", 9, null, "Film", null, addedAt = 1))
@@ -200,9 +207,10 @@ class ProfilesDbTest {
         id: Long,
         group: String,
         name: String,
+        kind: Int = ContentKind.LIVE.code,
     ) = ItemEntity(
         id = id,
-        kind = 0,
+        kind = kind,
         name = name,
         searchName = Search.normalize(name),
         groupName = group,
