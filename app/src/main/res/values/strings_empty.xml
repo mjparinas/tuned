@@ -19,4 +19,11 @@
     <string name="search_recent_again">Search again</string>
     <string name="settings_recent_searches">Recent searches</string>
     <string name="settings_recent_searches_summary">Show your last searches on the Search screen. Turning this off forgets them</string>
+    <string name="settings_search_all_playlists">Search all playlists</string>
+    <string name="settings_search_all_playlists_summary">Also look in other signed-in playlists that have a copy on this device. Tapping a hit switches to that playlist first. Needs Instant playlist switching</string>
+    <string name="search_switching_playlist">Switching to %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d playlist isn\'t downloaded on this device yet</item>
+        <item quantity="other">%d playlists aren\'t downloaded on this device yet</item>
+    </plurals>
 </resources>

@@ -408,6 +408,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "pull_to_refresh",
     "app_shortcuts",
     "recent_searches",
+    // Android Search everything across playlist copies; TVs keep the preference until they search caches the same way.
+    "search_all_playlists",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
     "time_zone",
