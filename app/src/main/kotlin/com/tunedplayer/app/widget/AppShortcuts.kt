@@ -23,11 +23,14 @@ import kotlinx.coroutines.flow.first
  * menu, so nothing is set there.
  */
 object AppShortcuts {
-    /** Opens a screen named by [EXTRA_SCREEN] ([SEARCH] or [EVENTS]). */
+    /** Opens a screen named by [EXTRA_SCREEN] ([SEARCH], [EVENTS] or [FOR_YOU]). */
     const val ACTION_OPEN = "com.tunedplayer.app.action.OPEN"
     const val EXTRA_SCREEN = "screen"
     const val SEARCH = "search"
     const val EVENTS = "events"
+
+    /** For you tab on Home — new-episode notices land here, never on a stream. */
+    const val FOR_YOU = "for_you"
 
     /** Opens the app where it was, from the home screen widgets: no screen of its own, and no jump to the last channel. */
     const val HOME = "home"

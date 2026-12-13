@@ -5,8 +5,10 @@
     <string name="remind_me">提醒我</string>
     <string name="reminder_cancel">取消提醒</string>
     <string name="settings_reminder_lead">节目开始前提醒我</string>
+    <string name="settings_notify_new_episodes">新剧集通知</string>
+    <string name="settings_notify_new_episodes_summary">你打开过的剧在刷新后有新剧集时，安静地提醒你</string>
     <string name="settings_notifications">通知</string>
-    <string name="settings_notifications_summary">提醒和通知会在应用图标上显示圆点。可在 Android 设置中关闭或更改提示音</string>
+    <string name="settings_notifications_summary">提醒、通知和新剧集会在应用图标上显示圆点。可在 Android 设置中关闭或更改提示音</string>
     <string name="playback_channel">正在播放</string>
     <string name="reminder_at_start">开始时</string>
     <plurals name="minutes_before">

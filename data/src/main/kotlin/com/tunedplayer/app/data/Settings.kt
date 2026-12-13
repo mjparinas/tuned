@@ -162,6 +162,16 @@ data class AppSettings(
     val guideRefreshHours: Int = 6,
     /** How long before a programme starts its reminder goes off. */
     val reminderLeadMinutes: Int = 5,
+    /**
+     * Quiet system notice when a playlist refresh adds episodes to shows this profile has opened (For you › New for
+     * you). On by default; Settings › Guide and refresh. Never opens a stream.
+     */
+    val notifyNewEpisodes: Boolean = true,
+    /**
+     * Fingerprint of the last New for you set that posted a notice ([com.tunedplayer.app.core.NewEpisodes.fingerprint]),
+     * so the same counts are not re-notified. Device-only.
+     */
+    val newEpisodesNotified: String = "",
     val guideDays: Int = 3,
     /** Moves the whole guide, for one that runs early or late (Settings › Guide). */
     val guideOffsetMinutes: Int = 0,

@@ -7,4 +7,12 @@
         <item quantity="many">%1$d nowych</item>
         <item quantity="other">%1$d nowe</item>
     </plurals>
+    <string name="new_episodes_channel">Nowe odcinki</string>
+    <string name="new_episodes_notice_line">%1$s · %2$d nowych</string>
+    <plurals name="new_episodes_notice_many">
+        <item quantity="one">%1$d serial ma nowe odcinki</item>
+        <item quantity="few">%1$d seriale mają nowe odcinki</item>
+        <item quantity="many">%1$d seriali ma nowe odcinki</item>
+        <item quantity="other">%1$d seriala ma nowe odcinki</item>
+    </plurals>
 </resources>

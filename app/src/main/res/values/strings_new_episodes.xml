@@ -7,4 +7,11 @@
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
     </plurals>
+    <string name="new_episodes_channel">New episodes</string>
+    <!-- %1$s: show name; %2$d: new episode count. -->
+    <string name="new_episodes_notice_line">%1$s · %2$d new</string>
+    <plurals name="new_episodes_notice_many">
+        <item quantity="one">%1$d show has new episodes</item>
+        <item quantity="other">%1$d shows have new episodes</item>
+    </plurals>
 </resources>

@@ -75,6 +75,7 @@ import com.tunedplayer.app.work.TitlePrefetch
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -139,6 +140,12 @@ class AppContainer(
 
     /** Holds background work until the first screen is up (docs/decisions/speed.md › Quiet start). */
     val quietStart = QuietStart(appScope)
+
+    /**
+     * Ask Home to switch to a tab index (0 = For you). Used by the new-episode notice so a tap lands on New for you
+     * without opening a stream.
+     */
+    val openHomeTab = MutableSharedFlow<Int>(extraBufferCapacity = 1)
 
     /**
      * Speculative warm of the next browse screens (Room, Coil, bounded TMDB) while the person picks a profile or sits

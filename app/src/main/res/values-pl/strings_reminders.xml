@@ -5,8 +5,10 @@
     <string name="remind_me">Przypomnij mi</string>
     <string name="reminder_cancel">Anuluj przypomnienie</string>
     <string name="settings_reminder_lead">Przypominaj przed programem</string>
+    <string name="settings_notify_new_episodes">Powiadomienia o nowych odcinkach</string>
+    <string name="settings_notify_new_episodes_summary">Po cichu informuj, gdy otwarte przez Ciebie seriale dostaną nowe odcinki po odświeżeniu</string>
     <string name="settings_notifications">Powiadomienia</string>
-    <string name="settings_notifications_summary">Przypomnienia i alerty dodają kropkę na ikonie aplikacji. Wyłącz ją lub zmień dźwięki w ustawieniach Androida</string>
+    <string name="settings_notifications_summary">Przypomnienia, alerty i nowe odcinki dodają kropkę na ikonie aplikacji. Wyłącz ją lub zmień dźwięki w ustawieniach Androida</string>
     <string name="playback_channel">Teraz odtwarzane</string>
     <string name="reminder_at_start">Gdy się zacznie</string>
     <plurals name="minutes_before">

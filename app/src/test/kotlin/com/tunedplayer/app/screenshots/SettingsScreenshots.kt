@@ -358,12 +358,12 @@ class SettingsScreenshots : Screenshots() {
             ),
     )
 
-    /** Settings › Guide and refresh › Notifications, which opens Android's page for the dot on the app icon. */
+    /** Settings › Guide and refresh › New episode notices and Notifications (icon-dot channels). */
     @Test
     fun notifications() = shot(
         "settings-notifications",
         SettingsPageRoute(SettingsPage.GUIDE.name),
-        wait = text(R.string.settings_reminder_lead),
+        wait = text(R.string.settings_notify_new_episodes),
         then = { compose.onNodeWithText(text(R.string.settings_notifications)).performScrollTo() },
     )
 
