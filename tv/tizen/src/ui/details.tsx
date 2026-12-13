@@ -20,7 +20,7 @@ import { LazyAddToList } from "./lazy-add-to-list.tsx";
 import { VirtualList } from "./lists.tsx";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
-import { Poster } from "./posters.tsx";
+import { Poster } from "./poster.tsx";
 import { TitleArt } from "./title-art.tsx";
 
 function FavouriteButton(props: { item: Item }) {

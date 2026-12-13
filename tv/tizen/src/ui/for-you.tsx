@@ -36,7 +36,7 @@ import { watchingList } from "../watching.ts";
 import { useItems } from "./library.ts";
 import { open, setTab, useKeys, type Tab } from "./nav.ts";
 import { FadeImg, Logo } from "./parts.tsx";
-import { Poster } from "./posters.tsx";
+import { Poster } from "./poster.tsx";
 
 /** Network work waits this long after For you is drawn (QuietStart), as the app's own background work does. */
 const QUIET_MS = 1500;

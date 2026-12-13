@@ -31,15 +31,17 @@ export const screenFrame = (cls: string) => () => (
 
 /** A Home section's frame, the content's height, with a spinner unless `shapes` draws it. */
 const sectionFrame =
-    (cls: string, shapes = false) =>
-    (props: { height: number }) => (
+    <P extends { height: number }>(cls: string, shapes = false) =>
+    (props: P) => (
         <div class={cls} style={{ height: `${props.height}px` }} aria-busy="true">
             {shapes ? null : <Spinner />}
         </div>
     );
 
-// Home's `key={tab}` gives each section its own copy. For you's network shelves, Search's voice, and Settings'
-// captions, OpenSubtitles and recordings live behind these imports.
+// Home's `key={tab}` gives each section its own copy. For you is the first paint; Live TV, Movies, Shows, Search and
+// Settings load as their own chunks so the index stays under the Chromium 69 budget (scripts/check-build.mjs).
 export const LazyForYou = lazy(() => import("./for-you.tsx").then((m) => m.ForYou), sectionFrame("for-you for-you-loading", true));
+export const LazyLiveTv = lazy(() => import("./live.tsx").then((m) => m.LiveTv), sectionFrame("live"));
+export const LazyPosters = lazy(() => import("./posters.tsx").then((m) => m.Posters), sectionFrame("posters"));
 export const LazySearch = lazy(() => import("./search.tsx").then((m) => m.Search), sectionFrame("search"));
 export const LazySettings = lazy(() => import("./settings.tsx").then((m) => m.Settings), sectionFrame("settings"));

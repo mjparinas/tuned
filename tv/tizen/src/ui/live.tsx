@@ -17,7 +17,6 @@ import {
     guideFocus,
     guideVersion,
     inGroup,
-    lockMark,
     lockSet,
     locksOpen,
     nowNext,
@@ -43,6 +42,7 @@ import { LazyLiveFiltersSheet } from "./lazy-live-filters.tsx";
 import { useItems } from "./library.ts";
 import { VirtualList } from "./lists.tsx";
 import { useKeys, open } from "./nav.ts";
+import { LockBadge } from "./lock-badge.tsx";
 import { Button, ListSkeleton, Logo, Spinner } from "./parts.tsx";
 
 type LiveFiltersApi = typeof import("@tuned/shared/live-filters");
@@ -335,23 +335,6 @@ function LiveFiltersChip(props: { quick: LiveQuick; onOpen: () => void; onClear:
                 </span>
             ) : null}
         </button>
-    );
-}
-
-/** A locked channel's state in words, for a screen reader; "" when it isn't locked. */
-export function lockWords(item: Item): string {
-    const mark = lockMark(item);
-    return mark === "none" ? "" : mark === "locked" ? t.lockLocked : t.lockOpen;
-}
-
-/** The padlock beside a locked channel, shut or open while the PIN has opened the locks. */
-export function LockBadge(props: { item: Item }) {
-    const mark = lockMark(props.item);
-    if (mark === "none") return null;
-    return (
-        <span class="lock" aria-label={lockWords(props.item)}>
-            {mark === "locked" ? "🔒" : "🔓"}
-        </span>
     );
 }
 

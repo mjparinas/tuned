@@ -8,9 +8,7 @@ import { useStore } from "../state.ts";
 import { Avatar } from "./profiles.tsx";
 import { t } from "../strings.ts";
 import { Brand, Screen } from "./parts.tsx";
-import { LiveTv } from "./live.tsx";
-import { Posters } from "./posters.tsx";
-import { LazyForYou, LazySearch, LazySettings } from "./lazy.tsx";
+import { LazyForYou, LazyLiveTv, LazyPosters, LazySearch, LazySettings } from "./lazy.tsx";
 
 // Material's filled icons, the same ones Android TV's rail uses (HomeScreen.kt tabs, HomeLayout.kt): Home, Tv, Movie,
 // VideoLibrary, TravelExplore and Settings. Inline paths, so no icon font or extra request at start.
@@ -96,9 +94,9 @@ export function Home(props: { tab: Tab }) {
             </nav>
             <main class="content" key={tab} data-region>
                 {tab === "forYou" ? <LazyForYou height={HEIGHT} /> : null}
-                {tab === "live" ? <LiveTv height={HEIGHT} /> : null}
-                {tab === "movie" ? <Posters kind="movie" height={HEIGHT} /> : null}
-                {tab === "series" ? <Posters kind="series" height={HEIGHT} /> : null}
+                {tab === "live" ? <LazyLiveTv height={HEIGHT} /> : null}
+                {tab === "movie" ? <LazyPosters kind="movie" height={HEIGHT} /> : null}
+                {tab === "series" ? <LazyPosters kind="series" height={HEIGHT} /> : null}
                 {tab === "search" ? <LazySearch height={HEIGHT} /> : null}
                 {tab === "settings" ? <LazySettings height={HEIGHT} /> : null}
             </main>
