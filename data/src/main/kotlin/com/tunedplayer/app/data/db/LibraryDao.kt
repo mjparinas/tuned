@@ -101,8 +101,24 @@ interface LibraryDao {
     @Upsert
     suspend fun upsertProgress(history: HistoryEntity)
 
+    /**
+     * Saves where a film or episode was left, or a live channel visit for Recent. Live channels never keep a resume
+     * position — even if a player reported a duration — so they cannot clutter Continue watching (UHF hygiene).
+     */
     @Transaction
-    suspend fun saveProgress(history: HistoryEntity) = upsertProgress(history.copy(profileId = currentProfile() ?: Profiles.FIRST))
+    suspend fun saveProgress(history: HistoryEntity) {
+        upsertProgress(history.copy(profileId = currentProfile() ?: Profiles.FIRST))
+        zeroLiveResume(history.itemId)
+    }
+
+    /** If [itemId] is a live channel, drop any resume times so Recent stays visit-only. */
+    @Query(
+        """
+        UPDATE history SET positionMs = 0, durationMs = 0
+        WHERE itemId = :itemId AND itemId IN (SELECT id FROM items WHERE kind = 0)
+        """,
+    )
+    suspend fun zeroLiveResume(itemId: Long)
 
     @Query("SELECT * FROM history WHERE itemId = :itemId AND profileId = $ME")
     suspend fun progress(itemId: Long): HistoryEntity?

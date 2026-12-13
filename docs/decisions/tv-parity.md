@@ -454,6 +454,8 @@ Android and Fire OS fill Search from the device's speech recogniser when one exi
 
 **Gap:** the TVs keep a hard cap of 200 recent live channels so a huge history never fills the stick; Android pages an unbounded `history` join. Merging from the account only picks up live rows that already have `durationMs === 0` in the backup (as Android writes them); a phone that never synced live history will not seed Recent on the TV.
 
+**Continue watching hygiene** (2026-12-12): live Recent never mixes into Continue watching on Android, Samsung or Vega. Android forces live history to position/duration 0 on every progress write; the TVs already keep Recent in `@tuned/shared/recent` and only merge account rows with no duration, while Continue watching reads unfinished movies/episodes from `@tuned/shared/progress` ([playlist](playlist.md#continue-watching-hygiene-2026-12-12-chillio--uhf-gap-live-must-not-clutter-vod-resume)).
+
 ## Order favourites
 
 | Behaviour                                           | Android TV        | Samsung                                          | Vega  |
