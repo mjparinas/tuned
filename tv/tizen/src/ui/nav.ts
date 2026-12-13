@@ -19,6 +19,7 @@ export type Route =
     | { readonly name: "log" }
     | { readonly name: "health" }
     | { readonly name: "favourite-order" }
+    | { readonly name: "order-groups" }
     | { readonly name: "regions" }
     | { readonly name: "calibrate" }
     | { readonly name: "whats-new" }

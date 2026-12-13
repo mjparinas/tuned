@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">Kolejność grup</string>
+    <string name="settings_order_groups_summary">Zmień kolejność kategorii TV na żywo, Filmów i Seriali</string>
+    <string name="settings_order_groups_hint">Przypięte grupy zostają na początku. Resztę uporządkuj tutaj. Nowe grupy po odświeżeniu pojawiają się na końcu. Za darmo, jak przypinanie i ukrywanie.</string>
+    <string name="settings_order_groups_empty">W tej sekcji nie ma jeszcze grup.</string>
+</resources>

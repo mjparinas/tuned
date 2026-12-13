@@ -133,6 +133,11 @@ data class AppSettings(
     val hiddenGroups: Set<String> = emptySet(),
     /** Groups pinned to the front of their tab's chips, in pin order ([com.tunedplayer.app.core.PinnedGroups]). */
     val pinnedGroups: String = "",
+    /**
+     * Custom order of every category chip per tab ([com.tunedplayer.app.core.OrderedGroups]). Pinned groups still sit
+     * first; this order applies to the rest. Free, like pin and hide.
+     */
+    val orderedGroups: String = "",
     /** The Search screen lists the last few searches to tap again, per profile (Settings › Channels and lists). */
     val recentSearches: Boolean = true,
     /**

@@ -58,7 +58,8 @@ import { syncCopyOf } from "@tuned/shared/backup-sync";
 import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { refreshDue } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
-import { KIND, orderPinned, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
+import { KIND, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
+import { orderWithPins } from "@tuned/shared/ordered-groups";
 import { LockSession, isLocked, setChannelLock, setGroupLock } from "@tuned/shared/locks";
 import { applyHiding, browsePrefs, lockRefused, searchLibrary, type BrowsePrefs } from "./browse.ts";
 import { deadIds, filterHealth } from "./channel-health-filter.ts";
@@ -587,7 +588,7 @@ async function fillFromAccountCatalogue(p: SavedPlaylist, gen: number): Promise<
  * screen says why.
  */
 export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing saved" | "no playlist" | "offline"> {
-    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (670 KB budget).
+    // Lazy: restoreFromBackup pulls intros/series-rules; keep them out of the first-paint index chunk (680 KB budget).
     const { restoreFromBackup } = await import("@tuned/shared/backup-sync");
     const result = await restoreFromBackup({
         account: tunedAccount,
@@ -898,14 +899,15 @@ export function groupsOf(items: Item[], recentCount = 0): Group[] {
     const lists = items[0]?.kind === "series" ? [] : myLists();
     const live = items[0]?.kind === "live";
     const kind = items[0]?.kind === "movie" ? KIND.movie : items[0]?.kind === "series" ? KIND.series : KIND.live;
-    const { pinnedGroups, hiddenGroups } = settings.get();
-    const provider = orderPinned(
+    const { pinnedGroups, orderedGroups, hiddenGroups } = settings.get();
+    const provider = orderWithPins(
         withoutHiddenGroups(
             [...counts].map(([name, count]) => ({ id: name, name, count })),
             kind,
             hiddenGroups,
             (g) => g.name,
         ),
+        orderedGroups,
         pinnedGroups,
         kind,
         (g) => g.name,

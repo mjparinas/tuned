@@ -22,6 +22,7 @@ import { SearchScreen } from "./ui/SearchScreen";
 import { GuideFixScreen } from "./ui/GuideFixScreen";
 import { RegionsScreen } from "./ui/RegionsScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
+import { OrderGroupsScreen } from "./ui/OrderGroupsScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { HealthScreen } from "./ui/HealthScreen";
@@ -136,6 +137,7 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                 case "log":
                 case "account":
                 case "favourite-order":
+                case "order-groups":
                 case "regions":
                 case "calibrate":
                 case "whats-new":
@@ -232,6 +234,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <LogScreen model={model} state={state} />;
         case "favourite-order":
             return <FavouriteOrderScreen model={model} state={state} />;
+        case "order-groups":
+            return <OrderGroupsScreen model={model} state={state} />;
         case "regions":
             return <RegionsScreen model={model} state={state} />;
         case "guide-fix": {

@@ -186,7 +186,7 @@ export function LiveScreen({
     const shown = React.useMemo(() => model.shownChannels(), [model, lineup, state.prefs]);
     const shownCategories = React.useMemo(
         () => model.shownCategories("live"),
-        [model, lineup, state.prefs, state.prefs.pinnedGroups, state.prefs.hiddenGroups],
+        [model, lineup, state.prefs, state.prefs.pinnedGroups, state.prefs.orderedGroups, state.prefs.hiddenGroups],
     );
     const counts = React.useMemo(() => {
         const out = new Map<string, number>();

@@ -124,6 +124,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("start_on_last_channel", { startOnLastChannel }) { copy(startOnLastChannel = it) },
         bool("pull_to_refresh", { pullToRefresh }) { copy(pullToRefresh = it) },
         string("pinned_groups", { pinnedGroups }) { copy(pinnedGroups = it) },
+        string("ordered_groups", { orderedGroups }) { copy(orderedGroups = it) },
         bool("app_shortcuts", { appShortcuts }) { copy(appShortcuts = it) },
         bool("recent_searches", { recentSearches }) { copy(recentSearches = it) },
         bool("search_all_playlists", { searchAllPlaylists }) { copy(searchAllPlaylists = it) },

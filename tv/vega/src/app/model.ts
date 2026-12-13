@@ -45,7 +45,8 @@ import {
     type LiveQuick,
     type SavedBrowseFilters,
 } from "@tuned/shared/live-filters";
-import { hideGroup, isPinned, KIND, orderPinned, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
+import { hideGroup, isPinned, KIND, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
+import { moveUnpinned, orderWithPins } from "@tuned/shared/ordered-groups";
 import {
     blocks,
     isChannelLocked,
@@ -272,6 +273,7 @@ export type Route =
     | "log"
     | "account"
     | "favourite-order"
+    | "order-groups"
     | "regions"
     | "guide-fix"
     | "calibrate"
@@ -330,6 +332,8 @@ export interface Prefs extends Hiding, PlayerPrefs {
     autoPlayNext: boolean;
     /** Pinned category chips (`g:<kind>:<group>` keys, one per line), synced with the account. */
     pinnedGroups: string;
+    /** Custom category order (`g:<kind>:<group>` keys, one per line), synced with the account. */
+    orderedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
     /** Channels (`c:<Android id>`) and Live TV groups (`g:0:<group>`) locked behind the parental PIN, synced as `locks`. */
@@ -385,6 +389,7 @@ export const DEFAULT_PREFS: Prefs = {
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
+    orderedGroups: "",
     hiddenGroups: [],
     locks: [],
     hiddenRegions: [],
@@ -1628,6 +1633,7 @@ export class AppModel {
                     skipCreditsMs: isSkipCreditsMs(saved.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_PREFS.skipCreditsMs,
                     autoPlayNext: saved.autoPlayNext !== false,
                     pinnedGroups: typeof saved.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_PREFS.pinnedGroups,
+                    orderedGroups: typeof saved.orderedGroups === "string" ? saved.orderedGroups : DEFAULT_PREFS.orderedGroups,
                     hiddenGroups: Array.isArray(saved.hiddenGroups)
                         ? saved.hiddenGroups.filter((k): k is string => typeof k === "string" && k.startsWith("g:"))
                         : DEFAULT_PREFS.hiddenGroups,
@@ -1814,7 +1820,13 @@ export class AppModel {
         );
         const kindCode = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
         const visibleGroups = withoutHiddenGroups(shown, kindCode, this.state.prefs.hiddenGroups, (c) => c.name);
-        const ordered = orderPinned(visibleGroups, this.state.prefs.pinnedGroups, kindCode, (c) => c.name);
+        const ordered = orderWithPins(
+            visibleGroups,
+            this.state.prefs.orderedGroups,
+            this.state.prefs.pinnedGroups,
+            kindCode,
+            (c) => c.name,
+        );
         if (!this.kids()) return ordered;
         // On a kids profile, only the categories something it may watch is in.
         const items = kind === "live" ? this.shownChannels() : this.shownTitles(kind);
@@ -3022,6 +3034,16 @@ export class AppModel {
     async toggleCategoryPin(categoryName: string, kind: "live" | "movies" | "shows" = "live"): Promise<void> {
         const code = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
         await this.setPrefs({ pinnedGroups: togglePin(this.state.prefs.pinnedGroups, code, categoryName) });
+    }
+
+    /** Settings › Order groups: move an unpinned category by one place for Live TV, Movies or Shows. */
+    async moveOrderedGroup(kind: "live" | "movies" | "shows", from: number, by: -1 | 1): Promise<void> {
+        const kindCode = kind === "live" ? KIND.live : kind === "movies" ? KIND.movie : KIND.series;
+        const rows = this.shownCategories(kind);
+        const names = rows.map((c) => c.name);
+        const next = moveUnpinned(this.state.prefs.orderedGroups, this.state.prefs.pinnedGroups, kindCode, names, from, by);
+        if (next === this.state.prefs.orderedGroups) return;
+        await this.setPrefs({ orderedGroups: next });
     }
 
     async hideCategory(categoryName: string, kind: "live" | "movies" | "shows" = "live"): Promise<void> {
