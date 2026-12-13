@@ -77,6 +77,7 @@ internal fun ForYouHome(
     val channels by vm.favouriteChannels.collectAsStateWithLifecycle()
     val films by vm.favouriteFilms.collectAsStateWithLifecycle()
     val shows by vm.favouriteShows.collectAsStateWithLifecycle()
+    val newForYou by vm.newForYou.collectAsStateWithLifecycle()
     val popularMovies by vm.popularMovies.collectAsStateWithLifecycle()
     val popularShows by vm.popularShows.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
@@ -91,6 +92,7 @@ internal fun ForYouHome(
             channels != null &&
             films != null &&
             shows != null &&
+            newForYou != null &&
             popularMovies != null &&
             popularShows != null &&
             events != null
@@ -100,6 +102,7 @@ internal fun ForYouHome(
             !channels.isNullOrEmpty() ||
             !films.isNullOrEmpty() ||
             !shows.isNullOrEmpty() ||
+            !newForYou.isNullOrEmpty() ||
             !popularMovies.isNullOrEmpty() ||
             !popularShows.isNullOrEmpty() ||
             !events.isNullOrEmpty() ||
@@ -134,6 +137,10 @@ internal fun ForYouHome(
             when (id) {
                 HomeRows.Id.CONTINUE_WATCHING -> {
                     continueShelf(continueRows.orEmpty(), names, vm::loadEpisodeName, onPlay)
+                }
+
+                HomeRows.Id.NEW_FOR_YOU -> {
+                    titleShelf(R.string.for_you_new, newForYou.orEmpty(), onOpenShows, openTitle)
                 }
 
                 HomeRows.Id.FAVOURITES -> {
@@ -356,4 +363,4 @@ private fun DownloadsEntry(onOpenDownloads: () -> Unit) {
     }
 }
 
-private fun ShelfTitle.card() = FavouriteCard(key, itemId, showKey, title, image)
+private fun ShelfTitle.card() = FavouriteCard(key, itemId, showKey, title, image, newEpisodes = newEpisodes)

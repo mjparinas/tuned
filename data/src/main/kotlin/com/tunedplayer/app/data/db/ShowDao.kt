@@ -47,6 +47,24 @@ interface ShowDao {
     ): Flow<List<ShowSummary>>
 
     /**
+     * Shows with new episodes for the profile in use (opened before, so [seen_episodes] has the show). For you / Home
+     * **New for you** — Room only, never opens a stream. Most new first, then newest addition.
+     */
+    @Query(
+        """
+        $SHOWS_TAB
+        HAVING $SHOWS_NEW_COUNT > 0
+        ORDER BY newEpisodes DESC, MAX(s.added) DESC, MIN(s.sortOrder)
+        LIMIT $HOME_SHELF
+        """,
+    )
+    fun homeNewShows(
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+    ): Flow<List<ShowSummary>>
+
+    /**
      * [showsTab], highest rated first, shows without a rating last (Melvin, 2026-11-23: "without a rating need to go
      * all the way to the bottom" / "highest scores first").
      */
@@ -185,12 +203,15 @@ interface ShowDao {
 
 private const val DETAILS_BATCH = 500
 
-/** How many episodes of a show this profile has started are still unseen. */
-private const val SHOWS_TAB_NEW =
+/** How many episodes of a show this profile has opened are still unseen (expression, for HAVING). */
+internal const val SHOWS_NEW_COUNT =
     "CASE WHEN s.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME) THEN (" +
         "SELECT COUNT(*) FROM items e WHERE e.kind = 2 AND e.showKey = s.showKey " +
         "AND e.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)" +
-        ") ELSE 0 END AS newEpisodes"
+        ") ELSE 0 END"
+
+/** [SHOWS_NEW_COUNT] as the Shows-tab / shelf column. */
+private const val SHOWS_TAB_NEW = "$SHOWS_NEW_COUNT AS newEpisodes"
 
 /** The rows of [ShowGroupEntity] the Shows tab keeps: hidden countries and groups out, the group chip narrows. */
 internal const val SHOWS_TAB_WHERE = """

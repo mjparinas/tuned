@@ -30,8 +30,8 @@ class HomeRowStoreTest {
         val encoded =
             HomeRows.move(
                 HomeRows.setVisible(null, HomeRows.Id.RECENTLY_ADDED, true),
-                from = 2,
-                by = -2,
+                from = 3,
+                by = -3,
             )
         store.set(1, encoded)
         assertEquals(encoded, store.get(1))

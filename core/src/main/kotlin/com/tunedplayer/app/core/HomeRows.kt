@@ -2,13 +2,19 @@ package com.tunedplayer.app.core
 
 /**
  * Home / browse carousel rows a profile can show, hide and reorder (Melvin, 2026-12-12: UHF-style Home carousels).
- * Defaults match today's layout: Continue watching then Favourites on Movies and Shows, Live events as the Live TV
- * chip, Recently added and Trakt's watchlist off until chosen. Stored as `id` or `-id` lines ([encode]).
+ * Defaults match today's layout: Continue watching, New for you, then Favourites on Movies and Shows, Live events as
+ * the Live TV chip, Recently added and Trakt's watchlist off until chosen. Stored as `id` or `-id` lines ([encode]).
  */
 object HomeRows {
     enum class Id {
         /** Unfinished films or episodes across the top of Movies / Shows. */
         CONTINUE_WATCHING,
+
+        /**
+         * Shows this profile has opened (or follows via Continue watching / Favourites) that gained episodes after a
+         * refresh — For you and the Shows tab; Room + `seen_episodes` only, never a stream check.
+         */
+        NEW_FOR_YOU,
 
         /** Favourite films or whole shows across the top of Movies / Shows. */
         FAVOURITES,
@@ -32,6 +38,7 @@ object HomeRows {
     val DEFAULT: List<Row> =
         listOf(
             Row(Id.CONTINUE_WATCHING, visible = true),
+            Row(Id.NEW_FOR_YOU, visible = true),
             Row(Id.FAVOURITES, visible = true),
             Row(Id.RECENTLY_ADDED, visible = false),
             Row(Id.LIVE_EVENTS, visible = true),

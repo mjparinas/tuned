@@ -16,6 +16,8 @@ export interface ForYouWords {
     favouriteChannels: string;
     favouriteMovies: string;
     favouriteShows: string;
+    /** Shows with new episodes after a refresh (Android Home rows; TV ports follow). */
+    newForYou: string;
     watchlist: string;
     trendingMovies: string;
     trendingShows: string;
@@ -42,6 +44,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Favourite channels",
         favouriteMovies: "Favourite movies",
         favouriteShows: "Favourite shows",
+        newForYou: "New for you",
         watchlist: "Trakt watchlist",
         trendingMovies: "Trending movies",
         trendingShows: "Trending shows",
@@ -63,6 +66,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Canales favoritos",
         favouriteMovies: "Películas favoritas",
         favouriteShows: "Series favoritas",
+        newForYou: "Novedades para ti",
         watchlist: "Lista de Trakt",
         trendingMovies: "Películas en tendencia",
         trendingShows: "Series en tendencia",
@@ -84,6 +88,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Canais favoritos",
         favouriteMovies: "Filmes favoritos",
         favouriteShows: "Séries favoritas",
+        newForYou: "Novidades para você",
         watchlist: "Lista do Trakt",
         trendingMovies: "Filmes em alta",
         trendingShows: "Séries em alta",
@@ -105,6 +110,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Chaînes favorites",
         favouriteMovies: "Films favoris",
         favouriteShows: "Séries favorites",
+        newForYou: "Nouveautés pour vous",
         watchlist: "Liste Trakt",
         trendingMovies: "Films tendance",
         trendingShows: "Séries tendance",
@@ -126,6 +132,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Lieblingskanäle",
         favouriteMovies: "Lieblingsfilme",
         favouriteShows: "Lieblingsserien",
+        newForYou: "Neu für dich",
         watchlist: "Trakt-Watchlist",
         trendingMovies: "Trendfilme",
         trendingShows: "Trendserien",
@@ -147,6 +154,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Canali preferiti",
         favouriteMovies: "Film preferiti",
         favouriteShows: "Serie preferite",
+        newForYou: "Novità per te",
         watchlist: "Lista Trakt",
         trendingMovies: "Film di tendenza",
         trendingShows: "Serie di tendenza",
@@ -168,6 +176,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Favori kanallar",
         favouriteMovies: "Favori filmler",
         favouriteShows: "Favori diziler",
+        newForYou: "Sizin için yeni",
         watchlist: "Trakt izleme listesi",
         trendingMovies: "Trend filmler",
         trendingShows: "Trend diziler",
@@ -189,6 +198,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Избранные каналы",
         favouriteMovies: "Избранные фильмы",
         favouriteShows: "Избранные сериалы",
+        newForYou: "Новое для вас",
         watchlist: "Список Trakt",
         trendingMovies: "Фильмы в тренде",
         trendingShows: "Сериалы в тренде",
@@ -210,6 +220,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "Ulubione kanały",
         favouriteMovies: "Ulubione filmy",
         favouriteShows: "Ulubione seriale",
+        newForYou: "Nowości dla ciebie",
         watchlist: "Lista Trakt",
         trendingMovies: "Filmy na czasie",
         trendingShows: "Seriale na czasie",
@@ -231,6 +242,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "القنوات المفضّلة",
         favouriteMovies: "الأفلام المفضّلة",
         favouriteShows: "المسلسلات المفضّلة",
+        newForYou: "جديد لك",
         watchlist: "قائمة Trakt",
         trendingMovies: "أفلام رائجة",
         trendingShows: "مسلسلات رائجة",
@@ -252,6 +264,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "पसंदीदा चैनल",
         favouriteMovies: "पसंदीदा फ़िल्में",
         favouriteShows: "पसंदीदा शो",
+        newForYou: "आपके लिए नया",
         watchlist: "Trakt वॉचलिस्ट",
         trendingMovies: "ट्रेंडिंग फ़िल्में",
         trendingShows: "ट्रेंडिंग शो",
@@ -273,6 +286,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         favouriteChannels: "收藏的频道",
         favouriteMovies: "收藏的电影",
         favouriteShows: "收藏的剧集",
+        newForYou: "为你更新",
         watchlist: "Trakt 片单",
         trendingMovies: "趋势电影",
         trendingShows: "趋势剧集",

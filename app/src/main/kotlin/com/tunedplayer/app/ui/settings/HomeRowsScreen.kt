@@ -227,6 +227,7 @@ internal fun HomeRowsList(
 
 internal fun rowLabel(id: HomeRows.Id): Int = when (id) {
     HomeRows.Id.CONTINUE_WATCHING -> R.string.continue_watching
+    HomeRows.Id.NEW_FOR_YOU -> R.string.for_you_new
     HomeRows.Id.FAVOURITES -> R.string.filter_favourites
     HomeRows.Id.RECENTLY_ADDED -> R.string.sort_added
     HomeRows.Id.LIVE_EVENTS -> R.string.events_title
