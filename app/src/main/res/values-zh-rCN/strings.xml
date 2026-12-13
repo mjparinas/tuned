@@ -417,6 +417,12 @@
     <string name="filter_recent">最近</string>
     <string name="sort_chip">排序</string>
     <string name="sort_chip_a11y">排序：%1$s</string>
+    <string name="layout_chip">布局</string>
+    <string name="layout_chip_a11y">布局：%1$s</string>
+    <string name="layout_comfortable">舒适</string>
+    <string name="layout_compact">紧凑</string>
+    <string name="layout_show_ratings">显示评分</string>
+    <string name="layout_show_watched">显示已看</string>
     <string name="sort_provider">播放列表顺序</string>
     <string name="sort_added">最近添加</string>
     <string name="sort_year">最新</string>

@@ -30,6 +30,7 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinnedGroups
+import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.PhoneGuide
@@ -351,6 +352,33 @@ class BrowseScreenshots : Screenshots() {
         then = { compose.onNode(hasText(text(R.string.sort_chip))).performClick() },
     )
 
+    /** Movies' layout menu: Comfortable / Compact and chrome toggles (2026-12-12, Chillio Layout feel). */
+    @Test
+    fun moviesLayoutMenu() = shot(
+        "browse-movies-layout",
+        HomeRoute,
+        wait = "Glass Harbour",
+        settings = DARK.copy(startTab = StartTab.MOVIES),
+        then = { compose.onNode(hasText(text(R.string.layout_chip))).performClick() },
+    )
+
+    /** Movies in Compact density — more columns, one title line. */
+    @Test
+    fun moviesCompact() {
+        runBlocking(Dispatchers.IO) {
+            app.container.posterLayouts.set(
+                DARK.profileId,
+                PosterLayout.encode(PosterLayout.Choice(density = PosterLayout.Density.COMPACT)),
+            )
+        }
+        shot(
+            "browse-movies-compact",
+            HomeRoute,
+            wait = "Glass Harbour",
+            settings = DARK.copy(startTab = StartTab.MOVIES),
+        )
+    }
+
     /** Movies' Genres sheet: every genre, several chosen at once (Melvin, 2026-12-12: "mix and match"). */
     @Test
     fun moviesGenres() = shot(
@@ -415,6 +443,16 @@ class BrowseScreenshots : Screenshots() {
         wait = "Northern Lights",
         settings = DARK.copy(startTab = StartTab.MOVIES, movieSort = TitleSort.Order.YEAR),
         then = { compose.onNode(hasText(text(R.string.sort_year))).performClick() },
+    )
+
+    @Test
+    @Config(qualifiers = TV)
+    fun moviesLayoutMenuOnTv() = shot(
+        "browse-movies-layout-tv",
+        HomeRoute,
+        wait = "Northern Lights",
+        settings = DARK.copy(startTab = StartTab.MOVIES),
+        then = { compose.onNode(hasText(text(R.string.layout_chip))).performClick() },
     )
 
     /** Films filed under "EN" still show with only Canada and the United States on (Melvin, 2026-11-20). */

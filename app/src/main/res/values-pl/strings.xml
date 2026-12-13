@@ -474,6 +474,12 @@
     <string name="filter_recent">Ostatnie</string>
     <string name="sort_chip">Sortuj</string>
     <string name="sort_chip_a11y">Sortuj: %1$s</string>
+    <string name="layout_chip">Układ</string>
+    <string name="layout_chip_a11y">Układ: %1$s</string>
+    <string name="layout_comfortable">Wygodny</string>
+    <string name="layout_compact">Zwarty</string>
+    <string name="layout_show_ratings">Pokaż oceny</string>
+    <string name="layout_show_watched">Pokaż obejrzane</string>
     <string name="sort_provider">Kolejność playlisty</string>
     <string name="sort_added">Ostatnio dodane</string>
     <string name="sort_year">Najnowsze</string>

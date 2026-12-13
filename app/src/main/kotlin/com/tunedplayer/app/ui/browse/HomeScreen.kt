@@ -730,10 +730,12 @@ private fun CategoryChips(
         }
         // Live TV's quick filters (Sports, PPV, a country or a language) narrow whichever chip is chosen.
         if (kind == ContentKind.LIVE) item(key = "quick") { LiveQuickChip(vm) }
-        // Movies and Shows put their sort first; language sits beside it; genres narrow whichever chip is chosen too.
+        // Movies and Shows put their sort first; language and layout sit beside it; genres narrow whichever chip is chosen too.
+        // Layout (density / chrome) is a short menu like Sort, never a three-dot (Melvin, 2026-11-19).
         if (kind != ContentKind.LIVE) {
             item(key = "sort") { SortChip(vm, kind) }
             item(key = "language") { LanguageChip(vm, kind) }
+            item(key = "layout") { LayoutChip(vm) }
             item(key = "genres") { GenreChip(vm, kind) }
         }
         item(key = "all") {
