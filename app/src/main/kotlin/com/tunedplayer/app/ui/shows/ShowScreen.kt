@@ -293,61 +293,62 @@ private fun PhoneShowDetails(
     modifier: Modifier = Modifier,
 ) {
     val poster = metadata?.poster ?: episodes.firstOrNull()?.logo
-    Column(modifier.fillMaxSize()) {
-        if (seasons.size > 1) {
-            PrimaryScrollableTabRow(selectedTabIndex = selected.coerceIn(0, seasons.size - 1), edgePadding = 12.dp) {
-                seasons.forEachIndexed { index, s ->
-                    Tab(
-                        selected = index == selected,
-                        onClick = { onSelectSeason(index) },
-                        // On a TV the remote starts on the season showing, one press from its episodes.
-                        modifier = if (index == selected) Modifier.startFocus(start) else Modifier,
-                        text = { Text(stringResource(R.string.season, s)) },
+    val shown = episodes.filter { season == null || (it.season ?: 1) == season }
+    // Hero, summary and cast first; season tabs sit under the cast so episodes follow the details (Melvin, 2026-12-12).
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+        item(key = "details") {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
+                    AsyncImage(
+                        model = metadata?.backdrop ?: poster ?: R.drawable.placeholder_backdrop,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
+                    // The name is already in the top bar, so the logo alone sits over the backdrop's lower-left.
+                    BackdropTitleLogo(metadata?.logo, Modifier.align(Alignment.BottomStart).padding(12.dp))
+                }
+                Spacer(Modifier.height(12.dp))
+                MetaLine(metadata)
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    metadata?.trailer?.let { TrailerButton(it) }
+                    ShowFavouriteButton(showKey)
+                    ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
+                }
+                Spacer(Modifier.height(12.dp))
+                DetailsBody(metadata, hasKey, onOpenPerson = onOpenPerson)
+            }
+        }
+        if (seasons.size > 1) {
+            item(key = "seasons") {
+                PrimaryScrollableTabRow(selectedTabIndex = selected.coerceIn(0, seasons.size - 1), edgePadding = 12.dp) {
+                    seasons.forEachIndexed { index, s ->
+                        Tab(
+                            selected = index == selected,
+                            onClick = { onSelectSeason(index) },
+                            // On a TV the remote starts on the season showing, one press from its episodes.
+                            modifier = if (index == selected) Modifier.startFocus(start) else Modifier,
+                            text = { Text(stringResource(R.string.season, s)) },
+                        )
+                    }
                 }
             }
         }
-        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-            item(key = "details") {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
-                        AsyncImage(
-                            model = metadata?.backdrop ?: poster ?: R.drawable.placeholder_backdrop,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        // The name is already in the top bar, so the logo alone sits over the backdrop's lower-left.
-                        BackdropTitleLogo(metadata?.logo, Modifier.align(Alignment.BottomStart).padding(12.dp))
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    MetaLine(metadata)
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        metadata?.trailer?.let { TrailerButton(it) }
-                        ShowFavouriteButton(showKey)
-                        ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    DetailsBody(metadata, hasKey, onOpenPerson = onOpenPerson)
-                }
-            }
-            val shown = episodes.filter { season == null || (it.season ?: 1) == season }
-            item(key = "season-actions") {
-                SeasonActions(shown, progress, onToggleWatched, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            }
-            items(shown, key = { it.id }) { ep ->
-                EpisodeRow(
-                    ep,
-                    seasonEpisodes?.get(ep.episode ?: 1),
-                    progress[ep.id],
-                    isNew = ep.id in fresh,
-                    onClick = { onPlay(ep.id) },
-                    onToggleWatched = { done -> onToggleWatched(listOf(ep.id), done) },
-                    // With one season, the remote starts on its first episode.
-                    modifier = if (seasons.size <= 1 && ep.id == shown.first().id) Modifier.startFocus(start) else Modifier,
-                )
-            }
+        item(key = "season-actions") {
+            SeasonActions(shown, progress, onToggleWatched, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        }
+        items(shown, key = { it.id }) { ep ->
+            EpisodeRow(
+                ep,
+                seasonEpisodes?.get(ep.episode ?: 1),
+                progress[ep.id],
+                isNew = ep.id in fresh,
+                onClick = { onPlay(ep.id) },
+                onToggleWatched = { done -> onToggleWatched(listOf(ep.id), done) },
+                // With one season, the remote starts on its first episode.
+                modifier = if (seasons.size <= 1 && ep.id == shown.first().id) Modifier.startFocus(start) else Modifier,
+            )
         }
     }
 }
