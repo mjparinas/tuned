@@ -97,7 +97,9 @@ export function ForYouScreen({
         !shelves.hero.length &&
         !shelves.events.length &&
         !shelves.channels.length &&
+        !shelves.newForYou.length &&
         !shelves.watchlist.length &&
+        !shelves.becauseYouWatched.length &&
         !shelves.trendingMovies.length &&
         !shelves.trendingShows.length;
     return (
@@ -129,6 +131,17 @@ export function ForYouScreen({
                         onPress={openTitle}
                         start={!shelves.hero.length}
                     />
+                    <TitleShelf
+                        title={w.newForYou}
+                        items={shelves.newForYou}
+                        onPress={openTitle}
+                        more={() => void model.openBrowse("shows")}
+                        w={w}
+                        subtitle={(title) => {
+                            const n = model.newEpisodesFor(title);
+                            return n > 0 ? t.newEpisodes(n) : null;
+                        }}
+                    />
                     <EventShelf title={w.liveEvents} events={shelves.events} now={now} state={state} model={model} w={w} />
                     <ChannelShelf title={w.favouriteChannels} channels={shelves.channels} model={model} w={w} />
                     <TitleShelf
@@ -145,6 +158,13 @@ export function ForYouScreen({
                         more={() => void model.openBrowse("shows")}
                         w={w}
                     />
+                    {shelves.becauseYouSeed && shelves.becauseYouWatched.length ? (
+                        <TitleShelf
+                            title={w.becauseYouWatched(shelves.becauseYouSeed)}
+                            items={shelves.becauseYouWatched}
+                            onPress={openTitle}
+                        />
+                    ) : null}
                     <TitleShelf title={w.watchlist} items={shelves.watchlist} onPress={openTitle} />
                     <TitleShelf
                         title={w.trendingMovies}
@@ -325,6 +345,7 @@ function TitleShelf({
     more,
     w,
     start,
+    subtitle,
 }: {
     title: string;
     items: Title[];
@@ -333,6 +354,7 @@ function TitleShelf({
     more?: () => void;
     w?: ForYouWords;
     start?: boolean;
+    subtitle?: (title: Title) => string | null;
 }) {
     const dp = useDp();
     const colours = useColours();
@@ -347,26 +369,34 @@ function TitleShelf({
                 initialNumToRender={8}
                 windowSize={3}
                 showsHorizontalScrollIndicator={false}
-                renderItem={({ item, index }) => (
-                    <Focusable
-                        start={start && index === 0}
-                        onPress={() => onPress(item)}
-                        accessibilityRole="button"
-                        accessibilityLabel={[item.name, item.year ? String(item.year) : null].filter(Boolean).join(", ")}
-                        motion="scale"
-                        style={{ width: dp(POSTER_W + 8), padding: dp(4), marginRight: dp(4) }}
-                        focusedStyle={{ backgroundColor: colours.card2 }}
-                    >
-                        {() => (
-                            <View style={{ gap: dp(4) }}>
-                                <Poster title={item} width={dp(POSTER_W)} height={dp(POSTER_H)} progress={progress?.get(item.id)} />
-                                <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(13) }}>
-                                    {item.name}
-                                </Text>
-                            </View>
-                        )}
-                    </Focusable>
-                )}
+                renderItem={({ item, index }) => {
+                    const line = subtitle?.(item) ?? null;
+                    return (
+                        <Focusable
+                            start={start && index === 0}
+                            onPress={() => onPress(item)}
+                            accessibilityRole="button"
+                            accessibilityLabel={[item.name, line, item.year ? String(item.year) : null].filter(Boolean).join(", ")}
+                            motion="scale"
+                            style={{ width: dp(POSTER_W + 8), padding: dp(4), marginRight: dp(4) }}
+                            focusedStyle={{ backgroundColor: colours.card2 }}
+                        >
+                            {() => (
+                                <View style={{ gap: dp(4) }}>
+                                    <Poster title={item} width={dp(POSTER_W)} height={dp(POSTER_H)} progress={progress?.get(item.id)} />
+                                    {line ? (
+                                        <Text numberOfLines={1} style={{ color: colours.primary, fontSize: dp(12) }}>
+                                            {line}
+                                        </Text>
+                                    ) : null}
+                                    <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(13) }}>
+                                        {item.name}
+                                    </Text>
+                                </View>
+                            )}
+                        </Focusable>
+                    );
+                }}
                 ListFooterComponent={
                     more && w ? <MoreCard w={w} onPress={more} width={dp(POSTER_W + 8)} height={dp(POSTER_H + 8)} /> : null
                 }
