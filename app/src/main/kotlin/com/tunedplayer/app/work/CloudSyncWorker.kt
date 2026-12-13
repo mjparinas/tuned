@@ -17,9 +17,11 @@ import androidx.work.WorkerParameters
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.logFailures
 import com.tunedplayer.app.premium.Premium
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Runs the backup in the Tuned account ([com.tunedplayer.app.data.CloudSyncRepository]) in the background, once a network is there: when
@@ -53,6 +55,10 @@ class CloudSyncWorker(
         private const val HOURLY = "cloud-sync-hourly"
         private const val BACKOFF_MIN = 5L
 
+        /** Coalesces overlapping [syncSoon] launches while a run is already queued or going. */
+        private val soonBusy = AtomicBoolean(false)
+        private val soonAgain = AtomicBoolean(false)
+
         fun schedule(context: Context) {
             val sync = context.container.cloudSync
             // The admin's `account_backup` switch pauses backups for everyone; they carry on when it's back on.
@@ -66,14 +72,67 @@ class CloudSyncWorker(
         }
 
         /**
+         * Runs the backup now in the app's process (after QuietStart), so resume times reach the other device in seconds
+         * rather than waiting on WorkManager, which can defer a one-shot for minutes. Channel and VOD catalogue shares
+         * stay on [schedule] / the hourly job — progress sync should stay light. A failure is handed to [schedule] to
+         * try again with backoff.
+         */
+        fun syncSoon(context: Context) {
+            val app = context.applicationContext
+            val sync = app.container.cloudSync
+            if (!sync.signedIn.value || !ServerFlags.now.value.accountBackup) return
+            if (!soonBusy.compareAndSet(false, true)) {
+                soonAgain.set(true)
+                return
+            }
+            soonAgain.set(false)
+            app.container.appScope.launchSafely(TAG, onError = {
+                soonBusy.set(false)
+                schedule(app)
+            }) {
+                try {
+                    do {
+                        soonAgain.set(false)
+                        app.container.quietStart.await()
+                        if (!sync.signedIn.value || !ServerFlags.now.value.accountBackup) break
+                        val backs = Premium.SOLD_IN_APP || app.container.premium.unlockedNow()
+                        if (!backs) break
+                        if (!sync.run()) {
+                            schedule(app)
+                            break
+                        }
+                    } while (soonAgain.get())
+                } finally {
+                    soonBusy.set(false)
+                    if (soonAgain.getAndSet(false)) syncSoon(app)
+                }
+            }
+        }
+
+        /**
          * Syncs each time the app opens and each time it leaves the screen, and every hour in between, so a playlist
          * added on the website reaches a TV left on all evening. Call once, from the main thread.
          */
         fun watch(context: Context) {
             ProcessLifecycleOwner.get().lifecycle.addObserver(
                 LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_STOP) schedule(context)
-                    if (event == Lifecycle.Event.ON_START) scheduleHourly(context)
+                    when (event) {
+                        // Opening: pull the other device's resume time at once, and still queue the full WorkManager job
+                        // (channel list + VOD catalogue). Leaving: WorkManager alone is enough — the process may die.
+                        Lifecycle.Event.ON_START -> {
+                            syncSoon(context)
+                            schedule(context)
+                            scheduleHourly(context)
+                        }
+
+                        Lifecycle.Event.ON_STOP -> {
+                            schedule(context)
+                        }
+
+                        else -> {
+                            Unit
+                        }
+                    }
                 },
             )
         }

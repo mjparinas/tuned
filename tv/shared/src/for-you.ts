@@ -1,12 +1,16 @@
 // For you on the TV apps (docs/decisions/home.md), the shelf and hero rules of Android's ForYouViewModel: shelves come
-// from what is on the device first; Trakt's watchlist and TMDB's trending list are matched into the playlist only after
-// the first screen has settled, and only for titles the playlist has. Generic over each app's own title shape, so the
-// Samsung app (Item) and the Vega app (Title) share it. Nothing here previews a stream. `@tuned/shared/for-you`.
+// from what is on the device first; Trakt's watchlist, TMDB's trending list and "Because you watched…" recommendations
+// are matched into the playlist only after the first screen has settled, and only for titles the playlist has. Generic
+// over each app's own title shape, so the Samsung app (Item) and the Vega app (Title) share it. Nothing here previews a
+// stream. `@tuned/shared/for-you`.
 import { heroPicks } from "./hero-picks.ts";
-import { pickMatches, titleIndex, type Wanted } from "./title-match.ts";
+import { pickMatches, titleIndex, titleKey, type Wanted } from "./title-match.ts";
 
 /** Each shelf keeps this many, as on Android. */
 export const FOR_YOU_SHELF = 20;
+
+/** How many seeds Android asks TMDB about for "Because you watched…" (core/BecauseYou). */
+export const BECAUSE_YOU_MAX_SEEDS = 3;
 
 import { START_TABS, type StartTab } from "./settings-sync.ts";
 
@@ -61,6 +65,91 @@ export function readTrending(page: unknown, tv: boolean): Wanted[] {
         const named = tv ? (hit.name ?? hit.title) : (hit.title ?? hit.name);
         if (typeof named !== "string" || !named.trim()) continue;
         out.push({ title: named.trim(), year: yearIn(tv ? hit.first_air_date : hit.release_date) });
+    }
+    return out;
+}
+
+/** TMDB's recommendations page — same shape as trending (core MetadataRepository.recommendationsWanted). */
+export const readRecommendations = readTrending;
+
+/** A seed with a known TMDB id (Android's BecauseYou.Seed). */
+export interface BecauseSeed {
+    readonly title: string;
+    readonly tv: boolean;
+    readonly tmdbId: number;
+}
+
+/**
+ * Up to `limit` seeds: Continue watching first, then favourite films and shows in turn. Each TMDB id once. Titles
+ * without an id are left out (core/BecauseYou.seeds).
+ */
+export function pickBecauseSeeds<T>(
+    watching: readonly T[],
+    favouriteMovies: readonly T[],
+    favouriteShows: readonly T[],
+    title: (item: T) => string,
+    tv: (item: T) => boolean,
+    tmdbId: (item: T) => number | null | undefined,
+    limit = BECAUSE_YOU_MAX_SEEDS,
+): BecauseSeed[] {
+    if (limit <= 0) return [];
+    const out: BecauseSeed[] = [];
+    const seen = new Set<number>();
+    const take = (item: T) => {
+        if (out.length >= limit) return;
+        const id = tmdbId(item);
+        if (typeof id !== "number" || !Number.isFinite(id) || id <= 0 || seen.has(id)) return;
+        const name = title(item).trim();
+        if (!name) return;
+        seen.add(id);
+        out.push({ title: name, tv: tv(item), tmdbId: id });
+    };
+    watching.forEach(take);
+    const n = Math.max(favouriteMovies.length, favouriteShows.length);
+    for (let i = 0; i < n && out.length < limit; i++) {
+        if (i < favouriteMovies.length) take(favouriteMovies[i]!);
+        if (out.length >= limit) break;
+        if (i < favouriteShows.length) take(favouriteShows[i]!);
+    }
+    return out;
+}
+
+/** Recommendation pages from each seed, interleaved; drops seeds and `exclude` keys (core/BecauseYou.merge). */
+export function mergeBecauseWanted(
+    pages: readonly (readonly Wanted[])[],
+    seeds: readonly BecauseSeed[],
+    exclude: ReadonlySet<string> = new Set(),
+    limit = FOR_YOU_SHELF,
+): Wanted[] {
+    if (limit <= 0 || pages.length === 0) return [];
+    const skip = new Set(exclude);
+    for (const seed of seeds) {
+        const key = titleKey(seed.title);
+        if (key) skip.add(key);
+    }
+    const out: Wanted[] = [];
+    const seen = new Set<string>();
+    const max = pages.reduce((m, p) => Math.max(m, p.length), 0);
+    for (let i = 0; i < max; i++) {
+        for (const page of pages) {
+            if (out.length >= limit) return out;
+            const wanted = page[i];
+            if (!wanted) continue;
+            const key = titleKey(wanted.title);
+            if (!key || skip.has(key) || seen.has(key)) continue;
+            seen.add(key);
+            out.push(wanted);
+        }
+    }
+    return out;
+}
+
+/** Comparable keys for titles already on For you shelves. */
+export function becauseExcludeKeys(names: Iterable<string>): Set<string> {
+    const out = new Set<string>();
+    for (const name of names) {
+        const key = titleKey(name);
+        if (key) out.add(key);
     }
     return out;
 }

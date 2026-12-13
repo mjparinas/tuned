@@ -459,6 +459,10 @@
     <string name="sort_rating_preparing">Preparazione valutazioni…</string>
     <string name="sort_rating_progress">Recupero valutazioni: %1$s di %2$s</string>
     <string name="sort_title">Dalla A alla Z</string>
+    <string name="title_language_chip_a11y">Lingua: %1$s</string>
+    <string name="title_language_movies">Filtra film</string>
+    <string name="title_language_shows">Filtra serie</string>
+    <string name="title_language_none">Nessun titolo corrisponde a questa lingua</string>
     <string name="live_filters">Filtri</string>
     <string name="live_filters_title">Filtra canali</string>
     <string name="live_filters_type">Tipo</string>
@@ -477,6 +481,9 @@
     <string name="live_filter_adult">Adulti</string>
     <string name="live_filter_adult_locked">Richiede il PIN parentale</string>
     <string name="continue_watching">Continua a guardare</string>
+    <string name="continue_syncing">Sincronizzazione…</string>
+    <string name="continue_synced_just_now">Sincronizzato proprio ora</string>
+    <string name="continue_sync_failed">Sincronizzazione non riuscita</string>
     <string name="continue_episode">%1$s · S%2$d E%3$d</string>
     <string name="continue_edit">Modifica</string>
     <string name="continue_remove">Rimuovi da Continua a guardare</string>

@@ -212,6 +212,17 @@ class PlayerScreenshots {
     @Test
     fun castingStarting() = shot("player-casting-starting", TvState(), note = "Starting on SHIELD…", busy = true, casting = true)
 
+    /** The TV refused the format: short words with Try again and Stop casting (cast / room-takeover calm). */
+    @Test
+    fun castingFailed() = shot(
+        "player-casting-failed",
+        TvState(playbackState = Player.STATE_IDLE),
+        note = "SHIELD can't play this format.",
+        busy = false,
+        casting = true,
+        recovery = true,
+    )
+
     private fun shot(
         name: String,
         state: TvState,
@@ -226,35 +237,11 @@ class PlayerScreenshots {
         nextEpisode: Boolean = false,
         behindLive: Boolean = false,
         details: PlayerDetailsContent? = null,
+        recovery: Boolean = false,
     ) {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
-        val exo = ExoPlayer.Builder(activity).build()
-        exo.setMediaItems(
-            listOf(1L, 2L, 3L).map { id ->
-                MediaItem
-                    .Builder()
-                    .setMediaId("$id")
-                    .setUri("http://tv.invalid/$id.mp4")
-                    .build()
-            },
-            1,
-            0,
-        )
-        val tv =
-            object : TvControls {
-                // The controls read the stand-in TV in every shot, for times and seek bars without a stream.
-                override val casting = true
-
-                override fun state() = state
-
-                override fun play() = Unit
-
-                override fun pause() = Unit
-
-                override fun seekTo(positionMs: Long) = Unit
-
-                override fun showSubtitles(on: Boolean) = Unit
-            }
+        val exo = ExoPlayer.Builder(activity).build().also(::loadSampleQueue)
+        val tv = standInTv(state)
         val root = FrameLayout(activity).apply { setBackgroundColor(Color.BLACK) }
         val tracks = if (audioUsable) sampleAudioTracks() else Tracks.EMPTY
         val shown = ViewPlayer(exo, { tv }, {}, { false })
@@ -264,23 +251,7 @@ class PlayerScreenshots {
                 setShowSubtitleButton(true)
                 setShowNextButton(true)
                 setShowPreviousButton(true)
-                player =
-                    if (casting) {
-                        shown
-                    } else {
-                        object : ForwardingPlayer(shown) {
-                            // Sample playback uses the stand-in for timing, with the commands of a local player.
-                            override fun getCurrentTracks() = Tracks(tracks.groups + super.getCurrentTracks().groups)
-
-                            override fun getAvailableCommands(): Player.Commands = super
-                                .getAvailableCommands()
-                                .buildUpon()
-                                .add(Player.COMMAND_SET_SPEED_AND_PITCH)
-                                .build()
-
-                            override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
-                        }
-                    }
+                player = if (casting) shown else samplePhonePlayer(shown, tracks)
             }
         val accent = playerAccent(activity, Accent.VIOLET, dynamicColour = false)
         tintScrubber(playerView, accent)
@@ -313,7 +284,16 @@ class PlayerScreenshots {
                 }
             root.addView(dialog, FrameLayout.LayoutParams(0, 0))
         }
-        if (casting) castOnto(root, playerView, CastingScreen.Look("SHIELD", null, state.takeIf { note == null }, volume), note, busy)
+        if (casting) {
+            castOnto(
+                root,
+                playerView,
+                CastingScreen.Look("SHIELD", null, state.takeIf { note == null }, volume),
+                note,
+                busy,
+                recovery,
+            )
+        }
         activity.setContentView(root)
         playerView.showController()
         shown.tvChanged()
@@ -321,6 +301,51 @@ class PlayerScreenshots {
         shadowOf(Looper.getMainLooper()).idle()
         if (details != null) captureScreenRoboImage("$name.png") else root.captureRoboImage("$name.png")
         exo.release()
+    }
+
+    private fun loadSampleQueue(exo: ExoPlayer) {
+        exo.setMediaItems(
+            listOf(1L, 2L, 3L).map { id ->
+                MediaItem
+                    .Builder()
+                    .setMediaId("$id")
+                    .setUri("http://tv.invalid/$id.mp4")
+                    .build()
+            },
+            1,
+            0,
+        )
+    }
+
+    /** The controls read this stand-in TV in every shot, for times and seek bars without a stream. */
+    private fun standInTv(state: TvState): TvControls = object : TvControls {
+        override val casting = true
+
+        override fun state() = state
+
+        override fun play() = Unit
+
+        override fun pause() = Unit
+
+        override fun seekTo(positionMs: Long) = Unit
+
+        override fun showSubtitles(on: Boolean) = Unit
+    }
+
+    /** Sample playback uses the stand-in for timing, with the commands of a local player. */
+    private fun samplePhonePlayer(
+        shown: ViewPlayer,
+        tracks: Tracks,
+    ): Player = object : ForwardingPlayer(shown) {
+        override fun getCurrentTracks() = Tracks(tracks.groups + super.getCurrentTracks().groups)
+
+        override fun getAvailableCommands(): Player.Commands = super
+            .getAvailableCommands()
+            .buildUpon()
+            .add(Player.COMMAND_SET_SPEED_AND_PITCH)
+            .build()
+
+        override fun isCommandAvailable(command: Int) = availableCommands.contains(command)
     }
 
     private fun addContextActions(
@@ -517,12 +542,13 @@ class PlayerScreenshots {
         look: CastingScreen.Look,
         note: String?,
         busy: Boolean,
+        recovery: Boolean = false,
     ) {
         val screen = CastingScreen(root.context, { null }) { 0 }
         screen.attach(root, playerView)
         screen.tint(playerAccent(root.context, Accent.VIOLET, dynamicColour = false))
         screen.update(look)
-        screen.note(note, busy)
+        screen.note(note, busy, offerRecovery = recovery)
     }
 
     /**

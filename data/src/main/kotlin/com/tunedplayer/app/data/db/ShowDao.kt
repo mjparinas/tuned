@@ -20,6 +20,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest first: the newest episode or the provider's last change. */
@@ -28,6 +30,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest release year first, shows without one last. */
@@ -36,6 +40,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): PagingSource<Int, ShowSummary>
 
     /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
@@ -44,6 +50,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): Flow<List<ShowSummary>>
 
     /**
@@ -55,6 +63,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], A to Z by title without tags. */
@@ -63,6 +73,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): PagingSource<Int, ShowSummary>
 
     @Query("DELETE FROM show_groups")
@@ -192,12 +204,13 @@ private const val SHOWS_TAB_NEW =
         "AND e.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)" +
         ") ELSE 0 END AS newEpisodes"
 
-/** The rows of [ShowGroupEntity] the Shows tab keeps: hidden countries and groups out, the group chip narrows. */
+/** The rows of [ShowGroupEntity] the Shows tab keeps: hidden countries and groups out, language and group chips narrow. */
 internal const val SHOWS_TAB_WHERE = """
         WHERE COALESCE(s.region, 'none') NOT IN (:hidden) AND ('g:2:' || s.groupName) NOT IN (:hidden)
             AND (:adult OR s.adult = 0)
             $KIDS_ONLY_S
             $ROUND_THE_CLOCK_S
+            $TITLE_LANG_S
             AND (:group IS NULL OR s.groupName = :group)
 """
 

@@ -1,7 +1,8 @@
 package com.tunedplayer.app.ui.search
 
 import android.app.Application
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,6 +85,7 @@ import com.tunedplayer.app.ui.common.SearchStartFocus
 import com.tunedplayer.app.ui.common.TimeLabels
 import com.tunedplayer.app.ui.common.TvSearchKeyboard
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.rememberVoiceSearchAvailable
@@ -493,7 +495,7 @@ fun SearchScreen(
                             // Name what it searches: channels, films, shows and the guide (Melvin, 2026-12-08).
                             placeholder = { Text(stringResource(R.string.search_hint)) },
                             trailingIcon = searchBoxTrailing(text, onQuery, onVoiceFailure = onVoiceFailure),
-                            // TV types on the docked pad under the results, never a modal that covers them.
+                            // TV types on the side pad beside the results, never a modal that covers them.
                             readOnly = tv,
                             singleLine = true,
                             shape = SearchBoxShape,
@@ -540,28 +542,81 @@ fun SearchScreen(
                 )
             }
         },
-        bottomBar = {
-            if (!tv) return@Scaffold
-            TvSearchKeyboard(
-                text = text,
-                onChange = onQuery,
-                onDone = {
-                    attempt("SearchFocus", "Couldn't focus results") { resultsFocus.requestFocus() }
-                },
-                firstKey = keyboardFocus,
-            )
-        },
     ) { padding ->
+        // On a TV the pad sits in a narrow left column so results keep the full height (Melvin, 2026-12-12).
+        val body: @Composable (Modifier) -> Unit = { bodyModifier ->
+            SearchBody(
+                text = text,
+                shortQuery = shortQuery,
+                results = results,
+                recent = recent,
+                favourites = favourites,
+                times = times,
+                switchingTo = switchingTo,
+                resultsFocus = resultsFocus,
+                onQuery = onQuery,
+                onForget = vm::forgetSearch,
+                onClear = vm::clearSearches,
+                onToggleFavourite = vm::toggleFavourite,
+                onOpenFrom = vm::openFrom,
+                onPlay = onPlay,
+                onOpenShow = onOpenShow,
+                onOpenMovie = onOpenMovie,
+                onOpenGuide = onOpenGuide,
+                modifier = bodyModifier,
+            )
+        }
+        if (tv) {
+            Row(Modifier.padding(padding).fillMaxSize()) {
+                TvSearchKeyboard(
+                    text = text,
+                    onChange = onQuery,
+                    onDone = {
+                        attempt("SearchFocus", "Couldn't focus results") { resultsFocus.requestFocus() }
+                    },
+                    firstKey = keyboardFocus,
+                )
+                body(Modifier.weight(1f).fillMaxSize())
+            }
+        } else {
+            body(Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun SearchBody(
+    text: String,
+    shortQuery: Boolean,
+    results: SearchViewModel.Results?,
+    recent: List<String>,
+    favourites: Set<Long>,
+    times: TimeLabels,
+    switchingTo: String?,
+    resultsFocus: FocusRequester,
+    onQuery: (String) -> Unit,
+    onForget: (String) -> Unit,
+    onClear: () -> Unit,
+    onToggleFavourite: (Long, Boolean) -> Unit,
+    onOpenFrom: (Credentials?, () -> Unit) -> Unit,
+    onPlay: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenGuide: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // One root so a TV Row never sees the progress bar and the list as sibling children.
+    Box(modifier.fillMaxSize()) {
         // Nothing typed yet: the last few searches to tap again, or what can be searched.
         if (text.isBlank()) {
             IdleSearch(
                 recent = recent,
                 onSearch = onQuery,
-                onRemove = vm::forgetSearch,
-                onClear = vm::clearSearches,
-                modifier = Modifier.padding(padding),
+                onRemove = onForget,
+                onClear = onClear,
+                modifier = Modifier.fillMaxSize(),
             )
-            return@Scaffold
+            return@Box
         }
         if (shortQuery) {
             Text(
@@ -570,17 +625,16 @@ fun SearchScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier
-                        .padding(padding)
                         .padding(24.dp)
                         .focusRequester(resultsFocus)
                         .focusable(),
             )
-            return@Scaffold
+            return@Box
         }
         val r = results
         // Searching: a thin bar under the box while any section is still being read, over what's already found.
         if (r != null && !r.done) {
-            LinearProgressIndicator(Modifier.padding(padding).fillMaxWidth().height(2.dp))
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).align(Alignment.TopCenter))
         }
         if (r != null && r.done && r.empty) {
             Text(
@@ -589,123 +643,129 @@ fun SearchScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier
-                        .padding(padding)
                         .padding(24.dp)
                         .focusRequester(resultsFocus)
                         .focusable(),
             )
-            return@Scaffold
+            return@Box
         }
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            LazyColumn(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .focusRequester(resultsFocus)
-                        .focusable(),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (r == null) return@LazyColumn
-                // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
-                // and shows (Melvin, 2026-12-08). In the guide stays under those three. A single scope chip flattens to that
-                // kind only (still under its section header when All is chosen).
-                section(R.string.tab_live, r.channels) { hit ->
-                    val c = hit.row
-                    val favourite = hit.login == null && c.id in favourites
-                    ResultRow(
-                        c.name,
-                        c.nowTitle ?: c.groupName,
-                        c.logo,
-                        source = SearchSource.LIVE,
-                        playlistName = hit.sourceName,
-                        trailing = {
-                            if (hit.login == null) {
-                                FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
-                            }
-                        },
-                    ) {
-                        vm.openFrom(hit.login) {
-                            if (hit.login == null) {
-                                FlipContext.arm(r.channels.mapNotNull { h -> h.row.id.takeIf { h.login == null } })
-                            }
-                            onPlay(c.id)
+        LazyColumn(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .focusRequester(resultsFocus)
+                    .focusable(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (r == null) return@LazyColumn
+            // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
+            // and shows (Melvin, 2026-12-08). In the guide stays under those three. A single scope chip flattens to that
+            // kind only (still under its section header when All is chosen).
+            section(R.string.tab_live, r.channels) { hit ->
+                val c = hit.row
+                val favourite = hit.login == null && c.id in favourites
+                ResultRow(
+                    c.name,
+                    c.nowTitle ?: c.groupName,
+                    c.logo,
+                    source = SearchSource.LIVE,
+                    playlistName = hit.sourceName,
+                    onClickLabel = stringResource(R.string.a11y_play),
+                    trailing = {
+                        if (hit.login == null) {
+                            FavouriteButton(favourite) { onToggleFavourite(c.id, favourite) }
                         }
-                    }
-                }
-                section(R.string.tab_movies, r.movies) { hit ->
-                    val m = hit.row
-                    ResultRow(
-                        Titles.display(m.name),
-                        m.groupName,
-                        m.logo,
-                        source = SearchSource.MOVIES,
-                        playlistName = hit.sourceName,
-                    ) { vm.openFrom(hit.login) { onOpenMovie(m.id) } }
-                }
-                section(R.string.tab_shows, r.shows) { hit ->
-                    val s = hit.row
-                    ResultRow(
-                        Titles.display(s.showName),
-                        s.groupName,
-                        rememberShowArt(s.showName, s.logo).image,
-                        source = SearchSource.SHOWS,
-                        playlistName = hit.sourceName,
-                    ) {
-                        vm.openFrom(hit.login) { onOpenShow(s.showKey, s.showName) }
-                    }
-                }
-                // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
-                section(R.string.search_in_guide, r.guide) { hit ->
-                    val p = hit.row
-                    val onNow = p.start <= r.now
-                    ResultRow(
-                        Titles.display(p.title),
-                        guideWhen(p, onNow, times),
-                        p.logo,
-                        source = SearchSource.GUIDE,
-                        playlistName = hit.sourceName,
-                        initialsOf = p.channelName,
-                    ) {
-                        vm.openFrom(hit.login) {
-                            if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
+                    },
+                ) {
+                    onOpenFrom(hit.login) {
+                        // Keep Search's channel hits as next/previous ([FlipContext]), not the whole category.
+                        if (hit.login == null) {
+                            FlipContext.arm(r.channels.mapNotNull { h -> h.row.id.takeIf { h.login == null } })
                         }
-                    }
-                }
-                if (r.done && r.notDownloaded > 0) {
-                    item(key = "not-downloaded") {
-                        Text(
-                            pluralStringResource(
-                                R.plurals.search_playlists_not_downloaded,
-                                r.notDownloaded,
-                                r.notDownloaded,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, end = 4.dp),
-                        )
+                        onPlay(c.id)
                     }
                 }
             }
-            // Switching playlist before opening a hit from another copy: spinner and name until Room is ready.
-            switchingTo?.let { name ->
-                Surface(
-                    color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f),
-                    modifier = Modifier.fillMaxSize(),
+            // Films play on tap/OK (UHF's extra Play step); details stay on a long press on the phone.
+            section(R.string.tab_movies, r.movies) { hit ->
+                val m = hit.row
+                val openDetails = { onOpenFrom(hit.login) { onOpenMovie(m.id) } }
+                ResultRow(
+                    Titles.display(m.name),
+                    m.groupName,
+                    m.logo,
+                    source = SearchSource.MOVIES,
+                    playlistName = hit.sourceName,
+                    onClickLabel = stringResource(R.string.a11y_play),
+                    onLongClickLabel = if (!isTelevision()) stringResource(R.string.a11y_details) else null,
+                    onLongClick = if (!isTelevision()) openDetails else null,
+                ) { onOpenFrom(hit.login) { onPlay(m.id) } }
+            }
+            section(R.string.tab_shows, r.shows) { hit ->
+                val s = hit.row
+                ResultRow(
+                    Titles.display(s.showName),
+                    s.groupName,
+                    rememberShowArt(s.showName, s.logo).image,
+                    source = SearchSource.SHOWS,
+                    playlistName = hit.sourceName,
+                    onClickLabel = stringResource(R.string.a11y_details),
                 ) {
-                    Column(
-                        Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.size(16.dp))
-                        Text(
-                            stringResource(R.string.search_switching_playlist, name),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                    onOpenFrom(hit.login) { onOpenShow(s.showKey, s.showName) }
+                }
+            }
+            // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
+            section(R.string.search_in_guide, r.guide) { hit ->
+                val p = hit.row
+                val onNow = p.start <= r.now
+                ResultRow(
+                    Titles.display(p.title),
+                    guideWhen(p, onNow, times),
+                    p.logo,
+                    source = SearchSource.GUIDE,
+                    playlistName = hit.sourceName,
+                    initialsOf = p.channelName,
+                    onClickLabel = stringResource(if (onNow) R.string.a11y_play else R.string.a11y_details),
+                ) {
+                    onOpenFrom(hit.login) {
+                        if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
                     }
+                }
+            }
+            if (r.done && r.notDownloaded > 0) {
+                item(key = "not-downloaded") {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.search_playlists_not_downloaded,
+                            r.notDownloaded,
+                            r.notDownloaded,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, end = 4.dp),
+                    )
+                }
+            }
+        }
+        // Switching playlist before opening a hit from another copy: spinner and name until Room is ready.
+        switchingTo?.let { name ->
+            Surface(
+                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.size(16.dp))
+                    Text(
+                        stringResource(R.string.search_switching_playlist, name),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }
@@ -771,6 +831,7 @@ private fun <T> LazyListScope.section(
     items(rows) { row(it) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ResultRow(
     title: String,
@@ -780,6 +841,9 @@ private fun ResultRow(
     playlistName: String? = null,
     /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
     initialsOf: String = title,
+    onClickLabel: String? = null,
+    onLongClickLabel: String? = null,
+    onLongClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {
@@ -787,8 +851,13 @@ private fun ResultRow(
         Modifier
             .fillMaxWidth()
             .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .combinedClickable(
+                onClickLabel = onClickLabel,
+                onClick = onClick,
+                onLongClickLabel = onLongClickLabel,
+                onLongClick = onLongClick,
+                hapticFeedbackEnabled = hapticsOn(),
+            ).padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Logo(image, Modifier.size(44.dp), name = initialsOf)

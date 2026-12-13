@@ -25,16 +25,26 @@ class TmdbTest {
         assertFalse("api_key" in Tmdb.search(q, tv = true, key = "eyJhbGciOi.x.y"))
         assertTrue(Tmdb.search(q, tv = true, key = "abc").contains("/search/tv?"))
         assertEquals("https://api.themoviedb.org/3/movie/603/videos?api_key=abc", Tmdb.videos(603, tv = false, key = "abc"))
+        assertEquals(
+            "https://api.themoviedb.org/3/movie/603/recommendations?api_key=abc",
+            Tmdb.recommendations(603, tv = false, key = "abc"),
+        )
+        assertEquals(
+            "https://api.themoviedb.org/3/tv/1396/recommendations",
+            Tmdb.recommendations(1396, tv = true, key = "eyJhbGciOi.x.y"),
+        )
     }
 
     @Test
     fun detailsComeInOneCallAndRuntimeReadsNaturally() {
         assertEquals(
-            "https://api.themoviedb.org/3/movie/603?append_to_response=videos,credits,images&include_image_language=en,null&api_key=abc",
+            "https://api.themoviedb.org/3/movie/603?append_to_response=videos,credits,images,release_dates" +
+                "&include_image_language=en,null&api_key=abc",
             Tmdb.details(603, tv = false, key = "abc"),
         )
         assertEquals(
-            "https://api.themoviedb.org/3/tv/1396?append_to_response=videos,credits,images&include_image_language=fr,en,null",
+            "https://api.themoviedb.org/3/tv/1396?append_to_response=videos,credits,images,content_ratings" +
+                "&include_image_language=fr,en,null",
             Tmdb.details(1396, tv = true, key = "eyJhbGciOi.x.y", language = "FR"),
         )
         assertTrue(Tmdb.details(1, tv = false, key = "abc", language = "en").contains("include_image_language=en,null&"))
@@ -44,6 +54,25 @@ class TmdbTest {
         assertEquals("48m", Tmdb.runtime(48))
         assertEquals("2h", Tmdb.runtime(120))
         assertNull(Tmdb.runtime(0))
+    }
+
+    @Test
+    fun theAgeRatingPrefersTheDeviceCountryThenUsThenCommonEnglishOnes() {
+        val ratings =
+            listOf(
+                Tmdb.AgeRating("DE", "16"),
+                Tmdb.AgeRating("US", "R", type = 3),
+                Tmdb.AgeRating("US", "NR", type = 1),
+                Tmdb.AgeRating("CA", "14A"),
+                Tmdb.AgeRating("GB", "15"),
+            )
+        assertEquals("14A", Tmdb.certification(ratings, "ca"))
+        assertEquals("R", Tmdb.certification(ratings, "US"))
+        assertEquals("R", Tmdb.certification(ratings, "fr"), "unknown country falls to US theatrical")
+        assertEquals("TV-14", Tmdb.certification(listOf(Tmdb.AgeRating("US", "TV-14"), Tmdb.AgeRating("GB", "15")), "us"))
+        assertNull(Tmdb.certification(emptyList(), "US"))
+        assertNull(Tmdb.certification(listOf(Tmdb.AgeRating("US", "  ")), "US"))
+        assertEquals("16", Tmdb.certification(listOf(Tmdb.AgeRating("DE", "16")), null))
     }
 
     @Test

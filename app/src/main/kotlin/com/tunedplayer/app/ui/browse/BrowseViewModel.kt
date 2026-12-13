@@ -101,7 +101,7 @@ sealed interface Filter {
     ) : Filter
 }
 
-private data class Query(
+internal data class Query(
     val hidden: List<String>,
     val adult: Boolean,
     val filter: Filter,
@@ -110,7 +110,7 @@ private data class Query(
 )
 
 /** What the Shows tab reads: the filters, the sort, the shows favourited whole, and whether to skip grouping. */
-private data class ShowsQuery(
+internal data class ShowsQuery(
     val q: Query,
     val order: TitleSort.Order,
     val favs: List<String>,
@@ -244,6 +244,14 @@ class BrowseViewModel(
 
     /** Live TV's quick filters (Sports, PPV, a country or a language), on top of the chip chosen. */
     val liveQuick = MutableStateFlow(LiveQuick())
+
+    /** Movies and Shows language chips ([LivePlace.Language]), sticky per profile like the other browse filters. */
+    private val titleLanguages = TitleLanguageBrowse(viewModelScope, container.db, settings)
+
+    fun titleLanguage(kind: ContentKind): MutableStateFlow<LivePlace.Language?> = titleLanguages.language(kind)
+
+    /** Countries among films or show episodes still on for [kind], for the language chip. */
+    fun titleRegions(kind: ContentKind): StateFlow<List<RegionCount>> = titleLanguages.regions(kind)
 
     init {
         // Locking adult categories again (in Settings, or a kids profile) takes the Adult filter off with them.
@@ -427,22 +435,11 @@ class BrowseViewModel(
     }
 
     val movies: Flow<PagingData<ItemEntity>> =
-        combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE)) { q, order -> q to order }
-            .flatMapLatest { (q, order) ->
-                val list =
-                    QuickLists.titles(
-                        order,
-                        ContentKind.MOVIE.code,
-                        q.hidden,
-                        q.adult,
-                        (q.filter as? Filter.Group)?.name.takeIf { q.search.isEmpty() },
-                        q.filter == Filter.Favourites,
-                        q.search,
-                        Search.match(q.search),
-                        (q.filter as? Filter.OwnList)?.id ?: 0,
-                    )
-                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
-            }.cachedIn(viewModelScope)
+        combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE), titleLanguage(ContentKind.MOVIE)) { q, order, language ->
+            Triple(q, order, titleLanguageKeys(language))
+        }.flatMapLatest { (q, order, langs) ->
+            Pager(config) { QuickPagingSource(container.db, counts, movieList(q, order, langs)) }.flow
+        }.cachedIn(viewModelScope)
 
     /**
      * The shows favourited whole ([FavouriteShows]), while the Shows tab shows Favourites; empty otherwise, so browsing
@@ -476,28 +473,10 @@ class BrowseViewModel(
             sort(ContentKind.SERIES),
             favouriteShows,
             oneRowEach,
-        ) { q, order, favs, flat -> ShowsQuery(q, order, favs, flat) }
-            .flatMapLatest { shows ->
-                val (q, order, favs) = shows
-                val flat = shows.flat
-                val group = (q.filter as? Filter.Group)?.name
-                // Browsing reads the per-show table; a search or Favourites narrows the episodes themselves.
-                val list =
-                    if (q.search.isEmpty() && q.filter != Filter.Favourites) {
-                        QuickLists.showsTab(order, q.hidden, q.adult, group, flat)
-                    } else {
-                        QuickLists.shows(
-                            order,
-                            q.hidden,
-                            q.adult,
-                            group.takeIf { q.search.isEmpty() },
-                            q.filter == Filter.Favourites,
-                            q.search,
-                            Search.match(q.search),
-                            favs,
-                        )
-                    }
-                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
+            titleLanguage(ContentKind.SERIES),
+        ) { q, order, favs, flat, language -> ShowsQuery(q, order, favs, flat) to titleLanguageKeys(language) }
+            .flatMapLatest { (shows, langs) ->
+                Pager(config) { QuickPagingSource(container.db, counts, showList(shows, langs)) }.flow
             }.cachedIn(viewModelScope)
 
     private val continueFlows = mutableMapOf<ContentKind, StateFlow<List<ContinueRow>>>()
@@ -876,12 +855,24 @@ class BrowseViewModel(
 
     /** Everything chosen on the tabs, as it changes. */
     private fun chosen(): Flow<SavedFilters> = combine(
-        filter(ContentKind.LIVE),
-        filter(ContentKind.MOVIE),
-        filter(ContentKind.SERIES),
-        liveQuick,
-    ) { live, movies, shows, quick ->
-        SavedFilters(mapOf(ContentKind.LIVE to live, ContentKind.MOVIE to movies, ContentKind.SERIES to shows), quick)
+        combine(
+            filter(ContentKind.LIVE),
+            filter(ContentKind.MOVIE),
+            filter(ContentKind.SERIES),
+            liveQuick,
+        ) { live, movies, shows, quick ->
+            SavedFilters(mapOf(ContentKind.LIVE to live, ContentKind.MOVIE to movies, ContentKind.SERIES to shows), quick)
+        },
+        titleLanguage(ContentKind.MOVIE),
+        titleLanguage(ContentKind.SERIES),
+    ) { base, movieLang, showLang ->
+        base.copy(
+            languages =
+                buildMap {
+                    movieLang?.let { put(ContentKind.MOVIE, it) }
+                    showLang?.let { put(ContentKind.SERIES, it) }
+                },
+        )
     }.distinctUntilChanged()
 
     /** Puts [profileId]'s saved filters in place; nothing saved, or unreadable, is nothing chosen. */
@@ -890,6 +881,7 @@ class BrowseViewModel(
         val saved = SavedFilters.decode(text)
         ContentKind.entries.forEach { filter(it).value = saved.chip(it) }
         liveQuick.value = saved.live
+        titleLanguages.restore(saved)
         restored.value = true
         ContentKind.entries.forEach { kind -> forgetIfGone(kind, saved.chip(kind)) }
     }

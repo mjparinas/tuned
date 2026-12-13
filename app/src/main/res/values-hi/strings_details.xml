@@ -5,6 +5,12 @@
     <string name="details_resume">जारी रखें</string>
     <string name="details_cast">कलाकार</string>
     <string name="play_now">अभी चलाएं</string>
+    <string name="details_age_rating">आयु रेटिंग %1$s</string>
     <string name="details_source">विवरण The Movie Database (TMDB) से</string>
     <string name="details_no_key">इस बिल्ड में TMDB कुंजी नहीं है, इसलिए रेटिंग, सारांश और ट्रेलर बंद हैं।</string>
+    <string name="details_scores_source">Tomatometer, Popcornmeter और IMDb MDBList के माध्यम से</string>
+    <string name="score_tomatometer_a11y">टॉमाटोमीटर %1$d%%</string>
+    <string name="score_popcornmeter_a11y">पॉपकॉर्नमीटर %1$d%%</string>
+    <string name="score_imdb_a11y">IMDb रेटिंग %1$s</string>
+    <string name="score_imdb_a11y_votes">IMDb रेटिंग %1$s, %2$s वोट से</string>
 </resources>
