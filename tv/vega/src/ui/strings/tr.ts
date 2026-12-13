@@ -215,17 +215,15 @@ export const tr: Strings = {
     personInYourPlaylist: "Listende",
     personInPlaylist: (n: number) => `Listende ${n} tane`,
     personUnavailable: "Bu sayfa yüklenemedi. Bağlantını kontrol edip tekrar dene.",
-    personNoCredits: "TMDB bu kişi için henüz film veya dizi listelemiyor.",
+    personNoCredits: "Bu kişi için henüz film veya dizi listelenmiyor.",
     personNoneInPlaylist: "Bunların hiçbiri listende yok.",
     personOpen: (name: string) => `${name} filmlerini ve dizilerini aç`,
     personEpisodes: (n: number) => `${n} bölüm`,
-    detailsSource: "The Movie Database (TMDB) ayrıntıları",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
         return h && m ? `${h} sa ${m} dk` : h ? `${h} sa` : `${m} dk`;
     },
-    tmdbNotice: "Bu ürün TMDB API'sini kullanır ancak TMDB tarafından onaylanmamış veya sertifikalandırılmamıştır.",
     continueWatching: "İzlemeye devam et",
     continueEdit: "Düzenle",
     continueRemoveNamed: (name: string) => `${name} öğesini İzlemeye devam et listesinden kaldır`,

@@ -6,7 +6,7 @@
     <string name="person_as">بدور %1$s</string>
     <string name="person_in_your_playlist">في قائمة التشغيل</string>
     <string name="person_unavailable">تعذّر تحميل هذه الصفحة. تحقّق من اتصالك وحاول مرة أخرى.</string>
-    <string name="person_no_credits">لا تسرد TMDB أي أفلام أو مسلسلات لهذا الشخص بعد.</string>
+    <string name="person_no_credits">لا توجد أفلام أو مسلسلات مدرجة لهذا الشخص بعد.</string>
     <string name="person_none_in_playlist">لا شيء من هذه في قائمة التشغيل.</string>
     <string name="person_open">فتح أفلام ومسلسلات %1$s</string>
     <plurals name="person_in_playlist">

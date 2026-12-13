@@ -406,8 +406,8 @@ private fun RatingChip(text: String) {
 }
 
 /**
- * Genres, summary, cast and the TMDB credit; in a build without a TMDB key, one line saying so. Tapping someone in the cast
- * opens their films and shows.
+ * Genres, summary and cast; in a build without a ratings key, one line saying so. Tapping someone in the cast opens
+ * their films and shows.
  */
 @Composable
 fun DetailsBody(
@@ -440,18 +440,6 @@ fun DetailsBody(
         if (details.cast.isNotEmpty()) {
             Text(stringResource(R.string.details_cast), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             CastRow(details.cast, onOpenPerson)
-        }
-        Text(
-            stringResource(R.string.details_source),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null) {
-            Text(
-                stringResource(R.string.details_scores_source),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
