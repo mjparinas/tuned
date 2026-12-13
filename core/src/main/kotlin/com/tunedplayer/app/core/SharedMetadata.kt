@@ -1,8 +1,10 @@
 package com.tunedplayer.app.core
 
 /**
- * Summary TMDB fields shared between devices through Tuned's server (docs/decisions/player.md). Keys match Room's
- * `metadata.cacheKey`: `movie|<playlist name>` / `tv|<show name>`. Cast, trailer and genres stay on-device only.
+ * TMDB summary fields shared between accounts through Tuned's server (docs/decisions/player.md). Keys match Room's
+ * `metadata.cacheKey`: `movie|<playlist name>` / `tv|<show name>`. Cast and trailer stay on-device; genres and MDBList
+ * scores (Tomatometer / Popcornmeter / IMDb) ride along so every account benefits. Tuned fills misses from TMDB /
+ * MDBList when those keys are set on the server.
  */
 object SharedMetadata {
     const val MAX_BATCH = 200
@@ -18,6 +20,16 @@ object SharedMetadata {
         val rating: Double? = null,
         val poster: String? = null,
         val backdrop: String? = null,
+        /** English genre names when known (details), empty from a search-only fill. */
+        val genres: List<String> = emptyList(),
+        /** TMDB genre ids from search or details, for [TitleGenre.maskOf]. */
+        val genreIds: List<Int> = emptyList(),
+        val tomatoMeter: Int? = null,
+        val popcornMeter: Int? = null,
+        val imdbRating: Double? = null,
+        val imdbVotes: Int? = null,
+        /** When MDBList was asked (0 / null when never). */
+        val scoresFetchedAt: Long? = null,
     )
 
     fun cacheKey(

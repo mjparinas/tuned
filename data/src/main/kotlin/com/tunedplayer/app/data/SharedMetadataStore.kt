@@ -4,7 +4,7 @@ import com.tunedplayer.app.core.SharedMetadata
 import java.io.IOException
 
 /**
- * Tuned's shared TMDB summary cache (docs/decisions/player.md). Implemented in the app against
+ * Tuned's shared TMDB / MDBList cache (docs/decisions/player.md). Implemented in the app against
  * `/api/metadata/lookup` and `/api/metadata/contribute`; `:data` stays free of the account client.
  */
 interface SharedMetadataStore {

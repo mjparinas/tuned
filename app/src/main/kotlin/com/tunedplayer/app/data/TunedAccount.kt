@@ -204,6 +204,13 @@ class TunedAccount(
                 rating = it.rating,
                 poster = it.poster,
                 backdrop = it.backdrop,
+                genres = it.genres,
+                genreIds = it.genreIds,
+                tomatoMeter = it.tomatoMeter,
+                popcornMeter = it.popcornMeter,
+                imdbRating = it.imdbRating,
+                imdbVotes = it.imdbVotes,
+                scoresFetchedAt = it.scoresFetchedAt,
             )
         }
     }
@@ -227,6 +234,13 @@ class TunedAccount(
                             rating = it.rating,
                             poster = it.poster,
                             backdrop = it.backdrop,
+                            genres = it.genres,
+                            genreIds = it.genreIds,
+                            tomatoMeter = it.tomatoMeter,
+                            popcornMeter = it.popcornMeter,
+                            imdbRating = it.imdbRating,
+                            imdbVotes = it.imdbVotes,
+                            scoresFetchedAt = it.scoresFetchedAt,
                         )
                     },
                 ),
@@ -488,6 +502,13 @@ class TunedAccount(
         val rating: Double? = null,
         val poster: String? = null,
         val backdrop: String? = null,
+        val genres: List<String> = emptyList(),
+        val genreIds: List<Int> = emptyList(),
+        val tomatoMeter: Int? = null,
+        val popcornMeter: Int? = null,
+        val imdbRating: Double? = null,
+        val imdbVotes: Int? = null,
+        val scoresFetchedAt: Long? = null,
     )
 
     @Serializable

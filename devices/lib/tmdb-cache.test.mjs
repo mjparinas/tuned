@@ -29,12 +29,25 @@ test("a found contribute row keeps its summary fields", () => {
         rating: 8.1,
         poster: "https://image.tmdb.org/t/p/w500/x.jpg",
         backdrop: "https://image.tmdb.org/t/p/w1280/y.jpg",
+        genres: ["Adventure", "Science Fiction"],
+        genreIds: [12, 878],
+        tomatoMeter: 83,
+        popcornMeter: 90,
+        imdbRating: 8.0,
+        imdbVotes: 700_000,
+        scoresFetchedAt: 1_700_000_000_000,
     });
     assert.equal(row.key, "movie|Dune (2021)");
     assert.equal(row.found, true);
     assert.equal(row.payload.tmdbId, 438_631);
     assert.equal(row.payload.rating, 8.1);
     assert.equal(row.payload.poster, "https://image.tmdb.org/t/p/w500/x.jpg");
+    assert.deepEqual(row.payload.genres, ["Adventure", "Science Fiction"]);
+    assert.deepEqual(row.payload.genreIds, [12, 878]);
+    assert.equal(row.payload.tomatoMeter, 83);
+    assert.equal(row.payload.popcornMeter, 90);
+    assert.equal(row.payload.imdbRating, 8.0);
+    assert.equal(row.payload.imdbVotes, 700_000);
 });
 
 test("a miss is stored without a tmdb id", () => {
