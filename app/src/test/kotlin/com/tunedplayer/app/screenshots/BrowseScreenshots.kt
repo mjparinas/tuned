@@ -102,11 +102,16 @@ class BrowseScreenshots : Screenshots() {
         "browse-live-tv-group-chosen",
         HomeRoute,
         wait = "Maple News 24",
+        // Channel list: the phone timeline's programme strips are also horizontal scrollables and can dispose the
+        // chips LazyRow mid-scroll (flake on CI after TIMELINE became the phone default).
+        settings = DARK.copy(phoneGuide = PhoneGuide.LIST),
         then = {
-            // Prefer the chips row that holds Favourites: the phone timeline also has horizontal programme strips.
             val chips = hasScrollAction() and hasAnyDescendant(hasText(text(R.string.filter_favourites)))
             compose.onNode(chips).performScrollToNode(hasText("UK | News"))
+            compose.waitForIdle()
             compose.onNode(hasText("UK | News")).performClick()
+            compose.waitForIdle()
+            // Pin/Hide chips grow the row; re-query so scroll does not use a disposed node.
             compose.onNode(chips).performScrollToNode(hasText(text(R.string.group_hide)))
         },
     )
