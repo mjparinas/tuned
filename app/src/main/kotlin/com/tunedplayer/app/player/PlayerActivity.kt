@@ -340,6 +340,7 @@ class PlayerActivity : FragmentActivity() {
                 keepScreenOn = true
                 setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 setShowSubtitleButton(true)
+                wireBitmapCaptionPicker(this)
             }
         // Back sits with the title, so it shows whenever the controls do (system back and gestures work too).
         val back = backButton(this) { onBackPressedDispatcher.onBackPressed() }

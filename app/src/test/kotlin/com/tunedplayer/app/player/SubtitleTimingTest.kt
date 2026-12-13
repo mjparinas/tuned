@@ -27,6 +27,13 @@ class SubtitleTimingTest {
         assertTrue(SubtitleTiming.showing(Tracks(listOf(group(MimeTypes.APPLICATION_SUBRIP, selected = true)))))
     }
 
+    @Test
+    fun onWhenAnImageSubtitleTrackIsPicked() {
+        assertTrue(SubtitleTiming.showing(Tracks(listOf(group(MimeTypes.APPLICATION_PGS, selected = true)))))
+        assertTrue(SubtitleTiming.showing(Tracks(listOf(group(MimeTypes.APPLICATION_VOBSUB, selected = true)))))
+        assertTrue(SubtitleTiming.showing(Tracks(listOf(group(MimeTypes.APPLICATION_DVBSUBS, selected = true)))))
+    }
+
     private fun group(
         mime: String,
         selected: Boolean,

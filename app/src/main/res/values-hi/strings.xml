@@ -294,7 +294,8 @@
     <string name="settings_version">Tuned %1$s (%2$d)</string>
     <string name="settings_build_commit">बिल्ड %1$s</string>
     <string name="captions_show">कैप्शन दिखाएं</string>
-    <string name="captions_show_summary">देखते समय कैप्शन बदलने के लिए CC बटन का उपयोग करें।</string>
+    <string name="captions_show_summary">देखते समय कैप्शन बदलने के लिए CC बटन का उपयोग करें। स्ट्रीम की छवि ट्रैक (PGS, VobSub, DVB) भी वहीं दिखती हैं; टेक्स्ट स्टाइल केवल टेक्स्ट कैप्शन पर लागू होता है।</string>
+    <string name="player_captions">कैप्शन</string>
     <string name="captions_language">कैप्शन की भाषा</string>
     <string name="captions_text">टेक्स्ट</string>
     <string name="captions_size">आकार</string>
