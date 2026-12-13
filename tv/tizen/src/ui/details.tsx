@@ -5,13 +5,16 @@
 // browser harness); never AVPlay (tizen.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
+import type { LibrarySource } from "@tuned/shared/library-copies";
+import { LIBRARY_COPIES_WORDS } from "@tuned/shared/library-copies-strings";
 import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
 import { episodeArt, runtimeText } from "@tuned/shared/tmdb";
-import { episodesOf, favourites } from "../app.ts";
+import { episodesOf, favourites, kindItems, switchPlaylist } from "../app.ts";
+import { filmSources } from "../library-sources.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
 import { useStore } from "../state.ts";
-import { clock, t } from "../strings.ts";
+import { clock, language, t } from "../strings.ts";
 import { openYoutubeTrailer } from "../open-trailer.ts";
 import { youtubeId } from "../trailer.ts";
 import { keepRating, tmdb } from "../tmdb-client.ts";
@@ -21,7 +24,10 @@ import { VirtualList } from "./lists.tsx";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Poster } from "./poster.tsx";
+import { SourcePicker } from "./source-picker.tsx";
 import { TitleArt } from "./title-art.tsx";
+
+const copyWords = LIBRARY_COPIES_WORDS[language];
 
 function FavouriteButton(props: { item: Item }) {
     const favs = useStore(favourites);
@@ -145,6 +151,10 @@ function Backdrop(props: { url: string | null }) {
 export function FilmPage(props: { item: Item }) {
     const [resumeAt, setResumeAt] = useState(0);
     const [adding, setAdding] = useState(false);
+    const [sources, setSources] = useState<LibrarySource[] | null>(null);
+    const [playFrom, setPlayFrom] = useState(0);
+    const [playBusy, setPlayBusy] = useState(false);
+    const [switching, setSwitching] = useState<string | null>(null);
     const done = useStore(watchedIds);
     const watched = done.has(props.item.id);
     const { details, busy, failed } = useDetails(props.item, "movie");
@@ -152,6 +162,53 @@ export function FilmPage(props: { item: Item }) {
         void savedPosition(props.item).then(setResumeAt);
     }, [props.item.id, watched]);
     const item = props.item;
+
+    const playItem = async (target: Item, from: number) => {
+        setPlayBusy(false);
+        setSwitching(null);
+        setSources(null);
+        await play(target, [target], from);
+    };
+
+    const resolveAndPlay = async (from: number) => {
+        setPlayBusy(true);
+        setPlayFrom(from);
+        try {
+            const found = await filmSources(item);
+            if (found.length <= 1) {
+                const only = found[0];
+                if (!only || only.itemId === item.id) {
+                    await playItem(item, from);
+                    return;
+                }
+                const movies = await kindItems("movie");
+                await playItem(movies.find((m) => m.id === only.itemId) ?? item, from);
+                return;
+            }
+            setSources(found);
+            setPlayBusy(false);
+        } catch {
+            await playItem(item, from);
+        }
+    };
+
+    const onPickSource = async (source: LibrarySource) => {
+        setSources(null);
+        setPlayBusy(true);
+        try {
+            if (source.playlistId) {
+                setSwitching(source.playlistLabel || source.playlistId);
+                await switchPlaylist(source.playlistId);
+            }
+            const movies = await kindItems("movie");
+            const hit = movies.find((m) => m.id === source.itemId) ?? (source.itemId === item.id ? item : null);
+            await playItem(hit ?? item, playFrom);
+        } catch {
+            setPlayBusy(false);
+            setSwitching(null);
+        }
+    };
+
     return (
         <Screen class="detail">
             <Backdrop url={details?.backdrop ?? null} />
@@ -163,19 +220,25 @@ export function FilmPage(props: { item: Item }) {
                 <Meta item={item} details={details} />
                 <Plot details={details} />
                 <DetailsStatus busy={busy} failed={failed} />
+                {switching ? (
+                    <p class="muted">
+                        <Spinner small /> {copyWords.switchingFrom(switching)}
+                    </p>
+                ) : null}
                 <div class="buttons" data-row>
                     {resumeAt ? (
                         <>
                             <Button
                                 kind="primary"
                                 start
+                                busy={playBusy}
                                 label={t.resume(clock(resumeAt))}
-                                onClick={() => void play(item, [item], resumeAt)}
+                                onClick={() => void resolveAndPlay(resumeAt)}
                             />
-                            <Button label={t.fromStart} onClick={() => void play(item, [item], 0)} />
+                            <Button busy={playBusy} label={t.fromStart} onClick={() => void resolveAndPlay(0)} />
                         </>
                     ) : (
-                        <Button kind="primary" start label={t.play} onClick={() => void play(item, [item], 0)} />
+                        <Button kind="primary" start busy={playBusy} label={t.play} onClick={() => void resolveAndPlay(0)} />
                     )}
                     {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
                     <FavouriteButton item={item} />
@@ -188,6 +251,7 @@ export function FilmPage(props: { item: Item }) {
                 <Cast details={details} />
             </div>
             {adding ? <LazyAddToList item={item} onClose={() => setAdding(false)} /> : null}
+            {sources ? <SourcePicker sources={sources} onPick={(s) => void onPickSource(s)} onClose={() => setSources(null)} /> : null}
         </Screen>
     );
 }

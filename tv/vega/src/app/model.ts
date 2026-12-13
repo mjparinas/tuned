@@ -152,6 +152,15 @@ import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
 import { playlistOpenPlan } from "@tuned/shared/playlist-switch";
+import {
+    firstOfEachTitle,
+    hiddenSiblingIds,
+    localFilmSources,
+    mergeFilmSources,
+    otherPlaylistFilmSources,
+    withoutHiddenCopies,
+    type LibrarySource,
+} from "@tuned/shared/library-copies";
 import { isMediaLink, loadMediaGuide, resolveMediaUrl } from "@tuned/shared/mediaserver";
 import { asFetch } from "../core/mediaFetch";
 import { downloadLibrary, downloadLineup, failureText, isStale, mediaEpisodes } from "../core/playlist";
@@ -540,6 +549,12 @@ export interface State {
     recent: readonly RecentWatch[];
     /** What a star just did, said for a few seconds ("Added to Favourites"). */
     notice: { on: boolean; name: string; text?: string } | null;
+    /** Quiet Play source picker for a film (playlist.md › Unified library); null when closed. */
+    playSources: readonly LibrarySource[] | null;
+    /** Resume offset while the source picker is open. */
+    playFromMs: number;
+    /** Playlist label while switching before play from another on-device copy. */
+    switchingPlaylist: string | null;
     /** TMDB's details per title id; null when TMDB has no match. */
     details: Record<string, Details | null>;
     detailsLoad: { id: string | null; busy: boolean; failed: boolean };
@@ -715,6 +730,9 @@ export class AppModel {
         favourites: new Set(),
         recent: [],
         notice: null,
+        playSources: null,
+        playFromMs: 0,
+        switchingPlaylist: null,
         details: {},
         detailsLoad: { id: null, busy: false, failed: false },
         trailer: null,
@@ -2019,7 +2037,19 @@ export class AppModel {
     /** Continue Watching for a tab: its titles, newest watched first. */
     continueTitles(kind: "movies" | "shows"): Title[] {
         const byId = new Map(this.shownTitles(kind).map((x) => [x.id, x]));
-        return this.state.watching.flatMap((w) => byId.get(w.titleId) ?? []);
+        const rows = this.state.watching.flatMap((w) => byId.get(w.titleId) ?? []);
+        // One card per title so quality copies don't each take a slot (playlist.md › Unified library).
+        return firstOfEachTitle(
+            rows,
+            (t) => t.name,
+            (t) => t.year,
+        );
+    }
+
+    /** Order index within the open library, for picking the sharpest quality card. */
+    private titleOrder(kind: "movies" | "shows"): Map<string, number> {
+        const list = kind === "movies" ? (this.state.library?.movies ?? []) : (this.state.library?.shows ?? []);
+        return new Map(list.map((t, i) => [t.id, i]));
     }
 
     /**
@@ -2071,7 +2101,18 @@ export class AppModel {
                   : all;
         const order = kind === "movies" ? this.state.prefs.sortMovies : this.state.prefs.sortShows;
         // Top rated uses the rating the poster shows: TMDB's once read, else the provider's.
-        return sortItems(picked, order, (t) => this.state.details[t.id]?.rating);
+        const sorted = sortItems(picked, order, (t) => this.state.details[t.id]?.rating);
+        // Favourites and own lists keep a starred quality sibling; All / provider groups collapse to one card.
+        if (category === FAVOURITES || category?.startsWith(LIST)) return sorted;
+        const orderOf = this.titleOrder(kind);
+        const hidden = hiddenSiblingIds(
+            all,
+            (t) => t.name,
+            (t) => t.year,
+            (t) => orderOf.get(t.id) ?? 0,
+            (t) => t.id,
+        );
+        return withoutHiddenCopies(sorted, hidden, (t) => t.id, this.state.favourites);
     }
 
     /** Stars or unstars a channel, movie or show, and says which for a few seconds. */
@@ -2703,6 +2744,95 @@ export class AppModel {
     showWatched(title: Title): boolean {
         const ids = this.episodeIdsFor(title);
         return ids.length > 0 && ids.every((id) => this.state.watchedIds.has(id));
+    }
+
+    /**
+     * Play a film: when quality copies or other on-device playlists exist, opens the quiet source picker first
+     * (playlist.md › Unified library). One stream only.
+     */
+    async playFilm(title: Title, from = 0): Promise<void> {
+        const sources = await this.filmSources(title);
+        if (sources.length <= 1) {
+            const only = sources[0];
+            const hit = only ? (this.state.library?.movies.find((m) => m.id === only.itemId) ?? title) : title;
+            return this.playTitleAsVod(hit, from);
+        }
+        this.set({ playSources: sources, playFromMs: from, switchingPlaylist: null });
+    }
+
+    dismissPlaySources(): void {
+        this.set({ playSources: null, switchingPlaylist: null });
+    }
+
+    /** Picks a source from the Play picker: switch playlist when needed, then one stream. */
+    async pickPlaySource(source: LibrarySource): Promise<void> {
+        const from = this.state.playFromMs;
+        this.set({ playSources: null });
+        try {
+            if (source.playlistId && source.playlistId !== this.state.playlistId) {
+                this.set({ switchingPlaylist: source.playlistLabel || source.playlistId });
+                await this.switchPlaylist(source.playlistId);
+                this.set({ switchingPlaylist: null });
+            }
+            const hit = this.state.library?.movies.find((m) => m.id === source.itemId);
+            if (hit) await this.playTitleAsVod(hit, from);
+            else if (this.state.title) await this.playTitleAsVod(this.state.title, from);
+        } catch (error) {
+            log.warn("AppModel", "play source", error);
+            this.set({ switchingPlaylist: null });
+        }
+    }
+
+    private playTitleAsVod(title: Title, from: number): Promise<void> {
+        return this.playVod(
+            {
+                id: title.id,
+                titleId: title.id,
+                title: title.name,
+                url: title.url ?? "",
+                scrobble: { type: "movie", title: title.name, year: title.year, tmdbId: this.state.details[title.id]?.tmdbId },
+            },
+            from,
+        );
+    }
+
+    /** Local quality copies plus the same title on other on-device playlist catalogues. */
+    private async filmSources(title: Title): Promise<LibrarySource[]> {
+        const movies = this.state.library?.movies ?? [];
+        const orderOf = this.titleOrder("movies");
+        const activeId = this.state.playlistId;
+        const activeLabel = this.state.playlists.find((p) => p.id === activeId)?.name ?? "";
+        const local = localFilmSources(
+            title,
+            movies,
+            (t) => t.name,
+            (t) => t.year,
+            (t) => orderOf.get(t.id) ?? 0,
+            (t) => t.id,
+            activeLabel,
+        );
+        const others: LibrarySource[] = [];
+        for (const p of this.saved_playlists) {
+            if (p.id === activeId) continue;
+            try {
+                const lib = await this.saved.loadLibrary(p.id).catch(() => null);
+                if (!lib?.movies.length) continue;
+                others.push(
+                    ...otherPlaylistFilmSources(
+                        title,
+                        lib.movies,
+                        (t) => t.name,
+                        (t) => t.year,
+                        (t) => t.id,
+                        p.id,
+                        playlistName(p.login),
+                    ),
+                );
+            } catch (error) {
+                log.warn("AppModel", "library sources", error);
+            }
+        }
+        return mergeFilmSources(local, others);
     }
 
     /** A movie or an episode, from `from` seconds: the old stream closes before this one opens. */

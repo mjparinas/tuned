@@ -46,6 +46,8 @@
     "./sort": "./src/sort.ts",
     "./hero-picks": "./src/hero-picks.ts",
     "./title-match": "./src/title-match.ts",
+    "./library-copies": "./src/library-copies.ts",
+    "./library-copies-strings": "./src/library-copies-strings.ts",
     "./for-you": "./src/for-you.ts",
     "./for-you-strings": "./src/for-you-strings.ts",
     "./progress": "./src/progress.ts",

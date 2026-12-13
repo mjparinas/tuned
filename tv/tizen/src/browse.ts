@@ -4,6 +4,7 @@ import type { Item } from "@tuned/shared";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "@tuned/shared/credits";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "@tuned/shared/intro";
+import { firstOfEachTitle } from "@tuned/shared/library-copies";
 import { blocks, isLocked, locksFromWire } from "@tuned/shared/locks";
 import { forKids } from "@tuned/shared/profiles";
 import { hiddenRegionsFrom } from "@tuned/shared/regions";
@@ -155,7 +156,13 @@ export function ordered(items: readonly Item[], order: SortOrder, rating?: (item
 /** Continue watching: the titles those rows point at, newest first. An unknown title is left out. */
 export function continueItems(titles: readonly Item[], watching: readonly Watched[]): Item[] {
     const byId = new Map(titles.map((t) => [t.id, t]));
-    return watching.flatMap((w) => byId.get(w.titleId) ?? []);
+    const rows = watching.flatMap((w) => byId.get(w.titleId) ?? []);
+    // One card per title so "Dune" and "Dune 4K" don't each take a Continue watching slot (playlist.md › Unified library).
+    return firstOfEachTitle(
+        rows,
+        (i) => i.name,
+        (i) => i.year,
+    );
 }
 
 /**
