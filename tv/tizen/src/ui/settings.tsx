@@ -56,6 +56,7 @@ import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
 import { PlayerSettings } from "./player-settings.tsx";
+import { og } from "./order-groups-copy.ts";
 import { rc } from "./regions-copy.ts";
 import { sc } from "./small-settings-copy.ts";
 
@@ -279,8 +280,8 @@ export function Settings(props: { height: number }) {
                     <span class="muted">{t.orderFavouritesSummary}</span>
                 </button>
                 <button type="button" class="row" data-focus onClick={() => open({ name: "order-groups" })}>
-                    <span class="grow">{t.orderGroups}</span>
-                    <span class="muted">{t.orderGroupsSummary}</span>
+                    <span class="grow">{og.orderGroups}</span>
+                    <span class="muted">{og.orderGroupsSummary}</span>
                 </button>
             </section>
             <Services />

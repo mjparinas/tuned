@@ -7,6 +7,7 @@ import { ALL, FAVOURITES, RECENT, groupsOf, kindItems, saveSettings, settings, t
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { back } from "./nav.ts";
+import { og } from "./order-groups-copy.ts";
 import { Button, Screen } from "./parts.tsx";
 
 type KindTab = "live" | "movie" | "series";
@@ -42,16 +43,16 @@ export function OrderGroupsScreen() {
         <Screen class="settings order-groups">
             <header class="top" data-row>
                 <Button start label={t.back} onClick={() => back()} />
-                <h1>{t.orderGroups}</h1>
+                <h1>{og.orderGroups}</h1>
             </header>
-            <p class="muted">{t.orderGroupsHint}</p>
+            <p class="muted">{og.orderGroupsHint}</p>
             <div class="buttons" data-row>
                 <Button kind={tab === "live" ? "primary" : undefined} label={t.live} onClick={() => setTab("live")} />
                 <Button kind={tab === "movie" ? "primary" : undefined} label={t.movies} onClick={() => setTab("movie")} />
                 <Button kind={tab === "series" ? "primary" : undefined} label={t.shows} onClick={() => setTab("series")} />
             </div>
             {!groups.length ? (
-                <p class="muted">{t.orderGroupsEmpty}</p>
+                <p class="muted">{og.orderGroupsEmpty}</p>
             ) : (
                 <div class="fav-order-list">
                     {groups.map((g, i) => {
