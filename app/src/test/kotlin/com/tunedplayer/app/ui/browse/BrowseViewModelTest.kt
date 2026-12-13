@@ -6,15 +6,24 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.tunedplayer.app.TunedApp
+import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.OrderedGroups
+import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.data.db.ItemEntity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -40,4 +49,64 @@ class BrowseViewModelTest {
         watching.cancel()
         assertTrue(chips != null)
     }
+
+    /**
+     * Custom category order is applied from settings without a second StateFlow combine that left chips on the initial
+     * empty list during ViewModel init (screenshot Render failure on Order groups).
+     */
+    @Test
+    fun liveTvChipsRespectOrderedGroups() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<TunedApp>()
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            app,
+            Configuration.Builder().setExecutor(SynchronousExecutor()).build(),
+        )
+        runBlocking(Dispatchers.IO) {
+            app.container.db.items().insertAll(
+                listOf(
+                    liveItem(1, "Alpha One", "Alpha"),
+                    liveItem(2, "Beta One", "Beta"),
+                    liveItem(3, "Gamma One", "Gamma"),
+                ),
+            )
+            app.container.settings.update {
+                it.copy(orderedGroups = OrderedGroups.replaceKind("", ContentKind.LIVE.code, listOf("Gamma", "Alpha", "Beta")))
+            }
+        }
+        val vm = BrowseViewModel(app)
+        val names =
+            withTimeout(10_000) {
+                while (true) {
+                    shadowOf(Looper.getMainLooper()).idle()
+                    val value = vm.groups(ContentKind.LIVE).value.map { it.groupName }
+                    if (value.size == 3) return@withTimeout value
+                    delay(50)
+                }
+                @Suppress("UNREACHABLE_CODE")
+                error("unreachable")
+            }
+        assertEquals(listOf("Gamma", "Alpha", "Beta"), names)
+    }
+
+    private fun liveItem(
+        id: Long,
+        name: String,
+        group: String,
+    ) = ItemEntity(
+        id = id,
+        kind = ContentKind.LIVE.code,
+        name = name,
+        searchName = Search.indexText(name),
+        groupName = group,
+        region = "CA",
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/$id",
+        tvgId = null,
+        showKey = null,
+        showName = null,
+        season = null,
+        episode = null,
+        sortOrder = id.toInt(),
+    )
 }

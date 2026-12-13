@@ -635,20 +635,21 @@ class BrowseViewModel(
     }
 
     fun groups(kind: ContentKind): StateFlow<List<GroupCount>> = groupFlows.getOrPut(kind) {
+        // orderedGroups is read from settings here (not combine(orderedGroups)): a second combine with that
+        // StateFlow never left the initial empty list while channels() subscribed during ViewModel init.
         settings
-            .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
+            .map { Triple(it?.hiddenKeys().orEmpty(), it?.showAdult ?: false, it?.orderedGroups.orEmpty()) }
             .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) ->
-                if (kind ==
-                    ContentKind.SERIES
-                ) {
-                    container.db.shows().showGroupChips(hidden, adult)
-                } else {
-                    items.groups(kind.code, hidden, adult)
+            .flatMapLatest { (hidden, adult, ordered) ->
+                val fromDb =
+                    if (kind == ContentKind.SERIES) {
+                        container.db.shows().showGroupChips(hidden, adult)
+                    } else {
+                        items.groups(kind.code, hidden, adult)
+                    }
+                fromDb.combine(pins) { groups, pinned ->
+                    OrderedGroups.orderWithPins(groups, ordered, pinned, kind.code) { it.groupName }
                 }
-            }.combine(pins) { groups, pinned -> groups to pinned }
-            .combine(orderedGroups) { (groups, pinned), ordered ->
-                OrderedGroups.orderWithPins(groups, ordered, pinned, kind.code) { it.groupName }
             }
             // Eagerly once Home warms siblings; WhileSubscribed alone dropped inactive tabs after 5s.
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
