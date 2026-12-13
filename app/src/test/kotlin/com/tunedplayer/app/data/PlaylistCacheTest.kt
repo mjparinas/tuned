@@ -112,6 +112,69 @@ class PlaylistCacheTest {
         assertEquals(32, key.length)
     }
 
+    @Test
+    fun `a copy can be searched without restoring it`() = runTest {
+        db.items().insertAll(
+            listOf(
+                channel(1, "Planet Wild"),
+                channel(2, "News 24"),
+                ItemEntity(
+                    id = 3,
+                    kind = 1,
+                    name = "Top Gun",
+                    searchName = Search.indexText("Top Gun"),
+                    groupName = "Films",
+                    region = null,
+                    adult = false,
+                    logo = null,
+                    url = "http://example.invalid/3",
+                    tvgId = null,
+                    showKey = null,
+                    showName = null,
+                    season = null,
+                    episode = null,
+                    sortOrder = 3,
+                ),
+            ),
+        )
+        cache.save(first, PlaylistCache.Synced(1, 1))
+        clear()
+        assertEquals(0, db.items().count())
+        val snap = requireNotNull(cache.openForSearch(first))
+        snap.use { db ->
+            val found =
+                CachedPlaylistSearch.search(
+                    db,
+                    Search.match("planet"),
+                    clock,
+                    emptyList(),
+                    adult = false,
+                    limit = 10,
+                    guideLimit = 10,
+                    wantLive = true,
+                    wantMovies = true,
+                    wantShows = true,
+                    wantGuide = true,
+                )
+            assertEquals(listOf("Planet Wild"), found.channels.map { it.name })
+            val films =
+                CachedPlaylistSearch.search(
+                    db,
+                    Search.match("top gu"),
+                    clock,
+                    emptyList(),
+                    adult = false,
+                    limit = 10,
+                    guideLimit = 10,
+                    wantLive = false,
+                    wantMovies = true,
+                    wantShows = false,
+                    wantGuide = false,
+                )
+            assertEquals(listOf("Top Gun"), films.movies.map { it.name })
+        }
+    }
+
     private suspend fun clear() {
         db.items().deleteAll()
         db.programmes().deleteAll()

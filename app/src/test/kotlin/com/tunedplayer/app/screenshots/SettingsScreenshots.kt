@@ -117,6 +117,15 @@ class SettingsScreenshots : Screenshots() {
         then = { compose.onNodeWithText(text(R.string.settings_mini_player)).performScrollTo() },
     )
 
+    /** Sound delay ±50 ms stepper on Settings › Playback (UHF-style global audio delay, 2026-12-12). */
+    @Test
+    fun audioDelay() = shot(
+        "settings-audio-delay",
+        SettingsPageRoute(SettingsPage.PLAYBACK.name),
+        wait = text(R.string.settings_resume),
+        then = { compose.onNodeWithText(text(R.string.settings_audio_delay)).performScrollTo() },
+    )
+
     /** Report a problem, under Troubleshooting in Settings › About. */
     @Test
     fun reportProblem() = shot(
@@ -255,6 +264,15 @@ class SettingsScreenshots : Screenshots() {
     /** Settings › Home rows: show, hide and reorder browse carousels (docs/decisions/playlist.md). */
     @Test
     fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
+
+    /** Settings › Channels and lists › Search all playlists (docs/decisions/playlist.md). */
+    @Test
+    fun searchAllPlaylists() = shot(
+        "settings-search-all-playlists",
+        SettingsPageRoute(SettingsPage.CHANNELS.name),
+        wait = text(R.string.settings_search_all_playlists),
+        then = { compose.onNodeWithText(text(R.string.settings_search_all_playlists)).performScrollTo() },
+    )
 
     @Test
     fun signOut() = shot(

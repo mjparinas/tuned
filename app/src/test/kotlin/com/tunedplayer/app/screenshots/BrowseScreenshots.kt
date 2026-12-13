@@ -10,13 +10,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
@@ -85,12 +88,17 @@ class BrowseScreenshots : Screenshots() {
         "browse-live-tv-pinned",
         HomeRoute,
         wait = "Maple News 24",
-        settings = DARK.copy(pinnedGroups = PinnedGroups.toggle("", ContentKind.LIVE.code, "UK | News")),
+        settings =
+            DARK.copy(
+                phoneGuide = PhoneGuide.LIST,
+                pinnedGroups = PinnedGroups.toggle("", ContentKind.LIVE.code, "UK | News"),
+            ),
         // The groups come after Favourites and Recent, off the right edge: scroll the chips to the pinned one.
         then = {
-            compose
-                .onNode(hasScrollAction() and hasAnyDescendant(hasText(text(R.string.filter_favourites))))
-                .performScrollToNode(hasText("News", substring = true))
+            val chips = hasScrollAction() and hasAnyDescendant(hasText(text(R.string.filter_favourites)))
+            compose.waitUntil(15_000L) {
+                runCatching { compose.onNode(chips).performScrollToNode(hasText("UK | News", substring = true)) }.isSuccess
+            }
         },
     )
 
@@ -100,12 +108,33 @@ class BrowseScreenshots : Screenshots() {
         "browse-live-tv-group-chosen",
         HomeRoute,
         wait = "Maple News 24",
+        // Channel list: the phone timeline's programme strips are also horizontal scrollables and can dispose the
+        // chips LazyRow mid-scroll (flake on CI after TIMELINE became the phone default).
+        settings = DARK.copy(phoneGuide = PhoneGuide.LIST),
         then = {
-            // Prefer the chips row that holds Favourites: the phone timeline also has horizontal programme strips.
+            // Prefer the chips row that holds Favourites. Scroll by index: FlowRow group chips break
+            // performScrollToNode for mid-row names (CI failure on this shot).
             val chips = hasScrollAction() and hasAnyDescendant(hasText(text(R.string.filter_favourites)))
-            compose.onNode(chips).performScrollToNode(hasText("UK | News"))
-            compose.onNode(hasText("UK | News")).performClick()
-            compose.onNode(chips).performScrollToNode(hasText(text(R.string.group_hide)))
+            val group = hasText("CA | News", substring = true)
+            compose.waitUntil(15_000L) {
+                val node = compose.onAllNodes(chips).fetchSemanticsNodes().firstOrNull() ?: return@waitUntil false
+                val count =
+                    node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.CollectionInfo)?.columnCount
+                        ?: return@waitUntil false
+                // Events + Filters + All + Favourites + Recent + groups — wait until categories have loaded.
+                if (count < 10) return@waitUntil false
+                for (i in 0 until count) {
+                    runCatching { compose.onNode(chips).performScrollToIndex(i) }
+                    if (compose.onAllNodes(group).fetchSemanticsNodes().isNotEmpty()) return@waitUntil true
+                }
+                false
+            }
+            compose.onNode(group).performClick()
+            compose.waitForIdle()
+            // Pin/Hide sit in the same FlowRow as the chosen group; wait for them rather than scrolling again.
+            compose.waitUntil(15_000L) {
+                compose.onAllNodes(hasText(text(R.string.group_hide))).fetchSemanticsNodes().isNotEmpty()
+            }
         },
     )
 
@@ -184,6 +213,16 @@ class BrowseScreenshots : Screenshots() {
 
     @Test
     fun forYou() = shot("browse-for-you", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+
+    /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
+    @Test
+    fun forYouCustomize() = shot(
+        "browse-for-you-customize",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME),
+        then = { compose.onNodeWithText(text(R.string.for_you_customize)).performScrollTo() },
+    )
 
     /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */
     @Test

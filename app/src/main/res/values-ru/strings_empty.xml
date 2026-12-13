@@ -20,4 +20,13 @@
     <string name="search_recent_again">Искать снова</string>
     <string name="settings_recent_searches">Недавние запросы</string>
     <string name="settings_recent_searches_summary">Показывать последние запросы на экране поиска. При отключении они удаляются</string>
+    <string name="settings_search_all_playlists">Искать во всех плейлистах</string>
+    <string name="settings_search_all_playlists_summary">Также ищет в других плейлистах с входом, у которых есть копия на этом устройстве. Нажатие на результат сначала переключает плейлист. Нужно мгновенное переключение плейлистов</string>
+    <string name="search_switching_playlist">Переключение на %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d плейлист ещё не загружен на это устройство</item>
+        <item quantity="few">%d плейлиста ещё не загружены на это устройство</item>
+        <item quantity="many">%d плейлистов ещё не загружены на это устройство</item>
+        <item quantity="other">%d плейлиста ещё не загружены на это устройство</item>
+    </plurals>
 </resources>

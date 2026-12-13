@@ -29,6 +29,32 @@ import { DEFAULT_SMALL_SETTINGS, SMALL_SETTING_CHOICES } from "./small-settings.
 import { isSortOrder, type SortOrder } from "./sort.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 
+/** Settings › Open on, Android's `StartTab` names: For you (HOME), Live TV, Movies, Shows or Where I left off. */
+export type StartTab = "HOME" | "LIVE" | "MOVIES" | "SHOWS" | "LAST";
+export const START_TABS: readonly StartTab[] = ["HOME", "LIVE", "MOVIES", "SHOWS", "LAST"];
+export const isStartTab = (v: unknown): v is StartTab => typeof v === "string" && (START_TABS as readonly string[]).includes(v);
+
+/** Where Home opens and what the TV remembers for Where I left off. */
+export type HomeTab = "forYou" | "live" | "movies" | "shows";
+export const HOME_TABS: readonly HomeTab[] = ["forYou", "live", "movies", "shows"];
+export const isHomeTab = (v: unknown): v is HomeTab => typeof v === "string" && (HOME_TABS as readonly string[]).includes(v);
+
+/** Settings › Open on, read as the tab Home opens on: For you unless changed; Where I left off falls back to For you. */
+export function openingTab(startTab: StartTab | undefined, lastTab: HomeTab | null | undefined): HomeTab {
+    switch (startTab) {
+        case "LIVE":
+            return "live";
+        case "MOVIES":
+            return "movies";
+        case "SHOWS":
+            return "shows";
+        case "LAST":
+            return isHomeTab(lastTab) ? lastTab : "forYou";
+        default:
+            return "forYou";
+    }
+}
+
 /** A setting as the sync copy stores it: one typed field (`b`/`i`/`l`/`f`/`s`/`set`). */
 export type SettingWire = { b: boolean } | { i: number } | { l: number } | { f: number } | { s: string } | { set: string[] };
 
@@ -49,6 +75,8 @@ export interface TvSettings {
     readonly tuneWaitS: number;
     /** Pinned category chips, Android `pinned_groups` (`g:<kind>:<group>` keys, one per line). */
     readonly pinnedGroups: string;
+    /** Custom category order, Android `ordered_groups` (`g:<kind>:<group>` keys, one per line). */
+    readonly orderedGroups: string;
     /** Hidden category chips, Android `hidden_groups` (`g:<kind>:<group>` keys). */
     readonly hiddenGroups: readonly string[];
     /** Channels and Live TV groups locked behind the parental PIN, Android `locks` (`@tuned/shared/locks` keys). */
@@ -65,6 +93,8 @@ export interface TvSettings {
     /** Settings › Channel health › Hide empty event channels. */
     readonly hidePlaceholders: boolean;
     readonly startOnLastChannel: boolean;
+    /** Settings › Open on (Android `start_tab`); For you unless changed (docs/decisions/home.md). */
+    readonly startTab?: StartTab;
     readonly autoReconnect: boolean;
     readonly backupCopies: boolean;
     readonly autoPlayNext: boolean;
@@ -117,12 +147,14 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     channelNumbers: true,
     tuneWaitS: 8,
     pinnedGroups: "",
+    orderedGroups: "",
     hiddenGroups: [],
     hiddenRegions: [],
     hideDeadChannels: true,
     hideFailedOnPlay: true,
     hidePlaceholders: true,
     startOnLastChannel: false,
+    startTab: "HOME",
     autoReconnect: true,
     backupCopies: true,
     autoPlayNext: true,
@@ -256,7 +288,9 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     field({ key: "show_sort", prop: "sortShows", fromWire: sortFromAndroid, toWire: (s) => ({ s: TO_ANDROID_SORT[s] }) }),
     field({ key: "channel_numbers", prop: "channelNumbers", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "start_on_last_channel", prop: "startOnLastChannel", fromWire: boolVal, toWire: (b) => ({ b }) }),
+    field({ key: "start_tab", prop: "startTab", fromWire: (v) => (isStartTab(v) ? v : undefined), toWire: (s) => ({ s }) }),
     field({ key: "pinned_groups", prop: "pinnedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
+    field({ key: "ordered_groups", prop: "orderedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
     // What's hidden
     field({
         key: "hidden_regions",
@@ -398,7 +432,6 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "tv_offset_y",
     "tv_zoom",
     // Start and lists: phone chrome or Android-only options.
-    "start_tab",
     "show_guide_in_list",
     // Phone swipeable Live TV timeline; TVs keep list/grid and leave this preference in the backup.
     "phone_guide",
@@ -408,6 +441,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "pull_to_refresh",
     "app_shortcuts",
     "recent_searches",
+    // Android Search everything across playlist copies; TVs keep the preference until they search caches the same way.
+    "search_all_playlists",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
     "time_zone",

@@ -22,6 +22,7 @@ import com.tunedplayer.app.ui.HiddenGroupsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
 import com.tunedplayer.app.ui.MergeGroupsRoute
+import com.tunedplayer.app.ui.OrderGroupsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.TvHome
@@ -77,6 +78,11 @@ internal fun ChannelsPage(
     ) { on -> vm.update { it.copy(alwaysShowScrollbar = on) } }
     AppShortcutsRow(settings, vm)
     RecentSearchesRow(settings, vm)
+    SwitchRow(
+        stringResource(R.string.settings_search_all_playlists),
+        settings.searchAllPlaylists,
+        stringResource(R.string.settings_search_all_playlists_summary),
+    ) { on -> vm.update { it.copy(searchAllPlaylists = on) } }
     SettingRow(
         stringResource(R.string.settings_home_rows),
         stringResource(R.string.settings_home_rows_summary),
@@ -99,6 +105,12 @@ internal fun ChannelsPage(
         stringResource(R.string.merge_groups),
         stringResource(R.string.merge_groups_summary),
         onClick = { onOpen(MergeGroupsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.settings_order_groups),
+        stringResource(R.string.settings_order_groups_summary),
+        onClick = { onOpen(OrderGroupsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SectionHeader(stringResource(R.string.settings_header_hidden))

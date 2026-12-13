@@ -20,4 +20,13 @@
     <string name="search_recent_again">Szukaj ponownie</string>
     <string name="settings_recent_searches">Ostatnie wyszukiwania</string>
     <string name="settings_recent_searches_summary">Pokazuj ostatnie wyszukiwania na ekranie Szukaj. Wyłączenie je usuwa</string>
+    <string name="settings_search_all_playlists">Szukaj we wszystkich playlistach</string>
+    <string name="settings_search_all_playlists_summary">Szuka też w innych zalogowanych playlistach, które mają kopię na tym urządzeniu. Dotknięcie wyniku najpierw przełącza playlistę. Wymaga natychmiastowego przełączania playlist</string>
+    <string name="search_switching_playlist">Przełączanie na %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d playlista nie jest jeszcze pobrana na to urządzenie</item>
+        <item quantity="few">%d playlisty nie są jeszcze pobrane na to urządzenie</item>
+        <item quantity="many">%d playlist nie jest jeszcze pobranych na to urządzenie</item>
+        <item quantity="other">%d playlisty nie są jeszcze pobrane na to urządzenie</item>
+    </plurals>
 </resources>

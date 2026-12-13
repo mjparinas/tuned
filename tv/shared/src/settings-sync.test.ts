@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { DEFAULT_CAPTIONS } from "./captions.ts";
+import { nextStartTab } from "./for-you.ts";
 import {
     applyTvCaptions,
     applyTvSettingsTo,
@@ -34,6 +35,7 @@ test("reads TV settings from Android's wire form", () => {
             channel_numbers: { b: false },
             tune_timeout_ms: { i: 12_000 },
             pinned_groups: { s: "g:0:UK Sports\ng:1:Action" },
+            ordered_groups: { s: "g:0:News\ng:0:Sports" },
             hidden_groups: { set: ["g:0:Adult", "g:2:24/7"] },
             hidden_regions: { set: ["FR", "none"] },
             seen_regions: { set: ["FR", "US", "none"] },
@@ -61,6 +63,7 @@ test("reads TV settings from Android's wire form", () => {
             channelNumbers: false,
             tuneWaitS: 12,
             pinnedGroups: "g:0:UK Sports\ng:1:Action",
+            orderedGroups: "g:0:News\ng:0:Sports",
             hiddenGroups: ["g:0:Adult", "g:2:24/7"],
             hiddenRegions: ["FR", "none"],
             hideDeadChannels: false,
@@ -102,6 +105,7 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         sortMovies: "year",
         tuneWaitS: 5,
         pinnedGroups: "g:0:News",
+        orderedGroups: "g:0:Sports\ng:0:News",
         hiddenGroups: ["g:2:24/7", "g:0:XXX"],
         hiddenRegions: ["US", "UK"],
         accent: "BLUE",
@@ -131,12 +135,14 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         hide_placeholders: { b: true },
         live_grid: { b: false },
         movie_sort: { s: "YEAR" },
+        ordered_groups: { s: "g:0:Sports\ng:0:News" },
         pinned_groups: { s: "g:0:News" },
         pure_black: { b: false },
         show_sort: { s: "PROVIDER" },
         skip_credits_ms: { l: DEFAULT_TV_SETTINGS.skipCreditsMs },
         skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
         start_on_last_channel: { b: false },
+        start_tab: { s: "HOME" },
         tune_timeout_ms: { i: 5000 },
     });
     // Optional keys not present on the TV are omitted rather than overwriting the backup.
@@ -350,4 +356,18 @@ test("every Android SETTING_FIELDS key is classified into exactly one sync categ
     const extra = [...seen.keys()].filter((k) => !androidKeys.includes(k));
     assert.deepEqual(missing, [], `unclassified Android SETTING_FIELDS keys: ${missing.join(", ")}`);
     assert.deepEqual(extra, [], `classified keys missing from SettingFields.kt: ${extra.join(", ")}`);
+});
+
+test("Open on (start_tab) syncs both ways with Android's StartTab names, For you by default", () => {
+    assert.equal(DEFAULT_TV_SETTINGS.startTab, "HOME");
+    assert.equal(tvSettingsFromBackup({ start_tab: { s: "MOVIES" } }).startTab, "MOVIES");
+    assert.equal(tvSettingsFromBackup({ start_tab: { s: "NOPE" } }).startTab, undefined);
+    assert.deepEqual(encodeTvSettings({ startTab: "LAST" }).start_tab, { s: "LAST" });
+    assert.equal(PASSTHROUGH_SETTING_KEYS.includes("start_tab" as never), false);
+    assert.deepEqual(changedSettingKeys({ startTab: "LIVE" }), ["start_tab"]);
+    assert.equal(nextStartTab("HOME"), "LIVE");
+    assert.equal(nextStartTab("LAST"), "HOME");
+    assert.equal(nextStartTab(undefined), "LIVE");
+    const applied = applyTvSettingsTo({ startTab: "HOME" }, { startTab: "SHOWS" });
+    assert.equal(applied.startTab, "SHOWS");
 });

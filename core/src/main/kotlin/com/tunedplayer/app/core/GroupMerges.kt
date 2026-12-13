@@ -100,6 +100,26 @@ object GroupMerges {
         return PinnedGroups.encode(remapped)
     }
 
+    /** Remaps ordered-group lines the same way [remapPinned] does, keeping custom order and dropping duplicates. */
+    fun remapOrdered(
+        stored: String,
+        kind: Int,
+        merges: Map<String, String>,
+    ): String {
+        val keys = OrderedGroups.decode(stored)
+        if (keys.isEmpty() || merges.isEmpty()) return stored
+        val prefix = HiddenGroups.key(kind, "")
+        val remapped =
+            keys
+                .map { key ->
+                    if (!key.startsWith(prefix)) return@map key
+                    val group = key.removePrefix(prefix)
+                    val resolved = resolve(group, merges)
+                    if (resolved == group) key else HiddenGroups.key(kind, resolved)
+                }.distinct()
+        return OrderedGroups.encode(remapped)
+    }
+
     /**
      * Clusters group names that look like duplicates after normalizing separators and case. Each cluster has at least
      * two names, sorted, and the list of clusters is sorted by the first name.

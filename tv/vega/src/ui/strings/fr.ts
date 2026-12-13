@@ -198,6 +198,11 @@ export const fr: Strings = {
     orderFavourites: "Ordonner les favoris",
     orderFavouritesSummary: "Choisissez l'ordre de vos chaînes favorites",
     orderFavouritesEmpty: "Pas encore de chaînes favorites. Ajoutez-en une aux Favoris pour commencer.",
+    orderGroups: "Ordonner les groupes",
+    orderGroupsSummary: "Réordonner les catégories TV en direct, Films et Séries",
+    orderGroupsHint:
+        "Les groupes épinglés restent devant. Réordonnez le reste ici. Les nouveaux groupes après une actualisation apparaissent à la fin.",
+    orderGroupsEmpty: "Aucun groupe dans cette section pour l'instant.",
     favourite: "Ajouter aux Favoris",
     unfavourite: "Retirer des Favoris",
     favouriteHint: "Maintenez OK sur une chaîne pour l'ajouter aux Favoris.",

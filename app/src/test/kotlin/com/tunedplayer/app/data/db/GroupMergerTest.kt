@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.HiddenGroups
+import com.tunedplayer.app.core.OrderedGroups
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.data.GroupMerger
 import com.tunedplayer.app.data.SettingsRepository
@@ -76,6 +77,7 @@ class GroupMergerTest {
             it.copy(
                 hiddenGroups = setOf(HiddenGroups.key(live, "USA Sports")),
                 pinnedGroups = HiddenGroups.key(live, "US Sports"),
+                orderedGroups = OrderedGroups.replaceKind("", live, listOf("USA Sports", "News")),
             )
         }
 
@@ -83,6 +85,7 @@ class GroupMergerTest {
         val after = settings.settings.first()
         assertEquals(setOf(HiddenGroups.key(live, "Sports")), after.hiddenGroups)
         assertEquals(HiddenGroups.key(live, "Sports"), after.pinnedGroups)
+        assertEquals(OrderedGroups.replaceKind("", live, listOf("Sports", "News")), after.orderedGroups)
 
         merger.unmerge("USA Sports")
         assertEquals("USA Sports", db.items().get(2)?.groupName)

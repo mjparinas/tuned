@@ -19,4 +19,12 @@
     <string name="search_recent_again">Pesquisar de novo</string>
     <string name="settings_recent_searches">Pesquisas recentes</string>
     <string name="settings_recent_searches_summary">Mostra suas últimas pesquisas na tela Pesquisar. Desativar apaga todas</string>
+    <string name="settings_search_all_playlists">Pesquisar em todas as listas</string>
+    <string name="settings_search_all_playlists_summary">Também procura noutras listas com sessão iniciada que tenham uma cópia neste dispositivo. Ao tocar num resultado, muda primeiro para essa lista. Precisa de Troca instantânea de lista</string>
+    <string name="search_switching_playlist">A mudar para %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d lista ainda não está descarregada neste dispositivo</item>
+        <item quantity="many">%d listas ainda não estão descarregadas neste dispositivo</item>
+        <item quantity="other">%d listas ainda não estão descarregadas neste dispositivo</item>
+    </plurals>
 </resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">排序分组</string>
+    <string name="settings_order_groups_summary">调整直播、电影和剧集分类芯片的顺序</string>
+    <string name="settings_order_groups_hint">置顶分组仍在最前。在此调整其余顺序。刷新后新增分组会出现在末尾。与置顶和隐藏一样免费。</string>
+    <string name="settings_order_groups_empty">此部分尚无分组。</string>
+</resources>

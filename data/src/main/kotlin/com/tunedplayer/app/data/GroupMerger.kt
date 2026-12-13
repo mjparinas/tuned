@@ -37,12 +37,13 @@ class GroupMerger(
         val moved: List<Pair<Long, String>>,
         val hiddenBefore: Set<String>,
         val pinnedBefore: String,
+        val orderedBefore: String,
         val locksBefore: Set<String>,
     )
 
     /**
-     * Folds [sources] into [target] (which may be one of the sources or a new name). Channels move at once; pin, hide
-     * and lock keys for those groups follow. Returns an [Undo] for a confirmation snackbar.
+     * Folds [sources] into [target] (which may be one of the sources or a new name). Channels move at once; pin, hide,
+     * order and lock keys for those groups follow. Returns an [Undo] for a confirmation snackbar.
      */
     suspend fun merge(
         sources: Collection<String>,
@@ -76,6 +77,7 @@ class GroupMerger(
             it.copy(
                 hiddenGroups = GroupMerges.remapGroupKeys(it.hiddenGroups, live, op),
                 pinnedGroups = GroupMerges.remapPinned(it.pinnedGroups, live, op),
+                orderedGroups = GroupMerges.remapOrdered(it.orderedGroups, live, op),
                 locks = GroupMerges.remapGroupKeys(it.locks, live, op),
             )
         }
@@ -84,6 +86,7 @@ class GroupMerger(
             moved = moved,
             hiddenBefore = settingsBefore.hiddenGroups,
             pinnedBefore = settingsBefore.pinnedGroups,
+            orderedBefore = settingsBefore.orderedGroups,
             locksBefore = settingsBefore.locks,
         )
     }
@@ -100,6 +103,7 @@ class GroupMerger(
                 it.copy(
                     hiddenGroups = undo.hiddenBefore,
                     pinnedGroups = undo.pinnedBefore,
+                    orderedGroups = undo.orderedBefore,
                     locks = undo.locksBefore,
                 )
             }

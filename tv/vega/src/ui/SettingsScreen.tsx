@@ -5,6 +5,9 @@ import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-ke
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import type { ImportProgress } from "@tuned/shared/history-import";
 import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
+import { FOR_YOU_WORDS } from "@tuned/shared/for-you-strings";
+import { nextStartTab } from "@tuned/shared/for-you";
+import type { StartTab } from "@tuned/shared/settings-sync";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
@@ -179,6 +182,16 @@ function Stepper({
 }
 
 /** A row with a few choices: OK moves to the next, and the one picked is said in words. */
+/** Settings › Open on in words: the four Home tabs, or Where I left off (home.md). */
+function startTabName(tab: StartTab): string {
+    const w = FOR_YOU_WORDS[language];
+    if (tab === "LIVE") return t.liveTv;
+    if (tab === "MOVIES") return t.movies;
+    if (tab === "SHOWS") return t.shows;
+    if (tab === "LAST") return w.whereILeftOff;
+    return w.forYou;
+}
+
 function Choice({ label, value, onPress }: { label: string; value: string; onPress: () => void }) {
     const dp = useDp();
     const colours = useColours();
@@ -625,6 +638,7 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                     ) : null}
                     <Section title={t.channelsAndLists}>
                         <Choice label={t.orderFavourites} value={t.orderFavouritesSummary} onPress={() => model.go("favourite-order")} />
+                        <Choice label={t.orderGroups} value={t.orderGroupsSummary} onPress={() => model.go("order-groups")} />
                     </Section>
                     <Section title={t.recordings}>
                         <Line text={t.recordingPeriodicNote} />
@@ -760,6 +774,11 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         <Choice label={t.calibrate} value={t.calibrateSummary} onPress={() => model.go("calibrate")} />
                     </Section>
                     <Section title={t.contentTitle}>
+                        <Choice
+                            label={FOR_YOU_WORDS[language].openOn}
+                            value={startTabName(state.prefs.startTab)}
+                            onPress={() => void model.setPrefs({ startTab: nextStartTab(state.prefs.startTab) })}
+                        />
                         <Toggle
                             label={t.channelNumbers}
                             hint={t.channelNumbersHint}

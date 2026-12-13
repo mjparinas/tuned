@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">Order groups</string>
+    <string name="settings_order_groups_summary">Reorder Live TV, Movies and Shows category chips</string>
+    <string name="settings_order_groups_hint">Pinned groups stay at the front. Reorder the rest here. New groups after a refresh appear at the end. Free, like pin and hide.</string>
+    <string name="settings_order_groups_empty">No groups in this section yet.</string>
+</resources>

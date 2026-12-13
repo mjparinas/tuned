@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">Порядок групп</string>
+    <string name="settings_order_groups_summary">Измените порядок категорий Live TV, Фильмов и Сериалов</string>
+    <string name="settings_order_groups_hint">Закреплённые группы остаются впереди. Остальные упорядочьте здесь. Новые группы после обновления появляются в конце. Бесплатно, как закрепление и скрытие.</string>
+    <string name="settings_order_groups_empty">В этом разделе пока нет групп.</string>
+</resources>
