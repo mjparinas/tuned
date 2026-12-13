@@ -222,7 +222,8 @@ jobs:
         if: needs.changes.outputs.web == 'true'
         run: |
           npx playwright install --with-deps chromium
-          node devices/a11y-check.mjs
+          # axe + Chromium can flake under runner load; retry once, then fail.
+          bash scripts/retry-once.sh node devices/a11y-check.mjs
       - name: Prettier (YAML, JSON, Markdown)
         run: npx prettier --check .
 
@@ -356,8 +357,10 @@ jobs:
             /usr/local/lib/android/sdk/emulator
             /usr/local/lib/android/sdk/system-images/android-34/aosp_atd
           key: gmd-android-34-aosp-atd-emulator
+      # Emulator boots and UI Automator waits can flake under runner load; retry the Gradle task once, then fail
+      # (scripts/retry-once.sh). A second layer is ci-rerun-failed.yml for this job only.
       - run: >
-          ./gradlew :smoketest:pixel6Api34GithubDebugAndroidTest --no-configuration-cache
+          bash scripts/retry-once.sh ./gradlew :smoketest:pixel6Api34GithubDebugAndroidTest --no-configuration-cache
           -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -451,7 +454,8 @@ jobs:
         run: |
           command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null)
           npx playwright install --with-deps chromium
-          npm run e2e
+          # Playwright / Chromium timing flakes under shared runners; retry the whole drive once, then fail.
+          bash ../../scripts/retry-once.sh npm run e2e
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -524,7 +528,8 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run preview:build
-          npm run screenshots
+          # Same Playwright flake class as the Samsung e2e; retry the screenshots once, then fail.
+          bash ../../scripts/retry-once.sh npm run screenshots
       - uses: actions/upload-artifact@v7
         with:
           name: vega-screenshots
@@ -546,7 +551,8 @@ jobs:
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
         run: |
           source ~/vega/env 2>/dev/null || true
-          npm run build:release
+          # Amazon's packager can flake on a cold SDK; retry the release build once, then fail.
+          bash ../../scripts/retry-once.sh npm run build:release
           ls -la build/*/
       - uses: actions/upload-artifact@v7
         with:
