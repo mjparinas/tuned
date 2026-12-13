@@ -299,7 +299,8 @@
     <string name="settings_version">Tuned %1$s (%2$d)</string>
     <string name="settings_build_commit">Build %1$s</string>
     <string name="captions_show">Afficher les sous-titres</string>
-    <string name="captions_show_summary">Utilisez le bouton CC pour changer les sous-titres pendant le visionnement.</string>
+    <string name="captions_show_summary">Utilisez le bouton CC pour changer les sous-titres pendant le visionnement. Les pistes image du flux (PGS, VobSub, DVB) y apparaissent aussi; le style de texte ne s\'applique qu\'aux sous-titres texte.</string>
+    <string name="player_captions">Sous-titres</string>
     <string name="captions_language">Langue des sous-titres</string>
     <string name="captions_text">Texte</string>
     <string name="captions_size">Taille</string>

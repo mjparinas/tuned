@@ -18,12 +18,16 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.SubtitleOffset
+import com.tunedplayer.app.diagnostics.AppLog
+import com.tunedplayer.app.diagnostics.attempt
 
 /**
  * Subtitle timing: moves the captions earlier or later when they don't match the voices. Media3 reads captions as the
  * stream loads, so every cue passes through [parsers], which adds the offset; changing it reloads the stream at the same
  * spot (the one connection is closed before the next opens) so the cues already read are read again. The offset lasts
- * until the player closes, since a bad match belongs to one file, not to every film.
+ * until the player closes, since a bad match belongs to one file, not to every film. The same path covers text (SRT,
+ * WebVTT, SSA, TTML) and image captions Media3 parses (PGS, VobSub, DVB); a bad sample is logged and skipped so one
+ * corrupt cue never takes the player down.
  */
 @OptIn(UnstableApi::class)
 class SubtitleTiming {
@@ -114,8 +118,16 @@ class SubtitleTiming {
         override fun getCueReplacementBehavior(format: Format) = inner.getCueReplacementBehavior(format)
 
         override fun create(format: Format): SubtitleParser {
-            val parser = inner.create(format)
+            val parser =
+                attempt(TAG, "Couldn't open caption parser for ${format.sampleMimeType}") { inner.create(format) }
+                    .getOrNull()
+                    ?: return EmptyParser(
+                        attempt(TAG, "Couldn't read caption replacement for ${format.sampleMimeType}") {
+                            inner.getCueReplacementBehavior(format)
+                        }.getOrDefault(Format.CUE_REPLACEMENT_BEHAVIOR_REPLACE),
+                    )
             return object : SubtitleParser {
+                @Suppress("TooGenericExceptionCaught") // any bad sample is logged and skipped; playback must continue
                 override fun parse(
                     data: ByteArray,
                     offset: Int,
@@ -124,14 +136,19 @@ class SubtitleTiming {
                     output: Consumer<CuesWithTiming>,
                 ) {
                     val ms = offsetMs()
-                    parser.parse(data, offset, length, outputOptions) { cues ->
-                        output.accept(
-                            if (ms == 0L) {
-                                cues
-                            } else {
-                                CuesWithTiming(cues.cues, SubtitleOffset.shift(cues.startTimeUs, ms, C.TIME_UNSET), cues.durationUs)
-                            },
-                        )
+                    try {
+                        parser.parse(data, offset, length, outputOptions) { cues ->
+                            output.accept(
+                                if (ms == 0L) {
+                                    cues
+                                } else {
+                                    CuesWithTiming(cues.cues, SubtitleOffset.shift(cues.startTimeUs, ms, C.TIME_UNSET), cues.durationUs)
+                                },
+                            )
+                        }
+                    } catch (e: Exception) {
+                        // A corrupt PGS/VobSub/DVB sample must not kill playback; skip this cue and keep going.
+                        AppLog.w(TAG, "Couldn't parse caption sample (${format.sampleMimeType})", e)
                     }
                 }
 
@@ -142,10 +159,30 @@ class SubtitleTiming {
         }
     }
 
+    /** Stands in when Media3 refuses to build a parser for a broken track's initialization data. */
+    private class EmptyParser(
+        private val replacement: Int,
+    ) : SubtitleParser {
+        override fun parse(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+            outputOptions: SubtitleParser.OutputOptions,
+            output: Consumer<CuesWithTiming>,
+        ) = Unit
+
+        override fun getCueReplacementBehavior() = replacement
+
+        override fun reset() = Unit
+    }
+
     companion object {
+        private const val TAG = "SubtitleTiming"
+
         /**
          * Subtitles are on: a text track is picked. The timing button is greyed out otherwise (Melvin, 2026-11-20:
-         * "Disable subtitle delay if subtitles are disabled"), since there are no captions to move.
+         * "Disable subtitle delay if subtitles are disabled"), since there are no captions to move. Image tracks
+         * (PGS / VobSub / DVB) count too: their cue times shift the same way.
          */
         fun showing(tracks: Tracks): Boolean = tracks.groups.any { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
 

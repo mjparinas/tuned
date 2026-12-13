@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Ajuda</string>
+    <string name="help_summary">Como configurar o Tuned e respostas curtas para problemas comuns. Abre os guias do Tuned quando quiser mais detalhe.</string>
+    <string name="help_intro">Respostas curtas e links para os guias do Tuned. Nada é enviado a menos que você use Reportar um problema.</string>
+    <string name="help_header_howto">Como…</string>
+    <string name="help_header_snags">Problemas comuns</string>
+    <string name="help_header_more">Mais</string>
+    <string name="help_howto_xtream">Adicionar uma playlist Xtream Codes</string>
+    <string name="help_howto_xtream_summary">Servidor, usuário e senha do seu provedor</string>
+    <string name="help_howto_m3u">Adicionar uma playlist M3U</string>
+    <string name="help_howto_m3u_summary">Um link de playlist ou um arquivo neste dispositivo</string>
+    <string name="help_howto_mac">Adicionar um portal MAC</string>
+    <string name="help_howto_mac_summary">Endereço do portal e o MAC que o provedor registrou</string>
+    <string name="help_howto_tv_phone">Entrar na TV com o telefone</string>
+    <string name="help_howto_tv_phone_summary">Digite o login uma vez no telefone; a TV recebe</string>
+    <string name="help_howto_guide">Configurar o guia de TV</string>
+    <string name="help_howto_guide_summary">Links de guia, fusos horários e correspondência de canais</string>
+    <string name="help_snag_not_working">Os canais não tocam</string>
+    <string name="help_snag_not_working_summary">Nada carrega, ou um canal falha enquanto outros funcionam</string>
+    <string name="help_snag_not_working_answer">Tente alguns canais de grupos diferentes. Se só um falha, esse canal está fora no provedor. Se tudo falha, confira a assinatura, se outro dispositivo não está usando sua conexão, e reinicie o roteador e o aparelho. Data e hora erradas também podem quebrar conexões seguras.</string>
+    <string name="help_snag_buffering">Buffering ou travamentos</string>
+    <string name="help_snag_buffering_summary">A imagem fica parando para alcançar</string>
+    <string name="help_snag_buffering_answer">Geralmente o servidor do provedor ou sua internet. Faça um teste de velocidade neste dispositivo, aproxime-se do roteador ou use cabo, e em Configurações › Reprodução › Buffering escolha Suave (menos travamentos). Se todo player bufferiza no mesmo horário, avise o provedor.</string>
+    <string name="help_snag_guide">Guia de TV vazio ou errado</string>
+    <string name="help_snag_guide_summary">Sem programas, ou horários uma hora adiantados/atrasados</string>
+    <string name="help_snag_guide_answer">Xtream e portais MAC trazem o próprio guia; uma playlist M3U precisa de um link de guia. Confira Configurações › Guia e atualização e o fuso horário. Um único canal uma hora errado pode ser corrigido no botão de calendário do guia dele.</string>
+    <string name="help_snag_errors">Mensagens de erro do provedor</string>
+    <string name="help_snag_errors_summary">Login recusado, expirado ou muitas conexões</string>
+    <string name="help_snag_errors_answer">A maioria das mensagens vem do provedor, não do Tuned. Expirado costuma significar que a assinatura acabou. Muitas conexões significa que outro dispositivo já está assistindo. Login errado muitas vezes é digitação no servidor, usuário ou senha.</string>
+    <string name="help_snag_user_agent">Servidores que recusam o Tuned</string>
+    <string name="help_snag_user_agent_summary">Os canais tocam em outro app, aqui não</string>
+    <string name="help_snag_user_agent_answer">Alguns servidores só respondem a players que conhecem. Abra Configurações › Atualizações e avançado › User agent e tente VLC ou outro nome da lista; depois toque um canal de novo.</string>
+    <string name="help_snag_open_hint">O guia completo no site do Tuned tem a lista mais longa e as imagens.</string>
+    <string name="help_open_guide">Abrir o guia</string>
+    <string name="help_all_guides">Ver todos os guias</string>
+    <string name="help_all_guides_summary">Todas as páginas Como… e de solução de problemas em tunedplayer.com</string>
+</resources>
