@@ -81,6 +81,7 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
             onOpenEvents = { app.nav.navigate(EventsRoute) },
             onTune = app.tune,
             onOpenPlaylists = { app.nav.navigate(PlaylistsRoute) },
+            onCustomizeHomeRows = { app.nav.navigate(HomeRowsRoute) },
         )
     }
     composable<SearchRoute> { entry ->
