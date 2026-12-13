@@ -312,7 +312,9 @@
     <string name="settings_build_commit">Build %1$s</string>
 
     <string name="captions_show">Show captions</string>
-    <string name="captions_show_summary">Use the CC button to change captions while watching.</string>
+    <string name="captions_show_summary">Use the CC button to change captions while watching. Image tracks from the stream (PGS, VobSub, DVB) appear there too; text style applies only to text captions.</string>
+    <string name="player_captions">Captions</string>
+    <string name="caption_track_with_format" translatable="false">%1$s · %2$s</string>
     <string name="captions_language">Caption language</string>
     <string name="captions_text">Text</string>
     <string name="captions_size">Size</string>
