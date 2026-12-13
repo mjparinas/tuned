@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,7 +121,10 @@ internal fun ForYouHome(
             onOpenMovie(film)
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag("for_you"),
+        contentPadding = PaddingValues(bottom = 24.dp),
+    ) {
         if (hero.isNotEmpty()) {
             item(key = "hero") {
                 HeroCarousel(hero) { slide ->

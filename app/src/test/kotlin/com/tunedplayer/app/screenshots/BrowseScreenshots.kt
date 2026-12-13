@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -221,7 +222,10 @@ class BrowseScreenshots : Screenshots() {
         HomeRoute,
         wait = "Harbour Town",
         settings = DARK.copy(startTab = StartTab.HOME),
-        then = { compose.onNodeWithText(text(R.string.for_you_customize)).performScrollTo() },
+        // LazyColumn only composes visible rows; scroll the list to the node rather than looking it up first.
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_customize)))
+        },
     )
 
     /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */

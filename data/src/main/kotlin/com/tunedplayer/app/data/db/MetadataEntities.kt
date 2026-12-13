@@ -35,6 +35,19 @@ data class MetadataEntity(
      * (a row saved before logos were kept, or a summary only).
      */
     val logo: String? = null,
+    /** Rotten Tomatoes critics score 0–100, or null when unknown. */
+    val tomatoMeter: Int? = null,
+    /** Rotten Tomatoes audience (Popcornmeter) 0–100, or null when unknown. */
+    val popcornMeter: Int? = null,
+    /** IMDb score out of 10, or null when unknown. */
+    val imdbRating: Double? = null,
+    /** IMDb vote count, or null when unknown. */
+    val imdbVotes: Int? = null,
+    /**
+     * When MDBList scores were last asked for this row: null never asked (a row from before scores, or summary only),
+     * 0 asked and nothing came back, otherwise the fetch time.
+     */
+    val scoresFetchedAt: Long? = null,
 )
 
 /**
