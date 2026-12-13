@@ -1,6 +1,7 @@
 package com.tunedplayer.app.ui.library
 
 import android.app.Application
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,12 +44,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.RatingBadge
 import com.tunedplayer.app.ui.browse.rememberShowArt
-import com.tunedplayer.app.ui.browse.rememberTitleRating
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.work.CloudSyncWorker
@@ -237,17 +239,24 @@ internal fun FavouriteCardView(
                 .clip(RoundedCornerShape(10.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            // A show's cover, TMDB's poster first, rather than an episode's still; the same lookup supplies its rating.
+            // TMDB's poster first for films and shows; the same lookup supplies the rating.
             val show = row.showKey != null
-            val showArt = if (show) rememberShowArt(row.title, row.image) else null
-            val image = showArt?.image ?: row.image
-            val rating = showArt?.rating ?: if (!show) rememberTitleRating(row.title, tv = false) else null
-            AsyncImage(
-                model = image ?: R.drawable.placeholder_poster,
+            val art = rememberShowArt(row.title, row.image, tv = show)
+            Image(
+                painterResource(R.drawable.placeholder_poster),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
+            PosterArt.coverUrl(art.image)?.let { cover ->
+                AsyncImage(
+                    model = cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            val rating = art.rating
             if (row.newEpisodes > 0) {
                 Text(
                     pluralStringResource(R.plurals.new_episodes, row.newEpisodes, row.newEpisodes),

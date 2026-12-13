@@ -32,4 +32,12 @@ class PosterArtTest {
         assertEquals("still.jpg", PosterArt.showCover(" ", "still.jpg"))
         assertNull(PosterArt.showCover(null, ""))
     }
+
+    @Test
+    fun `a blank cover URL is missing so the tile can show the placeholder`() {
+        assertEquals("https://img/poster.jpg", PosterArt.coverUrl("https://img/poster.jpg"))
+        assertNull(PosterArt.coverUrl(null))
+        assertNull(PosterArt.coverUrl(""))
+        assertNull(PosterArt.coverUrl("   "))
+    }
 }
