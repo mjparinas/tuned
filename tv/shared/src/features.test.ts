@@ -22,6 +22,7 @@ import {
     orderCredits,
     runtimeText,
     LOGOS,
+    pickCertification,
     pickLogo,
     Tmdb,
     tmdbQuery,
@@ -168,6 +169,12 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
                             { site: "YouTube", type: "Trailer", key: "dQw4w9WgXcQ", official: true },
                         ],
                     },
+                    release_dates: {
+                        results: [
+                            { iso_3166_1: "US", release_dates: [{ certification: "PG-13", type: 3 }] },
+                            { iso_3166_1: "CA", release_dates: [{ certification: "14A", type: 3 }] },
+                        ],
+                    },
                 },
             };
         if (url.pathname === "/3/search/tv") return { body: { results: [{ id: 4 }] } };
@@ -201,6 +208,7 @@ test("TMDB cleans the provider's name, finds the title once and keeps it", async
         seasons: null,
         trailer: "dQw4w9WgXcQ",
         logo: null,
+        certification: "14A",
         tomatoMeter: null,
         popcornMeter: null,
         imdbRating: null,
@@ -275,9 +283,23 @@ test("the title logo prefers the TV's language, then English, then neutral, and 
     const movie = await new Tmdb(fetch, store, "k3y", () => 1000, "fr-CA").details("movie", "Paper Boats");
     assert.equal(movie?.logo, `${LOGOS}/logo.png`);
     const detailsUrl = new URL(fetch.calls[1].url);
-    assert.equal(detailsUrl.searchParams.get("append_to_response"), "credits,videos,images");
+    assert.equal(detailsUrl.searchParams.get("append_to_response"), "credits,videos,images,release_dates");
     assert.equal(detailsUrl.searchParams.get("include_image_language"), "fr,en,null");
     assert.equal(fetch.calls.length, 2, "no extra request for the logo");
+
+    assert.equal(
+        pickCertification(
+            [
+                { country: "DE", rating: "16" },
+                { country: "US", rating: "R", type: 3 },
+                { country: "CA", rating: "14A" },
+            ],
+            "CA",
+        ),
+        "14A",
+    );
+    assert.equal(pickCertification([{ country: "US", rating: "TV-14" }], "us"), "TV-14");
+    assert.equal(pickCertification([], "US"), null);
 
     // An answer saved before logos shows at once and is asked for again behind it.
     const old = { ...movie, logo: undefined };

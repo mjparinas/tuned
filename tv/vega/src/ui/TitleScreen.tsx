@@ -24,6 +24,7 @@ function Meta({ title, details, category }: { title: Title; details?: Details | 
     const rating = hasScores ? null : (details?.rating ?? title.rating);
     const genres = details?.genres.length ? details.genres.slice(0, 3).join(", ") : category;
     const line = [
+        details?.certification,
         title.year ?? details?.year,
         rating ? t.rating(rating) : null,
         details?.runtime ? t.runtime(details.runtime) : null,

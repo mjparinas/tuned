@@ -94,7 +94,7 @@ function Meta(props: { item: Item; details: Details | null }) {
     const rating = hasScores ? null : (d?.rating ?? props.item.rating);
     const year = props.item.year ?? d?.year;
     const genres = d?.genres.length ? d.genres.slice(0, 3).join(", ") : props.item.group;
-    const line = [year, rating ? t.rating(rating) : null, runtimeText(d?.runtime), genres].filter(Boolean).join(" · ");
+    const line = [d?.certification, year, rating ? t.rating(rating) : null, runtimeText(d?.runtime), genres].filter(Boolean).join(" · ");
     const scores = scoreLine(d);
     if (!line && !scores) return null;
     return (

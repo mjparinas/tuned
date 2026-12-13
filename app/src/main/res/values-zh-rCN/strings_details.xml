@@ -5,6 +5,7 @@
     <string name="details_resume">继续</string>
     <string name="details_cast">演员</string>
     <string name="play_now">立即播放</string>
+    <string name="details_age_rating">年龄分级 %1$s</string>
     <string name="details_source">详情来自 The Movie Database (TMDB)</string>
     <string name="details_no_key">此版本没有 TMDB 密钥，因此评分、简介和预告片均不可用。</string>
     <string name="details_scores_source">Tomatometer、Popcornmeter 和 IMDb 来自 MDBList</string>

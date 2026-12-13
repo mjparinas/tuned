@@ -5,6 +5,7 @@
     <string name="details_resume">Riprendi</string>
     <string name="details_cast">Cast</string>
     <string name="play_now">Riproduci ora</string>
+    <string name="details_age_rating">Classificazione %1$s</string>
     <string name="details_source">Dettagli da The Movie Database (TMDB)</string>
     <string name="details_no_key">Questa build non ha una chiave TMDB, quindi valutazioni, trame e trailer sono disattivati.</string>
     <string name="details_scores_source">Tomatometer, Popcornmeter e IMDb tramite MDBList</string>

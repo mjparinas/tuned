@@ -5,6 +5,7 @@
     <string name="details_resume">Fortsetzen</string>
     <string name="details_cast">Besetzung</string>
     <string name="play_now">Jetzt abspielen</string>
+    <string name="details_age_rating">Altersfreigabe %1$s</string>
     <string name="details_source">Details von The Movie Database (TMDB)</string>
     <string name="details_no_key">Dieser Build hat keinen TMDB-Schlüssel, daher sind Bewertungen, Zusammenfassungen und Trailer aus.</string>
     <string name="details_scores_source">Tomatometer, Popcornmeter und IMDb über MDBList</string>
