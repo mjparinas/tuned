@@ -1,7 +1,9 @@
 package com.tunedplayer.app.ui.guide
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,8 +56,11 @@ import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ProgrammeEntity
+import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.browse.rememberChannelEditPicker
+import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
 import com.tunedplayer.app.ui.common.LocalChannelLocks
@@ -63,6 +70,7 @@ import com.tunedplayer.app.ui.common.SKELETON_ROWS
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.firstLoad
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberFastScroll
@@ -74,8 +82,10 @@ import kotlinx.coroutines.flow.emptyFlow
 /**
  * Phone Live TV as a touch-first guide: channels down the page, each with a swipeable strip of now and next.
  * Same paged channel list and filters as the list and grid. Tap what's on now to play; tap anything else to open
- * that channel's guide (reminders and catch-up). Never a live preview — one stream connection only.
+ * that channel's guide (reminders and catch-up). Heart or long-press favourites a channel, as on the channel list.
+ * Never a live preview — one stream connection only.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GuideTimelineView(
     channels: LazyPagingItems<ChannelWithNow>,
@@ -94,6 +104,8 @@ fun GuideTimelineView(
         }
     }
     val state = rememberLazyListState()
+    val picker = rememberListPicker()
+    val editPicker = rememberChannelEditPicker()
     Box(Modifier.fillMaxSize()) {
         if (channels.firstLoad) {
             LazyColumn(
@@ -114,15 +126,19 @@ fun GuideTimelineView(
                     if (channel == null) {
                         ChannelRowSkeleton()
                     } else {
+                        val favourite = channel.id in favourites
                         TimelineChannelCard(
                             channel = channel,
-                            favourite = channel.id in favourites,
+                            favourite = favourite,
                             showNumber = showNumbers,
                             channelColours = channelColours,
                             now = now,
                             onPlay = { onPlay(channel.id) },
                             onOpenGuide = { onOpenGuide(channel.id) },
-                            onToggleFavourite = { onToggleFavourite(channel.id, channel.id in favourites) },
+                            onToggleFavourite = { onToggleFavourite(channel.id, favourite) },
+                            onAddToList = { picker.open(channel.id) },
+                            onRename = { editPicker.rename(channel.id) },
+                            onChangeLogo = { editPicker.changeLogo(channel.id) },
                         )
                     }
                 }
@@ -134,6 +150,7 @@ fun GuideTimelineView(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimelineChannelCard(
     channel: ChannelWithNow,
@@ -144,9 +161,13 @@ private fun TimelineChannelCard(
     onPlay: () -> Unit,
     onOpenGuide: () -> Unit,
     onToggleFavourite: () -> Unit,
+    onAddToList: () -> Unit,
+    onRename: () -> Unit,
+    onChangeLogo: () -> Unit,
 ) {
     val locks = LocalChannelLocks.current
     val tick = rememberTick()
+    var menu by remember { mutableStateOf(false) }
     val colours = MaterialTheme.colorScheme
     val dark = colours.background.luminance() < 0.5f
     val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
@@ -158,42 +179,60 @@ private fun TimelineChannelCard(
             .background(rowFill)
             .padding(top = 10.dp, bottom = 12.dp),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = {
-                    tick()
-                    onPlay()
-                })
-                .padding(start = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Logo(channel.logo, Modifier.size(width = 56.dp, height = 40.dp), name = channel.name)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (showNumber && channel.number > 0) {
+        Box {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClickLabel = stringResource(R.string.a11y_play),
+                        onClick = {
+                            tick()
+                            onPlay()
+                        },
+                        hapticFeedbackEnabled = hapticsOn(),
+                        onLongClickLabel = stringResource(R.string.a11y_more_options),
+                        onLongClick = { menu = true },
+                    ).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Logo(channel.logo, Modifier.size(width = 56.dp, height = 40.dp), name = channel.name)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (showNumber && channel.number > 0) {
+                            Text(
+                                channel.number.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(end = 8.dp),
+                            )
+                        }
                         Text(
-                            channel.number.toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(end = 8.dp),
+                            channel.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
+                        LockBadge(locks?.mark(channel.id, channel.groupName) ?: LockMark.None, Modifier.padding(start = 6.dp))
                     }
-                    Text(
-                        channel.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    LockBadge(locks?.mark(channel.id, channel.groupName) ?: LockMark.None, Modifier.padding(start = 6.dp))
+                }
+                FavouriteButton(favourite, onToggleFavourite)
+                IconButton(onClick = onOpenGuide) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_guide_for, channel.name))
                 }
             }
-            FavouriteButton(favourite, onToggleFavourite)
-            IconButton(onClick = onOpenGuide) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_guide_for, channel.name))
-            }
+            ChannelLongPressMenu(
+                expanded = menu,
+                onDismiss = { menu = false },
+                favourite = favourite,
+                onToggleFavourite = onToggleFavourite,
+                onAddToList = onAddToList,
+                onGuide = onOpenGuide,
+                channelId = channel.id,
+                onRename = onRename,
+                onChangeLogo = onChangeLogo,
+            )
         }
         Spacer(Modifier.height(8.dp))
         TimelineStrip(channel = channel, now = now, swatch = swatch, onPlay = onPlay, onOpenGuide = onOpenGuide)

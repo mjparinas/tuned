@@ -23,8 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -112,8 +110,17 @@ internal fun LiveTab(
     when (mode) {
         LiveGuide.Mode.GRID -> {
             val channels = vm.channels.collectAsLazyPagingItems()
+            val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
             Box(Modifier.fillMaxSize()) {
-                GuideGridView(channels, settings.guideDays, settings.channelColours, playFromList, onOpenGuide)
+                GuideGridView(
+                    channels = channels,
+                    guideDays = settings.guideDays,
+                    channelColours = settings.channelColours,
+                    favourites = favourites,
+                    onPlay = playFromList,
+                    onOpenGuide = onOpenGuide,
+                    onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                )
                 NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
                 NoPicks(channels, vm, ContentKind.LIVE)
                 NoQuickMatches(channels, vm)
@@ -361,57 +368,17 @@ private fun ChannelRow(
             }
         }
         if (longPress) {
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add)) },
-                    onClick = {
-                        menu = false
-                        onToggleFavourite()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.list_add)) },
-                    onClick = {
-                        menu = false
-                        onAddToList()
-                    },
-                )
-                if (onRename != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.channel_rename)) },
-                        onClick = {
-                            menu = false
-                            onRename()
-                        },
-                    )
-                }
-                if (onChangeLogo != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.channel_change_logo)) },
-                        onClick = {
-                            menu = false
-                            onChangeLogo()
-                        },
-                    )
-                }
-                if (locks?.canChange == true) {
-                    val locked = locks.channelLocked(channel.id)
-                    DropdownMenuItem(
-                        text = { Text(stringResource(if (locked) R.string.lock_channel_off else R.string.lock_channel)) },
-                        onClick = {
-                            menu = false
-                            locks.setChannel(channel.id, !locked)
-                        },
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.guide_open)) },
-                    onClick = {
-                        menu = false
-                        onGuide()
-                    },
-                )
-            }
+            ChannelLongPressMenu(
+                expanded = menu,
+                onDismiss = { menu = false },
+                favourite = favourite,
+                onToggleFavourite = onToggleFavourite,
+                onAddToList = onAddToList,
+                onGuide = onGuide,
+                channelId = channel.id,
+                onRename = onRename,
+                onChangeLogo = onChangeLogo,
+            )
         }
     }
 }
