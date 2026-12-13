@@ -10,7 +10,6 @@
     <string name="settings_home_carousels_add_collection">Collection hinzufügen</string>
     <string name="settings_home_carousels_add_live_events">Live-Events hinzufügen</string>
     <string name="settings_home_carousels_empty">Noch keine eigenen Regale. Füge eine Collection, einen Live-Events-Filter, eine Trakt-Liste oder einen TMDB-Discover-Feed hinzu.</string>
-    <string name="settings_home_carousels_unavailable">Melde dich bei Trakt an oder nutze einen Build mit TMDB-Schlüssel für diese Regale. Collections und Live-Events sind immer verfügbar.</string>
     <string name="settings_home_carousels_edit">%1$s bearbeiten</string>
     <string name="settings_home_carousels_edit_title">Karussell bearbeiten</string>
     <string name="settings_home_carousels_remove">Entfernen</string>
@@ -45,5 +44,5 @@
     <string name="settings_home_carousels_collection_titles">Titel (einer pro Zeile)</string>
     <string name="settings_home_carousels_collection_titles_hint">Nur Titel aus deiner Playlist erscheinen. Nutze eine Liste oben oder tippe Titel hier.</string>
     <string name="settings_home_carousels_event_query">Filter (optional)</string>
-    <string name="settings_home_carousels_event_query_hint">Ein ganzes Wort wie NHL oder UFC. Leer zeigt jedes Live-Event.</string>
+    <string name="settings_home_carousels_event_query_hint">Ein ganzes Wort wie Hockey oder Boxen. Leer zeigt jedes Live-Event.</string>
 </resources>

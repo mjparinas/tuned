@@ -10,7 +10,6 @@
     <string name="settings_home_carousels_add_collection">Añadir Collection</string>
     <string name="settings_home_carousels_add_live_events">Añadir eventos en directo</string>
     <string name="settings_home_carousels_empty">Aún no hay estanterías personalizadas. Añade una Collection, un filtro de eventos en directo, una lista de Trakt o un feed de TMDB Discover.</string>
-    <string name="settings_home_carousels_unavailable">Inicia sesión en Trakt o usa una versión con clave de TMDB para añadir esas estanterías. Las Collections y los eventos en directo siempre están disponibles.</string>
     <string name="settings_home_carousels_edit">Editar %1$s</string>
     <string name="settings_home_carousels_edit_title">Editar carrusel</string>
     <string name="settings_home_carousels_remove">Quitar</string>
@@ -45,5 +44,5 @@
     <string name="settings_home_carousels_collection_titles">Títulos (uno por línea)</string>
     <string name="settings_home_carousels_collection_titles_hint">Solo aparecen títulos de tu lista. Usa una lista de arriba o escribe títulos aquí.</string>
     <string name="settings_home_carousels_event_query">Filtro (opcional)</string>
-    <string name="settings_home_carousels_event_query_hint">Una palabra completa como NHL o UFC. En blanco muestra todos los eventos en directo.</string>
+    <string name="settings_home_carousels_event_query_hint">Una palabra completa como hockey o boxeo. En blanco muestra todos los eventos en directo.</string>
 </resources>

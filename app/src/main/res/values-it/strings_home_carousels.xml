@@ -10,7 +10,6 @@
     <string name="settings_home_carousels_add_collection">Aggiungi Collection</string>
     <string name="settings_home_carousels_add_live_events">Aggiungi eventi in diretta</string>
     <string name="settings_home_carousels_empty">Ancora nessuna ripiano personalizzata. Aggiungi una Collection, un filtro eventi in diretta, una lista Trakt o un feed TMDB Discover.</string>
-    <string name="settings_home_carousels_unavailable">Accedi a Trakt o usa una build con chiave TMDB per aggiungere quei ripiani. Collection ed eventi in diretta sono sempre disponibili.</string>
     <string name="settings_home_carousels_edit">Modifica %1$s</string>
     <string name="settings_home_carousels_edit_title">Modifica carosello</string>
     <string name="settings_home_carousels_remove">Rimuovi</string>
@@ -45,5 +44,5 @@
     <string name="settings_home_carousels_collection_titles">Titoli (uno per riga)</string>
     <string name="settings_home_carousels_collection_titles_hint">Compaiono solo i titoli della tua playlist. Usa una lista sopra o digita i titoli qui.</string>
     <string name="settings_home_carousels_event_query">Filtro (facoltativo)</string>
-    <string name="settings_home_carousels_event_query_hint">Una parola intera come NHL o UFC. Vuoto mostra ogni evento in diretta.</string>
+    <string name="settings_home_carousels_event_query_hint">Una parola intera come hockey o boxe. Vuoto mostra ogni evento in diretta.</string>
 </resources>

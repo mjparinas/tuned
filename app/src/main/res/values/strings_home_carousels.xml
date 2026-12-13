@@ -10,7 +10,6 @@
     <string name="settings_home_carousels_add_collection">Add Collection</string>
     <string name="settings_home_carousels_add_live_events">Add Live events</string>
     <string name="settings_home_carousels_empty">No custom shelves yet. Add a Collection, a Live events filter, a Trakt list or a TMDB Discover feed.</string>
-    <string name="settings_home_carousels_unavailable">Sign in to Trakt or use a build with a TMDB key to add those shelves. Collections and Live events are always available.</string>
     <string name="settings_home_carousels_edit">Edit %1$s</string>
     <string name="settings_home_carousels_edit_title">Edit carousel</string>
     <string name="settings_home_carousels_remove">Remove</string>
@@ -45,5 +44,5 @@
     <string name="settings_home_carousels_collection_titles">Titles (one per line)</string>
     <string name="settings_home_carousels_collection_titles_hint">Only titles in your playlist appear. Use a list above, or type titles here.</string>
     <string name="settings_home_carousels_event_query">Filter (optional)</string>
-    <string name="settings_home_carousels_event_query_hint">A whole word such as NHL or UFC. Blank shows every live event.</string>
+    <string name="settings_home_carousels_event_query_hint">A whole word such as hockey or boxing. Blank shows every live event.</string>
 </resources>

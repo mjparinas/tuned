@@ -10,7 +10,6 @@
     <string name="settings_home_carousels_add_collection">Collection ekle</string>
     <string name="settings_home_carousels_add_live_events">Canlı etkinlik ekle</string>
     <string name="settings_home_carousels_empty">Henüz özel raf yok. Bir Collection, canlı etkinlik filtresi, Trakt listesi veya TMDB Discover akışı ekleyin.</string>
-    <string name="settings_home_carousels_unavailable">Bu rafları eklemek için Trakt\'a giriş yapın veya TMDB anahtarlı bir yapı kullanın. Collection ve canlı etkinlikler her zaman kullanılabilir.</string>
     <string name="settings_home_carousels_edit">%1$s düzenle</string>
     <string name="settings_home_carousels_edit_title">Karuseli düzenle</string>
     <string name="settings_home_carousels_remove">Kaldır</string>
@@ -45,5 +44,5 @@
     <string name="settings_home_carousels_collection_titles">Başlıklar (satır başına bir)</string>
     <string name="settings_home_carousels_collection_titles_hint">Yalnızca oynatma listenizdeki başlıklar görünür. Yukarıdan bir liste kullanın veya buraya yazın.</string>
     <string name="settings_home_carousels_event_query">Filtre (isteğe bağlı)</string>
-    <string name="settings_home_carousels_event_query_hint">NHL veya UFC gibi tam bir kelime. Boş bırakırsanız tüm canlı etkinlikler gösterilir.</string>
+    <string name="settings_home_carousels_event_query_hint">hockey veya boks gibi tam bir kelime. Boş bırakırsanız tüm canlı etkinlikler gösterilir.</string>
 </resources>

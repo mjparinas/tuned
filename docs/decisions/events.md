@@ -34,7 +34,7 @@ Melvin, 2026-11-18: "it's not clear what timezone these are in, it should be adj
 
 The Live events chip, first in the Live TV tab's row of categories, opens it (it was a trophy button beside search until Melvin's UI review on 2026-11-18 moved it, to give the search box its width). On a Samsung TV the same chip leads the group row when the playlist has a sports or pay-per-view channel, and auto-tune and reminders use `@tuned/shared/events` and `@tuned/shared/reminders` while the app is open ([Samsung TVs](tizen.md)).
 
-**Custom Home Live events carousels** (2026-12-13, Chillio UX borrow). Beside the built-in Live events shelf on For you, Settings › Custom Home can add several carousels that each filter today's events with a whole-word query (`Events.matching`, the same rules as Follow — "NHL", "UFC"; blank keeps every event). They share the guide-built list; nothing opens a stream until Tune. Definitions ride with the other custom shelves (`homeCarousels`); see [For you](home.md#build-your-own-carousels-melvin-2026-12-12).
+**Custom Home Live events carousels** (2026-12-13, Chillio UX borrow). Beside the built-in Live events shelf on For you, Settings › Custom Home can add several carousels that each filter today's events with a whole-word query (`Events.matching`, the same rules as Follow — "hockey", "boxing"; blank keeps every event). They share the guide-built list; nothing opens a stream until Tune. Store strings never name a sports brand. Definitions ride with the other custom shelves (`homeCarousels`); see [For you](home.md#build-your-own-carousels-melvin-2026-12-12).
 
 ## Marketing (Melvin, 2026-12-05)
 
