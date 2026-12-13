@@ -4,7 +4,6 @@
     <string name="details_play">Riproduci</string>
     <string name="details_resume">Riprendi</string>
     <string name="details_play_source">Riproduci da</string>
-    <string name="details_play_source_from">Da %1$s</string>
     <string name="details_cast">Cast</string>
     <string name="play_now">Riproduci ora</string>
     <string name="details_age_rating">Classificazione %1$s</string>

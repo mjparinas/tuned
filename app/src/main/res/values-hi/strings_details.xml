@@ -4,7 +4,6 @@
     <string name="details_play">चलाएं</string>
     <string name="details_resume">जारी रखें</string>
     <string name="details_play_source">यहाँ से चलाएँ</string>
-    <string name="details_play_source_from">%1$s से</string>
     <string name="details_cast">कलाकार</string>
     <string name="play_now">अभी चलाएं</string>
     <string name="details_age_rating">आयु रेटिंग %1$s</string>

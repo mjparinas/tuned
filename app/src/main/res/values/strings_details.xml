@@ -4,7 +4,6 @@
     <string name="details_play">Play</string>
     <string name="details_resume">Resume</string>
     <string name="details_play_source">Play from</string>
-    <string name="details_play_source_from">From %1$s</string>
     <string name="details_cast">Cast</string>
     <string name="play_now">Play now</string>
     <string name="details_rating" translatable="false">%1$s/10</string>
