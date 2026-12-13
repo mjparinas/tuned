@@ -1,5 +1,6 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.data.db.FavouriteEntity
 import com.tunedplayer.app.data.db.HistoryEntity
@@ -14,13 +15,14 @@ import kotlinx.serialization.Serializable
 
 /**
  * The "Who's watching" profiles in the sync copy ([SyncCopyRepository]), each with what it keeps: favourites, watch
- * later, its own lists, where it left off, the episodes it has seen, and its Home / browse row layout (Melvin,
- * 2026-11-19: "Does this also sync user accounts? It should save All possible settings"). A profile's PIN travels as
- * its salted hash, never the PIN.
+ * later, its own lists, where it left off, the episodes it has seen, its Home / browse row layout, and its custom Home
+ * carousels (Melvin, 2026-11-19: "Does this also sync user accounts? It should save All possible settings"). A profile's
+ * PIN travels as its salted hash, never the PIN.
  */
 class ProfileSync(
     private val db: TunedDatabase,
     private val homeRowStore: HomeRowStore,
+    private val homeCarouselStore: HomeCarouselStore,
 ) {
     @Serializable
     data class Profile(
@@ -40,6 +42,10 @@ class ProfileSync(
          * Home / browse row order and visibility ([HomeRows.encode]); blank in older copies means the defaults.
          */
         val homeRows: String = "",
+        /**
+         * Custom Home carousels ([HomeCarousels.encode]); blank in older copies means none.
+         */
+        val homeCarousels: String = "",
     )
 
     @Serializable
@@ -132,6 +138,7 @@ class ProfileSync(
                 seen = seen[p.id].orEmpty().map { Seen(it.itemId, it.showKey) }.sortedBy { it.itemId },
                 // Always the encoded layout (defaults when never customized) so devices agree after a join.
                 homeRows = HomeRows.encode(HomeRows.decode(homeRowStore.get(p.id))),
+                homeCarousels = HomeCarousels.encode(HomeCarousels.decode(homeCarouselStore.get(p.id))),
             )
         }
     }
@@ -162,5 +169,6 @@ class ProfileSync(
             ),
         )
         homeRowStore.replaceAll(profiles.associate { it.id to it.homeRows })
+        homeCarouselStore.replaceAll(profiles.associate { it.id to it.homeCarousels })
     }
 }

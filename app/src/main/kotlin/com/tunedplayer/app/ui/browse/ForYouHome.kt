@@ -83,6 +83,7 @@ internal fun ForYouHome(
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
     val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
+    val customShelves by vm.customShelves.collectAsStateWithLifecycle()
     val networkDone by vm.networkDone.collectAsStateWithLifecycle()
     val tv = isTelevision()
     val roomReady =
@@ -104,7 +105,8 @@ internal fun ForYouHome(
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
-            trendingShows.isNotEmpty()
+            trendingShows.isNotEmpty() ||
+            customShelves.isNotEmpty()
     if (roomReady && networkDone && !any) {
         ForYouEmpty(onOpenDownloads, onCustomize)
         return
@@ -156,6 +158,9 @@ internal fun ForYouHome(
         }
         titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle)
         titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle)
+        for (shelf in customShelves) {
+            customTitleShelf(shelf, openTitle)
+        }
         titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle)
         titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle)
         if (!tv && any) {
@@ -242,6 +247,22 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
         Shelf(stringResource(title), onViewAll) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
                 items(rows, key = { it.key }) { row ->
+                    FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.customTitleShelf(
+    shelf: CustomShelf,
+    onOpen: (ShelfTitle) -> Unit,
+) {
+    if (shelf.titles.isEmpty()) return
+    item(key = "custom:${shelf.id}") {
+        Shelf(shelf.title, onViewAll = null) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(shelf.titles, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }
                 }
             }

@@ -16,6 +16,7 @@ import com.tunedplayer.app.data.CredentialStore
 import com.tunedplayer.app.data.EventsRepository
 import com.tunedplayer.app.data.GroupMerger
 import com.tunedplayer.app.data.GuideFixRepository
+import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.MediaServerLinks
@@ -173,7 +174,18 @@ class AppContainer(
     /** Series recording rules (Melvin, 2026-12-05; docs/decisions/player.md), synced through the Tuned account. */
     val seriesRules by lazy { SeriesRuleStore(context) }
     val syncCopy by lazy {
-        SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context), seriesRules, homeRows)
+        SyncCopyRepository(
+            credentials,
+            settings,
+            db,
+            profiles,
+            trakt,
+            simkl,
+            IntroStore(context),
+            seriesRules,
+            homeRows,
+            homeCarousels,
+        )
     }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }
     val cloudSync by lazy {
@@ -220,13 +232,18 @@ class AppContainer(
     val traktImport by lazy { WatchedHistoryImport(trakt, db, "TraktImport") }
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
-    val profiles by lazy { ProfileRepository(db, settings, browseFilters, recentSearches, homeRows) }
+    val profiles by lazy {
+        ProfileRepository(db, settings, browseFilters, recentSearches, homeRows, homeCarousels)
+    }
 
     /** Each profile's chosen filters on the browse tabs, kept until changed ([BrowseFilterStore]). */
     val browseFilters by lazy { BrowseFilterStore(context) }
 
     /** Each profile's Home / browse row order and visibility ([HomeRowStore]). */
     val homeRows by lazy { HomeRowStore(context) }
+
+    /** Each profile's custom Home carousels (Trakt lists and TMDB Discover) ([HomeCarouselStore]). */
+    val homeCarousels by lazy { HomeCarouselStore(context) }
     val recentSearches by lazy { RecentSearchStore(context) }
 
     val premium by lazy { Premium(context, appScope, DeviceSeatsClient.create(context, http)) { tunedAccount } }

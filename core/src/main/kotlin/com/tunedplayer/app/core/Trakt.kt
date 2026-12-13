@@ -163,6 +163,9 @@ object Trakt {
         return "/sync/watchlist/$kind/added/desc?page=1&limit=$WATCHLIST_LIMIT"
     }
 
+    /** Encodes a username or list id for a Trakt path segment. */
+    fun encPath(value: String): String = Platform.formEncode(value.trim())
+
     /** Films page size for `/sync/watched/movies` (Trakt's usual maximum). */
     const val WATCHED_PAGE = 250
 

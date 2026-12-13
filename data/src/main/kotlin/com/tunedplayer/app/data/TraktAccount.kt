@@ -102,6 +102,19 @@ class TraktAccount(
     )
 
     @Serializable
+    private data class ListMeta(
+        val name: String = "",
+        @SerialName("item_count") val itemCount: Int = 0,
+        val ids: ListIds = ListIds(),
+    )
+
+    @Serializable
+    private data class ListIds(
+        val trakt: Long? = null,
+        val slug: String? = null,
+    )
+
+    @Serializable
     private data class WatchedSeason(
         val number: Int,
         val episodes: List<WatchedSeasonEpisode> = emptyList(),
@@ -323,6 +336,62 @@ class TraktAccount(
         }
     }
 
+    /** A personal or public Trakt list the person can put on Home. */
+    data class PersonalList(
+        val id: String,
+        val name: String,
+        val itemCount: Int = 0,
+    )
+
+    /**
+     * The signed-in account's personal lists (first page), for picking a custom Home carousel. Null when signed out or
+     * Trakt couldn't be reached; empty when there are none.
+     */
+    suspend fun personalLists(): List<PersonalList>? {
+        if (!available) return null
+        val token = token() ?: return null
+        val answer = get("/users/me/lists?limit=$LISTS_LIMIT", token) ?: return null
+        if (answer.first != HTTP_OK) {
+            AppLog.w(TAG, "Trakt personal lists failed (HTTP ${answer.first})")
+            return null
+        }
+        val rows =
+            attempt(TAG, "Couldn't read Trakt's personal lists") {
+                json.decodeFromString(ListSerializer(ListMeta.serializer()), answer.second)
+            }.getOrNull() ?: return null
+        return rows.mapNotNull { row ->
+            val id = row.ids.slug?.takeIf { it.isNotBlank() } ?: row.ids.trakt?.toString() ?: return@mapNotNull null
+            PersonalList(id, row.name.ifBlank { id }, row.itemCount)
+        }
+    }
+
+    /**
+     * Titles on a Trakt list, as [TitleMatch.Wanted] for matching into the playlist. [user] blank or `me` means the
+     * signed-in account. Null when signed out (for `me`), or when Trakt couldn't be reached.
+     */
+    suspend fun listItems(
+        listId: String,
+        user: String = "",
+    ): List<TitleMatch.Wanted>? {
+        if (!available || listId.isBlank()) return null
+        val token = token() ?: return null
+        val who = user.trim().ifBlank { "me" }
+        val path = "/users/${Trakt.encPath(who)}/lists/${Trakt.encPath(listId.trim())}/items?limit=$WATCHLIST_LIMIT"
+        val answer = get(path, token) ?: return null
+        if (answer.first != HTTP_OK) {
+            AppLog.w(TAG, "Trakt list items failed (HTTP ${answer.first})")
+            return null
+        }
+        val rows =
+            attempt(TAG, "Couldn't read Trakt list items") {
+                json.decodeFromString(ListSerializer(WatchlistRow.serializer()), answer.second)
+            }.getOrNull() ?: return null
+        return rows.mapNotNull { row ->
+            val title = row.movie ?: row.show ?: return@mapNotNull null
+            TitleMatch.Wanted(title.title, title.year)
+        }
+    }
+
     /**
      * Tells Trakt a film or episode started, paused or stopped ([action] is `start`, `pause` or `stop`) at [progress]
      * percent. Nothing is sent when signed out or scrobbling is off; a failure is logged and forgotten, since the next
@@ -485,6 +554,9 @@ class TraktAccount(
 
         /** First page of the watchlist for the Home row; enough for a carousel, no full sync. */
         const val WATCHLIST_LIMIT = 40
+
+        /** First page of personal lists when picking a custom Home carousel. */
+        const val LISTS_LIMIT = 50
         val JSON_TYPE = "application/json".toMediaType()
     }
 }
