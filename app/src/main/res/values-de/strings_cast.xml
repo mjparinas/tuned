@@ -4,7 +4,9 @@
     <string name="cast_starting">Start auf %1$s…</string>
     <string name="cast_connect_failed">Verbindung mit %1$s fehlgeschlagen</string>
     <string name="cast_playing_on">Wiedergabe auf %1$s</string>
-    <string name="cast_failed">%1$s konnte das nicht abspielen. Details unter Einstellungen › Updates und Erweitert › Protokolle.</string>
+    <string name="cast_failed">%1$s konnte das nicht abspielen.</string>
+    <string name="cast_failed_format">%1$s kann dieses Format nicht abspielen.</string>
+    <string name="cast_try_again">Erneut versuchen</string>
     <string name="cast_no_wifi">Verbinde das Handy mit demselben WLAN wie den Fernseher, um einen gespeicherten Film oder eine Folge zu streamen.</string>
     <string name="cast_casting_to">Wird auf %1$s übertragen</string>
     <string name="cast_tv_loading">Lädt auf %1$s…</string>

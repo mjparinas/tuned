@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +38,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.CloudSync
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.TunedDialog
@@ -89,7 +93,68 @@ object ContinueEdits {
             write(app)
             TvHome.schedule(app)
             Widgets.refresh(app)
+            CloudSyncWorker.syncSoon(app)
             CloudSyncWorker.schedule(app)
+        }
+    }
+}
+
+/**
+ * Quiet last-synced line under Continue watching: pulls when the shelf appears, shows Syncing… / Synced just now, and
+ * Try again on a failure — never a blocking splash (accounts.md, sync-that-feels-instant 2026-12-12).
+ */
+@Composable
+internal fun ContinueSyncHint(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val sync = remember(context) { context.applicationContext.container.cloudSync }
+    val signedIn by sync.signedIn.collectAsStateWithLifecycle()
+    val status by sync.status.collectAsStateWithLifecycle()
+    LaunchedEffect(signedIn) {
+        if (signedIn) CloudSyncWorker.syncSoon(context)
+    }
+    if (!signedIn) return
+    val justNow = CloudSync.justNow(status.lastSyncAt, System.currentTimeMillis())
+    when {
+        status.running -> {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.continue_syncing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        status.problem == CloudSyncRepository.Problem.OFFLINE -> {
+            Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.continue_sync_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TextButton(
+                    onClick = { CloudSyncWorker.syncSoon(context) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.retry))
+                }
+            }
+        }
+
+        justNow -> {
+            Text(
+                stringResource(R.string.continue_synced_just_now),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = modifier,
+            )
         }
     }
 }
@@ -102,15 +167,18 @@ internal fun ContinueHeader(
     title: @Composable (ContinueRow) -> String,
 ) {
     var editing by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.continue_watching),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        TextButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(stringResource(R.string.continue_edit))
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.continue_watching),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            TextButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.continue_edit))
+            }
         }
+        ContinueSyncHint()
     }
     if (editing) {
         ContinueEditSheet(kind, rows, title, onDismiss = { editing = false })

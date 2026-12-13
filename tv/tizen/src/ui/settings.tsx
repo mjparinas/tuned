@@ -246,7 +246,9 @@ export function Settings(props: { height: number }) {
                                 }}
                             />
                             <Button
-                                label={backupState.busy ? t.backingUp : t.backUpNow}
+                                label={
+                                    backupState.busy ? t.backingUp : backupState.result && !backupState.result.ok ? t.tryAgain : t.backUpNow
+                                }
                                 busy={backupState.busy}
                                 onClick={() => void backupNow()}
                             />

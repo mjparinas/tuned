@@ -496,6 +496,9 @@
     <string name="live_filter_adult">Для взрослых</string>
     <string name="live_filter_adult_locked">Нужен родительский PIN-код</string>
     <string name="continue_watching">Продолжить просмотр</string>
+    <string name="continue_syncing">Синхронизация…</string>
+    <string name="continue_synced_just_now">Только что синхронизировано</string>
+    <string name="continue_sync_failed">Не удалось синхронизировать</string>
     <string name="continue_episode">%1$s · С%2$d Е%3$d</string>
     <string name="continue_edit">Изменить</string>
     <string name="continue_remove">Убрать из «Продолжить просмотр»</string>

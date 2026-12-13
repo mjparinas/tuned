@@ -607,7 +607,13 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 <>
                                     <Button label={t.checkAgain} filled start busy={check.busy} onPress={() => void model.checkAccount()} />
                                     <Button
-                                        label={state.backup.busy ? t.backingUp : t.backUpNow}
+                                        label={
+                                            state.backup.busy
+                                                ? t.backingUp
+                                                : state.backup.result && !state.backup.result.ok
+                                                  ? t.tryAgain
+                                                  : t.backUpNow
+                                        }
                                         busy={state.backup.busy}
                                         onPress={() => void model.backupNow()}
                                     />
