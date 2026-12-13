@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
@@ -221,7 +222,15 @@ class BrowseScreenshots : Screenshots() {
         HomeRoute,
         wait = "Harbour Town",
         settings = DARK.copy(startTab = StartTab.HOME),
-        then = { compose.onNodeWithText(text(R.string.for_you_customize)).performScrollTo() },
+        // Customize is the last LazyColumn item, so it isn't composed until the column scrolls to it
+        // (performScrollTo needs the node already in the tree; CI failed with "could not find any node").
+        then = {
+            val list = hasScrollToNodeAction() and hasAnyDescendant(hasText("Harbour Town"))
+            val customize = hasText(text(R.string.for_you_customize))
+            compose.waitUntil(15_000L) {
+                runCatching { compose.onNode(list).performScrollToNode(customize) }.isSuccess
+            }
+        },
     )
 
     /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */
