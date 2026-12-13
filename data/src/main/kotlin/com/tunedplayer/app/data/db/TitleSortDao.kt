@@ -23,6 +23,10 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ItemEntity>
 
     /** [ItemDao.items], newest release year first, titles without one last: read down its own index a page at a time ([ItemEntity]). */
@@ -38,6 +42,10 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ItemEntity>
 
     /**
@@ -57,6 +65,10 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ItemEntity>
 
     /** [ItemDao.items], A to Z by title without tags: read down its own index a page at a time ([ItemEntity]). */
@@ -72,10 +84,15 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ItemEntity>
 
     /** [ItemDao.shows], newest first, by the show's details in [ShowGroupEntity]. */
     @Query("$SHOWS $SHOWS_ADDED")
+    @Suppress("LongParameterList") // the filters of [ItemDao.shows]
     fun showsByAdded(
         hidden: List<String>,
         adult: Boolean,
@@ -84,10 +101,15 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [ItemDao.shows], newest year first, by the show's details in [ShowGroupEntity]. */
     @Query("$SHOWS $SHOWS_YEAR")
+    @Suppress("LongParameterList") // the filters of [ItemDao.shows]
     fun showsByYear(
         hidden: List<String>,
         adult: Boolean,
@@ -96,6 +118,10 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /**
@@ -103,6 +129,7 @@ interface TitleSortDao {
      * [ShowGroupEntity]. The null check is explicit because this order is computed, not an index scan.
      */
     @Query("$SHOWS $SHOWS_RATING")
+    @Suppress("LongParameterList") // the filters of [ItemDao.shows]
     fun showsByRating(
         hidden: List<String>,
         adult: Boolean,
@@ -111,10 +138,15 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [ItemDao.shows], A to Z, by the show's details in [ShowGroupEntity]. */
     @Query("$SHOWS $SHOWS_TITLE")
+    @Suppress("LongParameterList") // the filters of [ItemDao.shows]
     fun showsByTitle(
         hidden: List<String>,
         adult: Boolean,
@@ -123,5 +155,9 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 }

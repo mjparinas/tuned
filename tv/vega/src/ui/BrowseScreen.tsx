@@ -209,9 +209,22 @@ export function BrowseScreen({
         for (const title of all) out.set(title.categoryId, (out.get(title.categoryId) ?? 0) + 1);
         return out;
     }, [all]);
+    const language = kind === "movies" ? state.movieLanguage : state.showLanguage;
+    const languages = React.useMemo(() => model.titleLanguages(kind), [model, all, kind, state.prefs]);
     const titles = React.useMemo(
         () => model.visibleTitles(kind),
-        [model, all, kind, category, state.favourites, order, state.watching, state.lists, order === "rating" ? state.details : null],
+        [
+            model,
+            all,
+            kind,
+            category,
+            language,
+            state.favourites,
+            order,
+            state.watching,
+            state.lists,
+            order === "rating" ? state.details : null,
+        ],
     );
     const rows = React.useMemo(() => {
         const out: Title[][] = [];
@@ -320,7 +333,23 @@ export function BrowseScreen({
                         {category === CONTINUE ? (
                             <Button label={t.continueEdit} onPress={() => setEditing(true)} />
                         ) : (
-                            <Button label={t.sortButton(t.sortNames[order])} onPress={() => void model.nextSort(kind)} />
+                            <>
+                                <Button label={t.sortButton(t.sortNames[order])} onPress={() => void model.nextSort(kind)} />
+                                {languages.length > 1 ? (
+                                    <Button
+                                        label={
+                                            language
+                                                ? (t.languageNames[language.code as keyof typeof t.languageNames] ?? language.code)
+                                                : t.liveFiltersLanguage
+                                        }
+                                        onPress={() => {
+                                            const i = language ? languages.findIndex((l) => l.code === language.code) : -1;
+                                            const next = i + 1 >= languages.length ? null : languages[i + 1]!;
+                                            model.setTitleLanguage(kind, next);
+                                        }}
+                                    />
+                                ) : null}
+                            </>
                         )}
                     </View>
                     {rows.length ? (
@@ -359,7 +388,7 @@ export function BrowseScreen({
                                                 key={title.id}
                                                 title={title}
                                                 favourite={state.favourites.has(title.id)}
-                                                watched={kind === "movies" ? state.watchedIds.has(title.id) : false}
+                                                watched={kind === "movies" ? state.watchedIds.has(title.id) : model.showWatched(title)}
                                                 progress={leftAt.get(title.id) ?? null}
                                                 subtitle={subtitle}
                                                 start={title.id === startId}

@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">النسخ الاحتياطي الآن</string>
     <string name="tuned_account_never">لم يُنسخ احتياطيًا بعد</string>
     <string name="tuned_account_last">آخر نسخ احتياطي %1$s</string>
-    <string name="tuned_account_offline">تعذّر الوصول إلى نسختك الاحتياطية. ستُعاد المحاولة.</string>
+    <string name="tuned_account_offline">تعذّر المزامنة. تحقّق من الاتصال وحاول مرة أخرى.</string>
     <string name="tuned_account_sign_out">تسجيل الخروج من حسابك في Tuned</string>
     <string name="tuned_account_sign_out_summary">يسجّل خروج هذا الجهاز. تبقى نسختك الاحتياطية وما على هذا الجهاز.</string>
     <string name="restore_account">الاستعادة من حسابك في Tuned</string>

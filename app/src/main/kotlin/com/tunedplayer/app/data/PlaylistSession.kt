@@ -3,6 +3,7 @@ package com.tunedplayer.app.data
 import android.content.Context
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.db.GuideSearchIndex
+import com.tunedplayer.app.data.db.LibraryCopiesDb
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.diagnostics.attempt
@@ -82,6 +83,8 @@ class PlaylistSession(
         settings.update { it.copy(lastPlaylistSync = synced.playlist, lastGuideSync = synced.guide) }
         // The guide search index is rebuilt from the restored guide, in the background like any old cache.
         attempt(TAG, "Couldn't index the restored guide") { GuideSearchIndex.fillIfMissing(db) }
+        // Quality groups aren't in the playlist copy file; rebuild from the restored items.
+        attempt(TAG, "Couldn't group quality copies") { LibraryCopiesDb.refill(db) }
         return true
     }
 
@@ -95,6 +98,11 @@ class PlaylistSession(
         offMain { GuideSearchIndex.lock.withLock { GuideSearchIndex.reset(db.openHelper.writableDatabase) } }
         db.catchUp().deleteAll()
         db.channelScan().deleteAll()
+        offMain {
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("DELETE FROM `${LibraryCopiesDb.FILMS}`")
+            sql.execSQL("DELETE FROM `${LibraryCopiesDb.SHOWS}`")
+        }
     }
 
     /** Playlists picked from a file are copied here, one file each, so they still read after the original moves. */

@@ -1,7 +1,9 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.Mdblist
 import com.tunedplayer.app.core.MetadataCache
 import com.tunedplayer.app.core.SharedMetadata
+import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Tmdb
 import com.tunedplayer.app.data.db.MetadataDao
@@ -63,14 +65,26 @@ data class Metadata(
     val trailer: String?,
     /** TMDB's title logo, drawn over the backdrop in place of the title; null when there is none or not yet known. */
     val logo: String? = null,
+    /** Age rating from TMDB (PG-13, TV-14, …); null when unknown or not yet asked. */
+    val certification: String? = null,
+    /** Rotten Tomatoes Tomatometer 0–100 from MDBList, or null when unknown. */
+    val tomatoMeter: Int? = null,
+    /** Rotten Tomatoes Popcornmeter 0–100 from MDBList, or null when unknown. */
+    val popcornMeter: Int? = null,
+    /** IMDb score out of 10 from MDBList, or null when unknown. */
+    val imdbRating: Double? = null,
+    /** IMDb vote count from MDBList, or null when unknown. */
+    val imdbVotes: Int? = null,
 )
 
 /**
  * Looks films and shows up on TMDB with the key from Settings and keeps every answer in the database, so a page or
  * a rating seen once loads from the device after that (Melvin, 2026-11-17: "grab from the cache first"). The device's
  * answer always comes first: an answer over a month old (a week for "nothing found") is still shown at once and
- * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked.
+ * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked. Tomatometer,
+ * Popcornmeter and IMDb scores come from MDBList once a details page is opened, with the same cache-first rule.
  */
+@Suppress("TooManyFunctions") // TMDB search, details, seasons, trending, recommendations and Discover each need their own entry.
 class MetadataRepository(
     private val http: OkHttpClient,
     /** The app's TMDB key (v3 key or v4 read token), built in from the release secret; blank turns TMDB off. */
@@ -80,8 +94,11 @@ class MetadataRepository(
     private val online: () -> Boolean,
     /** Shared Tuned cache; null when the app has no account client wired. */
     private val shared: SharedMetadataStore? = null,
+    /** The app's MDBList key for Tomatometer / Popcornmeter / IMDb; blank leaves those badges off. */
+    private val mdblistKey: String = "",
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val scores = MdblistScores(http, mdblistKey)
 
     /** One lookup per title at a time, so a grid asking for the same poster twice makes one request. */
     private val locks = ConcurrentHashMap<String, Mutex>()
@@ -114,16 +131,30 @@ class MetadataRepository(
      * slow down (429), or the ask failed with nothing cached. Screens that only need a poster still use [summary].
      * [useShared] is false for the per-title loop after [fillFromShared], so titles the batch pass missed don't each
      * spend another shared-cache request (Melvin, 2026-11-30).
+     *
+     * With [genres], for the genre filters ([TitleGenres]): answered only when the device knows the title's genres (or
+     * that TMDB has no such title). An answer kept before genres were, or one from the shared cache (which has none),
+     * is fetched again as the kind it was, so a details page keeps its cast.
      */
     suspend fun ask(
         name: String,
         tv: Boolean,
         useShared: Boolean = true,
+        genres: Boolean = false,
     ): RatingAsk {
-        if (answered(name, tv)) return RatingAsk.ANSWERED
+        val key = cacheKey(name, tv)
+        val known = { row: MetadataEntity? -> row != null && (!genres || !row.found || row.genreMask != null) }
+        if (known(dao.get(key))) return RatingAsk.ANSWERED
         return try {
-            lookup(name, tv, full = false, useShared = useShared)
-            if (answered(name, tv)) RatingAsk.ANSWERED else RatingAsk.FAILED
+            if (genres) {
+                locks.getOrPut(key) { Mutex() }.withLock {
+                    val row = dao.get(key)
+                    if (!known(row)) fetch(key, name, tv, full = row?.full == true, old = row)
+                }
+            } else {
+                lookup(name, tv, full = false, useShared = useShared)
+            }
+            if (known(dao.get(key))) RatingAsk.ANSWERED else RatingAsk.FAILED
         } catch (_: TooManyRequests) {
             RatingAsk.RATE_LIMITED
         }
@@ -190,11 +221,66 @@ class MetadataRepository(
                 AppLog.w(TAG, "Couldn't read TMDB trending", e)
                 return emptyList()
             }
-        return page.results.mapNotNull { hit ->
-            val title = (if (tv) hit.name else hit.title) ?: hit.name ?: hit.title ?: return@mapNotNull null
-            val year = (if (tv) hit.firstAirDate else hit.releaseDate)?.take(YEAR_CHARS)?.toIntOrNull()
-            TitleMatch.Wanted(title, year)
-        }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
+    }
+
+    /**
+     * Titles TMDB recommends from one film or show ([tmdbId]), for For you's "Because you watched…" shelf. Empty without
+     * a key, offline, or when TMDB can't be read. One page; callers cap how many seeds they ask.
+     */
+    suspend fun recommendationsWanted(
+        tmdbId: Long,
+        tv: Boolean,
+    ): List<TitleMatch.Wanted> {
+        if (apiKey.isBlank() || !online() || tmdbId <= 0) return emptyList()
+        val page =
+            try {
+                withContext(Dispatchers.IO) { get<Results<Hit>>(Tmdb.recommendations(tmdbId, tv, apiKey), apiKey) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
+                return emptyList()
+            } catch (e: SerializationException) {
+                AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
+                return emptyList()
+            }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
+    }
+
+    /**
+     * TMDB Discover results for a custom Home carousel ([TitleMatch]). Empty without a key, offline, or when TMDB
+     * can't be read. Never opens a stream.
+     */
+    suspend fun discoverWanted(
+        tv: Boolean,
+        sort: String = "popularity.desc",
+        language: String = "",
+        yearFrom: Int? = null,
+        yearTo: Int? = null,
+    ): List<TitleMatch.Wanted> {
+        if (apiKey.isBlank() || !online()) return emptyList()
+        val page =
+            try {
+                withContext(Dispatchers.IO) {
+                    get<Results<Hit>>(Tmdb.discover(tv, apiKey, sort, language, yearFrom, yearTo), apiKey)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                AppLog.w(TAG, "Couldn't read TMDB Discover", e)
+                return emptyList()
+            } catch (e: SerializationException) {
+                AppLog.w(TAG, "Couldn't read TMDB Discover", e)
+                return emptyList()
+            }
+        return page.results.mapNotNull { hit -> hit.toWanted(tv) }
+    }
+
+    private fun Hit.toWanted(tv: Boolean): TitleMatch.Wanted? {
+        val title = (if (tv) name else title) ?: name ?: this.title ?: return null
+        val year = (if (tv) firstAirDate else releaseDate)?.take(YEAR_CHARS)?.toIntOrNull()
+        return TitleMatch.Wanted(title, year)
     }
 
     /** Everything for the details page: the summary plus genres, runtime, cast and trailer, cached. */
@@ -276,9 +362,28 @@ class MetadataRepository(
                 now = System.currentTimeMillis(),
                 online = online(),
             )
-        // A page saved before title logos were kept shows at once and asks once more behind it, for the logo.
-        val missingLogo = full && row != null && row.found && row.full && row.logo == null
-        return if (use == MetadataCache.Use.CACHED && missingLogo && online()) MetadataCache.Use.CACHED_THEN_REFRESH else use
+        // A page saved before title logos or age ratings were kept shows at once and asks once more behind it.
+        val missingExtras =
+            full &&
+                row != null &&
+                row.found &&
+                row.full &&
+                (row.logo == null || row.certification == null)
+        // Same for MDBList scores: a full page that never asked (or whose answer is a week old) asks once more.
+        val scoresAt = row?.scoresFetchedAt
+        val missingScores =
+            full &&
+                scores.hasKey() &&
+                row != null &&
+                row.found &&
+                row.full &&
+                row.tmdbId > 0 &&
+                (scoresAt == null || (scoresAt > 0L && System.currentTimeMillis() - scoresAt >= KEEP_SCORES_MS))
+        return if (use == MetadataCache.Use.CACHED && (missingExtras || missingScores) && online()) {
+            MetadataCache.Use.CACHED_THEN_REFRESH
+        } else {
+            use
+        }
     }
 
     private suspend fun fetch(
@@ -291,7 +396,7 @@ class MetadataRepository(
         if (apiKey.isEmpty()) return old?.takeIf { it.found }?.toMetadata()
         val row =
             try {
-                withContext(Dispatchers.IO) { download(cacheKey, Tmdb.query(name), tv, full, apiKey) }
+                withContext(Dispatchers.IO) { download(cacheKey, Tmdb.query(name), tv, full, apiKey, old) }
             } catch (e: TooManyRequests) {
                 throw e
             } catch (_: IOException) {
@@ -352,12 +457,14 @@ class MetadataRepository(
         tv: Boolean,
         full: Boolean,
         key: String,
+        old: MetadataEntity?,
     ): MetadataEntity {
         val now = System.currentTimeMillis()
         val hit =
             get<Results<Hit>>(Tmdb.search(query, tv, key), key).results.firstOrNull()
                 ?: return MetadataEntity(cacheKey, false, false, 0, query.title, null, null, null, null, null, "", null, "", null, now)
-        val language = Locale.getDefault().language
+        val locale = Locale.getDefault()
+        val language = locale.language
         val more = if (full) get<Details>(Tmdb.details(hit.id, tv, key, language), key) else null
         val videos =
             more
@@ -365,6 +472,8 @@ class MetadataRepository(
                 ?.results
                 .orEmpty()
                 .map { Tmdb.Video(it.site, it.type, it.key, it.official) }
+        // Keep any scores the device already has when this ask fails or this is only a summary refresh.
+        val fetched = if (full) scores.fetch(hit.id, tv) else null
         return MetadataEntity(
             cacheKey = cacheKey,
             found = true,
@@ -377,6 +486,8 @@ class MetadataRepository(
             poster = hit.posterPath?.let { Tmdb.IMAGES + it },
             backdrop = hit.backdropPath?.let { Tmdb.BACKDROPS + it },
             genres = more?.genres.orEmpty().joinToString(",") { it.name },
+            // By id, so the genre filters read it in any language, and from the search alone for a summary.
+            genreMask = TitleGenre.maskOf(hit.genreIds + more?.genres.orEmpty().mapNotNull { it.id }),
             runtime = Tmdb.runtime(more?.runtime ?: more?.episodeRunTime?.firstOrNull()),
             cast =
                 more
@@ -404,8 +515,11 @@ class MetadataRepository(
                                 .map { Tmdb.Logo(it.filePath, it.language, it.aspectRatio, it.voteAverage) },
                             language,
                         ).orEmpty()
-                },
-        )
+                } ?: old?.logo,
+            certification =
+                more?.let { Tmdb.certification(it.ageRatings(tv), locale.country).orEmpty() }
+                    ?: old?.certification,
+        ).withMdblistScores(fetched, old, now)
     }
 
     /** A season's episodes the device already has, by episode number, without asking the network. */
@@ -532,6 +646,11 @@ class MetadataRepository(
             },
         trailer = trailer,
         logo = logo?.ifBlank { null },
+        certification = certification?.ifBlank { null },
+        tomatoMeter = tomatoMeter,
+        popcornMeter = popcornMeter,
+        imdbRating = imdbRating,
+        imdbVotes = imdbVotes,
     )
 
     private fun cacheKey(
@@ -598,6 +717,7 @@ class MetadataRepository(
         @SerialName("vote_count") val voteCount: Int? = null,
         @SerialName("poster_path") val posterPath: String? = null,
         @SerialName("backdrop_path") val backdropPath: String? = null,
+        @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
     )
 
     @Serializable
@@ -608,6 +728,42 @@ class MetadataRepository(
         val videos: Results<VideoJson>? = null,
         val credits: Credits? = null,
         val images: Images? = null,
+        @SerialName("release_dates") val releaseDates: Results<CountryReleases>? = null,
+        @SerialName("content_ratings") val contentRatings: Results<ContentRating>? = null,
+    ) {
+        fun ageRatings(tv: Boolean): List<Tmdb.AgeRating> = if (tv) {
+            contentRatings
+                ?.results
+                .orEmpty()
+                .map { Tmdb.AgeRating(it.country.orEmpty(), it.rating.orEmpty()) }
+        } else {
+            releaseDates
+                ?.results
+                .orEmpty()
+                .flatMap { country ->
+                    country.releases.map { release ->
+                        Tmdb.AgeRating(country.country.orEmpty(), release.certification.orEmpty(), release.type)
+                    }
+                }
+        }
+    }
+
+    @Serializable
+    private data class CountryReleases(
+        @SerialName("iso_3166_1") val country: String? = null,
+        @SerialName("release_dates") val releases: List<ReleaseDate> = emptyList(),
+    )
+
+    @Serializable
+    private data class ReleaseDate(
+        val certification: String? = null,
+        val type: Int = 0,
+    )
+
+    @Serializable
+    private data class ContentRating(
+        @SerialName("iso_3166_1") val country: String? = null,
+        val rating: String? = null,
     )
 
     @Serializable
@@ -625,6 +781,7 @@ class MetadataRepository(
 
     @Serializable
     private data class Genre(
+        val id: Int? = null,
         val name: String,
     )
 
@@ -657,10 +814,26 @@ class MetadataRepository(
 
         /** A season still airing gains episodes, so its answer is kept fresh for a week. */
         const val KEEP_SEASON_MS = 7L * 24 * 3_600_000
+
+        /** MDBList scores refresh after a week (their personal-use cache guidance). */
+        const val KEEP_SCORES_MS = 7L * 24 * 3_600_000
         const val HTTP_NOT_FOUND = 404
         const val HTTP_TOO_MANY = 429
     }
 }
+
+/** Applies a fresh MDBList answer, or keeps [old]'s scores when the ask failed / was skipped. */
+private fun MetadataEntity.withMdblistScores(
+    fetched: Mdblist.Scores?,
+    old: MetadataEntity?,
+    now: Long,
+): MetadataEntity = copy(
+    tomatoMeter = fetched?.tomatoMeter ?: old?.tomatoMeter.takeIf { fetched == null },
+    popcornMeter = fetched?.popcornMeter ?: old?.popcornMeter.takeIf { fetched == null },
+    imdbRating = fetched?.imdbRating ?: old?.imdbRating.takeIf { fetched == null },
+    imdbVotes = fetched?.imdbVotes ?: old?.imdbVotes.takeIf { fetched == null },
+    scoresFetchedAt = if (fetched != null) now else old?.scoresFetchedAt,
+)
 
 /** How asking TMDB about one title for Top rated went ([MetadataRepository.ask]). */
 enum class RatingAsk {

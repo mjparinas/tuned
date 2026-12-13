@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Создать копию сейчас</string>
     <string name="tuned_account_never">Копии ещё нет</string>
     <string name="tuned_account_last">Последняя копия %1$s</string>
-    <string name="tuned_account_offline">Не удалось связаться с резервной копией. Попробуем снова.</string>
+    <string name="tuned_account_offline">Не удалось синхронизировать. Проверьте соединение и попробуйте снова.</string>
     <string name="tuned_account_sign_out">Выйти из аккаунта Tuned</string>
     <string name="tuned_account_sign_out_summary">Выход на этом устройстве. Резервная копия и всё, что на устройстве, сохранятся.</string>
     <string name="restore_account">Восстановить из аккаунта Tuned</string>

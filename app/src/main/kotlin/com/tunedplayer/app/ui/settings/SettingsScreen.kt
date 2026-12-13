@@ -125,6 +125,13 @@ class SettingsViewModel(
     val refreshProgress =
         container.scheduler.requestedProgress.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
 
+    /** Any playlist/guide refresh (including scheduled), for the quiet "Updating…" cue on Guide and refresh. */
+    val anyRefreshing =
+        container.scheduler.refreshing.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
+
+    val anyProgress =
+        container.scheduler.progress.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), null)
+
     private val historyClearedFlow = MutableStateFlow(false)
 
     /** "Clear watch history" finished, so its row says so instead of nothing happening. */

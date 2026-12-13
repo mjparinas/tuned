@@ -79,8 +79,9 @@ object Tmdb {
     ): String = "$API/${if (tv) "tv" else "movie"}/$id/videos?${apiKey(key).removePrefix("&")}"
 
     /**
-     * Everything for the details page in one answer: genres, runtime, trailers, cast and the title logos, in the
-     * device's [language] (a two-letter code), English and language-neutral, so the logo costs no extra request.
+     * Everything for the details page in one answer: genres, runtime, trailers, cast, the title logos and the age
+     * rating (a film's `release_dates`, a show's `content_ratings`), in the device's [language] (a two-letter code),
+     * English and language-neutral, so the logo and certification cost no extra request.
      */
     fun details(
         id: Long,
@@ -90,8 +91,57 @@ object Tmdb {
     ): String {
         val lang = language?.lowercase()?.takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } && it != "en" }
         val images = listOfNotNull(lang, "en", "null").joinToString(",")
-        return "$API/${if (tv) "tv" else "movie"}/$id?append_to_response=videos,credits,images&include_image_language=$images${apiKey(key)}"
+        val extras = if (tv) "videos,credits,images,content_ratings" else "videos,credits,images,release_dates"
+        return "$API/${if (tv) "tv" else "movie"}/$id?append_to_response=$extras&include_image_language=$images${apiKey(key)}"
     }
+
+    /**
+     * One country's age rating from TMDB: a film's certification on a release date, or a show's content rating.
+     * [type] is TMDB's movie release type (theatrical 3, digital 4, …); 0 for a TV rating.
+     */
+    data class AgeRating(
+        val country: String,
+        val rating: String,
+        val type: Int = 0,
+    )
+
+    /**
+     * The age rating to show on a film or show page: the device's [country] first (ISO 3166-1 alpha-2), then US, then
+     * CA / GB / AU, then any non-empty one. For films, theatrical beats digital beats the rest in that country. Null
+     * when TMDB listed none.
+     */
+    fun certification(
+        ratings: List<AgeRating>,
+        country: String?,
+    ): String? {
+        val usable =
+            ratings.map { it.copy(rating = it.rating.trim(), country = it.country.trim()) }.filter {
+                it.rating.isNotEmpty() &&
+                    it.country.isNotEmpty()
+            }
+        if (usable.isEmpty()) return null
+        val want = country?.trim()?.uppercase()?.takeIf { it.length == 2 && it.all { c -> c in 'A'..'Z' } }
+
+        fun bestIn(cc: String): String? {
+            val forCountry = usable.filter { it.country.equals(cc, ignoreCase = true) }
+            if (forCountry.isEmpty()) return null
+            return forCountry.minWith(compareBy({ releaseRank(it.type) }, { it.rating })).rating
+        }
+        return want?.let { bestIn(it) }
+            ?: bestIn("US")
+            ?: FALLBACK_COUNTRIES.firstNotNullOfOrNull { bestIn(it) }
+            ?: usable.minWith(compareBy({ releaseRank(it.type) }, { it.rating })).rating
+    }
+
+    /** Theatrical first, then digital, then TV / other (and 0 for a show's content rating). */
+    private fun releaseRank(type: Int): Int = when (type) {
+        3 -> 0
+        4 -> 1
+        0 -> 2
+        else -> 3
+    }
+
+    private val FALLBACK_COUNTRIES = listOf("CA", "GB", "AU")
 
     /** Title logos (clearlogos), drawn over the backdrop in place of the title: about 500 pixels wide is sharp at 110 dp tall. */
     const val LOGOS = "https://image.tmdb.org/t/p/w500"
@@ -148,6 +198,48 @@ object Tmdb {
         tv: Boolean,
         key: String,
     ): String = "$API/trending/${if (tv) "tv" else "movie"}/week" + apiKey(key).replaceFirst('&', '?')
+
+    /** Titles TMDB recommends from one film or show (For you's "Because you watched…"), one page of twenty. */
+    fun recommendations(
+        id: Long,
+        tv: Boolean,
+        key: String,
+    ): String = "$API/${if (tv) "tv" else "movie"}/$id/recommendations" + apiKey(key).replaceFirst('&', '?')
+
+    /**
+     * TMDB Discover for a custom Home carousel: [sort] is a Discover `sort_by` value, [language] an ISO 639-1 original
+     * language (blank = any), and [yearFrom]/[yearTo] bound the release / first-air year when set.
+     */
+    fun discover(
+        tv: Boolean,
+        key: String,
+        sort: String = "popularity.desc",
+        language: String = "",
+        yearFrom: Int? = null,
+        yearTo: Int? = null,
+    ): String {
+        val sortBy = sort.ifBlank { "popularity.desc" }
+        val lang = language.lowercase().takeIf { it.length == 2 && it.all { c -> c in 'a'..'z' } }
+        val from = yearFrom?.takeIf { it in 1900..2100 }
+        val to = yearTo?.takeIf { it in 1900..2100 }
+        val dateField = if (tv) "first_air_date" else "primary_release_date"
+        val parts =
+            buildList {
+                add("sort_by=${enc(sortBy)}")
+                add("include_adult=false")
+                add("page=1")
+                if (lang != null) add("with_original_language=$lang")
+                if (from != null) add("$dateField.gte=$from-01-01")
+                if (to != null) add("$dateField.lte=$to-12-31")
+            }
+        val query = parts.joinToString("&")
+        val auth = apiKey(key)
+        return if (auth.isEmpty()) {
+            "$API/discover/${if (tv) "tv" else "movie"}?$query"
+        } else {
+            "$API/discover/${if (tv) "tv" else "movie"}?$query$auth"
+        }
+    }
 
     /** A person's page in one answer: name, photo, biography and every film and show they were in. */
     fun person(

@@ -39,11 +39,14 @@ import {
     decodeSavedFilters,
     encodeSavedFilters,
     filterLiveQuick,
+    groupLanguages,
     liveQuickEmpty,
+    matchesTitleLanguage,
     programmeGenreOf,
     type LiveFilterItem,
     type LiveQuick,
     type SavedBrowseFilters,
+    type TitleLanguage,
 } from "@tuned/shared/live-filters";
 import { hideGroup, isPinned, KIND, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import { moveUnpinned, orderWithPins } from "@tuned/shared/ordered-groups";
@@ -152,6 +155,15 @@ import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
 import { OneStream, type StreamPlayer } from "../core/oneStream";
 import { playlistOpenPlan } from "@tuned/shared/playlist-switch";
+import {
+    firstOfEachTitle,
+    hiddenSiblingIds,
+    localFilmSources,
+    mergeFilmSources,
+    otherPlaylistFilmSources,
+    withoutHiddenCopies,
+    type LibrarySource,
+} from "@tuned/shared/library-copies";
 import { isMediaLink, loadMediaGuide, resolveMediaUrl } from "@tuned/shared/mediaserver";
 import { asFetch } from "../core/mediaFetch";
 import { downloadLibrary, downloadLineup, failureText, isStale, mediaEpisodes } from "../core/playlist";
@@ -455,7 +467,8 @@ const FOLLOWS_KEY = "events.follows";
 const LISTS_KEY = "lists.account";
 const HISTORY_KEY = "history.account";
 /** How often an unfinished film or episode is pushed to the account while it plays. */
-const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
+/** Mid-watch push: 45 s (was 2 min) so pause-on-phone / resume-on-TV feels instant (accounts.md 2026-12-12). */
+const PROGRESS_SYNC_EVERY_MS = 45_000;
 /** A list's category in Live TV and Movies: this and the list's Android id. */
 export const LIST = "__list:";
 
@@ -497,6 +510,9 @@ export interface State {
     libraryLoad: Busy;
     movieCategory: string | null;
     showCategory: string | null;
+    /** Movies/Shows language chip for this profile (device-only; same tags as Live's language place). */
+    movieLanguage: TitleLanguage | null;
+    showLanguage: TitleLanguage | null;
     /** The movie or show whose page is open. */
     title: Title | null;
     /** The cast member whose filmography is open. */
@@ -540,6 +556,12 @@ export interface State {
     recent: readonly RecentWatch[];
     /** What a star just did, said for a few seconds ("Added to Favourites"). */
     notice: { on: boolean; name: string; text?: string } | null;
+    /** Quiet Play source picker for a film (playlist.md › Unified library); null when closed. */
+    playSources: readonly LibrarySource[] | null;
+    /** Resume offset while the source picker is open. */
+    playFromMs: number;
+    /** Playlist label while switching before play from another on-device copy. */
+    switchingPlaylist: string | null;
     /** TMDB's details per title id; null when TMDB has no match. */
     details: Record<string, Details | null>;
     detailsLoad: { id: string | null; busy: boolean; failed: boolean };
@@ -635,6 +657,8 @@ export interface Services {
     quietStart?: () => Promise<void>;
     /** The app's TMDB key, built in at build time (platform/keys.ts); empty turns details off. */
     tmdbKey?: string;
+    /** MDBList key for Tomatometer / Popcornmeter / IMDb; empty leaves those badges off. */
+    mdblistKey?: string;
     /** Simkl's and Trakt's app ids (SIMKL_CLIENT_ID, TRAKT_CLIENT_ID), built in the same way; empty hides that one. */
     simklId?: string;
     traktId?: string;
@@ -692,6 +716,8 @@ export class AppModel {
         libraryLoad: { busy: false },
         movieCategory: null,
         showCategory: null,
+        movieLanguage: null,
+        showLanguage: null,
         title: null,
         person: null,
         personPage: null,
@@ -715,6 +741,9 @@ export class AppModel {
         favourites: new Set(),
         recent: [],
         notice: null,
+        playSources: null,
+        playFromMs: 0,
+        switchingPlaylist: null,
         details: {},
         detailsLoad: { id: null, busy: false, failed: false },
         trailer: null,
@@ -864,7 +893,14 @@ export class AppModel {
         );
         const shared = sharedStore(services.store);
         this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
-        this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
+        this.tmdb = new Tmdb(
+            services.fetch,
+            shared,
+            services.tmdbKey ?? "",
+            Date.now,
+            services.language ?? "en-CA",
+            services.mdblistKey ?? "",
+        );
         this.opensubtitles = new OpenSubtitlesClient({
             fetch: services.fetch,
             store: shared,
@@ -1130,7 +1166,8 @@ export class AppModel {
      */
     backRoute(): Route | null {
         const start = this.state.prefs.startTab;
-        const home: Route = start === "LIVE" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
+        const home: Route =
+            start === "LIVE" || start === "FAVOURITES" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
         return this.state.route === home ? null : home;
     }
 
@@ -1327,6 +1364,8 @@ export class AppModel {
             category: null,
             movieCategory: null,
             showCategory: null,
+            movieLanguage: null,
+            showLanguage: null,
             title: null,
             vod: null,
             query: "",
@@ -2019,7 +2058,19 @@ export class AppModel {
     /** Continue Watching for a tab: its titles, newest watched first. */
     continueTitles(kind: "movies" | "shows"): Title[] {
         const byId = new Map(this.shownTitles(kind).map((x) => [x.id, x]));
-        return this.state.watching.flatMap((w) => byId.get(w.titleId) ?? []);
+        const rows = this.state.watching.flatMap((w) => byId.get(w.titleId) ?? []);
+        // One card per title so quality copies don't each take a slot (playlist.md › Unified library).
+        return firstOfEachTitle(
+            rows,
+            (t) => t.name,
+            (t) => t.year,
+        );
+    }
+
+    /** Order index within the open library, for picking the sharpest quality card. */
+    private titleOrder(kind: "movies" | "shows"): Map<string, number> {
+        const list = kind === "movies" ? (this.state.library?.movies ?? []) : (this.state.library?.shows ?? []);
+        return new Map(list.map((t, i) => [t.id, i]));
     }
 
     /**
@@ -2056,22 +2107,66 @@ export class AppModel {
         this.set(kind === "movies" ? { movieCategory: id } : { showCategory: id });
     }
 
+    /** Movies/Shows language chip; sticky per profile like Live's language place. */
+    setTitleLanguage(kind: "movies" | "shows", language: TitleLanguage | null): void {
+        this.set(kind === "movies" ? { movieLanguage: language } : { showLanguage: language });
+        void this.persistBrowseFilters();
+    }
+
+    titleLanguage(kind: "movies" | "shows"): TitleLanguage | null {
+        return kind === "movies" ? this.state.movieLanguage : this.state.showLanguage;
+    }
+
+    /** Languages among the titles still on for [kind], for the language chip (hidden when only one). */
+    titleLanguages(kind: "movies" | "shows"): TitleLanguage[] {
+        const library = this.state.library;
+        if (!library) return [];
+        const categories = kind === "movies" ? library.movieCategories : library.showCategories;
+        const names = new Map(categories.map((c) => [c.id, c.name]));
+        const regions = [
+            ...new Set(
+                this.shownTitles(kind)
+                    .map((t) => regionTag(t.name, names.get(t.categoryId) ?? ""))
+                    .filter((r): r is string => !!r),
+            ),
+        ];
+        return groupLanguages(regions).map((g) => ({ kind: "language" as const, code: g.code, tags: g.tags }));
+    }
+
     /** What a tab's grid shows: the picked category, sorted as the tab's Sort says (Continue Watching stays newest first). */
     visibleTitles(kind: "movies" | "shows"): Title[] {
         const category = kind === "movies" ? this.state.movieCategory : this.state.showCategory;
         if (category === CONTINUE) return this.continueTitles(kind);
         const all = this.shownTitles(kind);
+        const language = this.titleLanguage(kind);
+        const library = this.state.library;
+        const categories = library ? (kind === "movies" ? library.movieCategories : library.showCategories) : [];
+        const names = new Map(categories.map((c) => [c.id, c.name]));
+        const byLanguage = language
+            ? all.filter((t) => matchesTitleLanguage(regionTag(t.name, names.get(t.categoryId) ?? ""), language))
+            : all;
         const list = category?.startsWith(LIST) ? this.myLists().find((l) => LIST + l.id === category) : null;
-        if (list) return this.inList(list, all);
+        if (list) return this.inList(list, byLanguage);
         const picked =
             category === FAVOURITES
-                ? all.filter((t) => this.state.favourites.has(t.id))
+                ? byLanguage.filter((t) => this.state.favourites.has(t.id))
                 : category
-                  ? all.filter((t) => t.categoryId === category)
-                  : all;
+                  ? byLanguage.filter((t) => t.categoryId === category)
+                  : byLanguage;
         const order = kind === "movies" ? this.state.prefs.sortMovies : this.state.prefs.sortShows;
         // Top rated uses the rating the poster shows: TMDB's once read, else the provider's.
-        return sortItems(picked, order, (t) => this.state.details[t.id]?.rating);
+        const sorted = sortItems(picked, order, (t) => this.state.details[t.id]?.rating);
+        // Favourites and own lists keep a starred quality sibling; All / provider groups collapse to one card.
+        if (category === FAVOURITES || category?.startsWith(LIST)) return sorted;
+        const orderOf = this.titleOrder(kind);
+        const hidden = hiddenSiblingIds(
+            all,
+            (t) => t.name,
+            (t) => t.year,
+            (t) => orderOf.get(t.id) ?? 0,
+            (t) => t.id,
+        );
+        return withoutHiddenCopies(sorted, hidden, (t) => t.id, this.state.favourites);
     }
 
     /** Stars or unstars a channel, movie or show, and says which for a few seconds. */
@@ -2691,6 +2786,109 @@ export class AppModel {
         }
     }
 
+    /** Marks every loaded episode of a show watched or unwatched (check beside Favourites on the show page). */
+    async setShowWatched(title: Title, watched: boolean): Promise<void> {
+        const episodes = this.episodesOf(title) ?? [];
+        for (const episode of episodes) {
+            await this.setWatched(episode.id, title.id, watched, this.episodeAndroidId(title, episode));
+        }
+    }
+
+    /** Whether every known episode of the show is watched (poster check on Shows). */
+    showWatched(title: Title): boolean {
+        const ids = this.episodeIdsFor(title);
+        return ids.length > 0 && ids.every((id) => this.state.watchedIds.has(id));
+    }
+
+    /**
+     * Play a film: when quality copies or other on-device playlists exist, opens the quiet source picker first
+     * (playlist.md › Unified library). One stream only.
+     */
+    async playFilm(title: Title, from = 0): Promise<void> {
+        const sources = await this.filmSources(title);
+        if (sources.length <= 1) {
+            const only = sources[0];
+            const hit = only ? (this.state.library?.movies.find((m) => m.id === only.itemId) ?? title) : title;
+            return this.playTitleAsVod(hit, from);
+        }
+        this.set({ playSources: sources, playFromMs: from, switchingPlaylist: null });
+    }
+
+    dismissPlaySources(): void {
+        this.set({ playSources: null, switchingPlaylist: null });
+    }
+
+    /** Picks a source from the Play picker: switch playlist when needed, then one stream. */
+    async pickPlaySource(source: LibrarySource): Promise<void> {
+        const from = this.state.playFromMs;
+        this.set({ playSources: null });
+        try {
+            if (source.playlistId && source.playlistId !== this.state.playlistId) {
+                this.set({ switchingPlaylist: source.playlistLabel || source.playlistId });
+                await this.switchPlaylist(source.playlistId);
+                this.set({ switchingPlaylist: null });
+            }
+            const hit = this.state.library?.movies.find((m) => m.id === source.itemId);
+            if (hit) await this.playTitleAsVod(hit, from);
+            else if (this.state.title) await this.playTitleAsVod(this.state.title, from);
+        } catch (error) {
+            log.warn("AppModel", "play source", error);
+            this.set({ switchingPlaylist: null });
+        }
+    }
+
+    private playTitleAsVod(title: Title, from: number): Promise<void> {
+        return this.playVod(
+            {
+                id: title.id,
+                titleId: title.id,
+                title: title.name,
+                url: title.url ?? "",
+                scrobble: { type: "movie", title: title.name, year: title.year, tmdbId: this.state.details[title.id]?.tmdbId },
+            },
+            from,
+        );
+    }
+
+    /** Local quality copies plus the same title on other on-device playlist catalogues. */
+    private async filmSources(title: Title): Promise<LibrarySource[]> {
+        const movies = this.state.library?.movies ?? [];
+        const orderOf = this.titleOrder("movies");
+        const activeId = this.state.playlistId;
+        const activeLabel = this.state.playlists.find((p) => p.id === activeId)?.name ?? "";
+        const local = localFilmSources(
+            title,
+            movies,
+            (t) => t.name,
+            (t) => t.year,
+            (t) => orderOf.get(t.id) ?? 0,
+            (t) => t.id,
+            activeLabel,
+        );
+        const others: LibrarySource[] = [];
+        for (const p of this.saved_playlists) {
+            if (p.id === activeId) continue;
+            try {
+                const lib = await this.saved.loadLibrary(p.id).catch(() => null);
+                if (!lib?.movies.length) continue;
+                others.push(
+                    ...otherPlaylistFilmSources(
+                        title,
+                        lib.movies,
+                        (t) => t.name,
+                        (t) => t.year,
+                        (t) => t.id,
+                        p.id,
+                        playlistName(p.login),
+                    ),
+                );
+            } catch (error) {
+                log.warn("AppModel", "library sources", error);
+            }
+        }
+        return mergeFilmSources(local, others);
+    }
+
     /** A movie or an episode, from `from` seconds: the old stream closes before this one opens. */
     async playVod(item: Playable, from = 0): Promise<void> {
         const previous = this.state.vod;
@@ -3232,6 +3430,10 @@ export class AppModel {
         const saved: SavedBrowseFilters = {
             chips: { live: chip },
             live: this.state.liveQuick,
+            languages: {
+                ...(this.state.movieLanguage ? { movie: this.state.movieLanguage } : {}),
+                ...(this.state.showLanguage ? { series: this.state.showLanguage } : {}),
+            },
         };
         await this.shared.set(key, encodeSavedFilters(saved)).catch((e) => log.warn("AppModel", "browse filters", e));
     }
@@ -3240,7 +3442,11 @@ export class AppModel {
         try {
             const raw = await this.shared.get(browseFiltersKey(this.state.profileId));
             const saved = decodeSavedFilters(raw);
-            this.set({ liveQuick: saved.live });
+            this.set({
+                liveQuick: saved.live,
+                movieLanguage: saved.languages?.movie ?? null,
+                showLanguage: saved.languages?.series ?? null,
+            });
             const chip = saved.chips.live;
             if (!chip || chip === "all") {
                 this.set({ category: null });
@@ -4191,6 +4397,18 @@ export class AppModel {
     }
 
     /**
+     * Quiet pull/push when the stick returns to the front (pause-on-phone / resume-on-TV). Coalesced so AppState
+     * chatter does not hammer the backup.
+     */
+    syncSoon(): void {
+        if (!this.state.account || this.state.backup.busy) return;
+        const now = Date.now();
+        if (now - this.lastResumeSyncAt < 30_000) return;
+        this.lastResumeSyncAt = now;
+        launchSafely("resume.backup", () => this.runBackupSync());
+    }
+
+    /**
      * One Tuned-account backup round-trip: join settings and compatible playlists, pull or push as Android does.
      * Quiet when run in the background; Settings › Back up now uses [backupNow] for feedback.
      */
@@ -4511,7 +4729,15 @@ export class AppModel {
         // What the PIN opened stays open for the profile that typed it only.
         this.lockSession.relock();
         this.lockCancelled();
-        this.set({ profileId: id, category: null, movieCategory: null, showCategory: null, liveQuick: {} });
+        this.set({
+            profileId: id,
+            category: null,
+            movieCategory: null,
+            showCategory: null,
+            movieLanguage: null,
+            showLanguage: null,
+            liveQuick: {},
+        });
         this.memo.clear();
         this.keepFor(this.state.playlistId);
         await this.loadKept();
@@ -4525,6 +4751,8 @@ export class AppModel {
     private progressStoreKey = "";
     /** Last time an in-progress film or episode was pushed to the account while still playing. */
     private lastProgressSyncAt = 0;
+    /** Last quiet resume pull ([syncSoon]); coalesces AppState active flips. */
+    private lastResumeSyncAt = 0;
     private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */
@@ -5237,6 +5465,8 @@ export class AppModel {
             libraryLoad: { busy: false },
             movieCategory: null,
             showCategory: null,
+            movieLanguage: null,
+            showLanguage: null,
             title: null,
             episodes: {},
             episodesLoad: { id: null, busy: false, failed: false },

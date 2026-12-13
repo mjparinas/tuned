@@ -11,15 +11,15 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ChannelQuality
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.HiddenGroups
-import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.OrderedGroups
 import com.tunedplayer.app.core.PinnedGroups
+import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.ProgrammeGenre
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleSort
-import com.tunedplayer.app.core.Trakt
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.data.FavouritesResolve
@@ -43,13 +43,11 @@ import com.tunedplayer.app.data.db.RegionCount
 import com.tunedplayer.app.data.db.SearchNames
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.db.SortFields
-import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.data.hiddenCountries
 import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
-import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.settings.PinActions
 import com.tunedplayer.app.ui.settings.PinResult
 import com.tunedplayer.app.ui.settings.matches
@@ -74,7 +72,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -100,7 +97,7 @@ sealed interface Filter {
     ) : Filter
 }
 
-private data class Query(
+internal data class Query(
     val hidden: List<String>,
     val adult: Boolean,
     val filter: Filter,
@@ -108,12 +105,20 @@ private data class Query(
     val now: Long,
 )
 
-/** What the Shows tab reads: the filters, the sort, the shows favourited whole, and whether to skip grouping. */
-private data class ShowsQuery(
+private data class MovieListQuery(
+    val q: Query,
+    val order: TitleSort.Order,
+    val langs: List<String>,
+    val genreMask: Int,
+)
+
+/** What the Shows tab reads: the filters, the sort, the shows favourited whole, whether to skip grouping, the genres. */
+internal data class ShowsQuery(
     val q: Query,
     val order: TitleSort.Order,
     val favs: List<String>,
     val flat: Boolean,
+    val genreMask: Int,
 )
 
 /** The browse lists' last lengths ([ListCounts]), in the cache folder. */
@@ -128,12 +133,17 @@ private data class LiveRegionsQuery(
     val adult: Boolean,
 )
 
-/** One per section. Lists are paged straight from Room, so 50,000 movies scroll as fast as 50. */
+/**
+ * One per section. Lists are paged straight from Room, so 50,000 movies scroll as fast as 50. Each browse shelf and
+ * filter owns a flow; Open on Favourites and empty-tab counts join that set rather than a second ViewModel.
+ */
+@Suppress("TooManyFunctions", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class BrowseViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
-    private val container = app.container
+    // Internal so [armLiveFlipContext] can live outside this class (LargeClass).
+    internal val container = app.container
     private val items = container.db.items()
 
     init {
@@ -186,7 +196,11 @@ class BrowseViewModel(
 
     fun search(kind: ContentKind): MutableStateFlow<String> = searches.getOrPut(kind) { MutableStateFlow("") }
 
-    private val settings: StateFlow<AppSettings?> = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    // Internal so [armLiveFlipContext] can live outside this class (LargeClass).
+    internal val settings: StateFlow<AppSettings?> = container.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Home shelves live beside this class so BrowseViewModel stays under detekt's LargeClass limit. */
+    private val home = BrowseHomeShelves(container, items, settings, viewModelScope)
 
     /**
      * The pinned groups, as [PinnedGroups] stores them: first in each tab's chip row. Declared before [channels], whose
@@ -233,12 +247,32 @@ class BrowseViewModel(
 
     /**
      * How long each list is, counted in the background so the first rows never wait on it ([QuickPagingSource]). The
-     * last lengths are kept in the cache folder, which signing out empties (data/AppReset).
+     * last lengths are kept in the cache folder, which signing out empties (data/AppReset). Internal so
+     * [armLiveFlipContext] can live outside this class (LargeClass).
      */
-    private val counts = ListCounts(container.db, viewModelScope, app.cacheDir.resolve(LIST_COUNTS_FILE))
+    internal val counts = ListCounts(container.db, viewModelScope, app.cacheDir.resolve(LIST_COUNTS_FILE))
 
     /** Live TV's quick filters (Sports, PPV, a country or a language), on top of the chip chosen. */
     val liveQuick = MutableStateFlow(LiveQuick())
+
+    /**
+     * The genres chosen on Movies and on Shows ([GenreChip]), each tab its own, on top of the chip chosen; a title is
+     * kept only when it is in all of them (docs/decisions/playlist.md › Genre filters).
+     */
+    val genres: Map<ContentKind, MutableStateFlow<Set<TitleGenre>>> =
+        mapOf(ContentKind.MOVIE to MutableStateFlow(emptySet()), ContentKind.SERIES to MutableStateFlow(emptySet()))
+
+    /** [genres] as the mask each list reads ([com.tunedplayer.app.data.db.GENRES_I]). */
+    private val genreMasks: Map<ContentKind, Flow<Int>> =
+        genres.mapValues { (_, chosen) -> chosen.map { TitleGenre.maskOf(it) }.distinctUntilChanged() }
+
+    /** Movies and Shows language chips ([LivePlace.Language]), sticky per profile like the other browse filters. */
+    private val titleLanguages = TitleLanguageBrowse(viewModelScope, container.db, settings)
+
+    fun titleLanguage(kind: ContentKind): MutableStateFlow<LivePlace.Language?> = titleLanguages.language(kind)
+
+    /** Countries among films or show episodes still on for [kind], for the language chip. */
+    fun titleRegions(kind: ContentKind): StateFlow<List<RegionCount>> = titleLanguages.regions(kind)
 
     init {
         // Locking adult categories again (in Settings, or a kids profile) takes the Adult filter off with them.
@@ -402,8 +436,33 @@ class BrowseViewModel(
         }
     }
 
+    private val posterLayouts = PosterLayoutModel(viewModelScope, settings, container.posterLayouts)
+
+    /** Poster density and chrome for Movies/Shows ([PosterLayout]), for the profile in use. Device-local per profile. */
+    val posterLayout: StateFlow<PosterLayout.Choice> get() = posterLayouts.choice
+
+    fun setPosterLayout(choice: PosterLayout.Choice) = posterLayouts.set(settings.value, choice)
+
     /** Ratings being looked up for Top rated ([TitleRatings]), for the sticky bar above the lists; null when none are. */
     val ratingProgress: StateFlow<TitleRatings.Progress?> get() = container.titleRatings.progress
+
+    /** Genres being looked up for the genre filters ([com.tunedplayer.app.data.TitleGenres]), for the sticky bar; null when none are. */
+    val genreProgress: StateFlow<TitleRatings.Progress?> get() = container.titleGenres.progress
+
+    init {
+        // While a genre is chosen, the titles whose TMDB genres aren't known yet are looked up in the background, after
+        // the first screen is up, and the list fills in as they land. Films then shows (one mutex), as Top rated does.
+        viewModelScope.launchSafely("BrowseViewModel") {
+            container.quietStart.await()
+            combine(genres.getValue(ContentKind.MOVIE), genres.getValue(ContentKind.SERIES)) { films, shows ->
+                films.isNotEmpty() to shows.isNotEmpty()
+            }.distinctUntilChanged()
+                .collectLatest { (films, shows) ->
+                    if (films) attempt("BrowseViewModel", "Film genres failed") { container.titleGenres.fill(tv = false) }
+                    if (shows) attempt("BrowseViewModel", "Show genres failed") { container.titleGenres.fill(tv = true) }
+                }
+        }
+    }
 
     init {
         // Top rated sorts on the rating each poster shows, TMDB's: while it's chosen, the titles TMDB hasn't been asked
@@ -422,21 +481,16 @@ class BrowseViewModel(
     }
 
     val movies: Flow<PagingData<ItemEntity>> =
-        combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE)) { q, order -> q to order }
-            .flatMapLatest { (q, order) ->
-                val list =
-                    QuickLists.titles(
-                        order,
-                        ContentKind.MOVIE.code,
-                        q.hidden,
-                        q.adult,
-                        (q.filter as? Filter.Group)?.name.takeIf { q.search.isEmpty() },
-                        q.filter == Filter.Favourites,
-                        q.search,
-                        Search.match(q.search),
-                        (q.filter as? Filter.OwnList)?.id ?: 0,
-                    )
-                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
+        combine(
+            combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE), titleLanguage(ContentKind.MOVIE)) { q, order, language ->
+                Triple(q, order, titleLanguageKeys(language))
+            },
+            genreMasks.getValue(ContentKind.MOVIE),
+        ) { (q, order, langs), mask -> MovieListQuery(q, order, langs, mask) }
+            .flatMapLatest { picked ->
+                Pager(config) {
+                    QuickPagingSource(container.db, counts, movieList(picked.q, picked.order, picked.langs, picked.genreMask))
+                }.flow
             }.cachedIn(viewModelScope)
 
     /**
@@ -467,172 +521,37 @@ class BrowseViewModel(
 
     val shows: Flow<PagingData<ShowSummary>> =
         combine(
-            query(ContentKind.SERIES),
-            sort(ContentKind.SERIES),
-            favouriteShows,
-            oneRowEach,
-        ) { q, order, favs, flat -> ShowsQuery(q, order, favs, flat) }
-            .flatMapLatest { shows ->
-                val (q, order, favs) = shows
-                val flat = shows.flat
-                val group = (q.filter as? Filter.Group)?.name
-                // Browsing reads the per-show table; a search or Favourites narrows the episodes themselves.
-                val list =
-                    if (q.search.isEmpty() && q.filter != Filter.Favourites) {
-                        QuickLists.showsTab(order, q.hidden, q.adult, group, flat)
-                    } else {
-                        QuickLists.shows(
-                            order,
-                            q.hidden,
-                            q.adult,
-                            group.takeIf { q.search.isEmpty() },
-                            q.filter == Filter.Favourites,
-                            q.search,
-                            Search.match(q.search),
-                            favs,
-                        )
-                    }
-                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
-            }.cachedIn(viewModelScope)
+            combine(query(ContentKind.SERIES), sort(ContentKind.SERIES), favouriteShows, oneRowEach) { q, order, favs, flat ->
+                ShowsQuery(q, order, favs, flat, genreMask = 0)
+            },
+            titleLanguage(ContentKind.SERIES),
+            genreMasks.getValue(ContentKind.SERIES),
+        ) { shows, language, mask ->
+            shows.copy(genreMask = mask) to titleLanguageKeys(language)
+        }.flatMapLatest { (shows, langs) ->
+            Pager(config) { QuickPagingSource(container.db, counts, showList(shows, langs)) }.flow
+        }.cachedIn(viewModelScope)
 
-    private val continueFlows = mutableMapOf<ContentKind, StateFlow<List<ContinueRow>>>()
-    private val recentlyAddedFlows = mutableMapOf<ContentKind, StateFlow<List<FavouriteCard>>>()
+    /** Visible Home / browse rows; see [BrowseHomeShelves.homeRows]. */
+    val homeRows get() = home.homeRows
 
-    /**
-     * Visible Home / browse rows for the profile in use, in order ([HomeRows]). Trakt's watchlist is left out while
-     * signed out of Trakt.
-     */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val homeRows: StateFlow<List<HomeRows.Id>> =
-        combine(
-            settings
-                .map { it?.profileId }
-                .distinctUntilChanged()
-                .flatMapLatest { id -> if (id == null) flowOf(null) else container.homeRows.flow(id) },
-            container.trakt.session,
-        ) { stored, session ->
-            HomeRows.visible(stored) { id -> id != HomeRows.Id.TRAKT_WATCHLIST || session != null }
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.Eagerly,
-            HomeRows.visible(null) { it != HomeRows.Id.TRAKT_WATCHLIST },
-        )
+    /** Custom Trakt / TMDB carousels; see [BrowseHomeShelves.customCarousels]. */
+    fun customCarousels(kind: ContentKind) = home.customCarousels(kind)
 
-    /** Continue Watching for Movies (kind MOVIE) or Shows (episodes, kind SERIES). */
-    fun continueWatching(kind: ContentKind): StateFlow<List<ContinueRow>> = continueFlows.getOrPut(kind) {
-        settings
-            .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
-            .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) -> items.continueWatching(kind.code, hidden, adult) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    }
+    /** Continue Watching for Movies or Shows; see [BrowseHomeShelves.continueWatching]. */
+    fun continueWatching(kind: ContentKind) = home.continueWatching(kind)
 
-    /** Newest titles for the Recently added Home row on Movies or Shows. */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun recentlyAdded(kind: ContentKind): StateFlow<List<FavouriteCard>> = recentlyAddedFlows.getOrPut(kind) {
-        settings
-            .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
-            .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) ->
-                if (kind == ContentKind.SERIES) {
-                    container.db.shows().recentlyAdded(hidden, adult).map { rows ->
-                        rows.map { FavouriteCard("s:${it.showKey}", null, it.showKey, it.showName, it.logo) }
-                    }
-                } else {
-                    container.db.library().recentlyAdded(kind.code, hidden, adult).map { rows ->
-                        rows.map { FavouriteCard("m:${it.id}", it.id, null, it.name, it.logo) }
-                    }
-                }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    }
+    /** Recently added Home row; see [BrowseHomeShelves.recentlyAdded]. */
+    fun recentlyAdded(kind: ContentKind) = home.recentlyAdded(kind)
 
-    /**
-     * Trakt watchlist titles that match the playlist, for the Home row. Empty while signed out, while Trakt has none,
-     * or when nothing in the playlist matches — never opens a stream. Matching reads the catalogue already on the device
-     * (same path as history import), not a speculative stream.
-     */
-    fun traktWatchlist(kind: ContentKind): StateFlow<List<FavouriteCard>> = container.trakt.session
-        .flatMapLatest { session ->
-            flow {
-                if (session == null || kind == ContentKind.LIVE) {
-                    emit(emptyList())
-                    return@flow
-                }
-                emit(loadTraktWatchlist(kind))
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Trakt watchlist matches; see [BrowseHomeShelves.traktWatchlist]. */
+    fun traktWatchlist(kind: ContentKind) = home.traktWatchlist(kind)
 
-    private suspend fun loadTraktWatchlist(kind: ContentKind): List<FavouriteCard> =
-        attempt("BrowseViewModel", "Couldn't match Trakt's watchlist") {
-            when (kind) {
-                ContentKind.MOVIE -> {
-                    val wanted = container.trakt.watchlistFilms().orEmpty()
-                    if (wanted.isEmpty()) return@attempt emptyList()
-                    val local =
-                        offMain {
-                            container.db.openHelper.readableDatabase.query(TRAKT_FILMS_SQL).use { c ->
-                                buildList {
-                                    while (c.moveToNext()) {
-                                        add(Trakt.localFilm(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getInt(2)))
-                                    }
-                                }
-                            }
-                        }
-                    val ids =
-                        Trakt
-                            .matchFilms(local, wanted)
-                            .map { it.itemId }
-                            .distinct()
-                            .take(24)
-                    if (ids.isEmpty()) return@attempt emptyList()
-                    val byId = items.getAll(ids).associateBy { it.id }
-                    ids.mapNotNull { id -> byId[id]?.let { FavouriteCard("m:${it.id}", it.id, null, it.name, it.logo) } }
-                }
+    /** TMDB episode names for Continue Watching; see [BrowseHomeShelves.continueNames]. */
+    val continueNames get() = home.continueNames
 
-                ContentKind.SERIES -> {
-                    val wanted = container.trakt.watchlistShows().orEmpty()
-                    if (wanted.isEmpty()) return@attempt emptyList()
-                    val shows =
-                        offMain {
-                            container.db.openHelper.readableDatabase.query(TRAKT_SHOWS_SQL).use { c ->
-                                buildList {
-                                    while (c.moveToNext()) {
-                                        add(Triple(c.getString(0), c.getString(1), c.getString(2)))
-                                    }
-                                }
-                            }
-                        }
-                    val byTitle = shows.groupBy { Trakt.localFilm(0, it.second, year = null).title }
-                    wanted
-                        .mapNotNull { film -> byTitle[Trakt.localFilm(0, film.title, film.year).title]?.firstOrNull() }
-                        .distinctBy { it.first }
-                        .take(24)
-                        .map { (showKey, showName, logo) -> FavouriteCard("s:$showKey", null, showKey, showName, logo) }
-                }
-
-                ContentKind.LIVE -> {
-                    emptyList()
-                }
-            }
-        }.getOrDefault(emptyList())
-
-    private val episodeNames = MutableStateFlow<Map<Long, String>>(emptyMap())
-    private val askedNames = mutableSetOf<Long>()
-
-    /** TMDB's names for the episodes in Continue Watching ("Kamp Krusty"), by item id, as they become known. */
-    val continueNames: StateFlow<Map<Long, String>> = episodeNames
-
-    /** Looks up one episode's TMDB name: from the device when known, else one cached TMDB request per season. */
-    fun loadEpisodeName(row: ContinueRow) {
-        val show = row.showName ?: return
-        val season = row.season ?: return
-        val episode = row.episode ?: return
-        if (!askedNames.add(row.id)) return
-        viewModelScope.launchSafely("BrowseViewModel") {
-            val info = container.metadata.cachedEpisode(show, season, episode) ?: container.metadata.episode(show, season, episode)
-            info?.name?.let { name -> episodeNames.value += row.id to name }
-        }
-    }
+    /** Looks up one Continue Watching episode's TMDB name. */
+    fun loadEpisodeName(row: ContinueRow) = home.loadEpisodeName(row)
 
     fun groups(kind: ContentKind): StateFlow<List<GroupCount>> = groupFlows.getOrPut(kind) {
         // orderedGroups is read from settings here (not combine(orderedGroups)): a second combine with that
@@ -671,7 +590,7 @@ class BrowseViewModel(
     val progress: StateFlow<SyncProgress?> =
         container.scheduler.progress.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Only refreshes the person started show above the lists; scheduled ones run unseen. */
+    /** Person-started refreshes get the loud step bar; scheduled ones use the quieter Updating cue. */
     val requestedProgress: StateFlow<SyncProgress?> =
         container.scheduler.requestedProgress.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -703,12 +622,36 @@ class BrowseViewModel(
             .mapLatest { container.db.libraryCounts().counts() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryCounts(0, 0, 0))
 
+    /**
+     * Catalogue presence after adult/kids and hide filters — Home drops Movies/Shows when the matching count is zero.
+     * Null until the first Room answer so a zero placeholder is not mistaken for an empty Movies/Shows catalogue.
+     * Raw [libraryCountsFlow] stays for import banners (unfiltered totals).
+     */
+    val visibleLibraryCountsFlow: StateFlow<LibraryCounts?> =
+        combine(
+            items.countFlow(),
+            settings.map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }.distinctUntilChanged(),
+        ) { _, filter -> filter }
+            .mapLatest { (hidden, adult) -> container.db.libraryCounts().visibleCounts(hidden, adult) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val lastError = settings.map { it?.lastSyncError.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     fun refresh() = container.scheduler.refreshNow()
 
     /** How many channels, films and shows the first download brought in, for its "All set" moment. */
     suspend fun libraryCounts(): LibraryCounts = container.db.libraryCounts().counts()
+
+    /**
+     * Settings › Open on › Favourites: Live TV with the Favourites chip on. Waits for the profile's saved filters so
+     * this wins over a restored All/category chip for that open.
+     */
+    fun openLiveFavourites() {
+        viewModelScope.launchSafely("BrowseViewModel") {
+            withTimeoutOrNull(RESTORE_WAIT_MS) { restored.first { it } }
+            filter(ContentKind.LIVE).value = Filter.Favourites
+        }
+    }
 
     /** Home has drawn: the work held for a quiet start can begin ([com.tunedplayer.app.work.QuietStart]). */
     fun homeShown() {
@@ -843,12 +786,30 @@ class BrowseViewModel(
 
     /** Everything chosen on the tabs, as it changes. */
     private fun chosen(): Flow<SavedFilters> = combine(
-        filter(ContentKind.LIVE),
-        filter(ContentKind.MOVIE),
-        filter(ContentKind.SERIES),
-        liveQuick,
-    ) { live, movies, shows, quick ->
-        SavedFilters(mapOf(ContentKind.LIVE to live, ContentKind.MOVIE to movies, ContentKind.SERIES to shows), quick)
+        combine(
+            filter(ContentKind.LIVE),
+            filter(ContentKind.MOVIE),
+            filter(ContentKind.SERIES),
+            liveQuick,
+            combine(genres.getValue(ContentKind.MOVIE), genres.getValue(ContentKind.SERIES)) { m, s -> m to s },
+        ) { live, movies, shows, quick, (movieGenres, showGenres) ->
+            SavedFilters(
+                mapOf(ContentKind.LIVE to live, ContentKind.MOVIE to movies, ContentKind.SERIES to shows),
+                quick,
+                movieGenres,
+                showGenres,
+            )
+        },
+        titleLanguage(ContentKind.MOVIE),
+        titleLanguage(ContentKind.SERIES),
+    ) { base, movieLang, showLang ->
+        base.copy(
+            languages =
+                buildMap {
+                    movieLang?.let { put(ContentKind.MOVIE, it) }
+                    showLang?.let { put(ContentKind.SERIES, it) }
+                },
+        )
     }.distinctUntilChanged()
 
     /** Puts [profileId]'s saved filters in place; nothing saved, or unreadable, is nothing chosen. */
@@ -857,6 +818,8 @@ class BrowseViewModel(
         val saved = SavedFilters.decode(text)
         ContentKind.entries.forEach { filter(it).value = saved.chip(it) }
         liveQuick.value = saved.live
+        genres.forEach { (kind, chosen) -> chosen.value = saved.genres(kind) }
+        titleLanguages.restore(saved)
         restored.value = true
         ContentKind.entries.forEach { kind -> forgetIfGone(kind, saved.chip(kind)) }
     }
@@ -895,8 +858,5 @@ class BrowseViewModel(
 
         /** How long a saved category waits for the tab's categories before it is trusted as it is. */
         const val GONE_WAIT_MS = 15_000L
-
-        val TRAKT_FILMS_SQL = "SELECT id, name, year FROM items WHERE kind = ${ContentKind.MOVIE.code}"
-        const val TRAKT_SHOWS_SQL = "SELECT showKey, showName, logo FROM show_groups GROUP BY showKey"
     }
 }

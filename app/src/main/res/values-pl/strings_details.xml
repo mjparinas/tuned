@@ -3,8 +3,15 @@
     <string name="details_trailer">Zwiastun</string>
     <string name="details_play">Odtwórz</string>
     <string name="details_resume">Wznów</string>
+    <string name="details_play_source">Odtwórz z</string>
     <string name="details_cast">Obsada</string>
     <string name="play_now">Odtwórz teraz</string>
+    <string name="details_age_rating">Kategoria wiekowa %1$s</string>
     <string name="details_source">Szczegóły z The Movie Database (TMDB)</string>
     <string name="details_no_key">Ta kompilacja nie ma klucza TMDB, więc oceny, opisy i zwiastuny są wyłączone.</string>
+    <string name="details_scores_source">Tomatometer, Popcornmeter i IMDb przez MDBList</string>
+    <string name="score_tomatometer_a11y">Tomatometer %1$d%%</string>
+    <string name="score_popcornmeter_a11y">Popcornmeter %1$d%%</string>
+    <string name="score_imdb_a11y">Ocena IMDb %1$s</string>
+    <string name="score_imdb_a11y_votes">Ocena IMDb %1$s z %2$s głosów</string>
 </resources>

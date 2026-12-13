@@ -19,6 +19,7 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteOrderRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
+import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
 import com.tunedplayer.app.ui.MergeGroupsRoute
@@ -90,6 +91,12 @@ internal fun ChannelsPage(
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SettingRow(
+        stringResource(R.string.settings_home_carousels),
+        stringResource(R.string.settings_home_carousels_summary),
+        onClick = { onOpen(HomeCarouselsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
         stringResource(R.string.settings_favourite_order),
         stringResource(R.string.settings_favourite_order_summary),
         onClick = { onOpen(FavouriteOrderRoute) },
@@ -145,6 +152,7 @@ internal fun ChannelsPage(
 private fun startTabLabel(tab: StartTab): Int = when (tab) {
     StartTab.HOME -> R.string.tab_for_you
     StartTab.LIVE -> R.string.tab_live
+    StartTab.FAVOURITES -> R.string.filter_favourites
     StartTab.MOVIES -> R.string.tab_movies
     StartTab.SHOWS -> R.string.tab_shows
     StartTab.LAST -> R.string.start_tab_last

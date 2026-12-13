@@ -20,6 +20,10 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest first: the newest episode or the provider's last change. */
@@ -28,6 +32,10 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest release year first, shows without one last. */
@@ -36,6 +44,10 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
@@ -44,6 +56,32 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
+    ): Flow<List<ShowSummary>>
+
+    /**
+     * Shows with new episodes for the profile in use (opened before, so [seen_episodes] has the show). For you / Home
+     * **New for you** — Room only, never opens a stream. Most new first, then newest addition.
+     */
+    @Query(
+        """
+        $SHOWS_TAB
+        HAVING $SHOWS_NEW_COUNT > 0
+        ORDER BY newEpisodes DESC, MAX(s.added) DESC, MIN(s.sortOrder)
+        LIMIT $HOME_SHELF
+        """,
+    )
+    fun homeNewShows(
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): Flow<List<ShowSummary>>
 
     /**
@@ -55,6 +93,10 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], A to Z by title without tags. */
@@ -63,6 +105,10 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     @Query("DELETE FROM show_groups")
@@ -185,20 +231,26 @@ interface ShowDao {
 
 private const val DETAILS_BATCH = 500
 
-/** How many episodes of a show this profile has started are still unseen. */
-private const val SHOWS_TAB_NEW =
+/** How many episodes of a show this profile has opened are still unseen (expression, for HAVING). */
+internal const val SHOWS_NEW_COUNT =
     "CASE WHEN s.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME) THEN (" +
         "SELECT COUNT(*) FROM items e WHERE e.kind = 2 AND e.showKey = s.showKey " +
         "AND e.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)" +
-        ") ELSE 0 END AS newEpisodes"
+        ") ELSE 0 END"
 
-/** The rows of [ShowGroupEntity] the Shows tab keeps: hidden countries and groups out, the group chip narrows. */
+/** [SHOWS_NEW_COUNT] as the Shows-tab / shelf column. */
+private const val SHOWS_TAB_NEW = "$SHOWS_NEW_COUNT AS newEpisodes"
+
+/** The rows of [ShowGroupEntity] the Shows tab keeps: hidden countries and groups out, language and group chips narrow. */
 internal const val SHOWS_TAB_WHERE = """
         WHERE COALESCE(s.region, 'none') NOT IN (:hidden) AND ('g:2:' || s.groupName) NOT IN (:hidden)
             AND (:adult OR s.adult = 0)
             $KIDS_ONLY_S
             $ROUND_THE_CLOCK_S
+            $TITLE_LANG_S
             AND (:group IS NULL OR s.groupName = :group)
+            $LIBRARY_COPY_SHOWS_HIDDEN
+            $GENRES_S
 """
 
 /**

@@ -3,8 +3,15 @@
     <string name="details_trailer">الإعلان</string>
     <string name="details_play">تشغيل</string>
     <string name="details_resume">متابعة</string>
+    <string name="details_play_source">تشغيل من</string>
     <string name="details_cast">طاقم التمثيل</string>
     <string name="play_now">تشغيل الآن</string>
+    <string name="details_age_rating">التصنيف العمري %1$s</string>
     <string name="details_source">التفاصيل من The Movie Database (TMDB)</string>
     <string name="details_no_key">هذا الإصدار بلا مفتاح TMDB، لذا التقييمات والملخصات والإعلانات متوقفة.</string>
+    <string name="details_scores_source">Tomatometer وPopcornmeter وIMDb عبر MDBList</string>
+    <string name="score_tomatometer_a11y">مقياس الطماطم %1$d%%</string>
+    <string name="score_popcornmeter_a11y">مقياس الفشار %1$d%%</string>
+    <string name="score_imdb_a11y">تقييم IMDb %1$s</string>
+    <string name="score_imdb_a11y_votes">تقييم IMDb %1$s من %2$s صوتًا</string>
 </resources>

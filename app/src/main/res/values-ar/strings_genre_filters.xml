@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_filters">الأنواع</string>
+    <string name="vod_filters_title">التصفية حسب النوع</string>
+    <string name="vod_filters_hint">يعرض العناوين التي تنتمي إلى كل نوع تختاره</string>
+    <string name="vod_filters_clear">مسح الأنواع</string>
+    <string name="vod_filters_done">تم</string>
+    <string name="vod_filters_none">لا شيء يطابق كل هذه الأنواع</string>
+    <string name="vod_filters_more">%1$s +%2$d</string>
+    <string name="vod_genres_preparing">جارٍ تجهيز الأنواع…</string>
+    <string name="vod_genres_progress">جارٍ جلب الأنواع: %1$s من %2$s</string>
+    <string name="vod_genre_action">أكشن</string>
+    <string name="vod_genre_adventure">مغامرة</string>
+    <string name="vod_genre_animation">رسوم متحركة</string>
+    <string name="vod_genre_comedy">كوميديا</string>
+    <string name="vod_genre_crime">جريمة</string>
+    <string name="vod_genre_documentary">وثائقي</string>
+    <string name="vod_genre_drama">دراما</string>
+    <string name="vod_genre_family">عائلي</string>
+    <string name="vod_genre_fantasy">فانتازيا</string>
+    <string name="vod_genre_history">تاريخي</string>
+    <string name="vod_genre_horror">رعب</string>
+    <string name="vod_genre_music">موسيقى</string>
+    <string name="vod_genre_mystery">غموض</string>
+    <string name="vod_genre_romance">رومانسي</string>
+    <string name="vod_genre_sci_fi">خيال علمي</string>
+    <string name="vod_genre_thriller">إثارة</string>
+    <string name="vod_genre_war">حرب</string>
+    <string name="vod_genre_western">غربي</string>
+</resources>

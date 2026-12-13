@@ -243,6 +243,8 @@ export const it: Strings = {
     markUnwatched: "Segna come non visto",
     markSeasonWatched: "Segna la stagione come vista",
     markSeasonUnwatched: "Segna la stagione come non vista",
+    markShowWatched: "Segna la serie come vista",
+    markShowUnwatched: "Segna la serie come non vista",
     episodeNew: "Nuovo",
     newEpisodes: (n: number) => `${num(n)} ${n === 1 ? "nuovo" : "nuovi"}`,
     sortButton: (order: string) => `Ordina: ${order}`,

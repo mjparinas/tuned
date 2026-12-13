@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
+import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
 import com.tunedplayer.app.ui.common.LocalChannelLocks
@@ -71,6 +73,7 @@ import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberFastScroll
 import com.tunedplayer.app.ui.common.rememberTick
+import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedList
@@ -98,11 +101,19 @@ internal fun LiveTab(
             television = isTelevision(),
             widthDp = windowWidthDp(),
         )
+    // Keep Favourites / Search / filters as the player's flip list (UHF-style context).
+    val scope = rememberCoroutineScope()
+    val playFromList: (Long) -> Unit = { id ->
+        scope.launchSafely("LiveFlip") {
+            vm.armLiveFlipContext()
+            onPlay(id)
+        }
+    }
     when (mode) {
         LiveGuide.Mode.GRID -> {
             val channels = vm.channels.collectAsLazyPagingItems()
             Box(Modifier.fillMaxSize()) {
-                GuideGridView(channels, settings.guideDays, settings.channelColours, onPlay, onOpenGuide)
+                GuideGridView(channels, settings.guideDays, settings.channelColours, playFromList, onOpenGuide)
                 NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
                 NoPicks(channels, vm, ContentKind.LIVE)
                 NoQuickMatches(channels, vm)
@@ -118,7 +129,7 @@ internal fun LiveTab(
                     showNumbers = settings.channelNumbers,
                     alwaysShowScrollbar = settings.alwaysShowScrollbar,
                     favourites = favourites,
-                    onPlay = onPlay,
+                    onPlay = playFromList,
                     onOpenGuide = onOpenGuide,
                     onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
                 )
@@ -135,7 +146,7 @@ internal fun LiveTab(
                 settings.channelNumbers,
                 settings.alwaysShowScrollbar,
                 settings.channelColours,
-                onPlay,
+                playFromList,
                 onOpenGuide,
                 onSearchEverything,
                 focusReturn,
@@ -166,6 +177,7 @@ private fun LiveList(
     val canEditChannel = !isTelevision()
     val state = rememberLazyListState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(channels, listState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         if (channels.firstLoad) {
@@ -183,6 +195,7 @@ private fun LiveList(
                 modifier = Modifier.fillMaxSize().tvPagedList(focus, state),
                 contentPadding = LIST_PADDING,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                flingBehavior = fling,
             ) {
                 items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
                     val channel = channels[index]

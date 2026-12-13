@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_carousels">自定义主页</string>
+    <string name="settings_home_carousels_summary">用 Trakt 列表和 TMDB Discover 打造自己的货架</string>
+    <string name="settings_home_carousels_hint">主页只显示播放列表中的标题。不会预览流。更改会与 Tuned 账户同步。</string>
+    <string name="settings_home_carousels_from_rows">自己创建…</string>
+    <string name="settings_home_carousels_add">添加轮播</string>
+    <string name="settings_home_carousels_add_trakt">添加 Trakt 列表</string>
+    <string name="settings_home_carousels_add_tmdb">添加 TMDB Discover</string>
+    <string name="settings_home_carousels_empty">还没有自定义货架。添加 Trakt 列表或 TMDB Discover 订阅源。</string>
+    <string name="settings_home_carousels_unavailable">登录 Trakt，或使用带有 TMDB 密钥的版本，才能添加自定义货架。</string>
+    <string name="settings_home_carousels_edit">编辑 %1$s</string>
+    <string name="settings_home_carousels_edit_title">编辑轮播</string>
+    <string name="settings_home_carousels_remove">移除</string>
+    <string name="settings_home_carousels_remove_title">移除此轮播？</string>
+    <string name="settings_home_carousels_remove_body">“%1$s”将从主页消失。播放列表不变。</string>
+    <string name="settings_home_carousels_kind">类型</string>
+    <string name="settings_home_carousels_kind_trakt">Trakt 列表</string>
+    <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_title">主页上的名称</string>
+    <string name="settings_home_carousels_trakt_list">你的列表</string>
+    <string name="settings_home_carousels_trakt_pick">选择列表</string>
+    <string name="settings_home_carousels_trakt_loading">正在加载 Trakt 列表…</string>
+    <string name="settings_home_carousels_trakt_user">公开用户名（可选）</string>
+    <string name="settings_home_carousels_trakt_user_hint">留空表示你自己的列表。公开列表请填写所有者的用户名。</string>
+    <string name="settings_home_carousels_trakt_list_id">列表 id 或 slug</string>
+    <string name="settings_home_carousels_media">标题</string>
+    <string name="settings_home_carousels_media_both">电影和剧集</string>
+    <string name="settings_home_carousels_sort">排序</string>
+    <string name="settings_home_carousels_sort_popular">热门</string>
+    <string name="settings_home_carousels_sort_rating">高分</string>
+    <string name="settings_home_carousels_sort_newest">最新</string>
+    <string name="settings_home_carousels_sort_revenue">票房最高</string>
+    <string name="settings_home_carousels_language">语言（可选）</string>
+    <string name="settings_home_carousels_language_hint">两字母代码，如 en 或 fr。留空表示任意。</string>
+    <string name="settings_home_carousels_year_from">起始年份</string>
+    <string name="settings_home_carousels_year_to">结束年份</string>
+</resources>

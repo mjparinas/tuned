@@ -236,6 +236,8 @@ export const hi: Strings = {
     markUnwatched: "नहीं देखा मार्क करें",
     markSeasonWatched: "सीज़न देखा गया मार्क करें",
     markSeasonUnwatched: "सीज़न नहीं देखा मार्क करें",
+    markShowWatched: "शो देखा गया मार्क करें",
+    markShowUnwatched: "शो नहीं देखा मार्क करें",
     episodeNew: "नया",
     newEpisodes: (n: number) => (n === 1 ? `${num(n)} नया` : `${num(n)} नए`),
     sortButton: (order: string) => `क्रम: ${order}`,

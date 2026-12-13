@@ -32,6 +32,7 @@ import kotlinx.serialization.json.putJsonArray
  * playlist and guide aren't in it: they download again from the synced logins. (Backup files were removed, Melvin,
  * 2026-11-18.)
  */
+@Suppress("LongParameterList") // One store per backup area (credentials, settings, profiles, Trakt, Home rows, …).
 class SyncCopyRepository(
     private val credentials: CredentialStore,
     private val settings: SettingsRepository,
@@ -42,6 +43,7 @@ class SyncCopyRepository(
     private val intros: IntroStore,
     private val series: SeriesRuleStore,
     private val homeRows: HomeRowStore,
+    private val homeCarousels: HomeCarouselStore,
 ) {
     /** What taking a copy changed here. */
     data class Applied(
@@ -254,7 +256,7 @@ class SyncCopyRepository(
                         .all()
                         .map { GroupMerge(it.sourceGroup, it.targetGroup) }
                         .sortedBy { it.sourceGroup },
-                profiles = ProfileSync(db, homeRows).profiles(),
+                profiles = ProfileSync(db, homeRows, homeCarousels).profiles(),
                 guideFixes =
                     db
                         .sync()
@@ -304,7 +306,7 @@ class SyncCopyRepository(
         val refreshBefore = settings.snapshot()[REFRESH_KEY]
         settings.restore(contents.settings.decoded(), takenFrom?.let { decodeContents(it).settings.decoded() })
         if (contents.profiles.isNotEmpty()) {
-            ProfileSync(db, homeRows).replace(contents.profiles)
+            ProfileSync(db, homeRows, homeCarousels).replace(contents.profiles)
             profiles.sync()
         } else {
             applyLegacyLibrary(contents)

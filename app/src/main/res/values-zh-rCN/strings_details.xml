@@ -3,8 +3,15 @@
     <string name="details_trailer">预告片</string>
     <string name="details_play">播放</string>
     <string name="details_resume">继续</string>
+    <string name="details_play_source">选择来源播放</string>
     <string name="details_cast">演员</string>
     <string name="play_now">立即播放</string>
+    <string name="details_age_rating">年龄分级 %1$s</string>
     <string name="details_source">详情来自 The Movie Database (TMDB)</string>
     <string name="details_no_key">此版本没有 TMDB 密钥，因此评分、简介和预告片均不可用。</string>
+    <string name="details_scores_source">Tomatometer、Popcornmeter 和 IMDb 来自 MDBList</string>
+    <string name="score_tomatometer_a11y">烂番茄新鲜度 %1$d%%</string>
+    <string name="score_popcornmeter_a11y">爆米花指数 %1$d%%</string>
+    <string name="score_imdb_a11y">IMDb 评分 %1$s</string>
+    <string name="score_imdb_a11y_votes">IMDb 评分 %1$s，共 %2$s 票</string>
 </resources>

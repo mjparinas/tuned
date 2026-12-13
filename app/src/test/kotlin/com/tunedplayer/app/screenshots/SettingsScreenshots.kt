@@ -26,6 +26,7 @@ import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.ui.SettingsPageRoute
@@ -265,6 +266,10 @@ class SettingsScreenshots : Screenshots() {
     @Test
     fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
 
+    /** Settings › Custom Home: add Trakt / TMDB carousels (docs/decisions/home.md). */
+    @Test
+    fun homeCarousels() = shot("settings-home-carousels", HomeCarouselsRoute, wait = text(R.string.settings_home_carousels_hint))
+
     /** Settings › Channels and lists › Search all playlists (docs/decisions/playlist.md). */
     @Test
     fun searchAllPlaylists() = shot(
@@ -338,6 +343,19 @@ class SettingsScreenshots : Screenshots() {
         SettingsRoute,
         wait = "filters chosen on each tab",
         overlay = { WhatsNew(SAMPLE_CHANGES, onDismiss = {}) },
+    )
+
+    /** Settings › Guide and refresh: Last refreshed so people trust the cache (quiet refresh confidence). */
+    @Test
+    fun lastRefreshed() = shot(
+        "settings-last-refreshed",
+        SettingsPageRoute(SettingsPage.GUIDE.name),
+        wait = text(R.string.settings_last_refreshed),
+        settings =
+            DARK.copy(
+                lastPlaylistSync = System.currentTimeMillis() - 2 * 60 * 60 * 1000L,
+                lastGuideSync = System.currentTimeMillis() - 90 * 60 * 1000L,
+            ),
     )
 
     /** Settings › Guide and refresh › Notifications, which opens Android's page for the dot on the app icon. */

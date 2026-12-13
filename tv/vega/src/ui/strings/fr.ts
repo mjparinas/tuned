@@ -245,6 +245,8 @@ export const fr: Strings = {
     markUnwatched: "Marquer comme non vu",
     markSeasonWatched: "Marquer la saison comme vue",
     markSeasonUnwatched: "Marquer la saison comme non vue",
+    markShowWatched: "Marquer la série comme vue",
+    markShowUnwatched: "Marquer la série comme non vue",
     episodeNew: "Nouveau",
     newEpisodes: (n: number) => `${num(n)} ${n === 1 ? "nouveau" : "nouveaux"}`,
     sortButton: (order: string) => `Trier : ${order}`,

@@ -154,8 +154,29 @@ internal const val LIVE_QUICK_ROWS =
 const val LIVE_QUICK = "$LIVE_QUICK_ROWS AND (:genre = 0 OR p.genre = :genre)"
 
 /**
+ * Movies/Shows language chip: keep rows whose [ItemEntity.region] is in `:langs`, or every language when `any` is in
+ * `:langs` (same shape as [LIVE_QUICK_ROWS]'s country/language keys). Untagged rows (`region` NULL) match no language,
+ * so a chosen language leaves them out. Uses the region index — never re-parses names.
+ */
+internal const val TITLE_LANG = "AND ('any' IN (:langs) OR i.region IN (:langs))"
+
+/** [TITLE_LANG] for the per-show table ([ShowGroupEntity]). */
+internal const val TITLE_LANG_S = "AND ('any' IN (:langs) OR s.region IN (:langs))"
+
+/**
+ * The genre filters ([com.tunedplayer.app.core.TitleGenre]): `:genreMask` is the genres chosen, 0 for none, and a title
+ * is kept only when it is in every one of them (Melvin, 2026-12-12: mix and match). It reads the mask kept on each row
+ * ([TitleGenresSql]), one bit test per row; a title TMDB hasn't answered for yet has none, so it waits until it has.
+ */
+internal const val GENRES_I = "AND (:genreMask = 0 OR (i.genreMask & :genreMask) = :genreMask)"
+
+/** [GENRES_I] for the per-show table. */
+internal const val GENRES_S = "AND (:genreMask = 0 OR (s.genreMask & :genreMask) = :genreMask)"
+
+/**
  * Movies (or any one kind) with everything that narrows the tab: hidden countries and groups, the group chip,
- * Favourites, one of the person's own lists and the search. Each sort adds its own ORDER BY ([ItemDao.items]).
+ * Favourites, one of the person's own lists, the language chip and the search. Each sort adds its own ORDER BY
+ * ([ItemDao.items]).
  */
 internal const val TITLE_FILTER = """
         WHERE i.kind = :kind
@@ -164,10 +185,13 @@ internal const val TITLE_FILTER = """
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
+            $TITLE_LANG
             AND (:group IS NULL OR i.groupName = :group)
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME))
             AND (:listId = 0 OR i.id IN (SELECT itemId FROM list_items WHERE listId = :listId))
             AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match))
+            $LIBRARY_COPY_FILMS_HIDDEN
+            $GENRES_I
 """
 
 /** One row per show, from its episodes, with how many the profile hasn't seen of a show it has started. */
@@ -191,10 +215,14 @@ internal const val SHOW_FILTER = """
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
+            $TITLE_LANG
             AND (:group IS NULL OR i.groupName = :group)
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME)
                 OR i.showKey IN (:favouriteShows))
             AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match))
+            $LIBRARY_COPY_SHOW_ITEMS_HIDDEN
+            AND (:genreMask = 0 OR i.showKey IN (
+                SELECT g.showKey FROM show_groups g WHERE (g.genreMask & :genreMask) = :genreMask))
         GROUP BY showKey
 """
 

@@ -11,7 +11,9 @@
     <string name="for_you_favourite_channels">Favourite channels</string>
     <string name="for_you_favourite_movies">Favourite movies</string>
     <string name="for_you_favourite_shows">Favourite shows</string>
+    <string name="for_you_new">New for you</string>
     <string name="for_you_watchlist">Trakt watchlist</string>
+    <string name="for_you_because_you_watched">Because you watched %1$s</string>
     <string name="for_you_trending_movies">Trending movies</string>
     <string name="for_you_trending_shows">Trending shows</string>
     <string name="for_you_popular_movies">Popular movies</string>

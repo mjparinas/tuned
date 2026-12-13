@@ -101,8 +101,24 @@ interface LibraryDao {
     @Upsert
     suspend fun upsertProgress(history: HistoryEntity)
 
+    /**
+     * Saves where a film or episode was left, or a live channel visit for Recent. Live channels never keep a resume
+     * position — even if a player reported a duration — so they cannot clutter Continue watching (UHF hygiene).
+     */
     @Transaction
-    suspend fun saveProgress(history: HistoryEntity) = upsertProgress(history.copy(profileId = currentProfile() ?: Profiles.FIRST))
+    suspend fun saveProgress(history: HistoryEntity) {
+        upsertProgress(history.copy(profileId = currentProfile() ?: Profiles.FIRST))
+        zeroLiveResume(history.itemId)
+    }
+
+    /** If [itemId] is a live channel, drop any resume times so Recent stays visit-only. */
+    @Query(
+        """
+        UPDATE history SET positionMs = 0, durationMs = 0
+        WHERE itemId = :itemId AND itemId IN (SELECT id FROM items WHERE kind = 0)
+        """,
+    )
+    suspend fun zeroLiveResume(itemId: Long)
 
     @Query("SELECT * FROM history WHERE itemId = :itemId AND profileId = $ME")
     suspend fun progress(itemId: Long): HistoryEntity?
@@ -116,6 +132,26 @@ interface LibraryDao {
     /** Films and episodes counted as watched: played to the end, or marked by hand. */
     @Query("SELECT itemId FROM history WHERE profileId = $ME AND durationMs > 0 AND positionMs >= durationMs * 92 / 100")
     fun watchedIds(): Flow<List<Long>>
+
+    /**
+     * Shows whose every real episode on the device is watched (92% or marked). Stand-in rows (`xtream-series:`,
+     * `m3u-show:` and the other API/portal/media prefixes) are left out, so a never-opened show never counts as done.
+     */
+    @Query(
+        """
+        SELECT showKey FROM items
+        WHERE kind = 2 AND showKey IS NOT NULL
+            AND url NOT LIKE 'm3u-show:%' AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
+            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
+        GROUP BY showKey
+        HAVING COUNT(*) > 0
+            AND SUM(CASE WHEN id IN (
+                SELECT itemId FROM history
+                WHERE profileId = $ME AND durationMs > 0 AND positionMs >= durationMs * 92 / 100
+            ) THEN 1 ELSE 0 END) = COUNT(*)
+        """,
+    )
+    fun watchedShowKeys(): Flow<List<String>>
 
     /** Marks [ids] watched without playing them: a finished entry, so they leave Continue Watching too. */
     @Transaction

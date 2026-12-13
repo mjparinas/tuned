@@ -29,9 +29,12 @@ import { DEFAULT_SMALL_SETTINGS, SMALL_SETTING_CHOICES } from "./small-settings.
 import { isSortOrder, type SortOrder } from "./sort.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 
-/** Settings › Open on, Android's `StartTab` names: For you (HOME), Live TV, Movies, Shows or Where I left off. */
-export type StartTab = "HOME" | "LIVE" | "MOVIES" | "SHOWS" | "LAST";
-export const START_TABS: readonly StartTab[] = ["HOME", "LIVE", "MOVIES", "SHOWS", "LAST"];
+/**
+ * Settings › Open on, Android's `StartTab` names: For you (HOME), Live TV, Favourites (Live + Favourites chip on
+ * Android; TVs open Live until a follow-up applies the chip), Movies, Shows or Where I left off.
+ */
+export type StartTab = "HOME" | "LIVE" | "FAVOURITES" | "MOVIES" | "SHOWS" | "LAST";
+export const START_TABS: readonly StartTab[] = ["HOME", "LIVE", "FAVOURITES", "MOVIES", "SHOWS", "LAST"];
 export const isStartTab = (v: unknown): v is StartTab => typeof v === "string" && (START_TABS as readonly string[]).includes(v);
 
 /** Where Home opens and what the TV remembers for Where I left off. */
@@ -43,6 +46,8 @@ export const isHomeTab = (v: unknown): v is HomeTab => typeof v === "string" && 
 export function openingTab(startTab: StartTab | undefined, lastTab: HomeTab | null | undefined): HomeTab {
     switch (startTab) {
         case "LIVE":
+        case "FAVOURITES":
+            // Favourites: Android also selects the Favourites chip; TV follow-up should pick that category on Live.
             return "live";
         case "MOVIES":
             return "movies";
@@ -101,6 +106,8 @@ export interface TvSettings {
     readonly skipIntroMs: number;
     /** Settings › Skip credits button length in ms (0 = Off). */
     readonly skipCreditsMs: number;
+    /** Settings › Channel zapping delay in ms (0 = Off); pause between close and open. */
+    readonly channelZapDelayMs: number;
     readonly autoSubtitles: boolean;
     /** Settings › Appearance › Accent colour; Android stores the enum name (`VIOLET`…). */
     readonly accent: Accent;
@@ -160,6 +167,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
+    channelZapDelayMs: 0,
     autoSubtitles: true,
     accent: "VIOLET",
     pureBlack: false,
@@ -169,6 +177,9 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
 };
 
 export const TUNE_WAITS = [5, 8, 12, 20] as const;
+
+/** Android `ChannelZapDelay.CHOICES` — Off, then 0.25 s steps to 2 s. */
+export const CHANNEL_ZAP_DELAY_CHOICES = [0, 250, 500, 750, 1_000, 1_500, 2_000] as const;
 
 /** Android `TitleSort.Order` name → TV `SortOrder`. */
 const FROM_ANDROID_SORT: Record<string, SortOrder> = {
@@ -379,6 +390,12 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         fromWire: (v) => (typeof v === "number" && isSkipCreditsMs(v) ? v : undefined),
         toWire: (l) => ({ l }),
     }),
+    field({
+        key: "channel_zap_delay_ms",
+        prop: "channelZapDelayMs",
+        fromWire: numberChoice(CHANNEL_ZAP_DELAY_CHOICES),
+        toWire: (i) => ({ i }),
+    }),
     // Auto-tune
     field({ key: "tune_timeout_ms", prop: "tuneWaitS", fromWire: tuneFromMs, toWire: (s) => ({ i: s * 1000 }) }),
     // Captions
@@ -460,6 +477,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "media_buttons",
     "player_gestures",
     "landscape_playback",
+    // Phone-only haptic on channel change (Android View tick); TVs have nothing to vibrate.
+    "channel_zap_haptic",
     // Auto-tune: TV players don't reliably report video height before play.
     "tune_min_height",
     // Network and updates: browser/TV stacks restrict custom UA; stores update TV apps.

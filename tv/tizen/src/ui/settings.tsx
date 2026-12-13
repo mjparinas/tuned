@@ -246,7 +246,9 @@ export function Settings(props: { height: number }) {
                                 }}
                             />
                             <Button
-                                label={backupState.busy ? t.backingUp : t.backUpNow}
+                                label={
+                                    backupState.busy ? t.backingUp : backupState.result && !backupState.result.ok ? t.tryAgain : t.backUpNow
+                                }
                                 busy={backupState.busy}
                                 onClick={() => void backupNow()}
                             />
@@ -576,6 +578,8 @@ function startTabName(tab: StartTab): string {
     switch (tab) {
         case "LIVE":
             return t.live;
+        case "FAVOURITES":
+            return t.favourites;
         case "MOVIES":
             return t.movies;
         case "SHOWS":

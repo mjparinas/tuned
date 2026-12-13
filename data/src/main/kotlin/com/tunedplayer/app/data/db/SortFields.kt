@@ -19,7 +19,11 @@ object SortFields {
                 while (c.moveToNext()) rows += Row(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getInt(2))
                 rows
             }
-        if (missing.isEmpty()) return@offMain
+        if (missing.isEmpty()) {
+            // Sort titles already filled: still group quality copies for unified library cards.
+            LibraryCopiesDb.refill(db)
+            return@offMain
+        }
         missing.chunked(CHUNK).forEach { chunk ->
             val filled =
                 withContext(Dispatchers.Default) {

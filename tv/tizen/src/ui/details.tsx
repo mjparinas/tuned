@@ -5,13 +5,16 @@
 // browser harness); never AVPlay (tizen.md).
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
+import type { LibrarySource } from "@tuned/shared/library-copies";
+import { LIBRARY_COPIES_WORDS } from "@tuned/shared/library-copies-strings";
 import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
-import { episodeArt, runtimeText } from "@tuned/shared/tmdb";
-import { episodesOf, favourites } from "../app.ts";
+import { episodeArt, formatImdbVotes, runtimeText } from "@tuned/shared/tmdb";
+import { episodesOf, favourites, kindItems, switchPlaylist } from "../app.ts";
+import { filmSources } from "../library-sources.ts";
 import { toggleFavourite } from "../my-lists.ts";
 import { play, savedPosition } from "../player/controller.ts";
 import { useStore } from "../state.ts";
-import { clock, t } from "../strings.ts";
+import { clock, language, t } from "../strings.ts";
 import { openYoutubeTrailer } from "../open-trailer.ts";
 import { youtubeId } from "../trailer.ts";
 import { keepRating, tmdb } from "../tmdb-client.ts";
@@ -21,7 +24,10 @@ import { VirtualList } from "./lists.tsx";
 import { open } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Poster } from "./poster.tsx";
+import { SourcePicker } from "./source-picker.tsx";
 import { TitleArt } from "./title-art.tsx";
+
+const copyWords = LIBRARY_COPIES_WORDS[language];
 
 function FavouriteButton(props: { item: Item }) {
     const favs = useStore(favourites);
@@ -89,11 +95,32 @@ function useDetails(item: Item, kind: "movie" | "show") {
 }
 
 function Meta(props: { item: Item; details: Details | null }) {
-    const rating = props.details?.rating ?? props.item.rating;
-    const year = props.item.year ?? props.details?.year;
-    const genres = props.details?.genres.length ? props.details.genres.slice(0, 3).join(", ") : props.item.group;
-    const line = [year, rating ? t.rating(rating) : null, runtimeText(props.details?.runtime), genres].filter(Boolean).join(" · ");
-    return line ? <p class="muted">{line}</p> : null;
+    const d = props.details;
+    const hasScores = d && (d.tomatoMeter != null || d.popcornMeter != null || d.imdbRating != null);
+    const rating = hasScores ? null : (d?.rating ?? props.item.rating);
+    const year = props.item.year ?? d?.year;
+    const genres = d?.genres.length ? d.genres.slice(0, 3).join(", ") : props.item.group;
+    const line = [d?.certification, year, rating ? t.rating(rating) : null, runtimeText(d?.runtime), genres].filter(Boolean).join(" · ");
+    const scores = scoreLine(d);
+    if (!line && !scores) return null;
+    return (
+        <>
+            {line ? <p class="muted">{line}</p> : null}
+            {scores ? <p class="muted scores">{scores}</p> : null}
+        </>
+    );
+}
+
+function scoreLine(details: Details | null): string | null {
+    if (!details) return null;
+    const parts: string[] = [];
+    if (details.tomatoMeter != null) parts.push(`Tomatometer ${details.tomatoMeter}%`);
+    if (details.popcornMeter != null) parts.push(`Popcornmeter ${details.popcornMeter}%`);
+    if (details.imdbRating != null) {
+        const votes = formatImdbVotes(details.imdbVotes);
+        parts.push(votes ? `IMDb ${details.imdbRating} (${votes})` : `IMDb ${details.imdbRating}`);
+    }
+    return parts.length ? parts.join(" · ") : null;
 }
 
 function Plot(props: { details: Details | null }) {
@@ -145,6 +172,10 @@ function Backdrop(props: { url: string | null }) {
 export function FilmPage(props: { item: Item }) {
     const [resumeAt, setResumeAt] = useState(0);
     const [adding, setAdding] = useState(false);
+    const [sources, setSources] = useState<LibrarySource[] | null>(null);
+    const [playFrom, setPlayFrom] = useState(0);
+    const [playBusy, setPlayBusy] = useState(false);
+    const [switching, setSwitching] = useState<string | null>(null);
     const done = useStore(watchedIds);
     const watched = done.has(props.item.id);
     const { details, busy, failed } = useDetails(props.item, "movie");
@@ -152,6 +183,53 @@ export function FilmPage(props: { item: Item }) {
         void savedPosition(props.item).then(setResumeAt);
     }, [props.item.id, watched]);
     const item = props.item;
+
+    const playItem = async (target: Item, from: number) => {
+        setPlayBusy(false);
+        setSwitching(null);
+        setSources(null);
+        await play(target, [target], from);
+    };
+
+    const resolveAndPlay = async (from: number) => {
+        setPlayBusy(true);
+        setPlayFrom(from);
+        try {
+            const found = await filmSources(item);
+            if (found.length <= 1) {
+                const only = found[0];
+                if (!only || only.itemId === item.id) {
+                    await playItem(item, from);
+                    return;
+                }
+                const movies = await kindItems("movie");
+                await playItem(movies.find((m) => m.id === only.itemId) ?? item, from);
+                return;
+            }
+            setSources(found);
+            setPlayBusy(false);
+        } catch {
+            await playItem(item, from);
+        }
+    };
+
+    const onPickSource = async (source: LibrarySource) => {
+        setSources(null);
+        setPlayBusy(true);
+        try {
+            if (source.playlistId) {
+                setSwitching(source.playlistLabel || source.playlistId);
+                await switchPlaylist(source.playlistId);
+            }
+            const movies = await kindItems("movie");
+            const hit = movies.find((m) => m.id === source.itemId) ?? (source.itemId === item.id ? item : null);
+            await playItem(hit ?? item, playFrom);
+        } catch {
+            setPlayBusy(false);
+            setSwitching(null);
+        }
+    };
+
     return (
         <Screen class="detail">
             <Backdrop url={details?.backdrop ?? null} />
@@ -163,19 +241,25 @@ export function FilmPage(props: { item: Item }) {
                 <Meta item={item} details={details} />
                 <Plot details={details} />
                 <DetailsStatus busy={busy} failed={failed} />
+                {switching ? (
+                    <p class="muted">
+                        <Spinner small /> {copyWords.switchingFrom(switching)}
+                    </p>
+                ) : null}
                 <div class="buttons" data-row>
                     {resumeAt ? (
                         <>
                             <Button
                                 kind="primary"
                                 start
+                                busy={playBusy}
                                 label={t.resume(clock(resumeAt))}
-                                onClick={() => void play(item, [item], resumeAt)}
+                                onClick={() => void resolveAndPlay(resumeAt)}
                             />
-                            <Button label={t.fromStart} onClick={() => void play(item, [item], 0)} />
+                            <Button busy={playBusy} label={t.fromStart} onClick={() => void resolveAndPlay(0)} />
                         </>
                     ) : (
-                        <Button kind="primary" start label={t.play} onClick={() => void play(item, [item], 0)} />
+                        <Button kind="primary" start busy={playBusy} label={t.play} onClick={() => void resolveAndPlay(0)} />
                     )}
                     {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
                     <FavouriteButton item={item} />
@@ -188,6 +272,7 @@ export function FilmPage(props: { item: Item }) {
                 <Cast details={details} />
             </div>
             {adding ? <LazyAddToList item={item} onClose={() => setAdding(false)} /> : null}
+            {sources ? <SourcePicker sources={sources} onPick={(s) => void onPickSource(s)} onClose={() => setSources(null)} /> : null}
         </Screen>
     );
 }
@@ -234,14 +319,25 @@ export function ShowPage(props: { item: Item }) {
     const seasonInfo = tmdbEpisodes[season];
     const tmdbName = (episode: Item) => seasonInfo?.find((info) => info.episode === episode.episode)?.name ?? null;
     const allWatched = inSeason.length > 0 && inSeason.every((e) => done.has(e.id));
+    const showWatched = (episodes?.length ?? 0) > 0 && (episodes ?? []).every((e) => done.has(e.id));
     return (
         <Screen class="detail show">
             <Backdrop url={details?.backdrop ?? null} />
             <div class="detail-art">
-                <Poster item={props.item} />
+                <Poster item={props.item} watched={showWatched} />
                 <div class="buttons" data-row>
                     {details?.trailer ? <TrailerButton videoId={details.trailer} /> : null}
                     <FavouriteButton item={props.item} />
+                    {episodes?.length ? (
+                        <Button
+                            label={showWatched ? t.markShowUnwatched : t.markShowWatched}
+                            onClick={() => {
+                                void (async () => {
+                                    for (const episode of episodes) await setWatched(episode, !showWatched);
+                                })();
+                            }}
+                        />
+                    ) : null}
                 </div>
             </div>
             <div class="detail-text">

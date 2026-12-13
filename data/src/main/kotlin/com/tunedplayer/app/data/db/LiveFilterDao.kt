@@ -25,6 +25,35 @@ interface LiveFilterDao {
     ): Flow<List<RegionCount>>
 
     /**
+     * Countries among films or show episodes on show ([kind] 1 or 2), for the Movies/Shows language chip. Same region-index
+     * seek as [liveRegions]: [visible] is the countries still on in Settings.
+     */
+    @Query(
+        "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = :kind AND i.region IN (:visible) " +
+            "AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hiddenGroups) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+            "GROUP BY i.region",
+    )
+    fun titleRegions(
+        kind: Int,
+        visible: List<String>,
+        hiddenGroups: List<String>,
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<RegionCount>>
+
+    /** [titleRegions] when Settings has not yet remembered which countries exist: walk that kind and drop hidden tags. */
+    @Query(
+        "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = :kind AND i.region IS NOT NULL " +
+            "AND i.region NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden) " +
+            "AND (:adult OR i.adult = 0) $KIDS_ONLY_I GROUP BY i.region",
+    )
+    fun titleRegionsFallback(
+        kind: Int,
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<RegionCount>>
+
+    /**
      * Same as [liveRegions] when Settings has not yet remembered which countries exist ([AppSettings.seenRegions] empty):
      * walk the live channels and drop the hidden tags. Slower on a big playlist; only used until the first settle.
      */

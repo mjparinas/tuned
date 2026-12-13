@@ -149,6 +149,12 @@ fun Poster(
     onPlayNow: (() -> Unit)? = null,
     rating: Double? = null,
     watched: Boolean = false,
+    /** When false, the TMDB rating badge stays off ([PosterLayout.showRating]). */
+    showRating: Boolean = true,
+    /** When false, the watched mark stays off ([PosterLayout.showWatched]). */
+    showWatched: Boolean = true,
+    /** Title lines under the tile; Compact uses one ([PosterLayout.titleMaxLines]). */
+    titleMaxLines: Int = 2,
     /** More long-press menu entries: label and action. */
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
     /** A show's card: a wide picture shows whole over its blurred backdrop, never cropped ([PosterArt.fit]). */
@@ -196,7 +202,9 @@ fun Poster(
                     modifier = Modifier.matchParentSize(),
                 )
             }
-            rating?.let { RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
+            if (showRating) {
+                rating?.let { RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
+            }
             if (favourite) {
                 Icon(
                     Icons.Filled.Favorite,
@@ -205,7 +213,7 @@ fun Poster(
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
-            if (watched) {
+            if (showWatched && watched) {
                 Icon(
                     Icons.Filled.CheckCircle,
                     stringResource(R.string.watched),
@@ -253,7 +261,7 @@ fun Poster(
         Text(
             title,
             style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
+            maxLines = titleMaxLines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
         )

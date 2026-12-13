@@ -5,4 +5,6 @@
     <string name="mark_unwatched">Mark as unwatched</string>
     <string name="mark_season_watched">Mark season watched</string>
     <string name="mark_season_unwatched">Mark season unwatched</string>
+    <string name="mark_show_watched">Mark show watched</string>
+    <string name="mark_show_unwatched">Mark show unwatched</string>
 </resources>

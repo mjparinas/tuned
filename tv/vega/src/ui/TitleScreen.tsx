@@ -3,7 +3,8 @@
 // TMDB's details (summary, genres, running time, rating, backdrop, title logo and cast) fill in once read, and the playlist's own
 // show meanwhile or when TMDB can't be reached. The remote starts on the likely choice: Resume or Play, or the first
 // episode of the first season.
-import { episodeArt, type Details, type Person } from "@tuned/shared/tmdb";
+import { LIBRARY_COPIES_WORDS } from "@tuned/shared/library-copies-strings";
+import { episodeArt, formatImdbVotes, type Details, type Person } from "@tuned/shared/tmdb";
 import * as React from "react";
 import { resumeFrom } from "@tuned/shared/player-prefs";
 import { FlatList, Image, ScrollView, Text, View } from "react-native";
@@ -12,7 +13,8 @@ import type { Episode, Playable, Title } from "../core/models";
 import { clockTime } from "../core/progress";
 import { Poster } from "./BrowseScreen";
 import { Brand, Button, Focusable, Screen, Skeleton, Spinner } from "./parts";
-import { t } from "./strings";
+import { SourcePicker } from "./SourcePicker";
+import { language, t } from "./strings";
 import { TitleArt } from "./TitleArt";
 import { colours, useDp } from "./theme";
 
@@ -20,9 +22,11 @@ const EPISODE_ROW = 88;
 
 function Meta({ title, details, category }: { title: Title; details?: Details | null; category?: string }) {
     const dp = useDp();
-    const rating = details?.rating ?? title.rating;
+    const hasScores = details && (details.tomatoMeter != null || details.popcornMeter != null || details.imdbRating != null);
+    const rating = hasScores ? null : (details?.rating ?? title.rating);
     const genres = details?.genres.length ? details.genres.slice(0, 3).join(", ") : category;
     const line = [
+        details?.certification,
         title.year ?? details?.year,
         rating ? t.rating(rating) : null,
         details?.runtime ? t.runtime(details.runtime) : null,
@@ -30,7 +34,26 @@ function Meta({ title, details, category }: { title: Title; details?: Details | 
     ]
         .filter(Boolean)
         .join("  ·  ");
-    return line ? <Text style={{ color: colours.muted, fontSize: dp(15) }}>{line}</Text> : null;
+    const scores = scoreLine(details);
+    if (!line && !scores) return null;
+    return (
+        <View style={{ gap: dp(4) }}>
+            {line ? <Text style={{ color: colours.muted, fontSize: dp(15) }}>{line}</Text> : null}
+            {scores ? <Text style={{ color: colours.muted, fontSize: dp(14) }}>{scores}</Text> : null}
+        </View>
+    );
+}
+
+function scoreLine(details?: Details | null): string | null {
+    if (!details) return null;
+    const parts: string[] = [];
+    if (details.tomatoMeter != null) parts.push(`Tomatometer ${details.tomatoMeter}%`);
+    if (details.popcornMeter != null) parts.push(`Popcornmeter ${details.popcornMeter}%`);
+    if (details.imdbRating != null) {
+        const votes = formatImdbVotes(details.imdbVotes);
+        parts.push(votes ? `IMDb ${details.imdbRating} (${votes})` : `IMDb ${details.imdbRating}`);
+    }
+    return parts.length ? parts.join("  ·  ") : null;
 }
 
 function Plot({ text, lines = 4 }: { text?: string | null; lines?: number }) {
@@ -112,27 +135,22 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
     const at = resumeFrom(state.prefs, state.positions[title.id]);
     const watched = state.watchedIds.has(title.id);
     const details = state.details[title.id];
-    const item = {
-        id: title.id,
-        titleId: title.id,
-        title: title.name,
-        url: title.url ?? "",
-        scrobble: { type: "movie" as const, title: title.name, year: title.year, tmdbId: details?.tmdbId },
-    };
+    const copyWords = LIBRARY_COPIES_WORDS[language];
     return (
         <View style={{ gap: dp(14), flex: 1 }}>
             <TitleArt title={title.name} logo={details?.logo} size={30} />
             <Meta title={title} details={details} category={category} />
             <Plot text={title.plot ?? details?.overview} />
             <DetailsStatus state={state} title={title} />
+            {state.switchingPlaylist ? <Spinner line={copyWords.switchingFrom(state.switchingPlaylist)} /> : null}
             <View style={{ flexDirection: "row", gap: dp(12), marginTop: dp(8), flexWrap: "wrap" }}>
                 {at > 0 ? (
                     <>
-                        <Button label={t.resume(clockTime(at))} filled start onPress={() => void model.playVod(item, at)} />
-                        <Button label={t.fromStart} onPress={() => void model.playVod(item, 0)} />
+                        <Button label={t.resume(clockTime(at))} filled start onPress={() => void model.playFilm(title, at)} />
+                        <Button label={t.fromStart} onPress={() => void model.playFilm(title, 0)} />
                     </>
                 ) : (
-                    <Button label={t.play} filled start onPress={() => void model.playVod(item, 0)} />
+                    <Button label={t.play} filled start onPress={() => void model.playFilm(title, 0)} />
                 )}
                 {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
                 <FavouriteButton model={model} state={state} title={title} />
@@ -147,6 +165,7 @@ function MoviePage({ model, state, title, category }: { model: AppModel; state: 
             <View style={{ marginTop: dp(10) }}>
                 <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
             </View>
+            {state.playSources ? <SourcePicker model={model} sources={state.playSources} /> : null}
         </View>
     );
 }
@@ -407,6 +426,12 @@ function ShowPage({
             <View style={{ flexDirection: "row", gap: dp(12), alignItems: "center", flexWrap: "wrap" }}>
                 <FavouriteButton model={model} state={state} title={title} />
                 {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
+                {episodes?.length ? (
+                    <Button
+                        label={model.showWatched(title) ? t.markShowUnwatched : t.markShowWatched}
+                        onPress={() => void model.setShowWatched(title, !model.showWatched(title))}
+                    />
+                ) : null}
                 {episodes?.length ? (
                     <Button
                         label={allWatched ? t.markSeasonUnwatched : t.markSeasonWatched}
