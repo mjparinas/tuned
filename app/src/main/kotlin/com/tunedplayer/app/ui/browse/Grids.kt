@@ -468,6 +468,7 @@ internal fun ContinueCard(
             .clip(RoundedCornerShape(12.dp))
             .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary)
             .combinedClickable(
+                onClickLabel = stringResource(R.string.a11y_play),
                 onClick = onClick,
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,
