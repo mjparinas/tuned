@@ -1,6 +1,6 @@
 # People
 
-**Filmography pages (Melvin, 2026-11-17: "tap on an actor or actress, and it shows you in chronological order all the TV shows or movies that they've been in").** Tapping someone in a film's or show's cast opens their page: photo, biography, then every film and show they acted in, oldest first, with undated (upcoming) ones last.
+**Filmography pages (Melvin, 2026-11-17: "tap on an actor or actress, and it shows you in chronological order all the TV shows or movies that they've been in").** Tapping someone in a film's or show's cast opens their page: photo, biography, then every film and show they acted in, oldest first, with undated (upcoming) ones last. The same cached `person|<id>` credits also feed For you's **More with…** shelf after QuietStart — newest-first, playlist matches only, never a stream preview ([home](home.md)).
 
 - **One request per person.** TMDB's `/person/{id}?append_to_response=combined_credits` sends every credit in one answer; it has no pages to fetch. The answer is kept in the `metadata` table as `person|<id>` (credits as JSON in the `cast` column), so no schema change was needed, a page seen once opens from the device and works offline, and it is refreshed after a month. The list is a `LazyColumn`, so only the rows on screen are drawn and each poster loads as its row appears; a career of hundreds of credits opens as fast as a short one.
 - **Cast lines now keep the TMDB person id** (a fourth tab-separated field). Cast cached before that has no id, so the page looks the name up once with `/search/person`.

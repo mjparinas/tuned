@@ -21,6 +21,8 @@ export interface ForYouWords {
     watchlist: string;
     /** "Because you watched Harbour Town" — Android ships the shelf; TV apps follow. */
     becauseYouWatched: (title: string) => string;
+    /** "More with Ada Lovelace" — cast shelf; Android ships first; TV apps follow. */
+    moreWith: (name: string) => string;
     trendingMovies: string;
     trendingShows: string;
     popularMovies: string;
@@ -49,6 +51,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "New for you",
         watchlist: "Trakt watchlist",
         becauseYouWatched: (title) => `Because you watched ${title}`,
+        moreWith: (name) => `More with ${name}`,
         trendingMovies: "Trending movies",
         trendingShows: "Trending shows",
         popularMovies: "Popular movies",
@@ -72,6 +75,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Novedades para ti",
         watchlist: "Lista de Trakt",
         becauseYouWatched: (title) => `Porque viste ${title}`,
+        moreWith: (name) => `Más con ${name}`,
         trendingMovies: "Películas en tendencia",
         trendingShows: "Series en tendencia",
         popularMovies: "Películas populares",
@@ -95,6 +99,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Novidades para você",
         watchlist: "Lista do Trakt",
         becauseYouWatched: (title) => `Porque você assistiu ${title}`,
+        moreWith: (name) => `Mais com ${name}`,
         trendingMovies: "Filmes em alta",
         trendingShows: "Séries em alta",
         popularMovies: "Filmes populares",
@@ -118,6 +123,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Nouveautés pour vous",
         watchlist: "Liste Trakt",
         becauseYouWatched: (title) => `Parce que vous avez regardé ${title}`,
+        moreWith: (name) => `Plus avec ${name}`,
         trendingMovies: "Films tendance",
         trendingShows: "Séries tendance",
         popularMovies: "Films populaires",
@@ -141,6 +147,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Neu für dich",
         watchlist: "Trakt-Watchlist",
         becauseYouWatched: (title) => `Weil du ${title} gesehen hast`,
+        moreWith: (name) => `Mehr mit ${name}`,
         trendingMovies: "Trendfilme",
         trendingShows: "Trendserien",
         popularMovies: "Beliebte Filme",
@@ -164,6 +171,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Novità per te",
         watchlist: "Lista Trakt",
         becauseYouWatched: (title) => `Perché hai guardato ${title}`,
+        moreWith: (name) => `Altro con ${name}`,
         trendingMovies: "Film di tendenza",
         trendingShows: "Serie di tendenza",
         popularMovies: "Film popolari",
@@ -187,6 +195,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Sizin için yeni",
         watchlist: "Trakt izleme listesi",
         becauseYouWatched: (title) => `${title} izlediğin için`,
+        moreWith: (name) => `${name} ile daha fazla`,
         trendingMovies: "Trend filmler",
         trendingShows: "Trend diziler",
         popularMovies: "Popüler filmler",
@@ -210,6 +219,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Новое для вас",
         watchlist: "Список Trakt",
         becauseYouWatched: (title) => `Потому что вы смотрели ${title}`,
+        moreWith: (name) => `Ещё с ${name}`,
         trendingMovies: "Фильмы в тренде",
         trendingShows: "Сериалы в тренде",
         popularMovies: "Популярные фильмы",
@@ -233,6 +243,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "Nowości dla ciebie",
         watchlist: "Lista Trakt",
         becauseYouWatched: (title) => `Bo obejrzałeś ${title}`,
+        moreWith: (name) => `Więcej z ${name}`,
         trendingMovies: "Filmy na czasie",
         trendingShows: "Seriale na czasie",
         popularMovies: "Popularne filmy",
@@ -256,6 +267,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "جديد لك",
         watchlist: "قائمة Trakt",
         becauseYouWatched: (title) => `لأنك شاهدت ${title}`,
+        moreWith: (name) => `المزيد مع ${name}`,
         trendingMovies: "أفلام رائجة",
         trendingShows: "مسلسلات رائجة",
         popularMovies: "أفلام شائعة",
@@ -279,6 +291,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "आपके लिए नया",
         watchlist: "Trakt वॉचलिस्ट",
         becauseYouWatched: (title) => `क्योंकि आपने ${title} देखा`,
+        moreWith: (name) => `${name} के साथ और`,
         trendingMovies: "ट्रेंडिंग फ़िल्में",
         trendingShows: "ट्रेंडिंग शो",
         popularMovies: "लोकप्रिय फ़िल्में",
@@ -302,6 +315,7 @@ export const FOR_YOU_WORDS: Record<Language, ForYouWords> = {
         newForYou: "为你更新",
         watchlist: "Trakt 片单",
         becauseYouWatched: (title) => `因为你看过 ${title}`,
+        moreWith: (name) => `更多 ${name} 作品`,
         trendingMovies: "趋势电影",
         trendingShows: "趋势剧集",
         popularMovies: "热门电影",

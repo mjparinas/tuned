@@ -12,6 +12,7 @@ import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HeroPicks
 import com.tunedplayer.app.core.HiddenGroups
 import com.tunedplayer.app.core.HomeCarousels
+import com.tunedplayer.app.core.MoreWith
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Titles
@@ -45,8 +46,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list,
- * "Because you watched…" recommendations and custom Home carousels are matched into the playlist only after
- * [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
+ * "Because you watched…" recommendations, "More with…" cast credits and custom Home carousels are matched into the
+ * playlist only after [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ForYouViewModel(
@@ -132,6 +133,12 @@ internal class ForYouViewModel(
 
     /** Display name for the seed that leads the "Because you watched…" shelf, or null when the shelf is empty. */
     val becauseYouSeed = MutableStateFlow<String?>(null)
+
+    /** Playlist titles from a cast member of what this profile watched or favourited; empty until QuietStart. */
+    val moreWith = MutableStateFlow<List<ShelfTitle>>(emptyList())
+
+    /** Display name for the person that leads the "More with…" shelf, or null when the shelf is empty. */
+    val moreWithPerson = MutableStateFlow<String?>(null)
 
     /** Custom Home shelves the profile added; empty until QuietStart fills them (and when events refresh). */
     val customShelves = MutableStateFlow<List<CustomShelf>>(emptyList())
@@ -229,6 +236,7 @@ internal class ForYouViewModel(
         }
         if (container.metadata.hasKey()) {
             fillBecauseYouWatched(hidden, adult)
+            fillMoreWith(hidden, adult)
             trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
             trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
         }
@@ -414,7 +422,76 @@ internal class ForYouViewModel(
                 watching.map { it.showName ?: it.name } + films.map { it.lookupName } + series.map { it.lookupName },
             )
         val wanted = BecauseYou.merge(pages, seeds, exclude, SHELF)
-        // Recommendations mix films and shows; match each kind and keep the merged order.
+        becauseYouWatched.value = keepMatchedOrder(wanted, hidden, adult)
+        becauseYouSeed.value = if (becauseYouWatched.value.isEmpty()) null else Titles.display(seeds.first().title)
+    }
+
+    /**
+     * Picks a cast member from Continue watching / favourites whose TMDB person id is already on a cached title, loads
+     * their filmography (cache first), and keeps only playlist matches. Cast without an id is never looked up by name.
+     */
+    private suspend fun fillMoreWith(
+        hidden: List<String>,
+        adult: Boolean,
+    ) {
+        data class TitleCast(
+            val cast: List<MoreWith.CastRef>,
+        )
+
+        suspend fun titleCast(
+            name: String,
+            tv: Boolean,
+        ): TitleCast {
+            val members =
+                container.metadata
+                    .cached(name, tv)
+                    ?.cast
+                    .orEmpty()
+                    .mapNotNull { member ->
+                        val id = member.id?.takeIf { it > 0 } ?: return@mapNotNull null
+                        val person = member.name.trim()
+                        if (person.isEmpty()) null else MoreWith.CastRef(person, id)
+                    }
+            return TitleCast(members)
+        }
+        val watching = continueRows.value.orEmpty()
+        val films = favouriteFilms.value.orEmpty()
+        val series = favouriteShows.value.orEmpty()
+        val people =
+            MoreWith.people(
+                watching.map { titleCast(it.showName ?: it.name, tv = it.showName != null) },
+                films.map { titleCast(it.lookupName, tv = false) },
+                series.map { titleCast(it.lookupName, tv = true) },
+                cast = TitleCast::cast,
+            )
+        if (people.isEmpty()) {
+            moreWith.value = emptyList()
+            moreWithPerson.value = null
+            return
+        }
+        val exclude =
+            MoreWith.excludeKeys(
+                watching.map { it.showName ?: it.name } + films.map { it.lookupName } + series.map { it.lookupName },
+            )
+        for (person in people) {
+            val loaded = container.people.cached(person.personId) ?: container.people.load(person.personId) ?: continue
+            val wanted = MoreWith.wanted(loaded.credits, exclude, SHELF)
+            val matched = keepMatchedOrder(wanted, hidden, adult)
+            if (matched.isEmpty()) continue
+            moreWith.value = matched
+            moreWithPerson.value = loaded.name.ifBlank { person.name }
+            return
+        }
+        moreWith.value = emptyList()
+        moreWithPerson.value = null
+    }
+
+    /** Match films and shows for [wanted], keeping the merged order (recommendations / cast credits mix both). */
+    private suspend fun keepMatchedOrder(
+        wanted: List<TitleMatch.Wanted>,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ShelfTitle> {
         val filmHits = matchMovies(wanted, hidden, adult).associateBy { TitleMatch.key(it.lookupName) }
         val showHits = matchShows(wanted, hidden, adult).associateBy { TitleMatch.key(it.lookupName) }
         val matched = ArrayList<ShelfTitle>(SHELF)
@@ -426,8 +503,7 @@ internal class ForYouViewModel(
             val hit = filmHits[key] ?: showHits[key] ?: continue
             matched += hit
         }
-        becauseYouWatched.value = matched
-        becauseYouSeed.value = if (matched.isEmpty()) null else Titles.display(seeds.first().title)
+        return matched
     }
 
     private suspend fun matchMovies(

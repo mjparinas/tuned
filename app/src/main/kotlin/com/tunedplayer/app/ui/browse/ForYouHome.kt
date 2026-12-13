@@ -92,6 +92,8 @@ internal fun ForYouHome(
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
     val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
     val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
+    val moreWith by vm.moreWith.collectAsStateWithLifecycle()
+    val moreWithPerson by vm.moreWithPerson.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
     val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
     val customShelves by vm.customShelves.collectAsStateWithLifecycle()
@@ -118,6 +120,7 @@ internal fun ForYouHome(
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
             becauseYouWatched.isNotEmpty() ||
+            moreWith.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
             trendingShows.isNotEmpty() ||
             customShelves.isNotEmpty()
@@ -149,6 +152,8 @@ internal fun ForYouHome(
             watchlist,
             becauseYouWatched,
             becauseYouSeed,
+            moreWith,
+            moreWithPerson,
             trendingMovies,
             trendingShows,
             customShelves,
@@ -188,6 +193,7 @@ internal fun ForYouHome(
                     }
                 }
                 if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
+                if (moreWith.isNotEmpty() && !moreWithPerson.isNullOrBlank()) add("more-with")
                 if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
                 if (trendingShows.isNotEmpty()) add(R.string.for_you_trending_shows)
                 for (shelf in customShelves) {
@@ -253,8 +259,9 @@ internal fun ForYouHome(
                     }
                 }
             }
-            // For-you-only: recommendations from Continue watching / favourites, after Home rows, before trending.
+            // For-you-only: recommendations and cast credits from Continue watching / favourites, after Home rows, before trending.
             becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle, fling)
+            moreWithShelf(moreWith, moreWithPerson, openTitle, fling)
             titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle, fling)
             for (shelf in customShelves) {
@@ -384,6 +391,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.becauseYouShelf(
     if (rows.isEmpty() || seed.isNullOrBlank()) return
     item(key = "because-you") {
         Shelf(stringResource(R.string.for_you_because_you_watched, seed), onViewAll = null) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
+                items(rows, key = { it.key }) { row ->
+                    FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.moreWithShelf(
+    rows: List<ShelfTitle>,
+    person: String?,
+    onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
+) {
+    if (rows.isEmpty() || person.isNullOrBlank()) return
+    item(key = "more-with") {
+        Shelf(stringResource(R.string.for_you_more_with, person), onViewAll = null) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
