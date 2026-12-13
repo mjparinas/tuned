@@ -3,6 +3,8 @@
     <string name="details_trailer">الإعلان</string>
     <string name="details_play">تشغيل</string>
     <string name="details_resume">متابعة</string>
+    <string name="details_play_source">تشغيل من</string>
+    <string name="details_play_source_from">من %1$s</string>
     <string name="details_cast">طاقم التمثيل</string>
     <string name="play_now">تشغيل الآن</string>
     <string name="details_source">التفاصيل من The Movie Database (TMDB)</string>

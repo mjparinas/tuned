@@ -553,8 +553,9 @@ class BrowseViewModel(
         settings
             .map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }
             .distinctUntilChanged()
-            .flatMapLatest { (hidden, adult) -> items.continueWatching(kind.code, hidden, adult) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .flatMapLatest { (hidden, adult) ->
+                items.continueWatching(kind.code, hidden, adult).map { if (kind == ContentKind.MOVIE) unifyContinueMovies(it) else it }
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     }
 
     /** Newest titles for the Recently added Home row on Movies or Shows. */
@@ -930,3 +931,7 @@ class BrowseViewModel(
         const val TRAKT_SHOWS_SQL = "SELECT showKey, showName, logo FROM show_groups GROUP BY showKey"
     }
 }
+
+/** One Continue watching card per film across quality copies (newest progress wins). */
+private fun unifyContinueMovies(rows: List<ContinueRow>): List<ContinueRow> = com.tunedplayer.app.core.LibraryCopies
+    .firstOfEachTitle(rows, name = ContinueRow::name)

@@ -199,6 +199,7 @@ internal const val SHOWS_TAB_WHERE = """
             $KIDS_ONLY_S
             $ROUND_THE_CLOCK_S
             AND (:group IS NULL OR s.groupName = :group)
+            $LIBRARY_COPY_SHOWS_HIDDEN
 """
 
 /**

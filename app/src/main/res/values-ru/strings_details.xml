@@ -3,6 +3,8 @@
     <string name="details_trailer">Трейлер</string>
     <string name="details_play">Смотреть</string>
     <string name="details_resume">Продолжить</string>
+    <string name="details_play_source">Смотреть из</string>
+    <string name="details_play_source_from">Из %1$s</string>
     <string name="details_cast">В ролях</string>
     <string name="play_now">Смотреть сейчас</string>
     <string name="details_source">Данные из The Movie Database (TMDB)</string>

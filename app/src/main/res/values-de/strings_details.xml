@@ -3,6 +3,8 @@
     <string name="details_trailer">Trailer</string>
     <string name="details_play">Abspielen</string>
     <string name="details_resume">Fortsetzen</string>
+    <string name="details_play_source">Wiedergeben von</string>
+    <string name="details_play_source_from">Von %1$s</string>
     <string name="details_cast">Besetzung</string>
     <string name="play_now">Jetzt abspielen</string>
     <string name="details_source">Details von The Movie Database (TMDB)</string>

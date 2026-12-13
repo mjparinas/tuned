@@ -3,6 +3,8 @@
     <string name="details_trailer">Fragman</string>
     <string name="details_play">Oynat</string>
     <string name="details_resume">Devam et</string>
+    <string name="details_play_source">Şuradan oynat</string>
+    <string name="details_play_source_from">%1$s kaynaklı</string>
     <string name="details_cast">Oyuncular</string>
     <string name="play_now">Şimdi oynat</string>
     <string name="details_source">The Movie Database (TMDB) ayrıntıları</string>

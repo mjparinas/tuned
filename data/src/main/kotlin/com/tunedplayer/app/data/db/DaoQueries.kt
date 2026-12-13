@@ -168,6 +168,7 @@ internal const val TITLE_FILTER = """
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME))
             AND (:listId = 0 OR i.id IN (SELECT itemId FROM list_items WHERE listId = :listId))
             AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match))
+            $LIBRARY_COPY_FILMS_HIDDEN
 """
 
 /** One row per show, from its episodes, with how many the profile hasn't seen of a show it has started. */
@@ -195,6 +196,7 @@ internal const val SHOW_FILTER = """
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME)
                 OR i.showKey IN (:favouriteShows))
             AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match))
+            $LIBRARY_COPY_SHOW_ITEMS_HIDDEN
         GROUP BY showKey
 """
 

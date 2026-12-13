@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -71,10 +72,12 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.LibrarySources
 import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
+import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
@@ -97,6 +100,13 @@ class DetailsViewModel(
 
     /** False until a key is set in Settings, so the page can say where ratings come from. */
     val hasKey = MutableStateFlow(true)
+
+    /** Sources for the Play picker; null while idle, empty while looking up, two or more when the sheet should open. */
+    val playSources = MutableStateFlow<List<LibrarySources.Source>?>(null)
+
+    /** Playlist name while switching to play a copy from another on-device catalogue. */
+    val switchingTo = MutableStateFlow<String?>(null)
+
     private var loaded: String? = null
 
     fun loadItem(id: Long) {
@@ -120,6 +130,60 @@ class DetailsViewModel(
             hasKey.value = container.metadata.hasKey()
             container.metadata.details(name, tv)?.let { details.value = it }
         }
+    }
+
+    /**
+     * Play: one source opens at once; more than one opens the quiet source picker. A source from another playlist
+     * hangs up the mini player, switches (restore that copy), then plays — never two connections.
+     */
+    fun play(
+        itemId: Long,
+        onPlay: (Long) -> Unit,
+    ) {
+        val film = item.value?.takeIf { it.id == itemId }
+        if (film == null) {
+            onPlay(itemId)
+            return
+        }
+        viewModelScope.launchSafely("Details", onError = { playSources.value = null }) {
+            playSources.value = emptyList()
+            val sources =
+                LibrarySources.forFilm(
+                    container.db,
+                    container.playlistCopies,
+                    container.credentials,
+                    film,
+                )
+            if (sources.size <= 1) {
+                playSources.value = null
+                onPlay(sources.firstOrNull()?.itemId ?: itemId)
+            } else {
+                playSources.value = sources
+            }
+        }
+    }
+
+    fun pickSource(
+        source: LibrarySources.Source,
+        onPlay: (Long) -> Unit,
+    ) {
+        playSources.value = null
+        val login = source.login
+        if (login == null) {
+            onPlay(source.itemId)
+            return
+        }
+        switchingTo.value = login.label
+        viewModelScope.launchSafely("Details", onError = { switchingTo.value = null }) {
+            MiniPlayer.close()
+            container.session.useLogin(login)
+            switchingTo.value = null
+            onPlay(source.itemId)
+        }
+    }
+
+    fun dismissSources() {
+        playSources.value = null
     }
 
     private companion object {
@@ -147,63 +211,87 @@ fun MovieScreen(
     val details by vm.details.collectAsStateWithLifecycle()
     val hasKey by vm.hasKey.collectAsStateWithLifecycle()
     val resumable by vm.resumable.collectAsStateWithLifecycle()
+    val playSources by vm.playSources.collectAsStateWithLifecycle()
+    val switchingTo by vm.switchingTo.collectAsStateWithLifecycle()
     // A Surface, not just a background colour: it also sets the text and icon colour for the theme. Without it the
     // title and the icon buttons fell back to black, unreadable in dark mode.
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding(),
-        ) {
-            DetailsBackdrop(details?.backdrop ?: details?.poster ?: item?.logo, onBack)
-            Row(Modifier.padding(horizontal = 20.dp).offset(y = (-72).dp)) {
-                AsyncImage(
-                    model = details?.poster ?: item?.logo ?: R.drawable.placeholder_poster,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier =
-                        Modifier
-                            .width(112.dp)
-                            .aspectRatio(2f / 3f)
-                            .shadow(12.dp, RoundedCornerShape(12.dp))
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TitleArt(details?.title ?: Titles.display(item?.name.orEmpty()), details?.logo)
-                    MetaLine(details)
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding(),
+            ) {
+                DetailsBackdrop(details?.backdrop ?: details?.poster ?: item?.logo, onBack)
+                Row(Modifier.padding(horizontal = 20.dp).offset(y = (-72).dp)) {
+                    AsyncImage(
+                        model = details?.poster ?: item?.logo ?: R.drawable.placeholder_poster,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .width(112.dp)
+                                .aspectRatio(2f / 3f)
+                                .shadow(12.dp, RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TitleArt(details?.title ?: Titles.display(item?.name.orEmpty()), details?.logo)
+                        MetaLine(details)
+                    }
+                }
+                Column(
+                    Modifier.padding(horizontal = 20.dp).offset(y = (-56).dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    // Every action on the film in sight, wrapping to a second line on a narrow phone rather than squeezing.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // On a TV the remote starts on Play, so OK plays (or resumes) straight away.
+                        Button(
+                            onClick = { vm.play(itemId, onPlay) },
+                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+                            modifier = Modifier.startFocus(start),
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(if (resumable) R.string.details_resume else R.string.details_play))
+                        }
+                        details?.trailer?.let { TrailerButton(it) }
+                        item?.let {
+                            DownloadButton(it)
+                            WatchedButton(it.id)
+                            FilmPicks(it.id)
+                        }
+                    }
+                    DetailsBody(details, hasKey, onOpenPerson = onOpenPerson)
                 }
             }
-            Column(
-                Modifier.padding(horizontal = 20.dp).offset(y = (-56).dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                // Every action on the film in sight, wrapping to a second line on a narrow phone rather than squeezing.
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    itemVerticalAlignment = Alignment.CenterVertically,
+            if (playSources != null && playSources!!.size > 1) {
+                SourcePicker(
+                    sources = playSources!!,
+                    onPick = { vm.pickSource(it, onPlay) },
+                    onDismiss = vm::dismissSources,
+                )
+            }
+            switchingTo?.let { name ->
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // On a TV the remote starts on Play, so OK plays (or resumes) straight away.
-                    Button(
-                        onClick = { onPlay(itemId) },
-                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
-                        modifier = Modifier.startFocus(start),
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(if (resumable) R.string.details_resume else R.string.details_play))
-                    }
-                    details?.trailer?.let { TrailerButton(it) }
-                    item?.let {
-                        DownloadButton(it)
-                        WatchedButton(it.id)
-                        FilmPicks(it.id)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator()
+                        Text(stringResource(R.string.search_switching_playlist, name), color = Color.White)
                     }
                 }
-                DetailsBody(details, hasKey, onOpenPerson = onOpenPerson)
             }
         }
     }

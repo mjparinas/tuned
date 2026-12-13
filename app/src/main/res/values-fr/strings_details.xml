@@ -3,6 +3,8 @@
     <string name="details_trailer">Bande-annonce</string>
     <string name="details_play">Lire</string>
     <string name="details_resume">Reprendre</string>
+    <string name="details_play_source">Lire depuis</string>
+    <string name="details_play_source_from">Depuis %1$s</string>
     <string name="details_cast">Distribution</string>
     <string name="play_now">Lire maintenant</string>
     <string name="details_source">Détails fournis par The Movie Database (TMDB)</string>
