@@ -238,6 +238,8 @@ export const ar: Strings = {
     markUnwatched: "وضع علامة كغير مُشاهَد",
     markSeasonWatched: "وضع علامة على الموسم كمُشاهَد",
     markSeasonUnwatched: "وضع علامة على الموسم كغير مُشاهَد",
+    markShowWatched: "وضع علامة على المسلسل كمُشاهَد",
+    markShowUnwatched: "وضع علامة على المسلسل كغير مُشاهَد",
     episodeNew: "جديد",
     newEpisodes: (n: number) => `${num(n)} جديدة`,
     sortButton: (order: string) => `ترتيب: ${order}`,

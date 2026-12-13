@@ -5,4 +5,6 @@
     <string name="mark_unwatched">Отметить как непросмотренное</string>
     <string name="mark_season_watched">Отметить сезон как просмотренный</string>
     <string name="mark_season_unwatched">Отметить сезон как непросмотренный</string>
+    <string name="mark_show_watched">Отметить сериал как просмотренный</string>
+    <string name="mark_show_unwatched">Отметить сериал как непросмотренный</string>
 </resources>

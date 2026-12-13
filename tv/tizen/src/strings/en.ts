@@ -372,6 +372,8 @@ export const en = {
     markUnwatched: "Mark as unwatched",
     markSeasonWatched: "Mark season watched",
     markSeasonUnwatched: "Mark season unwatched",
+    markShowWatched: "Mark show watched",
+    markShowUnwatched: "Mark show unwatched",
     episodeNew: "New",
     episodeCount: (n: number) => `${n.toLocaleString("en-CA")} ${n === 1 ? "episode" : "episodes"}`,
     newEpisodes: (n: number) => `${n.toLocaleString("en-CA")} new`,

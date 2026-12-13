@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_carousels">Özel ana sayfa</string>
+    <string name="settings_home_carousels_summary">Kendi Trakt listesi ve TMDB Discover raflarınızı oluşturun</string>
+    <string name="settings_home_carousels_hint">Ana sayfada yalnızca oynatma listenizdeki başlıklar görünür. Hiçbir şey akış önizlemez. Değişiklikler Tuned hesabınızla senkronize olur.</string>
+    <string name="settings_home_carousels_from_rows">Kendinizinkini oluşturun…</string>
+    <string name="settings_home_carousels_add">Karusel ekle</string>
+    <string name="settings_home_carousels_add_trakt">Trakt listesi ekle</string>
+    <string name="settings_home_carousels_add_tmdb">TMDB Discover ekle</string>
+    <string name="settings_home_carousels_empty">Henüz özel raf yok. Bir Trakt listesi veya TMDB Discover akışı ekleyin.</string>
+    <string name="settings_home_carousels_unavailable">Özel raflar eklemek için Trakt\'a giriş yapın veya TMDB anahtarlı bir yapı kullanın.</string>
+    <string name="settings_home_carousels_edit">%1$s düzenle</string>
+    <string name="settings_home_carousels_edit_title">Karuseli düzenle</string>
+    <string name="settings_home_carousels_remove">Kaldır</string>
+    <string name="settings_home_carousels_remove_title">Bu karusel kaldırılsın mı?</string>
+    <string name="settings_home_carousels_remove_body">“%1$s” ana sayfadan kalkacak. Oynatma listeniz değişmez.</string>
+    <string name="settings_home_carousels_kind">Tür</string>
+    <string name="settings_home_carousels_kind_trakt">Trakt listesi</string>
+    <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_title">Ana sayfadaki ad</string>
+    <string name="settings_home_carousels_trakt_list">Listeleriniz</string>
+    <string name="settings_home_carousels_trakt_pick">Liste seçin</string>
+    <string name="settings_home_carousels_trakt_loading">Trakt listeleriniz yükleniyor…</string>
+    <string name="settings_home_carousels_trakt_user">Herkese açık kullanıcı adı (isteğe bağlı)</string>
+    <string name="settings_home_carousels_trakt_user_hint">Kendi listeleriniz için boş bırakın. Herkese açık bir liste için sahibinin kullanıcı adını yazın.</string>
+    <string name="settings_home_carousels_trakt_list_id">Liste kimliği veya slug</string>
+    <string name="settings_home_carousels_media">Başlıklar</string>
+    <string name="settings_home_carousels_media_both">Filmler ve diziler</string>
+    <string name="settings_home_carousels_sort">Sırala</string>
+    <string name="settings_home_carousels_sort_popular">Popüler</string>
+    <string name="settings_home_carousels_sort_rating">En yüksek puan</string>
+    <string name="settings_home_carousels_sort_newest">En yeni</string>
+    <string name="settings_home_carousels_sort_revenue">En yüksek hasılat</string>
+    <string name="settings_home_carousels_language">Dil (isteğe bağlı)</string>
+    <string name="settings_home_carousels_language_hint">en veya fr gibi iki harfli kod. Boş, herhangi demektir.</string>
+    <string name="settings_home_carousels_year_from">Başlangıç yılı</string>
+    <string name="settings_home_carousels_year_to">Bitiş yılı</string>
+</resources>

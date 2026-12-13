@@ -410,6 +410,12 @@ function ShowPage({
                 {details?.trailer ? <Button label={t.trailer} onPress={() => model.openTrailer(details.trailer!)} /> : null}
                 {episodes?.length ? (
                     <Button
+                        label={model.showWatched(title) ? t.markShowUnwatched : t.markShowWatched}
+                        onPress={() => void model.setShowWatched(title, !model.showWatched(title))}
+                    />
+                ) : null}
+                {episodes?.length ? (
+                    <Button
                         label={allWatched ? t.markSeasonUnwatched : t.markSeasonWatched}
                         onPress={() => void model.setSeasonWatched(title, shown, !allWatched)}
                     />
