@@ -1,13 +1,12 @@
 package com.tunedplayer.app.ui.details
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,8 +29,9 @@ import com.tunedplayer.app.core.Mdblist
 import com.tunedplayer.app.data.Metadata
 
 /**
- * Tomatometer, Popcornmeter and IMDb pills on a film or show page (and the For you focus overlay). Each badge is
- * skipped when that score is missing. Dark glass pills match the posters' rating badge.
+ * Tomatometer, Popcornmeter and IMDb pills on a film or show page. Each badge is skipped when that score is missing.
+ * Dark glass pills match the posters' rating badge. A full-width [FlowRow] wraps on a narrow phone instead of
+ * clipping inside a scroll under the title (Melvin, 2026-12-13).
  */
 @Composable
 fun ScoreBadges(
@@ -43,17 +43,19 @@ fun ScoreBadges(
     val popcorn = details.popcornMeter
     val imdb = details.imdbRating
     if (tomato == null && popcorn == null && imdb == null) return
-    Row(
-        modifier.horizontalScroll(rememberScrollState()),
+    FlowRow(
+        modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         tomato?.let { score ->
             val label = stringResource(R.string.score_tomatometer)
             ScorePill(
                 icon = {
                     Icon(
-                        painterResource(R.drawable.ic_tomatometer),
+                        painterResource(
+                            if (Mdblist.fresh(score)) R.drawable.ic_tomatometer else R.drawable.ic_tomatometer_rotten,
+                        ),
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                         tint = Color.Unspecified,
@@ -69,7 +71,13 @@ fun ScoreBadges(
             ScorePill(
                 icon = {
                     Icon(
-                        painterResource(R.drawable.ic_popcornmeter),
+                        painterResource(
+                            if (Mdblist.fresh(score)) {
+                                R.drawable.ic_popcornmeter
+                            } else {
+                                R.drawable.ic_popcornmeter_spilled
+                            },
+                        ),
                         contentDescription = null,
                         modifier = Modifier.size(22.dp),
                         tint = Color.Unspecified,

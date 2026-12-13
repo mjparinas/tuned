@@ -83,8 +83,10 @@ import com.tunedplayer.app.ui.details.DetailsBackdrop
 import com.tunedplayer.app.ui.details.DetailsBody
 import com.tunedplayer.app.ui.details.DetailsViewModel
 import com.tunedplayer.app.ui.details.MetaLine
+import com.tunedplayer.app.ui.details.ScoreBadges
 import com.tunedplayer.app.ui.details.TitleArt
 import com.tunedplayer.app.ui.details.TrailerButton
+import com.tunedplayer.app.ui.details.hasExternalScores
 import com.tunedplayer.app.ui.library.LibraryViewModel
 import com.tunedplayer.app.ui.library.ShowWatchedButton
 import com.tunedplayer.app.ui.offline.DownloadButton
@@ -418,7 +420,8 @@ private fun TvShowPage(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 TitleArt(metadata?.title ?: Titles.display(title), metadata?.logo)
-                                MetaLine(metadata)
+                                // Scores sit full-width under the poster row — beside the title they were clipped.
+                                MetaLine(metadata, includeScores = false)
                             }
                         }
                     }
@@ -426,6 +429,7 @@ private fun TvShowPage(
                         Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        metadata?.let { if (it.hasExternalScores()) ScoreBadges(it) }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
