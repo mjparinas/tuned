@@ -26,7 +26,10 @@ const KEEP_PENDING = 500;
 
 export const accountSnapshotKey = (progressStoreKey: string) => `${progressStoreKey}.account`;
 
-/** The movies and episodes in a profile's history; live Recent rows (no position, no length) aren't Continue watching. */
+/**
+ * The movies and episodes in a profile's history. Live Recent rows (Android `rememberChannel`: position and duration 0)
+ * are not Continue watching — they stay on Live TV › Recent after sync ([playlist] Continue watching hygiene).
+ */
 export function vodIds(entries: readonly HistoryEntry[]): string[] {
     return entries.filter((e) => e.durationMs > 0 || e.positionMs > 0).map((e) => e.itemId);
 }
