@@ -7,7 +7,7 @@ export const FLAGS = [
     { key: "tmdb", label: "Posters, ratings and episode names from TMDB", group: "Services", type: "bool", default: true },
     {
         key: "tmdb_cache",
-        label: "Shared TMDB metadata cache between devices",
+        label: "Shared TMDB / MDBList metadata cache between accounts",
         group: "Services",
         type: "bool",
         default: true,

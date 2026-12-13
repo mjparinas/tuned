@@ -30,6 +30,7 @@
     "./favourites": "./src/favourites.ts",
     "./recent": "./src/recent.ts",
     "./tmdb": "./src/tmdb.ts",
+    "./metadata-cache": "./src/metadata-cache.ts",
     "./filters": "./src/filters.ts",
     "./live-filters": "./src/live-filters.ts",
     "./title-genre": "./src/title-genre.ts",

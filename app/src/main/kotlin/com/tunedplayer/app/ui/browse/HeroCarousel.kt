@@ -88,12 +88,15 @@ internal fun HeroCarousel(
     val still = rememberStillMotion()
     var paused by remember { mutableStateOf(false) }
     val page = pager.currentPage.coerceIn(0, slides.lastIndex)
+    val settled = pager.settledPage.coerceIn(0, slides.lastIndex)
     val slide = slides[page]
-    LaunchedEffect(page, paused, slides.size, still) {
+    // Settled, not current: currentPage flips at the scroll midpoint and would restart this effect,
+    // cancelling animateScrollToPage and leaving the backdrop half between slides.
+    LaunchedEffect(settled, paused, slides.size, still) {
         if (paused || slides.size < 2) return@LaunchedEffect
         delay(ADVANCE_MS)
         if (pager.isScrollInProgress) return@LaunchedEffect
-        val next = (page + 1) % slides.size
+        val next = heroNextPage(pager.settledPage.coerceIn(0, slides.lastIndex), slides.size)
         if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
     }
     // Window size, not Configuration's rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
@@ -265,3 +268,9 @@ private fun heroMeta(slide: HeroSlide): String {
 }
 
 private const val HERO_FRACTION = 0.56f
+
+/** Next hero index after [settled] has rested; [slideCount] must be at least 2. */
+internal fun heroNextPage(
+    settled: Int,
+    slideCount: Int,
+): Int = (settled + 1) % slideCount

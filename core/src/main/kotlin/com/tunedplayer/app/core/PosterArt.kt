@@ -51,4 +51,10 @@ object PosterArt {
         tmdbPoster: String?,
         providerCover: String?,
     ): String? = tmdbPoster?.takeIf { it.isNotBlank() } ?: providerCover?.takeIf { it.isNotBlank() }
+
+    /**
+     * A film or show tile's Coil URL: blank strings are treated as missing so the UI can show the built-in
+     * placeholder cover instead of asking Coil to load nothing.
+     */
+    fun coverUrl(url: String?): String? = url?.takeIf { it.isNotBlank() }
 }
