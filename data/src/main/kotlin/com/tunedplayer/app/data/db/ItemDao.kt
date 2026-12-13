@@ -162,9 +162,12 @@ interface ItemDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
     ): PagingSource<Int, ItemEntity>
 
     @Query("$SHOWS $SHOWS_PROVIDER")
+    @Suppress("LongParameterList") // Every filter is a parameter of the one query, so the list stays one read.
     fun shows(
         hidden: List<String>,
         adult: Boolean,
@@ -173,6 +176,8 @@ interface ItemDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
     ): PagingSource<Int, ShowSummary>
 
     /** Search everywhere: the first few live channels for a search (names, or what's on now and within the hour). */

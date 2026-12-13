@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">अभी बैकअप लें</string>
     <string name="tuned_account_never">अभी बैकअप नहीं हुआ</string>
     <string name="tuned_account_last">पिछला बैकअप %1$s</string>
-    <string name="tuned_account_offline">आपके बैकअप तक नहीं पहुंच सके। यह फिर कोशिश करेगा।</string>
+    <string name="tuned_account_offline">सिंक नहीं हो सका। कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="tuned_account_sign_out">अपने Tuned खाते से साइन आउट करें</string>
     <string name="tuned_account_sign_out_summary">इस डिवाइस को साइन आउट करता है। आपका बैकअप और इस डिवाइस पर जो है वह रहता है।</string>
     <string name="restore_account">अपने Tuned खाते से बहाल करें</string>

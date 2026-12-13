@@ -154,8 +154,19 @@ internal const val LIVE_QUICK_ROWS =
 const val LIVE_QUICK = "$LIVE_QUICK_ROWS AND (:genre = 0 OR p.genre = :genre)"
 
 /**
+ * Movies/Shows language chip: keep rows whose [ItemEntity.region] is in `:langs`, or every language when `any` is in
+ * `:langs` (same shape as [LIVE_QUICK_ROWS]'s country/language keys). Untagged rows (`region` NULL) match no language,
+ * so a chosen language leaves them out. Uses the region index — never re-parses names.
+ */
+internal const val TITLE_LANG = "AND ('any' IN (:langs) OR i.region IN (:langs))"
+
+/** [TITLE_LANG] for the per-show table ([ShowGroupEntity]). */
+internal const val TITLE_LANG_S = "AND ('any' IN (:langs) OR s.region IN (:langs))"
+
+/**
  * Movies (or any one kind) with everything that narrows the tab: hidden countries and groups, the group chip,
- * Favourites, one of the person's own lists and the search. Each sort adds its own ORDER BY ([ItemDao.items]).
+ * Favourites, one of the person's own lists, the language chip and the search. Each sort adds its own ORDER BY
+ * ([ItemDao.items]).
  */
 internal const val TITLE_FILTER = """
         WHERE i.kind = :kind
@@ -164,6 +175,7 @@ internal const val TITLE_FILTER = """
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
+            $TITLE_LANG
             AND (:group IS NULL OR i.groupName = :group)
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME))
             AND (:listId = 0 OR i.id IN (SELECT itemId FROM list_items WHERE listId = :listId))
@@ -191,6 +203,7 @@ internal const val SHOW_FILTER = """
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
+            $TITLE_LANG
             AND (:group IS NULL OR i.groupName = :group)
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME)
                 OR i.showKey IN (:favouriteShows))

@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Jetzt sichern</string>
     <string name="tuned_account_never">Noch nicht gesichert</string>
     <string name="tuned_account_last">Zuletzt gesichert %1$s</string>
-    <string name="tuned_account_offline">Deine Sicherung ist nicht erreichbar. Es wird erneut versucht.</string>
+    <string name="tuned_account_offline">Synchronisierung fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.</string>
     <string name="tuned_account_sign_out">Vom Tuned-Konto abmelden</string>
     <string name="tuned_account_sign_out_summary">Meldet dieses Gerät ab. Deine Sicherung und die Daten auf diesem Gerät bleiben.</string>
     <string name="restore_account">Aus deinem Tuned-Konto wiederherstellen</string>
