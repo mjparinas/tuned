@@ -29,7 +29,7 @@ class HomeNewShowsTest {
     @Test
     fun listsOpenedShowsWithNewEpisodesMostNewFirst() = runTest {
         db.profiles().insert(ProfileEntity(Profiles.FIRST, "Me", 0, kids = false, pinHash = null, createdAt = 1, avatar = "fox"))
-        db.profiles().setCurrent(CurrentProfileEntity(Profiles.FIRST))
+        db.profiles().setCurrent(CurrentProfileEntity(profileId = Profiles.FIRST))
         val harbour = Episodes.showKey("Harbour Town")
         val snow = Episodes.showKey("Snowline")
         db.items().insertAll(
@@ -51,7 +51,7 @@ class HomeNewShowsTest {
                 SeenEpisodeEntity(11, snow, Profiles.FIRST),
             ),
         )
-        val rows = db.shows().homeNewShows(emptyList(), adult = true, group = null).first()
+        val rows = db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG)).first()
         assertEquals(listOf("Harbour Town"), rows.map { it.showName })
         assertEquals(2, rows.single().newEpisodes)
     }
@@ -59,10 +59,10 @@ class HomeNewShowsTest {
     @Test
     fun neverOpenedShowsStayOut() = runTest {
         db.profiles().insert(ProfileEntity(Profiles.FIRST, "Me", 0, kids = false, pinHash = null, createdAt = 1, avatar = "fox"))
-        db.profiles().setCurrent(CurrentProfileEntity(Profiles.FIRST))
+        db.profiles().setCurrent(CurrentProfileEntity(profileId = Profiles.FIRST))
         db.items().insertAll(listOf(episode(1, "Fresh"), episode(2, "Fresh")))
         ShowGroups.rebuild(db)
-        assertEquals(emptyList(), db.shows().homeNewShows(emptyList(), adult = true, group = null).first())
+        assertEquals(emptyList(), db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG)).first())
     }
 
     private fun episode(

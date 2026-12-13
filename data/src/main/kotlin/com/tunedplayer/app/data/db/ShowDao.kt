@@ -70,6 +70,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
     ): Flow<List<ShowSummary>>
 
     /**
