@@ -14,8 +14,8 @@
     <string name="score_imdb" translatable="false">IMDb</string>
     <string name="score_imdb_mark" translatable="false">IMDb</string>
     <string name="score_imdb_votes" translatable="false">%1$s votes</string>
-    <string name="score_tomatometer_a11y">Tomatometer %1$d percent</string>
-    <string name="score_popcornmeter_a11y">Popcornmeter %1$d percent</string>
+    <string name="score_tomatometer_a11y">Tomatometer %1$d%%</string>
+    <string name="score_popcornmeter_a11y">Popcornmeter %1$d%%</string>
     <string name="score_imdb_a11y">IMDb rating %1$s</string>
     <string name="score_imdb_a11y_votes">IMDb rating %1$s from %2$s votes</string>
 </resources>

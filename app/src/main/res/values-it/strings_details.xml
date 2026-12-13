@@ -8,8 +8,8 @@
     <string name="details_source">Dettagli da The Movie Database (TMDB)</string>
     <string name="details_no_key">Questa build non ha una chiave TMDB, quindi valutazioni, trame e trailer sono disattivati.</string>
     <string name="details_scores_source">Tomatometer, Popcornmeter e IMDb tramite MDBList</string>
-    <string name="score_tomatometer_a11y">Tomatometer %1$d per cento</string>
-    <string name="score_popcornmeter_a11y">Popcornmeter %1$d per cento</string>
+    <string name="score_tomatometer_a11y">Tomatometer %1$d%%</string>
+    <string name="score_popcornmeter_a11y">Popcornmeter %1$d%%</string>
     <string name="score_imdb_a11y">Valutazione IMDb %1$s</string>
     <string name="score_imdb_a11y_votes">Valutazione IMDb %1$s da %2$s voti</string>
 </resources>
