@@ -75,6 +75,7 @@ import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberFastScroll
+import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedGrid
@@ -101,6 +102,7 @@ internal fun MovieGrid(
     val watched by library.watched.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(movies, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
@@ -113,6 +115,7 @@ internal fun MovieGrid(
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
+                flingBehavior = fling,
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
                 browseRows(
@@ -181,6 +184,7 @@ internal fun ShowGrid(
     val watchedShows by library.watchedShows.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(shows, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
@@ -193,6 +197,7 @@ internal fun ShowGrid(
                 contentPadding = PaddingValues(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
+                flingBehavior = fling,
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
                 browseRows(
