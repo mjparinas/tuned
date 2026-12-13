@@ -2,6 +2,7 @@ package com.tunedplayer.app.data
 
 import com.tunedplayer.app.data.db.ChannelEditEntity
 import com.tunedplayer.app.data.db.FavouriteEntity
+import com.tunedplayer.app.data.db.GroupMergeEntity
 import com.tunedplayer.app.data.db.GuideFixEntity
 import com.tunedplayer.app.data.db.ListEntity
 import com.tunedplayer.app.data.db.ListItemEntity
@@ -26,9 +27,10 @@ import kotlinx.serialization.json.putJsonArray
 /**
  * The copy that sync between devices shares ([CloudSyncRepository]): everything the person set up (Melvin, 2026-11-19:
  * "It should save All possible settings"). The saved playlists with their logins, every setting, the "Who's watching"
- * profiles with their avatars, PINs (as hashes) and everything each keeps, channel renames and logos, guide fixes,
- * learned intros, the series recording rules, and the Trakt, Simkl and OpenSubtitles accounts. The playlist and guide
- * aren't in it: they download again from the synced logins. (Backup files were removed, Melvin, 2026-11-18.)
+ * profiles with their avatars, PINs (as hashes) and everything each keeps, channel renames and logos, Live TV group
+ * merges, guide fixes, learned intros, the series recording rules, and the Trakt, Simkl and OpenSubtitles accounts. The
+ * playlist and guide aren't in it: they download again from the synced logins. (Backup files were removed, Melvin,
+ * 2026-11-18.)
  */
 class SyncCopyRepository(
     private val credentials: CredentialStore,
@@ -39,6 +41,7 @@ class SyncCopyRepository(
     private val simkl: SimklAccount,
     private val intros: IntroStore,
     private val series: SeriesRuleStore,
+    private val homeRows: HomeRowStore,
 ) {
     /** What taking a copy changed here. */
     data class Applied(
@@ -72,6 +75,11 @@ class SyncCopyRepository(
         val lists: List<OwnList> = emptyList(),
         /** Renamed channels and their own logos ([ChannelEditor]); left out while there are none. */
         val channelEdits: List<ChannelEdit> = emptyList(),
+        /**
+         * Live TV groups folded into another ([GroupMerger]); null in a copy from before they synced, which keeps this
+         * device's; an empty list clears them.
+         */
+        val groupMerges: List<GroupMerge>? = null,
         /**
          * Every profile and what it keeps ([ProfileSync]). The [favourites], [watchLater] and [lists] above stay, for
          * the profile in use, so a device on an older version still reads the copy as it did.
@@ -112,6 +120,12 @@ class SyncCopyRepository(
         val itemId: Long,
         val name: String? = null,
         val logo: String? = null,
+    )
+
+    @Serializable
+    private data class GroupMerge(
+        val sourceGroup: String,
+        val targetGroup: String,
     )
 
     @Serializable
@@ -234,7 +248,13 @@ class SyncCopyRepository(
                         .all()
                         .map { ChannelEdit(it.itemId, it.name, it.logo) }
                         .sortedBy { it.itemId },
-                profiles = ProfileSync(db).profiles(),
+                groupMerges =
+                    db
+                        .groupMerges()
+                        .all()
+                        .map { GroupMerge(it.sourceGroup, it.targetGroup) }
+                        .sortedBy { it.sourceGroup },
+                profiles = ProfileSync(db, homeRows).profiles(),
                 guideFixes =
                     db
                         .sync()
@@ -284,7 +304,7 @@ class SyncCopyRepository(
         val refreshBefore = settings.snapshot()[REFRESH_KEY]
         settings.restore(contents.settings.decoded(), takenFrom?.let { decodeContents(it).settings.decoded() })
         if (contents.profiles.isNotEmpty()) {
-            ProfileSync(db).replace(contents.profiles)
+            ProfileSync(db, homeRows).replace(contents.profiles)
             profiles.sync()
         } else {
             applyLegacyLibrary(contents)
@@ -292,6 +312,9 @@ class SyncCopyRepository(
         // A device that hasn't updated still sends Watch later; it is part of Favourites now.
         attempt("SyncCopy", "Watch later into Favourites failed") { WatchLaterFold.fold(db) }
         ChannelEditor(db).replaceAll(contents.channelEdits.map { ChannelEditEntity(it.itemId, it.name, it.logo, "", null) })
+        contents.groupMerges?.let { rows ->
+            GroupMerger(db, settings).replaceAll(rows.map { GroupMergeEntity(it.sourceGroup, it.targetGroup) })
+        }
         val guideChanged = contents.guideFixes?.let { applyGuideFixes(it) } ?: false
         contents.intros?.let { intros.replaceAll(it) }
         contents.trakt?.let { trakt.adopt(it) }

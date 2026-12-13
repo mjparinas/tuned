@@ -14,6 +14,7 @@ import { LazyFilmPage, LazyShowPage } from "./lazy-details.tsx";
 import { LazyEvents } from "./lazy-events.tsx";
 import { LazyCalibrateScreen } from "./lazy-calibrate.tsx";
 import { LazyFavouriteOrder } from "./lazy-favourite-order.tsx";
+import { LazyOrderGroups } from "./lazy-order-groups.tsx";
 import { LazyHealth } from "./lazy-health.tsx";
 import { LazyLog } from "./lazy-log.tsx";
 import { LazyPerson } from "./lazy-person.tsx";
@@ -45,6 +46,8 @@ function screenFor(route: Route) {
             return <LazyHealth />;
         case "favourite-order":
             return <LazyFavouriteOrder />;
+        case "order-groups":
+            return <LazyOrderGroups />;
         case "regions":
             return <LazyRegions />;
         case "calibrate":

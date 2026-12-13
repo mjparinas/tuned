@@ -25,6 +25,7 @@ class ProfileRepository(
     private val settings: SettingsRepository,
     private val filters: BrowseFilterStore,
     private val searches: RecentSearchStore,
+    private val homeRows: HomeRowStore,
 ) {
     private val dao get() = db.profiles()
 
@@ -110,6 +111,7 @@ class ProfileRepository(
         dao.delete(id)
         attempt("ProfileRepository", "Couldn't forget the removed profile's filters") { filters.forget(id) }
         attempt("ProfileRepository", "Couldn't forget the removed profile's searches") { searches.forget(id) }
+        attempt("ProfileRepository", "Couldn't forget the removed profile's Home rows") { homeRows.forget(id) }
         mirror()
     }
 

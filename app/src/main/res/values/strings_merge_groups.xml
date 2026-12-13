@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">Merge groups</string>
+    <string name="merge_groups_summary">Fold duplicate Live TV categories into one</string>
+    <string name="merge_groups_help">Pick two or more Live TV groups and merge them into one name. Channels move over, and a refresh keeps them together. Pin, hide and locks follow the new name.</string>
+    <string name="merge_groups_tv_hint">Merging groups needs typing, so do it on your phone or at tunedplayer.com. Merges you make there show up here after sync.</string>
+    <string name="merge_groups_active">Merged</string>
+    <string name="merge_groups_into">Shows as %1$s</string>
+    <string name="merge_groups_unmerge">Unmerge</string>
+    <string name="merge_groups_similar">Similar names</string>
+    <string name="merge_groups_similar_summary">Select these to merge</string>
+    <string name="merge_groups_pick">Choose groups</string>
+    <string name="merge_groups_target">Name after merge</string>
+    <string name="merge_groups_action">Merge</string>
+    <string name="merge_groups_done">Groups merged</string>
+    <string name="merge_groups_clear">Clear all</string>
+    <string name="merge_groups_clear_title">Clear every merge?</string>
+    <string name="merge_groups_clear_body">Channels go back to their provider groups. You can merge again any time.</string>
+    <string name="premium_feature_merge_groups">Merge duplicate Live TV groups</string>
+</resources>

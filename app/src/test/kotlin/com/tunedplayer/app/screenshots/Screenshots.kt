@@ -28,6 +28,8 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BrowseFilterStore
+import com.tunedplayer.app.data.HomeRowStore
+import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.ui.AppNav
 import com.tunedplayer.app.ui.browseScreens
@@ -79,7 +81,10 @@ abstract class Screenshots {
         runBlocking(Dispatchers.IO) { SampleData.seed(app.container.db) }
         // Filters chosen on a browse tab are kept on the device (BrowseFilterStore), and its DataStore outlives a test,
         // so one shot's chosen filters (liveTvFiltersChosen) would empty Live TV in every shot after it.
-        runBlocking { BrowseFilterStore(app).clear() }
+        runBlocking {
+            BrowseFilterStore(app).clear()
+            HomeRowStore(app).clear()
+        }
     }
 
     /**
@@ -156,8 +161,10 @@ abstract class Screenshots {
     ): String = app.getString(id)
 
     companion object {
-        val DARK = AppSettings(theme = ThemeMode.DARK)
-        val LIGHT = AppSettings(theme = ThemeMode.LIGHT)
+        // Pictures of Live TV were taken when that tab opened by default. The app itself opens on For you;
+        // a shot of For you passes StartTab.HOME.
+        val DARK = AppSettings(theme = ThemeMode.DARK, startTab = StartTab.LIVE)
+        val LIGHT = AppSettings(theme = ThemeMode.LIGHT, startTab = StartTab.LIVE)
 
         private const val WAIT_MS = 15_000L
     }

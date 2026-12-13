@@ -13,6 +13,7 @@ const out = fileURLToPath(new URL("./out", import.meta.url));
 const shots = join(out, "screenshots");
 mkdirSync(shots, { recursive: true });
 const SCENES = [
+    "for-you",
     "signin",
     "signin-offline",
     "manual",
@@ -69,7 +70,7 @@ const SCENES = [
 ];
 // A few scenes in other languages: German for long words, Arabic right to left, Chinese for another script.
 const LANGUAGE_SCENES = ["de-DE", "ar-EG", "zh-CN"].flatMap((lang) =>
-    ["live", "movies", "show", "settings"].map((scene) => ({ scene, lang })),
+    ["for-you", "live", "movies", "show", "settings"].map((scene) => ({ scene, lang })),
 );
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" };
 

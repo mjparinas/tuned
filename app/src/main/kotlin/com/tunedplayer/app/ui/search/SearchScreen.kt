@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,15 +60,19 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.Titles
+import com.tunedplayer.app.data.CachedPlaylistSearch
+import com.tunedplayer.app.data.Credentials
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.GuideHit
 import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ShowSummary
+import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.browse.rememberShowArt
@@ -111,6 +118,16 @@ enum class SearchScope {
     GUIDE,
 }
 
+/**
+ * One catalogue hit with the playlist it came from. [login] is null for the active Room catalogue; a non-null login
+ * means the row lives in that playlist's on-device copy and opening it switches first.
+ */
+data class SearchHit<T>(
+    val row: T,
+    val login: Credentials? = null,
+    val sourceName: String? = null,
+)
+
 /** One search across Live TV, Movies and Shows, typed or spoken (also what the Assistant and TV remote open). */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class SearchViewModel(
@@ -123,15 +140,17 @@ class SearchViewModel(
     /**
      * What a search found so far. Each section lands as soon as its own read is done (Melvin, 2026-11-28: "make the
      * app more responsive"), so names show while the guide is still being searched; [done] is false until all four
-     * are in, which keeps "Nothing found" back and shows the bar at the top.
+     * (and optional other-playlist copies) are in, which keeps "Nothing found" back and shows the bar at the top.
      */
     data class Results(
-        val channels: List<ChannelWithNow> = emptyList(),
-        val movies: List<ItemEntity> = emptyList(),
-        val shows: List<ShowSummary> = emptyList(),
-        val guide: List<GuideHit> = emptyList(),
+        val channels: List<SearchHit<ChannelWithNow>> = emptyList(),
+        val movies: List<SearchHit<ItemEntity>> = emptyList(),
+        val shows: List<SearchHit<ShowSummary>> = emptyList(),
+        val guide: List<SearchHit<GuideHit>> = emptyList(),
         val now: Long = 0,
         val done: Boolean = true,
+        /** Other signed-in playlists with no on-device copy, when Search all playlists is on. */
+        val notDownloaded: Int = 0,
     ) {
         val empty get() = channels.isEmpty() && movies.isEmpty() && shows.isEmpty() && guide.isEmpty()
     }
@@ -139,19 +158,31 @@ class SearchViewModel(
     /** The last results shown, kept on screen (with the bar) while the next search's first section is read. */
     @Volatile private var shown: Results? = null
 
+    /** Playlist label while switching to open a hit from another copy; null when idle. */
+    val switchingTo = MutableStateFlow<String?>(null)
+
     val results =
         combine(
             query.debounce(200).distinctUntilChanged(),
             scope,
             container.settings.settings,
-        ) { q, scope, s -> Triple(q to scope, s.hiddenKeys(), s.showAdult) }
-            .flatMapLatest { (qScope, hidden, adult) ->
+        ) { q, scope, s -> Triple(q to scope, s, s.showAdult) }
+            .flatMapLatest { (qScope, settings, adult) ->
                 val (q, scope) = qScope
                 val text = Search.normalize(q).trim()
                 when {
-                    text.isEmpty() -> flowOf(null)
-                    !Search.ready(q) -> flowOf(null)
-                    else -> search(text, scope, hidden, adult).onEach { if (it.done && !it.empty) found = q.trim() }
+                    text.isEmpty() -> {
+                        flowOf(null)
+                    }
+
+                    !Search.ready(q) -> {
+                        flowOf(null)
+                    }
+
+                    else -> {
+                        search(text, scope, settings.hiddenKeys(), adult, settings.searchAllPlaylists)
+                            .onEach { if (it.done && !it.empty) found = q.trim() }
+                    }
                 }
             }.onEach { shown = it }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -161,12 +192,15 @@ class SearchViewModel(
         scope: SearchScope,
         hidden: List<String>,
         adult: Boolean,
+        allPlaylists: Boolean,
     ): Flow<Results> = channelFlow {
         shown?.let { send(it.copy(done = false)) }
         val db = container.db
         val items = db.items()
         val match = Search.match(text)
         val now = System.currentTimeMillis()
+        val active = container.credentials.load()
+        val activeLabel = SearchSources.playlistLabel(active, always = allPlaylists)
         val lock = Mutex()
         var found = Results(now = now, done = false)
         val wantLive = scope == SearchScope.ALL || scope == SearchScope.LIVE
@@ -174,6 +208,7 @@ class SearchViewModel(
         val wantShows = scope == SearchScope.ALL || scope == SearchScope.SHOWS
         val wantGuide = scope == SearchScope.ALL || scope == SearchScope.GUIDE
         var left = listOf(wantLive, wantMovies, wantShows, wantGuide).count { it }
+        if (allPlaylists) left++
         if (left == 0) {
             send(Results(now = now, done = true))
             return@channelFlow
@@ -181,12 +216,16 @@ class SearchViewModel(
 
         // The four lists are separate reads, so they run side by side on the database's reader connections, and
         // each one shows as soon as it's read. A failed one is logged and stays empty; the rest still show.
+        // Active Room first: nothing waits on other playlists' copies for the first paint.
         fun <T> section(
             what: String,
             read: suspend () -> List<T>,
-            put: Results.(List<T>) -> Results,
+            put: Results.(List<SearchHit<T>>) -> Results,
         ) = launch {
-            val rows = attempt("Search", "Couldn't search $what") { read() }.getOrDefault(emptyList())
+            val rows =
+                attempt("Search", "Couldn't search $what") { read() }
+                    .getOrDefault(emptyList())
+                    .map { SearchHit(it, login = null, sourceName = activeLabel) }
             lock.withLock {
                 left--
                 found = found.put(rows).copy(done = left == 0)
@@ -210,6 +249,88 @@ class SearchViewModel(
                 copy(guide = it)
             }
         }
+        if (allPlaylists) {
+            launch {
+                val sections = OtherSections(wantLive, wantMovies, wantShows, wantGuide)
+                val other =
+                    attempt("Search", "Couldn't search other playlists") {
+                        searchOtherPlaylists(active, match, now, hidden, adult, sections)
+                    }.getOrDefault(OtherPlaylists())
+                lock.withLock {
+                    left--
+                    found =
+                        found.copy(
+                            channels = found.channels + other.channels,
+                            movies = found.movies + other.movies,
+                            shows = found.shows + other.shows,
+                            guide = found.guide + other.guide,
+                            notDownloaded = other.notDownloaded,
+                            done = left == 0,
+                        )
+                    send(found)
+                }
+            }
+        }
+    }
+
+    private data class OtherSections(
+        val live: Boolean,
+        val movies: Boolean,
+        val shows: Boolean,
+        val guide: Boolean,
+    )
+
+    private data class OtherPlaylists(
+        val channels: List<SearchHit<ChannelWithNow>> = emptyList(),
+        val movies: List<SearchHit<ItemEntity>> = emptyList(),
+        val shows: List<SearchHit<ShowSummary>> = emptyList(),
+        val guide: List<SearchHit<GuideHit>> = emptyList(),
+        val notDownloaded: Int = 0,
+    )
+
+    private suspend fun searchOtherPlaylists(
+        active: Credentials?,
+        match: String,
+        now: Long,
+        hidden: List<String>,
+        adult: Boolean,
+        sections: OtherSections,
+    ): OtherPlaylists = offMain {
+        val channels = mutableListOf<SearchHit<ChannelWithNow>>()
+        val movies = mutableListOf<SearchHit<ItemEntity>>()
+        val shows = mutableListOf<SearchHit<ShowSummary>>()
+        val guide = mutableListOf<SearchHit<GuideHit>>()
+        var missing = 0
+        for (login in container.credentials.saved()) {
+            if (active != null && login.samePlaylist(active)) continue
+            val snap = container.playlistCopies.openForSearch(login)
+            if (snap == null) {
+                missing++
+                continue
+            }
+            snap.use { db ->
+                val found =
+                    CachedPlaylistSearch.search(
+                        db,
+                        match,
+                        now,
+                        hidden,
+                        adult,
+                        OTHER_LIMIT,
+                        OTHER_GUIDE_LIMIT,
+                        sections.live,
+                        sections.movies,
+                        sections.shows,
+                        sections.guide,
+                    )
+                val label = login.label
+                channels += found.channels.map { SearchHit(it, login, label) }
+                movies += found.movies.map { SearchHit(it, login, label) }
+                shows += found.shows.map { SearchHit(it, login, label) }
+                guide += found.guide.map { SearchHit(it, login, label) }
+            }
+        }
+        OtherPlaylists(channels, movies, shows, guide, missing)
     }
 
     /** The last words that found something, kept as a recent search when the person leaves the screen. */
@@ -272,9 +393,36 @@ class SearchViewModel(
         container.picks.setFavourite(itemId, !favourite)
     }
 
+    /** The active playlist, for source badges when it is named or a media server. */
+    fun playlistSource() = container.credentials.load()
+
+    /**
+     * Opens a hit: from another playlist's copy, hang up the mini player, switch (restore that copy into Room), then
+     * run [then]. Never opens a stream from an inactive playlist without switching.
+     */
+    fun openFrom(
+        login: Credentials?,
+        then: () -> Unit,
+    ) {
+        val active = container.credentials.load()
+        if (login == null || active == null || login.samePlaylist(active)) {
+            then()
+            return
+        }
+        switchingTo.value = login.label
+        viewModelScope.launchSafely("Search", onError = { switchingTo.value = null }) {
+            MiniPlayer.close()
+            container.session.useLogin(login)
+            switchingTo.value = null
+            then()
+        }
+    }
+
     private companion object {
         const val LIMIT = 25
         const val GUIDE_LIMIT = 40
+        const val OTHER_LIMIT = 15
+        const val OTHER_GUIDE_LIMIT = 20
     }
 }
 
@@ -316,6 +464,7 @@ fun SearchScreen(
     // Leaving for a result or going back keeps what was found as a recent search.
     DisposableEffect(vm) { onDispose { vm.keepSearch() } }
     val recent by vm.recent.collectAsStateWithLifecycle()
+    val switchingTo by vm.switchingTo.collectAsStateWithLifecycle()
     val ready = Search.ready(text)
     val shortQuery = text.isNotBlank() && !ready
     var voiceError by remember { mutableStateOf<Int?>(null) }
@@ -381,7 +530,8 @@ fun SearchScreen(
         },
         floatingActionButton = {
             // Tune when Live hits are on screen (All or the Live chip), same job the Live tab FAB used to do on a TV.
-            if (results?.channels?.isNotEmpty() == true) {
+            // Only the active playlist: Tune never opens a stream from an inactive copy.
+            if (results?.channels?.any { it.login == null } == true) {
                 ExtendedFloatingActionButton(
                     onClick = { onTune(text.trim()) },
                     icon = { Icon(Icons.Filled.Radar, contentDescription = null) },
@@ -445,37 +595,109 @@ fun SearchScreen(
             )
             return@Scaffold
         }
-        LazyColumn(
-            modifier =
-                Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .focusRequester(resultsFocus)
-                    .focusable(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (r == null) return@LazyColumn
-            // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
-            // and shows (Melvin, 2026-12-08). In the guide stays under those three. A single scope chip flattens to that
-            // kind only (still under its section header when All is chosen).
-            section(R.string.tab_live, r.channels) { c ->
-                val favourite = c.id in favourites
-                ResultRow(c.name, c.nowTitle ?: c.groupName, c.logo, trailing = {
-                    FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
-                }) { onPlay(c.id) }
-            }
-            section(R.string.tab_movies, r.movies) { m -> ResultRow(Titles.display(m.name), m.groupName, m.logo) { onOpenMovie(m.id) } }
-            section(R.string.tab_shows, r.shows) { s ->
-                ResultRow(Titles.display(s.showName), s.groupName, rememberShowArt(s.showName, s.logo).image) {
-                    onOpenShow(s.showKey, s.showName)
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            LazyColumn(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .focusRequester(resultsFocus)
+                        .focusable(),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (r == null) return@LazyColumn
+                // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
+                // and shows (Melvin, 2026-12-08). In the guide stays under those three. A single scope chip flattens to that
+                // kind only (still under its section header when All is chosen).
+                section(R.string.tab_live, r.channels) { hit ->
+                    val c = hit.row
+                    val favourite = hit.login == null && c.id in favourites
+                    ResultRow(
+                        c.name,
+                        c.nowTitle ?: c.groupName,
+                        c.logo,
+                        source = SearchSource.LIVE,
+                        playlistName = hit.sourceName,
+                        trailing = {
+                            if (hit.login == null) {
+                                FavouriteButton(favourite) { vm.toggleFavourite(c.id, favourite) }
+                            }
+                        },
+                    ) { vm.openFrom(hit.login) { onPlay(c.id) } }
+                }
+                section(R.string.tab_movies, r.movies) { hit ->
+                    val m = hit.row
+                    ResultRow(
+                        Titles.display(m.name),
+                        m.groupName,
+                        m.logo,
+                        source = SearchSource.MOVIES,
+                        playlistName = hit.sourceName,
+                    ) { vm.openFrom(hit.login) { onOpenMovie(m.id) } }
+                }
+                section(R.string.tab_shows, r.shows) { hit ->
+                    val s = hit.row
+                    ResultRow(
+                        Titles.display(s.showName),
+                        s.groupName,
+                        rememberShowArt(s.showName, s.logo).image,
+                        source = SearchSource.SHOWS,
+                        playlistName = hit.sourceName,
+                    ) {
+                        vm.openFrom(hit.login) { onOpenShow(s.showKey, s.showName) }
+                    }
+                }
+                // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
+                section(R.string.search_in_guide, r.guide) { hit ->
+                    val p = hit.row
+                    val onNow = p.start <= r.now
+                    ResultRow(
+                        Titles.display(p.title),
+                        guideWhen(p, onNow, times),
+                        p.logo,
+                        source = SearchSource.GUIDE,
+                        playlistName = hit.sourceName,
+                        initialsOf = p.channelName,
+                    ) {
+                        vm.openFrom(hit.login) {
+                            if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
+                        }
+                    }
+                }
+                if (r.done && r.notDownloaded > 0) {
+                    item(key = "not-downloaded") {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.search_playlists_not_downloaded,
+                                r.notDownloaded,
+                                r.notDownloaded,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, top = 16.dp, end = 4.dp),
+                        )
+                    }
                 }
             }
-            // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
-            section(R.string.search_in_guide, r.guide) { p ->
-                val onNow = p.start <= r.now
-                ResultRow(Titles.display(p.title), guideWhen(p, onNow, times), p.logo, initialsOf = p.channelName) {
-                    if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
+            // Switching playlist before opening a hit from another copy: spinner and name until Room is ready.
+            switchingTo?.let { name ->
+                Surface(
+                    color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Column(
+                        Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.size(16.dp))
+                        Text(
+                            stringResource(R.string.search_switching_playlist, name),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }
@@ -546,6 +768,8 @@ private fun ResultRow(
     title: String,
     subtitle: String,
     image: String?,
+    source: SearchSource,
+    playlistName: String? = null,
     /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
     initialsOf: String = title,
     trailing: @Composable () -> Unit = {},
@@ -570,6 +794,8 @@ private fun ResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            // Colour + words: Live TV / Movies / Shows / Guide, and the playlist name when it helps.
+            SearchSourceBadge(source, playlistName = playlistName)
         }
         trailing()
     }

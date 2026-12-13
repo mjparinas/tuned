@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">होम पंक्तियाँ</string>
+    <string name="settings_home_rows_summary">देखना जारी रखें, पसंदीदा और अन्य दिखाएँ, छिपाएँ और क्रम बदलें</string>
+    <string name="settings_home_rows_hint">बदलाव आपके लिए, फ़िल्मों और शो पर तुरंत लागू होते हैं। आपके लिए पर कस्टमाइज़ करें यह सूची खोलता है। लाइव इवेंट्स लाइव टीवी पर चिप है। Trakt वॉचलिस्ट तब दिखती है जब आप Trakt में साइन इन हों।</string>
+    <string name="home_row_trakt_watchlist">Trakt वॉचलिस्ट</string>
+</resources>

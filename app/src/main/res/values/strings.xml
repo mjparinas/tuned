@@ -54,6 +54,8 @@
     <string name="player_not_allowed">This is locked on this profile. Open Tuned to unlock it.</string>
     <string name="player_loading">Loading…</string>
     <string name="player_resuming">Resuming from %1$s…</string>
+    <!-- Mid-playback stall bar (TalkBack); %1$d is 0–100. -->
+    <string name="player_buffering_progress">Buffering %1$d%%</string>
 
     <string name="sync_channel">Refreshing channels</string>
     <string name="sync_running">Refreshing channels and guide</string>
@@ -205,6 +207,16 @@
     <string name="settings_guide_days">Guide days to keep</string>
     <string name="settings_unmetered">Wi-Fi only</string>
     <string name="settings_unmetered_summary">Refresh only on unmetered networks</string>
+    <string name="settings_vpn_status">VPN</string>
+    <string name="settings_vpn_connected">Connected</string>
+    <string name="settings_vpn_not_connected">Not connected</string>
+    <string name="settings_require_vpn">Only play when a VPN is connected</string>
+    <string name="settings_require_vpn_summary">Blocks opening a stream until your VPN app is connected. Saved downloads still play.</string>
+    <string name="vpn_open_settings">Open VPN settings</string>
+    <string name="vpn_open_settings_summary">Opens Android\'s page for VPN apps you already use</string>
+    <string name="vpn_required_title">Connect a VPN to play</string>
+    <string name="vpn_required_message">Only play when a VPN is connected is on, and no VPN is active. Open your VPN app, connect, then try again.</string>
+    <string name="vpn_badge_label">VPN connected</string>
     <string name="refresh_off">Off</string>
 
     <string name="settings_playback">Playback</string>
@@ -506,6 +518,8 @@
     <string name="search_everything">Search everything</string>
     <string name="search_nothing">Nothing found for \"%1$s\"</string>
     <string name="search_in_guide">In the guide</string>
+    <!-- Short pill on each Search everything row; section header keeps search_in_guide. -->
+    <string name="search_badge_guide">Guide</string>
     <string name="search_guide_on_now">On now</string>
     <string name="search_guide_when" translatable="false">%1$s · %2$s</string>
     <string name="voice_search">Search by voice</string>

@@ -69,6 +69,7 @@ export const es: Strings = {
         server: "El servidor de tu proveedor tuvo un problema. Vuelve a intentarlo en unos minutos.",
     },
     changeLogin: "Cambiar acceso",
+    forYou: "Para ti",
     live: "TV en directo",
     movies: "Películas",
     shows: "Series",

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">Righe home</string>
+    <string name="settings_home_rows_summary">Mostra, nascondi e riordina Continua a guardare, Preferiti e altro</string>
+    <string name="settings_home_rows_hint">Le modifiche valgono subito su Per te, Film e Serie. Personalizza su Per te apre questo elenco. Eventi live è il chip su Live TV. La watchlist Trakt compare quando hai effettuato l\'accesso a Trakt.</string>
+    <string name="home_row_trakt_watchlist">Watchlist Trakt</string>
+</resources>

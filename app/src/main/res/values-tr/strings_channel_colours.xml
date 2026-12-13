@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_channel_colours">Kanalları logolardan renklendir</string>
+    <string name="settings_channel_colours_summary">Canlı TV satırları ve rehber, her kanalın logosundan yumuşak bir renk alır; logo yoksa adından.</string>
+</resources>

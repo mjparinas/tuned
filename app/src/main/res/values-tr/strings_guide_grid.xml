@@ -5,6 +5,14 @@
     <string name="grid_now">Şimdi</string>
     <string name="grid_today">Bugün</string>
     <string name="grid_no_guide">Rehber yok</string>
+    <string name="timeline_show">Kaydırılabilir rehberi göster</string>
+    <string name="timeline_on_now">Şimdi</string>
+    <string name="timeline_next">Sıradaki</string>
+    <string name="timeline_earlier">Daha önce</string>
+    <string name="a11y_timeline_programme">%1$s: %2$s, %3$s – %4$s</string>
+    <string name="settings_phone_guide">Telefonda canlı TV rehberi</string>
+    <string name="phone_guide_timeline">Kaydırılabilir zaman çizelgesi</string>
+    <string name="phone_guide_list">Kanal listesi</string>
     <string name="settings_live_grid">Canlı TV\'yi rehber tablosu olarak göster</string>
     <string name="settings_live_grid_summary">Kanallar yanda, saat üstte. Aramanın yanındaki düğme de geçiş yapar.</string>
 </resources>

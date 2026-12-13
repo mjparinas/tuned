@@ -7,7 +7,7 @@
     <string name="settings_page_channels">频道和列表</string>
     <string name="settings_page_channels_summary">启动页面、节目单视图、频道号，以及隐藏的国家和分组</string>
     <string name="settings_page_guide">节目单和刷新</string>
-    <string name="settings_page_guide_summary">播放列表和节目单的下载时间、节目单天数和提醒</string>
+    <string name="settings_page_guide_summary">播放列表和节目指南何时下载、VPN、指南天数和提醒</string>
     <string name="settings_page_playback_summary">音频、继续播放、跳过片头、回看和播放器控件</string>
     <string name="settings_page_reliability">频道失败时</string>
     <string name="settings_page_reliability_summary">重新连接、备用源、自动调台和频道状态</string>
@@ -15,6 +15,7 @@
     <string name="settings_page_about">更新和高级</string>
     <string name="settings_page_about_summary">更新、用户代理和日志</string>
     <string name="settings_header_hidden">已隐藏的内容</string>
+    <string name="settings_header_network">网络</string>
     <string name="settings_header_guide">节目单</string>
     <string name="settings_header_screen">屏幕和控件</string>
 </resources>

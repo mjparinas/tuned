@@ -18,4 +18,11 @@
     <string name="search_recent_again">Yeniden ara</string>
     <string name="settings_recent_searches">Son aramalar</string>
     <string name="settings_recent_searches_summary">Son aramalarınızı Arama ekranında gösterir. Kapatmak onları siler</string>
+    <string name="settings_search_all_playlists">Tüm oynatma listelerinde ara</string>
+    <string name="settings_search_all_playlists_summary">Bu cihazda kopyası olan diğer oturum açılmış oynatma listelerinde de arar. Bir sonuca dokunmak önce o listeye geçer. Anında oynatma listesi değiştirme gerekir</string>
+    <string name="search_switching_playlist">%1$s listesine geçiliyor…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d oynatma listesi henüz bu cihazda indirilmedi</item>
+        <item quantity="other">%d oynatma listesi henüz bu cihazda indirilmedi</item>
+    </plurals>
 </resources>

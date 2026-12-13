@@ -41,7 +41,14 @@ enum class Accent { VIOLET, BLUE, TEAL, GREEN, ORANGE, PINK, RED }
 /** How the picture fills the screen: whole picture with bars, cropped to fill, or stretched. */
 enum class VideoFit { FIT, ZOOM, STRETCH }
 
-enum class StartTab { LIVE, MOVIES, SHOWS, LAST }
+/** Which browse tab opens with the app. [HOME] is For you. [LAST] reopens whichever tab was open. */
+enum class StartTab { HOME, LIVE, MOVIES, SHOWS, LAST }
+
+/**
+ * How Live TV looks on a phone when the guide grid is off (Melvin, 2026-12-12): a swipeable now-and-next timeline,
+ * or the denser channel list. Tablets and TVs ignore this and keep list/grid.
+ */
+enum class PhoneGuide { TIMELINE, LIST }
 
 /** How much video to hold before and during playback: quick starts or fewer stalls. */
 enum class BufferMode(
@@ -112,7 +119,12 @@ data class AppSettings(
      * (less padding), below 1 shrinks (more padding). Only used on a TV.
      */
     val tvZoom: Float = 1f,
-    val startTab: StartTab = StartTab.LIVE,
+    val startTab: StartTab = StartTab.HOME,
+    /**
+     * The browse tab last open, as an index into Home's tabs (0 For you, 1 Live TV, 2 Movies, 3 Shows). A value saved
+     * before For you existed (0 Live, 1 Movies, 2 Shows) is moved up one on read until the next save
+     * ([SettingsRepository]).
+     */
     val lastTab: Int = 0,
     val hiddenRegions: Set<String> = emptySet(),
     /** Every country the playlist had at the last check, so a new one can follow the rest ([com.tunedplayer.app.core.NewRegions]). */
@@ -121,8 +133,18 @@ data class AppSettings(
     val hiddenGroups: Set<String> = emptySet(),
     /** Groups pinned to the front of their tab's chips, in pin order ([com.tunedplayer.app.core.PinnedGroups]). */
     val pinnedGroups: String = "",
+    /**
+     * Custom order of every category chip per tab ([com.tunedplayer.app.core.OrderedGroups]). Pinned groups still sit
+     * first; this order applies to the rest. Free, like pin and hide.
+     */
+    val orderedGroups: String = "",
     /** The Search screen lists the last few searches to tap again, per profile (Settings › Channels and lists). */
     val recentSearches: Boolean = true,
+    /**
+     * Search everything also looks in other signed-in playlists' on-device copies ([PlaylistCache]), without loading
+     * them into Room. Off by default so single-playlist search stays the clear default (docs/decisions/playlist.md).
+     */
+    val searchAllPlaylists: Boolean = false,
     /** Search, Live events and the last channel on the app icon's long-press menu. */
     val appShortcuts: Boolean = true,
     /** Teams, leagues and fighters followed on Live Events ("Canucks", "UFC"), as typed. */
@@ -142,6 +164,12 @@ data class AppSettings(
     /** The zone guide and event times show in, as a zone id; blank follows the phone (Settings › Guide). */
     val timeZone: String = "",
     val unmeteredOnly: Boolean = false,
+    /**
+     * Only open a provider stream when Android reports an active VPN (Settings › Guide and refresh). Off by default;
+     * saved files on the device still play. Bring-your-own VPN only — Tuned never embeds a VPN client
+     * (docs/decisions/vpn.md).
+     */
+    val requireVpn: Boolean = false,
     /** When "Refresh on my devices" was last pressed on the website; a newer time downloads the playlist again. */
     val refreshRequestedAt: Long = 0,
     /** Keep the last few playlists' channels and guide when switching, so switching back is instant (Settings › Guide and refresh). */
@@ -212,6 +240,16 @@ data class AppSettings(
     val showGuideInList: Boolean = true,
     /** Live TV as a grid guide (channels down the side, time across the top) instead of a list. */
     val liveGrid: Boolean = false,
+    /**
+     * On phones, Live TV without the grid: swipeable timeline (default) or the channel list
+     * (docs/decisions/playlist.md › Touch-first phone guide).
+     */
+    val phoneGuide: PhoneGuide = PhoneGuide.TIMELINE,
+    /**
+     * Soft colours on Live TV rows and the guide from each channel's logo (or its name when there is none). On by
+     * default so the list has a little more colour; Settings › Channels and lists turns it off (docs/decisions/branding.md).
+     */
+    val channelColours: Boolean = true,
     /** The order Movies are listed in, chosen on the tab (Melvin, 2026-11-20: "sort by newest first or ... rating"). */
     val movieSort: TitleSort.Order = TitleSort.Order.PROVIDER,
     /** The order Shows are listed in, chosen on the tab, apart from Movies'. */
@@ -418,13 +456,21 @@ class SettingsRepository(
         context.dataStore.edit { prefs -> write(prefs, change(read(prefs))) }
     }
 
-    private fun read(p: Preferences): AppSettings = SETTING_FIELDS.fold(AppSettings()) { s, field -> field.read(p, s) }
+    private fun read(p: Preferences): AppSettings {
+        val s = SETTING_FIELDS.fold(AppSettings()) { acc, field -> field.read(p, acc) }
+        // For you took index 0. A last tab saved before that (and not yet rewritten) still counts Live as 0.
+        if (p[K.forYouTabShift] == true) return s
+        val stored = p[intPreferencesKey("last_tab")] ?: return s
+        return s.copy(lastTab = (stored + 1).coerceIn(0, LAST_TAB))
+    }
 
     private fun write(
         p: MutablePreferences,
         s: AppSettings,
     ) {
         SETTING_FIELDS.forEach { it.write(p, s) }
+        // The shift above reads the original index each time until a save records that this version has applied it.
+        p[K.forYouTabShift] = true
         p.remove(K.oldTmdbKey)
     }
 
@@ -433,10 +479,16 @@ class SettingsRepository(
 
         /** The per-device TMDB key from before it was built in; deleted on the next save, so it leaves synced copies too. */
         val oldTmdbKey = stringPreferencesKey("tmdb_key")
+
+        /** Set once For you's tab index has been applied to [AppSettings.lastTab]. Not a synced setting. */
+        val forYouTabShift = booleanPreferencesKey("for_you_tab_shifted")
     }
 
     private companion object {
         /** Sync times, the open tab and the profile mirror belong to this phone; sync leaves them out. */
         val DEVICE_ONLY = SETTING_FIELDS.filter { it.deviceOnly }.map { it.key.name }.toSet()
+
+        /** Home's last tab index: For you, Live TV, Movies, Shows. */
+        const val LAST_TAB = 3
     }
 }

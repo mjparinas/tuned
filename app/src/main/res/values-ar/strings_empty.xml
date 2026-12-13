@@ -22,4 +22,15 @@
     <string name="search_recent_again">البحث مرة أخرى</string>
     <string name="settings_recent_searches">عمليات البحث الأخيرة</string>
     <string name="settings_recent_searches_summary">اعرض آخر عمليات البحث في شاشة البحث. إيقافه يمحوها</string>
+    <string name="settings_search_all_playlists">البحث في كل قوائم التشغيل</string>
+    <string name="settings_search_all_playlists_summary">يبحث أيضاً في قوائم التشغيل الأخرى المسجّل دخولها والتي لها نسخة على هذا الجهاز. النقر على نتيجة يبدّل أولاً إلى تلك القائمة. يحتاج التبديل الفوري لقوائم التشغيل</string>
+    <string name="search_switching_playlist">جارٍ التبديل إلى %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="zero">لا توجد قوائم تشغيل غير محمّلة على هذا الجهاز</item>
+        <item quantity="one">قائمة تشغيل واحدة غير محمّلة بعد على هذا الجهاز</item>
+        <item quantity="two">قائمتا تشغيل غير محمّلتين بعد على هذا الجهاز</item>
+        <item quantity="few">%d قوائم تشغيل غير محمّلة بعد على هذا الجهاز</item>
+        <item quantity="many">%d قائمة تشغيل غير محمّلة بعد على هذا الجهاز</item>
+        <item quantity="other">%d قائمة تشغيل غير محمّلة بعد على هذا الجهاز</item>
+    </plurals>
 </resources>

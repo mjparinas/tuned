@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_rows">主页行</string>
+    <string name="settings_home_rows_summary">显示、隐藏并重新排序继续观看、收藏等</string>
+    <string name="settings_home_rows_hint">更改会立即作用于“为你推荐”、电影和剧集。“为你推荐”上的“自定义”会打开此列表。直播赛事是直播电视上的标签。登录 Trakt 后才会显示 Trakt 想看列表。</string>
+    <string name="home_row_trakt_watchlist">Trakt 想看</string>
+</resources>

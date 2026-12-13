@@ -14,7 +14,9 @@ import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.data.Connectivity
 import com.tunedplayer.app.data.CredentialStore
 import com.tunedplayer.app.data.EventsRepository
+import com.tunedplayer.app.data.GroupMerger
 import com.tunedplayer.app.data.GuideFixRepository
+import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.MediaServerLinks
 import com.tunedplayer.app.data.MetadataRepository
@@ -170,7 +172,9 @@ class AppContainer(
 
     /** Series recording rules (Melvin, 2026-12-05; docs/decisions/player.md), synced through the Tuned account. */
     val seriesRules by lazy { SeriesRuleStore(context) }
-    val syncCopy by lazy { SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context), seriesRules) }
+    val syncCopy by lazy {
+        SyncCopyRepository(credentials, settings, db, profiles, trakt, simkl, IntroStore(context), seriesRules, homeRows)
+    }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }
     val cloudSync by lazy {
         CloudSyncRepository(
@@ -198,6 +202,7 @@ class AppContainer(
     val recordings by lazy { Recordings(context) }
     val lists by lazy { OwnLists(db) }
     val channelEditor by lazy { ChannelEditor(db) }
+    val groupMerger by lazy { GroupMerger(db, settings) }
 
     /** Settings › Playlists › Export as M3U: the playlist in use written to a file the person picks (it holds the login). */
     val playlistExport by lazy { PlaylistExport(db, credentials::load) { sync.headerGuideLink() } }
@@ -215,10 +220,13 @@ class AppContainer(
     val traktImport by lazy { WatchedHistoryImport(trakt, db, "TraktImport") }
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
-    val profiles by lazy { ProfileRepository(db, settings, browseFilters, recentSearches) }
+    val profiles by lazy { ProfileRepository(db, settings, browseFilters, recentSearches, homeRows) }
 
     /** Each profile's chosen filters on the browse tabs, kept until changed ([BrowseFilterStore]). */
     val browseFilters by lazy { BrowseFilterStore(context) }
+
+    /** Each profile's Home / browse row order and visibility ([HomeRowStore]). */
+    val homeRows by lazy { HomeRowStore(context) }
     val recentSearches by lazy { RecentSearchStore(context) }
 
     val premium by lazy { Premium(context, appScope, DeviceSeatsClient.create(context, http)) { tunedAccount } }

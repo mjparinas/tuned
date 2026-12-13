@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_for_you">Para ti</string>
+    <string name="for_you_empty">Aún no hay nada elegido. La TV en directo, las películas y las series están a un toque.</string>
+    <string name="for_you_view_all">Ver todo</string>
+    <string name="for_you_more_info">Más información</string>
+    <string name="for_you_hero_continue">Continuar</string>
+    <string name="for_you_hero_favourite">Favorito</string>
+    <string name="for_you_hero_popular">Popular</string>
+    <string name="for_you_live_events">Eventos de hoy</string>
+    <string name="for_you_favourite_channels">Canales favoritos</string>
+    <string name="for_you_favourite_movies">Películas favoritas</string>
+    <string name="for_you_favourite_shows">Series favoritas</string>
+    <string name="for_you_watchlist">Lista de Trakt</string>
+    <string name="for_you_trending_movies">Películas en tendencia</string>
+    <string name="for_you_trending_shows">Series en tendencia</string>
+    <string name="for_you_popular_movies">Películas populares</string>
+    <string name="for_you_popular_shows">Series populares</string>
+    <string name="for_you_hero_page">Título %1$d de %2$d</string>
+    <string name="for_you_customize">Personalizar</string>
+</resources>

@@ -1,0 +1,338 @@
+package com.tunedplayer.app.ui.browse
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.tunedplayer.app.R
+import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.core.HomeRows
+import com.tunedplayer.app.data.db.ChannelWithNow
+import com.tunedplayer.app.data.db.ContinueRow
+import com.tunedplayer.app.ui.common.focusGrow
+import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.library.FavouriteCard
+import com.tunedplayer.app.ui.library.FavouriteCardView
+
+/**
+ * For you: a hero and the personal shelves, with Live TV, Movies and Shows one tap away (docs/decisions/home.md).
+ * Nothing here opens a stream preview.
+ *
+ * [onCustomize] opens the shared Home rows editor. When custom carousels land, point this at the fuller editor
+ * instead — For you should not grow a second editor.
+ */
+@Composable
+internal fun ForYouHome(
+    onPlay: (Long) -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+    onOpenLive: () -> Unit,
+    onOpenMovies: () -> Unit,
+    onOpenShows: () -> Unit,
+    onOpenEvents: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onTune: (String) -> Unit,
+    /** Visible Home rows in order; shelves that map onto [HomeRows] follow this. Null skips that filter. */
+    homeRows: List<HomeRows.Id> = HomeRows.visible(null),
+    /** Opens Home rows (or a fuller editor later). Null hides Customize (kids profile). */
+    onCustomize: (() -> Unit)? = null,
+    vm: ForYouViewModel = viewModel(),
+) {
+    val hero by vm.hero.collectAsStateWithLifecycle()
+    val continueRows by vm.continueRows.collectAsStateWithLifecycle()
+    val names by vm.continueNames.collectAsStateWithLifecycle()
+    val channels by vm.favouriteChannels.collectAsStateWithLifecycle()
+    val films by vm.favouriteFilms.collectAsStateWithLifecycle()
+    val shows by vm.favouriteShows.collectAsStateWithLifecycle()
+    val popularMovies by vm.popularMovies.collectAsStateWithLifecycle()
+    val popularShows by vm.popularShows.collectAsStateWithLifecycle()
+    val events by vm.events.collectAsStateWithLifecycle()
+    val watchlist by vm.watchlist.collectAsStateWithLifecycle()
+    val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
+    val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
+    val networkDone by vm.networkDone.collectAsStateWithLifecycle()
+    val tv = isTelevision()
+    val roomReady =
+        continueRows != null &&
+            channels != null &&
+            films != null &&
+            shows != null &&
+            popularMovies != null &&
+            popularShows != null &&
+            events != null
+    val any =
+        hero.isNotEmpty() ||
+            !continueRows.isNullOrEmpty() ||
+            !channels.isNullOrEmpty() ||
+            !films.isNullOrEmpty() ||
+            !shows.isNullOrEmpty() ||
+            !popularMovies.isNullOrEmpty() ||
+            !popularShows.isNullOrEmpty() ||
+            !events.isNullOrEmpty() ||
+            watchlist.isNotEmpty() ||
+            trendingMovies.isNotEmpty() ||
+            trendingShows.isNotEmpty()
+    if (roomReady && networkDone && !any) {
+        ForYouEmpty(onOpenDownloads, onCustomize)
+        return
+    }
+    val openTitle: (ShelfTitle) -> Unit = { row ->
+        val show = row.showKey
+        val film = row.itemId
+        if (show != null) {
+            onOpenShow(show, row.title)
+        } else if (film != null) {
+            onOpenMovie(film)
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (hero.isNotEmpty()) {
+            item(key = "hero") {
+                HeroCarousel(hero) { slide ->
+                    val show = slide.showKey
+                    if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
+                }
+            }
+        }
+        // Shelves that share [HomeRows] follow that order and visibility; For-you-only shelves stay after.
+        for (id in homeRows) {
+            when (id) {
+                HomeRows.Id.CONTINUE_WATCHING -> {
+                    continueShelf(continueRows.orEmpty(), names, vm::loadEpisodeName, onPlay)
+                }
+
+                HomeRows.Id.FAVOURITES -> {
+                    channelShelf(channels.orEmpty(), onPlay, onOpenLive)
+                    titleShelf(R.string.for_you_favourite_movies, films.orEmpty(), onOpenMovies, openTitle)
+                    titleShelf(R.string.for_you_favourite_shows, shows.orEmpty(), onOpenShows, openTitle)
+                }
+
+                HomeRows.Id.RECENTLY_ADDED -> {
+                    Unit
+                }
+
+                // Movies/Shows only; For you has no recently-added shelf yet.
+                HomeRows.Id.LIVE_EVENTS -> {
+                    eventShelf(events.orEmpty(), onOpenEvents, onTune)
+                }
+
+                HomeRows.Id.TRAKT_WATCHLIST -> {
+                    titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle)
+                }
+            }
+        }
+        titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle)
+        titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle)
+        titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle)
+        titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle)
+        if (!tv && any) {
+            item(key = "downloads") {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    DownloadsEntry(onOpenDownloads)
+                }
+            }
+        }
+        // Quiet, after the shelves so the remote still starts on the hero (docs/decisions/home.md).
+        if (onCustomize != null) {
+            item(key = "customize") { CustomizeEntry(onCustomize) }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.continueShelf(
+    rows: List<ContinueRow>,
+    names: Map<Long, String>,
+    onLoadName: (ContinueRow) -> Unit,
+    onPlay: (Long) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    item(key = "continue") {
+        val context = LocalContext.current
+        Shelf(stringResource(R.string.continue_watching), onViewAll = null) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(rows, key = { it.id }) { row ->
+                    LaunchedEffect(row.id) { onLoadName(row) }
+                    ContinueCard(
+                        row,
+                        names[row.id],
+                        onClick = { onPlay(row.id) },
+                        onRemove = { ContinueEdits.remove(context, row.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.eventShelf(
+    rows: List<Events.Event>,
+    onOpenEvents: () -> Unit,
+    onTune: (String) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    item(key = "events") {
+        Shelf(stringResource(R.string.for_you_live_events), onOpenEvents) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(rows, key = { it.key }) { event ->
+                    EventCard(event, onClick = { onTune(event.title) })
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.channelShelf(
+    rows: List<ChannelWithNow>,
+    onPlay: (Long) -> Unit,
+    onOpenLive: () -> Unit,
+) {
+    if (rows.isEmpty()) return
+    item(key = "channels") {
+        Shelf(stringResource(R.string.for_you_favourite_channels), onOpenLive) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(rows, key = { it.id }) { channel ->
+                    FavouriteChannelCard(channel, onClick = { onPlay(channel.id) })
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
+    title: Int,
+    rows: List<ShelfTitle>,
+    onViewAll: (() -> Unit)?,
+    onOpen: (ShelfTitle) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    item(key = title) {
+        Shelf(stringResource(title), onViewAll) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(rows, key = { it.key }) { row ->
+                    FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Shelf(
+    title: String,
+    onViewAll: (() -> Unit)?,
+    content: @Composable () -> Unit,
+) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            if (onViewAll != null) {
+                TextButton(onClick = onViewAll) { Text(stringResource(R.string.for_you_view_all)) }
+            }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun EventCard(
+    event: Events.Event,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier
+            .width(220.dp)
+            .focusGrow()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .focusRing(shape, MaterialTheme.colorScheme.primary)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        if (event.liveAt(System.currentTimeMillis())) {
+            Text(
+                stringResource(R.string.events_live),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        Text(event.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun ForYouEmpty(
+    onOpenDownloads: () -> Unit,
+    onCustomize: (() -> Unit)?,
+) {
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                stringResource(R.string.for_you_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (!isTelevision()) DownloadsEntry(onOpenDownloads)
+            if (onCustomize != null) CustomizeEntry(onCustomize)
+        }
+    }
+}
+
+@Composable
+private fun CustomizeEntry(onCustomize: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        TextButton(onClick = onCustomize, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.for_you_customize))
+        }
+    }
+}
+
+@Composable
+private fun DownloadsEntry(onOpenDownloads: () -> Unit) {
+    Button(onClick = onOpenDownloads) {
+        Icon(Icons.Filled.DownloadForOffline, contentDescription = null)
+        Text(stringResource(R.string.downloads), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+private fun ShelfTitle.card() = FavouriteCard(key, itemId, showKey, title, image)

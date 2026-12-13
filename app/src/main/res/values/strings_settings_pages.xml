@@ -8,7 +8,8 @@
     <string name="settings_page_channels">Channels and lists</string>
     <string name="settings_page_channels_summary">Start screen, guide view, numbers, and hidden countries and groups</string>
     <string name="settings_page_guide">Guide and refresh</string>
-    <string name="settings_page_guide_summary">When the playlist and guide download, guide days and reminders</string>
+    <string name="settings_page_guide_summary">When the playlist and guide download, VPN, guide days and reminders</string>
+    <string name="settings_header_network">Network</string>
     <string name="settings_page_playback_summary">Audio, resume, skip intro, rewind and the player controls</string>
     <string name="settings_page_reliability">When a channel fails</string>
     <string name="settings_page_reliability_summary">Reconnecting, backup copies, auto-tune and channel health</string>

@@ -96,6 +96,9 @@ class HomeRailSettingsTest {
         assertEquals(1, opened)
         compose.onNodeWithContentDescription(app.getString(R.string.search_everything)).performClick()
         assertEquals(1, searched)
+        // For you has no guide toggle. Live TV, one tap away, still does.
+        compose.onNodeWithContentDescription(app.getString(R.string.grid_show)).assertDoesNotExist()
+        compose.onNode(hasText(app.getString(R.string.tab_live)) and isSelectable()).performClick()
         compose.onNodeWithContentDescription(app.getString(R.string.grid_show)).assertExists()
     }
 

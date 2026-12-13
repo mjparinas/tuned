@@ -40,17 +40,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
+import com.tunedplayer.app.core.ChannelColour
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
+import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
@@ -59,19 +62,23 @@ import com.tunedplayer.app.ui.common.LockBadge
 import com.tunedplayer.app.ui.common.LockMark
 import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
+import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.firstLoad
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
+import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberFastScroll
 import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedList
+import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.guide.GuideGridView
+import com.tunedplayer.app.ui.guide.GuideTimelineView
 
-/** Live TV as the channel list, or as the grid guide when that's switched on. */
+/** Live TV as the channel list, phone timeline, or guide grid. */
 @Composable
 internal fun LiveTab(
     vm: BrowseViewModel,
@@ -84,26 +91,57 @@ internal fun LiveTab(
     /** On a TV, the channel the remote moves onto, for the details beside the list. */
     onFocusChannel: ((ChannelWithNow) -> Unit)? = null,
 ) {
-    if (settings.liveGrid) {
-        val channels = vm.channels.collectAsLazyPagingItems()
-        Box(Modifier.fillMaxSize()) {
-            GuideGridView(channels, settings.guideDays, onPlay, onOpenGuide)
-            NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
-            NoPicks(channels, vm, ContentKind.LIVE)
-            NoQuickMatches(channels, vm)
-        }
-    } else {
-        LiveList(
-            vm,
-            settings.showGuideInList,
-            settings.channelNumbers,
-            settings.alwaysShowScrollbar,
-            onPlay,
-            onOpenGuide,
-            onSearchEverything,
-            focusReturn,
-            onFocusChannel,
+    val mode =
+        LiveGuide.mode(
+            liveGrid = settings.liveGrid,
+            phoneTimeline = settings.phoneGuide == PhoneGuide.TIMELINE,
+            television = isTelevision(),
+            widthDp = windowWidthDp(),
         )
+    when (mode) {
+        LiveGuide.Mode.GRID -> {
+            val channels = vm.channels.collectAsLazyPagingItems()
+            Box(Modifier.fillMaxSize()) {
+                GuideGridView(channels, settings.guideDays, settings.channelColours, onPlay, onOpenGuide)
+                NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+                NoPicks(channels, vm, ContentKind.LIVE)
+                NoQuickMatches(channels, vm)
+            }
+        }
+
+        LiveGuide.Mode.TIMELINE -> {
+            val channels = vm.channels.collectAsLazyPagingItems()
+            val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+            Box(Modifier.fillMaxSize()) {
+                GuideTimelineView(
+                    channels = channels,
+                    showNumbers = settings.channelNumbers,
+                    alwaysShowScrollbar = settings.alwaysShowScrollbar,
+                    favourites = favourites,
+                    onPlay = onPlay,
+                    onOpenGuide = onOpenGuide,
+                    onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                )
+                NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+                NoPicks(channels, vm, ContentKind.LIVE)
+                NoQuickMatches(channels, vm)
+            }
+        }
+
+        LiveGuide.Mode.LIST -> {
+            LiveList(
+                vm,
+                settings.showGuideInList,
+                settings.channelNumbers,
+                settings.alwaysShowScrollbar,
+                settings.channelColours,
+                onPlay,
+                onOpenGuide,
+                onSearchEverything,
+                focusReturn,
+                onFocusChannel,
+            )
+        }
     }
 }
 
@@ -114,6 +152,7 @@ private fun LiveList(
     showGuide: Boolean,
     showNumbers: Boolean,
     alwaysShowScrollbar: Boolean,
+    channelColours: Boolean,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
     onSearchEverything: (String) -> Unit,
@@ -166,6 +205,7 @@ private fun LiveList(
                             favourite = favourite,
                             showGuide = showGuide,
                             showNumber = showNumbers,
+                            channelColours = channelColours,
                             onPlay = { onPlay(channel.id) },
                             onGuide = { onOpenGuide(channel.id) },
                             onToggleFavourite = { vm.toggleFavourite(channel.id, favourite) },
@@ -217,6 +257,7 @@ private fun ChannelRow(
     favourite: Boolean,
     showGuide: Boolean,
     showNumber: Boolean,
+    channelColours: Boolean,
     onPlay: () -> Unit,
     onGuide: () -> Unit,
     onToggleFavourite: () -> Unit,
@@ -230,8 +271,12 @@ private fun ChannelRow(
     val locks = LocalChannelLocks.current
     // A TV never opens a long-press menu: favourite and guide are on the row, add to list on the channel page.
     val longPress = !isTelevision()
-    // Each channel is a rounded card, like a row on a modern website.
-    Box(Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    val colours = MaterialTheme.colorScheme
+    val dark = colours.background.luminance() < 0.5f
+    val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
+    val rowFill = swatch?.composeFill(dark, ChannelColour.Role.ROW) ?: colours.surfaceContainerLow
+    // Each channel is a rounded card; with colouring on, a soft tint from the logo (or the name).
+    Box(Modifier.clip(MaterialTheme.shapes.medium).background(rowFill)) {
         Row(
             modifier
                 .fillMaxWidth()

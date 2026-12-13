@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_groups">دمج المجموعات</string>
+    <string name="merge_groups_summary">دمج فئات التلفاز المباشر المكررة في واحدة</string>
+    <string name="merge_groups_help">اختر مجموعتين أو أكثر من التلفاز المباشر وادمجهما تحت اسم واحد. تنتقل القنوات، ويُبقيها التحديث معاً. التثبيت والإخفاء والأقفال تتبع الاسم الجديد.</string>
+    <string name="merge_groups_tv_hint">دمج المجموعات يحتاج الكتابة، فافعله على هاتفك أو على tunedplayer.com. تظهر عمليات الدمج من هناك هنا بعد المزامنة.</string>
+    <string name="merge_groups_active">مدمجة</string>
+    <string name="merge_groups_into">تظهر كـ %1$s</string>
+    <string name="merge_groups_unmerge">إلغاء الدمج</string>
+    <string name="merge_groups_similar">أسماء متشابهة</string>
+    <string name="merge_groups_similar_summary">اخترها للدمج</string>
+    <string name="merge_groups_pick">اختر المجموعات</string>
+    <string name="merge_groups_target">الاسم بعد الدمج</string>
+    <string name="merge_groups_action">دمج</string>
+    <string name="merge_groups_done">تم دمج المجموعات</string>
+    <string name="merge_groups_clear">مسح الكل</string>
+    <string name="merge_groups_clear_title">مسح كل عمليات الدمج؟</string>
+    <string name="merge_groups_clear_body">تعود القنوات إلى مجموعات المزوّد. يمكنك الدمج مجدداً في أي وقت.</string>
+    <string name="premium_feature_merge_groups">دمج مجموعات التلفاز المباشر المكررة</string>
+</resources>

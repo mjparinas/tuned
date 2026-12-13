@@ -13,12 +13,16 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteOrderRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
+import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.ManageListsRoute
+import com.tunedplayer.app.ui.MergeGroupsRoute
+import com.tunedplayer.app.ui.OrderGroupsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.TvHome
@@ -51,6 +55,17 @@ internal fun ChannelsPage(
         settings.liveGrid,
         summary = stringResource(R.string.settings_live_grid_summary),
     ) { on -> vm.update { it.copy(liveGrid = on) } }
+    ChoiceRow(
+        stringResource(R.string.settings_phone_guide),
+        PhoneGuide.entries,
+        settings.phoneGuide,
+        label = { stringResource(phoneGuideLabel(it)) },
+    ) { g -> vm.update { it.copy(phoneGuide = g) } }
+    SwitchRow(
+        stringResource(R.string.settings_channel_colours),
+        settings.channelColours,
+        summary = stringResource(R.string.settings_channel_colours_summary),
+    ) { on -> vm.update { it.copy(channelColours = on) } }
     SwitchRow(
         stringResource(R.string.settings_channel_numbers),
         settings.channelNumbers,
@@ -63,6 +78,17 @@ internal fun ChannelsPage(
     ) { on -> vm.update { it.copy(alwaysShowScrollbar = on) } }
     AppShortcutsRow(settings, vm)
     RecentSearchesRow(settings, vm)
+    SwitchRow(
+        stringResource(R.string.settings_search_all_playlists),
+        settings.searchAllPlaylists,
+        stringResource(R.string.settings_search_all_playlists_summary),
+    ) { on -> vm.update { it.copy(searchAllPlaylists = on) } }
+    SettingRow(
+        stringResource(R.string.settings_home_rows),
+        stringResource(R.string.settings_home_rows_summary),
+        onClick = { onOpen(HomeRowsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
     SettingRow(
         stringResource(R.string.settings_favourite_order),
         stringResource(R.string.settings_favourite_order_summary),
@@ -73,6 +99,18 @@ internal fun ChannelsPage(
         stringResource(R.string.lists_manage),
         stringResource(R.string.lists_manage_summary),
         onClick = { onOpen(ManageListsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.merge_groups),
+        stringResource(R.string.merge_groups_summary),
+        onClick = { onOpen(MergeGroupsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.settings_order_groups),
+        stringResource(R.string.settings_order_groups_summary),
+        onClick = { onOpen(OrderGroupsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SectionHeader(stringResource(R.string.settings_header_hidden))
@@ -105,10 +143,16 @@ internal fun ChannelsPage(
 }
 
 private fun startTabLabel(tab: StartTab): Int = when (tab) {
+    StartTab.HOME -> R.string.tab_for_you
     StartTab.LIVE -> R.string.tab_live
     StartTab.MOVIES -> R.string.tab_movies
     StartTab.SHOWS -> R.string.tab_shows
     StartTab.LAST -> R.string.start_tab_last
+}
+
+private fun phoneGuideLabel(guide: PhoneGuide): Int = when (guide) {
+    PhoneGuide.TIMELINE -> R.string.phone_guide_timeline
+    PhoneGuide.LIST -> R.string.phone_guide_list
 }
 
 /** "118 countries hidden", with "and no country" when streams with no country are hidden too. */

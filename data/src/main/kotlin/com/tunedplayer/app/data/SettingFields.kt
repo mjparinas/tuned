@@ -115,6 +115,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("last_tab", { lastTab }) { copy(lastTab = it) }.notBackedUp(),
         bool("show_guide_in_list", { showGuideInList }) { copy(showGuideInList = it) },
         bool("live_grid", { liveGrid }) { copy(liveGrid = it) },
+        choice("phone_guide", { phoneGuide }) { copy(phoneGuide = it) },
+        bool("channel_colours", { channelColours }) { copy(channelColours = it) },
         choice("movie_sort", { movieSort }) { copy(movieSort = it) },
         choice("show_sort", { showSort }) { copy(showSort = it) },
         bool("channel_numbers", { channelNumbers }) { copy(channelNumbers = it) },
@@ -122,8 +124,10 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("start_on_last_channel", { startOnLastChannel }) { copy(startOnLastChannel = it) },
         bool("pull_to_refresh", { pullToRefresh }) { copy(pullToRefresh = it) },
         string("pinned_groups", { pinnedGroups }) { copy(pinnedGroups = it) },
+        string("ordered_groups", { orderedGroups }) { copy(orderedGroups = it) },
         bool("app_shortcuts", { appShortcuts }) { copy(appShortcuts = it) },
         bool("recent_searches", { recentSearches }) { copy(recentSearches = it) },
+        bool("search_all_playlists", { searchAllPlaylists }) { copy(searchAllPlaylists = it) },
         // What's hidden
         stringSet("hidden_regions", { hiddenRegions }) { copy(hiddenRegions = it) },
         stringSet("seen_regions", { seenRegions }) { copy(seenRegions = it) }.notBackedUp(),
@@ -143,6 +147,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("guide_offset_minutes", { guideOffsetMinutes }) { copy(guideOffsetMinutes = it) },
         string("time_zone", { timeZone }) { copy(timeZone = it) },
         bool("unmetered_only", { unmeteredOnly }) { copy(unmeteredOnly = it) },
+        // Bring-your-own VPN gate for streams; synced so every device of the account keeps the same choice.
+        bool("require_vpn", { requireVpn }) { copy(requireVpn = it) },
         // Set by the website's "Refresh on my devices" and synced, so every device downloads its playlist again.
         long("refresh_requested_at", { refreshRequestedAt }) { copy(refreshRequestedAt = it) },
         bool("keep_playlist_copies", { keepPlaylistCopies }) { copy(keepPlaylistCopies = it) },

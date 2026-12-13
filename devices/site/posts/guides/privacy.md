@@ -12,6 +12,7 @@ Tuned is a player. It has no ads, no third-party analytics and no content of its
 ## On your device
 
 - **Your playlist logins** (server, username and password, playlist link or MAC address) are encrypted with a key kept in Android's Keystore, which never leaves the device. They're deleted when you sign out.
+- **A VPN you already use** stays in your VPN app. Tuned can show whether Android reports a VPN connected and optionally wait for one before playing; it never asks for, logs or stores a VPN login or key. See [use your own VPN](/blog/guides/use-your-own-vpn/).
 - **Your playlists, guide, favourites, watch history, settings, downloads and recordings** stay on the device.
 - **Crash reports and the app's log** stay on the device too, with logins removed before anything is written. They leave only if you share them.
 - **Android's cloud backup is off** for Tuned, so none of this ends up in a phone backup.

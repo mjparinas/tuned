@@ -13,6 +13,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.TunedApp
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.screenshots.SampleData
 import kotlinx.coroutines.Dispatchers
@@ -45,15 +46,17 @@ class TvLiveLayoutTest {
         runBlocking(Dispatchers.IO) {
             SampleData.seed(app.container.db)
             // As the screenshots do: Home reads some of its settings from the store as well as its parameter.
-            app.container.settings.update { AppSettings() }
+            app.container.settings.update { AppSettings(startTab = StartTab.LIVE) }
         }
     }
 
     @Test
     fun groupsRunAcrossTheTopWithTheDetailsBesideTheList() {
+        // Open on Live TV: For you is the default Home tab and has no category chips.
+        val settings = AppSettings(startTab = StartTab.LIVE)
         compose.setContent {
             HomeScreen(
-                settings = AppSettings(),
+                settings = settings,
                 onPlay = {},
                 onOpenShow = { _, _ -> },
                 onOpenGuide = {},

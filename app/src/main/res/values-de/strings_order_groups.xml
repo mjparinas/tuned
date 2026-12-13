@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">Gruppen sortieren</string>
+    <string name="settings_order_groups_summary">Live-TV-, Film- und Serien-Kategorien neu ordnen</string>
+    <string name="settings_order_groups_hint">Angepinnte Gruppen bleiben vorne. Ordne den Rest hier. Neue Gruppen nach einer Aktualisierung erscheinen am Ende. Kostenlos, wie Anpinnen und Ausblenden.</string>
+    <string name="settings_order_groups_empty">Noch keine Gruppen in diesem Bereich.</string>
+</resources>

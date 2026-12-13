@@ -1,5 +1,5 @@
-// The app shell: one model, the screen for its route, and Back going up one level (Back on Live TV leaves the app,
-// as Amazon expects). Nothing here waits on the network: boot reads what the stick saved and draws it.
+// The app shell: one model, the screen for its route, and Back going up one level (Back on For you, or the tab
+// Settings › Open on names, leaves the app, as Amazon expects). Nothing here waits on the network: boot reads what the stick saved and draws it.
 import { useKeplerBackHandler } from "@amazon-devices/react-native-kepler";
 import * as React from "react";
 import { AppState, Text, View, type AppStateStatus as RnAppStateStatus } from "react-native";
@@ -7,6 +7,7 @@ import { AppModel, type Services, type State } from "./app/model";
 import { launchSafely, log } from "./core/log";
 import { BrowseScreen } from "./ui/BrowseScreen";
 import { EventsScreen } from "./ui/EventsScreen";
+import { ForYouScreen } from "./ui/ForYouScreen";
 import { LiveScreen } from "./ui/LiveScreen";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { ManualScreen } from "./ui/ManualScreen";
@@ -21,6 +22,7 @@ import { SearchScreen } from "./ui/SearchScreen";
 import { GuideFixScreen } from "./ui/GuideFixScreen";
 import { RegionsScreen } from "./ui/RegionsScreen";
 import { FavouriteOrderScreen } from "./ui/FavouriteOrderScreen";
+import { OrderGroupsScreen } from "./ui/OrderGroupsScreen";
 import { CalibrateScreen } from "./ui/CalibrateScreen";
 import { WhatsNewScreen } from "./ui/WhatsNewScreen";
 import { HealthScreen } from "./ui/HealthScreen";
@@ -122,19 +124,20 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             if (model.onBack?.()) return true;
             switch (model.state.route) {
                 case "profiles":
-                    if (model.state.lineup && model.answered) model.go("live");
+                    if (model.state.lineup && model.answered) model.go(model.homeRoute());
                     else back.exitApp();
                     return true;
                 case "player":
                     if (!playerRef.current?.back()) launchSafely("back.player", () => model.stopPlaying());
                     return true;
                 case "settings":
-                    model.go(model.state.lineup ? "live" : model.state.login ? "loading" : "signin");
+                    model.go(model.state.lineup ? model.homeRoute() : model.state.login ? "loading" : "signin");
                     return true;
                 case "health":
                 case "log":
                 case "account":
                 case "favourite-order":
+                case "order-groups":
                 case "regions":
                 case "calibrate":
                 case "whats-new":
@@ -154,12 +157,17 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
                 case "manual":
                     model.go("signin");
                     return true;
+                case "forYou":
+                case "live":
                 case "movies":
                 case "shows":
                 case "search":
-                case "events":
-                    model.go("live");
+                case "events": {
+                    const to = model.backRoute();
+                    if (to) model.go(to);
+                    else back.exitApp();
                     return true;
+                }
                 case "title":
                     model.closeTitle();
                     return true;
@@ -199,6 +207,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <LoadingScreen model={model} state={state} />;
         case "profiles":
             return <ProfilesScreen model={model} state={state} />;
+        case "forYou":
+            return <ForYouScreen model={model} state={state} />;
         case "live":
             return <LiveScreen model={model} state={state} focusProgramme={state.guideFocus ?? undefined} />;
         case "events":
@@ -224,6 +234,8 @@ function Screens({ model, player, state }: { model: AppModel; player: VegaPlayer
             return <LogScreen model={model} state={state} />;
         case "favourite-order":
             return <FavouriteOrderScreen model={model} state={state} />;
+        case "order-groups":
+            return <OrderGroupsScreen model={model} state={state} />;
         case "regions":
             return <RegionsScreen model={model} state={state} />;
         case "guide-fix": {
@@ -252,7 +264,7 @@ function ThemedShell({ model, player }: { model: AppModel; player: VegaPlayer })
             calibration={{ offsetX: prefs.tvOffsetX, offsetY: prefs.tvOffsetY, zoom: prefs.tvZoom }}
         >
             <View style={{ flex: 1, backgroundColor: prefs.pureBlack ? "#000000" : colours.bg }}>
-                <Recover onError={() => model.go(model.state.lineup ? "live" : "signin")}>
+                <Recover onError={() => model.go(model.state.lineup ? model.homeRoute() : "signin")}>
                     <Shell model={model} player={player} />
                 </Recover>
             </View>

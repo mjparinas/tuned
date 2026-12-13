@@ -14,6 +14,7 @@ import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.offline.SeriesRulesSection
 import com.tunedplayer.app.work.TvHome
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PlaybackPage(
@@ -131,12 +132,17 @@ internal fun PlaybackPage(
         settings.matchFrameRate,
         stringResource(R.string.settings_match_frame_rate_summary),
     ) { on -> vm.update { it.copy(matchFrameRate = on) } }
-    ChoiceRow(
+    // ±50 ms stepper (−500…500): left/right on a TV, drag on a phone (UHF-style global sound delay).
+    val delayOff = stringResource(R.string.settings_audio_delay_off)
+    val delayEarlier = stringResource(R.string.settings_audio_delay_earlier)
+    val delayLater = stringResource(R.string.settings_audio_delay_later)
+    SliderRow(
         stringResource(R.string.settings_audio_delay),
-        AUDIO_DELAYS_MS,
-        settings.audioDelayMs,
-        label = { ms -> audioDelayLabel(ms) },
-    ) { ms -> vm.update { it.copy(audioDelayMs = ms) } }
+        settings.audioDelayMs.toFloat(),
+        AUDIO_DELAY_RANGE,
+        AUDIO_DELAY_STEPS,
+        label = { ms -> audioDelayLabel(ms.roundToInt(), delayOff, delayEarlier, delayLater) },
+    ) { ms -> vm.update { it.copy(audioDelayMs = snapAudioDelay(ms)) } }
     // Phones and tablets almost never have tunnelled decoders, so the switch shows on Android TV only.
     if (TvHome.isTv(LocalContext.current)) {
         SwitchRow(
@@ -179,14 +185,29 @@ internal fun PlaybackPage(
     SubtitleSettings(settings, vm::update)
 }
 
-/** Sound earlier (negative) or later than the picture, in milliseconds. */
-private val AUDIO_DELAYS_MS = listOf(-500, -400, -300, -250, -200, -150, -100, -50, 0, 50, 100, 150, 200, 250, 300, 400, 500)
+/** Sound earlier (negative) or later than the picture, in milliseconds (±50 ms stops). */
+private val AUDIO_DELAY_RANGE = -500f..500f
 
-@Composable
-private fun audioDelayLabel(ms: Int): String = when {
-    ms < 0 -> stringResource(R.string.settings_audio_delay_earlier, -ms)
-    ms > 0 -> stringResource(R.string.settings_audio_delay_later, ms)
-    else -> stringResource(R.string.settings_audio_delay_off)
+/** Material steps between the ends: (−500…500) at 50 ms is 21 stops → 19 notches. */
+private const val AUDIO_DELAY_STEPS = 19
+
+private const val AUDIO_DELAY_STEP_MS = 50
+
+/** Nearest 50 ms stop inside [AUDIO_DELAY_RANGE]. */
+internal fun snapAudioDelay(ms: Float): Int = ((ms / AUDIO_DELAY_STEP_MS).roundToInt() * AUDIO_DELAY_STEP_MS).coerceIn(
+    AUDIO_DELAY_RANGE.start.roundToInt(),
+    AUDIO_DELAY_RANGE.endInclusive.roundToInt(),
+)
+
+private fun audioDelayLabel(
+    ms: Int,
+    off: String,
+    earlier: String,
+    later: String,
+): String = when {
+    ms < 0 -> earlier.format(-ms)
+    ms > 0 -> later.format(ms)
+    else -> off
 }
 
 private fun bufferLabel(mode: BufferMode): Int = when (mode) {
