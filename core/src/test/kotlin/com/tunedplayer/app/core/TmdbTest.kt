@@ -25,6 +25,14 @@ class TmdbTest {
         assertFalse("api_key" in Tmdb.search(q, tv = true, key = "eyJhbGciOi.x.y"))
         assertTrue(Tmdb.search(q, tv = true, key = "abc").contains("/search/tv?"))
         assertEquals("https://api.themoviedb.org/3/movie/603/videos?api_key=abc", Tmdb.videos(603, tv = false, key = "abc"))
+        assertEquals(
+            "https://api.themoviedb.org/3/movie/603/recommendations?api_key=abc",
+            Tmdb.recommendations(603, tv = false, key = "abc"),
+        )
+        assertEquals(
+            "https://api.themoviedb.org/3/tv/1396/recommendations",
+            Tmdb.recommendations(1396, tv = true, key = "eyJhbGciOi.x.y"),
+        )
     }
 
     @Test

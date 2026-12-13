@@ -149,6 +149,13 @@ object Tmdb {
         key: String,
     ): String = "$API/trending/${if (tv) "tv" else "movie"}/week" + apiKey(key).replaceFirst('&', '?')
 
+    /** Titles TMDB recommends from one film or show (For you's "Because you watched…"), one page of twenty. */
+    fun recommendations(
+        id: Long,
+        tv: Boolean,
+        key: String,
+    ): String = "$API/${if (tv) "tv" else "movie"}/$id/recommendations" + apiKey(key).replaceFirst('&', '?')
+
     /** A person's page in one answer: name, photo, biography and every film and show they were in. */
     fun person(
         id: Long,

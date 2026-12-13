@@ -71,6 +71,7 @@ data class Metadata(
  * answer always comes first: an answer over a month old (a week for "nothing found") is still shown at once and
  * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked.
  */
+@Suppress("TooManyFunctions") // For you shelves each need a short cache-first reader (trending, recommendations, …).
 class MetadataRepository(
     private val http: OkHttpClient,
     /** The app's TMDB key (v3 key or v4 read token), built in from the release secret; blank turns TMDB off. */
@@ -190,11 +191,37 @@ class MetadataRepository(
                 AppLog.w(TAG, "Couldn't read TMDB trending", e)
                 return emptyList()
             }
-        return page.results.mapNotNull { hit ->
-            val title = (if (tv) hit.name else hit.title) ?: hit.name ?: hit.title ?: return@mapNotNull null
-            val year = (if (tv) hit.firstAirDate else hit.releaseDate)?.take(YEAR_CHARS)?.toIntOrNull()
-            TitleMatch.Wanted(title, year)
-        }
+        return page.results.mapNotNull { hit -> hit.wanted(tv) }
+    }
+
+    /**
+     * Titles TMDB recommends from one film or show ([tmdbId]), for For you's "Because you watched…" shelf. Empty without
+     * a key, offline, or when TMDB can't be read. One page; callers cap how many seeds they ask.
+     */
+    suspend fun recommendationsWanted(
+        tmdbId: Long,
+        tv: Boolean,
+    ): List<TitleMatch.Wanted> {
+        if (apiKey.isBlank() || !online() || tmdbId <= 0) return emptyList()
+        val page =
+            try {
+                withContext(Dispatchers.IO) { get<Results<Hit>>(Tmdb.recommendations(tmdbId, tv, apiKey), apiKey) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
+                return emptyList()
+            } catch (e: SerializationException) {
+                AppLog.w(TAG, "Couldn't read TMDB recommendations", e)
+                return emptyList()
+            }
+        return page.results.mapNotNull { hit -> hit.wanted(tv) }
+    }
+
+    private fun Hit.wanted(tv: Boolean): TitleMatch.Wanted? {
+        val title = (if (tv) name else title) ?: name ?: title ?: return null
+        val year = (if (tv) firstAirDate else releaseDate)?.take(YEAR_CHARS)?.toIntOrNull()
+        return TitleMatch.Wanted(title, year)
     }
 
     /** Everything for the details page: the summary plus genres, runtime, cast and trailer, cached. */

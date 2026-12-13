@@ -81,6 +81,8 @@ internal fun ForYouHome(
     val popularShows by vm.popularShows.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
+    val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
+    val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
     val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
     val networkDone by vm.networkDone.collectAsStateWithLifecycle()
@@ -103,6 +105,7 @@ internal fun ForYouHome(
             !popularShows.isNullOrEmpty() ||
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
+            becauseYouWatched.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
             trendingShows.isNotEmpty()
     if (roomReady && networkDone && !any) {
@@ -154,6 +157,8 @@ internal fun ForYouHome(
                 }
             }
         }
+        // For-you-only: recommendations from Continue watching / favourites, after Home rows, before trending.
+        becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle)
         titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle)
         titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle)
         titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle)
@@ -240,6 +245,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
     if (rows.isEmpty()) return
     item(key = title) {
         Shelf(stringResource(title), onViewAll) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                items(rows, key = { it.key }) { row ->
+                    FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.becauseYouShelf(
+    rows: List<ShelfTitle>,
+    seed: String?,
+    onOpen: (ShelfTitle) -> Unit,
+) {
+    if (rows.isEmpty() || seed.isNullOrBlank()) return
+    item(key = "because-you") {
+        Shelf(stringResource(R.string.for_you_because_you_watched, seed), onViewAll = null) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
                 items(rows, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }

@@ -500,6 +500,17 @@ export class Tmdb {
         return (await this.cached(`trending.${kind}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
     }
 
+    /**
+     * Titles TMDB recommends from one film or show (`/{movie|tv}/{id}/recommendations`), as `read` makes them (For
+     * you's "Because you watched…"). Kept a day; empty without a key. Android wires the shelf first; TV apps follow.
+     */
+    async recommendations<T>(tmdbId: number, tv: boolean, read: (page: unknown) => T[]): Promise<T[]> {
+        if (!this.enabled || !Number.isFinite(tmdbId) || tmdbId <= 0) return [];
+        const kind = tv ? "tv" : "movie";
+        const load = async () => read(await this.get(this.url(`/${kind}/${tmdbId}/recommendations`)));
+        return (await this.cached(`recs.${kind}.${tmdbId}.${this.language}`, load, undefined, MISS_MS).catch(() => null)) ?? [];
+    }
+
     /** TMDB's id for a cast name saved without one: the first person of that name. */
     async searchPerson(name: string): Promise<number | null> {
         if (!this.enabled) return null;
