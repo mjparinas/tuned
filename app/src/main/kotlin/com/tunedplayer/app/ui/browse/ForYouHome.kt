@@ -127,10 +127,14 @@ internal fun ForYouHome(
     ) {
         if (hero.isNotEmpty()) {
             item(key = "hero") {
-                HeroCarousel(hero) { slide ->
-                    val show = slide.showKey
-                    if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
-                }
+                HeroCarousel(
+                    slides = hero,
+                    onPlay = { slide -> slide.itemId?.let(onPlay) },
+                    onMoreInfo = { slide ->
+                        val show = slide.showKey
+                        if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
+                    },
+                )
             }
         }
         // Shelves that share [HomeRows] follow that order and visibility; For-you-only shelves stay after.
