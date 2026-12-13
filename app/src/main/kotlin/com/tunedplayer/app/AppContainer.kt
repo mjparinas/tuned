@@ -226,7 +226,15 @@ class AppContainer(
     private fun tmdbReachable() = connectivity.onlineNow() && ServerFlags.now.value.tmdb
 
     val metadata by lazy {
-        MetadataRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), appScope, ::tmdbReachable, accountMetadata)
+        MetadataRepository(
+            http,
+            BuildConfig.TMDB_API_KEY,
+            db.metadata(),
+            appScope,
+            ::tmdbReachable,
+            accountMetadata,
+            BuildConfig.MDBLIST_API_KEY,
+        )
     }
     val titleRatings by lazy { TitleRatings(db, metadata) }
     val titleGenres by lazy { TitleGenres(db, metadata) }

@@ -439,6 +439,9 @@
     <string name="live_filter_adult">成人</string>
     <string name="live_filter_adult_locked">需要家长 PIN</string>
     <string name="continue_watching">继续观看</string>
+    <string name="continue_syncing">正在同步…</string>
+    <string name="continue_synced_just_now">刚刚已同步</string>
+    <string name="continue_sync_failed">无法同步</string>
     <string name="continue_episode">%1$s · 第 %2$d 季第 %3$d 集</string>
     <string name="continue_edit">编辑</string>
     <string name="continue_remove">从继续观看中移除</string>

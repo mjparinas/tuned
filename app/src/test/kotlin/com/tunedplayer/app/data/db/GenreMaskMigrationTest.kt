@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Room 32 keeps each title's TMDB genres for the genre filters: films and shows start with none (0), and TMDB answers
+ * Room 34 keeps each title's TMDB genres for the genre filters: films and shows start with none (0), and TMDB answers
  * kept before it have none known (null), so the filters ask again.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -22,14 +22,14 @@ class GenreMaskMigrationTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
     @Test
-    fun migration31To32AddsTheGenreMasks() {
+    fun migration33To34AddsTheGenreMasks() {
         val helper =
             FrameworkSQLiteOpenHelperFactory().create(
                 SupportSQLiteOpenHelper.Configuration
                     .builder(context)
                     .name("genre-mask")
                     .callback(
-                        object : SupportSQLiteOpenHelper.Callback(31) {
+                        object : SupportSQLiteOpenHelper.Callback(33) {
                             override fun onCreate(db: SupportSQLiteDatabase) {
                                 db.execSQL("CREATE TABLE items (id INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY(id))")
                                 db.execSQL(
@@ -50,7 +50,7 @@ class GenreMaskMigrationTest {
                     ).build(),
             )
         val sql = helper.writableDatabase
-        TunedDatabase.MIGRATION_31_32.migrate(sql)
+        TunedDatabase.MIGRATION_33_34.migrate(sql)
         sql.query("SELECT genreMask FROM items").use { c ->
             assertTrue(c.moveToFirst())
             assertEquals(0, c.getInt(0))

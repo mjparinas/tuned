@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">Fazer backup agora</string>
     <string name="tuned_account_never">Ainda sem backup</string>
     <string name="tuned_account_last">Último backup %1$s</string>
-    <string name="tuned_account_offline">Não foi possível acessar seu backup. Vai tentar de novo.</string>
+    <string name="tuned_account_offline">Não foi possível sincronizar. Verifique a ligação e tente novamente.</string>
     <string name="tuned_account_sign_out">Sair da sua conta Tuned</string>
     <string name="tuned_account_sign_out_summary">Desconecta este dispositivo. Seu backup e o que está neste dispositivo continuam.</string>
     <string name="restore_account">Restaurar da sua conta Tuned</string>

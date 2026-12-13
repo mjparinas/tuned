@@ -477,6 +477,9 @@
     <string name="live_filter_adult">Adultos</string>
     <string name="live_filter_adult_locked">Requiere el PIN parental</string>
     <string name="continue_watching">Seguir viendo</string>
+    <string name="continue_syncing">Sincronizando…</string>
+    <string name="continue_synced_just_now">Sincronizado ahora mismo</string>
+    <string name="continue_sync_failed">No se pudo sincronizar</string>
     <string name="continue_episode">%1$s · T%2$d E%3$d</string>
     <string name="continue_edit">Editar</string>
     <string name="continue_remove">Quitar de Seguir viendo</string>

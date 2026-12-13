@@ -499,6 +499,9 @@
     <string name="live_filter_catch_up">Catch-up</string>
     <string name="live_filter_watched">Recently watched</string>
     <string name="continue_watching">Continue watching</string>
+    <string name="continue_syncing">Syncing…</string>
+    <string name="continue_synced_just_now">Synced just now</string>
+    <string name="continue_sync_failed">Couldn\'t sync</string>
     <string name="continue_episode">%1$s · S%2$d E%3$d</string>
     <string name="continue_edit">Edit</string>
     <string name="continue_remove">Remove from Continue watching</string>

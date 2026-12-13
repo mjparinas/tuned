@@ -159,9 +159,21 @@ object SampleData {
                 DownloadEntity(item.id, item.name, item.url, "/offline/${item.id}.mp4", size, size, DownloadEntity.DONE, now - i),
             )
         }
-        // Every show but one has its TMDB poster. Kitchen Rules has none, so its card shows the provider's wide still
-        // whole over a blurred backdrop ([PosterArt.fit]).
+        seedShowMetadata(db, now)
+        seedMovieMetadata(db, now)
+        TitleRatingsSql.applyAll(db)
+        TitleGenresSql.applyAll(db)
+    }
+
+    /** Every show but one has its TMDB poster. Kitchen Rules has none, so its card shows the provider's wide still. */
+    @Suppress("MagicNumber") // Made-up TMDB ids and scores for screenshots.
+    private suspend fun seedShowMetadata(
+        db: TunedDatabase,
+        now: Long,
+    ) {
+        val age = listOf("TV-14", "TV-PG", "TV-MA", "TV-Y7")
         shows.map { it.first }.filter { it != NO_POSTER }.forEachIndexed { i, show ->
+            val featured = i == 0
             db.metadata().upsert(
                 MetadataEntity(
                     cacheKey = "tv|$show",
@@ -181,38 +193,57 @@ object SampleData {
                     trailer = null,
                     fetchedAt = now,
                     // A drawn title logo over Harbour Town's hero, as TMDB's clearlogos are; the other shows keep text.
-                    logo = if (i == 0) titleLogo(show) else null,
+                    logo = if (featured) titleLogo(show) else null,
+                    certification = age[i % age.size],
+                    // Harbour Town shows the three score pills on its page; the others keep the TMDB star.
+                    tomatoMeter = if (featured) 91 else null,
+                    popcornMeter = if (featured) 96 else null,
+                    imdbRating = if (featured) 7.5 else null,
+                    imdbVotes = if (featured) 71_300 else null,
+                    scoresFetchedAt = if (featured) now else null,
                 ),
             )
         }
-        // The films' TMDB ratings, as their posters' stars show them and Top rated sorts them; the last has too few
-        // votes for one, so it goes last.
+    }
+
+    /** The films' TMDB ratings, as their posters' stars show them; the first film's page is full for age rating + scores. */
+    @Suppress("MagicNumber") // Made-up TMDB ids and scores for screenshots.
+    private suspend fun seedMovieMetadata(
+        db: TunedDatabase,
+        now: Long,
+    ) {
         movies.forEachIndexed { i, (name, _) ->
+            val featured = i == 0
             db.metadata().upsert(
                 MetadataEntity(
                     cacheKey = "movie|$name",
                     found = true,
-                    full = false,
+                    full = featured,
                     tmdbId = 500L + i,
                     title = name,
-                    year = null,
-                    overview = null,
+                    year = if (featured) "2023" else null,
+                    overview = if (featured) "A quiet harbour town faces a winter that won't end." else null,
                     rating = if (i == movies.lastIndex) null else 4.1 + (i * 13 % 50) / 10.0,
                     poster = null,
                     backdrop = null,
-                    genres = "",
-                    runtime = null,
+                    genres = if (featured) "Drama" else "",
+                    runtime = if (featured) "1h 48m" else null,
                     cast = "",
                     trailer = null,
                     fetchedAt = now,
                     // The first film's page draws its title logo in place of the name.
-                    logo = if (i == 0) titleLogo(name) else null,
+                    logo = if (featured) titleLogo(name) else null,
                     genreMask = TitleGenre.maskOf(MOVIE_GENRES[name].orEmpty()),
+                    certification = if (featured) "PG-13" else null,
+                    // First film also shows Tomatometer, Popcornmeter and IMDb on its details page.
+                    tomatoMeter = if (featured) 91 else null,
+                    popcornMeter = if (featured) 96 else null,
+                    imdbRating = if (featured) 7.5 else null,
+                    imdbVotes = if (featured) 71_300 else null,
+                    scoresFetchedAt = if (featured) now else null,
                 ),
             )
         }
-        TitleRatingsSql.applyAll(db)
-        TitleGenresSql.applyAll(db)
     }
 
     const val MOVIE_IDS = 1_000L

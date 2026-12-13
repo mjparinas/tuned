@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 32,
-    "identityHash": "3a6a54de5b942cba123c61492bf209d0",
+    "identityHash": "a163dcf46ebfec72216e93cd1ecd242e",
     "entities": [
       {
         "tableName": "items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `kind` INTEGER NOT NULL, `name` TEXT NOT NULL, `searchName` TEXT NOT NULL, `groupName` TEXT NOT NULL, `region` TEXT, `adult` INTEGER NOT NULL, `logo` TEXT, `url` TEXT NOT NULL, `tvgId` TEXT, `showKey` TEXT, `showName` TEXT, `season` INTEGER, `episode` INTEGER, `sortOrder` INTEGER NOT NULL, `number` INTEGER NOT NULL DEFAULT 0, `added` INTEGER NOT NULL DEFAULT 0, `year` INTEGER, `rating` REAL, `sortTitle` TEXT NOT NULL DEFAULT '', `topRating` REAL, `tags` INTEGER NOT NULL DEFAULT 0, `genreMask` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `kind` INTEGER NOT NULL, `name` TEXT NOT NULL, `searchName` TEXT NOT NULL, `groupName` TEXT NOT NULL, `region` TEXT, `adult` INTEGER NOT NULL, `logo` TEXT, `url` TEXT NOT NULL, `tvgId` TEXT, `showKey` TEXT, `showName` TEXT, `season` INTEGER, `episode` INTEGER, `sortOrder` INTEGER NOT NULL, `number` INTEGER NOT NULL DEFAULT 0, `added` INTEGER NOT NULL DEFAULT 0, `year` INTEGER, `rating` REAL, `sortTitle` TEXT NOT NULL DEFAULT '', `topRating` REAL, `tags` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -130,13 +130,6 @@
           {
             "fieldPath": "tags",
             "columnName": "tags",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
-          },
-          {
-            "fieldPath": "genreMask",
-            "columnName": "genreMask",
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
@@ -538,7 +531,7 @@
       },
       {
         "tableName": "metadata",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `found` INTEGER NOT NULL, `full` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `title` TEXT NOT NULL, `year` TEXT, `overview` TEXT, `rating` REAL, `poster` TEXT, `backdrop` TEXT, `genres` TEXT NOT NULL, `runtime` TEXT, `cast` TEXT NOT NULL, `trailer` TEXT, `fetchedAt` INTEGER NOT NULL, `logo` TEXT, `genreMask` INTEGER, PRIMARY KEY(`cacheKey`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `found` INTEGER NOT NULL, `full` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `title` TEXT NOT NULL, `year` TEXT, `overview` TEXT, `rating` REAL, `poster` TEXT, `backdrop` TEXT, `genres` TEXT NOT NULL, `runtime` TEXT, `cast` TEXT NOT NULL, `trailer` TEXT, `fetchedAt` INTEGER NOT NULL, `logo` TEXT, `tomatoMeter` INTEGER, `popcornMeter` INTEGER, `imdbRating` REAL, `imdbVotes` INTEGER, `scoresFetchedAt` INTEGER, PRIMARY KEY(`cacheKey`))",
         "fields": [
           {
             "fieldPath": "cacheKey",
@@ -629,8 +622,28 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "genreMask",
-            "columnName": "genreMask",
+            "fieldPath": "tomatoMeter",
+            "columnName": "tomatoMeter",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "popcornMeter",
+            "columnName": "popcornMeter",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "imdbRating",
+            "columnName": "imdbRating",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "imdbVotes",
+            "columnName": "imdbVotes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "scoresFetchedAt",
+            "columnName": "scoresFetchedAt",
             "affinity": "INTEGER"
           }
         ],
@@ -902,7 +915,7 @@
       },
       {
         "tableName": "show_groups",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `showKey` TEXT NOT NULL, `groupName` TEXT NOT NULL, `region` TEXT, `adult` INTEGER NOT NULL, `showName` TEXT NOT NULL, `logo` TEXT, `episodes` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `added` INTEGER NOT NULL DEFAULT 0, `year` INTEGER, `rating` REAL, `sortTitle` TEXT NOT NULL DEFAULT '', `genreMask` INTEGER NOT NULL DEFAULT 0)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`rowId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `showKey` TEXT NOT NULL, `groupName` TEXT NOT NULL, `region` TEXT, `adult` INTEGER NOT NULL, `showName` TEXT NOT NULL, `logo` TEXT, `episodes` INTEGER NOT NULL, `sortOrder` INTEGER NOT NULL, `added` INTEGER NOT NULL DEFAULT 0, `year` INTEGER, `rating` REAL, `sortTitle` TEXT NOT NULL DEFAULT '')",
         "fields": [
           {
             "fieldPath": "rowId",
@@ -979,13 +992,6 @@
             "affinity": "TEXT",
             "notNull": true,
             "defaultValue": "''"
-          },
-          {
-            "fieldPath": "genreMask",
-            "columnName": "genreMask",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
           }
         ],
         "primaryKey": {
@@ -1641,7 +1647,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3a6a54de5b942cba123c61492bf209d0')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a163dcf46ebfec72216e93cd1ecd242e')"
     ]
   }
 }
