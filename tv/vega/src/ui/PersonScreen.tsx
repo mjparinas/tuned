@@ -82,9 +82,6 @@ export function PersonScreen({ model, state }: { model: AppModel; state: State }
                                     {onlyPlayable ? t.personNoneInPlaylist : t.personNoCredits}
                                 </Text>
                             }
-                            ListFooterComponent={
-                                <Text style={{ color: colours.muted, fontSize: dp(12), marginTop: dp(12) }}>{t.detailsSource}</Text>
-                            }
                             renderItem={({ item, index }) => (
                                 <CreditRow
                                     credit={item}

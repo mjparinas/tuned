@@ -1000,7 +1000,6 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         onPress={() => model.go("whats-new")}
                     />
                     <Line text={t.about(VERSION)} />
-                    {model.tmdb.enabled ? <Line text={t.tmdbNotice} /> : null}
                     <Line text={t.noContent} />
                 </SettingsSearchContext.Provider>
             </ScrollView>

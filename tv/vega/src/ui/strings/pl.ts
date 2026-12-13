@@ -217,7 +217,7 @@ export const pl: Strings = {
     personInYourPlaylist: "Na Twojej playliście",
     personInPlaylist: (n: number) => `${n} na Twojej playliście`,
     personUnavailable: "Nie udało się wczytać tej strony. Sprawdź połączenie i spróbuj ponownie.",
-    personNoCredits: "TMDB nie podaje jeszcze żadnych filmów ani seriali tej osoby.",
+    personNoCredits: "Nie ma jeszcze filmów ani seriali tej osoby.",
     personNoneInPlaylist: "Żadnego z nich nie ma na Twojej playliście.",
     personOpen: (name: string) => `Otwórz filmy i seriale: ${name}`,
     personEpisodes: (n: number) => {
@@ -226,13 +226,11 @@ export const pl: Strings = {
         const word = n === 1 ? "odcinek" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "odcinki" : "odcinków";
         return `${n} ${word}`;
     },
-    detailsSource: "Szczegóły z The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
         return h && m ? `${h} godz. ${m} min` : h ? `${h} godz.` : `${m} min`;
     },
-    tmdbNotice: "Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB.",
     continueWatching: "Oglądaj dalej",
     continueEdit: "Edytuj",
     continueRemoveNamed: (name: string) => `Usuń ${name} z Oglądaj dalej`,

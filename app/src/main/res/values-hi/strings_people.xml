@@ -6,7 +6,7 @@
     <string name="person_as">%1$s के रूप में</string>
     <string name="person_in_your_playlist">आपकी प्लेलिस्ट में</string>
     <string name="person_unavailable">यह पेज लोड नहीं हो सका। अपना कनेक्शन जांचें और फिर से कोशिश करें।</string>
-    <string name="person_no_credits">TMDB में अभी इस व्यक्ति की कोई फ़िल्म या शो नहीं है।</string>
+    <string name="person_no_credits">इस व्यक्ति के लिए अभी कोई फ़िल्म या शो सूचीबद्ध नहीं है।</string>
     <string name="person_none_in_playlist">इनमें से कोई भी आपकी प्लेलिस्ट में नहीं है।</string>
     <string name="person_open">%1$s की फ़िल्में और शो खोलें</string>
     <plurals name="person_in_playlist">

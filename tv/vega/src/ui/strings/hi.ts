@@ -212,17 +212,15 @@ export const hi: Strings = {
     personInYourPlaylist: "आपकी प्लेलिस्ट में",
     personInPlaylist: (n: number) => `${n} आपकी प्लेलिस्ट में`,
     personUnavailable: "यह पेज लोड नहीं हो सका। अपना कनेक्शन जांचें और फिर से कोशिश करें।",
-    personNoCredits: "TMDB में अभी इस व्यक्ति की कोई फ़िल्म या शो नहीं है।",
+    personNoCredits: "इस व्यक्ति के लिए अभी कोई फ़िल्म या शो सूचीबद्ध नहीं है।",
     personNoneInPlaylist: "इनमें से कोई भी आपकी प्लेलिस्ट में नहीं है।",
     personOpen: (name: string) => `${name} की फ़िल्में और शो खोलें`,
     personEpisodes: (n: number) => `${n} एपिसोड`,
-    detailsSource: "विवरण The Movie Database (TMDB) से",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
         return h && m ? `${h} घं ${m} मि` : h ? `${h} घं` : `${m} मि`;
     },
-    tmdbNotice: "यह उत्पाद TMDB API का उपयोग करता है, लेकिन TMDB द्वारा समर्थित या प्रमाणित नहीं है।",
     continueWatching: "देखना जारी रखें",
     continueEdit: "संपादित करें",
     continueRemoveNamed: (name: string) => `${name} को देखना जारी रखें से हटाएँ`,

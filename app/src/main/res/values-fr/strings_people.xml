@@ -6,7 +6,7 @@
     <string name="person_as">dans le rôle de %1$s</string>
     <string name="person_in_your_playlist">Dans votre playlist</string>
     <string name="person_unavailable">Impossible de charger cette page. Vérifiez votre connexion et réessayez.</string>
-    <string name="person_no_credits">TMDB ne liste encore aucun film ni série pour cette personne.</string>
+    <string name="person_no_credits">Aucun film ni série n\'est encore listé pour cette personne.</string>
     <string name="person_none_in_playlist">Aucun n\'est dans votre playlist.</string>
     <string name="person_open">Ouvrir les films et séries de %1$s</string>
     <plurals name="person_in_playlist">
