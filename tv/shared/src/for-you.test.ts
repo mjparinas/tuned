@@ -11,6 +11,7 @@ import {
     interleave,
     mergeBecauseWanted,
     networkShelves,
+    newForYouShows,
     nextStartTab,
     openingTab,
     pickBecauseSeeds,
@@ -21,6 +22,7 @@ import {
     wantsNetwork,
     watchlistPath,
 } from "./for-you.ts";
+import type { SeenEpisode } from "./seen.ts";
 import { LANGUAGES } from "./i18n.ts";
 import { MemoryStore } from "./platform.ts";
 import { fakeFetch } from "./test-fetch.ts";
@@ -230,6 +232,8 @@ test("network shelves keep only titles the playlist has, each once, in the liste
         ["m1", "m2"],
     );
     assert.deepEqual(got.trendingShows, []);
+    assert.deepEqual(got.becauseYouWatched, []);
+    assert.equal(got.becauseYouSeed, null);
     const signedOut = await networkShelves(
         { trakt: { ...net.trakt, state: async () => ({ signedIn: false }) } },
         {
@@ -240,5 +244,32 @@ test("network shelves keep only titles the playlist has, each once, in the liste
             year: (x) => x.year,
         },
     );
-    assert.deepEqual(signedOut, { watchlist: [], trendingMovies: [], trendingShows: [] });
+    assert.deepEqual(signedOut, {
+        watchlist: [],
+        trendingMovies: [],
+        trendingShows: [],
+        becauseYouWatched: [],
+        becauseYouSeed: null,
+    });
+});
+
+test("New for you keeps opened shows with new episodes, most new first", () => {
+    const shows = [title("a", "Show A"), title("b", "Show B"), title("c", "Show C")];
+    const episodes: Record<string, string[]> = { a: ["a1", "a2"], b: ["b1"], c: ["c1", "c2", "c3"] };
+    const seen: SeenEpisode[] = [
+        { showKey: "show a", itemId: "a1" },
+        { showKey: "show b", itemId: "b1" },
+        { showKey: "show c", itemId: "c1" },
+    ];
+    const got = newForYouShows(
+        shows,
+        (s) => episodes[s.id] ?? [],
+        (s) => s.name.toLowerCase(),
+        seen,
+        20,
+    );
+    assert.deepEqual(
+        got.map((x) => x.id),
+        ["c", "a"],
+    );
 });

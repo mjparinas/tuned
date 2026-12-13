@@ -5,13 +5,15 @@
 import { episodesWithNew } from "@tuned/shared/seen";
 import * as React from "react";
 import { FlatList, Text, View } from "react-native";
+import { GENRE_WORDS } from "@tuned/shared/genre-strings";
 import { CONTINUE, FAVOURITES, LIST, type AppModel, type State } from "../app/model";
 import type { Category, Title } from "../core/models";
 import { ContinueEdit } from "./ContinueEdit";
+import { GenreFiltersPanel, genresChipLabelFor } from "./GenreFilters";
 import { CategoryRow } from "./LiveScreen";
 import { ProgressLines } from "./LoadingScreen";
 import { Button, FadeImage, Focusable, Screen, Skeleton, Spinner } from "./parts";
-import { t } from "./strings";
+import { language, t } from "./strings";
 import { TopBar } from "./TopBar";
 import { colours, useDp } from "./theme";
 
@@ -209,7 +211,9 @@ export function BrowseScreen({
         for (const title of all) out.set(title.categoryId, (out.get(title.categoryId) ?? 0) + 1);
         return out;
     }, [all]);
-    const language = kind === "movies" ? state.movieLanguage : state.showLanguage;
+    const titleLanguage = kind === "movies" ? state.movieLanguage : state.showLanguage;
+    const genres = kind === "movies" ? state.movieGenres : state.showGenres;
+    const [genresOpen, setGenresOpen] = React.useState(false);
     const languages = React.useMemo(() => model.titleLanguages(kind), [model, all, kind, state.prefs]);
     const titles = React.useMemo(
         () => model.visibleTitles(kind),
@@ -218,7 +222,9 @@ export function BrowseScreen({
             all,
             kind,
             category,
-            language,
+            titleLanguage,
+            genres,
+            state.genreMasks,
             state.favourites,
             order,
             state.watching,
@@ -275,6 +281,19 @@ export function BrowseScreen({
             {t.libraryFailed}
         </Text>
     ) : null;
+
+    if (genresOpen) {
+        return <GenreFiltersPanel model={model} state={state} kind={kind} onClose={() => setGenresOpen(false)} />;
+    }
+
+    const genreWords = GENRE_WORDS[language];
+    const emptyGenres =
+        !!library &&
+        !titles.length &&
+        genres.length > 0 &&
+        category !== CONTINUE &&
+        !state.genreProgress &&
+        all.some((x) => x.id in state.genreMasks);
 
     let body: React.ReactNode;
     if (!library) {
@@ -338,21 +357,35 @@ export function BrowseScreen({
                                 {languages.length > 1 ? (
                                     <Button
                                         label={
-                                            language
-                                                ? (t.languageNames[language.code as keyof typeof t.languageNames] ?? language.code)
+                                            titleLanguage
+                                                ? (t.languageNames[titleLanguage.code as keyof typeof t.languageNames] ??
+                                                  titleLanguage.code)
                                                 : t.liveFiltersLanguage
                                         }
                                         onPress={() => {
-                                            const i = language ? languages.findIndex((l) => l.code === language.code) : -1;
+                                            const i = titleLanguage ? languages.findIndex((l) => l.code === titleLanguage.code) : -1;
                                             const next = i + 1 >= languages.length ? null : languages[i + 1]!;
                                             model.setTitleLanguage(kind, next);
                                         }}
                                     />
                                 ) : null}
+                                <Button label={genresChipLabelFor(genres)} onPress={() => setGenresOpen(true)} />
                             </>
                         )}
                     </View>
-                    {rows.length ? (
+                    {state.genreProgress ? (
+                        <Text style={{ color: colours.muted, fontSize: dp(13), marginBottom: dp(8) }}>
+                            {state.genreProgress.total
+                                ? genreWords.progress(state.genreProgress.done, state.genreProgress.total)
+                                : genreWords.preparing}
+                        </Text>
+                    ) : null}
+                    {emptyGenres ? (
+                        <View style={{ flex: 1, justifyContent: "center", gap: dp(14), maxWidth: dp(480) }}>
+                            <Text style={{ color: colours.muted, fontSize: dp(16) }}>{genreWords.none}</Text>
+                            <Button label={genreWords.clear} filled start onPress={() => model.setTitleGenres(kind, [])} />
+                        </View>
+                    ) : rows.length ? (
                         <FlatList
                             key={`${kind}:${category ?? "all"}:${order}`}
                             data={rows}

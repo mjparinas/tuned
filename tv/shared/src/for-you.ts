@@ -4,6 +4,7 @@
 // over each app's own title shape, so the Samsung app (Item) and the Vega app (Title) share it. Nothing here previews a
 // stream. `@tuned/shared/for-you`.
 import { heroPicks } from "./hero-picks.ts";
+import { newEpisodeCount, type SeenEpisode } from "./seen.ts";
 import { pickMatches, titleIndex, titleKey, type Wanted } from "./title-match.ts";
 
 /** Each shelf keeps this many, as on Android. */
@@ -226,9 +227,40 @@ export interface NetworkShelves<T> {
     readonly watchlist: T[];
     readonly trendingMovies: T[];
     readonly trendingShows: T[];
+    /** Playlist matches from TMDB recommendations of Continue watching / favourites (home.md › Because you watched…). */
+    readonly becauseYouWatched: T[];
+    /** Display name of the first seed, for the shelf title; null when the shelf is empty. */
+    readonly becauseYouSeed: string | null;
 }
 
-export const NO_NETWORK_SHELVES: NetworkShelves<never> = { watchlist: [], trendingMovies: [], trendingShows: [] };
+export const NO_NETWORK_SHELVES: NetworkShelves<never> = {
+    watchlist: [],
+    trendingMovies: [],
+    trendingShows: [],
+    becauseYouWatched: [],
+    becauseYouSeed: null,
+};
+
+/**
+ * Shows this profile has opened that gained episodes after a refresh, most new first (Android `ShowDao.homeNewShows`).
+ * A show never opened stays out.
+ */
+export function newForYouShows<T>(
+    shows: readonly T[],
+    episodeIds: (show: T) => readonly string[],
+    showKeyOf: (show: T) => string,
+    seen: readonly SeenEpisode[],
+    limit = FOR_YOU_SHELF,
+): T[] {
+    if (limit <= 0) return [];
+    const scored: { show: T; n: number; at: number }[] = [];
+    shows.forEach((show, at) => {
+        const n = newEpisodeCount(showKeyOf(show), episodeIds(show), seen);
+        if (n > 0) scored.push({ show, n, at });
+    });
+    scored.sort((a, b) => b.n - a.n || a.at - b.at);
+    return scored.slice(0, limit).map((x) => x.show);
+}
 
 /** Whether For you has anything to ask the network for (Android's wantsNetwork). */
 export async function wantsNetwork(net: ForYouNetwork): Promise<boolean> {
@@ -237,19 +269,38 @@ export async function wantsNetwork(net: ForYouNetwork): Promise<boolean> {
     return (await net.trakt.state().catch(() => ({ signedIn: false }))).signedIn;
 }
 
+/** What Because you watched… needs beyond trending: recommendations and a sync knownId from the device cache. */
+export interface BecauseYouNetwork extends ForYouNetwork {
+    readonly tmdb?: ForYouNetwork["tmdb"] & {
+        recommendations(tmdbId: number, tv: boolean, read: (page: unknown) => Wanted[]): Promise<Wanted[]>;
+    };
+}
+
 /**
  * Trakt's watchlist and TMDB's trending films and shows, each matched into `movies` and `shows` (the playlist's own
- * titles) by cleaned name and year. Shelves without a match are empty; a failure leaves that shelf empty, never throws.
+ * titles) by cleaned name and year. Also fills **Because you watched…** from Continue watching / favourites that already
+ * have a TMDB id on the device. Shelves without a match are empty; a failure leaves that shelf empty, never throws.
  * Call it after the first screen has settled (QuietStart).
  */
 export async function networkShelves<T>(
-    net: ForYouNetwork,
+    net: BecauseYouNetwork,
     library: {
         readonly movies: readonly T[];
         readonly shows: readonly T[];
         readonly id: (item: T) => string;
         readonly name: (item: T) => string;
         readonly year: (item: T) => number | null;
+    },
+    because?: {
+        readonly watching: readonly T[];
+        readonly favouriteMovies: readonly T[];
+        readonly favouriteShows: readonly T[];
+        /**
+         * TMDB id already on the device (details cache / knownId), or null. May be async; never asks the network for a
+         * seed that isn't cached (Android's MetadataRepository.knownId).
+         */
+        readonly knownId: (item: T) => number | null | undefined | Promise<number | null | undefined>;
+        readonly isShow: (item: T) => boolean;
     },
 ): Promise<NetworkShelves<T>> {
     const movieLookup = titleIndex(library.movies, library.name);
@@ -259,6 +310,8 @@ export async function networkShelves<T>(
     let watchlist: T[] = [];
     let trendingMovies: T[] = [];
     let trendingShows: T[] = [];
+    let becauseYouWatched: T[] = [];
+    let becauseYouSeed: string | null = null;
     const trakt = net.trakt;
     if (trakt?.available && (await trakt.state().catch(() => ({ signedIn: false }))).signedIn) {
         const [films, series] = await Promise.all([
@@ -281,6 +334,62 @@ export async function networkShelves<T>(
             tmdb.trending(true, (p) => readTrending(p, true)).catch((): Wanted[] => []),
         ]);
         [trendingMovies, trendingShows] = await Promise.all([match(films, movieLookup), match(series, showLookup)]);
+        if (because && tmdb.recommendations) {
+            const idOf = async (item: T) => {
+                try {
+                    return await because.knownId(item);
+                } catch {
+                    return null;
+                }
+            };
+            const [watchIds, filmIds, showIds] = await Promise.all([
+                Promise.all(because.watching.map(idOf)),
+                Promise.all(because.favouriteMovies.map(idOf)),
+                Promise.all(because.favouriteShows.map(idOf)),
+            ]);
+            type SeedRow = { item: T; tmdbId: number | null };
+            const withId = (items: readonly T[], ids: readonly (number | null | undefined)[]): SeedRow[] =>
+                items.map((item, i) => {
+                    const id = ids[i];
+                    return { item, tmdbId: typeof id === "number" && id > 0 ? id : null };
+                });
+            const seeds = pickBecauseSeeds(
+                withId(because.watching, watchIds),
+                withId(because.favouriteMovies, filmIds),
+                withId(because.favouriteShows, showIds),
+                (r) => library.name(r.item),
+                (r) => because.isShow(r.item),
+                (r) => r.tmdbId,
+            );
+            if (seeds.length) {
+                const pages = await Promise.all(
+                    seeds.map((s) => tmdb.recommendations!(s.tmdbId, s.tv, (p) => readRecommendations(p, s.tv)).catch((): Wanted[] => [])),
+                );
+                const exclude = becauseExcludeKeys(
+                    [...because.watching, ...because.favouriteMovies, ...because.favouriteShows].map(library.name),
+                );
+                const wanted = mergeBecauseWanted(pages, seeds, exclude);
+                const [filmHits, showHits] = await Promise.all([match(wanted, movieLookup), match(wanted, showLookup)]);
+                const byKey = new Map<string, T>();
+                for (const hit of [...filmHits, ...showHits]) {
+                    const key = titleKey(library.name(hit));
+                    if (key && !byKey.has(key)) byKey.set(key, hit);
+                }
+                const ordered: T[] = [];
+                const seen = new Set<string>();
+                for (const w of wanted) {
+                    if (ordered.length >= FOR_YOU_SHELF) break;
+                    const key = titleKey(w.title);
+                    if (!key || seen.has(key)) continue;
+                    const hit = byKey.get(key);
+                    if (!hit) continue;
+                    seen.add(key);
+                    ordered.push(hit);
+                }
+                becauseYouWatched = ordered;
+                becauseYouSeed = ordered.length ? seeds[0]!.title : null;
+            }
+        }
     }
-    return { watchlist, trendingMovies, trendingShows };
+    return { watchlist, trendingMovies, trendingShows, becauseYouWatched, becauseYouSeed };
 }

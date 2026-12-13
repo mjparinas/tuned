@@ -69,6 +69,54 @@ export function genreMaskOfIds(ids: Iterable<number>): number {
     return mask;
 }
 
+/**
+ * TMDB's English genre names (as `/genre/…/list` with `language=en`, or a details page's `genres[].name` when the TV
+ * asked in English). Names in another language match nothing (0), so the title is asked again by id.
+ * Android's `TitleGenre.maskOfNames`.
+ */
+const BY_NAME = new Map<string, number>();
+const ENGLISH_NAMES: Record<TitleGenre, readonly string[]> = {
+    ACTION: ["action", "action & adventure"],
+    ADVENTURE: ["adventure", "action & adventure"],
+    ANIMATION: ["animation"],
+    COMEDY: ["comedy"],
+    CRIME: ["crime"],
+    DOCUMENTARY: ["documentary"],
+    DRAMA: ["drama"],
+    FAMILY: ["family", "kids"],
+    FANTASY: ["fantasy", "sci-fi & fantasy"],
+    HISTORY: ["history"],
+    HORROR: ["horror"],
+    MUSIC: ["music"],
+    MYSTERY: ["mystery"],
+    ROMANCE: ["romance"],
+    SCI_FI: ["science fiction", "sci-fi & fantasy"],
+    THRILLER: ["thriller"],
+    WAR: ["war", "war & politics"],
+    WESTERN: ["western"],
+};
+for (const genre of TITLE_GENRES) {
+    for (const name of ENGLISH_NAMES[genre]) BY_NAME.set(name, (BY_NAME.get(name) ?? 0) | genreBit(genre));
+}
+
+/** The mask for genre names, comma-separated or as a list, in English. */
+export function genreMaskOfNames(names: string | Iterable<string>): number {
+    const parts = typeof names === "string" ? names.split(",") : [...names];
+    let mask = 0;
+    for (const raw of parts) {
+        const name = raw.trim().toLowerCase();
+        if (name) mask |= BY_NAME.get(name) ?? 0;
+    }
+    return mask;
+}
+
+/** Prefer TMDB ids when present; otherwise English names (shared-cache rows may have either). */
+export function genreMaskFromMeta(genreIds: Iterable<number> | null | undefined, genreNames: Iterable<string> | null | undefined): number {
+    const fromIds = genreIds ? genreMaskOfIds(genreIds) : 0;
+    if (fromIds) return fromIds;
+    return genreNames ? genreMaskOfNames(genreNames) : 0;
+}
+
 /** The mask for genres chosen together. */
 export function genreMaskOf(genres: Iterable<TitleGenre>): number {
     let mask = 0;

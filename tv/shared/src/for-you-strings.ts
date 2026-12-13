@@ -16,10 +16,10 @@ export interface ForYouWords {
     favouriteChannels: string;
     favouriteMovies: string;
     favouriteShows: string;
-    /** Shows with new episodes after a refresh (Android Home rows; TV ports follow). */
+    /** Shows with new episodes after a refresh (Android / Samsung / Vega For you). */
     newForYou: string;
     watchlist: string;
-    /** "Because you watched Harbour Town" — Android ships the shelf; TV apps follow. */
+    /** "Because you watched Harbour Town" — For you on Android, Samsung and Vega. */
     becauseYouWatched: (title: string) => string;
     trendingMovies: string;
     trendingShows: string;

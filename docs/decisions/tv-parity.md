@@ -335,7 +335,7 @@ Android TV's Live TV Filters sheet (`LiveFilters` / `LiveQuick`), pinned categor
 
 ## Genre filters on Movies and Shows (2026-12-12)
 
-Android's Genres chip ([playlist](playlist.md)) narrows Movies and Shows to titles in every genre chosen. The TV apps share the rules now: `@tuned/shared/title-genre` has the same genre bits, TMDB id mapping and all-of-them match (`matchesTitleGenres`), and `SavedBrowseFilters` reads and writes `movieGenres` / `showGenres` in the same form as Android's `SavedFilters`. **Leftover:** the Genres chip and sheet on Samsung and Vega aren't built yet; their Movies and Shows lists need each title's TMDB genre ids (`genre_ids` from search) kept beside it before the chip can filter.
+Android's Genres chip ([playlist](playlist.md)) narrows Movies and Shows to titles in every genre chosen. Both TV apps match that behaviour (2026-12-13): `@tuned/shared/title-genre` has the same genre bits, TMDB id mapping and all-of-them match (`matchesTitleGenres`); `SavedBrowseFilters` reads and writes `movieGenres` / `showGenres` in the same form as Android's `SavedFilters`; each title's mask comes from TMDB details / the shared cache (`genreIds`, else English names) while a Genres chip is active (background fill, never a stream); and Samsung / Vega draw the Genres chip and sheet after Sort and Language, with Clear genres when nothing matches. Words live in `@tuned/shared/genre-strings` (every language).
 
 ## Guide fixes (2026-12-03)
 
