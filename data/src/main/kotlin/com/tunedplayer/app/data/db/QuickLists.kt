@@ -169,6 +169,8 @@ object QuickLists {
         query: String,
         match: String,
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String> = listOf(ANY_LANG),
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int = 0,
     ): QuickQuery<ItemEntity> {
@@ -190,6 +192,7 @@ object QuickLists {
                 "listId" to listId,
                 "query" to query,
                 "match" to match,
+                "langs" to langs,
                 "genreMask" to genreMask,
             )
         return QuickQuery(name = "titles", sql = TITLES, orderBy = orderBy, args = args, tables = TITLE_TABLES) { dao, q -> dao.items(q) }
@@ -204,6 +207,8 @@ object QuickLists {
         query: String,
         match: String,
         favouriteShows: List<String>,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String> = listOf(ANY_LANG),
         genreMask: Int = 0,
     ): QuickQuery<ShowSummary> {
         val orderBy =
@@ -223,6 +228,7 @@ object QuickLists {
                 "favouriteShows" to favouriteShows,
                 "query" to query,
                 "match" to match,
+                "langs" to langs,
                 "genreMask" to genreMask,
             )
         return QuickQuery(name = "shows", sql = SHOWS, orderBy = orderBy, args = args, tables = SHOW_TABLES) { dao, q -> dao.shows(q) }
@@ -235,6 +241,8 @@ object QuickLists {
         adult: Boolean,
         group: String?,
         oneRowEach: Boolean = false,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String> = listOf(ANY_LANG),
         genreMask: Int = 0,
     ): QuickQuery<ShowSummary> {
         val orderBy =
@@ -255,7 +263,7 @@ object QuickLists {
                     TitleSort.Order.TITLE -> SHOWS_TAB_TITLE
                 }
             }
-        val args = mapOf("hidden" to hidden, "adult" to adult, "group" to group, "genreMask" to genreMask)
+        val args = mapOf("hidden" to hidden, "adult" to adult, "group" to group, "langs" to langs, "genreMask" to genreMask)
         return QuickQuery(
             // Both forms are the same list, so they share a count.
             name = "showsTab",
@@ -266,4 +274,7 @@ object QuickLists {
             countSql = if (oneRowEach) SHOWS_FLAT_COUNT else SHOWS_TAB_COUNT,
         ) { dao, q -> dao.shows(q) }
     }
+
+    /** Sentinel in `:langs` meaning no language chip is chosen (same as Live TV's `any`). */
+    const val ANY_LANG = "any"
 }

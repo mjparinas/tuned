@@ -11,7 +11,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * What one profile last chose on the browse tabs: each tab's chip (All, Favourites, a list, Recent or a category),
- * Live TV's quick filters and the genres chosen on Movies and on Shows. Kept by
+ * Live TV's quick filters, Movies/Shows language, and the genres chosen on Movies and on Shows. Kept by
  * [com.tunedplayer.app.data.BrowseFilterStore] until changed, even after the app is closed. The sort is a setting of
  * its own (movie_sort, show_sort) and is not kept here.
  */
@@ -20,6 +20,8 @@ data class SavedFilters(
     val live: LiveQuick = LiveQuick(),
     val movieGenres: Set<TitleGenre> = emptySet(),
     val showGenres: Set<TitleGenre> = emptySet(),
+    /** Movies and Shows language chips ([LivePlace.Language]); Live TV keeps language inside [live]. */
+    val languages: Map<ContentKind, LivePlace.Language> = emptyMap(),
 ) {
     fun chip(kind: ContentKind): Filter = chips[kind] ?: Filter.All
 
@@ -29,6 +31,8 @@ data class SavedFilters(
         ContentKind.SERIES -> showGenres
         ContentKind.LIVE -> emptySet()
     }
+
+    fun language(kind: ContentKind): LivePlace.Language? = languages[kind]
 
     companion object {
         private const val TAG = "SavedFilters"
@@ -57,6 +61,10 @@ data class SavedFilters(
                 watched = saved.live.watched,
                 movieGenres = TitleGenre.encode(saved.movieGenres),
                 showGenres = TitleGenre.encode(saved.showGenres),
+                movieLanguage = saved.languages[ContentKind.MOVIE]?.code,
+                movieLanguageTags = saved.languages[ContentKind.MOVIE]?.tags.orEmpty(),
+                showLanguage = saved.languages[ContentKind.SERIES]?.code,
+                showLanguageTags = saved.languages[ContentKind.SERIES]?.tags.orEmpty(),
             ),
         )
 
@@ -102,6 +110,15 @@ data class SavedFilters(
                     language != null && languageTags.isNotEmpty() -> LivePlace.Language(language, languageTags)
                     else -> null
                 }
+            val languages =
+                buildMap {
+                    if (movieLanguage != null && movieLanguageTags.isNotEmpty()) {
+                        put(ContentKind.MOVIE, LivePlace.Language(movieLanguage, movieLanguageTags))
+                    }
+                    if (showLanguage != null && showLanguageTags.isNotEmpty()) {
+                        put(ContentKind.SERIES, LivePlace.Language(showLanguage, showLanguageTags))
+                    }
+                }
             return SavedFilters(
                 chips = kinds,
                 live =
@@ -116,6 +133,7 @@ data class SavedFilters(
                     ),
                 movieGenres = TitleGenre.decode(movieGenres),
                 showGenres = TitleGenre.decode(showGenres),
+                languages = languages,
             )
         }
     }
@@ -135,5 +153,9 @@ data class SavedFilters(
         val watched: Boolean = false,
         val movieGenres: List<String> = emptyList(),
         val showGenres: List<String> = emptyList(),
+        val movieLanguage: String? = null,
+        val movieLanguageTags: List<String> = emptyList(),
+        val showLanguage: String? = null,
+        val showLanguageTags: List<String> = emptyList(),
     )
 }

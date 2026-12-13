@@ -1,11 +1,22 @@
 // Movies and Shows: groups across the top and a grid of posters. OK opens the movie's or show's page. Watched films
-// get a check; shows that gained episodes since last open show "N new", as on Android TV.
-import { useMemo, useState } from "preact/hooks";
+// get a check; shows that gained episodes since last open show "N new", as on Android TV. Language chip beside Sort
+// (sticky per profile via browse_filters, same tags as Live's language place).
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { core, type Kind } from "@tuned/shared";
+import { regionTag } from "@tuned/shared/events";
+import {
+    browseFiltersKey,
+    decodeSavedFilters,
+    encodeSavedFilters,
+    groupLanguages,
+    matchesTitleLanguage,
+    type TitleLanguage,
+} from "@tuned/shared/live-filters";
 import { episodesWithNew, newEpisodeCount } from "@tuned/shared/seen";
 import { nextSort } from "@tuned/shared/sort";
-import { currentId, favourites, groupsOf, inGroup, saveSettings, settings, shows } from "../app.ts";
+import { currentId, favourites, groupsOf, inGroup, profileId, saveSettings, settings, shows } from "../app.ts";
 import { CONTINUE, continueItems, ordered } from "../browse.ts";
+import { kv } from "../db.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
 import { tmdbRatings } from "../tmdb-client.ts";
@@ -21,6 +32,7 @@ import { Poster } from "./poster.tsx";
 export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) {
     const { items, loading } = useItems(props.kind);
     const listId = useStore(currentId);
+    const who = useStore(profileId);
     const favs = useStore(favourites);
     const prefs = useStore(settings);
     const watched = useStore(watchingList);
@@ -29,6 +41,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     const ratings = useStore(tmdbRatings);
     const all = useMemo(() => (props.kind === "series" ? shows(items) : items), [items, props.kind]);
     const [picked, pick] = usePickedGroup(props.kind, listId);
+    const [language, setLanguage] = useState<TitleLanguage | null>(null);
     // Continue watching › Edit, loaded when opened so it stays out of the first-paint bundle (scripts/check-build.mjs).
     const [Edit, setEdit] = useState<typeof ContinueEdit | null>(null);
     const watching = useMemo(() => continueItems(all, watched), [all, watched]);
@@ -51,6 +64,42 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
         }
         return map;
     }, [items, props.kind]);
+    const languages = useMemo(() => {
+        const regions = [...new Set(all.map((item) => item.region ?? regionTag(item.name, item.group)).filter((r): r is string => !!r))];
+        return groupLanguages(regions).map((g) => ({ kind: "language" as const, code: g.code, tags: g.tags }));
+    }, [all]);
+    useEffect(() => {
+        let live = true;
+        void kv
+            .get(browseFiltersKey(who))
+            .then((raw) => {
+                if (!live) return;
+                const saved = decodeSavedFilters(raw);
+                setLanguage(props.kind === "movie" ? (saved.languages?.movie ?? null) : (saved.languages?.series ?? null));
+            })
+            .catch(() => undefined);
+        return () => {
+            live = false;
+        };
+    }, [who, props.kind]);
+    const pickLanguage = (next: TitleLanguage | null) => {
+        setLanguage(next);
+        void kv
+            .get(browseFiltersKey(who))
+            .then((raw) => {
+                const saved = decodeSavedFilters(raw);
+                const languages =
+                    props.kind === "movie"
+                        ? { ...saved.languages, movie: next ?? undefined }
+                        : { ...saved.languages, series: next ?? undefined };
+                if (!next) {
+                    if (props.kind === "movie") delete languages.movie;
+                    else delete languages.series;
+                }
+                return kv.set(browseFiltersKey(who), encodeSavedFilters({ ...saved, languages }));
+            })
+            .catch(() => undefined);
+    };
     const groups = useMemo(() => {
         const base = groupsOf(all);
         if (!watching.length) return base;
@@ -60,9 +109,12 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
     const order = props.kind === "movie" ? prefs.sortMovies : prefs.sortShows;
     const shown = useMemo(() => {
         if (groupId === CONTINUE) return watching;
-        const inIt = inGroup(all, groupId);
+        const byLanguage = language
+            ? all.filter((item) => matchesTitleLanguage(item.region ?? regionTag(item.name, item.group), language))
+            : all;
+        const inIt = inGroup(byLanguage, groupId);
         return ordered(inIt, order, (item) => ratings[item.id] ?? null);
-    }, [all, groupId, watching, order, ratings]);
+    }, [all, groupId, watching, order, ratings, language]);
     if (loading) return <GridSkeleton columns={6} rows={Math.ceil((props.height - 96) / cellHeight)} cellHeight={cellHeight} />;
     if (!all.length) return <p class="empty">{t.nothingHere}</p>;
     // Continue watching has Edit beside it, as on Android TV (ContinueHeader); the other groups have Sort.
@@ -77,19 +129,36 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
                 {t.continueEdit}
             </button>
         ) : null;
-    const sort =
-        groupId === CONTINUE ? null : (
+    const languageChip =
+        groupId === CONTINUE || languages.length <= 1 ? null : (
             <button
                 type="button"
                 class="chip"
                 data-focus
                 onClick={() => {
-                    const key = props.kind === "movie" ? "sortMovies" : "sortShows";
-                    void saveSettings({ [key]: nextSort(order) });
+                    const i = language ? languages.findIndex((l) => l.code === language.code) : -1;
+                    pickLanguage(i + 1 >= languages.length ? null : languages[i + 1]!);
                 }}
             >
-                {t.sortButton(t.sortNames[order])}
+                {language ? (t.languageNames[language.code as keyof typeof t.languageNames] ?? language.code) : t.liveFiltersLanguage}
             </button>
+        );
+    const sort =
+        groupId === CONTINUE ? null : (
+            <>
+                <button
+                    type="button"
+                    class="chip"
+                    data-focus
+                    onClick={() => {
+                        const key = props.kind === "movie" ? "sortMovies" : "sortShows";
+                        void saveSettings({ [key]: nextSort(order) });
+                    }}
+                >
+                    {t.sortButton(t.sortNames[order])}
+                </button>
+                {languageChip}
+            </>
         );
     return (
         <div class="posters">
@@ -99,7 +168,7 @@ export function Posters(props: { kind: Exclude<Kind, "live">; height: number }) 
                 columns={6}
                 cellHeight={cellHeight}
                 height={props.height - 96}
-                resetKey={`${groupId}:${order}`}
+                resetKey={`${groupId}:${order}:${language?.code ?? ""}`}
                 start
                 label={props.kind === "movie" ? t.movies : t.shows}
                 cell={(item) => {

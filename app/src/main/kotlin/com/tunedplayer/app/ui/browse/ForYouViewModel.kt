@@ -19,6 +19,7 @@ import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.QuickLists
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.db.WarmArtRow
 import com.tunedplayer.app.data.db.WarmShowArtRow
@@ -108,7 +109,7 @@ internal class ForYouViewModel(
 
     val popularShows: StateFlow<List<ShelfTitle>?> =
         filters
-            .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null, genreMask = 0) }
+            .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0) }
             .map { rows -> rows.map { it.toShowShelf() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

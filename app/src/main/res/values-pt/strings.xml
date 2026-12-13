@@ -459,6 +459,10 @@
     <string name="sort_rating_preparing">A preparar avaliações…</string>
     <string name="sort_rating_progress">Obtendo avaliações: %1$s de %2$s</string>
     <string name="sort_title">A–Z</string>
+    <string name="title_language_chip_a11y">Idioma: %1$s</string>
+    <string name="title_language_movies">Filtrar filmes</string>
+    <string name="title_language_shows">Filtrar séries</string>
+    <string name="title_language_none">Nenhum título corresponde a este idioma</string>
     <string name="live_filters">Filtros</string>
     <string name="live_filters_title">Filtrar canais</string>
     <string name="live_filters_type">Tipo</string>

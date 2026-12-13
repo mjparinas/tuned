@@ -161,6 +161,7 @@ internal fun MovieGrid(
         NoMatches(movies, vm, ContentKind.MOVIE, onSearchEverything)
         NoGenreMatches(movies, vm, ContentKind.MOVIE)
         NoPicks(movies, vm, ContentKind.MOVIE)
+        NoLanguageMatches(movies, vm, ContentKind.MOVIE)
     }
 }
 
@@ -250,6 +251,7 @@ internal fun ShowGrid(
         NoMatches(shows, vm, ContentKind.SERIES, onSearchEverything)
         NoGenreMatches(shows, vm, ContentKind.SERIES)
         NoPicks(shows, vm, ContentKind.SERIES)
+        NoLanguageMatches(shows, vm, ContentKind.SERIES)
     }
 }
 

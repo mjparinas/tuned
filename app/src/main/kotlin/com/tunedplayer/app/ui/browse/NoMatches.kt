@@ -86,9 +86,11 @@ internal fun NoPicks(
             ?.collectAsStateWithLifecycle()
             ?.value
             .orEmpty()
+    val language by vm.titleLanguage(kind).collectAsStateWithLifecycle()
     val unresolved by vm.unresolvedFavourites.collectAsStateWithLifecycle()
     val empty = items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading
-    if (!empty || search.isNotBlank() || (kind == ContentKind.LIVE && !quick.isEmpty) || genres.isNotEmpty()) return
+    val otherEmpty = search.isNotBlank() || (kind == ContentKind.LIVE && !quick.isEmpty) || genres.isNotEmpty() || language != null
+    if (!empty || otherEmpty) return
     val live = kind == ContentKind.LIVE
     val (icon, message) =
         when (filter) {

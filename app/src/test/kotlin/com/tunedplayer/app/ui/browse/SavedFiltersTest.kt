@@ -36,6 +36,20 @@ class SavedFiltersTest {
 
         val list = SavedFilters(chips = mapOf(ContentKind.MOVIE to Filter.OwnList(7)), live = LiveQuick(place = LivePlace.Country("CA")))
         assertEquals(list, SavedFilters.decode(SavedFilters.encode(list)))
+
+        val languages =
+            SavedFilters(
+                languages =
+                    mapOf(
+                        ContentKind.MOVIE to LivePlace.Language("en", listOf("CA", "US")),
+                        ContentKind.SERIES to LivePlace.Language("fr", listOf("FR")),
+                    ),
+            )
+        assertEquals(languages, SavedFilters.decode(SavedFilters.encode(languages)))
+        assertEquals(
+            LivePlace.Language("en", listOf("CA", "US")),
+            SavedFilters.decode(SavedFilters.encode(languages)).language(ContentKind.MOVIE),
+        )
     }
 
     @Test

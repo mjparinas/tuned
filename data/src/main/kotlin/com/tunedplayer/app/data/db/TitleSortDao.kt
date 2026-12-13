@@ -23,6 +23,8 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ItemEntity>
@@ -40,6 +42,8 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ItemEntity>
@@ -61,6 +65,8 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ItemEntity>
@@ -78,6 +84,8 @@ interface TitleSortDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ItemEntity>
@@ -93,6 +101,8 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ShowSummary>
@@ -108,6 +118,8 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ShowSummary>
@@ -126,6 +138,8 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ShowSummary>
@@ -141,6 +155,8 @@ interface TitleSortDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
+        langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
     ): PagingSource<Int, ShowSummary>

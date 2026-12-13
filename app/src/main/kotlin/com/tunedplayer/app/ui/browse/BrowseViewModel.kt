@@ -96,7 +96,7 @@ sealed interface Filter {
     ) : Filter
 }
 
-private data class Query(
+internal data class Query(
     val hidden: List<String>,
     val adult: Boolean,
     val filter: Filter,
@@ -104,8 +104,15 @@ private data class Query(
     val now: Long,
 )
 
+private data class MovieListQuery(
+    val q: Query,
+    val order: TitleSort.Order,
+    val langs: List<String>,
+    val genreMask: Int,
+)
+
 /** What the Shows tab reads: the filters, the sort, the shows favourited whole, whether to skip grouping, the genres. */
-private data class ShowsQuery(
+internal data class ShowsQuery(
     val q: Query,
     val order: TitleSort.Order,
     val favs: List<String>,
@@ -251,6 +258,14 @@ class BrowseViewModel(
     /** [genres] as the mask each list reads ([com.tunedplayer.app.data.db.GENRES_I]). */
     private val genreMasks: Map<ContentKind, Flow<Int>> =
         genres.mapValues { (_, chosen) -> chosen.map { TitleGenre.maskOf(it) }.distinctUntilChanged() }
+
+    /** Movies and Shows language chips ([LivePlace.Language]), sticky per profile like the other browse filters. */
+    private val titleLanguages = TitleLanguageBrowse(viewModelScope, container.db, settings)
+
+    fun titleLanguage(kind: ContentKind): MutableStateFlow<LivePlace.Language?> = titleLanguages.language(kind)
+
+    /** Countries among films or show episodes still on for [kind], for the language chip. */
+    fun titleRegions(kind: ContentKind): StateFlow<List<RegionCount>> = titleLanguages.regions(kind)
 
     init {
         // Locking adult categories again (in Settings, or a kids profile) takes the Adult filter off with them.
@@ -452,24 +467,17 @@ class BrowseViewModel(
     }
 
     val movies: Flow<PagingData<ItemEntity>> =
-        combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE), genreMasks.getValue(ContentKind.MOVIE)) { q, order, mask ->
-            Triple(q, order, mask)
-        }.flatMapLatest { (q, order, mask) ->
-            val list =
-                QuickLists.titles(
-                    order,
-                    ContentKind.MOVIE.code,
-                    q.hidden,
-                    q.adult,
-                    (q.filter as? Filter.Group)?.name.takeIf { q.search.isEmpty() },
-                    q.filter == Filter.Favourites,
-                    q.search,
-                    Search.match(q.search),
-                    (q.filter as? Filter.OwnList)?.id ?: 0,
-                    mask,
-                )
-            Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
-        }.cachedIn(viewModelScope)
+        combine(
+            combine(query(ContentKind.MOVIE), sort(ContentKind.MOVIE), titleLanguage(ContentKind.MOVIE)) { q, order, language ->
+                Triple(q, order, titleLanguageKeys(language))
+            },
+            genreMasks.getValue(ContentKind.MOVIE),
+        ) { (q, order, langs), mask -> MovieListQuery(q, order, langs, mask) }
+            .flatMapLatest { picked ->
+                Pager(config) {
+                    QuickPagingSource(container.db, counts, movieList(picked.q, picked.order, picked.langs, picked.genreMask))
+                }.flow
+            }.cachedIn(viewModelScope)
 
     /**
      * The shows favourited whole ([FavouriteShows]), while the Shows tab shows Favourites; empty otherwise, so browsing
@@ -499,35 +507,16 @@ class BrowseViewModel(
 
     val shows: Flow<PagingData<ShowSummary>> =
         combine(
-            query(ContentKind.SERIES),
-            sort(ContentKind.SERIES),
-            favouriteShows,
-            oneRowEach,
+            combine(query(ContentKind.SERIES), sort(ContentKind.SERIES), favouriteShows, oneRowEach) { q, order, favs, flat ->
+                ShowsQuery(q, order, favs, flat, genreMask = 0)
+            },
+            titleLanguage(ContentKind.SERIES),
             genreMasks.getValue(ContentKind.SERIES),
-        ) { q, order, favs, flat, mask -> ShowsQuery(q, order, favs, flat, mask) }
-            .flatMapLatest { shows ->
-                val (q, order, favs) = shows
-                val flat = shows.flat
-                val group = (q.filter as? Filter.Group)?.name
-                // Browsing reads the per-show table; a search or Favourites narrows the episodes themselves.
-                val list =
-                    if (q.search.isEmpty() && q.filter != Filter.Favourites) {
-                        QuickLists.showsTab(order, q.hidden, q.adult, group, flat, shows.genreMask)
-                    } else {
-                        QuickLists.shows(
-                            order,
-                            q.hidden,
-                            q.adult,
-                            group.takeIf { q.search.isEmpty() },
-                            q.filter == Filter.Favourites,
-                            q.search,
-                            Search.match(q.search),
-                            favs,
-                            shows.genreMask,
-                        )
-                    }
-                Pager(config) { QuickPagingSource(container.db, counts, list) }.flow
-            }.cachedIn(viewModelScope)
+        ) { shows, language, mask ->
+            shows.copy(genreMask = mask) to titleLanguageKeys(language)
+        }.flatMapLatest { (shows, langs) ->
+            Pager(config) { QuickPagingSource(container.db, counts, showList(shows, langs)) }.flow
+        }.cachedIn(viewModelScope)
 
     /** Visible Home / browse rows; see [BrowseHomeShelves.homeRows]. */
     val homeRows get() = home.homeRows
@@ -759,17 +748,29 @@ class BrowseViewModel(
 
     /** Everything chosen on the tabs, as it changes. */
     private fun chosen(): Flow<SavedFilters> = combine(
-        filter(ContentKind.LIVE),
-        filter(ContentKind.MOVIE),
-        filter(ContentKind.SERIES),
-        liveQuick,
-        combine(genres.getValue(ContentKind.MOVIE), genres.getValue(ContentKind.SERIES)) { m, s -> m to s },
-    ) { live, movies, shows, quick, (movieGenres, showGenres) ->
-        SavedFilters(
-            mapOf(ContentKind.LIVE to live, ContentKind.MOVIE to movies, ContentKind.SERIES to shows),
-            quick,
-            movieGenres,
-            showGenres,
+        combine(
+            filter(ContentKind.LIVE),
+            filter(ContentKind.MOVIE),
+            filter(ContentKind.SERIES),
+            liveQuick,
+            combine(genres.getValue(ContentKind.MOVIE), genres.getValue(ContentKind.SERIES)) { m, s -> m to s },
+        ) { live, movies, shows, quick, (movieGenres, showGenres) ->
+            SavedFilters(
+                mapOf(ContentKind.LIVE to live, ContentKind.MOVIE to movies, ContentKind.SERIES to shows),
+                quick,
+                movieGenres,
+                showGenres,
+            )
+        },
+        titleLanguage(ContentKind.MOVIE),
+        titleLanguage(ContentKind.SERIES),
+    ) { base, movieLang, showLang ->
+        base.copy(
+            languages =
+                buildMap {
+                    movieLang?.let { put(ContentKind.MOVIE, it) }
+                    showLang?.let { put(ContentKind.SERIES, it) }
+                },
         )
     }.distinctUntilChanged()
 
@@ -780,6 +781,7 @@ class BrowseViewModel(
         ContentKind.entries.forEach { filter(it).value = saved.chip(it) }
         liveQuick.value = saved.live
         genres.forEach { (kind, chosen) -> chosen.value = saved.genres(kind) }
+        titleLanguages.restore(saved)
         restored.value = true
         ContentKind.entries.forEach { kind -> forgetIfGone(kind, saved.chip(kind)) }
     }

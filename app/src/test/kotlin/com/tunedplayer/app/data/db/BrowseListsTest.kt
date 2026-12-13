@@ -98,10 +98,10 @@ class BrowseListsTest {
         writer.add(rows)
         writer.commit()
 
-        val all = db.shows().showsTab(emptyList(), adult = false, group = null, genreMask = 0).all()
+        val all = db.shows().showsTab(emptyList(), adult = false, group = null, langs = listOf("any"), genreMask = 0).all()
         assertEquals(listOf("The Simpsons" to 2, "Bluey" to 1), all.map { it.showName to it.episodes })
 
-        val withoutKids = db.shows().showsTab(listOf("g:2:Kids"), adult = false, group = null, genreMask = 0).all()
+        val withoutKids = db.shows().showsTab(listOf("g:2:Kids"), adult = false, group = null, langs = listOf("any"), genreMask = 0).all()
         assertEquals(listOf("The Simpsons"), withoutKids.map { it.showName })
         assertEquals(
             listOf("Cartoons" to 2, "Kids" to 1),
@@ -169,14 +169,17 @@ class BrowseListsTest {
         val items = db.items()
         val shows = db.shows()
 
-        assertEquals(listOf(1L), items.items(1, hidden, false, null, false, "", "", 0, 0).all().map { it.id })
+        assertEquals(listOf(1L), items.items(1, hidden, false, null, false, "", "", 0, listOf("any"), 0).all().map { it.id })
         assertEquals(listOf("Action"), items.groups(1, hidden, false).first().map { it.groupName })
-        assertEquals(listOf("Bluey"), shows.showsTab(hidden, false, null, 0).all().map { it.showName })
+        assertEquals(listOf("Bluey"), shows.showsTab(hidden, false, null, listOf("any"), 0).all().map { it.showName })
         assertEquals(listOf("Kids"), shows.showGroupChips(hidden, false).first().map { it.groupName })
-        assertEquals(listOf("Bluey"), items.shows(hidden, false, null, false, emptyList(), "", "", 0).all().map { it.showName })
+        assertEquals(
+            listOf("Bluey"),
+            items.shows(hidden, false, null, false, emptyList(), "", "", listOf("any"), 0).all().map { it.showName },
+        )
         // Off, everything is back.
-        assertEquals(2, items.items(1, emptyList(), false, null, false, "", "", 0, 0).all().size)
-        assertEquals(3, shows.showsTab(emptyList(), false, null, 0).all().size)
+        assertEquals(2, items.items(1, emptyList(), false, null, false, "", "", 0, listOf("any"), 0).all().size)
+        assertEquals(3, shows.showsTab(emptyList(), false, null, listOf("any"), 0).all().size)
     }
 
     @Test
@@ -193,7 +196,7 @@ class BrowseListsTest {
             listOf("Bluey"),
             db
                 .shows()
-                .showsTab(emptyList(), false, null, 0)
+                .showsTab(emptyList(), false, null, listOf("any"), 0)
                 .all()
                 .map { it.showName },
         )
