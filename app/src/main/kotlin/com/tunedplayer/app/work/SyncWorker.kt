@@ -107,6 +107,10 @@ class SyncWorker(
             attempt(TAG, "Couldn't save the VOD catalog to the account") { container.sharedCatalog.run() }
             // A copy left running for days still hears about a new release.
             UpdateNotice.checkInBackground(applicationContext)
+            // Playlist refresh only: quiet notice when opened shows gained episodes (For you › New for you).
+            if (!guideOnly) {
+                attempt(TAG, "Couldn't post new-episode notice") { NewEpisodesNotice.afterRefresh(applicationContext) }
+            }
             Result.success().also {
                 AppLog.i(TAG) {
                     "Refresh worker completed: work=$id, mode=${if (guideOnly) MODE_GUIDE else MODE_ALL}, " +

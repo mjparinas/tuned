@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
+import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.PinnedGroups
@@ -205,6 +206,15 @@ fun HomeScreen(
     var detail by rememberSaveable(stateSaver = Detail.saver) { mutableStateOf<Detail?>(null) }
     // Home is up: background work may start a moment later (docs/decisions/speed.md › Quiet start).
     LaunchedEffect(Unit) { vm.homeShown() }
+    // New-episode notice (and similar) asks for For you without opening a stream.
+    val openHomeTab = LocalContext.current.container.openHomeTab
+    LaunchedEffect(openHomeTab) {
+        openHomeTab.collect { index ->
+            val next = index.coerceIn(0, tabs.lastIndex)
+            selected = next
+            vm.rememberTab(next)
+        }
+    }
     LaunchedEffect(panes) {
         // Folded, rotated or put in split screen with a pane open: carry on with that page full screen.
         val open = detail

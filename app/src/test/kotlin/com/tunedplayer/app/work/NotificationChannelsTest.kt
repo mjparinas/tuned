@@ -7,13 +7,16 @@ import kotlin.test.assertTrue
 /** Only what someone would come back for puts a dot on the app icon (Melvin, 2026-11-19). */
 class NotificationChannelsTest {
     @Test
-    fun `only reminders and new versions badge the app icon`() {
+    fun `only reminders, new versions and new episodes badge the app icon`() {
         val badged =
             NotificationChannels.ALL
                 .filter { it.badge }
                 .map { it.id }
                 .toSet()
-        assertEquals(setOf(NotificationChannels.REMINDERS, NotificationChannels.UPDATES), badged)
+        assertEquals(
+            setOf(NotificationChannels.REMINDERS, NotificationChannels.UPDATES, NotificationChannels.NEW_EPISODES),
+            badged,
+        )
     }
 
     @Test

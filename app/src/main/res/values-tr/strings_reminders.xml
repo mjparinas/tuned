@@ -5,8 +5,10 @@
     <string name="remind_me">Hatırlat</string>
     <string name="reminder_cancel">Hatırlatıcıyı iptal et</string>
     <string name="settings_reminder_lead">Programdan önce hatırlat</string>
+    <string name="settings_notify_new_episodes">Yeni bölüm bildirimleri</string>
+    <string name="settings_notify_new_episodes_summary">Açtığın dizilere yenilemeden sonra yeni bölüm gelince sessizce haber ver</string>
     <string name="settings_notifications">Bildirimler</string>
-    <string name="settings_notifications_summary">Hatırlatıcılar ve uyarılar uygulama simgesine bir nokta koyar. Kapatmak veya sesleri değiştirmek için Android ayarlarını kullan</string>
+    <string name="settings_notifications_summary">Hatırlatıcılar, uyarılar ve yeni bölümler uygulama simgesine bir nokta koyar. Kapatmak veya sesleri değiştirmek için Android ayarlarını kullan</string>
     <string name="playback_channel">Şimdi oynatılıyor</string>
     <string name="reminder_at_start">Başladığında</string>
     <plurals name="minutes_before">
