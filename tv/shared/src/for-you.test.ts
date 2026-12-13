@@ -10,10 +10,14 @@ import {
     heroStep,
     interleave,
     mergeBecauseWanted,
+    moreWithExcludeKeys,
+    moreWithWanted,
     networkShelves,
+    newForYouShows,
     nextStartTab,
     openingTab,
     pickBecauseSeeds,
+    pickMoreWithPeople,
     popularTitles,
     readRecommendations,
     readTrending,
@@ -23,8 +27,9 @@ import {
 } from "./for-you.ts";
 import { LANGUAGES } from "./i18n.ts";
 import { MemoryStore } from "./platform.ts";
+import type { SeenEpisode } from "./seen.ts";
 import { fakeFetch } from "./test-fetch.ts";
-import { Tmdb } from "./tmdb.ts";
+import { Tmdb, type Credit } from "./tmdb.ts";
 import { Trakt } from "./trakt.ts";
 
 interface T {
@@ -95,6 +100,7 @@ test("For you's words are in every TV language", () => {
         }
         assert.match(w.heroPage(2, 6), /2/);
         assert.match(w.becauseYouWatched("Harbour Town"), /Harbour Town/);
+        assert.match(w.moreWith("Ada"), /Ada/);
     }
 });
 
@@ -156,6 +162,48 @@ test("Because you watched seeds and merges drop known titles", () => {
         readRecommendations({ results: [{ title: "Heat", release_date: "1995-01-01" }] }, false),
         readTrending({ results: [{ title: "Heat", release_date: "1995-01-01" }] }, false),
     );
+});
+
+test("More with people and credits drop known titles", () => {
+    type Row = { cast: { name: string; personId: number }[] };
+    const people = pickMoreWithPeople(
+        [
+            {
+                cast: [
+                    { name: "Alice", personId: 1 },
+                    { name: "Bob", personId: 2 },
+                ],
+            },
+            { cast: [{ name: "No id", personId: 0 }] },
+        ] satisfies Row[],
+        [
+            {
+                cast: [
+                    { name: "Alice", personId: 1 },
+                    { name: "Cara", personId: 3 },
+                ],
+            },
+        ] satisfies Row[],
+        [{ cast: [{ name: "Dan", personId: 4 }] }] satisfies Row[],
+        (r) => r.cast,
+        3,
+    );
+    assert.deepEqual(people, [
+        { name: "Alice", personId: 1 },
+        { name: "Bob", personId: 2 },
+        { name: "Cara", personId: 3 },
+    ]);
+    const credits: Credit[] = [
+        { tmdbId: 1, tv: false, title: "Old Film", date: "1990-01-01", character: null, poster: null, episodes: null, genreIds: [] },
+        { tmdbId: 2, tv: false, title: "New Film", date: "2020-06-01", character: null, poster: null, episodes: null, genreIds: [] },
+        { tmdbId: 3, tv: true, title: "Continue Row", date: "2015-01-01", character: null, poster: null, episodes: null, genreIds: [] },
+        { tmdbId: 4, tv: false, title: "Undated", date: null, character: null, poster: null, episodes: null, genreIds: [] },
+        { tmdbId: 5, tv: false, title: "Talk", date: "2018-01-01", character: null, poster: null, episodes: null, genreIds: [10767] },
+    ];
+    assert.deepEqual(moreWithWanted(credits, moreWithExcludeKeys(["Continue Row", "EN | New Film (2020) 4K"]), 2), [
+        { title: "Old Film", year: 1990 },
+        { title: "Undated", year: null },
+    ]);
 });
 
 test("TMDB's trending week is read as titles and kept a day", async () => {
@@ -230,6 +278,8 @@ test("network shelves keep only titles the playlist has, each once, in the liste
         ["m1", "m2"],
     );
     assert.deepEqual(got.trendingShows, []);
+    assert.deepEqual(got.becauseYouWatched, []);
+    assert.equal(got.becauseYouSeed, null);
     const signedOut = await networkShelves(
         { trakt: { ...net.trakt, state: async () => ({ signedIn: false }) } },
         {
@@ -240,5 +290,32 @@ test("network shelves keep only titles the playlist has, each once, in the liste
             year: (x) => x.year,
         },
     );
-    assert.deepEqual(signedOut, { watchlist: [], trendingMovies: [], trendingShows: [] });
+    assert.deepEqual(signedOut, {
+        watchlist: [],
+        trendingMovies: [],
+        trendingShows: [],
+        becauseYouWatched: [],
+        becauseYouSeed: null,
+    });
+});
+
+test("New for you keeps opened shows with new episodes, most new first", () => {
+    const shows = [title("a", "Show A"), title("b", "Show B"), title("c", "Show C")];
+    const episodes: Record<string, string[]> = { a: ["a1", "a2"], b: ["b1"], c: ["c1", "c2", "c3"] };
+    const seen: SeenEpisode[] = [
+        { showKey: "show a", itemId: "a1" },
+        { showKey: "show b", itemId: "b1" },
+        { showKey: "show c", itemId: "c1" },
+    ];
+    const got = newForYouShows(
+        shows,
+        (s) => episodes[s.id] ?? [],
+        (s) => s.name.toLowerCase(),
+        seen,
+        20,
+    );
+    assert.deepEqual(
+        got.map((x) => x.id),
+        ["c", "a"],
+    );
 });

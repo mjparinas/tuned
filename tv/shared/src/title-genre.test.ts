@@ -5,8 +5,10 @@ import {
     decodeTitleGenres,
     encodeTitleGenres,
     genreBit,
+    genreMaskFromMeta,
     genreMaskOf,
     genreMaskOfIds,
+    genreMaskOfNames,
     matchesTitleGenres,
 } from "./title-genre.ts";
 
@@ -40,4 +42,12 @@ test("chosen genres round-trip as names, unknown ones dropped", () => {
     assert.deepEqual(encodeTitleGenres(["COMEDY", "ACTION"]), ["ACTION", "COMEDY"]);
     assert.deepEqual(decodeTitleGenres(["COMEDY", "MUSICALS", "ACTION"]), ["ACTION", "COMEDY"]);
     assert.deepEqual(decodeTitleGenres("nope"), []);
+});
+
+test("English genre names and meta prefer ids", () => {
+    assert.equal(genreMaskOfNames("Action, Comedy"), genreMaskOf(["ACTION", "COMEDY"]));
+    assert.equal(genreMaskOfNames(["Sci-Fi & Fantasy", "Kids"]), genreMaskOf(["SCI_FI", "FANTASY", "FAMILY"]));
+    assert.equal(genreMaskOfNames("Acción"), 0);
+    assert.equal(genreMaskFromMeta([28], ["Comedy"]), genreBit("ACTION"));
+    assert.equal(genreMaskFromMeta([], ["Comedy"]), genreBit("COMEDY"));
 });

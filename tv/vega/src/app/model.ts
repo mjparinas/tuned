@@ -191,12 +191,14 @@ import {
     FOR_YOU_SHELF,
     heroFor,
     networkShelves,
+    newForYouShows,
     NO_NETWORK_SHELVES,
     popularTitles,
     wantsNetwork,
     type HeroPick,
     type NetworkShelves,
 } from "@tuned/shared/for-you";
+import { genreMaskFromMeta, genreMaskOf, matchesTitleGenres, type TitleGenre } from "@tuned/shared/title-genre";
 import { DEFAULT_PLAYER_PREFS, playerPrefs, resumeFrom, type PlayerPrefs } from "@tuned/shared/player-prefs";
 import { DEFAULT_SMALL_SETTINGS, smallSettings, type SmallSettings } from "@tuned/shared/small-settings";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
@@ -514,6 +516,13 @@ export interface State {
     /** Movies/Shows language chip for this profile (device-only; same tags as Live's language place). */
     movieLanguage: TitleLanguage | null;
     showLanguage: TitleLanguage | null;
+    /** Movies/Shows genre filters for this profile (device-only; [title-genre]). */
+    movieGenres: TitleGenre[];
+    showGenres: TitleGenre[];
+    /** TMDB genre masks per title id (0 = miss); filled while genres are chosen. */
+    genreMasks: Record<string, number>;
+    /** Genre fill progress while a Genres chip is active, or null. */
+    genreProgress: { done: number; total: number } | null;
     /** The movie or show whose page is open. */
     title: Title | null;
     /** The cast member whose filmography is open. */
@@ -634,6 +643,8 @@ export interface State {
 export interface ForYouShelves extends NetworkShelves<Title> {
     hero: HeroPick<Title>[];
     continuing: Title[];
+    /** Shows with new episodes after a refresh. */
+    newForYou: Title[];
     events: LiveEvent[];
     channels: Channel[];
     favouriteMovies: Title[];
@@ -719,6 +730,10 @@ export class AppModel {
         showCategory: null,
         movieLanguage: null,
         showLanguage: null,
+        movieGenres: [],
+        showGenres: [],
+        genreMasks: {},
+        genreProgress: null,
         title: null,
         person: null,
         personPage: null,
@@ -1218,13 +1233,28 @@ export class AppModel {
         const generation = this.generation;
         const network = { trakt: this.trackers.trakt as Trakt, tmdb: this.tmdb };
         if (!(await wantsNetwork(network))) return;
-        const got = await networkShelves(network, {
-            movies: this.shownTitles("movies"),
-            shows: this.shownTitles("shows"),
-            id: (x) => x.id,
-            name: (x) => x.name,
-            year: (x) => x.year,
-        });
+        const shelves = this.forYouShelves();
+        const got = await networkShelves(
+            network,
+            {
+                movies: this.shownTitles("movies"),
+                shows: this.shownTitles("shows"),
+                id: (x) => x.id,
+                name: (x) => x.name,
+                year: (x) => x.year,
+            },
+            {
+                watching: shelves.continuing,
+                favouriteMovies: shelves.favouriteMovies,
+                favouriteShows: shelves.favouriteShows,
+                isShow: (x) => x.kind === "show",
+                knownId: async (x) => {
+                    const cached = this.state.details[x.id];
+                    if (cached?.tmdbId) return cached.tmdbId;
+                    return this.tmdb.knownId(x.kind, x.name, x.year);
+                },
+            },
+        );
         if (generation === this.generation) this.set({ forYouNet: got });
         this.heroDetails();
     }
@@ -1258,6 +1288,16 @@ export class AppModel {
         const favouriteShows = inFavs(shows);
         const popularMovies = popularTitles(movies, rating);
         const popularShows = popularTitles(shows, rating);
+        const newForYou = newForYouShows(
+            shows,
+            (title) => {
+                const deferred = this.state.library?.deferredEpisodes?.[title.id];
+                if (deferred?.length) return deferred.map((e) => e.id);
+                return (title.episodes ?? this.state.episodes[title.id] ?? []).map((e) => e.id);
+            },
+            (title) => showKey(title.name),
+            this.state.seen,
+        );
         return {
             hero: heroFor(
                 { watching: continuing, favouriteMovies, favouriteShows, popularMovies, popularShows },
@@ -1265,6 +1305,7 @@ export class AppModel {
                 (x) => !!x.poster,
             ),
             continuing,
+            newForYou,
             events: this.state.events.filter((e) => e.stop > now).slice(0, FOR_YOU_SHELF),
             channels: favouritesInOrder(this.shownChannels(), favs).slice(0, FOR_YOU_SHELF),
             favouriteMovies,
@@ -1374,6 +1415,10 @@ export class AppModel {
             showCategory: null,
             movieLanguage: null,
             showLanguage: null,
+            movieGenres: [],
+            showGenres: [],
+            genreMasks: {},
+            genreProgress: null,
             title: null,
             vod: null,
             query: "",
@@ -2125,6 +2170,67 @@ export class AppModel {
         return kind === "movies" ? this.state.movieLanguage : this.state.showLanguage;
     }
 
+    /** Movies/Shows Genres chip; sticky per profile (device-only). */
+    setTitleGenres(kind: "movies" | "shows", genres: TitleGenre[]): void {
+        this.set(kind === "movies" ? { movieGenres: genres } : { showGenres: genres });
+        void this.persistBrowseFilters();
+        if (genres.length) void this.fillGenreMasks(kind);
+        else this.set({ genreProgress: null });
+    }
+
+    titleGenres(kind: "movies" | "shows"): TitleGenre[] {
+        return kind === "movies" ? this.state.movieGenres : this.state.showGenres;
+    }
+
+    /** Look up TMDB genres for titles still missing a mask while a Genres chip is active. */
+    async fillGenreMasks(kind: "movies" | "shows"): Promise<void> {
+        if (!this.tmdb.enabled) return;
+        const genres = this.titleGenres(kind);
+        if (!genres.length) {
+            this.set({ genreProgress: null });
+            return;
+        }
+        const titles = this.shownTitles(kind).filter((t) => !(t.id in this.state.genreMasks));
+        if (!titles.length) {
+            this.set({ genreProgress: null });
+            return;
+        }
+        const generation = this.generation;
+        let done = 0;
+        this.set({ genreProgress: { done: 0, total: titles.length } });
+        const AT_ONCE = 4;
+        for (let i = 0; i < titles.length; i += AT_ONCE) {
+            if (generation !== this.generation || !this.titleGenres(kind).length) break;
+            const batch = titles.slice(i, i + AT_ONCE);
+            await Promise.all(
+                batch.map(async (title) => {
+                    try {
+                        const details = await this.tmdb.details(title.kind, title.name, title.year).catch(() => null);
+                        if (generation !== this.generation) return;
+                        const mask = details ? genreMaskFromMeta(details.genreIds, details.genres) : 0;
+                        const nextDetails =
+                            details && !(title.id in this.state.details)
+                                ? { ...this.state.details, [title.id]: details }
+                                : this.state.details;
+                        this.set({
+                            details: nextDetails,
+                            genreMasks: { ...this.state.genreMasks, [title.id]: mask },
+                        });
+                    } catch (error) {
+                        log.warn("AppModel", "genre mask", error);
+                        if (generation === this.generation) {
+                            this.set({ genreMasks: { ...this.state.genreMasks, [title.id]: 0 } });
+                        }
+                    } finally {
+                        done++;
+                        if (generation === this.generation) this.set({ genreProgress: { done, total: titles.length } });
+                    }
+                }),
+            );
+        }
+        if (generation === this.generation) this.set({ genreProgress: null });
+    }
+
     /** Languages among the titles still on for [kind], for the language chip (hidden when only one). */
     titleLanguages(kind: "movies" | "shows"): TitleLanguage[] {
         const library = this.state.library;
@@ -2153,14 +2259,17 @@ export class AppModel {
         const byLanguage = language
             ? all.filter((t) => matchesTitleLanguage(regionTag(t.name, names.get(t.categoryId) ?? ""), language))
             : all;
+        const selectedMask = genreMaskOf(this.titleGenres(kind));
+        const byGenre =
+            selectedMask === 0 ? byLanguage : byLanguage.filter((t) => matchesTitleGenres(this.state.genreMasks[t.id] ?? 0, selectedMask));
         const list = category?.startsWith(LIST) ? this.myLists().find((l) => LIST + l.id === category) : null;
-        if (list) return this.inList(list, byLanguage);
+        if (list) return this.inList(list, byGenre);
         const picked =
             category === FAVOURITES
-                ? byLanguage.filter((t) => this.state.favourites.has(t.id))
+                ? byGenre.filter((t) => this.state.favourites.has(t.id))
                 : category
-                  ? byLanguage.filter((t) => t.categoryId === category)
-                  : byLanguage;
+                  ? byGenre.filter((t) => t.categoryId === category)
+                  : byGenre;
         const order = kind === "movies" ? this.state.prefs.sortMovies : this.state.prefs.sortShows;
         // Top rated uses the rating the poster shows: TMDB's once read, else the provider's.
         const sorted = sortItems(picked, order, (t) => this.state.details[t.id]?.rating);
@@ -2544,8 +2653,10 @@ export class AppModel {
         this.set({ detailsLoad: { id: title.id, busy: true, failed: false } });
         try {
             const details = await this.tmdb.details(title.kind, title.name, title.year);
+            const mask = details ? genreMaskFromMeta(details.genreIds, details.genres) : 0;
             this.set({
                 details: { ...this.state.details, [title.id]: details },
+                genreMasks: { ...this.state.genreMasks, [title.id]: mask },
                 detailsLoad: { id: title.id, busy: false, failed: false },
             });
         } catch (error) {
@@ -3442,6 +3553,8 @@ export class AppModel {
                 ...(this.state.movieLanguage ? { movie: this.state.movieLanguage } : {}),
                 ...(this.state.showLanguage ? { series: this.state.showLanguage } : {}),
             },
+            movieGenres: this.state.movieGenres,
+            showGenres: this.state.showGenres,
         };
         await this.shared.set(key, encodeSavedFilters(saved)).catch((e) => log.warn("AppModel", "browse filters", e));
     }
@@ -3454,7 +3567,11 @@ export class AppModel {
                 liveQuick: saved.live,
                 movieLanguage: saved.languages?.movie ?? null,
                 showLanguage: saved.languages?.series ?? null,
+                movieGenres: saved.movieGenres ?? [],
+                showGenres: saved.showGenres ?? [],
             });
+            if ((saved.movieGenres?.length ?? 0) > 0) void this.fillGenreMasks("movies");
+            if ((saved.showGenres?.length ?? 0) > 0) void this.fillGenreMasks("shows");
             const chip = saved.chips.live;
             if (!chip || chip === "all") {
                 this.set({ category: null });
@@ -4744,6 +4861,10 @@ export class AppModel {
             showCategory: null,
             movieLanguage: null,
             showLanguage: null,
+            movieGenres: [],
+            showGenres: [],
+            genreMasks: {},
+            genreProgress: null,
             liveQuick: {},
         });
         this.memo.clear();
@@ -5475,6 +5596,10 @@ export class AppModel {
             showCategory: null,
             movieLanguage: null,
             showLanguage: null,
+            movieGenres: [],
+            showGenres: [],
+            genreMasks: {},
+            genreProgress: null,
             title: null,
             episodes: {},
             episodesLoad: { id: null, busy: false, failed: false },

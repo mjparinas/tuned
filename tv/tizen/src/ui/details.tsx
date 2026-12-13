@@ -7,17 +7,18 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import type { Item } from "@tuned/shared";
 import type { LibrarySource } from "@tuned/shared/library-copies";
 import { LIBRARY_COPIES_WORDS } from "@tuned/shared/library-copies-strings";
+import { genreMaskFromMeta } from "@tuned/shared/title-genre";
 import type { Details, EpisodeInfo, Person } from "@tuned/shared/tmdb";
 import { episodeArt, formatImdbVotes, runtimeText } from "@tuned/shared/tmdb";
 import { episodesOf, favourites, kindItems, switchPlaylist } from "../app.ts";
 import { filmSources } from "../library-sources.ts";
 import { toggleFavourite } from "../my-lists.ts";
+import { openYoutubeTrailer } from "../open-trailer.ts";
 import { play, savedPosition } from "../player/controller.ts";
 import { useStore } from "../state.ts";
 import { clock, language, t } from "../strings.ts";
-import { openYoutubeTrailer } from "../open-trailer.ts";
+import { keepGenreMask, keepRating, tmdb } from "../tmdb-client.ts";
 import { youtubeId } from "../trailer.ts";
-import { keepRating, tmdb } from "../tmdb-client.ts";
 import { markShowOpened, setWatched, watchedIds } from "../watching.ts";
 import { LazyAddToList } from "./lazy-add-to-list.tsx";
 import { VirtualList } from "./lists.tsx";
@@ -80,6 +81,7 @@ function useDetails(item: Item, kind: "movie" | "show") {
                 if (!live) return;
                 setDetails(found);
                 keepRating(item.id, found?.rating ?? null);
+                if (found) keepGenreMask(item.id, genreMaskFromMeta(found.genreIds, found.genres));
             })
             .catch(() => {
                 if (live) setFailed(true);
