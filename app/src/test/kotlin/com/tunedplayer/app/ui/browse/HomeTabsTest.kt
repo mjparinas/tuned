@@ -17,6 +17,13 @@ class HomeTabsTest {
         assertFalse(hideEmptyCatalogueTab(ContentKind.MOVIE, empty = null, liveOnly))
         assertFalse(hideEmptyCatalogueTab(ContentKind.MOVIE, empty = true, liveOnly))
         assertFalse(hideEmptyCatalogueTab(ContentKind.SERIES, empty = null, liveOnly))
+        // Counts still loading: do not treat the placeholder as zero films (MovieSortTest / Open on Movies).
+        assertFalse(hideEmptyCatalogueTab(ContentKind.MOVIE, empty = false, counts = null))
+        assertFalse(hideEmptyCatalogueTab(ContentKind.SERIES, empty = false, counts = null))
+        assertEquals(
+            tabs.indexOfFirst { it.kind == ContentKind.MOVIE },
+            startTabIndex(StartTab.MOVIES, lastTab = 0, empty = false, counts = null),
+        )
     }
 
     @Test

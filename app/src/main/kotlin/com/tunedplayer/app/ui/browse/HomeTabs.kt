@@ -28,15 +28,16 @@ internal val tabs =
     )
 
 /**
- * Whether Home should offer Movies or Shows. Only after the library is known to have content ([empty] false): while
- * counts are still loading, or on the first download, every tab stays so the bar does not flicker empty.
+ * Whether Home should offer Movies or Shows. Only after the library is known to have content ([empty] false) and the
+ * filtered counts have arrived ([counts] non-null): while either is still loading, or on the first download, every tab
+ * stays so the bar does not flicker empty — and Open on Movies is not bounced to Live by a zero placeholder count.
  */
 internal fun hideEmptyCatalogueTab(
     kind: ContentKind?,
     empty: Boolean?,
-    counts: LibraryCounts,
+    counts: LibraryCounts?,
 ): Boolean {
-    if (empty != false) return false
+    if (empty != false || counts == null) return false
     return when (kind) {
         ContentKind.MOVIE -> counts.films <= 0
         ContentKind.SERIES -> counts.shows <= 0
@@ -49,7 +50,7 @@ internal fun startTabIndex(
     startTab: StartTab,
     lastTab: Int,
     empty: Boolean?,
-    counts: LibraryCounts,
+    counts: LibraryCounts?,
 ): Int {
     val hideMovies = hideEmptyCatalogueTab(ContentKind.MOVIE, empty, counts)
     val hideShows = hideEmptyCatalogueTab(ContentKind.SERIES, empty, counts)

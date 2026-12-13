@@ -168,7 +168,7 @@ fun HomeScreen(
         if (settings.startTab == StartTab.FAVOURITES) vm.openLiveFavourites()
     }
     // Counts land after the first frame: leave a dead Movies/Shows tab once presence is known.
-    LaunchedEffect(empty, visibleCounts.films, visibleCounts.shows, selected) {
+    LaunchedEffect(empty, visibleCounts?.films, visibleCounts?.shows, selected) {
         if (!hideEmptyCatalogueTab(tabs[selected].kind, empty, visibleCounts)) return@LaunchedEffect
         val next = startTabIndex(settings.startTab, settings.lastTab, empty, visibleCounts)
         selected = next

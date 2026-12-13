@@ -717,15 +717,16 @@ class BrowseViewModel(
 
     /**
      * Catalogue presence after adult/kids and hide filters — Home drops Movies/Shows when the matching count is zero.
+     * Null until the first Room answer so a zero placeholder is not mistaken for an empty Movies/Shows catalogue.
      * Raw [libraryCountsFlow] stays for import banners (unfiltered totals).
      */
-    val visibleLibraryCountsFlow: StateFlow<LibraryCounts> =
+    val visibleLibraryCountsFlow: StateFlow<LibraryCounts?> =
         combine(
             items.countFlow(),
             settings.map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }.distinctUntilChanged(),
         ) { _, filter -> filter }
             .mapLatest { (hidden, adult) -> container.db.libraryCounts().visibleCounts(hidden, adult) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryCounts(0, 0, 0))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val lastError = settings.map { it?.lastSyncError.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 

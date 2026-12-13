@@ -86,8 +86,8 @@ internal fun HomeRail(
     onOpenSettings: (() -> Unit)?,
     /** Whether the library is empty yet; Movies/Shows stay until presence is known. */
     empty: Boolean? = null,
-    /** Visible catalogue counts after adult/kids filters; zeros hide Movies/Shows. */
-    counts: LibraryCounts = LibraryCounts(0, 0, 0),
+    /** Visible catalogue counts after adult/kids filters; null while loading, then zeros hide Movies/Shows. */
+    counts: LibraryCounts? = null,
     /** On a TV only: search and the profile, which a tablet keeps in the menu beside search. */
     tvExtras: RailExtras? = null,
 ) {
