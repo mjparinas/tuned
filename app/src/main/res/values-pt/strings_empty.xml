@@ -24,6 +24,7 @@
     <string name="search_switching_playlist">A mudar para %1$s…</string>
     <plurals name="search_playlists_not_downloaded">
         <item quantity="one">%d lista ainda não está descarregada neste dispositivo</item>
+        <item quantity="many">%d listas ainda não estão descarregadas neste dispositivo</item>
         <item quantity="other">%d listas ainda não estão descarregadas neste dispositivo</item>
     </plurals>
 </resources>

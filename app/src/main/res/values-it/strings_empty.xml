@@ -24,6 +24,7 @@
     <string name="search_switching_playlist">Passaggio a %1$s…</string>
     <plurals name="search_playlists_not_downloaded">
         <item quantity="one">%d playlist non è ancora scaricata su questo dispositivo</item>
+        <item quantity="many">%d playlist non sono ancora scaricate su questo dispositivo</item>
         <item quantity="other">%d playlist non sono ancora scaricate su questo dispositivo</item>
     </plurals>
 </resources>
