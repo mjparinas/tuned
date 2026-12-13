@@ -112,10 +112,18 @@ export function LiveTv(props: { height: number }) {
         setQuick(next);
         if (!filtersApi) return;
         void kv
-            .set(
-                filtersApi.browseFiltersKey(who),
-                filtersApi.encodeSavedFilters({ chips: { live: picked === ALL ? "all" : `g:${picked}` }, live: next }),
-            )
+            .get(filtersApi.browseFiltersKey(who))
+            .then((raw) => {
+                const prev = filtersApi.decodeSavedFilters(raw);
+                return kv.set(
+                    filtersApi.browseFiltersKey(who),
+                    filtersApi.encodeSavedFilters({
+                        ...prev,
+                        chips: { ...prev.chips, live: picked === ALL ? "all" : `g:${picked}` },
+                        live: next,
+                    }),
+                );
+            })
             .catch(() => undefined);
     };
     // Search opens the grid on a match: switch to All so the channel is in the list.

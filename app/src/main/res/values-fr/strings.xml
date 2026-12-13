@@ -459,6 +459,10 @@
     <string name="sort_rating_preparing">Préparation des notes…</string>
     <string name="sort_rating_progress">Récupération des notes : %1$s sur %2$s</string>
     <string name="sort_title">A à Z</string>
+    <string name="title_language_chip_a11y">Langue : %1$s</string>
+    <string name="title_language_movies">Filtrer les films</string>
+    <string name="title_language_shows">Filtrer les séries</string>
+    <string name="title_language_none">Aucun titre ne correspond à cette langue</string>
     <string name="live_filters">Filtres</string>
     <string name="live_filters_title">Filtrer les chaînes</string>
     <string name="live_filters_type">Type</string>

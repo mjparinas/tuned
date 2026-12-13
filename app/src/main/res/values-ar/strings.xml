@@ -516,6 +516,10 @@
     <string name="sort_rating_preparing">جارٍ تجهيز التقييمات…</string>
     <string name="sort_rating_progress">جارٍ جلب التقييمات: %1$s من %2$s</string>
     <string name="sort_title">أ إلى ي</string>
+    <string name="title_language_chip_a11y">اللغة: %1$s</string>
+    <string name="title_language_movies">تصفية الأفلام</string>
+    <string name="title_language_shows">تصفية العروض</string>
+    <string name="title_language_none">لا توجد عناوين تطابق هذه اللغة</string>
     <string name="live_filters">عوامل التصفية</string>
     <string name="live_filters_title">تصفية القنوات</string>
     <string name="live_filters_type">النوع</string>
