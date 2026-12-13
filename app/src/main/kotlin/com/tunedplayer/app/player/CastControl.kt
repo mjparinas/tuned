@@ -67,8 +67,9 @@ import java.net.NetworkInterface
  *
  * Every step goes to the log (Settings › Updates and advanced › Logs, logins masked): the session, the address and type sent, the
  * TV's answer and any error it reports. A load the TV turns down is tried again after a pause ([CastMedia.retryDelayMs]),
- * since a provider can still count the phone's connection for a moment after it closes; if every try fails, the note
- * over the video says so.
+ * since a provider can still count the phone's connection for a moment after it closes; if every try fails, the casting
+ * screen says so in words with Try again and Stop casting ([CastTrouble]). The phone hangs up as soon as a TV is picked
+ * (Connecting), so the provider's one connection is free before the TV opens its own.
  */
 class CastControl(
     private val activity: FragmentActivity,
@@ -78,10 +79,11 @@ class CastControl(
     /** The saved copy of a film or episode, by item id, which the TV is given from the phone instead of the stream. */
     private val savedFile: (Long) -> File?,
     /**
-     * Shows a lasting note over the video ("Playing on Living Room TV"), or hides it with null. Busy notes ("Connecting
-     * to SHIELD…", "Starting on SHIELD…") show a spinner beside them until the TV plays, fails or the cast ends.
+     * Shows a lasting note on the casting screen ("Connecting to SHIELD…", "Starting on SHIELD…"), or hides it with
+     * null. Busy notes show a spinner beside the named step until the TV plays, fails or the cast ends. [recovery] is
+     * true when the TV refused the stream: Try again and Stop casting sit under the words.
      */
-    private val onStatus: (text: String?, busy: Boolean) -> Unit,
+    private val onStatus: (text: String?, busy: Boolean, recovery: Boolean) -> Unit,
     /** The subtitle timing set in the player, for the subtitles sent to a Chromecast. */
     private val subtitleOffsetMs: () -> Long = { 0L },
     /** The TV started, paused, moved or changed its subtitles, or a cast began or ended: the controls look again. */
@@ -110,6 +112,9 @@ class CastControl(
 
     /** A cast left with nothing playing, ended as the player opened: its end doesn't move the phone's player. */
     private var stopped: CastSession? = null
+
+    /** Frees the phone's stream during Connecting so the TV can take the one seat; resumes if the TV never connects. */
+    private val hangUp = CastPhoneHangUp(player, isLive)
 
     /** A DLNA TV says nothing back, so the controls show what was last asked of it. */
     private var dlnaPaused = false
@@ -161,6 +166,7 @@ class CastControl(
                 lastPlayerState = status.playerState
                 if (status.playerState == MediaStatus.PLAYER_STATE_IDLE && status.idleReason == MediaStatus.IDLE_REASON_ERROR) {
                     AppLog.w(TAG, "The TV stopped with an error")
+                    session?.let { refused(name(it), CastTrouble.Other) }
                 } else {
                     AppLog.i(TAG) { "TV is ${playerState(status.playerState)}" }
                 }
@@ -175,8 +181,8 @@ class CastControl(
                     "The TV reported a media error: ${error.type}, reason ${error.reason}, code ${error.detailedErrorCode}" +
                         " (${CastCodecs.describeError(error.detailedErrorCode)}), extra ${error.customData}",
                 )
-                // Say so over the video rather than leave "Playing on SHIELD" showing over nothing.
-                session?.let { onStatus(activity.getString(R.string.cast_failed, name(it)), false) }
+                // Words + Try again / Stop casting, rather than leave "Playing" showing over nothing.
+                session?.let { refused(name(it), CastTrouble.of(error.detailedErrorCode)) }
             }
         }
 
@@ -296,18 +302,20 @@ class CastControl(
         context?.sessionManager?.endCurrentSession(true)
     }
 
-    /** A TV was picked: the TV's app takes a few seconds to open, so the note says it is on its way. */
+    /** A TV was picked: hang up the phone now so the one connection is free, and name the step while the TV's app opens. */
     private fun connecting(s: CastSession) {
         tvName = name(s)
-        onStatus(activity.getString(R.string.cast_connecting, name(s)), true)
+        hangUp.releaseForTv(name(s))
+        onStatus(activity.getString(R.string.cast_connecting, name(s)), true, false)
         onTvChanged()
     }
 
     /** The TV couldn't be reached (or the person cancelled): the phone carries on, so the note goes. */
     private fun notConnected(s: CastSession) {
-        onStatus(null, false)
+        onStatus(null, false, false)
         if (session != null) return
         tvName = null
+        hangUp.resumeIfNeeded()
         onTvChanged()
         Toast.makeText(activity, activity.getString(R.string.cast_connect_failed, name(s)), Toast.LENGTH_LONG).show()
     }
@@ -315,15 +323,24 @@ class CastControl(
     /** The TV is showing it: the step's note goes, and the casting screen says what the TV does ("Playing", "Paused"). */
     private fun playing() {
         if (tvName == null) return
-        onStatus(null, false)
+        hangUp.clear()
+        onStatus(null, false, false)
     }
 
-    /** The TV takes over: the phone lets go of its stream so the provider sees a single connection. */
+    /** The TV takes over: the phone already hung up in [connecting], or hangs up here for a resumed session. */
     private fun started(s: CastSession) {
         AppLog.i(TAG) { "Connected to ${describe(s)}" }
         attach(s)
         handOff(name(s))
         onTvChanged()
+    }
+
+    /** The TV turned the stream down: short words plus Try again / Stop casting. */
+    private fun refused(
+        tv: String,
+        trouble: CastTrouble,
+    ) {
+        onStatus(activity.getString(trouble.words, tv), false, true)
     }
 
     private fun attach(s: CastSession) {
@@ -369,7 +386,8 @@ class CastControl(
 
     /**
      * The phone lets go of its stream before the TV opens its own, so the provider never sees two connections at once
-     * (an account allowed one turns the second away, and the TV is left with nothing to play).
+     * (an account allowed one turns the second away, and the TV is left with nothing to play). When [connecting]
+     * already hung up, this only sends the load and names Starting.
      */
     private fun handOff(name: String) {
         lastPositionMs = 0L
@@ -378,13 +396,14 @@ class CastControl(
         val exo = player()
         val item = current()
         if (exo == null || item == null) {
-            onStatus(activity.getString(R.string.cast_playing_on, name), false)
+            onStatus(activity.getString(R.string.cast_playing_on, name), false, false)
             return AppLog.w(TAG, if (exo == null) "No player to hand over to the TV" else "Nothing playing to send to the TV")
         }
         // Until the TV plays it: a saved file is got ready first, and the TV's player takes a moment to start.
-        onStatus(activity.getString(R.string.cast_starting, name), true)
-        val positionMs = exo.currentPosition
-        exo.stop()
+        onStatus(activity.getString(R.string.cast_starting, name), true, false)
+        val positionMs = hangUp.positionOr(exo.currentPosition.coerceAtLeast(0))
+        if (!hangUp.held) hangUp.releaseForTv(name)
+        hangUp.clear()
         load(item, isLive(), positionMs)
         onTvChanged()
     }
@@ -398,8 +417,9 @@ class CastControl(
         detach()
         session = null
         tvName = null
+        hangUp.clear()
         subtitles.stop()
-        onStatus(null, false)
+        onStatus(null, false, false)
         onTvChanged()
         val exo = player() ?: return
         if (!isLive() && lastPositionMs > 0) exo.seekTo(lastPositionMs)
@@ -506,7 +526,7 @@ class CastControl(
 
     private fun noWifi(file: File) {
         AppLog.w(TAG, "${file.name} is saved, but the phone has no Wi-Fi address to serve it from")
-        onStatus(activity.getString(R.string.cast_no_wifi), false)
+        onStatus(activity.getString(R.string.cast_no_wifi), false, true)
     }
 
     /** Where the TV is in the film or episode, as position and length in ms; null when nothing is playing there. */
@@ -578,9 +598,11 @@ class CastControl(
         if (session !== s) return
         val wait = CastMedia.retryDelayMs(r.attempt)
         if (wait == null) {
-            onStatus(activity.getString(R.string.cast_failed, name(s)), false)
+            refused(name(s), CastTrouble.Other)
             return
         }
+        // Keep naming the step while we wait: a naked spinner (or silence) feels stuck.
+        onStatus(activity.getString(R.string.cast_starting, name(s)), true, false)
         retry =
             activity.lifecycleScope.launchSafely(TAG) {
                 delay(wait)
@@ -642,6 +664,7 @@ class CastControl(
             val item = current() ?: return
             val at = if (status?.idleReason == MediaStatus.IDLE_REASON_FINISHED) 0L else client.approximateStreamPosition
             lastLoad = null
+            tvName?.let { onStatus(activity.getString(R.string.cast_starting, it), true, false) }
             load(item, isLive(), at)
         } else {
             client.play()
