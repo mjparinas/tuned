@@ -509,6 +509,12 @@
     <string name="filter_recent">الأخيرة</string>
     <string name="sort_chip">ترتيب</string>
     <string name="sort_chip_a11y">ترتيب: %1$s</string>
+    <string name="layout_chip">التخطيط</string>
+    <string name="layout_chip_a11y">التخطيط: %1$s</string>
+    <string name="layout_comfortable">مريح</string>
+    <string name="layout_compact">مضغوط</string>
+    <string name="layout_show_ratings">إظهار التقييمات</string>
+    <string name="layout_show_watched">إظهار المشاهَد</string>
     <string name="sort_provider">ترتيب القائمة</string>
     <string name="sort_added">المضاف حديثًا</string>
     <string name="sort_year">الأحدث</string>

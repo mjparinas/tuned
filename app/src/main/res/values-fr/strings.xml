@@ -452,6 +452,12 @@
     <string name="filter_recent">Récents</string>
     <string name="sort_chip">Trier</string>
     <string name="sort_chip_a11y">Trier : %1$s</string>
+    <string name="layout_chip">Disposition</string>
+    <string name="layout_chip_a11y">Disposition : %1$s</string>
+    <string name="layout_comfortable">Confortable</string>
+    <string name="layout_compact">Compact</string>
+    <string name="layout_show_ratings">Afficher les notes</string>
+    <string name="layout_show_watched">Afficher les vus</string>
     <string name="sort_provider">Ordre de la playlist</string>
     <string name="sort_added">Ajouts récents</string>
     <string name="sort_year">Plus récents</string>

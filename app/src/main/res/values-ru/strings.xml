@@ -471,6 +471,12 @@
     <string name="filter_recent">Недавние</string>
     <string name="sort_chip">Сортировка</string>
     <string name="sort_chip_a11y">Сортировка: %1$s</string>
+    <string name="layout_chip">Макет</string>
+    <string name="layout_chip_a11y">Макет: %1$s</string>
+    <string name="layout_comfortable">Комфортный</string>
+    <string name="layout_compact">Компактный</string>
+    <string name="layout_show_ratings">Показывать оценки</string>
+    <string name="layout_show_watched">Показывать просмотренные</string>
     <string name="sort_provider">Порядок плейлиста</string>
     <string name="sort_added">Недавно добавленные</string>
     <string name="sort_year">Новые</string>

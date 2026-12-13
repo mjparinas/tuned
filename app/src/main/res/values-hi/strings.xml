@@ -433,6 +433,12 @@
     <string name="filter_recent">हाल के</string>
     <string name="sort_chip">क्रम</string>
     <string name="sort_chip_a11y">क्रम: %1$s</string>
+    <string name="layout_chip">लेआउट</string>
+    <string name="layout_chip_a11y">लेआउट: %1$s</string>
+    <string name="layout_comfortable">आरामदायक</string>
+    <string name="layout_compact">सघन</string>
+    <string name="layout_show_ratings">रेटिंग दिखाएँ</string>
+    <string name="layout_show_watched">देखे हुए दिखाएँ</string>
     <string name="sort_provider">प्लेलिस्ट का क्रम</string>
     <string name="sort_added">हाल ही में जोड़े गए</string>
     <string name="sort_year">सबसे नए</string>

@@ -16,6 +16,7 @@ import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.OrderedGroups
 import com.tunedplayer.app.core.PinnedGroups
+import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.ProgrammeGenre
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.core.Search
@@ -403,6 +404,13 @@ class BrowseViewModel(
             if (order != TitleSort.Order.PROVIDER) container.sortDetails.fillIfMissing()
         }
     }
+
+    private val posterLayouts = PosterLayoutModel(viewModelScope, settings, container.posterLayouts)
+
+    /** Poster density and chrome for Movies/Shows ([PosterLayout]), for the profile in use. Device-local per profile. */
+    val posterLayout: StateFlow<PosterLayout.Choice> get() = posterLayouts.choice
+
+    fun setPosterLayout(choice: PosterLayout.Choice) = posterLayouts.set(settings.value, choice)
 
     /** Ratings being looked up for Top rated ([TitleRatings]), for the sticky bar above the lists; null when none are. */
     val ratingProgress: StateFlow<TitleRatings.Progress?> get() = container.titleRatings.progress

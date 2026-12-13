@@ -433,6 +433,12 @@
     <string name="filter_recent">Son izlenenler</string>
     <string name="sort_chip">Sırala</string>
     <string name="sort_chip_a11y">Sırala: %1$s</string>
+    <string name="layout_chip">Düzen</string>
+    <string name="layout_chip_a11y">Düzen: %1$s</string>
+    <string name="layout_comfortable">Rahat</string>
+    <string name="layout_compact">Kompakt</string>
+    <string name="layout_show_ratings">Puanları göster</string>
+    <string name="layout_show_watched">İzlenenleri göster</string>
     <string name="sort_provider">Oynatma listesi sırası</string>
     <string name="sort_added">Son eklenenler</string>
     <string name="sort_year">En yeni</string>

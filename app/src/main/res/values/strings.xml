@@ -455,6 +455,12 @@
     <string name="filter_recent">Recent</string>
     <string name="sort_chip">Sort</string>
     <string name="sort_chip_a11y">Sort: %1$s</string>
+    <string name="layout_chip">Layout</string>
+    <string name="layout_chip_a11y">Layout: %1$s</string>
+    <string name="layout_comfortable">Comfortable</string>
+    <string name="layout_compact">Compact</string>
+    <string name="layout_show_ratings">Show ratings</string>
+    <string name="layout_show_watched">Show watched</string>
     <string name="sort_provider">Playlist order</string>
     <string name="sort_added">Recently added</string>
     <string name="sort_year">Newest</string>
