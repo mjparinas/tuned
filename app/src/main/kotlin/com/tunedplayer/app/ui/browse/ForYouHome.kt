@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -37,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.ui.common.focusGrow
@@ -48,6 +50,9 @@ import com.tunedplayer.app.ui.library.FavouriteCardView
 /**
  * For you: a hero and the personal shelves, with Live TV, Movies and Shows one tap away (docs/decisions/home.md).
  * Nothing here opens a stream preview.
+ *
+ * [onCustomize] opens the shared Home rows editor. When custom carousels land, point this at the fuller editor
+ * instead — For you should not grow a second editor.
  */
 @Composable
 internal fun ForYouHome(
@@ -60,6 +65,10 @@ internal fun ForYouHome(
     onOpenEvents: () -> Unit,
     onOpenDownloads: () -> Unit,
     onTune: (String) -> Unit,
+    /** Visible Home rows in order; shelves that map onto [HomeRows] follow this. Null skips that filter. */
+    homeRows: List<HomeRows.Id> = HomeRows.visible(null),
+    /** Opens Home rows (or a fuller editor later). Null hides Customize (kids profile). */
+    onCustomize: (() -> Unit)? = null,
     vm: ForYouViewModel = viewModel(),
 ) {
     val hero by vm.hero.collectAsStateWithLifecycle()
@@ -99,7 +108,7 @@ internal fun ForYouHome(
             trendingShows.isNotEmpty() ||
             customShelves.isNotEmpty()
     if (roomReady && networkDone && !any) {
-        ForYouEmpty(onOpenDownloads)
+        ForYouEmpty(onOpenDownloads, onCustomize)
         return
     }
     val openTitle: (ShelfTitle) -> Unit = { row ->
@@ -120,12 +129,33 @@ internal fun ForYouHome(
                 }
             }
         }
-        continueShelf(continueRows.orEmpty(), names, vm::loadEpisodeName, onPlay)
-        eventShelf(events.orEmpty(), onOpenEvents, onTune)
-        channelShelf(channels.orEmpty(), onPlay, onOpenLive)
-        titleShelf(R.string.for_you_favourite_movies, films.orEmpty(), onOpenMovies, openTitle)
-        titleShelf(R.string.for_you_favourite_shows, shows.orEmpty(), onOpenShows, openTitle)
-        titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle)
+        // Shelves that share [HomeRows] follow that order and visibility; For-you-only shelves stay after.
+        for (id in homeRows) {
+            when (id) {
+                HomeRows.Id.CONTINUE_WATCHING -> {
+                    continueShelf(continueRows.orEmpty(), names, vm::loadEpisodeName, onPlay)
+                }
+
+                HomeRows.Id.FAVOURITES -> {
+                    channelShelf(channels.orEmpty(), onPlay, onOpenLive)
+                    titleShelf(R.string.for_you_favourite_movies, films.orEmpty(), onOpenMovies, openTitle)
+                    titleShelf(R.string.for_you_favourite_shows, shows.orEmpty(), onOpenShows, openTitle)
+                }
+
+                HomeRows.Id.RECENTLY_ADDED -> {
+                    Unit
+                }
+
+                // Movies/Shows only; For you has no recently-added shelf yet.
+                HomeRows.Id.LIVE_EVENTS -> {
+                    eventShelf(events.orEmpty(), onOpenEvents, onTune)
+                }
+
+                HomeRows.Id.TRAKT_WATCHLIST -> {
+                    titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle)
+                }
+            }
+        }
         titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle)
         titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle)
         for (shelf in customShelves) {
@@ -139,6 +169,10 @@ internal fun ForYouHome(
                     DownloadsEntry(onOpenDownloads)
                 }
             }
+        }
+        // Quiet, after the shelves so the remote still starts on the hero (docs/decisions/home.md).
+        if (onCustomize != null) {
+            item(key = "customize") { CustomizeEntry(onCustomize) }
         }
     }
 }
@@ -284,7 +318,10 @@ private fun EventCard(
 }
 
 @Composable
-private fun ForYouEmpty(onOpenDownloads: () -> Unit) {
+private fun ForYouEmpty(
+    onOpenDownloads: () -> Unit,
+    onCustomize: (() -> Unit)?,
+) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
@@ -294,6 +331,19 @@ private fun ForYouEmpty(onOpenDownloads: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             if (!isTelevision()) DownloadsEntry(onOpenDownloads)
+            if (onCustomize != null) CustomizeEntry(onCustomize)
+        }
+    }
+}
+
+@Composable
+private fun CustomizeEntry(onCustomize: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.End,
+    ) {
+        TextButton(onClick = onCustomize, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(stringResource(R.string.for_you_customize))
         }
     }
 }

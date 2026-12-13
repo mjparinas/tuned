@@ -107,6 +107,10 @@ export const remotePlacedByApp = (): boolean => placedByApp;
 export function remoteMoved(): void {
     placedByApp = false;
 }
+/** A screen opens on the app's say (a profile picked opens Home): it may take the remote from where it was left. */
+export function screenOpens(): void {
+    placedByApp = true;
+}
 
 /** Puts the remote on the likely choice when a screen opens: `data-start` first, else the first focusable. */
 export function focusStart(root: ParentNode = layer()): void {

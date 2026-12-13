@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">Ordina gruppi</string>
+    <string name="settings_order_groups_summary">Riordina le categorie di Live TV, Film e Serie</string>
+    <string name="settings_order_groups_hint">I gruppi fissati restano in cima. Riordina il resto qui. I nuovi gruppi dopo un aggiornamento compaiono in fondo. Gratis, come fissare e nascondere.</string>
+    <string name="settings_order_groups_empty">Nessun gruppo in questa sezione ancora.</string>
+</resources>

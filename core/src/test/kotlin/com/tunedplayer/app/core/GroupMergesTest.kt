@@ -72,6 +72,23 @@ class GroupMergesTest {
             ),
             GroupMerges.remapPinned(pinned, kind, merges),
         )
+        val ordered =
+            OrderedGroups.encode(
+                listOf(
+                    HiddenGroups.key(kind, "USA Sports"),
+                    HiddenGroups.key(kind, "News"),
+                    HiddenGroups.key(kind, "US Sports"),
+                ),
+            )
+        assertEquals(
+            OrderedGroups.encode(
+                listOf(
+                    HiddenGroups.key(kind, "Sports"),
+                    HiddenGroups.key(kind, "News"),
+                ),
+            ),
+            GroupMerges.remapOrdered(ordered, kind, merges),
+        )
     }
 
     @Test

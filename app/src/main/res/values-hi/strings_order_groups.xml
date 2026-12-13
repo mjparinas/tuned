@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_order_groups">समूहों का क्रम</string>
+    <string name="settings_order_groups_summary">लाइव टीवी, फ़िल्में और शो श्रेणी चिप्स का क्रम बदलें</string>
+    <string name="settings_order_groups_hint">पिन किए समूह आगे रहते हैं। बाकी यहाँ क्रमबद्ध करें। रीफ़्रेश के बाद नए समूह अंत में आते हैं। पिन और छिपाने की तरह मुफ़्त।</string>
+    <string name="settings_order_groups_empty">इस अनुभाग में अभी कोई समूह नहीं है।</string>
+</resources>

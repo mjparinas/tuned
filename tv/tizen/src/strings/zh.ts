@@ -68,6 +68,7 @@ export const zh: Strings = {
         server: "你的服务商的服务器出了问题。请几分钟后重试。",
     },
     changeLogin: "更改登录信息",
+    forYou: "为你推荐",
     live: "直播",
     movies: "电影",
     shows: "剧集",

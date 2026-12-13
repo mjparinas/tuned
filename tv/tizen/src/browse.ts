@@ -43,6 +43,8 @@ export interface BrowsePrefs extends SmallSettings {
     autoPlayNext: boolean;
     /** Pinned category chips (`g:<kind>:<group>` keys, one per line), synced with the account. */
     pinnedGroups: string;
+    /** Custom category order (`g:<kind>:<group>` keys, one per line), synced with the account. */
+    orderedGroups: string;
     /** Hidden category chips (`g:<kind>:<group>` keys), synced with the account. */
     hiddenGroups: string[];
     /** Channels (`c:<Android id>`) and Live TV groups (`g:0:<group>`) locked behind the parental PIN, synced as `locks`. */
@@ -71,6 +73,7 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
+    orderedGroups: "",
     hiddenGroups: [],
     locks: [],
     hiddenRegions: [],
@@ -100,6 +103,7 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         skipCreditsMs: isSkipCreditsMs(saved?.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_BROWSE.skipCreditsMs,
         autoPlayNext: saved?.autoPlayNext !== false,
         pinnedGroups: typeof saved?.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_BROWSE.pinnedGroups,
+        orderedGroups: typeof saved?.orderedGroups === "string" ? saved.orderedGroups : DEFAULT_BROWSE.orderedGroups,
         hiddenGroups: hidden,
         locks: locksFromWire(saved?.locks) ?? DEFAULT_BROWSE.locks,
         hiddenRegions: hiddenRegionsFrom(saved?.hiddenRegions),

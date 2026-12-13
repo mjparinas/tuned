@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteProgram
+import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.data.db.TunedDatabase
 import java.io.File
 import java.security.MessageDigest
@@ -17,7 +18,9 @@ import java.security.MessageDigest
  * its own in [dir], one SQLite file per playlist, named by a hash of the playlist (never its address or login). Back on
  * that playlist, the copy fills the emptied tables a chunk per transaction, so the lists fill as it goes, and the usual
  * refresh then brings it up to date in the background. Only the newest [KEEP] copies are kept. A copy written by an
- * app with another database version is thrown away rather than read, since its columns may not match.
+ * app with another database version is thrown away rather than read, since its columns may not match. Search indexes
+ * (`items_fts`, `programmes_fts`) are built into the copy so Search everything can query another playlist without
+ * loading it into Room (docs/decisions/playlist.md › Search all playlists).
  *
  * The playlist's [PlaylistMemo] fingerprint travels with the copy, so a refresh that finds the very same file skips
  * saving it again. Signing out deletes the folder ([AppReset]); removing a playlist deletes its copy.
@@ -49,6 +52,7 @@ class PlaylistCache(
             try {
                 out.execSQL("CREATE TABLE $META (name TEXT PRIMARY KEY, value TEXT)")
                 for (table in TABLES) copyOut(live, out, table)
+                ensureSearchIndexes(out)
                 putMeta(out, VERSION, live.version.toString())
                 putMeta(out, PLAYLIST_SYNC, synced.playlist.toString())
                 putMeta(out, GUIDE_SYNC, synced.guide.toString())
@@ -94,6 +98,34 @@ class PlaylistCache(
 
     /** Whether [login] has a copy to switch back to. */
     fun has(login: Credentials): Boolean = file(login).exists()
+
+    /**
+     * Opens [login]'s copy for Search everything across playlists. Null when there is no copy, or when the copy's
+     * schema no longer matches this app. Builds search indexes on first open of an older copy. Caller must close.
+     */
+    fun openForSearch(login: Credentials): SQLiteDatabase? {
+        val source = file(login)
+        if (!source.exists()) return null
+        val live = db.openHelper.readableDatabase
+        val snap =
+            try {
+                SQLiteDatabase.openDatabase(source.path, null, SQLiteDatabase.OPEN_READWRITE)
+            } catch (_: Exception) {
+                return null
+            }
+        return try {
+            if (meta(snap, VERSION) != live.version.toString() || TABLES.any { columns(snap, it) != columns(live, it) }) {
+                snap.close()
+                null
+            } else {
+                ensureSearchIndexes(snap)
+                snap
+            }
+        } catch (_: Exception) {
+            snap.close()
+            null
+        }
+    }
 
     /** A removed playlist's copy. */
     fun forget(login: Credentials) = deleteDb(file(login))
@@ -251,6 +283,37 @@ class PlaylistCache(
         File(file.path + "-journal").delete()
     }
 
+    /**
+     * Full-text indexes over names and programme titles so a copy can be searched without restoring it. Safe to call
+     * again: an existing index is left alone.
+     */
+    private fun ensureSearchIndexes(out: SQLiteDatabase) {
+        if (!tableExists(out, ITEMS_FTS)) {
+            out.execSQL("CREATE VIRTUAL TABLE `$ITEMS_FTS` USING FTS4(`searchName` TEXT NOT NULL, content=`items`)")
+            out.execSQL("INSERT INTO `$ITEMS_FTS`(`$ITEMS_FTS`) VALUES('rebuild')")
+        }
+        if (!tableExists(out, PROGRAMMES_FTS)) {
+            out.execSQL("CREATE VIRTUAL TABLE `$PROGRAMMES_FTS` USING FTS4(title)")
+            out.compileStatement("INSERT INTO `$PROGRAMMES_FTS` (docid, title) VALUES (?, ?)").use { insert ->
+                out.rawQuery("SELECT rowid, title FROM `$PROGRAMMES`", null).use { c ->
+                    while (c.moveToNext()) {
+                        insert.bindLong(1, c.getLong(0))
+                        insert.bindString(2, Search.indexText(c.getString(1).orEmpty()))
+                        insert.executeInsert()
+                        insert.clearBindings()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun tableExists(
+        snap: SQLiteDatabase,
+        name: String,
+    ): Boolean = snap.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)).use { c ->
+        c.moveToFirst()
+    }
+
     companion object {
         /** What switching playlists empties, and so what a copy holds. */
         val TABLES = listOf("items", "show_groups", "show_covers", PROGRAMMES, "catchup", "channel_scan")
@@ -269,6 +332,8 @@ class PlaylistCache(
             .take(KEY_LENGTH)
 
         private const val PROGRAMMES = "programmes"
+        private const val ITEMS_FTS = "items_fts"
+        private const val PROGRAMMES_FTS = "programmes_fts"
         private const val META = "tuned_meta"
         private const val VERSION = "db_version"
         private const val PLAYLIST_SYNC = "last_playlist_sync"

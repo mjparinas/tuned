@@ -26,3 +26,7 @@ Melvin, 2026-11-19: "do the rename if people want it. yes it should be premium."
 ## Merging Live TV groups
 
 2026-12-12 (UHF borrow: tidy duplicate categories). Beside renaming a channel, phones and tablets can **merge** two or more Live TV groups into one from Settings › Channels and lists › Merge groups ([playlist](playlist.md#merge-live-tv-groups-2026-12-12-uhf-style-content-management)). The same Premium gate as rename applies in the store build: tidy edits that rewrite the catalogue are paid extras, while pin/hide/favourites stay free. Android TV does not offer the merge action on the remote (typing); it can show merges synced from the phone. Rules travel in the Tuned account backup (`groupMerges`) with channel edits.
+
+## Ordering category chips
+
+2026-12-12 (UHF borrow: reorder categories). Settings › Channels and lists › **Order groups** reorders every Live TV, Movies and Shows category chip with up/down arrows on phone, Android TV, Samsung and Vega ([playlist](playlist.md#order-groups-2026-12-12-uhf-style-content-management)). Pinned groups stay first; the custom order is for the rest. **Free**, like pin/hide/favourites — it only changes chip order, unlike merge/rename which rewrite the catalogue and stay Premium.

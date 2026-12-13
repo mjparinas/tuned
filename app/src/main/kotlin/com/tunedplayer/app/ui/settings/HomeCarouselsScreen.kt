@@ -317,7 +317,7 @@ internal fun HomeCarouselsList(
     onDelete: (HomeCarousels.Carousel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var moved by remember { mutableStateOf<Moved?>(null) }
+    var moved by remember { mutableStateOf<CarouselMoved?>(null) }
     val start = rememberStartFocus()
     val ring = MaterialTheme.colorScheme.primary
     val tick = rememberTick(HapticFeedbackType.SegmentTick)
@@ -368,7 +368,7 @@ internal fun HomeCarouselsList(
                 IconButton(
                     onClick = {
                         tick()
-                        moved = Moved(row.id, i - 1, -1)
+                        moved = CarouselMoved(row.id, i - 1, -1)
                         onMove(i, -1)
                     },
                     enabled = canUp,
@@ -379,7 +379,7 @@ internal fun HomeCarouselsList(
                 IconButton(
                     onClick = {
                         tick()
-                        moved = Moved(row.id, i + 1, 1)
+                        moved = CarouselMoved(row.id, i + 1, 1)
                         onMove(i, 1)
                     },
                     enabled = canDown,
@@ -593,7 +593,7 @@ internal fun sortLabel(sort: String): Int = when (sort) {
     else -> R.string.settings_home_carousels_sort_popular
 }
 
-private data class Moved(
+private data class CarouselMoved(
     val id: String,
     val to: Int,
     val by: Int,

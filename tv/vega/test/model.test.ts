@@ -184,7 +184,8 @@ describe("Movies and Shows on Vega", () => {
         const store = memoryStore();
         const model = new AppModel({ ...services(xtream(asked), store), player: { open: async () => {}, close: async () => {} } });
         await model.useLogin(login);
-        expect(model.state.route).toBe("live");
+        // For you is Home (home.md); Live TV's channels are what it draws first.
+        expect(model.state.route).toBe("forYou");
         await new Promise((r) => setTimeout(r, 0));
         await until(() => !!model.state.library);
         expect(asked.indexOf("get_live_streams")).toBeLessThan(asked.indexOf("get_vod_streams"));
@@ -465,6 +466,38 @@ describe("search, favourites and TMDB details on Vega", () => {
         expect(model.results().map((f) => f.kind)).toEqual(["live", "show"]);
         model.setQuery("  ");
         expect(model.results()).toEqual([]);
+    });
+
+    it("opens on For you with favourites in the hero and shelves, and Back and Open on follow Settings", async () => {
+        const model = make();
+        await model.useLogin(login);
+        expect(model.state.route).toBe("forYou");
+        await until(() => !!model.state.library);
+        await model.toggleFavourite("m7", "Paper Boats");
+        await model.toggleFavourite("6", "Harbour News");
+        const shelves = model.forYouShelves();
+        expect(shelves.favouriteMovies.map((x) => x.id)).toEqual(["m7"]);
+        expect(shelves.channels.map((c) => c.name)).toEqual(["Harbour News"]);
+        expect(shelves.hero[0]).toMatchObject({ item: { id: "m7" }, badge: "favourite" });
+
+        // A channel started from a shelf comes back to For you, through the one connection.
+        await model.play(model.state.lineup!.channels[1]!);
+        expect(model.state.route).toBe("player");
+        await model.stopPlaying();
+        expect(model.state.route).toBe("forYou");
+        expect(model.stream.open).toBe(0);
+
+        expect(model.backRoute()).toBeNull();
+        model.go("movies");
+        expect(model.backRoute()).toBe("forYou");
+        await model.setPrefs({ startTab: "LIVE" });
+        expect(model.homeRoute()).toBe("live");
+        expect(model.backRoute()).toBe("live");
+        model.go("live");
+        expect(model.backRoute()).toBeNull();
+        await model.setPrefs({ startTab: "LAST" });
+        model.go("shows");
+        expect(model.homeRoute()).toBe("shows");
     });
 
     it("keeps favourites across a restart, shows them as their own category, and says what a star did", async () => {
@@ -838,7 +871,7 @@ describe("more than one playlist on Vega", () => {
         model.startAdding();
         expect(model.state).toMatchObject({ route: "signin", adding: true });
         await model.useLogin(two);
-        expect(model.state.route).toBe("live");
+        expect(model.state.route).toBe("forYou");
         expect(model.state.adding).toBe(false);
         expect(model.state.playlists.map((p) => p.name)).toEqual(["one.example", "Two"]);
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Two Kids"]);
@@ -887,7 +920,7 @@ describe("more than one playlist on Vega", () => {
 
         holdRefresh = true;
         await model.switchPlaylist("current");
-        expect(model.state.route).toBe("live");
+        expect(model.state.route).toBe("forYou");
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["One News"]);
         expect(model.state.refresh.busy).toBe(true);
         for (let i = 0; i < 40 && !release; i++) await new Promise((r) => setTimeout(r, 5));
@@ -1273,6 +1306,7 @@ describe("the guide grid, catch-up and reminders on Vega", () => {
         };
         const model = new AppModel({ ...services(xtream), player });
         await model.useLogin(login);
+        model.go("live");
         const [news, quiet] = model.visibleChannels();
         await model.loadGridRows([news, quiet]);
         const morning = model.state.grid[news.id][0];
@@ -1603,7 +1637,7 @@ describe("profiles, kids and PINs on Vega", () => {
 
         expect(model.lockFor(mel)).toBe("none");
         await model.useProfile(mel.id);
-        expect(model.state.route).toBe("live");
+        expect(model.state.route).toBe("forYou");
         expect([...model.state.favourites]).toEqual(["5", "m7"]);
         // Once only: unstarring stays unstarred.
         await model.toggleFavourite("5", "Harbour News");

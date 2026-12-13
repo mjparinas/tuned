@@ -42,6 +42,7 @@ test("browse settings fall back to the defaults", () => {
         skipCreditsMs: 30_000,
         autoPlayNext: true,
         pinnedGroups: "",
+        orderedGroups: "",
         hiddenGroups: [],
         locks: [],
         hiddenRegions: [],

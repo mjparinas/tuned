@@ -1,15 +1,16 @@
-// The row along the top of the browse screens: the brand in the upper left (TvBrand on Android), then Search, Live TV,
-// Movies, Shows and Settings, the open one filled, and on the right what's refreshing, so a refresh is never silent,
+// The row along the top of the browse screens: the brand in the upper left (TvBrand on Android), then Search, For you,
+// Live TV, Movies, Shows and Settings (Search first, as on Android TV; Melvin, 2026-12-12), the open one filled, and on the right what's refreshing, so a refresh is never silent,
 // or what a star just did.
+import { FOR_YOU_WORDS } from "@tuned/shared/for-you-strings";
 import * as React from "react";
 import { Text, View } from "react-native";
 import type { AppModel, State } from "../app/model";
 import { Brand, Focusable } from "./parts";
 import { Avatar } from "./ProfilesScreen";
-import { t } from "./strings";
+import { language, t } from "./strings";
 import { useColours, useDp } from "./theme";
 
-export type Tab = "live" | "movies" | "shows" | "search" | "settings";
+export type Tab = "forYou" | "live" | "movies" | "shows" | "search" | "settings";
 
 function TabButton({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
     const dp = useDp();
@@ -69,6 +70,7 @@ export function TopBar({ model, state, tab, status }: { model: AppModel; state?:
             <Brand />
             <View style={{ flexDirection: "row", gap: dp(6) }} accessibilityRole="tablist">
                 <TabButton label={t.search} on={tab === "search"} onPress={() => open("search")} />
+                <TabButton label={FOR_YOU_WORDS[language].forYou} on={tab === "forYou"} onPress={() => open("forYou")} />
                 <TabButton label={t.liveTv} on={tab === "live"} onPress={() => open("live")} />
                 <TabButton label={t.movies} on={tab === "movies"} onPress={() => open("movies")} />
                 <TabButton label={t.shows} on={tab === "shows"} onPress={() => open("shows")} />

@@ -25,9 +25,10 @@ for (const name of readdirSync(dir).filter((f) => f.endsWith(".js"))) {
     // on the critical path (guide-apply for programmesForChannel, settings-sync). Settings, Live Filters, the guide
     // grid, channel health, SharedChannels upload, Find subtitles, Timing, recording, the mini guide, Continue
     // watching › Edit, guide-fix UI and the sign-in QR code are separate chunks so 2020 TVs still start light.
-    // Kotlin 2.5.0's JavaScript runtime grew this chunk to 665 KB; welcome Tuned-account restore on the same path
-    // (and weekly dependency bumps) needs a few KB more — restoreFromBackup itself stays lazy-loaded.
-    const limit = name.startsWith("index-") ? 670 : 600;
+    // Kotlin 2.5.0's JavaScript runtime grew this chunk to 665 KB; welcome Tuned-account restore (2026-12-09) and
+    // Order groups chip ordering on Live TV first paint (2026-12-12) need a few KB more — restoreFromBackup stays
+    // lazy-loaded, and Order groups' Settings copy lives in order-groups-copy.ts (lazy), not the strings pack.
+    const limit = name.startsWith("index-") ? 680 : 600;
     if (kb > limit) problems.push(`${name} is ${kb} KB; the budget is ${limit} KB`);
 }
 if (problems.length) {

@@ -118,6 +118,15 @@ class SettingsScreenshots : Screenshots() {
         then = { compose.onNodeWithText(text(R.string.settings_mini_player)).performScrollTo() },
     )
 
+    /** Sound delay ±50 ms stepper on Settings › Playback (UHF-style global audio delay, 2026-12-12). */
+    @Test
+    fun audioDelay() = shot(
+        "settings-audio-delay",
+        SettingsPageRoute(SettingsPage.PLAYBACK.name),
+        wait = text(R.string.settings_resume),
+        then = { compose.onNodeWithText(text(R.string.settings_audio_delay)).performScrollTo() },
+    )
+
     /** Report a problem, under Troubleshooting in Settings › About. */
     @Test
     fun reportProblem() = shot(
@@ -260,6 +269,15 @@ class SettingsScreenshots : Screenshots() {
     /** Settings › Custom Home: add Trakt / TMDB carousels (docs/decisions/home.md). */
     @Test
     fun homeCarousels() = shot("settings-home-carousels", HomeCarouselsRoute, wait = text(R.string.settings_home_carousels_hint))
+
+    /** Settings › Channels and lists › Search all playlists (docs/decisions/playlist.md). */
+    @Test
+    fun searchAllPlaylists() = shot(
+        "settings-search-all-playlists",
+        SettingsPageRoute(SettingsPage.CHANNELS.name),
+        wait = text(R.string.settings_search_all_playlists),
+        then = { compose.onNodeWithText(text(R.string.settings_search_all_playlists)).performScrollTo() },
+    )
 
     @Test
     fun signOut() = shot(

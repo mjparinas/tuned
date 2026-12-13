@@ -19,4 +19,12 @@
     <string name="search_recent_again">Cerca di nuovo</string>
     <string name="settings_recent_searches">Ricerche recenti</string>
     <string name="settings_recent_searches_summary">Mostra le ultime ricerche nella schermata Cerca. Disattivandolo vengono dimenticate</string>
+    <string name="settings_search_all_playlists">Cerca in tutte le playlist</string>
+    <string name="settings_search_all_playlists_summary">Cerca anche nelle altre playlist con accesso che hanno una copia su questo dispositivo. Toccare un risultato cambia prima playlist. Serve Cambio playlist istantaneo</string>
+    <string name="search_switching_playlist">Passaggio a %1$s…</string>
+    <plurals name="search_playlists_not_downloaded">
+        <item quantity="one">%d playlist non è ancora scaricata su questo dispositivo</item>
+        <item quantity="many">%d playlist non sono ancora scaricate su questo dispositivo</item>
+        <item quantity="other">%d playlist non sono ancora scaricate su questo dispositivo</item>
+    </plurals>
 </resources>
