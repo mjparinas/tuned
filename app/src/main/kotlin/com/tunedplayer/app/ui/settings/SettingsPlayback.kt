@@ -7,6 +7,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
+import com.tunedplayer.app.core.ChannelZapDelay
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BufferMode
 import com.tunedplayer.app.premium.LockedRow
@@ -143,6 +144,22 @@ internal fun PlaybackPage(
         AUDIO_DELAY_STEPS,
         label = { ms -> audioDelayLabel(ms.roundToInt(), delayOff, delayEarlier, delayLater) },
     ) { ms -> vm.update { it.copy(audioDelayMs = snapAudioDelay(ms)) } }
+    // Gap between closing one live stream and opening the next (UHF-style); Off by default for snappiness.
+    val zapOff = stringResource(R.string.settings_channel_zap_delay_off)
+    SliderRow(
+        stringResource(R.string.settings_channel_zap_delay),
+        settings.channelZapDelayMs.toFloat(),
+        CHANNEL_ZAP_DELAY_RANGE,
+        CHANNEL_ZAP_DELAY_STEPS,
+        label = { ms -> channelZapDelayLabel(ms.roundToInt(), zapOff) },
+    ) { ms -> vm.update { it.copy(channelZapDelayMs = ChannelZapDelay.snap(ms.roundToInt())) } }
+    if (!isTelevision()) {
+        SwitchRow(
+            stringResource(R.string.settings_channel_zap_haptic),
+            settings.channelZapHaptic,
+            stringResource(R.string.settings_channel_zap_haptic_summary),
+        ) { on -> vm.update { it.copy(channelZapHaptic = on) } }
+    }
     // Phones and tablets almost never have tunnelled decoders, so the switch shows on Android TV only.
     if (TvHome.isTv(LocalContext.current)) {
         SwitchRow(
@@ -193,6 +210,11 @@ private const val AUDIO_DELAY_STEPS = 19
 
 private const val AUDIO_DELAY_STEP_MS = 50
 
+/** Channel zapping delay: Off…2 s at 250 ms (9 stops → 7 notches). */
+private val CHANNEL_ZAP_DELAY_RANGE = 0f..2_000f
+
+private const val CHANNEL_ZAP_DELAY_STEPS = 7
+
 /** Nearest 50 ms stop inside [AUDIO_DELAY_RANGE]. */
 internal fun snapAudioDelay(ms: Float): Int = ((ms / AUDIO_DELAY_STEP_MS).roundToInt() * AUDIO_DELAY_STEP_MS).coerceIn(
     AUDIO_DELAY_RANGE.start.roundToInt(),
@@ -208,6 +230,20 @@ private fun audioDelayLabel(
     ms < 0 -> earlier.format(-ms)
     ms > 0 -> later.format(ms)
     else -> off
+}
+
+internal fun channelZapDelayLabel(
+    ms: Int,
+    off: String,
+): String = when (val snapped = ChannelZapDelay.snap(ms)) {
+    0 -> off
+    250 -> "0.25 s"
+    500 -> "0.5 s"
+    750 -> "0.75 s"
+    1_000 -> "1 s"
+    1_500 -> "1.5 s"
+    2_000 -> "2 s"
+    else -> "$snapped ms"
 }
 
 private fun bufferLabel(mode: BufferMode): Int = when (mode) {

@@ -8,18 +8,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +60,7 @@ import com.tunedplayer.app.ui.common.StartFocus
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.rememberStillMotion
 import com.tunedplayer.app.ui.common.startFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -63,26 +71,30 @@ private const val ADVANCE_MS = 6_000L
 private val HeroShape = RoundedCornerShape(20.dp)
 
 /**
- * For you's hero: a wide picture, what the title is, and More info. It advances on its own and waits while a finger
- * or the remote is on it.
+ * For you's hero: a wide picture, what the title is, Play when the stream is clear, and More info. It advances on its
+ * own and waits while a finger or the remote is on it. On a TV the remote starts on Play when there is one.
  */
 @Composable
 internal fun HeroCarousel(
     slides: List<HeroSlide>,
     modifier: Modifier = Modifier,
+    onPlay: (HeroSlide) -> Unit,
     onMoreInfo: (HeroSlide) -> Unit,
 ) {
     if (slides.isEmpty()) return
     val pager = rememberPagerState(pageCount = { slides.size })
     val start = rememberStartFocus()
     val scope = rememberCoroutineScope()
+    val still = rememberStillMotion()
     var paused by remember { mutableStateOf(false) }
     val page = pager.currentPage.coerceIn(0, slides.lastIndex)
     val slide = slides[page]
-    LaunchedEffect(page, paused, slides.size) {
+    LaunchedEffect(page, paused, slides.size, still) {
         if (paused || slides.size < 2) return@LaunchedEffect
         delay(ADVANCE_MS)
-        if (!pager.isScrollInProgress) pager.animateScrollToPage((page + 1) % slides.size)
+        if (pager.isScrollInProgress) return@LaunchedEffect
+        val next = (page + 1) % slides.size
+        if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
     }
     // Window size, not Configuration's rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
     val height =
@@ -105,7 +117,10 @@ internal fun HeroCarousel(
                         Key.DirectionLeft -> -1
                         else -> return@onPreviewKeyEvent false
                     }
-                scope.launch { pager.animateScrollToPage((page + delta + slides.size) % slides.size) }
+                scope.launch {
+                    val next = (page + delta + slides.size) % slides.size
+                    if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
+                }
                 true
             }.pointerInput(slides.size) {
                 awaitEachGesture {
@@ -137,6 +152,7 @@ internal fun HeroCarousel(
         )
         HeroCopy(
             slide,
+            onPlay = { onPlay(slide) },
             onMore = { onMoreInfo(slide) },
             start = start,
             page = page,
@@ -149,6 +165,7 @@ internal fun HeroCarousel(
 @Composable
 private fun HeroCopy(
     slide: HeroSlide,
+    onPlay: () -> Unit,
     onMore: () -> Unit,
     start: StartFocus,
     page: Int,
@@ -157,6 +174,10 @@ private fun HeroCopy(
 ) {
     val ink = if (slide.image != null) Color.White else MaterialTheme.colorScheme.onSurface
     val muted = ink.copy(alpha = 0.84f)
+    // A clear stream: Continue watching's episode or film, or a favourite/popular film. A show-only slide keeps
+    // More info as the only button (episode pick still needs the title page).
+    val playable = slide.itemId != null
+    val resume = playable && slide.badge == R.string.for_you_hero_continue
     Column(modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp, top = 48.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             stringResource(slide.badge),
@@ -176,15 +197,45 @@ private fun HeroCopy(
         slide.overview?.let {
             Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
-        Button(
-            onClick = onMore,
-            modifier =
-                Modifier
-                    .focusGrow()
-                    .startFocus(start)
-                    .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.for_you_more_info))
+            if (playable) {
+                Button(
+                    onClick = onPlay,
+                    modifier =
+                        Modifier
+                            .focusGrow()
+                            .startFocus(start)
+                            .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(if (resume) R.string.details_resume else R.string.details_play))
+                }
+                TextButton(
+                    onClick = onMore,
+                    colors = ButtonDefaults.textButtonColors(contentColor = ink),
+                    modifier =
+                        Modifier
+                            .focusGrow()
+                            .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
+                ) {
+                    Text(stringResource(R.string.for_you_more_info))
+                }
+            } else {
+                Button(
+                    onClick = onMore,
+                    modifier =
+                        Modifier
+                            .focusGrow()
+                            .startFocus(start)
+                            .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
+                ) {
+                    Text(stringResource(R.string.for_you_more_info))
+                }
+            }
         }
         if (count > 1) {
             val dots = stringResource(R.string.for_you_hero_page, page + 1, count)

@@ -11,7 +11,9 @@
     <string name="for_you_favourite_channels">Canais favoritos</string>
     <string name="for_you_favourite_movies">Filmes favoritos</string>
     <string name="for_you_favourite_shows">Séries favoritas</string>
+    <string name="for_you_new">Novidades para você</string>
     <string name="for_you_watchlist">Lista do Trakt</string>
+    <string name="for_you_because_you_watched">Porque você assistiu %1$s</string>
     <string name="for_you_trending_movies">Filmes em alta</string>
     <string name="for_you_trending_shows">Séries em alta</string>
     <string name="for_you_popular_movies">Filmes populares</string>

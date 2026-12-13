@@ -152,7 +152,8 @@ let dialTimer: ReturnType<typeof setTimeout> | undefined;
 let saveTimer: ReturnType<typeof setInterval> | undefined;
 /** Last time an in-progress film or episode was pushed to the account while still playing. */
 let lastProgressSyncAt = 0;
-const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
+/** Mid-watch push: 45 s (was 2 min) so pause-on-phone / resume-on-TV feels instant (accounts.md 2026-12-12). */
+const PROGRESS_SYNC_EVERY_MS = 45_000;
 /** Learned intro for the current episode's show, and this episode's manual-skip lesson. */
 let learnedIntro: Intro | null = null;
 /** How long this show's credits run, learned from going to the next episode by hand. */

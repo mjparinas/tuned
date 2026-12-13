@@ -313,6 +313,10 @@ export async function start(): Promise<void> {
         const p = current();
         if (p && !refresh.get().running && refreshDue(p.refreshedAt, settings.get().playlistRefreshHours)) void refreshNow();
     }, 15 * 60_000);
+    // Pull the other device's resume time when this TV comes back to the front (pause-on-phone / resume-on-TV).
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") syncSoon();
+    });
 }
 
 export async function saveSettings(next: Partial<Settings>): Promise<void> {
@@ -608,6 +612,18 @@ export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing s
     const wanted = account.get().premium ? result.playlists : result.playlists.slice(0, 1);
     for (const login of wanted) await addPlaylist(login);
     return playlists.get().length ? "restored" : "no playlist";
+}
+
+/** Quiet pull/push when the TV returns to the front; coalesced so focus flips don't hammer the backup. */
+let lastSyncSoonAt = 0;
+const SYNC_SOON_EVERY_MS = 30_000;
+
+export function syncSoon(): void {
+    if (!account.get().signedIn || backup.get().busy) return;
+    const now = Date.now();
+    if (now - lastSyncSoonAt < SYNC_SOON_EVERY_MS) return;
+    lastSyncSoonAt = now;
+    void safely("Backup", runBackupSync, undefined);
 }
 
 /** One Tuned-account backup round-trip: join settings and compatible playlists. */

@@ -41,8 +41,12 @@ enum class Accent { VIOLET, BLUE, TEAL, GREEN, ORANGE, PINK, RED }
 /** How the picture fills the screen: whole picture with bars, cropped to fill, or stretched. */
 enum class VideoFit { FIT, ZOOM, STRETCH }
 
-/** Which browse tab opens with the app. [HOME] is For you. [LAST] reopens whichever tab was open. */
-enum class StartTab { HOME, LIVE, MOVIES, SHOWS, LAST }
+/**
+ * Which browse tab opens with the app. [HOME] is For you. [FAVOURITES] is Live TV already on the Favourites chip
+ * (phone timeline vs list still follows [PhoneGuide]). [LAST] reopens whichever tab was open. Start on the last
+ * channel still wins when that setting is on.
+ */
+enum class StartTab { HOME, LIVE, FAVOURITES, MOVIES, SHOWS, LAST }
 
 /**
  * How Live TV looks on a phone when the guide grid is off (Melvin, 2026-12-12): a swipeable now-and-next timeline,
@@ -201,6 +205,16 @@ data class AppSettings(
     val matchFrameRate: Boolean = true,
     /** Plays the sound this many milliseconds later (or earlier when negative) than the picture, for lip sync (Settings › Player). */
     val audioDelayMs: Int = 0,
+    /**
+     * Pause between closing one live stream and opening the next (Settings › Playback › Channel zapping delay). Off (0)
+     * by default; set a short gap for providers that still count a hang-up for a moment (UHF-style).
+     */
+    val channelZapDelayMs: Int = 0,
+    /**
+     * A light tick on the phone when the live channel changes (Settings › Playback). On (subtle) by default; still
+     * respects Appearance › Vibrate on taps and the system's touch feedback. Hidden on a TV.
+     */
+    val channelZapHaptic: Boolean = true,
     /** Android TV: the TV's own video hardware keeps picture and sound together (Settings › Player). Off by default. */
     val tunneledPlayback: Boolean = false,
     /** Minutes of a live channel kept on the device to pause and rewind; 0 turns it off (Settings › Player). */

@@ -7,6 +7,7 @@ import {
     groupLanguages,
     liveOffersOf,
     liveQuickEmpty,
+    matchesTitleLanguage,
     programmeGenreOf,
     qualityMatches,
     topicMatches,
@@ -99,6 +100,10 @@ test("SavedFilters round-trip skips Adult and All chips", () => {
             catchUp: false,
             watched: true,
         },
+        languages: {
+            movie: { kind: "language" as const, code: "en", tags: ["CA", "US"] },
+            series: { kind: "language" as const, code: "fr", tags: ["FR"] },
+        },
     };
     const back = decodeSavedFilters(encodeSavedFilters(saved));
     assert.equal(back.chips.live, "g:UK Sports");
@@ -108,6 +113,8 @@ test("SavedFilters round-trip skips Adult and All chips", () => {
     assert.equal(back.live.quality, "HD");
     assert.equal(back.live.withGuide, true);
     assert.equal(back.live.watched, true);
+    assert.deepEqual(back.languages?.movie, { kind: "language", code: "en", tags: ["CA", "US"] });
+    assert.deepEqual(back.languages?.series, { kind: "language", code: "fr", tags: ["FR"] });
 
     const adult = decodeSavedFilters(encodeSavedFilters({ chips: {}, live: { topic: "ADULT", withGuide: true } }));
     assert.equal(adult.live.topic, null);
@@ -115,4 +122,22 @@ test("SavedFilters round-trip skips Adult and All chips", () => {
     assert.equal(liveQuickEmpty({}), true);
     assert.deepEqual(decodeSavedFilters(null), { chips: {}, live: {} });
     assert.deepEqual(decodeSavedFilters("{not json"), { chips: {}, live: {} });
+});
+
+test("SavedFilters keep Movies' and Shows' genres apart, as Android stores them", () => {
+    const back = decodeSavedFilters(encodeSavedFilters({ chips: {}, live: {}, movieGenres: ["COMEDY", "ACTION"], showGenres: ["CRIME"] }));
+    assert.deepEqual(back.movieGenres, ["ACTION", "COMEDY"]);
+    assert.deepEqual(back.showGenres, ["CRIME"]);
+    // Android's own text (SavedFilters.Stored) reads the same; a genre since removed is dropped.
+    const android = decodeSavedFilters('{"chips":{"1":"fav"},"movieGenres":["DRAMA","NO_SUCH"]}');
+    assert.deepEqual(android.movieGenres, ["DRAMA"]);
+    assert.deepEqual(android.showGenres, []);
+});
+
+test("matchesTitleLanguage keeps only the language's tags", () => {
+    const en = { kind: "language" as const, code: "en", tags: ["CA", "US"] };
+    assert.equal(matchesTitleLanguage("US", en), true);
+    assert.equal(matchesTitleLanguage("FR", en), false);
+    assert.equal(matchesTitleLanguage(null, en), false);
+    assert.equal(matchesTitleLanguage(null, null), true);
 });

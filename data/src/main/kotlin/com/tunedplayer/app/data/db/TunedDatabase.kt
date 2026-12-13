@@ -40,7 +40,7 @@ import com.tunedplayer.app.diagnostics.AppLog
         LibraryCopyFilmEntity::class,
         LibraryCopyShowEntity::class,
     ],
-    version = 32,
+    version = 35,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -142,6 +142,9 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_29_30,
                 MIGRATION_30_31,
                 MIGRATION_31_32,
+                MIGRATION_32_33,
+                MIGRATION_33_34,
+                MIGRATION_34_35,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -576,9 +579,43 @@ abstract class TunedDatabase : RoomDatabase() {
                 }
             }
 
-        /** Quality-copy siblings for unified library cards (docs/decisions/playlist.md › Unified library). */
+        /** Tomatometer, Popcornmeter and IMDb scores kept with a film or show's details (null until asked). */
         val MIGRATION_31_32 =
             object : Migration(31, 32) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `tomatoMeter` INTEGER")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `popcornMeter` INTEGER")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `imdbRating` REAL")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `imdbVotes` INTEGER")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `scoresFetchedAt` INTEGER")
+                }
+            }
+
+        /** TMDB's age rating (PG-13, TV-14, …) on a film or show page, kept with the rest of its details. */
+        val MIGRATION_32_33 =
+            object : Migration(32, 33) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `certification` TEXT")
+                }
+            }
+
+        /**
+         * Genre filters on Movies and Shows (docs/decisions/playlist.md › Genre filters): each title's TMDB genres as
+         * one mask ([com.tunedplayer.app.core.TitleGenre]), on films and on the per-show table, 0 until TMDB has said.
+         * TMDB's answers keep theirs too, null for one saved before genres were kept, so those are asked again.
+         */
+        val MIGRATION_33_34 =
+            object : Migration(33, 34) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `items` ADD COLUMN `genreMask` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `show_groups` ADD COLUMN `genreMask` INTEGER NOT NULL DEFAULT 0")
+                    db.execSQL("ALTER TABLE `metadata` ADD COLUMN `genreMask` INTEGER")
+                }
+            }
+
+        /** Quality-copy siblings for unified library cards (docs/decisions/playlist.md › Unified library). */
+        val MIGRATION_34_35 =
+            object : Migration(34, 35) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL(
                         "CREATE TABLE IF NOT EXISTS `library_copy_films` (`itemId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, " +

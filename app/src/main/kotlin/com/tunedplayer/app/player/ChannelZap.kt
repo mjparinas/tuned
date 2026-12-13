@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import coil3.SingletonImageLoader
 import coil3.asImage
 import coil3.request.ImageRequest
@@ -28,8 +29,10 @@ import coil3.target.ImageViewTarget
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ChannelFlips
+import com.tunedplayer.app.core.ChannelZapDelay
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Titles
+import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.diagnostics.Lighter
@@ -37,8 +40,23 @@ import com.tunedplayer.app.diagnostics.SpeedTrace
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.InitialsDrawable
+import com.tunedplayer.app.ui.common.tick
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+
+/** Wires Settings › Channel zapping delay and haptic into [ChannelZap] without growing [PlayerActivity]. */
+internal fun channelZapFor(
+    activity: ComponentActivity,
+    queue: () -> List<ItemEntity>,
+    casting: () -> Boolean,
+    settings: () -> AppSettings,
+): ChannelZap = ChannelZap(
+    activity,
+    queue,
+    casting,
+    zapDelayMs = { settings().channelZapDelayMs },
+    zapHaptic = { settings().channelZapHaptic },
+)
 
 /**
  * Faster channel zapping (Melvin, 2026-11-28). The moment a live channel is picked or flipped to, a card at the lower
@@ -46,7 +64,8 @@ import kotlinx.coroutines.delay
  * before the stream has said a word; it goes a moment after the picture comes. Flips in quick succession move only
  * the card, and the stream changes once, where they stop ([ChannelFlips]), so the channels passed over never open a
  * connection. The player still has one stream: the old one closes as the new one opens, never prefetched or
- * buffered ahead (docs/decisions/scope.md).
+ * buffered ahead (docs/decisions/scope.md). Settings › Playback › Channel zapping delay can pause between close and
+ * open for flaky providers ([ChannelZapDelay]); an optional phone haptic ticks on each zap.
  *
  * Fuller and softer (delight audit, 2026-12-05): under what's on, a bar shows how far through it is, and a line says
  * what's next and when ("Next: The News at 9:00 PM"), from the same guide on the device as Live TV's details beside
@@ -57,6 +76,8 @@ internal class ChannelZap(
     private val activity: ComponentActivity,
     private val queue: () -> List<ItemEntity>,
     private val casting: () -> Boolean,
+    private val zapDelayMs: () -> Int = { 0 },
+    private val zapHaptic: () -> Boolean = { false },
 ) {
     private val density = activity.resources.displayMetrics.density
     private val flips = ChannelFlips()
@@ -203,9 +224,10 @@ internal class ChannelZap(
         val item = items.getOrNull(to) ?: return false
         if (item.kind != ContentKind.LIVE.code) return false
         show(item)
+        if (zapHaptic()) card.tick()
         askedAt = SystemClock.elapsedRealtime()
         if (flips.flip(to, askedAt)) {
-            exo.seekTo(to, C.TIME_UNSET)
+            tuneTo(exo, to)
         } else {
             settleJob?.cancel()
             settleJob =
@@ -213,10 +235,44 @@ internal class ChannelZap(
                     delay(flips.settleMs)
                     val target = flips.settled() ?: return@launchSafely
                     askedAt = SystemClock.elapsedRealtime()
-                    if (target != exo.currentMediaItemIndex) exo.seekTo(target, C.TIME_UNSET) else hideAfter(AFTER_PICTURE_MS)
+                    if (target != exo.currentMediaItemIndex) tuneTo(exo, target) else hideAfter(AFTER_PICTURE_MS)
                 }
         }
         return true
+    }
+
+    /**
+     * Opens [to] on the one connection. With a zapping delay, stops the current stream first, waits, then prepares the
+     * next — still never two connections.
+     */
+    private fun tuneTo(
+        exo: Player,
+        to: Int,
+    ) {
+        val gap = ChannelZapDelay.snap(zapDelayMs())
+        if (gap <= 0) {
+            exo.seekTo(to, C.TIME_UNSET)
+            return
+        }
+        val player =
+            exo as? ExoPlayer ?: run {
+                exo.seekTo(to, C.TIME_UNSET)
+                return
+            }
+        settleJob?.cancel()
+        settleJob =
+            activity.lifecycleScope.launchSafely(TAG) {
+                player.stop()
+                delay(gap.toLong())
+                if (to == player.currentMediaItemIndex && player.playbackState != Player.STATE_IDLE) {
+                    hideAfter(AFTER_PICTURE_MS)
+                    return@launchSafely
+                }
+                askedAt = SystemClock.elapsedRealtime()
+                player.seekTo(to, C.TIME_UNSET)
+                player.prepare()
+                player.playWhenReady = true
+            }
     }
 
     private fun show(item: ItemEntity) {

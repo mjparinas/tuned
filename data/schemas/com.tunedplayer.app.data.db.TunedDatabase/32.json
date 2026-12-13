@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 32,
-    "identityHash": "7e03e53cb903238903b3af274354a307",
+    "identityHash": "a163dcf46ebfec72216e93cd1ecd242e",
     "entities": [
       {
         "tableName": "items",
@@ -531,7 +531,7 @@
       },
       {
         "tableName": "metadata",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `found` INTEGER NOT NULL, `full` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `title` TEXT NOT NULL, `year` TEXT, `overview` TEXT, `rating` REAL, `poster` TEXT, `backdrop` TEXT, `genres` TEXT NOT NULL, `runtime` TEXT, `cast` TEXT NOT NULL, `trailer` TEXT, `fetchedAt` INTEGER NOT NULL, `logo` TEXT, PRIMARY KEY(`cacheKey`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cacheKey` TEXT NOT NULL, `found` INTEGER NOT NULL, `full` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `title` TEXT NOT NULL, `year` TEXT, `overview` TEXT, `rating` REAL, `poster` TEXT, `backdrop` TEXT, `genres` TEXT NOT NULL, `runtime` TEXT, `cast` TEXT NOT NULL, `trailer` TEXT, `fetchedAt` INTEGER NOT NULL, `logo` TEXT, `tomatoMeter` INTEGER, `popcornMeter` INTEGER, `imdbRating` REAL, `imdbVotes` INTEGER, `scoresFetchedAt` INTEGER, PRIMARY KEY(`cacheKey`))",
         "fields": [
           {
             "fieldPath": "cacheKey",
@@ -620,6 +620,31 @@
             "fieldPath": "logo",
             "columnName": "logo",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tomatoMeter",
+            "columnName": "tomatoMeter",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "popcornMeter",
+            "columnName": "popcornMeter",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "imdbRating",
+            "columnName": "imdbRating",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "imdbVotes",
+            "columnName": "imdbVotes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "scoresFetchedAt",
+            "columnName": "scoresFetchedAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -1618,105 +1643,11 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_deferred_episodes_showKey` ON `${TABLE_NAME}` (`showKey`)"
           }
         ]
-      },
-      {
-        "tableName": "library_copy_films",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`itemId` INTEGER NOT NULL, `groupKey` TEXT NOT NULL, `picture` INTEGER NOT NULL, `hidden` INTEGER NOT NULL, PRIMARY KEY(`itemId`))",
-        "fields": [
-          {
-            "fieldPath": "itemId",
-            "columnName": "itemId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "groupKey",
-            "columnName": "groupKey",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "picture",
-            "columnName": "picture",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "hidden",
-            "columnName": "hidden",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "itemId"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_library_copy_films_groupKey",
-            "unique": false,
-            "columnNames": [
-              "groupKey"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_library_copy_films_groupKey` ON `${TABLE_NAME}` (`groupKey`)"
-          }
-        ]
-      },
-      {
-        "tableName": "library_copy_shows",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`showKey` TEXT NOT NULL, `groupKey` TEXT NOT NULL, `picture` INTEGER NOT NULL, `hidden` INTEGER NOT NULL, PRIMARY KEY(`showKey`))",
-        "fields": [
-          {
-            "fieldPath": "showKey",
-            "columnName": "showKey",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "groupKey",
-            "columnName": "groupKey",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "picture",
-            "columnName": "picture",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "hidden",
-            "columnName": "hidden",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "showKey"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_library_copy_shows_groupKey",
-            "unique": false,
-            "columnNames": [
-              "groupKey"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_library_copy_shows_groupKey` ON `${TABLE_NAME}` (`groupKey`)"
-          }
-        ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7e03e53cb903238903b3af274354a307')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a163dcf46ebfec72216e93cd1ecd242e')"
     ]
   }
 }

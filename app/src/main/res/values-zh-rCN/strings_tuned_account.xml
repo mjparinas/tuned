@@ -14,7 +14,7 @@
     <string name="tuned_account_backup_now">立即备份</string>
     <string name="tuned_account_never">尚未备份</string>
     <string name="tuned_account_last">上次备份 %1$s</string>
-    <string name="tuned_account_offline">无法连接你的备份，稍后会自动重试。</string>
+    <string name="tuned_account_offline">无法同步。请检查网络连接后重试。</string>
     <string name="tuned_account_sign_out">退出你的 Tuned 账号</string>
     <string name="tuned_account_sign_out_summary">让此设备退出登录。你的备份和此设备上的内容都会保留。</string>
     <string name="restore_account">从你的 Tuned 账号恢复</string>

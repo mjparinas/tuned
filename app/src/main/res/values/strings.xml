@@ -91,11 +91,14 @@
     <string name="sync_step_waiting">Not started</string>
 
     <string name="settings_refresh_now">Refresh now</string>
+    <string name="settings_refresh_now_summary">Download the playlist and guide again</string>
     <string name="settings_pull_to_refresh">Pull down to refresh</string>
     <string name="settings_pull_to_refresh_summary">Pulling down on a list downloads the playlist and guide again</string>
+    <string name="settings_last_refreshed">Last refreshed</string>
     <string name="settings_last_synced">Updated %1$s</string>
     <string name="settings_never_synced">Not updated yet</string>
     <string name="settings_last_error">Last refresh failed: %1$s</string>
+    <string name="sync_updating">Updating…</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_sign_out_summary">Reset Tuned to how it was when installed</string>
     <string name="settings_sign_out_title">Sign out?</string>
@@ -455,6 +458,12 @@
     <string name="filter_recent">Recent</string>
     <string name="sort_chip">Sort</string>
     <string name="sort_chip_a11y">Sort: %1$s</string>
+    <string name="layout_chip">Layout</string>
+    <string name="layout_chip_a11y">Layout: %1$s</string>
+    <string name="layout_comfortable">Comfortable</string>
+    <string name="layout_compact">Compact</string>
+    <string name="layout_show_ratings">Show ratings</string>
+    <string name="layout_show_watched">Show watched</string>
     <string name="sort_provider">Playlist order</string>
     <string name="sort_added">Recently added</string>
     <string name="sort_year">Newest</string>
@@ -462,6 +471,11 @@
     <string name="sort_rating_preparing">Getting ratings ready…</string>
     <string name="sort_rating_progress">Getting ratings: %1$s of %2$s</string>
     <string name="sort_title">A to Z</string>
+    <!-- Movies/Shows language chip (first-class beside Sort); reuses live_filters_language for the bare chip. -->
+    <string name="title_language_chip_a11y">Language: %1$s</string>
+    <string name="title_language_movies">Filter movies</string>
+    <string name="title_language_shows">Filter shows</string>
+    <string name="title_language_none">No titles match this language</string>
     <string name="live_filters">Filters</string>
     <string name="live_filters_title">Filter channels</string>
     <string name="live_filters_type">Type</string>
@@ -499,6 +513,9 @@
     <string name="live_filter_catch_up">Catch-up</string>
     <string name="live_filter_watched">Recently watched</string>
     <string name="continue_watching">Continue watching</string>
+    <string name="continue_syncing">Syncing…</string>
+    <string name="continue_synced_just_now">Synced just now</string>
+    <string name="continue_sync_failed">Couldn\'t sync</string>
     <string name="continue_episode">%1$s · S%2$d E%3$d</string>
     <string name="continue_edit">Edit</string>
     <string name="continue_remove">Remove from Continue watching</string>

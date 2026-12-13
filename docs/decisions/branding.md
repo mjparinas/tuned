@@ -43,6 +43,8 @@ The cross-fade chosen on 2026-11-28 is removed. Melvin: "can you remove all thos
 
 ## Acknowledging a tap (2026-12-05)
 
+**TV kinetic polish** (2026-12-12). Focus ease-out at 110 ms, For you shelf scroll that keeps its place when QuietStart fills rows, and no fling thrash on a TV remote — feel first, no new chrome ([TV](tv.md), [home](home.md)).
+
 A delight audit found the phone app rarely acknowledged what the person had just done. Three small answers, all quiet and none blocking:
 
 - **The heart and the bell pop.** The favourite heart and the guide's reminder bell used to swap icons instantly. They now shrink and spring back past full size in about 200 ms when tapped (`ui/common/PopIcon.kt`), with a light tick ([accessibility](accessibility.md)). Only a change animates, never the first draw, and the scale is read in the draw phase, so a long list of hearts costs nothing until one is tapped. Lighter mode swaps the icon without the pop, like its still skeletons and picture fades ([speed](speed.md)). This is not a screen transition; screens still open instantly.

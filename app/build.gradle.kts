@@ -25,6 +25,9 @@ android {
         buildConfigField("String", "OPENSUBTITLES_API_KEY", "\"$openSubtitlesKey\"")
         // The app's TMDB key (a v4 read token or v3 key) from the release secret, never committed; without it TMDB is off.
         buildConfigField("String", "TMDB_API_KEY", "\"${System.getenv("TMDB_API_KEY").orEmpty()}\"")
+        // MDBList key for Tomatometer, Popcornmeter and IMDb on film/show pages (docs/decisions/player.md); without it
+        // those badges stay off. From the MDBLIST_API_KEY release secret, never committed.
+        buildConfigField("String", "MDBLIST_API_KEY", "\"${System.getenv("MDBLIST_API_KEY").orEmpty().trim()}\"")
         // Trakt's app keys (docs/decisions/trakt.md): from the release workflow's secrets, never committed. Without
         // them the Trakt settings stay hidden.
         // Signing in on a TV with a phone (docs/decisions/onboarding.md): the relay and phone page, in both builds.

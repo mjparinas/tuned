@@ -268,6 +268,37 @@ internal fun VodImportBar(progress: SyncProgress) {
 }
 
 /**
+ * Scheduled background refresh: same strip as [RefreshBar], quieter wording ("Updating… · … · about 3 min left") so
+ * browsing stays first and people still trust the cache is moving without a Chillio-style blocking splash.
+ */
+@Composable
+internal fun UpdatingBar(progress: SyncProgress) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            SyncText.updating(LocalContext.current, progress),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        SyncProgressBar(progress, Modifier.fillMaxWidth())
+    }
+}
+
+/** Scheduled refresh enqueued but not yet reporting — "Updating…" and a moving bar. */
+@Composable
+internal fun UpdatingStarting() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Text(
+            stringResource(R.string.sync_updating),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        SyncProgressBar(null, Modifier.fillMaxWidth())
+    }
+}
+
+/**
  * The first download finished (delight audit, 2026-12-05): instead of the steps jumping straight to the lists, a tick,
  * "All set" and what came in ("4,212 channels · 9,870 films · 1,204 shows") show for a moment, then the lists. A tap or
  * any remote key goes on at once. Home shows it only after watching the first download, never when the channels were

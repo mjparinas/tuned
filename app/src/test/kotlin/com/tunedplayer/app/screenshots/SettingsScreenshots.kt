@@ -345,6 +345,19 @@ class SettingsScreenshots : Screenshots() {
         overlay = { WhatsNew(SAMPLE_CHANGES, onDismiss = {}) },
     )
 
+    /** Settings › Guide and refresh: Last refreshed so people trust the cache (quiet refresh confidence). */
+    @Test
+    fun lastRefreshed() = shot(
+        "settings-last-refreshed",
+        SettingsPageRoute(SettingsPage.GUIDE.name),
+        wait = text(R.string.settings_last_refreshed),
+        settings =
+            DARK.copy(
+                lastPlaylistSync = System.currentTimeMillis() - 2 * 60 * 60 * 1000L,
+                lastGuideSync = System.currentTimeMillis() - 90 * 60 * 1000L,
+            ),
+    )
+
     /** Settings › Guide and refresh › Notifications, which opens Android's page for the dot on the app icon. */
     @Test
     fun notifications() = shot(

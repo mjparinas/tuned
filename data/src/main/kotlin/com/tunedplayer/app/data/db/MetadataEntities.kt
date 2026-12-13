@@ -35,6 +35,29 @@ data class MetadataEntity(
      * (a row saved before logos were kept, or a summary only).
      */
     val logo: String? = null,
+    /**
+     * TMDB's genres as [com.tunedplayer.app.core.TitleGenre] bits, from the search answer's ids (so a summary has them
+     * too, in any language); null when this answer was kept before genres were, so the genre filters ask again.
+     */
+    val genreMask: Int? = null,
+    /**
+     * Age rating / certification from TMDB (e.g. "PG-13", "TV-14"): the string to show, "" when TMDB has none for the
+     * countries we try, or null when not asked yet (a summary-only row, or a page saved before certifications).
+     */
+    val certification: String? = null,
+    /** Rotten Tomatoes critics score 0–100, or null when unknown. */
+    val tomatoMeter: Int? = null,
+    /** Rotten Tomatoes audience (Popcornmeter) 0–100, or null when unknown. */
+    val popcornMeter: Int? = null,
+    /** IMDb score out of 10, or null when unknown. */
+    val imdbRating: Double? = null,
+    /** IMDb vote count, or null when unknown. */
+    val imdbVotes: Int? = null,
+    /**
+     * When MDBList scores were last asked for this row: null never asked (a row from before scores, or summary only),
+     * 0 asked and nothing came back, otherwise the fetch time.
+     */
+    val scoresFetchedAt: Long? = null,
 )
 
 /**

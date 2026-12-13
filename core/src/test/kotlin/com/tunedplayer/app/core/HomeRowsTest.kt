@@ -11,7 +11,12 @@ class HomeRowsTest {
         assertEquals(HomeRows.DEFAULT, HomeRows.decode(null))
         assertEquals(HomeRows.DEFAULT, HomeRows.decode(""))
         assertEquals(
-            listOf(HomeRows.Id.CONTINUE_WATCHING, HomeRows.Id.FAVOURITES, HomeRows.Id.LIVE_EVENTS),
+            listOf(
+                HomeRows.Id.CONTINUE_WATCHING,
+                HomeRows.Id.NEW_FOR_YOU,
+                HomeRows.Id.FAVOURITES,
+                HomeRows.Id.LIVE_EVENTS,
+            ),
             HomeRows.visible(null),
         )
     }
@@ -21,14 +26,15 @@ class HomeRowsTest {
         val moved =
             HomeRows.move(
                 HomeRows.setVisible(null, HomeRows.Id.RECENTLY_ADDED, true),
-                from = 2,
-                by = -2,
+                from = 3,
+                by = -3,
             )
         assertEquals(moved, HomeRows.encode(HomeRows.decode(moved)))
         assertEquals(
             listOf(
                 HomeRows.Id.RECENTLY_ADDED,
                 HomeRows.Id.CONTINUE_WATCHING,
+                HomeRows.Id.NEW_FOR_YOU,
                 HomeRows.Id.FAVOURITES,
                 HomeRows.Id.LIVE_EVENTS,
             ),
@@ -44,6 +50,7 @@ class HomeRowsTest {
         assertTrue(rows[0].visible)
         assertEquals(HomeRows.Id.CONTINUE_WATCHING, rows[1].id)
         assertFalse(rows[1].visible)
+        assertTrue(rows.any { it.id == HomeRows.Id.NEW_FOR_YOU && it.visible })
         assertTrue(rows.any { it.id == HomeRows.Id.RECENTLY_ADDED && !it.visible })
         assertTrue(rows.any { it.id == HomeRows.Id.LIVE_EVENTS && it.visible })
     }
@@ -61,6 +68,7 @@ class HomeRowsTest {
         assertEquals(
             listOf(
                 HomeRows.Id.CONTINUE_WATCHING,
+                HomeRows.Id.NEW_FOR_YOU,
                 HomeRows.Id.FAVOURITES,
                 HomeRows.Id.LIVE_EVENTS,
             ),

@@ -61,7 +61,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.HomeRows
-import com.tunedplayer.app.core.ScreenLayout
+import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.FavouriteShows
 import com.tunedplayer.app.data.db.ContinueRow
@@ -75,6 +75,7 @@ import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberFastScroll
+import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedGrid
@@ -96,23 +97,26 @@ internal fun MovieGrid(
 ) {
     val movies = vm.movies.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+    val layout by vm.posterLayout.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
     val library: LibraryViewModel = viewModel()
     val watched by library.watched.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(movies, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
         if (movies.firstLoad) {
-            PosterSkeletons()
+            PosterSkeletons(layout.density)
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
+                columns = GridCells.Adaptive(minSize = PosterLayout.posterMinDp(windowWidthDp(), layout.density).dp),
                 state = state,
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(PosterLayout.contentPaddingDp(layout.density).dp),
+                horizontalArrangement = Arrangement.spacedBy(PosterLayout.gapHorizontalDp(layout.density).dp),
+                verticalArrangement = Arrangement.spacedBy(PosterLayout.gapVerticalDp(layout.density).dp),
+                flingBehavior = fling,
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
                 browseRows(
@@ -128,7 +132,10 @@ internal fun MovieGrid(
                         PosterPlaceholder()
                     } else {
                         val favourite = movie.id in favourites
-                        val rating by produceState<Double?>(null, movie.name) { value = vm.rating(movie.name, tv = false) }
+                        // Skip the TMDB lookup when the badge is off so Compact/clean stays cheap to scroll.
+                        val rating by produceState<Double?>(null, movie.name, layout.showRating) {
+                            value = if (layout.showRating) vm.rating(movie.name, tv = false) else null
+                        }
                         // A tap opens the film's page; Play now is in the long-press menu for a straight start.
                         val done = movie.id in watched
                         Poster(
@@ -142,6 +149,9 @@ internal fun MovieGrid(
                             favourite = favourite,
                             rating = rating,
                             watched = done,
+                            showRating = layout.showRating,
+                            showWatched = layout.showWatched,
+                            titleMaxLines = PosterLayout.titleMaxLines(layout.density),
                             onClick = { onOpenMovie(movie.id) },
                             onToggleFavourite = { vm.toggleFavourite(movie.id, favourite) },
                             onPlayNow = { onPlay(movie.id) },
@@ -159,7 +169,9 @@ internal fun MovieGrid(
         }
         GridScrollbar(state, movies.itemCount, alwaysShowScrollbar) { movies.peekOrNull(it)?.groupName }
         NoMatches(movies, vm, ContentKind.MOVIE, onSearchEverything)
+        NoGenreMatches(movies, vm, ContentKind.MOVIE)
         NoPicks(movies, vm, ContentKind.MOVIE)
+        NoLanguageMatches(movies, vm, ContentKind.MOVIE)
     }
 }
 
@@ -175,22 +187,25 @@ internal fun ShowGrid(
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+    val layout by vm.posterLayout.collectAsStateWithLifecycle()
     val library: LibraryViewModel = viewModel()
     val watchedShows by library.watchedShows.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(shows, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
         if (shows.firstLoad) {
-            PosterSkeletons()
+            PosterSkeletons(layout.density)
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
+                columns = GridCells.Adaptive(minSize = PosterLayout.posterMinDp(windowWidthDp(), layout.density).dp),
                 state = state,
-                contentPadding = PaddingValues(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(PosterLayout.contentPaddingDp(layout.density).dp),
+                horizontalArrangement = Arrangement.spacedBy(PosterLayout.gapHorizontalDp(layout.density).dp),
+                verticalArrangement = Arrangement.spacedBy(PosterLayout.gapVerticalDp(layout.density).dp),
+                flingBehavior = fling,
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
                 browseRows(
@@ -218,7 +233,7 @@ internal fun ShowGrid(
                                     .prefetchOnFocus(show.showName, tv = true),
                             title = Titles.display(show.showName),
                             image = art.image,
-                            rating = art.rating,
+                            rating = if (layout.showRating) art.rating else null,
                             show = true,
                             subtitle =
                                 if (show.newEpisodes > 0) {
@@ -232,6 +247,9 @@ internal fun ShowGrid(
                                 },
                             favourite = favourite,
                             watched = done,
+                            showRating = layout.showRating,
+                            showWatched = layout.showWatched,
+                            titleMaxLines = PosterLayout.titleMaxLines(layout.density),
                             onClick = { onOpenShow(show.showKey, show.showName) },
                             onToggleFavourite = { vm.toggleShowFavourite(show.showKey, favourite) },
                             extraMenu =
@@ -247,7 +265,9 @@ internal fun ShowGrid(
         }
         GridScrollbar(state, shows.itemCount, alwaysShowScrollbar) { shows.peekOrNull(it)?.groupName }
         NoMatches(shows, vm, ContentKind.SERIES, onSearchEverything)
+        NoGenreMatches(shows, vm, ContentKind.SERIES)
         NoPicks(shows, vm, ContentKind.SERIES)
+        NoLanguageMatches(shows, vm, ContentKind.SERIES)
     }
 }
 
@@ -270,7 +290,8 @@ private fun GridScrollbar(
 
 /**
  * Home / browse carousels in the profile's order ([HomeRows]): Continue watching, Favourites, Recently added, Trakt's
- * watchlist. Live events belong on Live TV. Only on the full list (no category, favourites or search).
+ * watchlist. New for you is For you only; Live events belong on Live TV. Only on the full list (no category, favourites
+ * or search).
  */
 private fun LazyGridScope.browseRows(
     vm: BrowseViewModel,
@@ -287,6 +308,10 @@ private fun LazyGridScope.browseRows(
                 when (row) {
                     HomeRows.Id.CONTINUE_WATCHING -> {
                         ContinueWatchingBlock(vm, kind, onPlay)
+                    }
+
+                    HomeRows.Id.NEW_FOR_YOU -> {
+                        // For you only; BrowseViewModel is at detekt's LargeClass limit.
                     }
 
                     HomeRows.Id.FAVOURITES -> {
@@ -466,6 +491,7 @@ internal fun ContinueCard(
             .clip(RoundedCornerShape(12.dp))
             .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary)
             .combinedClickable(
+                onClickLabel = stringResource(R.string.a11y_play),
                 onClick = onClick,
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,
@@ -537,12 +563,12 @@ private val RATING_GOLD = Color(0xFFF5C518)
  * the grid's saved scroll position would be cut back to the top, so coming back to the tab would lose the place.
  */
 @Composable
-private fun PosterSkeletons() {
+private fun PosterSkeletons(density: PosterLayout.Density = PosterLayout.Density.COMFORTABLE) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = ScreenLayout.posterMinDp(windowWidthDp()).dp),
-        contentPadding = PaddingValues(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        columns = GridCells.Adaptive(minSize = PosterLayout.posterMinDp(windowWidthDp(), density).dp),
+        contentPadding = PaddingValues(PosterLayout.contentPaddingDp(density).dp),
+        horizontalArrangement = Arrangement.spacedBy(PosterLayout.gapHorizontalDp(density).dp),
+        verticalArrangement = Arrangement.spacedBy(PosterLayout.gapVerticalDp(density).dp),
         userScrollEnabled = false,
         modifier = Modifier.fillMaxSize(),
     ) { items(SKELETON_ROWS) { PosterPlaceholder() } }
