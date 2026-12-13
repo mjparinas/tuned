@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">मदद</string>
+    <string name="help_summary">Tuned कैसे सेट करें, और आम समस्याओं के छोटे जवाब। ज़्यादा चाहिए तो Tuned की गाइड खोलता है।</string>
+    <string name="help_intro">छोटे जवाब और Tuned की गाइड के लिंक। समस्या बताएँ इस्तेमाल करने तक कुछ नहीं भेजा जाता।</string>
+    <string name="help_header_howto">कैसे…</string>
+    <string name="help_header_snags">आम समस्याएँ</string>
+    <string name="help_header_more">और</string>
+    <string name="help_howto_xtream">Xtream Codes प्लेलिस्ट जोड़ें</string>
+    <string name="help_howto_xtream_summary">आपके प्रदाता से सर्वर, उपयोगकर्ता नाम और पासवर्ड</string>
+    <string name="help_howto_m3u">M3U प्लेलिस्ट जोड़ें</string>
+    <string name="help_howto_m3u_summary">प्लेलिस्ट लिंक या इस डिवाइस पर फ़ाइल</string>
+    <string name="help_howto_mac">MAC पोर्टल जोड़ें</string>
+    <string name="help_howto_mac_summary">पोर्टल पता और प्रदाता द्वारा पंजीकृत MAC</string>
+    <string name="help_howto_tv_phone">फ़ोन से टीवी पर साइन इन करें</string>
+    <string name="help_howto_tv_phone_summary">लॉगिन एक बार फ़ोन पर लिखें; टीवी को मिल जाता है</string>
+    <string name="help_howto_guide">टीवी गाइड सेट करें</string>
+    <string name="help_howto_guide_summary">गाइड लिंक, समय क्षेत्र और चैनल मिलान</string>
+    <string name="help_snag_not_working">चैनल नहीं चलते</string>
+    <string name="help_snag_not_working_summary">कुछ लोड नहीं होता, या एक चैनल फेल और बाकी ठीक</string>
+    <string name="help_snag_not_working_answer">अलग समूहों के कुछ चैनल आज़माएँ। अगर सिर्फ़ एक फेल हो तो वह चैनल प्रदाता पर बंद है। अगर सब फेल हों तो सदस्यता जाँचें, कोई और डिवाइस कनेक्शन तो नहीं ले रहा, फिर राउटर और बॉक्स रीस्टार्ट करें। गलत तारीख और समय सुरक्षित कनेक्शन भी तोड़ सकते हैं।</string>
+    <string name="help_snag_buffering">बफ़रिंग या रुकना</string>
+    <string name="help_snag_buffering_summary">तस्वीर बार-बार रुककर आगे पकड़ती है</string>
+    <string name="help_snag_buffering_answer">आमतौर पर प्रदाता का सर्वर या आपका इंटरनेट। इस डिवाइस पर स्पीड टेस्ट करें, राउटर के पास जाएँ या केबल इस्तेमाल करें, और सेटिंग › प्लेबैक › बफ़रिंग में स्मूद (कम रुकावट) चुनें। अगर हर प्लेयर एक ही समय बफ़र करे तो प्रदाता को बताएँ।</string>
+    <string name="help_snag_guide">टीवी गाइड खाली या गलत</string>
+    <string name="help_snag_guide_summary">कोई कार्यक्रम नहीं, या समय एक घंटा गलत</string>
+    <string name="help_snag_guide_answer">Xtream और MAC पोर्टल अपनी गाइड लाते हैं; M3U प्लेलिस्ट को गाइड लिंक चाहिए। सेटिंग › गाइड और रीफ़्रेश तथा समय क्षेत्र जाँचें। एक घंटा गलत एक चैनल उसकी गाइड के कैलेंडर बटन से ठीक हो सकता है।</string>
+    <string name="help_snag_errors">प्रदाता की त्रुटि संदेश</string>
+    <string name="help_snag_errors_summary">साइन-इन अस्वीकृत, समाप्त, या बहुत ज़्यादा कनेक्शन</string>
+    <string name="help_snag_errors_answer">ज़्यादातर संदेश Tuned से नहीं, प्रदाता से आते हैं। समाप्त का मतलब अक्सर सदस्यता खत्म। बहुत ज़्यादा कनेक्शन का मतलब कोई और डिवाइस पहले से देख रहा है। गलत लॉगिन अक्सर सर्वर, नाम या पासवर्ड में टाइपो है।</string>
+    <string name="help_snag_user_agent">सर्वर जो Tuned को मना करते हैं</string>
+    <string name="help_snag_user_agent_summary">चैनल दूसरे ऐप में चलते हैं, यहाँ नहीं</string>
+    <string name="help_snag_user_agent_answer">कुछ सर्वर सिर्फ़ जाने-पहचाने प्लेयर को जवाब देते हैं। सेटिंग › अपडेट और उन्नत › यूज़र एजेंट खोलकर सूची से VLC या दूसरा नाम आज़माएँ, फिर कोई चैनल फिर चलाएँ।</string>
+    <string name="help_snag_open_hint">Tuned की वेबसाइट पर पूरी गाइड में लंबी जाँच सूची और तस्वीरें हैं।</string>
+    <string name="help_open_guide">गाइड खोलें</string>
+    <string name="help_all_guides">सभी गाइड देखें</string>
+    <string name="help_all_guides_summary">tunedplayer.com पर हर कैसे… और समस्या निवारण पोस्ट</string>
+</resources>
