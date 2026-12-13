@@ -218,7 +218,7 @@ export const ru: Strings = {
     personInYourPlaylist: "В вашем плейлисте",
     personInPlaylist: (n: number) => `${n} в вашем плейлисте`,
     personUnavailable: "Не удалось загрузить страницу. Проверьте подключение и попробуйте снова.",
-    personNoCredits: "В TMDB пока нет фильмов или сериалов с этим человеком.",
+    personNoCredits: "Для этого человека пока нет фильмов или сериалов.",
     personNoneInPlaylist: "Ничего из этого нет в вашем плейлисте.",
     personOpen: (name: string) => `Открыть фильмы и сериалы: ${name}`,
     personEpisodes: (n: number) => {
@@ -228,13 +228,11 @@ export const ru: Strings = {
             mod10 === 1 && mod100 !== 11 ? "серия" : mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14) ? "серии" : "серий";
         return `${n} ${word}`;
     },
-    detailsSource: "Данные из The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
         return h && m ? `${h} ч ${m} мин` : h ? `${h} ч` : `${m} мин`;
     },
-    tmdbNotice: "Этот продукт использует API TMDB, но не одобрен и не сертифицирован TMDB.",
     continueWatching: "Продолжить просмотр",
     continueEdit: "Изменить",
     continueRemoveNamed: (name: string) => `Убрать «${name}» из «Продолжить просмотр»`,

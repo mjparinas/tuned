@@ -216,14 +216,6 @@ fun PersonScreen(
                     )
                 }
             }
-            item(key = "source") {
-                Text(
-                    stringResource(R.string.details_source),
-                    Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

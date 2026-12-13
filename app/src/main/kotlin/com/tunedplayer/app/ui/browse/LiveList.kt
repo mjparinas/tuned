@@ -135,6 +135,7 @@ internal fun LiveTab(
                     channels = channels,
                     showNumbers = settings.channelNumbers,
                     alwaysShowScrollbar = settings.alwaysShowScrollbar,
+                    channelColours = settings.channelColours,
                     favourites = favourites,
                     onPlay = playFromList,
                     onOpenGuide = onOpenGuide,
