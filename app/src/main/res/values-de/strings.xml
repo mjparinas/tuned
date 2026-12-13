@@ -440,6 +440,10 @@
     <string name="sort_rating_preparing">Bewertungen werden vorbereitet…</string>
     <string name="sort_rating_progress">Bewertungen werden geladen: %1$s von %2$s</string>
     <string name="sort_title">A bis Z</string>
+    <string name="title_language_chip_a11y">Sprache: %1$s</string>
+    <string name="title_language_movies">Filme filtern</string>
+    <string name="title_language_shows">Serien filtern</string>
+    <string name="title_language_none">Keine Titel passen zu dieser Sprache</string>
     <string name="live_filters">Filter</string>
     <string name="live_filters_title">Sender filtern</string>
     <string name="live_filters_type">Art</string>
