@@ -8,7 +8,6 @@
         <item quantity="other">%1$d новые</item>
     </plurals>
     <string name="new_episodes_channel">Новые серии</string>
-    <string name="new_episodes_notice_line">%1$s · %2$d новых</string>
     <plurals name="new_episodes_notice_many">
         <item quantity="one">%1$d сериал с новыми сериями</item>
         <item quantity="few">%1$d сериала с новыми сериями</item>

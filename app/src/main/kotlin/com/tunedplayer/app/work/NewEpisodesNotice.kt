@@ -93,11 +93,7 @@ object NewEpisodesNotice {
         if (rows.size > 1) {
             builder.setStyle(
                 NotificationCompat.InboxStyle().also { style ->
-                    rows.take(MAX_LINES).forEach { show ->
-                        style.addLine(
-                            context.getString(R.string.new_episodes_notice_line, show.showName, show.newEpisodes),
-                        )
-                    }
+                    rows.take(MAX_LINES).forEach { show -> style.addLine(line(context, show)) }
                 },
             )
         }
@@ -108,11 +104,17 @@ object NewEpisodesNotice {
         context: Context,
         rows: List<ShowSummary>,
     ): String {
-        if (rows.size == 1) {
-            val show = rows.single()
-            return context.getString(R.string.new_episodes_notice_line, show.showName, show.newEpisodes)
-        }
+        if (rows.size == 1) return line(context, rows.single())
         return context.resources.getQuantityString(R.plurals.new_episodes_notice_many, rows.size, rows.size)
+    }
+
+    /** Same "Harbour Town · 2 new" wording the posters use ([R.string.episodes_with_new] + [R.plurals.new_episodes]). */
+    private fun line(
+        context: Context,
+        show: ShowSummary,
+    ): String {
+        val count = context.resources.getQuantityString(R.plurals.new_episodes, show.newEpisodes, show.newEpisodes)
+        return context.getString(R.string.episodes_with_new, show.showName, count)
     }
 
     @SuppressLint("MissingPermission") // allowed() checks POST_NOTIFICATIONS just before

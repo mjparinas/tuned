@@ -6,7 +6,6 @@
         <item quantity="other">%1$d neu</item>
     </plurals>
     <string name="new_episodes_channel">Neue Folgen</string>
-    <string name="new_episodes_notice_line">%1$s · %2$d neu</string>
     <plurals name="new_episodes_notice_many">
         <item quantity="one">%1$d Serie hat neue Folgen</item>
         <item quantity="other">%1$d Serien haben neue Folgen</item>

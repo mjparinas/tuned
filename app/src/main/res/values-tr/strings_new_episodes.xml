@@ -6,7 +6,6 @@
         <item quantity="other">%1$d yeni</item>
     </plurals>
     <string name="new_episodes_channel">Yeni bölümler</string>
-    <string name="new_episodes_notice_line">%1$s · %2$d yeni</string>
     <plurals name="new_episodes_notice_many">
         <item quantity="one">%1$d dizide yeni bölümler var</item>
         <item quantity="other">%1$d dizide yeni bölümler var</item>

@@ -10,7 +10,6 @@
         <item quantity="other">%1$d جديدة</item>
     </plurals>
     <string name="new_episodes_channel">حلقات جديدة</string>
-    <string name="new_episodes_notice_line">%1$s · %2$d جديدة</string>
     <plurals name="new_episodes_notice_many">
         <item quantity="zero">%1$d مسلسلات بها حلقات جديدة</item>
         <item quantity="one">%1$d مسلسل به حلقات جديدة</item>
