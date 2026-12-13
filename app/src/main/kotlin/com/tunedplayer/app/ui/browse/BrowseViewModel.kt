@@ -129,8 +129,11 @@ private data class LiveRegionsQuery(
     val adult: Boolean,
 )
 
-/** One per section. Lists are paged straight from Room, so 50,000 movies scroll as fast as 50. */
-@Suppress("TooManyFunctions") // Each browse shelf and filter owns a flow; custom Home carousels join that set.
+/**
+ * One per section. Lists are paged straight from Room, so 50,000 movies scroll as fast as 50. Each browse shelf and
+ * filter owns a flow; Open on Favourites and empty-tab counts join that set rather than a second ViewModel.
+ */
+@Suppress("TooManyFunctions", "LargeClass")
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 class BrowseViewModel(
     app: Application,
@@ -733,12 +736,35 @@ class BrowseViewModel(
             .mapLatest { container.db.libraryCounts().counts() }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryCounts(0, 0, 0))
 
+    /**
+     * Catalogue presence after adult/kids and hide filters — Home drops Movies/Shows when the matching count is zero.
+     * Raw [libraryCountsFlow] stays for import banners (unfiltered totals).
+     */
+    val visibleLibraryCountsFlow: StateFlow<LibraryCounts> =
+        combine(
+            items.countFlow(),
+            settings.map { it?.hiddenKeys().orEmpty() to (it?.showAdult ?: false) }.distinctUntilChanged(),
+        ) { _, filter -> filter }
+            .mapLatest { (hidden, adult) -> container.db.libraryCounts().visibleCounts(hidden, adult) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryCounts(0, 0, 0))
+
     val lastError = settings.map { it?.lastSyncError.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
     fun refresh() = container.scheduler.refreshNow()
 
     /** How many channels, films and shows the first download brought in, for its "All set" moment. */
     suspend fun libraryCounts(): LibraryCounts = container.db.libraryCounts().counts()
+
+    /**
+     * Settings › Open on › Favourites: Live TV with the Favourites chip on. Waits for the profile's saved filters so
+     * this wins over a restored All/category chip for that open.
+     */
+    fun openLiveFavourites() {
+        viewModelScope.launchSafely("BrowseViewModel") {
+            withTimeoutOrNull(RESTORE_WAIT_MS) { restored.first { it } }
+            filter(ContentKind.LIVE).value = Filter.Favourites
+        }
+    }
 
     /** Home has drawn: the work held for a quiet start can begin ([com.tunedplayer.app.work.QuietStart]). */
     fun homeShown() {

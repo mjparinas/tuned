@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.ui.common.TvBrand
 import com.tunedplayer.app.ui.common.VpnBadge
@@ -83,6 +84,10 @@ internal fun HomeRail(
     onOpenDownloads: () -> Unit,
     /** Null on a kids profile, which has no way into Settings. */
     onOpenSettings: (() -> Unit)?,
+    /** Whether the library is empty yet; Movies/Shows stay until presence is known. */
+    empty: Boolean? = null,
+    /** Visible catalogue counts after adult/kids filters; zeros hide Movies/Shows. */
+    counts: LibraryCounts = LibraryCounts(0, 0, 0),
     /** On a TV only: search and the profile, which a tablet keeps in the menu beside search. */
     tvExtras: RailExtras? = null,
 ) {
@@ -116,6 +121,7 @@ internal fun HomeRail(
                 )
             }
             tabs.forEachIndexed { index, t ->
+                if (hideEmptyCatalogueTab(t.kind, empty, counts)) return@forEachIndexed
                 NavigationRailItem(
                     selected = index == selected,
                     onClick = { onSelect(index) },

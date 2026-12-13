@@ -208,7 +208,7 @@ The table covers all 92 keys in `data/src/main/kotlin/com/tunedplayer/app/data/S
 | `tv_offset_x`            | `i`   | Pass through     | Overscan calibration stays device-local on Tizen/Vega; Android TV's value passes through untouched.                       |
 | `tv_offset_y`            | `i`   | Pass through     | Same as `tv_offset_x`.                                                                                                    |
 | `tv_zoom`                | `f`   | Pass through     | Same as `tv_offset_x`.                                                                                                    |
-| `start_tab`              | `s`   | Sync             | Settings › Open on on both TVs (For you, Live TV, Movies, Shows, Where I left off); Start on the last channel still wins. |
+| `start_tab`              | `s`   | Sync             | Settings › Open on on both TVs (For you, Live TV, Favourites → Live until chip follow-up, Movies, Shows, Where I left off); Start on the last channel still wins. |
 | `last_tab`               | `i`   | Not applicable   | Android `.notBackedUp()`; local session tab.                                                                              |
 | `show_guide_in_list`     | `b`   | Pass through     | Phone list toggle; TVs always show Now and Next.                                                                          |
 | `live_grid`              | `b`   | Sync             | Live TV grid vs list (`guideGrid` on Tizen, `liveGrid` on Vega).                                                          |

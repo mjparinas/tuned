@@ -35,17 +35,13 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TravelExplore
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AssistChip
@@ -87,7 +83,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -136,22 +131,6 @@ import com.tunedplayer.app.ui.settings.ProfileBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-internal data class Tab(
-    /** Null is For you, which is not a catalogue. */
-    val kind: ContentKind?,
-    val label: Int,
-    val icon: ImageVector,
-    val search: Int,
-)
-
-internal val tabs =
-    listOf(
-        Tab(null, R.string.tab_for_you, Icons.Filled.Home, R.string.search_everything),
-        Tab(ContentKind.LIVE, R.string.tab_live, Icons.Filled.Tv, R.string.search_live),
-        Tab(ContentKind.MOVIE, R.string.tab_movies, Icons.Filled.Movie, R.string.search_movies),
-        Tab(ContentKind.SERIES, R.string.tab_shows, Icons.Filled.VideoLibrary, R.string.search_shows),
-    )
-
 @Composable
 fun HomeScreen(
     settings: AppSettings,
@@ -171,25 +150,30 @@ fun HomeScreen(
     onCustomizeHomeRows: () -> Unit = {},
     vm: BrowseViewModel = viewModel(),
 ) {
-    val start =
-        when (settings.startTab) {
-            StartTab.HOME -> 0
-            StartTab.LIVE -> 1
-            StartTab.MOVIES -> 2
-            StartTab.SHOWS -> 3
-            StartTab.LAST -> settings.lastTab.coerceIn(0, tabs.lastIndex)
-        }
+    val empty by vm.empty.collectAsStateWithLifecycle()
+    val visibleCounts by vm.visibleLibraryCountsFlow.collectAsStateWithLifecycle()
+    val start = startTabIndex(settings.startTab, settings.lastTab, empty, visibleCounts)
     var selected by rememberSaveable { mutableIntStateOf(start) }
     val tab = tabs[selected]
     // Each tab keeps its place: its scroll position and, on a TV, the item the remote was on, so switching to Movies
     // and back to Live TV lands where it was left (Melvin, 2026-11-28: "Even if things take long to load there are
     // things we can do to make it appear quick").
     val tabPlaces = rememberSaveableStateHolder()
-    val empty by vm.empty.collectAsStateWithLifecycle()
     val firstRun = empty == true
     // The first download, watched from here, ends with a moment of "All set" and what came in (see [AllSet]).
     var allSet by remember { mutableStateOf<LibraryCounts?>(null) }
     var sawFirstRun by rememberSaveable { mutableStateOf(false) }
+    // Open on Favourites: Live TV with the Favourites chip already on (phone timeline vs list still from Settings).
+    LaunchedEffect(settings.startTab) {
+        if (settings.startTab == StartTab.FAVOURITES) vm.openLiveFavourites()
+    }
+    // Counts land after the first frame: leave a dead Movies/Shows tab once presence is known.
+    LaunchedEffect(empty, visibleCounts.films, visibleCounts.shows, selected) {
+        if (!hideEmptyCatalogueTab(tabs[selected].kind, empty, visibleCounts)) return@LaunchedEffect
+        val next = startTabIndex(settings.startTab, settings.lastTab, empty, visibleCounts)
+        selected = next
+        vm.rememberTab(next)
+    }
     LaunchedEffect(empty) {
         if (empty == true) sawFirstRun = true
         if (empty != false || !sawFirstRun) return@LaunchedEffect
@@ -288,6 +272,8 @@ fun HomeScreen(
                     onSelect = select,
                     onOpenDownloads = openDownloads,
                     onOpenSettings = openSettings,
+                    empty = empty,
+                    counts = visibleCounts,
                     // On a TV the menu's other items move to the rail too.
                     tvExtras =
                         if (tv) {
@@ -367,6 +353,7 @@ fun HomeScreen(
                     if (!rail) {
                         NavigationBar {
                             tabs.forEachIndexed { index, t ->
+                                if (hideEmptyCatalogueTab(t.kind, empty, visibleCounts)) return@forEachIndexed
                                 NavigationBarItem(
                                     selected = !downloads && index == selected,
                                     onClick = { select(index) },

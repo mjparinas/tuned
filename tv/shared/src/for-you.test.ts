@@ -36,6 +36,7 @@ test("Open on reads Android's StartTab: For you by default, Where I left off fal
     assert.equal(openingTab(undefined, null), "forYou");
     assert.equal(openingTab("HOME", "live"), "forYou");
     assert.equal(openingTab("LIVE", null), "live");
+    assert.equal(openingTab("FAVOURITES", null), "live");
     assert.equal(openingTab("MOVIES", null), "movies");
     assert.equal(openingTab("SHOWS", null), "shows");
     assert.equal(openingTab("LAST", "shows"), "shows");
