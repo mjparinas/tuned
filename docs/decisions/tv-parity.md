@@ -198,102 +198,102 @@ Before this change, the shared two-way path handled `pure_black`, `accent`, `liv
 
 The table covers all 92 keys in `data/src/main/kotlin/com/tunedplayer/app/data/SettingFields.kt`. The shared tests check that every Android key belongs to exactly one category. For settings whose TV controls are still in development, the TV keeps the account value until its local settings expose the field.
 
-| Key                      | Wire  | Decision         | Reason                                                                                                                    |
-| ------------------------ | ----- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `theme`                  | `s`   | Pass through     | TVs are always dark; phone light/system theme stays untouched in `copy.settings`.                                         |
-| `dynamic_colour`         | `b`   | Pass through     | Android 12+ Material You wallpaper colour; phone-only.                                                                    |
-| `pure_black`             | `b`   | Sync             | Settings › Appearance › Pure black on both TVs.                                                                           |
-| `accent`                 | `s`   | Sync             | Settings › Appearance › Accent colour on both TVs.                                                                        |
-| `lighter_mode`           | `s`   | Not applicable   | Android `.notBackedUp()`; per-device hardware performance.                                                                |
-| `warm_next_screens`      | `b`   | Not applicable   | Android `.notBackedUp()`; per-device speculative warm.                                                                    |
-| `tv_offset_x`            | `i`   | Pass through     | Overscan calibration stays device-local on Tizen/Vega; Android TV's value passes through untouched.                       |
-| `tv_offset_y`            | `i`   | Pass through     | Same as `tv_offset_x`.                                                                                                    |
-| `tv_zoom`                | `f`   | Pass through     | Same as `tv_offset_x`.                                                                                                    |
+| Key                      | Wire  | Decision         | Reason                                                                                                                                                            |
+| ------------------------ | ----- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme`                  | `s`   | Pass through     | TVs are always dark; phone light/system theme stays untouched in `copy.settings`.                                                                                 |
+| `dynamic_colour`         | `b`   | Pass through     | Android 12+ Material You wallpaper colour; phone-only.                                                                                                            |
+| `pure_black`             | `b`   | Sync             | Settings › Appearance › Pure black on both TVs.                                                                                                                   |
+| `accent`                 | `s`   | Sync             | Settings › Appearance › Accent colour on both TVs.                                                                                                                |
+| `lighter_mode`           | `s`   | Not applicable   | Android `.notBackedUp()`; per-device hardware performance.                                                                                                        |
+| `warm_next_screens`      | `b`   | Not applicable   | Android `.notBackedUp()`; per-device speculative warm.                                                                                                            |
+| `tv_offset_x`            | `i`   | Pass through     | Overscan calibration stays device-local on Tizen/Vega; Android TV's value passes through untouched.                                                               |
+| `tv_offset_y`            | `i`   | Pass through     | Same as `tv_offset_x`.                                                                                                                                            |
+| `tv_zoom`                | `f`   | Pass through     | Same as `tv_offset_x`.                                                                                                                                            |
 | `start_tab`              | `s`   | Sync             | Settings › Open on on both TVs (For you, Live TV, Favourites → Live until chip follow-up, Movies, Shows, Where I left off); Start on the last channel still wins. |
-| `last_tab`               | `i`   | Not applicable   | Android `.notBackedUp()`; local session tab.                                                                              |
-| `show_guide_in_list`     | `b`   | Pass through     | Phone list toggle; TVs always show Now and Next.                                                                          |
-| `live_grid`              | `b`   | Sync             | Live TV grid vs list (`guideGrid` on Tizen, `liveGrid` on Vega).                                                          |
-| `movie_sort`             | `s`   | Sync             | Movies tab sort order on both TVs.                                                                                        |
-| `show_sort`              | `s`   | Sync             | Shows tab sort order on both TVs.                                                                                         |
-| `channel_numbers`        | `b`   | Sync             | Channel numbers on Live TV rows on both TVs.                                                                              |
-| `always_show_scrollbar`  | `b`   | Pass through     | Phone touch scrollbar chrome.                                                                                             |
-| `start_on_last_channel`  | `b`   | Sync             | Fresh launch opens the last live channel on both TVs.                                                                     |
-| `pull_to_refresh`        | `b`   | Pass through     | Phone touch gesture.                                                                                                      |
-| `pinned_groups`          | `s`   | Sync             | Pinned category chips on both TVs.                                                                                        |
-| `ordered_groups`         | `s`   | Sync             | Custom category chip order on both TVs (pins still first).                                                                |
-| `app_shortcuts`          | `b`   | Pass through     | Android launcher long-press icon shortcuts.                                                                               |
-| `hidden_regions`         | `set` | Sync             | Settings › Countries and languages on both TVs.                                                                           |
-| `seen_regions`           | `set` | Not applicable   | Android `.notBackedUp()`; each device tracks its own catalogue's regions.                                                 |
-| `hidden_groups`          | `set` | Sync             | Hidden category chips on both TVs.                                                                                        |
-| `hide_dead_channels`     | `b`   | Sync             | Settings › Channel health › Hide channels that keep failing on both TVs.                                                  |
-| `hide_failed_on_play`    | `b`   | Sync             | Settings › Channel health › Hide channels that won't play on both TVs.                                                    |
-| `hide_placeholders`      | `b`   | Sync             | Settings › Channel health › Hide empty event channels on both TVs.                                                        |
-| `hide_247`               | `b`   | Sync             | Hide 24/7 channels/titles on both TVs.                                                                                    |
-| `followed_events`        | `set` | Sync (read-only) | Read via `followsFromBackup` on both TVs; edits stay on phone/web and pass through untouched.                             |
-| `playlist_refresh_hours` | `i`   | Sync             | Periodic playlist refresh interval on both TVs.                                                                           |
-| `guide_refresh_hours`    | `i`   | Pass through     | Android WorkManager separate guide refresh interval.                                                                      |
-| `reminder_lead_minutes`  | `i`   | Sync             | Reminder lead on both TVs.                                                                                                |
-| `guide_days`             | `i`   | Sync             | Supported by both TVs' smaller settings.                                                                                  |
-| `guide_offset_minutes`   | `i`   | Sync             | Whole-guide time offset on both TVs.                                                                                      |
-| `time_zone`              | `s`   | Pass through     | Guide/event time zone override; not exposed on Tizen/Vega.                                                                |
-| `unmetered_only`         | `b`   | Pass through     | Phone cellular/metered-network policy.                                                                                    |
-| `refresh_requested_at`   | `l`   | Sync (read-only) | Read via `refreshRequestedAt` on both TVs to trigger website-requested refresh; preserved untouched.                      |
-| `keep_playlist_copies`   | `b`   | Pass through     | TVs always keep cached playlist copies (Tizen IndexedDB / Vega newest 3).                                                 |
-| `load_episodes_on_open`  | `b`   | Not applicable   | Android `.notBackedUp()`; per-device memory choice.                                                                       |
-| `skip_hidden_at_import`  | `b`   | Not applicable   | Android `.notBackedUp()`; per-device import choice.                                                                       |
-| `last_playlist_sync`     | `l`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                    |
-| `last_guide_sync`        | `l`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                    |
-| `last_sync_error`        | `s`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                    |
-| `server_timezone`        | `s`   | Not applicable   | Android `.notBackedUp()`; per-device server metadata.                                                                     |
-| `buffer`                 | `s`   | Pass through     | Media3 ExoPlayer LoadControl buffer preset.                                                                               |
-| `audio_language`         | `s`   | Sync             | Preferred audio track language on both TVs.                                                                               |
-| `resume_playback`        | `b`   | Sync             | Supported by both TVs' player preferences.                                                                                |
-| `auto_play_next`         | `b`   | Sync             | Play next episode automatically on both TVs.                                                                              |
-| `backup_copies`          | `b`   | Sync             | Try backup copies when a live channel fails on both TVs.                                                                  |
-| `match_frame_rate`       | `b`   | Pass through     | Media3 / Android display frame-rate API; not possible on Tizen/Vega.                                                      |
-| `audio_delay_ms`         | `i`   | Not applicable   | Android `.notBackedUp()`; per-device speaker lag.                                                                         |
-| `tunneled_playback`      | `b`   | Not applicable   | Android `.notBackedUp()`; per-device hardware choice.                                                                     |
-| `live_rewind_minutes`    | `i`   | Pass through     | Android local LiveBuffer; OS-blocked on Tizen/Vega.                                                                       |
-| `record_padding_minutes` | `i`   | Sync             | Supported by both TVs' smaller settings.                                                                                  |
-| `picture_in_picture`     | `b`   | Pass through     | Android PiP; not possible on Tizen/Vega.                                                                                  |
-| `mini_player`            | `b`   | Pass through     | Android Back mini player; not possible on Tizen/Vega.                                                                     |
-| `background_play`        | `b`   | Pass through     | Phone background audio; OS-blocked on Tizen/Vega.                                                                         |
-| `media_buttons`          | `b`   | Pass through     | Phone Bluetooth/headphone/Assistant media buttons.                                                                        |
-| `player_gestures`        | `b`   | Pass through     | Phone touch swipe gestures.                                                                                               |
-| `auto_reconnect`         | `b`   | Sync             | Retry dropped live stream on both TVs.                                                                                    |
-| `landscape_playback`     | `b`   | Pass through     | Phone screen rotation lock.                                                                                               |
-| `video_fit`              | `s`   | Sync             | Supported by both TVs' player preferences.                                                                                |
-| `controls_timeout_ms`    | `i`   | Sync             | Supported by both TVs' player preferences.                                                                                |
-| `seek_back_ms`           | `l`   | Sync             | Supported by both TVs' player preferences.                                                                                |
-| `seek_forward_ms`        | `l`   | Sync             | Supported by both TVs' player preferences.                                                                                |
-| `skip_intro_ms`          | `l`   | Sync             | Skip intro jump length on both TVs.                                                                                       |
-| `skip_credits_ms`        | `l`   | Sync             | Skip credits button length on both TVs.                                                                                   |
-| `tune_timeout_ms`        | `i`   | Sync             | Auto-tune wait before trying next stream on both TVs.                                                                     |
-| `tune_min_height`        | `i`   | Pass through     | Auto-tune minimum video height; TV URL-mode players don't reliably report height.                                         |
-| `cc_enabled`             | `b`   | Sync             | Settings › Captions › Show captions on both TVs.                                                                          |
-| `cc_language`            | `s`   | Sync             | Settings › Captions › Language (and OpenSubtitles language) on both TVs.                                                  |
-| `cc_replay`              | `b`   | Sync             | Settings › Captions › Replay with captions on both TVs.                                                                   |
-| `cc_scale`               | `f`   | Sync             | Settings › Captions › Text size on both TVs.                                                                              |
-| `cc_text`                | `i`   | Sync             | Settings › Captions › Text colour on both TVs (signed 32-bit ARGB int on wire).                                           |
-| `cc_background`          | `i`   | Sync             | Settings › Captions › Background colour on both TVs.                                                                      |
-| `cc_background_opacity`  | `f`   | Sync             | Settings › Captions › Background opacity on both TVs.                                                                     |
-| `cc_window`              | `i`   | Sync             | Settings › Captions › Window colour on both TVs.                                                                          |
-| `cc_edge`                | `s`   | Sync             | Settings › Captions › Edge style on both TVs.                                                                             |
-| `cc_edge_color`          | `i`   | Sync             | Settings › Captions › Edge colour on both TVs.                                                                            |
-| `cc_font`                | `s`   | Sync             | Settings › Captions › Font on both TVs.                                                                                   |
-| `cc_bold`                | `b`   | Sync             | Settings › Captions › Bold on both TVs.                                                                                   |
-| `cc_override`            | `b`   | Sync             | Settings › Captions › Override stream style on both TVs.                                                                  |
-| `cc_bottom`              | `f`   | Sync             | Settings › Captions › Bottom margin on both TVs.                                                                          |
-| `auto_subtitles`         | `b`   | Sync             | Auto-fetch OpenSubtitles when no stream captions exist on both TVs.                                                       |
-| `user_agent`             | `s`   | Pass through     | Custom HTTP User-Agent; restricted on browser/TV HTTP stacks.                                                             |
-| `check_updates`          | `b`   | Pass through     | GitHub self-updater; stores update Tizen/Vega.                                                                            |
-| `usage_stats`            | `s`   | Not applicable   | Android `.notBackedUp()`; per-device consent.                                                                             |
-| `auto_report`            | `b`   | Not applicable   | Android `.notBackedUp()`; per-device crash digest choice.                                                                 |
-| `ask_profile_at_start`   | `b`   | Pass through     | TVs always ask "Who's watching?" when multiple profiles exist.                                                            |
-| `profile_id`             | `l`   | Not applicable   | Android `.notBackedUp()`; local active profile mirror.                                                                    |
-| `kids_profile`           | `b`   | Not applicable   | Android `.notBackedUp()`; local active profile mirror.                                                                    |
-| `profile_count`          | `i`   | Not applicable   | Android `.notBackedUp()`; local profile count mirror.                                                                     |
-| `profiles_seen`          | `s`   | Not applicable   | Android `.notBackedUp()`; local profile mirror.                                                                           |
+| `last_tab`               | `i`   | Not applicable   | Android `.notBackedUp()`; local session tab.                                                                                                                      |
+| `show_guide_in_list`     | `b`   | Pass through     | Phone list toggle; TVs always show Now and Next.                                                                                                                  |
+| `live_grid`              | `b`   | Sync             | Live TV grid vs list (`guideGrid` on Tizen, `liveGrid` on Vega).                                                                                                  |
+| `movie_sort`             | `s`   | Sync             | Movies tab sort order on both TVs.                                                                                                                                |
+| `show_sort`              | `s`   | Sync             | Shows tab sort order on both TVs.                                                                                                                                 |
+| `channel_numbers`        | `b`   | Sync             | Channel numbers on Live TV rows on both TVs.                                                                                                                      |
+| `always_show_scrollbar`  | `b`   | Pass through     | Phone touch scrollbar chrome.                                                                                                                                     |
+| `start_on_last_channel`  | `b`   | Sync             | Fresh launch opens the last live channel on both TVs.                                                                                                             |
+| `pull_to_refresh`        | `b`   | Pass through     | Phone touch gesture.                                                                                                                                              |
+| `pinned_groups`          | `s`   | Sync             | Pinned category chips on both TVs.                                                                                                                                |
+| `ordered_groups`         | `s`   | Sync             | Custom category chip order on both TVs (pins still first).                                                                                                        |
+| `app_shortcuts`          | `b`   | Pass through     | Android launcher long-press icon shortcuts.                                                                                                                       |
+| `hidden_regions`         | `set` | Sync             | Settings › Countries and languages on both TVs.                                                                                                                   |
+| `seen_regions`           | `set` | Not applicable   | Android `.notBackedUp()`; each device tracks its own catalogue's regions.                                                                                         |
+| `hidden_groups`          | `set` | Sync             | Hidden category chips on both TVs.                                                                                                                                |
+| `hide_dead_channels`     | `b`   | Sync             | Settings › Channel health › Hide channels that keep failing on both TVs.                                                                                          |
+| `hide_failed_on_play`    | `b`   | Sync             | Settings › Channel health › Hide channels that won't play on both TVs.                                                                                            |
+| `hide_placeholders`      | `b`   | Sync             | Settings › Channel health › Hide empty event channels on both TVs.                                                                                                |
+| `hide_247`               | `b`   | Sync             | Hide 24/7 channels/titles on both TVs.                                                                                                                            |
+| `followed_events`        | `set` | Sync (read-only) | Read via `followsFromBackup` on both TVs; edits stay on phone/web and pass through untouched.                                                                     |
+| `playlist_refresh_hours` | `i`   | Sync             | Periodic playlist refresh interval on both TVs.                                                                                                                   |
+| `guide_refresh_hours`    | `i`   | Pass through     | Android WorkManager separate guide refresh interval.                                                                                                              |
+| `reminder_lead_minutes`  | `i`   | Sync             | Reminder lead on both TVs.                                                                                                                                        |
+| `guide_days`             | `i`   | Sync             | Supported by both TVs' smaller settings.                                                                                                                          |
+| `guide_offset_minutes`   | `i`   | Sync             | Whole-guide time offset on both TVs.                                                                                                                              |
+| `time_zone`              | `s`   | Pass through     | Guide/event time zone override; not exposed on Tizen/Vega.                                                                                                        |
+| `unmetered_only`         | `b`   | Pass through     | Phone cellular/metered-network policy.                                                                                                                            |
+| `refresh_requested_at`   | `l`   | Sync (read-only) | Read via `refreshRequestedAt` on both TVs to trigger website-requested refresh; preserved untouched.                                                              |
+| `keep_playlist_copies`   | `b`   | Pass through     | TVs always keep cached playlist copies (Tizen IndexedDB / Vega newest 3).                                                                                         |
+| `load_episodes_on_open`  | `b`   | Not applicable   | Android `.notBackedUp()`; per-device memory choice.                                                                                                               |
+| `skip_hidden_at_import`  | `b`   | Not applicable   | Android `.notBackedUp()`; per-device import choice.                                                                                                               |
+| `last_playlist_sync`     | `l`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                                                            |
+| `last_guide_sync`        | `l`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                                                            |
+| `last_sync_error`        | `s`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                                                            |
+| `server_timezone`        | `s`   | Not applicable   | Android `.notBackedUp()`; per-device server metadata.                                                                                                             |
+| `buffer`                 | `s`   | Pass through     | Media3 ExoPlayer LoadControl buffer preset.                                                                                                                       |
+| `audio_language`         | `s`   | Sync             | Preferred audio track language on both TVs.                                                                                                                       |
+| `resume_playback`        | `b`   | Sync             | Supported by both TVs' player preferences.                                                                                                                        |
+| `auto_play_next`         | `b`   | Sync             | Play next episode automatically on both TVs.                                                                                                                      |
+| `backup_copies`          | `b`   | Sync             | Try backup copies when a live channel fails on both TVs.                                                                                                          |
+| `match_frame_rate`       | `b`   | Pass through     | Media3 / Android display frame-rate API; not possible on Tizen/Vega.                                                                                              |
+| `audio_delay_ms`         | `i`   | Not applicable   | Android `.notBackedUp()`; per-device speaker lag.                                                                                                                 |
+| `tunneled_playback`      | `b`   | Not applicable   | Android `.notBackedUp()`; per-device hardware choice.                                                                                                             |
+| `live_rewind_minutes`    | `i`   | Pass through     | Android local LiveBuffer; OS-blocked on Tizen/Vega.                                                                                                               |
+| `record_padding_minutes` | `i`   | Sync             | Supported by both TVs' smaller settings.                                                                                                                          |
+| `picture_in_picture`     | `b`   | Pass through     | Android PiP; not possible on Tizen/Vega.                                                                                                                          |
+| `mini_player`            | `b`   | Pass through     | Android Back mini player; not possible on Tizen/Vega.                                                                                                             |
+| `background_play`        | `b`   | Pass through     | Phone background audio; OS-blocked on Tizen/Vega.                                                                                                                 |
+| `media_buttons`          | `b`   | Pass through     | Phone Bluetooth/headphone/Assistant media buttons.                                                                                                                |
+| `player_gestures`        | `b`   | Pass through     | Phone touch swipe gestures.                                                                                                                                       |
+| `auto_reconnect`         | `b`   | Sync             | Retry dropped live stream on both TVs.                                                                                                                            |
+| `landscape_playback`     | `b`   | Pass through     | Phone screen rotation lock.                                                                                                                                       |
+| `video_fit`              | `s`   | Sync             | Supported by both TVs' player preferences.                                                                                                                        |
+| `controls_timeout_ms`    | `i`   | Sync             | Supported by both TVs' player preferences.                                                                                                                        |
+| `seek_back_ms`           | `l`   | Sync             | Supported by both TVs' player preferences.                                                                                                                        |
+| `seek_forward_ms`        | `l`   | Sync             | Supported by both TVs' player preferences.                                                                                                                        |
+| `skip_intro_ms`          | `l`   | Sync             | Skip intro jump length on both TVs.                                                                                                                               |
+| `skip_credits_ms`        | `l`   | Sync             | Skip credits button length on both TVs.                                                                                                                           |
+| `tune_timeout_ms`        | `i`   | Sync             | Auto-tune wait before trying next stream on both TVs.                                                                                                             |
+| `tune_min_height`        | `i`   | Pass through     | Auto-tune minimum video height; TV URL-mode players don't reliably report height.                                                                                 |
+| `cc_enabled`             | `b`   | Sync             | Settings › Captions › Show captions on both TVs.                                                                                                                  |
+| `cc_language`            | `s`   | Sync             | Settings › Captions › Language (and OpenSubtitles language) on both TVs.                                                                                          |
+| `cc_replay`              | `b`   | Sync             | Settings › Captions › Replay with captions on both TVs.                                                                                                           |
+| `cc_scale`               | `f`   | Sync             | Settings › Captions › Text size on both TVs.                                                                                                                      |
+| `cc_text`                | `i`   | Sync             | Settings › Captions › Text colour on both TVs (signed 32-bit ARGB int on wire).                                                                                   |
+| `cc_background`          | `i`   | Sync             | Settings › Captions › Background colour on both TVs.                                                                                                              |
+| `cc_background_opacity`  | `f`   | Sync             | Settings › Captions › Background opacity on both TVs.                                                                                                             |
+| `cc_window`              | `i`   | Sync             | Settings › Captions › Window colour on both TVs.                                                                                                                  |
+| `cc_edge`                | `s`   | Sync             | Settings › Captions › Edge style on both TVs.                                                                                                                     |
+| `cc_edge_color`          | `i`   | Sync             | Settings › Captions › Edge colour on both TVs.                                                                                                                    |
+| `cc_font`                | `s`   | Sync             | Settings › Captions › Font on both TVs.                                                                                                                           |
+| `cc_bold`                | `b`   | Sync             | Settings › Captions › Bold on both TVs.                                                                                                                           |
+| `cc_override`            | `b`   | Sync             | Settings › Captions › Override stream style on both TVs.                                                                                                          |
+| `cc_bottom`              | `f`   | Sync             | Settings › Captions › Bottom margin on both TVs.                                                                                                                  |
+| `auto_subtitles`         | `b`   | Sync             | Auto-fetch OpenSubtitles when no stream captions exist on both TVs.                                                                                               |
+| `user_agent`             | `s`   | Pass through     | Custom HTTP User-Agent; restricted on browser/TV HTTP stacks.                                                                                                     |
+| `check_updates`          | `b`   | Pass through     | GitHub self-updater; stores update Tizen/Vega.                                                                                                                    |
+| `usage_stats`            | `s`   | Not applicable   | Android `.notBackedUp()`; per-device consent.                                                                                                                     |
+| `auto_report`            | `b`   | Not applicable   | Android `.notBackedUp()`; per-device crash digest choice.                                                                                                         |
+| `ask_profile_at_start`   | `b`   | Pass through     | TVs always ask "Who's watching?" when multiple profiles exist.                                                                                                    |
+| `profile_id`             | `l`   | Not applicable   | Android `.notBackedUp()`; local active profile mirror.                                                                                                            |
+| `kids_profile`           | `b`   | Not applicable   | Android `.notBackedUp()`; local active profile mirror.                                                                                                            |
+| `profile_count`          | `i`   | Not applicable   | Android `.notBackedUp()`; local profile count mirror.                                                                                                             |
+| `profiles_seen`          | `s`   | Not applicable   | Android `.notBackedUp()`; local profile mirror.                                                                                                                   |
 
 Profiles, lists, favourites, history, Trakt/Simkl and follows already used the backup; this change adds the CopyMerge-style join, full settings sync and pass-through, SharedChannels / SharedCatalog upload, catalogue fallback and Back up now. Instant multi-playlist switching is covered above.
 
