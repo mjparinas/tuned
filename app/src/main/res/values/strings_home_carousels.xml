@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_home_carousels">Custom Home</string>
-    <string name="settings_home_carousels_summary">Build your own Trakt list and TMDB Discover shelves</string>
-    <string name="settings_home_carousels_hint">Only titles in your playlist show on Home. Nothing previews a stream. Changes sync with your Tuned account.</string>
+    <string name="settings_home_carousels_summary">Build your own Collections, Live events, Trakt and TMDB shelves</string>
+    <string name="settings_home_carousels_hint">Only titles in your playlist show on Home. Live events carousels filter the guide. Nothing previews a stream. Changes sync with your Tuned account.</string>
     <string name="settings_home_carousels_from_rows">Build your own…</string>
     <string name="settings_home_carousels_add">Add a carousel</string>
     <string name="settings_home_carousels_add_trakt">Add Trakt list</string>
     <string name="settings_home_carousels_add_tmdb">Add TMDB Discover</string>
-    <string name="settings_home_carousels_empty">No custom shelves yet. Add a Trakt list or a TMDB Discover feed.</string>
-    <string name="settings_home_carousels_unavailable">Sign in to Trakt or use a build with a TMDB key to add custom shelves.</string>
+    <string name="settings_home_carousels_add_collection">Add Collection</string>
+    <string name="settings_home_carousels_add_live_events">Add Live events</string>
+    <string name="settings_home_carousels_empty">No custom shelves yet. Add a Collection, a Live events filter, a Trakt list or a TMDB Discover feed.</string>
+    <string name="settings_home_carousels_unavailable">Sign in to Trakt or use a build with a TMDB key to add those shelves. Collections and Live events are always available.</string>
     <string name="settings_home_carousels_edit">Edit %1$s</string>
     <string name="settings_home_carousels_edit_title">Edit carousel</string>
     <string name="settings_home_carousels_remove">Remove</string>
@@ -17,6 +19,8 @@
     <string name="settings_home_carousels_kind">Type</string>
     <string name="settings_home_carousels_kind_trakt">Trakt list</string>
     <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_kind_collection">Collection</string>
+    <string name="settings_home_carousels_kind_live_events">Live events</string>
     <string name="settings_home_carousels_title">Name on Home</string>
     <string name="settings_home_carousels_trakt_list">Your lists</string>
     <string name="settings_home_carousels_trakt_pick">Choose a list</string>
@@ -35,4 +39,11 @@
     <string name="settings_home_carousels_language_hint">Two-letter code such as en or fr. Blank means any.</string>
     <string name="settings_home_carousels_year_from">From year</string>
     <string name="settings_home_carousels_year_to">To year</string>
+    <string name="settings_home_carousels_own_list">Your lists</string>
+    <string name="settings_home_carousels_cover_url">Cover GIF or picture (optional)</string>
+    <string name="settings_home_carousels_cover_url_hint">A link to a GIF or still. Tuned loads it small so scrolling stays smooth.</string>
+    <string name="settings_home_carousels_collection_titles">Titles (one per line)</string>
+    <string name="settings_home_carousels_collection_titles_hint">Only titles in your playlist appear. Use a list above, or type titles here.</string>
+    <string name="settings_home_carousels_event_query">Filter (optional)</string>
+    <string name="settings_home_carousels_event_query_hint">A whole word such as NHL or UFC. Blank shows every live event.</string>
 </resources>

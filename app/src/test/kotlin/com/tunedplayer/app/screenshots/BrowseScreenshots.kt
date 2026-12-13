@@ -28,11 +28,13 @@ import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
+import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.data.SyncProgress
@@ -251,6 +253,43 @@ class BrowseScreenshots : Screenshots() {
             compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_customize)))
         },
     )
+
+    /** For you with a Collection shelf (typed titles matched into the playlist) after QuietStart. */
+    @Test
+    fun forYouCustomHome() {
+        runBlocking(Dispatchers.IO) {
+            HomeCarouselStore(app).set(
+                DARK.profileId,
+                HomeCarousels.encode(
+                    listOf(
+                        HomeCarousels.Carousel(
+                            id = "c1",
+                            kind = HomeCarousels.Kind.COLLECTION,
+                            title = "Weekend picks",
+                            coverUrl = "https://example.com/weekend.gif",
+                            collectionTitles = "Glass Harbour\nHarbour Town",
+                        ),
+                        HomeCarousels.Carousel(
+                            id = "c2",
+                            kind = HomeCarousels.Kind.LIVE_EVENTS,
+                            title = "NHL tonight",
+                            eventQuery = "NHL",
+                        ),
+                    ),
+                ),
+            )
+            app.container.quietStart.openNow()
+        }
+        shot(
+            "browse-for-you-custom-home",
+            HomeRoute,
+            wait = "Harbour Town",
+            settings = DARK.copy(startTab = StartTab.HOME),
+            then = {
+                compose.onNodeWithTag("for_you").performScrollToNode(hasText("Weekend picks"))
+            },
+        )
+    }
 
     /** The same Home on a TV: scroll New for you into frame under the hero. */
     @Test

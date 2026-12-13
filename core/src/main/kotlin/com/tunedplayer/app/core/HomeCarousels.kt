@@ -1,9 +1,10 @@
 package com.tunedplayer.app.core
 
 /**
- * Custom Home carousels a profile can add, edit, hide and reorder (Melvin, 2026-12-12: UHF-style build-your-own Home).
- * Built-in shelves stay in [HomeRows]; this holds Trakt lists and TMDB Discover feeds the person adds. Stored as one
- * line per carousel ([encode]), carried in the Tuned account backup per profile.
+ * Custom Home carousels a profile can add, edit, hide and reorder (Melvin, 2026-12-12: UHF-style build-your-own Home;
+ * Collections + Live events filters 2026-12-13). Built-in shelves stay in [HomeRows]; this holds Trakt lists, TMDB
+ * Discover feeds, Collections with optional GIF covers, and independently filtered Live events carousels. Stored as
+ * one line per carousel ([encode]), carried in the Tuned account backup per profile.
  */
 object HomeCarousels {
     enum class Kind {
@@ -12,6 +13,15 @@ object HomeCarousels {
 
         /** TMDB Discover: media type, sort, optional language and year range. */
         TMDB_DISCOVER,
+
+        /**
+         * A Collection: titles from one of the person's own lists and/or typed title lines, matched into the playlist
+         * only, with an optional GIF/image cover on the shelf.
+         */
+        COLLECTION,
+
+        /** Live events from the guide, filtered by a whole-word query (same rules as Follow). */
+        LIVE_EVENTS,
     }
 
     enum class Media {
@@ -38,6 +48,14 @@ object HomeCarousels {
         val tmdbLanguage: String = "",
         val yearFrom: Int? = null,
         val yearTo: Int? = null,
+        /** Optional GIF or still cover URL for a Collection shelf header. */
+        val coverUrl: String = "",
+        /** One of the person's own lists ([0] means none); movies in it fill the Collection. */
+        val ownListId: Long = 0,
+        /** Extra Collection titles, one per line, matched into the playlist when [ownListId] is unset or empty. */
+        val collectionTitles: String = "",
+        /** Live events whole-word filter (blank = every event). Same matching as [Events.follows]. */
+        val eventQuery: String = "",
     )
 
     const val DEFAULT_SORT = "popularity.desc"
@@ -80,6 +98,10 @@ object HomeCarousels {
             escape(row.tmdbLanguage),
             row.yearFrom?.toString().orEmpty(),
             row.yearTo?.toString().orEmpty(),
+            escape(row.coverUrl),
+            if (row.ownListId > 0) row.ownListId.toString() else "",
+            escape(row.collectionTitles),
+            escape(row.eventQuery),
         ).joinToString("\t")
     }
 
@@ -137,6 +159,12 @@ object HomeCarousels {
         return id
     }
 
+    /** Title lines typed into a Collection, skipping blanks. */
+    fun titleLines(carousel: Carousel): List<String> = carousel.collectionTitles
+        .split('\n')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
     private fun parseLine(line: String): Carousel? {
         val parts = line.split('\t')
         if (parts.size < 4) return null
@@ -156,12 +184,18 @@ object HomeCarousels {
             tmdbLanguage = unescape(parts.getOrElse(8) { "" }).lowercase().take(2),
             yearFrom = parts.getOrElse(9) { "" }.toIntOrNull()?.takeIf { it in 1900..2100 },
             yearTo = parts.getOrElse(10) { "" }.toIntOrNull()?.takeIf { it in 1900..2100 },
+            coverUrl = unescape(parts.getOrElse(11) { "" }).trim(),
+            ownListId = parts.getOrElse(12) { "" }.toLongOrNull()?.takeIf { it > 0 } ?: 0,
+            collectionTitles = unescape(parts.getOrElse(13) { "" }),
+            eventQuery = unescape(parts.getOrElse(14) { "" }).trim(),
         )
     }
 
     private fun defaultTitle(kind: Kind): String = when (kind) {
         Kind.TRAKT_LIST -> "Trakt list"
         Kind.TMDB_DISCOVER -> "TMDB Discover"
+        Kind.COLLECTION -> "Collection"
+        Kind.LIVE_EVENTS -> "Live events"
     }
 
     /** Tabs and newlines can't sit in a field; keep the line format stable. */

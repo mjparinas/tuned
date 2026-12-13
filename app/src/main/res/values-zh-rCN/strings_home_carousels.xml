@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_home_carousels">自定义主页</string>
-    <string name="settings_home_carousels_summary">用 Trakt 列表和 TMDB Discover 打造自己的货架</string>
-    <string name="settings_home_carousels_hint">主页只显示播放列表中的标题。不会预览流。更改会与 Tuned 账户同步。</string>
+    <string name="settings_home_carousels_summary">用 Collection、直播活动、Trakt 列表和 TMDB Discover 打造自己的货架</string>
+    <string name="settings_home_carousels_hint">主页只显示播放列表中的标题。直播活动轮播会筛选节目单。不会预览流。更改会与 Tuned 账户同步。</string>
     <string name="settings_home_carousels_from_rows">自己创建…</string>
     <string name="settings_home_carousels_add">添加轮播</string>
     <string name="settings_home_carousels_add_trakt">添加 Trakt 列表</string>
     <string name="settings_home_carousels_add_tmdb">添加 TMDB Discover</string>
-    <string name="settings_home_carousels_empty">还没有自定义货架。添加 Trakt 列表或 TMDB Discover 订阅源。</string>
-    <string name="settings_home_carousels_unavailable">登录 Trakt，或使用带有 TMDB 密钥的版本，才能添加自定义货架。</string>
+    <string name="settings_home_carousels_add_collection">添加 Collection</string>
+    <string name="settings_home_carousels_add_live_events">添加直播活动</string>
+    <string name="settings_home_carousels_empty">还没有自定义货架。添加 Collection、直播活动筛选、Trakt 列表或 TMDB Discover 订阅源。</string>
+    <string name="settings_home_carousels_unavailable">登录 Trakt，或使用带有 TMDB 密钥的版本，才能添加那些货架。Collection 和直播活动始终可用。</string>
     <string name="settings_home_carousels_edit">编辑 %1$s</string>
     <string name="settings_home_carousels_edit_title">编辑轮播</string>
     <string name="settings_home_carousels_remove">移除</string>
@@ -17,6 +19,8 @@
     <string name="settings_home_carousels_kind">类型</string>
     <string name="settings_home_carousels_kind_trakt">Trakt 列表</string>
     <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_kind_collection">Collection</string>
+    <string name="settings_home_carousels_kind_live_events">直播活动</string>
     <string name="settings_home_carousels_title">主页上的名称</string>
     <string name="settings_home_carousels_trakt_list">你的列表</string>
     <string name="settings_home_carousels_trakt_pick">选择列表</string>
@@ -35,4 +39,11 @@
     <string name="settings_home_carousels_language_hint">两字母代码，如 en 或 fr。留空表示任意。</string>
     <string name="settings_home_carousels_year_from">起始年份</string>
     <string name="settings_home_carousels_year_to">结束年份</string>
+    <string name="settings_home_carousels_own_list">你的列表</string>
+    <string name="settings_home_carousels_cover_url">封面 GIF 或图片（可选）</string>
+    <string name="settings_home_carousels_cover_url_hint">指向 GIF 或静图的链接。Tuned 会以小尺寸加载，保持滚动流畅。</string>
+    <string name="settings_home_carousels_collection_titles">标题（每行一个）</string>
+    <string name="settings_home_carousels_collection_titles_hint">只显示播放列表中的标题。使用上方列表，或在此输入标题。</string>
+    <string name="settings_home_carousels_event_query">筛选（可选）</string>
+    <string name="settings_home_carousels_event_query_hint">完整词如 NHL 或 UFC。留空显示全部直播活动。</string>
 </resources>

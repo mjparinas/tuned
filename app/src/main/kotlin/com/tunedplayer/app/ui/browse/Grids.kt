@@ -58,6 +58,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Size
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
@@ -359,7 +362,7 @@ private fun CustomCarouselsBlock(
     val shelves by vm.customCarousels(kind).collectAsStateWithLifecycle()
     if (shelves.isEmpty() || !fullList(vm, kind)) return
     for (shelf in shelves) {
-        PosterCarousel(shelf.title, shelf.cards, onOpenMovie, onOpenShow)
+        PosterCarousel(shelf.title, shelf.cards, onOpenMovie, onOpenShow, coverUrl = shelf.coverUrl)
     }
 }
 
@@ -422,9 +425,33 @@ private fun PosterCarousel(
     rows: List<FavouriteCard>,
     onOpenMovie: (Long) -> Unit,
     onOpenShow: (String, String) -> Unit,
+    coverUrl: String = "",
 ) {
     Column {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        if (coverUrl.isNotBlank()) {
+            val context = LocalContext.current
+            val model =
+                remember(coverUrl) {
+                    ImageRequest
+                        .Builder(context)
+                        .data(coverUrl)
+                        .size(Size(COVER_W, COVER_H))
+                        .precision(Precision.INEXACT)
+                        .build()
+                }
+            AsyncImage(
+                model = model,
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                modifier =
+                    Modifier
+                        .padding(bottom = 8.dp)
+                        .fillMaxWidth()
+                        .height(COVER_DP.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+            )
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(rows, key = { it.key }) { row ->
                 FavouriteCardView(row) {
@@ -436,6 +463,10 @@ private fun PosterCarousel(
         Spacer(Modifier.height(6.dp))
     }
 }
+
+private const val COVER_W = 720
+private const val COVER_H = 240
+private const val COVER_DP = 96
 
 /** True on the whole list: no category, favourites or search, where the rows across the top belong. */
 @Composable
