@@ -578,6 +578,8 @@ function startTabName(tab: StartTab): string {
     switch (tab) {
         case "LIVE":
             return t.live;
+        case "FAVOURITES":
+            return t.favourites;
         case "MOVIES":
             return t.movies;
         case "SHOWS":

@@ -74,6 +74,15 @@ class BrowseScreenshots : Screenshots() {
     @Test
     fun liveTvList() = shot("browse-live-tv-list", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.LIST))
 
+    /** Settings › Open on › Favourites: Live TV with the Favourites chip already on (wife-test land-on-my-TV). */
+    @Test
+    fun liveTvFavouritesOpen() = shot(
+        "browse-live-tv-favourites-open",
+        HomeRoute,
+        wait = "Maple News 24",
+        settings = DARK.copy(startTab = StartTab.FAVOURITES, phoneGuide = PhoneGuide.LIST),
+    )
+
     /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
     @Test
     fun liveTvLocked() = shot(
