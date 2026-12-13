@@ -39,8 +39,10 @@ import com.tunedplayer.app.diagnostics.attempt
  * - The stale frame is covered ([backdrop], under Media3's controls): black, with the channel's logo or the film's
  *   poster blurred and dimmed behind.
  * - Above the centre controls ([header]): "Casting to SHIELD" with the logo, and what the TV is doing in words
- *   ("Playing", "Paused", "Loading on SHIELD…"). A spinner shows only while the TV is actually loading, or while the
- *   cast connects and starts.
+ *   ("Connecting…", "Starting…", "Playing", "Paused", "Loading on SHIELD…"). A spinner shows only beside a named step,
+ *   never alone; never once the TV plays.
+ * - When the TV rejects the stream ([CastTrouble]): the same honesty as [PlayerFailure] — short words, Try again and
+ *   Stop casting — with the receiver's code only in the log.
  * - The controls stay up the whole time (no tap needed and no timeout): play and pause, the seek bar for films and
  *   episodes, and previous and next to change channel, all driving the TV through [ViewPlayer].
  * - Below the centre controls ([actions]): the TV's volume (Chromecast; a DLNA TV answers nothing, so it has none) and
@@ -140,6 +142,27 @@ internal class CastingScreen(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
 
+    /** Sends the stream to the TV again after it turned it down ([CastTrouble]). */
+    private val tryAgain: TextView =
+        actionChip(R.string.cast_try_again) {
+            recovery = false
+            render()
+            cast()?.play()
+        }.apply { visibility = View.GONE }
+
+    /** Ends the cast from the recovery row (same as the bottom Stop casting). */
+    private val stopFromRecovery: TextView =
+        actionChip(R.string.cast_stop) { cast()?.stop() }.apply { visibility = View.GONE }
+
+    private val recoveryRow =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            addView(tryAgain)
+            addView(stopFromRecovery, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+        }
+
     /** The TV's name and what it is doing, above the centre controls. */
     val header: LinearLayout =
         LinearLayout(context).apply {
@@ -175,6 +198,7 @@ internal class CastingScreen(
                         },
                         LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(2) },
                     )
+                    addView(recoveryRow, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(12) })
                 }
             addView(logo, LinearLayout.LayoutParams(dp(LOGO_DP), dp(LOGO_DP)).apply { marginEnd = dp(14) })
             addView(words)
@@ -251,6 +275,7 @@ internal class CastingScreen(
     private var look: Look? = null
     private var note: CharSequence? = null
     private var noteBusy = false
+    private var recovery = false
     private var dragging = false
     private var shownArt: String? = null
 
@@ -258,6 +283,7 @@ internal class CastingScreen(
     val statusText: CharSequence get() = status.text
     val spinning: Boolean get() = spinner.isVisible
     val volumeShown: Boolean get() = volume.isVisible
+    val recoveryShown: Boolean get() = recoveryRow.isVisible
 
     /** Whether a TV is picked and the screen is up. */
     var shown = false
@@ -307,9 +333,13 @@ internal class CastingScreen(
     /** How long the controls stay up: for good while casting, else as set. */
     fun timeoutMs(): Int = if (shown) 0 else restTimeoutMs()
 
-    /** The player's notes go here from the moment a TV is picked, else to [elsewhere]. */
-    fun notesOr(elsewhere: (String?, Boolean) -> Unit): (String?, Boolean) -> Unit =
-        { text, busy -> if (cast()?.tvName != null) note(text, busy) else elsewhere(text, busy) }
+    /**
+     * The player's notes go here from the moment a TV is picked, else to [elsewhere]. [recovery] is only for the
+     * casting screen (Try again / Stop casting after a refusal).
+     */
+    fun notesOr(elsewhere: (String?, Boolean) -> Unit): (String?, Boolean, Boolean) -> Unit = { text, busy, recovery ->
+        if (cast()?.tvName != null) note(text, busy, offerRecovery = recovery) else elsewhere(text, busy)
+    }
 
     /** A cast began, changed or ended ([look] null). */
     fun update(look: Look?) {
@@ -317,21 +347,33 @@ internal class CastingScreen(
         if (look == null) {
             note = null
             noteBusy = false
+            recovery = false
         }
         render()
     }
 
     /**
      * A step on the way, or a problem, in words ("Connecting to SHIELD…", "SHIELD couldn't play this"), shown in place
-     * of what the TV is doing until cleared with null. [busy] steps show the spinner.
+     * of what the TV is doing until cleared with null. [busy] steps show the spinner beside the named step, never alone.
+     * [offerRecovery] shows Try again and Stop casting under the words ([CastTrouble]).
      */
     fun note(
         text: CharSequence?,
         busy: Boolean,
+        offerRecovery: Boolean = false,
     ) {
         note = text
         noteBusy = text != null && busy
+        recovery = text != null && offerRecovery
         render()
+    }
+
+    /** The TV turned the stream down: short words plus Try again / Stop casting ([CastTrouble]). */
+    fun fail(
+        trouble: CastTrouble,
+        tv: String,
+    ) {
+        note(context.getString(trouble.words, tv), busy = false, offerRecovery = true)
     }
 
     private fun render() {
@@ -355,12 +397,40 @@ internal class CastingScreen(
                 line == null -> context.getString(R.string.cast_starting, now.tv) to true
                 else -> context.getString(line.words, now.tv) to (line == TvLine.LOADING)
             }
+        // A spinner is never naked: every busy moment has words that name the step.
         status.text = words
         spinner.visibility = if (busy) View.VISIBLE else View.GONE
-        val canVolume = now.volume != null
+        recoveryRow.visibility = if (recovery) View.VISIBLE else View.GONE
+        tryAgain.visibility = recoveryRow.visibility
+        stopFromRecovery.visibility = recoveryRow.visibility
+        // While recovery is up, Stop casting lives on that row; keep the bottom one too so a thumb already there still works.
+        val canVolume = now.volume != null && !recovery
         volume.visibility = if (canVolume) View.VISIBLE else View.GONE
         volumeIcon.visibility = volume.visibility
         if (canVolume && !dragging) volume.progress = (requireNotNull(now.volume) * VOLUME_STEPS).toInt().coerceIn(0, VOLUME_STEPS)
+    }
+
+    private fun actionChip(
+        @StringRes label: Int,
+        onClick: () -> Unit,
+    ): TextView = TextView(context).apply {
+        text = context.getString(label)
+        setTextColor(Color.WHITE)
+        textSize = 15f
+        setTypeface(typeface, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        minHeight = dp(TARGET_DP)
+        setPaddingRelative(dp(14), 0, dp(18), 0)
+        val shape =
+            GradientDrawable().apply {
+                cornerRadius = dp(TARGET_DP / 2).toFloat()
+                setColor(BUTTON_FILL)
+                setStroke(dp(1), BUTTON_EDGE)
+            }
+        background = RippleDrawable(ColorStateList.valueOf(BUTTON_RIPPLE), shape, null)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { onClick() }
     }
 
     /**

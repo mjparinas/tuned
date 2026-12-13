@@ -160,6 +160,7 @@ internal fun MovieGrid(
         GridScrollbar(state, movies.itemCount, alwaysShowScrollbar) { movies.peekOrNull(it)?.groupName }
         NoMatches(movies, vm, ContentKind.MOVIE, onSearchEverything)
         NoPicks(movies, vm, ContentKind.MOVIE)
+        NoLanguageMatches(movies, vm, ContentKind.MOVIE)
     }
 }
 
@@ -248,6 +249,7 @@ internal fun ShowGrid(
         GridScrollbar(state, shows.itemCount, alwaysShowScrollbar) { shows.peekOrNull(it)?.groupName }
         NoMatches(shows, vm, ContentKind.SERIES, onSearchEverything)
         NoPicks(shows, vm, ContentKind.SERIES)
+        NoLanguageMatches(shows, vm, ContentKind.SERIES)
     }
 }
 

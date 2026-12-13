@@ -358,11 +358,16 @@ export function liveOffersOf(items: readonly LiveFilterItem[]): LiveOffers {
     return { qualities, onNow, guide, catchUp, watched, regions: [...regions].sort() };
 }
 
+/** Movies/Shows language chip (Android `LivePlace.Language`), sticky per profile beside Live's place filter. */
+export type TitleLanguage = Extract<LivePlace, { kind: "language" }>;
+
 /** Per-profile browse state kept on the device only (Android `SavedFilters` / `BrowseFilterStore`). */
 export interface SavedBrowseFilters {
     /** Chip id per section: `all` | `fav` | `recent` | `g:<name>` | `l:<id>`. */
     chips: Partial<Record<"live" | "movie" | "series", string>>;
     live: LiveQuick;
+    /** Movies and Shows language chips; Live TV keeps language inside `live.place`. */
+    languages?: Partial<Record<"movie" | "series", TitleLanguage>>;
 }
 
 export const EMPTY_SAVED_FILTERS: SavedBrowseFilters = { chips: {}, live: {} };
@@ -378,6 +383,10 @@ interface StoredFilters {
     withGuide?: boolean;
     catchUp?: boolean;
     watched?: boolean;
+    movieLanguage?: string | null;
+    movieLanguageTags?: string[];
+    showLanguage?: string | null;
+    showLanguageTags?: string[];
 }
 
 const CHIP_KIND: Record<string, "live" | "movie" | "series"> = {
@@ -408,6 +417,12 @@ function parseGenre(name: string | null | undefined): ProgrammeGenre | null {
     return name && (PROGRAMME_GENRES as readonly string[]).includes(name) ? (name as ProgrammeGenre) : null;
 }
 
+/** Whether a title's region matches a Movies/Shows language chip (same rules as Live's language place). */
+export function matchesTitleLanguage(region: string | null | undefined, language: TitleLanguage | null | undefined): boolean {
+    if (!language) return true;
+    return !!region && language.tags.includes(region);
+}
+
 export function encodeSavedFilters(saved: SavedBrowseFilters): string {
     const chips: Record<string, string> = {};
     for (const [section, chip] of Object.entries(saved.chips)) {
@@ -417,6 +432,8 @@ export function encodeSavedFilters(saved: SavedBrowseFilters): string {
     }
     const live = saved.live;
     const topic = live.topic && live.topic !== "ADULT" ? live.topic : null;
+    const movie = saved.languages?.movie;
+    const show = saved.languages?.series;
     const stored: StoredFilters = {
         chips,
         topic,
@@ -428,6 +445,10 @@ export function encodeSavedFilters(saved: SavedBrowseFilters): string {
         withGuide: !!live.withGuide,
         catchUp: !!live.catchUp,
         watched: !!live.watched,
+        movieLanguage: movie?.code ?? null,
+        movieLanguageTags: movie?.tags ?? [],
+        showLanguage: show?.code ?? null,
+        showLanguageTags: show?.tags ?? [],
     };
     return JSON.stringify(stored);
 }
@@ -457,6 +478,23 @@ export function decodeSavedFilters(text: string | null | undefined): SavedBrowse
         ) {
             place = { kind: "language", code: stored.language, tags: stored.languageTags.map(String) };
         }
+        const languages: SavedBrowseFilters["languages"] = {};
+        if (
+            typeof stored.movieLanguage === "string" &&
+            stored.movieLanguage &&
+            Array.isArray(stored.movieLanguageTags) &&
+            stored.movieLanguageTags.length
+        ) {
+            languages.movie = { kind: "language", code: stored.movieLanguage, tags: stored.movieLanguageTags.map(String) };
+        }
+        if (
+            typeof stored.showLanguage === "string" &&
+            stored.showLanguage &&
+            Array.isArray(stored.showLanguageTags) &&
+            stored.showLanguageTags.length
+        ) {
+            languages.series = { kind: "language", code: stored.showLanguage, tags: stored.showLanguageTags.map(String) };
+        }
         return {
             chips,
             live: {
@@ -468,6 +506,7 @@ export function decodeSavedFilters(text: string | null | undefined): SavedBrowse
                 catchUp: stored.catchUp === true,
                 watched: stored.watched === true,
             },
+            languages: Object.keys(languages).length ? languages : undefined,
         };
     } catch {
         return { chips: {}, live: {} };

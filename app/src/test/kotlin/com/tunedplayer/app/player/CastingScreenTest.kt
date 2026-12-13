@@ -111,11 +111,43 @@ class CastingScreenTest {
         screen.note("Connecting to SHIELD…", busy = true)
         assertEquals("Connecting to SHIELD…", screen.statusText.toString())
         assertTrue(screen.spinning)
+        assertFalse(screen.recoveryShown)
 
         screen.update(look(TvState(playbackState = Player.STATE_READY, playWhenReady = true)))
         screen.note(null, busy = false)
         assertEquals("Playing", screen.statusText.toString())
         assertFalse(screen.spinning)
+    }
+
+    @Test
+    fun aBusyStepIsNeverANakedSpinner() {
+        screen.update(look(null))
+        assertEquals("Starting on SHIELD…", screen.statusText.toString())
+        assertTrue(screen.spinning)
+        assertTrue(screen.statusText.isNotBlank())
+
+        screen.note("Connecting to SHIELD…", busy = true)
+        assertTrue(screen.spinning)
+        assertTrue(screen.statusText.toString().startsWith("Connecting"))
+    }
+
+    @Test
+    fun aFormatRefusalOffersTryAgainAndStopCasting() {
+        screen.update(look(TvState(playbackState = Player.STATE_IDLE)))
+        screen.fail(CastTrouble.Format, "SHIELD")
+
+        assertEquals("SHIELD can't play this format.", screen.statusText.toString())
+        assertFalse(screen.spinning)
+        assertTrue(screen.recoveryShown)
+        assertFalse(screen.volumeShown)
+    }
+
+    @Test
+    fun castTroubleMapsFormatCodes() {
+        assertEquals(CastTrouble.Format, CastTrouble.of(102))
+        assertEquals(CastTrouble.Format, CastTrouble.of(104))
+        assertEquals(CastTrouble.Other, CastTrouble.of(103))
+        assertEquals(CastTrouble.Other, CastTrouble.of(null))
     }
 
     @Test
