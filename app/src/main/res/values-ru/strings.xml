@@ -478,6 +478,10 @@
     <string name="sort_rating_preparing">Подготовка оценок…</string>
     <string name="sort_rating_progress">Загрузка оценок: %1$s из %2$s</string>
     <string name="sort_title">От А до Я</string>
+    <string name="title_language_chip_a11y">Язык: %1$s</string>
+    <string name="title_language_movies">Фильтр фильмов</string>
+    <string name="title_language_shows">Фильтр сериалов</string>
+    <string name="title_language_none">Нет названий на этом языке</string>
     <string name="live_filters">Фильтры</string>
     <string name="live_filters_title">Фильтр каналов</string>
     <string name="live_filters_type">Тип</string>

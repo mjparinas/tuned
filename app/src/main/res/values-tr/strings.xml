@@ -440,6 +440,10 @@
     <string name="sort_rating_preparing">Puanlar hazırlanıyor…</string>
     <string name="sort_rating_progress">Puanlar alınıyor: %2$s içinden %1$s</string>
     <string name="sort_title">A\'dan Z\'ye</string>
+    <string name="title_language_chip_a11y">Dil: %1$s</string>
+    <string name="title_language_movies">Filmleri filtrele</string>
+    <string name="title_language_shows">Dizileri filtrele</string>
+    <string name="title_language_none">Bu dile uyan başlık yok</string>
     <string name="live_filters">Filtreler</string>
     <string name="live_filters_title">Kanalları filtrele</string>
     <string name="live_filters_type">Tür</string>
