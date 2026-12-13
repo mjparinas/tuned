@@ -48,7 +48,7 @@ class OwnListsTest {
             listOf(4L),
             db
                 .items()
-                .items(1, emptyList(), false, null, false, "", "", 10, listOf("any"))
+                .items(1, emptyList(), false, null, false, "", "", 10, listOf("any"), 0)
                 .all()
                 .map { it.id },
         )

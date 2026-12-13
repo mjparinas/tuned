@@ -65,6 +65,11 @@ data class ItemEntity(
      * kind as the stream is made, so no list tests every name again.
      */
     @ColumnInfo(defaultValue = "0") val tags: Int = ItemTags.of(kind, name, groupName, searchName),
+    /**
+     * A film's TMDB genres ([com.tunedplayer.app.core.TitleGenre] bits) for the genre filters; 0 until TMDB has said.
+     * Copied from [MetadataEntity] like [topRating] ([TitleGenresSql]); a refresh never writes it.
+     */
+    @ColumnInfo(defaultValue = "0") val genreMask: Int = 0,
 )
 
 /**
@@ -203,6 +208,8 @@ data class ShowGroupEntity(
     /** What Top rated sorts on: TMDB's rating only ([TitleRatingsSql]); none until TMDB has answered. */
     val rating: Double? = null,
     @ColumnInfo(defaultValue = "''") val sortTitle: String = "",
+    /** The show's TMDB genres for the genre filters, as [ItemEntity.genreMask]; put back after each rebuild ([TitleGenresSql]). */
+    @ColumnInfo(defaultValue = "0") val genreMask: Int = 0,
 )
 
 /**

@@ -29,9 +29,12 @@ import { DEFAULT_SMALL_SETTINGS, SMALL_SETTING_CHOICES } from "./small-settings.
 import { isSortOrder, type SortOrder } from "./sort.ts";
 import { isAccent, type Accent } from "./tv-calibrate.ts";
 
-/** Settings › Open on, Android's `StartTab` names: For you (HOME), Live TV, Movies, Shows or Where I left off. */
-export type StartTab = "HOME" | "LIVE" | "MOVIES" | "SHOWS" | "LAST";
-export const START_TABS: readonly StartTab[] = ["HOME", "LIVE", "MOVIES", "SHOWS", "LAST"];
+/**
+ * Settings › Open on, Android's `StartTab` names: For you (HOME), Live TV, Favourites (Live + Favourites chip on
+ * Android; TVs open Live until a follow-up applies the chip), Movies, Shows or Where I left off.
+ */
+export type StartTab = "HOME" | "LIVE" | "FAVOURITES" | "MOVIES" | "SHOWS" | "LAST";
+export const START_TABS: readonly StartTab[] = ["HOME", "LIVE", "FAVOURITES", "MOVIES", "SHOWS", "LAST"];
 export const isStartTab = (v: unknown): v is StartTab => typeof v === "string" && (START_TABS as readonly string[]).includes(v);
 
 /** Where Home opens and what the TV remembers for Where I left off. */
@@ -43,6 +46,8 @@ export const isHomeTab = (v: unknown): v is HomeTab => typeof v === "string" && 
 export function openingTab(startTab: StartTab | undefined, lastTab: HomeTab | null | undefined): HomeTab {
     switch (startTab) {
         case "LIVE":
+        case "FAVOURITES":
+            // Favourites: Android also selects the Favourites chip; TV follow-up should pick that category on Live.
             return "live";
         case "MOVIES":
             return "movies";

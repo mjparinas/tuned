@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -74,6 +75,15 @@ class BrowseScreenshots : Screenshots() {
     /** Channel list on a phone when Settings › Phone Live TV guide is Channel list. */
     @Test
     fun liveTvList() = shot("browse-live-tv-list", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.LIST))
+
+    /** Settings › Open on › Favourites: Live TV with the Favourites chip already on (wife-test land-on-my-TV). */
+    @Test
+    fun liveTvFavouritesOpen() = shot(
+        "browse-live-tv-favourites-open",
+        HomeRoute,
+        wait = "Maple News 24",
+        settings = DARK.copy(startTab = StartTab.FAVOURITES, phoneGuide = PhoneGuide.LIST),
+    )
 
     /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
     @Test
@@ -321,6 +331,43 @@ class BrowseScreenshots : Screenshots() {
         settings = DARK.copy(startTab = StartTab.MOVIES),
         then = { compose.onNode(hasText(text(R.string.sort_chip))).performClick() },
     )
+
+    /** Movies' Genres sheet: every genre, several chosen at once (Melvin, 2026-12-12: "mix and match"). */
+    @Test
+    fun moviesGenres() = shot(
+        "browse-movies-genres",
+        HomeRoute,
+        wait = "Glass Harbour",
+        settings = DARK.copy(startTab = StartTab.MOVIES),
+        then = {
+            pickGenres(R.string.vod_genre_drama, R.string.vod_genre_comedy)
+        },
+        overlay = {},
+    )
+
+    /** Drama and Comedy chosen: only the films in both, the chip naming them. */
+    @Test
+    fun moviesGenresChosen() = shot(
+        "browse-movies-genres-chosen",
+        HomeRoute,
+        wait = "Glass Harbour",
+        settings = DARK.copy(startTab = StartTab.MOVIES),
+        then = {
+            pickGenres(R.string.vod_genre_drama, R.string.vod_genre_comedy)
+            compose.onNode(hasText(text(R.string.vod_filters_done))).performClick()
+            compose.waitUntil(15_000L) { compose.onAllNodes(hasText("Glass Harbour")).fetchSemanticsNodes().isEmpty() }
+        },
+    )
+
+    /** The Genres sheet's list: the one that scrolls and holds its title. */
+    private fun genreSheet() = hasScrollAction() and hasAnyDescendant(hasText(text(R.string.vod_filters_title)))
+
+    /** Opens the Genres sheet and picks [genres] in it (a category chip behind can have the same name). */
+    private fun pickGenres(vararg genres: Int) {
+        compose.onNode(hasText(text(R.string.vod_filters))).performClick()
+        compose.waitUntil(15_000L) { compose.onAllNodes(genreSheet()).fetchSemanticsNodes().isNotEmpty() }
+        for (genre in genres) compose.onNode(hasText(text(genre)) and hasAnyAncestor(genreSheet())).performClick()
+    }
 
     /** Movies sorted by rating, the chip naming the order. */
     @Test

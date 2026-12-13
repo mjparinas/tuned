@@ -60,6 +60,7 @@ import com.tunedplayer.app.ui.common.StartFocus
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.rememberStillMotion
 import com.tunedplayer.app.ui.common.startFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -84,13 +85,16 @@ internal fun HeroCarousel(
     val pager = rememberPagerState(pageCount = { slides.size })
     val start = rememberStartFocus()
     val scope = rememberCoroutineScope()
+    val still = rememberStillMotion()
     var paused by remember { mutableStateOf(false) }
     val page = pager.currentPage.coerceIn(0, slides.lastIndex)
     val slide = slides[page]
-    LaunchedEffect(page, paused, slides.size) {
+    LaunchedEffect(page, paused, slides.size, still) {
         if (paused || slides.size < 2) return@LaunchedEffect
         delay(ADVANCE_MS)
-        if (!pager.isScrollInProgress) pager.animateScrollToPage((page + 1) % slides.size)
+        if (pager.isScrollInProgress) return@LaunchedEffect
+        val next = (page + 1) % slides.size
+        if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
     }
     // Window size, not Configuration's rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
     val height =
@@ -113,7 +117,10 @@ internal fun HeroCarousel(
                         Key.DirectionLeft -> -1
                         else -> return@onPreviewKeyEvent false
                     }
-                scope.launch { pager.animateScrollToPage((page + delta + slides.size) % slides.size) }
+                scope.launch {
+                    val next = (page + delta + slides.size) % slides.size
+                    if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
+                }
                 true
             }.pointerInput(slides.size) {
                 awaitEachGesture {
