@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_filters">शैलियाँ</string>
+    <string name="vod_filters_title">शैली के अनुसार फ़िल्टर करें</string>
+    <string name="vod_filters_hint">चुनी गई हर शैली वाले शीर्षक दिखाता है</string>
+    <string name="vod_filters_clear">शैलियाँ हटाएँ</string>
+    <string name="vod_filters_done">हो गया</string>
+    <string name="vod_filters_none">इन सभी शैलियों से कुछ मेल नहीं खाता</string>
+    <string name="vod_filters_more">%1$s +%2$d</string>
+    <string name="vod_genres_preparing">शैलियाँ तैयार हो रही हैं…</string>
+    <string name="vod_genres_progress">शैलियाँ ली जा रही हैं: %2$s में से %1$s</string>
+    <string name="vod_genre_action">एक्शन</string>
+    <string name="vod_genre_adventure">एडवेंचर</string>
+    <string name="vod_genre_animation">एनिमेशन</string>
+    <string name="vod_genre_comedy">कॉमेडी</string>
+    <string name="vod_genre_crime">क्राइम</string>
+    <string name="vod_genre_documentary">डॉक्यूमेंट्री</string>
+    <string name="vod_genre_drama">ड्रामा</string>
+    <string name="vod_genre_family">फ़ैमिली</string>
+    <string name="vod_genre_fantasy">फ़ैंटेसी</string>
+    <string name="vod_genre_history">इतिहास</string>
+    <string name="vod_genre_horror">हॉरर</string>
+    <string name="vod_genre_music">संगीत</string>
+    <string name="vod_genre_mystery">मिस्ट्री</string>
+    <string name="vod_genre_romance">रोमांस</string>
+    <string name="vod_genre_sci_fi">साइंस फ़िक्शन</string>
+    <string name="vod_genre_thriller">थ्रिलर</string>
+    <string name="vod_genre_war">युद्ध</string>
+    <string name="vod_genre_western">वेस्टर्न</string>
+</resources>

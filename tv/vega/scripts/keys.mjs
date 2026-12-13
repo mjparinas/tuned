@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const keys = {
     tmdb: (process.env.TMDB_API_KEY ?? "").trim(),
+    mdblist: (process.env.MDBLIST_API_KEY ?? "").trim(),
     simkl: (process.env.SIMKL_CLIENT_ID ?? "").trim(),
     trakt: (process.env.TRAKT_CLIENT_ID ?? "").trim(),
     opensubtitles: (process.env.OPENSUBTITLES_API_KEY ?? "").trim(),

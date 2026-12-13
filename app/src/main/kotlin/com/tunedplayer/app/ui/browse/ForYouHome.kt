@@ -2,6 +2,7 @@ package com.tunedplayer.app.ui.browse
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +27,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,9 +45,12 @@ import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HomeRows
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
+import com.tunedplayer.app.ui.common.TvShelfScroll
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberShelfListState
+import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.library.FavouriteCardView
 
@@ -77,10 +84,13 @@ internal fun ForYouHome(
     val channels by vm.favouriteChannels.collectAsStateWithLifecycle()
     val films by vm.favouriteFilms.collectAsStateWithLifecycle()
     val shows by vm.favouriteShows.collectAsStateWithLifecycle()
+    val newForYou by vm.newForYou.collectAsStateWithLifecycle()
     val popularMovies by vm.popularMovies.collectAsStateWithLifecycle()
     val popularShows by vm.popularShows.collectAsStateWithLifecycle()
     val events by vm.events.collectAsStateWithLifecycle()
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
+    val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
+    val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
     val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
     val customShelves by vm.customShelves.collectAsStateWithLifecycle()
@@ -91,6 +101,7 @@ internal fun ForYouHome(
             channels != null &&
             films != null &&
             shows != null &&
+            newForYou != null &&
             popularMovies != null &&
             popularShows != null &&
             events != null
@@ -100,10 +111,12 @@ internal fun ForYouHome(
             !channels.isNullOrEmpty() ||
             !films.isNullOrEmpty() ||
             !shows.isNullOrEmpty() ||
+            !newForYou.isNullOrEmpty() ||
             !popularMovies.isNullOrEmpty() ||
             !popularShows.isNullOrEmpty() ||
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
+            becauseYouWatched.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
             trendingShows.isNotEmpty() ||
             customShelves.isNotEmpty()
@@ -120,59 +133,148 @@ internal fun ForYouHome(
             onOpenMovie(film)
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (hero.isNotEmpty()) {
-            item(key = "hero") {
-                HeroCarousel(hero) { slide ->
-                    val show = slide.showKey
-                    if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
+    // Stable keys for every shelf that is on screen, so QuietStart inserts (trending, Because you, custom) keep scroll
+    // and focus on the row the remote was on instead of thrashing to a new index (docs/decisions/tv.md › Kinetic polish).
+    val shelfKeys =
+        remember(
+            hero,
+            homeRows,
+            continueRows,
+            channels,
+            films,
+            shows,
+            newForYou,
+            events,
+            watchlist,
+            becauseYouWatched,
+            becauseYouSeed,
+            trendingMovies,
+            trendingShows,
+            customShelves,
+            popularMovies,
+            popularShows,
+            tv,
+            any,
+            onCustomize,
+        ) {
+            buildList {
+                if (hero.isNotEmpty()) add("hero")
+                for (id in homeRows) {
+                    when (id) {
+                        HomeRows.Id.CONTINUE_WATCHING -> {
+                            if (!continueRows.isNullOrEmpty()) add("continue")
+                        }
+
+                        HomeRows.Id.NEW_FOR_YOU -> {
+                            if (!newForYou.isNullOrEmpty()) add(R.string.for_you_new)
+                        }
+
+                        HomeRows.Id.FAVOURITES -> {
+                            if (!channels.isNullOrEmpty()) add("channels")
+                            if (!films.isNullOrEmpty()) add(R.string.for_you_favourite_movies)
+                            if (!shows.isNullOrEmpty()) add(R.string.for_you_favourite_shows)
+                        }
+
+                        HomeRows.Id.RECENTLY_ADDED -> {
+                            Unit
+                        }
+
+                        HomeRows.Id.LIVE_EVENTS -> {
+                            if (!events.isNullOrEmpty()) add("events")
+                        }
+
+                        HomeRows.Id.TRAKT_WATCHLIST -> {
+                            if (watchlist.isNotEmpty()) add(R.string.for_you_watchlist)
+                        }
+                    }
                 }
+                if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
+                if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
+                if (trendingShows.isNotEmpty()) add(R.string.for_you_trending_shows)
+                for (shelf in customShelves) {
+                    if (shelf.titles.isNotEmpty()) add("custom:${shelf.id}")
+                }
+                if (!popularMovies.isNullOrEmpty()) add(R.string.for_you_popular_movies)
+                if (!popularShows.isNullOrEmpty()) add(R.string.for_you_popular_shows)
+                if (!tv && any) add("downloads")
+                if (onCustomize != null) add("customize")
             }
         }
-        // Shelves that share [HomeRows] follow that order and visibility; For-you-only shelves stay after.
-        for (id in homeRows) {
-            when (id) {
-                HomeRows.Id.CONTINUE_WATCHING -> {
-                    continueShelf(continueRows.orEmpty(), names, vm::loadEpisodeName, onPlay)
-                }
-
-                HomeRows.Id.FAVOURITES -> {
-                    channelShelf(channels.orEmpty(), onPlay, onOpenLive)
-                    titleShelf(R.string.for_you_favourite_movies, films.orEmpty(), onOpenMovies, openTitle)
-                    titleShelf(R.string.for_you_favourite_shows, shows.orEmpty(), onOpenShows, openTitle)
-                }
-
-                HomeRows.Id.RECENTLY_ADDED -> {
-                    Unit
-                }
-
-                // Movies/Shows only; For you has no recently-added shelf yet.
-                HomeRows.Id.LIVE_EVENTS -> {
-                    eventShelf(events.orEmpty(), onOpenEvents, onTune)
-                }
-
-                HomeRows.Id.TRAKT_WATCHLIST -> {
-                    titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle)
+    val listState = rememberShelfListState(shelfKeys)
+    val fling = rememberTvFlingBehavior()
+    TvShelfScroll {
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .testTag("for_you")
+                .then(if (tv) Modifier.focusRestorer() else Modifier),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 24.dp),
+            flingBehavior = fling,
+        ) {
+            if (hero.isNotEmpty()) {
+                item(key = "hero") {
+                    HeroCarousel(
+                        slides = hero,
+                        onPlay = { slide -> slide.itemId?.let(onPlay) },
+                        onMoreInfo = { slide ->
+                            val show = slide.showKey
+                            if (show != null) onOpenShow(show, slide.title) else slide.itemId?.let(onOpenMovie)
+                        },
+                    )
                 }
             }
-        }
-        titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle)
-        titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle)
-        for (shelf in customShelves) {
-            customTitleShelf(shelf, openTitle)
-        }
-        titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle)
-        titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle)
-        if (!tv && any) {
-            item(key = "downloads") {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    DownloadsEntry(onOpenDownloads)
+            // Shelves that share [HomeRows] follow that order and visibility; For-you-only shelves stay after.
+            for (id in homeRows) {
+                when (id) {
+                    HomeRows.Id.CONTINUE_WATCHING -> {
+                        continueShelf(continueRows.orEmpty(), names, vm::loadEpisodeName, onPlay, fling)
+                    }
+
+                    HomeRows.Id.NEW_FOR_YOU -> {
+                        titleShelf(R.string.for_you_new, newForYou.orEmpty(), onOpenShows, openTitle, fling)
+                    }
+
+                    HomeRows.Id.FAVOURITES -> {
+                        channelShelf(channels.orEmpty(), onPlay, onOpenLive, fling)
+                        titleShelf(R.string.for_you_favourite_movies, films.orEmpty(), onOpenMovies, openTitle, fling)
+                        titleShelf(R.string.for_you_favourite_shows, shows.orEmpty(), onOpenShows, openTitle, fling)
+                    }
+
+                    HomeRows.Id.RECENTLY_ADDED -> {
+                        Unit
+                    }
+
+                    // Movies/Shows only; For you has no recently-added shelf yet.
+                    HomeRows.Id.LIVE_EVENTS -> {
+                        eventShelf(events.orEmpty(), onOpenEvents, onTune, fling)
+                    }
+
+                    HomeRows.Id.TRAKT_WATCHLIST -> {
+                        titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle, fling)
+                    }
                 }
             }
-        }
-        // Quiet, after the shelves so the remote still starts on the hero (docs/decisions/home.md).
-        if (onCustomize != null) {
-            item(key = "customize") { CustomizeEntry(onCustomize) }
+            // For-you-only: recommendations from Continue watching / favourites, after Home rows, before trending.
+            becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle, fling)
+            titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
+            titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle, fling)
+            for (shelf in customShelves) {
+                customTitleShelf(shelf, openTitle, fling)
+            }
+            titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle, fling)
+            titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle, fling)
+            if (!tv && any) {
+                item(key = "downloads") {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        DownloadsEntry(onOpenDownloads)
+                    }
+                }
+            }
+            // Quiet, after the shelves so the remote still starts on the hero (docs/decisions/home.md).
+            if (onCustomize != null) {
+                item(key = "customize") { CustomizeEntry(onCustomize) }
+            }
         }
     }
 }
@@ -182,20 +284,29 @@ private fun androidx.compose.foundation.lazy.LazyListScope.continueShelf(
     names: Map<Long, String>,
     onLoadName: (ContinueRow) -> Unit,
     onPlay: (Long) -> Unit,
+    fling: FlingBehavior,
 ) {
     if (rows.isEmpty()) return
     item(key = "continue") {
         val context = LocalContext.current
         Shelf(stringResource(R.string.continue_watching), onViewAll = null) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-                items(rows, key = { it.id }) { row ->
-                    LaunchedEffect(row.id) { onLoadName(row) }
-                    ContinueCard(
-                        row,
-                        names[row.id],
-                        onClick = { onPlay(row.id) },
-                        onRemove = { ContinueEdits.remove(context, row.id) },
-                    )
+            Column {
+                ContinueSyncHint(Modifier.padding(horizontal = 16.dp))
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    flingBehavior = fling,
+                    modifier = Modifier.focusRestorer(),
+                ) {
+                    items(rows, key = { it.id }) { row ->
+                        LaunchedEffect(row.id) { onLoadName(row) }
+                        ContinueCard(
+                            row,
+                            names[row.id],
+                            onClick = { onPlay(row.id) },
+                            onRemove = { ContinueEdits.remove(context, row.id) },
+                        )
+                    }
                 }
             }
         }
@@ -206,11 +317,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventShelf(
     rows: List<Events.Event>,
     onOpenEvents: () -> Unit,
     onTune: (String) -> Unit,
+    fling: FlingBehavior,
 ) {
     if (rows.isEmpty()) return
     item(key = "events") {
         Shelf(stringResource(R.string.for_you_live_events), onOpenEvents) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
                 items(rows, key = { it.key }) { event ->
                     EventCard(event, onClick = { onTune(event.title) })
                 }
@@ -223,11 +340,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.channelShelf(
     rows: List<ChannelWithNow>,
     onPlay: (Long) -> Unit,
     onOpenLive: () -> Unit,
+    fling: FlingBehavior,
 ) {
     if (rows.isEmpty()) return
     item(key = "channels") {
         Shelf(stringResource(R.string.for_you_favourite_channels), onOpenLive) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
                 items(rows, key = { it.id }) { channel ->
                     FavouriteChannelCard(channel, onClick = { onPlay(channel.id) })
                 }
@@ -241,11 +364,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
     rows: List<ShelfTitle>,
     onViewAll: (() -> Unit)?,
     onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
 ) {
     if (rows.isEmpty()) return
     item(key = title) {
         Shelf(stringResource(title), onViewAll) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
+                items(rows, key = { it.key }) { row ->
+                    FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.becauseYouShelf(
+    rows: List<ShelfTitle>,
+    seed: String?,
+    onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
+) {
+    if (rows.isEmpty() || seed.isNullOrBlank()) return
+    item(key = "because-you") {
+        Shelf(stringResource(R.string.for_you_because_you_watched, seed), onViewAll = null) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
                 items(rows, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }
                 }
@@ -257,11 +409,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
 private fun androidx.compose.foundation.lazy.LazyListScope.customTitleShelf(
     shelf: CustomShelf,
     onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
 ) {
     if (shelf.titles.isEmpty()) return
     item(key = "custom:${shelf.id}") {
         Shelf(shelf.title, onViewAll = null) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
                 items(shelf.titles, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }
                 }
@@ -356,4 +514,4 @@ private fun DownloadsEntry(onOpenDownloads: () -> Unit) {
     }
 }
 
-private fun ShelfTitle.card() = FavouriteCard(key, itemId, showKey, title, image)
+private fun ShelfTitle.card() = FavouriteCard(key, itemId, showKey, title, image, newEpisodes = newEpisodes)

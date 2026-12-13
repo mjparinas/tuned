@@ -45,6 +45,7 @@ import com.tunedplayer.app.data.StalkerLinks
 import com.tunedplayer.app.data.SubtitleRepository
 import com.tunedplayer.app.data.SyncCopyRepository
 import com.tunedplayer.app.data.SyncRepository
+import com.tunedplayer.app.data.TitleGenres
 import com.tunedplayer.app.data.TitleRatings
 import com.tunedplayer.app.data.TraktAccount
 import com.tunedplayer.app.data.TuneRepository
@@ -226,9 +227,18 @@ class AppContainer(
     private fun tmdbReachable() = connectivity.onlineNow() && ServerFlags.now.value.tmdb
 
     val metadata by lazy {
-        MetadataRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), appScope, ::tmdbReachable, accountMetadata)
+        MetadataRepository(
+            http,
+            BuildConfig.TMDB_API_KEY,
+            db.metadata(),
+            appScope,
+            ::tmdbReachable,
+            accountMetadata,
+            BuildConfig.MDBLIST_API_KEY,
+        )
     }
     val titleRatings by lazy { TitleRatings(db, metadata) }
+    val titleGenres by lazy { TitleGenres(db, metadata) }
     val savedArtwork by lazy { SavedArtwork(context, db, metadata) }
     val traktImport by lazy { WatchedHistoryImport(trakt, db, "TraktImport") }
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }

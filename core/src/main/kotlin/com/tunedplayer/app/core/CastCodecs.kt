@@ -22,6 +22,15 @@ object CastCodecs {
         else -> "code $code"
     }
 
+    /**
+     * Whether [code] means the TV rejected the picture or sound (not the network): the casting screen says so in words
+     * and offers Try again / Stop casting.
+     */
+    fun isFormatError(code: Int?): Boolean = code == DECODE_ERROR || code == SOURCE_NOT_SUPPORTED
+
+    private const val DECODE_ERROR = 102
+    private const val SOURCE_NOT_SUPPORTED = 104
+
     /** Video an MP4 can hold and a Chromecast plays. */
     val VIDEO_FOR_MP4 = setOf("video/avc", "video/hevc")
 

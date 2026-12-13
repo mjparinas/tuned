@@ -4,6 +4,7 @@ import com.tunedplayer.app.core.ChannelQuality
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.LiveTopic
 import com.tunedplayer.app.core.ProgrammeGenre
+import com.tunedplayer.app.core.TitleGenre
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -35,6 +36,20 @@ class SavedFiltersTest {
 
         val list = SavedFilters(chips = mapOf(ContentKind.MOVIE to Filter.OwnList(7)), live = LiveQuick(place = LivePlace.Country("CA")))
         assertEquals(list, SavedFilters.decode(SavedFilters.encode(list)))
+
+        val languages =
+            SavedFilters(
+                languages =
+                    mapOf(
+                        ContentKind.MOVIE to LivePlace.Language("en", listOf("CA", "US")),
+                        ContentKind.SERIES to LivePlace.Language("fr", listOf("FR")),
+                    ),
+            )
+        assertEquals(languages, SavedFilters.decode(SavedFilters.encode(languages)))
+        assertEquals(
+            LivePlace.Language("en", listOf("CA", "US")),
+            SavedFilters.decode(SavedFilters.encode(languages)).language(ContentKind.MOVIE),
+        )
     }
 
     @Test
@@ -56,6 +71,28 @@ class SavedFiltersTest {
         assertEquals(Filter.All, partly.chip(ContentKind.MOVIE))
         assertEquals(Filter.Favourites, partly.chip(ContentKind.LIVE))
         assertEquals(LiveQuick(quality = ChannelQuality.UHD), partly.live)
+    }
+
+    @Test
+    fun genresOnMoviesAndShowsComeBackSeparately() {
+        val saved =
+            SavedFilters(
+                movieGenres = setOf(TitleGenre.ACTION, TitleGenre.ANIMATION, TitleGenre.COMEDY),
+                showGenres = setOf(TitleGenre.CRIME),
+            )
+        val back = SavedFilters.decode(SavedFilters.encode(saved))
+        assertEquals(saved, back)
+        assertEquals(setOf(TitleGenre.CRIME), back.genres(ContentKind.SERIES))
+        assertEquals(emptySet(), back.genres(ContentKind.LIVE))
+    }
+
+    @Test
+    fun aGenreSinceRemovedIsDroppedAndOlderCopiesHaveNone() {
+        val partly = SavedFilters.decode("""{"movieGenres":["COMEDY","NO_SUCH"],"showGenres":[]}""")
+        assertEquals(setOf(TitleGenre.COMEDY), partly.movieGenres)
+        assertEquals(emptySet(), partly.showGenres)
+        // A copy saved before genre filters reads as none chosen.
+        assertEquals(emptySet(), SavedFilters.decode("""{"chips":{"1":"fav"}}""").movieGenres)
     }
 
     @Test

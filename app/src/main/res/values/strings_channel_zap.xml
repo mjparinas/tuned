@@ -2,4 +2,8 @@
 <resources>
     <!-- The channel-change card: the programme after the one on now, and when it starts. -->
     <string name="player_zap_next">Next: %1$s at %2$s</string>
+    <string name="settings_channel_zap_delay">Channel zapping delay</string>
+    <string name="settings_channel_zap_delay_off">Off</string>
+    <string name="settings_channel_zap_haptic">Vibrate when changing channel</string>
+    <string name="settings_channel_zap_haptic_summary">A light tick on each channel change. Still respects Vibrate on taps and the system\'s touch feedback.</string>
 </resources>

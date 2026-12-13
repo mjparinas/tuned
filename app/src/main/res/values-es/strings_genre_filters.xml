@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_filters">Géneros</string>
+    <string name="vod_filters_title">Filtrar por género</string>
+    <string name="vod_filters_hint">Muestra títulos de todos los géneros que elijas</string>
+    <string name="vod_filters_clear">Borrar géneros</string>
+    <string name="vod_filters_done">Listo</string>
+    <string name="vod_filters_none">Nada coincide con todos estos géneros</string>
+    <string name="vod_filters_more">%1$s +%2$d</string>
+    <string name="vod_genres_preparing">Preparando géneros…</string>
+    <string name="vod_genres_progress">Obteniendo géneros: %1$s de %2$s</string>
+    <string name="vod_genre_action">Acción</string>
+    <string name="vod_genre_adventure">Aventura</string>
+    <string name="vod_genre_animation">Animación</string>
+    <string name="vod_genre_comedy">Comedia</string>
+    <string name="vod_genre_crime">Crimen</string>
+    <string name="vod_genre_documentary">Documental</string>
+    <string name="vod_genre_drama">Drama</string>
+    <string name="vod_genre_family">Familia</string>
+    <string name="vod_genre_fantasy">Fantasía</string>
+    <string name="vod_genre_history">Historia</string>
+    <string name="vod_genre_horror">Terror</string>
+    <string name="vod_genre_music">Música</string>
+    <string name="vod_genre_mystery">Misterio</string>
+    <string name="vod_genre_romance">Romance</string>
+    <string name="vod_genre_sci_fi">Ciencia ficción</string>
+    <string name="vod_genre_thriller">Suspense</string>
+    <string name="vod_genre_war">Bélica</string>
+    <string name="vod_genre_western">Western</string>
+</resources>

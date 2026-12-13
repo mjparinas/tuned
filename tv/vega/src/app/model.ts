@@ -39,11 +39,14 @@ import {
     decodeSavedFilters,
     encodeSavedFilters,
     filterLiveQuick,
+    groupLanguages,
     liveQuickEmpty,
+    matchesTitleLanguage,
     programmeGenreOf,
     type LiveFilterItem,
     type LiveQuick,
     type SavedBrowseFilters,
+    type TitleLanguage,
 } from "@tuned/shared/live-filters";
 import { hideGroup, isPinned, KIND, togglePin, unhideGroup, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
 import { moveUnpinned, orderWithPins } from "@tuned/shared/ordered-groups";
@@ -455,7 +458,8 @@ const FOLLOWS_KEY = "events.follows";
 const LISTS_KEY = "lists.account";
 const HISTORY_KEY = "history.account";
 /** How often an unfinished film or episode is pushed to the account while it plays. */
-const PROGRESS_SYNC_EVERY_MS = 2 * 60_000;
+/** Mid-watch push: 45 s (was 2 min) so pause-on-phone / resume-on-TV feels instant (accounts.md 2026-12-12). */
+const PROGRESS_SYNC_EVERY_MS = 45_000;
 /** A list's category in Live TV and Movies: this and the list's Android id. */
 export const LIST = "__list:";
 
@@ -497,6 +501,9 @@ export interface State {
     libraryLoad: Busy;
     movieCategory: string | null;
     showCategory: string | null;
+    /** Movies/Shows language chip for this profile (device-only; same tags as Live's language place). */
+    movieLanguage: TitleLanguage | null;
+    showLanguage: TitleLanguage | null;
     /** The movie or show whose page is open. */
     title: Title | null;
     /** The cast member whose filmography is open. */
@@ -635,6 +642,8 @@ export interface Services {
     quietStart?: () => Promise<void>;
     /** The app's TMDB key, built in at build time (platform/keys.ts); empty turns details off. */
     tmdbKey?: string;
+    /** MDBList key for Tomatometer / Popcornmeter / IMDb; empty leaves those badges off. */
+    mdblistKey?: string;
     /** Simkl's and Trakt's app ids (SIMKL_CLIENT_ID, TRAKT_CLIENT_ID), built in the same way; empty hides that one. */
     simklId?: string;
     traktId?: string;
@@ -692,6 +701,8 @@ export class AppModel {
         libraryLoad: { busy: false },
         movieCategory: null,
         showCategory: null,
+        movieLanguage: null,
+        showLanguage: null,
         title: null,
         person: null,
         personPage: null,
@@ -864,7 +875,14 @@ export class AppModel {
         );
         const shared = sharedStore(services.store);
         this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
-        this.tmdb = new Tmdb(services.fetch, shared, services.tmdbKey ?? "", Date.now, services.language ?? "en-CA");
+        this.tmdb = new Tmdb(
+            services.fetch,
+            shared,
+            services.tmdbKey ?? "",
+            Date.now,
+            services.language ?? "en-CA",
+            services.mdblistKey ?? "",
+        );
         this.opensubtitles = new OpenSubtitlesClient({
             fetch: services.fetch,
             store: shared,
@@ -1130,7 +1148,8 @@ export class AppModel {
      */
     backRoute(): Route | null {
         const start = this.state.prefs.startTab;
-        const home: Route = start === "LIVE" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
+        const home: Route =
+            start === "LIVE" || start === "FAVOURITES" || start === "MOVIES" || start === "SHOWS" ? openingTab(start, "forYou") : "forYou";
         return this.state.route === home ? null : home;
     }
 
@@ -1327,6 +1346,8 @@ export class AppModel {
             category: null,
             movieCategory: null,
             showCategory: null,
+            movieLanguage: null,
+            showLanguage: null,
             title: null,
             vod: null,
             query: "",
@@ -2056,19 +2077,52 @@ export class AppModel {
         this.set(kind === "movies" ? { movieCategory: id } : { showCategory: id });
     }
 
+    /** Movies/Shows language chip; sticky per profile like Live's language place. */
+    setTitleLanguage(kind: "movies" | "shows", language: TitleLanguage | null): void {
+        this.set(kind === "movies" ? { movieLanguage: language } : { showLanguage: language });
+        void this.persistBrowseFilters();
+    }
+
+    titleLanguage(kind: "movies" | "shows"): TitleLanguage | null {
+        return kind === "movies" ? this.state.movieLanguage : this.state.showLanguage;
+    }
+
+    /** Languages among the titles still on for [kind], for the language chip (hidden when only one). */
+    titleLanguages(kind: "movies" | "shows"): TitleLanguage[] {
+        const library = this.state.library;
+        if (!library) return [];
+        const categories = kind === "movies" ? library.movieCategories : library.showCategories;
+        const names = new Map(categories.map((c) => [c.id, c.name]));
+        const regions = [
+            ...new Set(
+                this.shownTitles(kind)
+                    .map((t) => regionTag(t.name, names.get(t.categoryId) ?? ""))
+                    .filter((r): r is string => !!r),
+            ),
+        ];
+        return groupLanguages(regions).map((g) => ({ kind: "language" as const, code: g.code, tags: g.tags }));
+    }
+
     /** What a tab's grid shows: the picked category, sorted as the tab's Sort says (Continue Watching stays newest first). */
     visibleTitles(kind: "movies" | "shows"): Title[] {
         const category = kind === "movies" ? this.state.movieCategory : this.state.showCategory;
         if (category === CONTINUE) return this.continueTitles(kind);
         const all = this.shownTitles(kind);
+        const language = this.titleLanguage(kind);
+        const library = this.state.library;
+        const categories = library ? (kind === "movies" ? library.movieCategories : library.showCategories) : [];
+        const names = new Map(categories.map((c) => [c.id, c.name]));
+        const byLanguage = language
+            ? all.filter((t) => matchesTitleLanguage(regionTag(t.name, names.get(t.categoryId) ?? ""), language))
+            : all;
         const list = category?.startsWith(LIST) ? this.myLists().find((l) => LIST + l.id === category) : null;
-        if (list) return this.inList(list, all);
+        if (list) return this.inList(list, byLanguage);
         const picked =
             category === FAVOURITES
-                ? all.filter((t) => this.state.favourites.has(t.id))
+                ? byLanguage.filter((t) => this.state.favourites.has(t.id))
                 : category
-                  ? all.filter((t) => t.categoryId === category)
-                  : all;
+                  ? byLanguage.filter((t) => t.categoryId === category)
+                  : byLanguage;
         const order = kind === "movies" ? this.state.prefs.sortMovies : this.state.prefs.sortShows;
         // Top rated uses the rating the poster shows: TMDB's once read, else the provider's.
         return sortItems(picked, order, (t) => this.state.details[t.id]?.rating);
@@ -3246,6 +3300,10 @@ export class AppModel {
         const saved: SavedBrowseFilters = {
             chips: { live: chip },
             live: this.state.liveQuick,
+            languages: {
+                ...(this.state.movieLanguage ? { movie: this.state.movieLanguage } : {}),
+                ...(this.state.showLanguage ? { series: this.state.showLanguage } : {}),
+            },
         };
         await this.shared.set(key, encodeSavedFilters(saved)).catch((e) => log.warn("AppModel", "browse filters", e));
     }
@@ -3254,7 +3312,11 @@ export class AppModel {
         try {
             const raw = await this.shared.get(browseFiltersKey(this.state.profileId));
             const saved = decodeSavedFilters(raw);
-            this.set({ liveQuick: saved.live });
+            this.set({
+                liveQuick: saved.live,
+                movieLanguage: saved.languages?.movie ?? null,
+                showLanguage: saved.languages?.series ?? null,
+            });
             const chip = saved.chips.live;
             if (!chip || chip === "all") {
                 this.set({ category: null });
@@ -4205,6 +4267,18 @@ export class AppModel {
     }
 
     /**
+     * Quiet pull/push when the stick returns to the front (pause-on-phone / resume-on-TV). Coalesced so AppState
+     * chatter does not hammer the backup.
+     */
+    syncSoon(): void {
+        if (!this.state.account || this.state.backup.busy) return;
+        const now = Date.now();
+        if (now - this.lastResumeSyncAt < 30_000) return;
+        this.lastResumeSyncAt = now;
+        launchSafely("resume.backup", () => this.runBackupSync());
+    }
+
+    /**
      * One Tuned-account backup round-trip: join settings and compatible playlists, pull or push as Android does.
      * Quiet when run in the background; Settings › Back up now uses [backupNow] for feedback.
      */
@@ -4525,7 +4599,15 @@ export class AppModel {
         // What the PIN opened stays open for the profile that typed it only.
         this.lockSession.relock();
         this.lockCancelled();
-        this.set({ profileId: id, category: null, movieCategory: null, showCategory: null, liveQuick: {} });
+        this.set({
+            profileId: id,
+            category: null,
+            movieCategory: null,
+            showCategory: null,
+            movieLanguage: null,
+            showLanguage: null,
+            liveQuick: {},
+        });
         this.memo.clear();
         this.keepFor(this.state.playlistId);
         await this.loadKept();
@@ -4539,6 +4621,8 @@ export class AppModel {
     private progressStoreKey = "";
     /** Last time an in-progress film or episode was pushed to the account while still playing. */
     private lastProgressSyncAt = 0;
+    /** Last quiet resume pull ([syncSoon]); coalesces AppState active flips. */
+    private lastResumeSyncAt = 0;
     private accountSeen: AccountSeen = NO_SEEN;
 
     /** Merges the signed-in profile's watch history from the account backup into local Continue Watching and resume times. */
@@ -5251,6 +5335,8 @@ export class AppModel {
             libraryLoad: { busy: false },
             movieCategory: null,
             showCategory: null,
+            movieLanguage: null,
+            showLanguage: null,
             title: null,
             episodes: {},
             episodesLoad: { id: null, busy: false, failed: false },

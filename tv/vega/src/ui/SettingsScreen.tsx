@@ -182,10 +182,11 @@ function Stepper({
 }
 
 /** A row with a few choices: OK moves to the next, and the one picked is said in words. */
-/** Settings › Open on in words: the four Home tabs, or Where I left off (home.md). */
+/** Settings › Open on in words: the Home tabs, Favourites, or Where I left off (home.md). */
 function startTabName(tab: StartTab): string {
     const w = FOR_YOU_WORDS[language];
     if (tab === "LIVE") return t.liveTv;
+    if (tab === "FAVOURITES") return t.favourites;
     if (tab === "MOVIES") return t.movies;
     if (tab === "SHOWS") return t.shows;
     if (tab === "LAST") return w.whereILeftOff;
@@ -606,7 +607,13 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 <>
                                     <Button label={t.checkAgain} filled start busy={check.busy} onPress={() => void model.checkAccount()} />
                                     <Button
-                                        label={state.backup.busy ? t.backingUp : t.backUpNow}
+                                        label={
+                                            state.backup.busy
+                                                ? t.backingUp
+                                                : state.backup.result && !state.backup.result.ok
+                                                  ? t.tryAgain
+                                                  : t.backUpNow
+                                        }
                                         busy={state.backup.busy}
                                         onPress={() => void model.backupNow()}
                                     />

@@ -5,6 +5,7 @@
 // pictures fade in once they load, and lists still loading show grey shapes where their rows will be.
 import * as React from "react";
 import {
+    AccessibilityInfo,
     ActivityIndicator,
     Animated,
     Easing,
@@ -75,19 +76,31 @@ export const FOCUS_MS = 110;
 /** How much a focused poster or card grows. */
 export const FOCUS_SCALE = 1.04;
 
-/** 0 to 1 as `on` turns on, eased over FOCUS_MS on the native driver. */
+/** 0 to 1 as `on` turns on, eased over FOCUS_MS on the native driver (snaps when the stick asks for reduced motion). */
 export function useFocusMotion(on: boolean): Animated.Value {
     const value = React.useRef(new Animated.Value(on ? 1 : 0)).current;
+    const [reduce, setReduce] = React.useState(false);
+    React.useEffect(() => {
+        let alive = true;
+        void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
+            if (alive) setReduce(v);
+        });
+        const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduce);
+        return () => {
+            alive = false;
+            sub.remove();
+        };
+    }, []);
     React.useEffect(() => {
         const run = Animated.timing(value, {
             toValue: on ? 1 : 0,
-            duration: FOCUS_MS,
+            duration: reduce ? 0 : FOCUS_MS,
             easing: Easing.out(Easing.quad),
             useNativeDriver: true,
         });
         run.start();
         return () => run.stop();
-    }, [on, value]);
+    }, [on, value, reduce]);
     return value;
 }
 

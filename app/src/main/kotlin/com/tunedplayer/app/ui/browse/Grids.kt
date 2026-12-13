@@ -75,6 +75,7 @@ import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.peekOrNull
 import com.tunedplayer.app.ui.common.rememberFastScroll
+import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.common.rememberTvFocus
 import com.tunedplayer.app.ui.common.tvFocusItem
 import com.tunedplayer.app.ui.common.tvPagedGrid
@@ -102,6 +103,7 @@ internal fun MovieGrid(
     val watched by library.watched.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(movies, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
@@ -114,6 +116,7 @@ internal fun MovieGrid(
                 contentPadding = PaddingValues(PosterLayout.contentPaddingDp(layout.density).dp),
                 horizontalArrangement = Arrangement.spacedBy(PosterLayout.gapHorizontalDp(layout.density).dp),
                 verticalArrangement = Arrangement.spacedBy(PosterLayout.gapVerticalDp(layout.density).dp),
+                flingBehavior = fling,
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
                 browseRows(
@@ -166,7 +169,9 @@ internal fun MovieGrid(
         }
         GridScrollbar(state, movies.itemCount, alwaysShowScrollbar) { movies.peekOrNull(it)?.groupName }
         NoMatches(movies, vm, ContentKind.MOVIE, onSearchEverything)
+        NoGenreMatches(movies, vm, ContentKind.MOVIE)
         NoPicks(movies, vm, ContentKind.MOVIE)
+        NoLanguageMatches(movies, vm, ContentKind.MOVIE)
     }
 }
 
@@ -187,6 +192,7 @@ internal fun ShowGrid(
     val watchedShows by library.watchedShows.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
+    val fling = rememberTvFlingBehavior()
     WarmVisibleArt(shows, gridState = state) { it.logo }
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
@@ -199,6 +205,7 @@ internal fun ShowGrid(
                 contentPadding = PaddingValues(PosterLayout.contentPaddingDp(layout.density).dp),
                 horizontalArrangement = Arrangement.spacedBy(PosterLayout.gapHorizontalDp(layout.density).dp),
                 verticalArrangement = Arrangement.spacedBy(PosterLayout.gapVerticalDp(layout.density).dp),
+                flingBehavior = fling,
                 modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
             ) {
                 browseRows(
@@ -258,7 +265,9 @@ internal fun ShowGrid(
         }
         GridScrollbar(state, shows.itemCount, alwaysShowScrollbar) { shows.peekOrNull(it)?.groupName }
         NoMatches(shows, vm, ContentKind.SERIES, onSearchEverything)
+        NoGenreMatches(shows, vm, ContentKind.SERIES)
         NoPicks(shows, vm, ContentKind.SERIES)
+        NoLanguageMatches(shows, vm, ContentKind.SERIES)
     }
 }
 
@@ -281,7 +290,8 @@ private fun GridScrollbar(
 
 /**
  * Home / browse carousels in the profile's order ([HomeRows]): Continue watching, Favourites, Recently added, Trakt's
- * watchlist. Live events belong on Live TV. Only on the full list (no category, favourites or search).
+ * watchlist. New for you is For you only; Live events belong on Live TV. Only on the full list (no category, favourites
+ * or search).
  */
 private fun LazyGridScope.browseRows(
     vm: BrowseViewModel,
@@ -298,6 +308,10 @@ private fun LazyGridScope.browseRows(
                 when (row) {
                     HomeRows.Id.CONTINUE_WATCHING -> {
                         ContinueWatchingBlock(vm, kind, onPlay)
+                    }
+
+                    HomeRows.Id.NEW_FOR_YOU -> {
+                        // For you only; BrowseViewModel is at detekt's LargeClass limit.
                     }
 
                     HomeRows.Id.FAVOURITES -> {
@@ -477,6 +491,7 @@ internal fun ContinueCard(
             .clip(RoundedCornerShape(12.dp))
             .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary)
             .combinedClickable(
+                onClickLabel = stringResource(R.string.a11y_play),
                 onClick = onClick,
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,

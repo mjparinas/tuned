@@ -12,11 +12,13 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -73,6 +75,15 @@ class BrowseScreenshots : Screenshots() {
     /** Channel list on a phone when Settings › Phone Live TV guide is Channel list. */
     @Test
     fun liveTvList() = shot("browse-live-tv-list", HomeRoute, wait = "Maple News 24", settings = DARK.copy(phoneGuide = PhoneGuide.LIST))
+
+    /** Settings › Open on › Favourites: Live TV with the Favourites chip already on (wife-test land-on-my-TV). */
+    @Test
+    fun liveTvFavouritesOpen() = shot(
+        "browse-live-tv-favourites-open",
+        HomeRoute,
+        wait = "Maple News 24",
+        settings = DARK.copy(startTab = StartTab.FAVOURITES, phoneGuide = PhoneGuide.LIST),
+    )
 
     /** A locked channel stays in the list with a padlock (docs/decisions/profiles.md). */
     @Test
@@ -212,8 +223,20 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun liveTvLight() = shot("browse-live-tv-light", HomeRoute, wait = "Maple News 24", settings = LIGHT)
 
+    /**
+     * For you with New for you in frame. Wait for a row that paints above the fold (Harbour Town on Continue /
+     * favourites), then scroll to the New for you heading — LazyColumn only composes visible shelves.
+     */
     @Test
-    fun forYou() = shot("browse-for-you", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYou() = shot(
+        "browse-for-you",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME),
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
+        },
+    )
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
     @Test
@@ -222,13 +245,24 @@ class BrowseScreenshots : Screenshots() {
         HomeRoute,
         wait = "Harbour Town",
         settings = DARK.copy(startTab = StartTab.HOME),
-        then = { compose.onNodeWithText(text(R.string.for_you_customize)).performScrollTo() },
+        // LazyColumn only composes visible rows; scroll the list to the node rather than looking it up first.
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_customize)))
+        },
     )
 
-    /** The same Home on a TV: the remote starts on More info, inside the overscan margin. */
+    /** The same Home on a TV: scroll New for you into frame under the hero. */
     @Test
     @Config(qualifiers = TV)
-    fun forYouOnTv() = shot("browse-for-you-tv", HomeRoute, wait = "Harbour Town", settings = DARK.copy(startTab = StartTab.HOME))
+    fun forYouOnTv() = shot(
+        "browse-for-you-tv",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME),
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
+        },
+    )
 
     @Test fun movies() = shot("browse-movies", HomeRoute, wait = "Glass Harbour", settings = DARK.copy(startTab = StartTab.MOVIES))
 
@@ -342,6 +376,43 @@ class BrowseScreenshots : Screenshots() {
             wait = "Glass Harbour",
             settings = DARK.copy(startTab = StartTab.MOVIES),
         )
+    }
+
+    /** Movies' Genres sheet: every genre, several chosen at once (Melvin, 2026-12-12: "mix and match"). */
+    @Test
+    fun moviesGenres() = shot(
+        "browse-movies-genres",
+        HomeRoute,
+        wait = "Glass Harbour",
+        settings = DARK.copy(startTab = StartTab.MOVIES),
+        then = {
+            pickGenres(R.string.vod_genre_drama, R.string.vod_genre_comedy)
+        },
+        overlay = {},
+    )
+
+    /** Drama and Comedy chosen: only the films in both, the chip naming them. */
+    @Test
+    fun moviesGenresChosen() = shot(
+        "browse-movies-genres-chosen",
+        HomeRoute,
+        wait = "Glass Harbour",
+        settings = DARK.copy(startTab = StartTab.MOVIES),
+        then = {
+            pickGenres(R.string.vod_genre_drama, R.string.vod_genre_comedy)
+            compose.onNode(hasText(text(R.string.vod_filters_done))).performClick()
+            compose.waitUntil(15_000L) { compose.onAllNodes(hasText("Glass Harbour")).fetchSemanticsNodes().isEmpty() }
+        },
+    )
+
+    /** The Genres sheet's list: the one that scrolls and holds its title. */
+    private fun genreSheet() = hasScrollAction() and hasAnyDescendant(hasText(text(R.string.vod_filters_title)))
+
+    /** Opens the Genres sheet and picks [genres] in it (a category chip behind can have the same name). */
+    private fun pickGenres(vararg genres: Int) {
+        compose.onNode(hasText(text(R.string.vod_filters))).performClick()
+        compose.waitUntil(15_000L) { compose.onAllNodes(genreSheet()).fetchSemanticsNodes().isNotEmpty() }
+        for (genre in genres) compose.onNode(hasText(text(genre)) and hasAnyAncestor(genreSheet())).performClick()
     }
 
     /** Movies sorted by rating, the chip naming the order. */

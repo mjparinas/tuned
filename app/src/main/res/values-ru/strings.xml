@@ -484,6 +484,10 @@
     <string name="sort_rating_preparing">Подготовка оценок…</string>
     <string name="sort_rating_progress">Загрузка оценок: %1$s из %2$s</string>
     <string name="sort_title">От А до Я</string>
+    <string name="title_language_chip_a11y">Язык: %1$s</string>
+    <string name="title_language_movies">Фильтр фильмов</string>
+    <string name="title_language_shows">Фильтр сериалов</string>
+    <string name="title_language_none">Нет названий на этом языке</string>
     <string name="live_filters">Фильтры</string>
     <string name="live_filters_title">Фильтр каналов</string>
     <string name="live_filters_type">Тип</string>
@@ -502,6 +506,9 @@
     <string name="live_filter_adult">Для взрослых</string>
     <string name="live_filter_adult_locked">Нужен родительский PIN-код</string>
     <string name="continue_watching">Продолжить просмотр</string>
+    <string name="continue_syncing">Синхронизация…</string>
+    <string name="continue_synced_just_now">Только что синхронизировано</string>
+    <string name="continue_sync_failed">Не удалось синхронизировать</string>
     <string name="continue_episode">%1$s · С%2$d Е%3$d</string>
     <string name="continue_edit">Изменить</string>
     <string name="continue_remove">Убрать из «Продолжить просмотр»</string>

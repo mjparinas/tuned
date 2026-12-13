@@ -181,8 +181,9 @@ class PlaylistWriter(
             apply(onApply)
         }
         ShowGroups.rebuild(db)
-        // Rewritten films start without what Top rated sorts on: put TMDB's ratings back.
+        // Rewritten films start without what Top rated sorts on and the genre filters read: put TMDB's back.
         TitleRatingsSql.applyFilms(db)
+        TitleGenresSql.applyFilms(db)
         Upkeep.optimize(db)
         return seen.size
     }
@@ -396,6 +397,8 @@ object ShowGroups {
             sql.execSQL("INSERT INTO show_groups ($COLUMNS) SELECT * FROM temp.show_groups_next")
             // Top rated is TMDB only; replace the provider ratings ShowGroups just wrote.
             sql.execSQL(TitleRatingsSql.SHOWS)
+            // And the genres the filters read, which the rebuilt rows start without.
+            sql.execSQL(TitleGenresSql.SHOWS)
         }
         sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")
     }

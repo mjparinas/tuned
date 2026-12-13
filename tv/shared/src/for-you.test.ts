@@ -5,13 +5,17 @@ import { test } from "node:test";
 import { FOR_YOU_WORDS } from "./for-you-strings.ts";
 import {
     FOR_YOU_SHELF,
+    becauseExcludeKeys,
     heroFor,
     heroStep,
     interleave,
+    mergeBecauseWanted,
     networkShelves,
     nextStartTab,
     openingTab,
+    pickBecauseSeeds,
     popularTitles,
+    readRecommendations,
     readTrending,
     readWatchlist,
     wantsNetwork,
@@ -36,6 +40,7 @@ test("Open on reads Android's StartTab: For you by default, Where I left off fal
     assert.equal(openingTab(undefined, null), "forYou");
     assert.equal(openingTab("HOME", "live"), "forYou");
     assert.equal(openingTab("LIVE", null), "live");
+    assert.equal(openingTab("FAVOURITES", null), "live");
     assert.equal(openingTab("MOVIES", null), "movies");
     assert.equal(openingTab("SHOWS", null), "shows");
     assert.equal(openingTab("LAST", "shows"), "shows");
@@ -89,6 +94,7 @@ test("For you's words are in every TV language", () => {
             if (typeof got === "string") assert.ok(got.trim(), `${lang}.${key}`);
         }
         assert.match(w.heroPage(2, 6), /2/);
+        assert.match(w.becauseYouWatched("Harbour Town"), /Harbour Town/);
     }
 });
 
@@ -111,6 +117,45 @@ test("Trakt's watchlist is read newest first as titles to match", async () => {
     assert.equal(await trakt.read(watchlistPath(true)), null);
     assert.equal(readWatchlist(null, true), null);
     assert.equal(await new Trakt({ fetch, store: new MemoryStore(), clientId: "cid" }).read(watchlistPath(false)), null);
+});
+
+test("Because you watched seeds and merges drop known titles", () => {
+    type Row = { name: string; tv: boolean; tmdbId: number | null };
+    const seeds = pickBecauseSeeds(
+        [
+            { name: "Continue A", tv: false, tmdbId: 1 },
+            { name: "No id", tv: true, tmdbId: null },
+            { name: "Continue B", tv: true, tmdbId: 2 },
+        ] satisfies Row[],
+        [{ name: "Fav Film", tv: false, tmdbId: 3 }] satisfies Row[],
+        [{ name: "Fav Show", tv: true, tmdbId: 4 }] satisfies Row[],
+        (r) => r.name,
+        (r) => r.tv,
+        (r) => r.tmdbId,
+        3,
+    );
+    assert.deepEqual(seeds, [
+        { title: "Continue A", tv: false, tmdbId: 1 },
+        { title: "Continue B", tv: true, tmdbId: 2 },
+        { title: "Fav Film", tv: false, tmdbId: 3 },
+    ]);
+    const merged = mergeBecauseWanted(
+        [
+            [
+                { title: "Continue A", year: 2010 },
+                { title: "From A", year: 2020 },
+            ],
+            [{ title: "From B", year: 2019 }],
+        ],
+        seeds,
+        becauseExcludeKeys(["EN | From A (2020) 4K"]),
+        2,
+    );
+    assert.deepEqual(merged, [{ title: "From B", year: 2019 }]);
+    assert.deepEqual(
+        readRecommendations({ results: [{ title: "Heat", release_date: "1995-01-01" }] }, false),
+        readTrending({ results: [{ title: "Heat", release_date: "1995-01-01" }] }, false),
+    );
 });
 
 test("TMDB's trending week is read as titles and kept a day", async () => {

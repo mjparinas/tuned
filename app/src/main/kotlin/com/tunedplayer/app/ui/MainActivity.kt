@@ -28,6 +28,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.lockedNow
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.player.FlipContext
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.player.PlayerActivity
 import com.tunedplayer.app.ui.common.ChannelLocksHost
@@ -212,12 +213,18 @@ class MainActivity : ComponentActivity() {
      * agree, so a moment between two networks never stops a tap.
      */
     private fun playIfReachable(id: Long) {
+        // Live / Search may have armed a flip list for this tap ([FlipContext]); anything else leaves it null.
+        val flipIds = FlipContext.takeArmed()
         if (!offline()) {
-            PlayerActivity.start(this, id)
+            PlayerActivity.start(this, id, flipIds)
             return
         }
         lifecycleScope.launchSafely("Main") {
-            if (container.offline.files(listOf(id)).isNotEmpty()) PlayerActivity.start(this@MainActivity, id) else offlineNotice()
+            if (container.offline.files(listOf(id)).isNotEmpty()) {
+                PlayerActivity.start(this@MainActivity, id, flipIds)
+            } else {
+                offlineNotice()
+            }
         }
     }
 
