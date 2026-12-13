@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_carousels">Inicio personalizado</string>
+    <string name="settings_home_carousels_summary">Crea tus propias estanterías de listas de Trakt y TMDB Discover</string>
+    <string name="settings_home_carousels_hint">Solo se muestran en Inicio los títulos de tu lista. Nada previsualiza un stream. Los cambios se sincronizan con tu cuenta Tuned.</string>
+    <string name="settings_home_carousels_from_rows">Crea las tuyas…</string>
+    <string name="settings_home_carousels_add">Añadir carrusel</string>
+    <string name="settings_home_carousels_add_trakt">Añadir lista de Trakt</string>
+    <string name="settings_home_carousels_add_tmdb">Añadir TMDB Discover</string>
+    <string name="settings_home_carousels_empty">Aún no hay estanterías personalizadas. Añade una lista de Trakt o un feed de TMDB Discover.</string>
+    <string name="settings_home_carousels_unavailable">Inicia sesión en Trakt o usa una versión con clave de TMDB para añadir estanterías personalizadas.</string>
+    <string name="settings_home_carousels_edit">Editar %1$s</string>
+    <string name="settings_home_carousels_edit_title">Editar carrusel</string>
+    <string name="settings_home_carousels_remove">Quitar</string>
+    <string name="settings_home_carousels_remove_title">¿Quitar este carrusel?</string>
+    <string name="settings_home_carousels_remove_body">“%1$s” desaparecerá de Inicio. Tu lista no cambia.</string>
+    <string name="settings_home_carousels_kind">Tipo</string>
+    <string name="settings_home_carousels_kind_trakt">Lista de Trakt</string>
+    <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_title">Nombre en Inicio</string>
+    <string name="settings_home_carousels_trakt_list">Tus listas</string>
+    <string name="settings_home_carousels_trakt_pick">Elige una lista</string>
+    <string name="settings_home_carousels_trakt_loading">Cargando tus listas de Trakt…</string>
+    <string name="settings_home_carousels_trakt_user">Usuario público (opcional)</string>
+    <string name="settings_home_carousels_trakt_user_hint">Déjalo en blanco para tus listas. Para una lista pública, escribe el nombre de usuario del dueño.</string>
+    <string name="settings_home_carousels_trakt_list_id">Id o slug de la lista</string>
+    <string name="settings_home_carousels_media">Títulos</string>
+    <string name="settings_home_carousels_media_both">Películas y series</string>
+    <string name="settings_home_carousels_sort">Orden</string>
+    <string name="settings_home_carousels_sort_popular">Populares</string>
+    <string name="settings_home_carousels_sort_rating">Mejor valoradas</string>
+    <string name="settings_home_carousels_sort_newest">Más nuevas</string>
+    <string name="settings_home_carousels_sort_revenue">Mayor taquilla</string>
+    <string name="settings_home_carousels_language">Idioma (opcional)</string>
+    <string name="settings_home_carousels_language_hint">Código de dos letras como en o fr. En blanco significa cualquiera.</string>
+    <string name="settings_home_carousels_year_from">Desde el año</string>
+    <string name="settings_home_carousels_year_to">Hasta el año</string>
+</resources>

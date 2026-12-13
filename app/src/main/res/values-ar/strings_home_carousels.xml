@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_home_carousels">الرئيسية المخصّصة</string>
+    <string name="settings_home_carousels_summary">أنشئ رفوفك من قوائم Trakt وTMDB Discover</string>
+    <string name="settings_home_carousels_hint">تظهر في الرئيسية فقط العناوين الموجودة في قائمتك. لا شيء يعرض معاينة للبث. تُزامَن التغييرات مع حساب Tuned.</string>
+    <string name="settings_home_carousels_from_rows">أنشئ خاصتك…</string>
+    <string name="settings_home_carousels_add">إضافة دوّارة</string>
+    <string name="settings_home_carousels_add_trakt">إضافة قائمة Trakt</string>
+    <string name="settings_home_carousels_add_tmdb">إضافة TMDB Discover</string>
+    <string name="settings_home_carousels_empty">لا توجد رفوف مخصّصة بعد. أضف قائمة Trakt أو موجز TMDB Discover.</string>
+    <string name="settings_home_carousels_unavailable">سجّل الدخول إلى Trakt أو استخدم إصدارًا بمفتاح TMDB لإضافة رفوف مخصّصة.</string>
+    <string name="settings_home_carousels_edit">تعديل %1$s</string>
+    <string name="settings_home_carousels_edit_title">تعديل الدوّارة</string>
+    <string name="settings_home_carousels_remove">إزالة</string>
+    <string name="settings_home_carousels_remove_title">إزالة هذه الدوّارة؟</string>
+    <string name="settings_home_carousels_remove_body">ستختفي «%1$s» من الرئيسية. قائمتك لا تتغيّر.</string>
+    <string name="settings_home_carousels_kind">النوع</string>
+    <string name="settings_home_carousels_kind_trakt">قائمة Trakt</string>
+    <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_title">الاسم في الرئيسية</string>
+    <string name="settings_home_carousels_trakt_list">قوائمك</string>
+    <string name="settings_home_carousels_trakt_pick">اختر قائمة</string>
+    <string name="settings_home_carousels_trakt_loading">جارٍ تحميل قوائم Trakt…</string>
+    <string name="settings_home_carousels_trakt_user">اسم مستخدم عام (اختياري)</string>
+    <string name="settings_home_carousels_trakt_user_hint">اتركه فارغًا لقوائمك. لقائمة عامة، اكتب اسم مالكها.</string>
+    <string name="settings_home_carousels_trakt_list_id">معرّف القائمة أو الـ slug</string>
+    <string name="settings_home_carousels_media">العناوين</string>
+    <string name="settings_home_carousels_media_both">أفلام ومسلسلات</string>
+    <string name="settings_home_carousels_sort">الترتيب</string>
+    <string name="settings_home_carousels_sort_popular">الأكثر شعبية</string>
+    <string name="settings_home_carousels_sort_rating">الأعلى تقييمًا</string>
+    <string name="settings_home_carousels_sort_newest">الأحدث</string>
+    <string name="settings_home_carousels_sort_revenue">الأعلى إيرادًا</string>
+    <string name="settings_home_carousels_language">اللغة (اختياري)</string>
+    <string name="settings_home_carousels_language_hint">رمز من حرفين مثل en أو fr. الفراغ يعني أي لغة.</string>
+    <string name="settings_home_carousels_year_from">من سنة</string>
+    <string name="settings_home_carousels_year_to">إلى سنة</string>
+</resources>

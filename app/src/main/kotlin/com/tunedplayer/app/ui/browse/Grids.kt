@@ -308,7 +308,22 @@ private fun LazyGridScope.browseRows(
                     }
                 }
             }
+            CustomCarouselsBlock(vm, kind, onOpenMovie, onOpenShow)
         }
+    }
+}
+
+@Composable
+private fun CustomCarouselsBlock(
+    vm: BrowseViewModel,
+    kind: ContentKind,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+) {
+    val shelves by vm.customCarousels(kind).collectAsStateWithLifecycle()
+    if (shelves.isEmpty() || !fullList(vm, kind)) return
+    for (shelf in shelves) {
+        PosterCarousel(shelf.title, shelf.cards, onOpenMovie, onOpenShow)
     }
 }
 

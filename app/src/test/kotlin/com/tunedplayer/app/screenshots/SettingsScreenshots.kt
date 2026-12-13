@@ -26,6 +26,7 @@ import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.ui.SettingsPageRoute
@@ -255,6 +256,10 @@ class SettingsScreenshots : Screenshots() {
     /** Settings › Home rows: show, hide and reorder browse carousels (docs/decisions/playlist.md). */
     @Test
     fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
+
+    /** Settings › Custom Home: add Trakt / TMDB carousels (docs/decisions/home.md). */
+    @Test
+    fun homeCarousels() = shot("settings-home-carousels", HomeCarouselsRoute, wait = text(R.string.settings_home_carousels_hint))
 
     @Test
     fun signOut() = shot(
