@@ -228,6 +228,8 @@ internal class ForYouViewModel(
         val hidden = settings.hiddenKeys()
         val adult = settings.showAdult
         val profileId = settings.profileId
+        // Collections and Live events match the playlist / guide only — paint them before Trakt or TMDB.
+        customShelves.value = loadCustomShelves(profileId, hidden, adult)
         val trakt = container.trakt
         if (trakt.available && trakt.signedIn) {
             val films = trakt.watchlist(shows = false).orEmpty()
@@ -240,7 +242,6 @@ internal class ForYouViewModel(
             trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
             trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
         }
-        customShelves.value = loadCustomShelves(profileId, hidden, adult)
     }
 
     private suspend fun loadCustomShelves(

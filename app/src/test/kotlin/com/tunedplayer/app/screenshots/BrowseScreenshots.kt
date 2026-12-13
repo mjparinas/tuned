@@ -283,7 +283,8 @@ class BrowseScreenshots : Screenshots() {
         shot(
             "browse-for-you-custom-home",
             HomeRoute,
-            wait = "Harbour Town",
+            // Collection shelves fill after QuietStart; wait for the shelf title, not a Room-first favourite.
+            wait = "Weekend picks",
             settings = DARK.copy(startTab = StartTab.HOME),
             then = {
                 compose.onNodeWithTag("for_you").performScrollToNode(hasText("Weekend picks"))
