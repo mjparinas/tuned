@@ -2,9 +2,9 @@
 // profile with its own PIN asks for it; leaving a kids profile for a grown-up one asks for the parental PIN. Profiles
 // are added and changed on the phone or the website; the TV shows them.
 import { useRef, useState } from "preact/hooks";
-import { focus } from "../focus.ts";
+import { focus, screenOpens } from "../focus.ts";
 import { PinThrottle, avatarGlyph, lockFor, profileGradient, verifyPin, type Profile } from "@tuned/shared/profiles";
-import { currentProfile, lockAsk, lockSession, pbkdf2, profiles, useProfile } from "../app.ts";
+import { currentProfile, homeTab, lockAsk, lockSession, pbkdf2, profiles, useProfile } from "../app.ts";
 import { log } from "../log.ts";
 import { useStore } from "../state.ts";
 import { t } from "../strings.ts";
@@ -44,9 +44,10 @@ export function WhoIsWatching(props: { closable?: boolean }) {
     };
     const done = (p: Profile) => {
         void useProfile(p.id);
-        // A new profile starts on Live TV, as opening the app does.
+        // A new profile starts where opening the app does: Settings › Open on, For you unless changed.
         if (props.closable) back();
-        setTab("live");
+        setTab(homeTab());
+        screenOpens();
     };
     return (
         <Screen class="profiles centre">

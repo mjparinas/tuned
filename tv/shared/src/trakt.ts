@@ -311,6 +311,22 @@ export class Trakt {
         }
     }
 
+    /**
+     * A signed-in read of `path` (For you's watchlist, parsed in `@tuned/shared/for-you` so a TV's first screen doesn't
+     * carry it): the answer's text when Trakt says 200, else null (signed out, offline, refused). Never throws.
+     */
+    async read(path: string): Promise<string | null> {
+        try {
+            const token = this.available ? await this.token() : null;
+            const answer = token ? await this.get(path, token) : null;
+            if (answer && answer.status !== 200) this.deps.log?.("Trakt", `${path.split("?")[0]} answered ${answer.status}`);
+            return answer?.status === 200 ? answer.text : null;
+        } catch (e) {
+            this.deps.log?.("Trakt", `Read failed: ${e instanceof Error ? e.message : String(e)}`);
+            return null;
+        }
+    }
+
     private async pages(
         path: string,
         limit: number,

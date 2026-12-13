@@ -1,0 +1,197 @@
+// For you on the TV apps (docs/decisions/home.md), the shelf and hero rules of Android's ForYouViewModel: shelves come
+// from what is on the device first; Trakt's watchlist and TMDB's trending list are matched into the playlist only after
+// the first screen has settled, and only for titles the playlist has. Generic over each app's own title shape, so the
+// Samsung app (Item) and the Vega app (Title) share it. Nothing here previews a stream. `@tuned/shared/for-you`.
+import { heroPicks } from "./hero-picks.ts";
+import { pickMatches, titleIndex, type Wanted } from "./title-match.ts";
+
+/** Each shelf keeps this many, as on Android. */
+export const FOR_YOU_SHELF = 20;
+
+import { START_TABS, type StartTab } from "./settings-sync.ts";
+
+export { HOME_TABS, isHomeTab, openingTab, type HomeTab } from "./settings-sync.ts";
+
+/** The Open on choice after `tab`, going round (Settings › Open on steps through them with OK). */
+export const nextStartTab = (tab: StartTab | undefined): StartTab =>
+    START_TABS[(START_TABS.indexOf(tab ?? "HOME") + 1) % START_TABS.length]!;
+
+/** How much of the watchlist For you reads: the newest first, enough for one shelf after matching (core/Trakt.kt). */
+export const WATCHLIST_LIMIT = 60;
+
+/** The person's Trakt watchlist of films or shows, most recently added first (For you's watchlist shelf). */
+export function watchlistPath(shows: boolean): string {
+    return `/sync/watchlist/${shows ? "shows" : "movies"}/added/desc?page=1&limit=${WATCHLIST_LIMIT}`;
+}
+
+type Row = Record<string, unknown>;
+const row = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
+const yearIn = (v: unknown): number | null => {
+    if (typeof v === "number") return Number.isInteger(v) ? v : null;
+    const m = typeof v === "string" ? /^(\d{4})/.exec(v) : null;
+    return m ? Number(m[1]) : null;
+};
+
+/** A page of Trakt's `/sync/watchlist/{movies|shows}` as titles to match into the playlist; null when unreadable. */
+export function readWatchlist(text: string | null, shows: boolean): Wanted[] | null {
+    let list: unknown;
+    try {
+        list = text === null ? null : JSON.parse(text);
+    } catch {
+        return null;
+    }
+    if (!Array.isArray(list)) return null;
+    const out: Wanted[] = [];
+    for (const raw of list) {
+        const item = row(row(raw)?.[shows ? "show" : "movie"]);
+        const title = typeof item?.title === "string" ? item.title : "";
+        if (title) out.push({ title, year: yearIn(item?.year) });
+    }
+    return out;
+}
+
+/** TMDB's trending page as titles to match (core MetadataRepository.trendingWanted). */
+export function readTrending(page: unknown, tv: boolean): Wanted[] {
+    const results = row(page)?.results;
+    if (!Array.isArray(results)) return [];
+    const out: Wanted[] = [];
+    for (const raw of results) {
+        const hit = row(raw);
+        if (!hit) continue;
+        const named = tv ? (hit.name ?? hit.title) : (hit.title ?? hit.name);
+        if (typeof named !== "string" || !named.trim()) continue;
+        out.push({ title: named.trim(), year: yearIn(tv ? hit.first_air_date : hit.release_date) });
+    }
+    return out;
+}
+
+/** Two lists taken in turn (favourite movies and shows, popular movies and shows), as Android's interleave. */
+export function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
+    const out: T[] = [];
+    const n = Math.max(a.length, b.length);
+    for (let i = 0; i < n; i++) {
+        if (i < a.length) out.push(a[i]!);
+        if (i < b.length) out.push(b[i]!);
+    }
+    return out;
+}
+
+/** The highest-rated titles already on the device (provider or TMDB rating), best first; unrated ones are left out. */
+export function popularTitles<T>(items: readonly T[], rating: (item: T) => number | null | undefined, limit = FOR_YOU_SHELF): T[] {
+    const rated: { item: T; r: number; at: number }[] = [];
+    items.forEach((item, at) => {
+        const r = rating(item);
+        if (typeof r === "number" && Number.isFinite(r) && r > 0) rated.push({ item, r, at });
+    });
+    rated.sort((x, y) => y.r - x.r || x.at - y.at);
+    return rated.slice(0, limit).map((x) => x.item);
+}
+
+/** Why a title is in the hero, shown above its name. */
+export type HeroBadge = "continue" | "favourite" | "popular";
+
+export interface HeroPick<T> {
+    readonly item: T;
+    readonly badge: HeroBadge;
+}
+
+export interface HeroSources<T> {
+    readonly watching: readonly T[];
+    readonly favouriteMovies: readonly T[];
+    readonly favouriteShows: readonly T[];
+    readonly popularMovies: readonly T[];
+    readonly popularShows: readonly T[];
+}
+
+/** The hero's titles: what's being watched, favourites and what's popular taking turns (HeroPicks), each once. */
+export function heroFor<T>(sources: HeroSources<T>, key: (item: T) => string, hasArt: (item: T) => boolean): HeroPick<T>[] {
+    const tag = (list: readonly T[], badge: HeroBadge) => list.map((item) => ({ item, badge }));
+    return heroPicks(
+        [
+            tag(sources.watching, "continue"),
+            tag(interleave(sources.favouriteMovies, sources.favouriteShows), "favourite"),
+            tag(interleave(sources.popularMovies, sources.popularShows), "popular"),
+        ],
+        (p) => key(p.item),
+        (p) => hasArt(p.item),
+    );
+}
+
+/** The hero's next page after `step` (1 or -1), going round. */
+export function heroStep(page: number, step: number, count: number): number {
+    if (count <= 0) return 0;
+    return (((page + step) % count) + count) % count;
+}
+
+/** What the network shelves ask: Trakt (signed in) and TMDB (with a key). Each side is optional. */
+export interface ForYouNetwork {
+    readonly trakt?: {
+        readonly available: boolean;
+        state(): Promise<{ signedIn: boolean }>;
+        read(path: string): Promise<string | null>;
+    } | null;
+    readonly tmdb?: { readonly enabled: boolean; trending<W>(tv: boolean, read: (page: unknown) => W[]): Promise<W[]> } | null;
+}
+
+export interface NetworkShelves<T> {
+    readonly watchlist: T[];
+    readonly trendingMovies: T[];
+    readonly trendingShows: T[];
+}
+
+export const NO_NETWORK_SHELVES: NetworkShelves<never> = { watchlist: [], trendingMovies: [], trendingShows: [] };
+
+/** Whether For you has anything to ask the network for (Android's wantsNetwork). */
+export async function wantsNetwork(net: ForYouNetwork): Promise<boolean> {
+    if (net.tmdb?.enabled) return true;
+    if (!net.trakt?.available) return false;
+    return (await net.trakt.state().catch(() => ({ signedIn: false }))).signedIn;
+}
+
+/**
+ * Trakt's watchlist and TMDB's trending films and shows, each matched into `movies` and `shows` (the playlist's own
+ * titles) by cleaned name and year. Shelves without a match are empty; a failure leaves that shelf empty, never throws.
+ * Call it after the first screen has settled (QuietStart).
+ */
+export async function networkShelves<T>(
+    net: ForYouNetwork,
+    library: {
+        readonly movies: readonly T[];
+        readonly shows: readonly T[];
+        readonly id: (item: T) => string;
+        readonly name: (item: T) => string;
+        readonly year: (item: T) => number | null;
+    },
+): Promise<NetworkShelves<T>> {
+    const movieLookup = titleIndex(library.movies, library.name);
+    const showLookup = titleIndex(library.shows, library.name);
+    const match = (wanted: readonly Wanted[], lookup: (w: Wanted) => readonly T[]) =>
+        pickMatches(wanted, FOR_YOU_SHELF, library.id, library.name, library.year, lookup);
+    let watchlist: T[] = [];
+    let trendingMovies: T[] = [];
+    let trendingShows: T[] = [];
+    const trakt = net.trakt;
+    if (trakt?.available && (await trakt.state().catch(() => ({ signedIn: false }))).signedIn) {
+        const [films, series] = await Promise.all([
+            trakt.read(watchlistPath(false)).then(
+                (t) => readWatchlist(t, false),
+                () => null,
+            ),
+            trakt.read(watchlistPath(true)).then(
+                (t) => readWatchlist(t, true),
+                () => null,
+            ),
+        ]);
+        const [a, b] = await Promise.all([match(films ?? [], movieLookup), match(series ?? [], showLookup)]);
+        watchlist = [...a, ...b].slice(0, FOR_YOU_SHELF);
+    }
+    const tmdb = net.tmdb;
+    if (tmdb?.enabled) {
+        const [films, series] = await Promise.all([
+            tmdb.trending(false, (p) => readTrending(p, false)).catch((): Wanted[] => []),
+            tmdb.trending(true, (p) => readTrending(p, true)).catch((): Wanted[] => []),
+        ]);
+        [trendingMovies, trendingShows] = await Promise.all([match(films, movieLookup), match(series, showLookup)]);
+    }
+    return { watchlist, trendingMovies, trendingShows };
+}

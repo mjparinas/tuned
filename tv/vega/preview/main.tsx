@@ -14,6 +14,7 @@ import { ContinueEdit } from "../src/ui/ContinueEdit";
 import { BrowseScreen } from "../src/ui/BrowseScreen";
 import { PinPad, ProfilesScreen } from "../src/ui/ProfilesScreen";
 import { EventsScreen } from "../src/ui/EventsScreen";
+import { ForYouScreen } from "../src/ui/ForYouScreen";
 import { LiveScreen } from "../src/ui/LiveScreen";
 import { LoadingScreen } from "../src/ui/LoadingScreen";
 import { ManualScreen } from "../src/ui/ManualScreen";
@@ -596,6 +597,65 @@ function Scene({ name }: { name: string }) {
                 },
             });
             return <SettingsScreen model={m} state={m.state} />;
+        }
+        case "for-you": {
+            // For you (home.md): Continue watching leads the hero, then favourites; shelves below, nothing playing.
+            const now = at(19, 10);
+            const watching = library.movies
+                .slice(2, 4)
+                .map((x, i) => ({ id: x.id, titleId: x.id, at: 1800 + 1500 * i, length: 6000, watchedAt: 10 - i }));
+            const hero = library.movies[2];
+            const m = model({
+                route: "forYou",
+                lineup,
+                library,
+                watching,
+                favourites: new Set(["c101", "c107", "c110", library.movies[6].id, library.movies[11].id, library.shows[0].id]),
+                events: [
+                    {
+                        key: "hawks",
+                        title: "Harbour Hawks vs. Valley Bears",
+                        start: at(19, 0),
+                        stop: at(22, 0),
+                        channels: ["c107", "c108"],
+                        timeKnown: true,
+                    },
+                    {
+                        key: "lakeside",
+                        title: "Lakeside Open: Final Round",
+                        start: at(20, 0),
+                        stop: at(23, 59),
+                        channels: ["c108"],
+                        timeKnown: true,
+                    },
+                    {
+                        key: "fight",
+                        title: "Fight Night 12: Main Card",
+                        start: now,
+                        stop: now + 3 * hour,
+                        channels: ["c111"],
+                        timeKnown: false,
+                    },
+                ],
+                details: {
+                    [hero.id]: {
+                        tmdbId: 1,
+                        title: hero.name,
+                        overview:
+                            "Two friends race paper boats down the spring melt every year, until the year one of them moves away and the river decides to go looking.",
+                        year: 2025,
+                        rating: 7.8,
+                        runtime: 112,
+                        genres: ["Drama", "Family"],
+                        poster: null,
+                        backdrop: poster("", 30),
+                        cast: [],
+                        seasons: null,
+                        trailer: null,
+                    },
+                },
+            });
+            return <ForYouScreen model={m} state={m.state} fixedNow={now} showFocused />;
         }
         case "movies": {
             const m = model({ route: "movies", lineup, library });
