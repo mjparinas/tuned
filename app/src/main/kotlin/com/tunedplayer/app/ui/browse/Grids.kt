@@ -482,6 +482,9 @@ internal fun ContinueCard(
     onRemove: () -> Unit,
 ) {
     val title = continueTitle(row, episodeName)
+    val showName = row.showName
+    // Film uses its own name; an episode wears the show's TMDB star (same as Shows posters).
+    val rating = rememberTitleRating(showName ?: row.name, tv = showName != null)
     val hasMenu = !isTelevision()
     var menu by remember { mutableStateOf(false) }
     Column(
@@ -510,6 +513,10 @@ internal fun ContinueCard(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
                 drawStopIndicator = {},
             )
+            rating?.let {
+                // Sit above the progress strip so the star stays readable.
+                RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
+            }
             if (hasMenu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(

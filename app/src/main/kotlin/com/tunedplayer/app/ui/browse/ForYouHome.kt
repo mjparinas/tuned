@@ -17,10 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DownloadForOffline
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,7 +66,6 @@ internal fun ForYouHome(
     onOpenMovies: () -> Unit,
     onOpenShows: () -> Unit,
     onOpenEvents: () -> Unit,
-    onOpenDownloads: () -> Unit,
     onTune: (String) -> Unit,
     /** Visible Home rows in order; shelves that map onto [HomeRows] follow this. Null skips that filter. */
     homeRows: List<HomeRows.Id> = HomeRows.visible(null),
@@ -121,7 +116,7 @@ internal fun ForYouHome(
             trendingShows.isNotEmpty() ||
             customShelves.isNotEmpty()
     if (roomReady && networkDone && !any) {
-        ForYouEmpty(onOpenDownloads, onCustomize)
+        ForYouEmpty(onCustomize)
         return
     }
     val openTitle: (ShelfTitle) -> Unit = { row ->
@@ -153,8 +148,6 @@ internal fun ForYouHome(
             customShelves,
             popularMovies,
             popularShows,
-            tv,
-            any,
             onCustomize,
         ) {
             buildList {
@@ -196,7 +189,6 @@ internal fun ForYouHome(
                 }
                 if (!popularMovies.isNullOrEmpty()) add(R.string.for_you_popular_movies)
                 if (!popularShows.isNullOrEmpty()) add(R.string.for_you_popular_shows)
-                if (!tv && any) add("downloads")
                 if (onCustomize != null) add("customize")
             }
         }
@@ -264,14 +256,8 @@ internal fun ForYouHome(
             }
             titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle, fling)
-            if (!tv && any) {
-                item(key = "downloads") {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                        DownloadsEntry(onOpenDownloads)
-                    }
-                }
-            }
             // Quiet, after the shelves so the remote still starts on the hero (docs/decisions/home.md).
+            // Downloads lives in For you's search row on phones (always on screen); tablets keep the rail.
             if (onCustomize != null) {
                 item(key = "customize") { CustomizeEntry(onCustomize) }
             }
@@ -476,10 +462,7 @@ private fun EventCard(
 }
 
 @Composable
-private fun ForYouEmpty(
-    onOpenDownloads: () -> Unit,
-    onCustomize: (() -> Unit)?,
-) {
+private fun ForYouEmpty(onCustomize: (() -> Unit)?) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
@@ -488,7 +471,6 @@ private fun ForYouEmpty(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if (!isTelevision()) DownloadsEntry(onOpenDownloads)
             if (onCustomize != null) CustomizeEntry(onCustomize)
         }
     }
@@ -503,14 +485,6 @@ private fun CustomizeEntry(onCustomize: () -> Unit) {
         TextButton(onClick = onCustomize, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.for_you_customize))
         }
-    }
-}
-
-@Composable
-private fun DownloadsEntry(onOpenDownloads: () -> Unit) {
-    Button(onClick = onOpenDownloads) {
-        Icon(Icons.Filled.DownloadForOffline, contentDescription = null)
-        Text(stringResource(R.string.downloads), modifier = Modifier.padding(start = 8.dp))
     }
 }
 

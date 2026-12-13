@@ -584,7 +584,7 @@ class BrowseScreenshots : Screenshots() {
     /** Series recording rules on Downloads (Melvin, 2026-12-05). */
     @Test fun seriesRules() = shot("browse-series-rules", DownloadsRoute, wait = text(R.string.series_rules))
 
-    /** Downloads from the tablet rail on Home. Phones reach it from For you; the phone bar no longer has it. */
+    /** Downloads from the tablet rail on Home. Phones reach it from For you's search row; the phone bar no longer has it. */
     @Test
     @Config(qualifiers = TABLET)
     fun downloadsOnHome() = shot(
