@@ -109,7 +109,7 @@ internal class ForYouViewModel(
 
     val popularShows: StateFlow<List<ShelfTitle>?> =
         filters
-            .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null, listOf(QuickLists.ANY_LANG)) }
+            .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0) }
             .map { rows -> rows.map { it.toShowShelf() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

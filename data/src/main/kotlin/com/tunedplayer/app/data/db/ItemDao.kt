@@ -161,6 +161,8 @@ interface ItemDao {
         listId: Long,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ItemEntity>
 
     @Query("$SHOWS $SHOWS_PROVIDER")
@@ -175,6 +177,8 @@ interface ItemDao {
         match: String,
         /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
         langs: List<String>,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** Search everywhere: the first few live channels for a search (names, or what's on now and within the hour). */

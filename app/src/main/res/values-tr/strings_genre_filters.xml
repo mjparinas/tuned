@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_filters">Türler</string>
+    <string name="vod_filters_title">Türe göre filtrele</string>
+    <string name="vod_filters_hint">Seçtiğin her türdeki yapımları gösterir</string>
+    <string name="vod_filters_clear">Türleri temizle</string>
+    <string name="vod_filters_done">Bitti</string>
+    <string name="vod_filters_none">Bu türlerin hepsine uyan bir şey yok</string>
+    <string name="vod_filters_more">%1$s +%2$d</string>
+    <string name="vod_genres_preparing">Türler hazırlanıyor…</string>
+    <string name="vod_genres_progress">Türler alınıyor: %1$s / %2$s</string>
+    <string name="vod_genre_action">Aksiyon</string>
+    <string name="vod_genre_adventure">Macera</string>
+    <string name="vod_genre_animation">Animasyon</string>
+    <string name="vod_genre_comedy">Komedi</string>
+    <string name="vod_genre_crime">Suç</string>
+    <string name="vod_genre_documentary">Belgesel</string>
+    <string name="vod_genre_drama">Dram</string>
+    <string name="vod_genre_family">Aile</string>
+    <string name="vod_genre_fantasy">Fantastik</string>
+    <string name="vod_genre_history">Tarih</string>
+    <string name="vod_genre_horror">Korku</string>
+    <string name="vod_genre_music">Müzik</string>
+    <string name="vod_genre_mystery">Gizem</string>
+    <string name="vod_genre_romance">Romantik</string>
+    <string name="vod_genre_sci_fi">Bilim kurgu</string>
+    <string name="vod_genre_thriller">Gerilim</string>
+    <string name="vod_genre_war">Savaş</string>
+    <string name="vod_genre_western">Western</string>
+</resources>

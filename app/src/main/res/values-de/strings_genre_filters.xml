@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_filters">Genres</string>
+    <string name="vod_filters_title">Nach Genre filtern</string>
+    <string name="vod_filters_hint">Zeigt Titel, die in jedem gewählten Genre sind</string>
+    <string name="vod_filters_clear">Genres löschen</string>
+    <string name="vod_filters_done">Fertig</string>
+    <string name="vod_filters_none">Nichts passt zu all diesen Genres</string>
+    <string name="vod_filters_more">%1$s +%2$d</string>
+    <string name="vod_genres_preparing">Genres werden vorbereitet…</string>
+    <string name="vod_genres_progress">Genres werden geladen: %1$s von %2$s</string>
+    <string name="vod_genre_action">Action</string>
+    <string name="vod_genre_adventure">Abenteuer</string>
+    <string name="vod_genre_animation">Animation</string>
+    <string name="vod_genre_comedy">Komödie</string>
+    <string name="vod_genre_crime">Krimi</string>
+    <string name="vod_genre_documentary">Dokumentarfilm</string>
+    <string name="vod_genre_drama">Drama</string>
+    <string name="vod_genre_family">Familie</string>
+    <string name="vod_genre_fantasy">Fantasy</string>
+    <string name="vod_genre_history">Historie</string>
+    <string name="vod_genre_horror">Horror</string>
+    <string name="vod_genre_music">Musik</string>
+    <string name="vod_genre_mystery">Mystery</string>
+    <string name="vod_genre_romance">Liebesfilm</string>
+    <string name="vod_genre_sci_fi">Science-Fiction</string>
+    <string name="vod_genre_thriller">Thriller</string>
+    <string name="vod_genre_war">Kriegsfilm</string>
+    <string name="vod_genre_western">Western</string>
+</resources>

@@ -67,9 +67,9 @@ internal fun NoMatches(
 
 /**
  * Favourites, Recent or one of the person's own lists chosen with nothing in it says what the chip is for and how to
- * fill it, rather than a blank list (docs/decisions/branding.md › Empty lists). A search or Live TV's quick filters
- * have their own empty states ([NoMatches], [NoQuickMatches]), so this shows only without them, and only once the list
- * has loaded empty.
+ * fill it, rather than a blank list (docs/decisions/branding.md › Empty lists). A search, Live TV's quick filters and
+ * the genre filters have their own empty states ([NoMatches], [NoQuickMatches], [NoGenreMatches]), so this shows only
+ * without them, and only once the list has loaded empty.
  */
 @Composable
 internal fun NoPicks(
@@ -80,10 +80,17 @@ internal fun NoPicks(
     val filter by vm.filter(kind).collectAsStateWithLifecycle()
     val search by vm.search(kind).collectAsStateWithLifecycle()
     val quick by vm.liveQuick.collectAsStateWithLifecycle()
+    // Movies and Shows only; a tab's kind never changes, so this is always called (or never) at this place.
+    val genres =
+        vm.genres[kind]
+            ?.collectAsStateWithLifecycle()
+            ?.value
+            .orEmpty()
     val language by vm.titleLanguage(kind).collectAsStateWithLifecycle()
     val unresolved by vm.unresolvedFavourites.collectAsStateWithLifecycle()
     val empty = items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading
-    if (!empty || search.isNotBlank() || (kind == ContentKind.LIVE && !quick.isEmpty) || language != null) return
+    val otherEmpty = search.isNotBlank() || (kind == ContentKind.LIVE && !quick.isEmpty) || genres.isNotEmpty() || language != null
+    if (!empty || otherEmpty) return
     val live = kind == ContentKind.LIVE
     val (icon, message) =
         when (filter) {

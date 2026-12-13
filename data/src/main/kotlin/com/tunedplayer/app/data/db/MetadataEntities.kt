@@ -36,6 +36,11 @@ data class MetadataEntity(
      */
     val logo: String? = null,
     /**
+     * TMDB's genres as [com.tunedplayer.app.core.TitleGenre] bits, from the search answer's ids (so a summary has them
+     * too, in any language); null when this answer was kept before genres were, so the genre filters ask again.
+     */
+    val genreMask: Int? = null,
+    /**
      * Age rating / certification from TMDB (e.g. "PG-13", "TV-14"): the string to show, "" when TMDB has none for the
      * countries we try, or null when not asked yet (a summary-only row, or a page saved before certifications).
      */

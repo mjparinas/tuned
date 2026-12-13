@@ -19,14 +19,16 @@ fun TunedDatabase.sortedItems(
     listId: Long,
     /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
     langs: List<String> = listOf(QuickLists.ANY_LANG),
+    /** The genres chosen ([GENRES_I]); 0 for any. */
+    genreMask: Int = 0,
 ): PagingSource<Int, ItemEntity> {
     val by = titleSorts()
     return when (order) {
-        TitleSort.Order.PROVIDER -> items().items(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs)
-        TitleSort.Order.ADDED -> by.itemsByAdded(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs)
-        TitleSort.Order.YEAR -> by.itemsByYear(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs)
-        TitleSort.Order.RATING -> by.itemsByRating(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs)
-        TitleSort.Order.TITLE -> by.itemsByTitle(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs)
+        TitleSort.Order.PROVIDER -> items().items(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs, genreMask)
+        TitleSort.Order.ADDED -> by.itemsByAdded(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs, genreMask)
+        TitleSort.Order.YEAR -> by.itemsByYear(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs, genreMask)
+        TitleSort.Order.RATING -> by.itemsByRating(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs, genreMask)
+        TitleSort.Order.TITLE -> by.itemsByTitle(kind, hidden, adult, group, favouritesOnly, query, match, listId, langs, genreMask)
     }
 }
 
@@ -43,14 +45,15 @@ fun TunedDatabase.sortedShows(
     favouriteShows: List<String> = emptyList(),
     /** Language tags to keep, or `any` for every language ([TITLE_LANG]). */
     langs: List<String> = listOf(QuickLists.ANY_LANG),
+    genreMask: Int = 0,
 ): PagingSource<Int, ShowSummary> {
     val by = titleSorts()
     return when (order) {
-        TitleSort.Order.PROVIDER -> items().shows(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs)
-        TitleSort.Order.ADDED -> by.showsByAdded(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs)
-        TitleSort.Order.YEAR -> by.showsByYear(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs)
-        TitleSort.Order.RATING -> by.showsByRating(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs)
-        TitleSort.Order.TITLE -> by.showsByTitle(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs)
+        TitleSort.Order.PROVIDER -> items().shows(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs, genreMask)
+        TitleSort.Order.ADDED -> by.showsByAdded(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs, genreMask)
+        TitleSort.Order.YEAR -> by.showsByYear(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs, genreMask)
+        TitleSort.Order.RATING -> by.showsByRating(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs, genreMask)
+        TitleSort.Order.TITLE -> by.showsByTitle(hidden, adult, group, favouritesOnly, favouriteShows, query, match, langs, genreMask)
     }
 }
 
@@ -62,13 +65,14 @@ fun TunedDatabase.sortedShowsTab(
     group: String?,
     /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
     langs: List<String> = listOf(QuickLists.ANY_LANG),
+    genreMask: Int = 0,
 ): PagingSource<Int, ShowSummary> {
     val shows = shows()
     return when (order) {
-        TitleSort.Order.PROVIDER -> shows.showsTab(hidden, adult, group, langs)
-        TitleSort.Order.ADDED -> shows.showsTabByAdded(hidden, adult, group, langs)
-        TitleSort.Order.YEAR -> shows.showsTabByYear(hidden, adult, group, langs)
-        TitleSort.Order.RATING -> shows.showsTabByRating(hidden, adult, group, langs)
-        TitleSort.Order.TITLE -> shows.showsTabByTitle(hidden, adult, group, langs)
+        TitleSort.Order.PROVIDER -> shows.showsTab(hidden, adult, group, langs, genreMask)
+        TitleSort.Order.ADDED -> shows.showsTabByAdded(hidden, adult, group, langs, genreMask)
+        TitleSort.Order.YEAR -> shows.showsTabByYear(hidden, adult, group, langs, genreMask)
+        TitleSort.Order.RATING -> shows.showsTabByRating(hidden, adult, group, langs, genreMask)
+        TitleSort.Order.TITLE -> shows.showsTabByTitle(hidden, adult, group, langs, genreMask)
     }
 }

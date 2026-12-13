@@ -3,6 +3,7 @@
 // rows — no Room FTS on a TV. Adult is never persisted (needs the parental PIN each time). `@tuned/shared/live-filters`.
 import { languageOf } from "./regions.ts";
 import { searchText } from "./search.ts";
+import { decodeTitleGenres, encodeTitleGenres, type TitleGenre } from "./title-genre.ts";
 
 /** Kind of channel, by words in the name or category (Android `LiveTopic`). */
 export type LiveTopic = "SPORTS" | "PPV" | "NEWS" | "KIDS" | "MOVIES" | "MUSIC" | "DOCUMENTARY" | "ADULT";
@@ -366,6 +367,9 @@ export interface SavedBrowseFilters {
     /** Chip id per section: `all` | `fav` | `recent` | `g:<name>` | `l:<id>`. */
     chips: Partial<Record<"live" | "movie" | "series", string>>;
     live: LiveQuick;
+    /** Genres chosen on Movies and on Shows ([title-genre]); a title must be in all of them. */
+    movieGenres?: TitleGenre[];
+    showGenres?: TitleGenre[];
     /** Movies and Shows language chips; Live TV keeps language inside `live.place`. */
     languages?: Partial<Record<"movie" | "series", TitleLanguage>>;
 }
@@ -383,6 +387,8 @@ interface StoredFilters {
     withGuide?: boolean;
     catchUp?: boolean;
     watched?: boolean;
+    movieGenres?: string[];
+    showGenres?: string[];
     movieLanguage?: string | null;
     movieLanguageTags?: string[];
     showLanguage?: string | null;
@@ -445,6 +451,8 @@ export function encodeSavedFilters(saved: SavedBrowseFilters): string {
         withGuide: !!live.withGuide,
         catchUp: !!live.catchUp,
         watched: !!live.watched,
+        movieGenres: encodeTitleGenres(saved.movieGenres ?? []),
+        showGenres: encodeTitleGenres(saved.showGenres ?? []),
         movieLanguage: movie?.code ?? null,
         movieLanguageTags: movie?.tags ?? [],
         showLanguage: show?.code ?? null,
@@ -506,6 +514,8 @@ export function decodeSavedFilters(text: string | null | undefined): SavedBrowse
                 catchUp: stored.catchUp === true,
                 watched: stored.watched === true,
             },
+            movieGenres: decodeTitleGenres(stored.movieGenres),
+            showGenres: decodeTitleGenres(stored.showGenres),
             languages: Object.keys(languages).length ? languages : undefined,
         };
     } catch {
