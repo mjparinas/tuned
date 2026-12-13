@@ -59,6 +59,18 @@ export const SETTINGS = [
         powers: "CI and release status on the System tab (works without it, at a lower rate limit)",
         required: false,
     },
+    {
+        group: "Metadata",
+        names: ["TMDB_API_KEY"],
+        powers: "Shared TMDB cache fill-on-miss (posters, ratings, genres) for every account",
+        required: false,
+    },
+    {
+        group: "Metadata",
+        names: ["MDBLIST_API_KEY"],
+        powers: "Shared Tomatometer / Popcornmeter / IMDb scores in the TMDB cache",
+        required: false,
+    },
 ];
 
 /** Each setting with `state`: "set", "partly set" or "missing". */

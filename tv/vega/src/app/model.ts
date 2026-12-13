@@ -148,6 +148,7 @@ import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/
 import { search as searchItems, searchAll, searchText } from "@tuned/shared/search";
 import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
 import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
+import { MetadataCache } from "@tuned/shared/metadata-cache";
 import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
 import { OpenSubtitlesClient, SubtitleFailed, subtitlesFromBackup, type Result, type Search } from "@tuned/shared/opensubtitles";
 import type { Http } from "../core/http";
@@ -893,6 +894,12 @@ export class AppModel {
         );
         const shared = sharedStore(services.store);
         this.lastChannels = new LastChannels(shared, { legacyKey: "lastChannel" });
+        const metaCache = new MetadataCache({
+            fetch: services.fetch,
+            token: () => this.account.token(),
+            base: services.site ?? ACCOUNT_BASE,
+            log: (message) => log.info("MetaCache", message),
+        });
         this.tmdb = new Tmdb(
             services.fetch,
             shared,
@@ -900,6 +907,7 @@ export class AppModel {
             Date.now,
             services.language ?? "en-CA",
             services.mdblistKey ?? "",
+            metaCache,
         );
         this.opensubtitles = new OpenSubtitlesClient({
             fetch: services.fetch,

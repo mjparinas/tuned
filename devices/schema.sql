@@ -79,8 +79,9 @@ CREATE TABLE IF NOT EXISTS channel_lists (
     PRIMARY KEY (account_id, playlist_id)
 );
 
--- Shared TMDB summary answers contributed by devices (docs/decisions/player.md): keyed like Room's metadata table
--- (`movie|<name>` / `tv|<name>`). Tuned never calls TMDB; devices fill and read this for faster Top rated / posters.
+-- Shared TMDB / MDBList answers (docs/decisions/player.md): keyed like Room's metadata table (`movie|<name>` /
+-- `tv|<name>`). Devices ask here first; Tuned fills misses in one pass when TMDB_API_KEY / MDBLIST_API_KEY are set —
+-- summary, genres, cast, runtime, trailer, logo, certification and scores ride in payload jsonb.
 CREATE TABLE IF NOT EXISTS tmdb_cache (
     cache_key text PRIMARY KEY,
     found boolean NOT NULL,
