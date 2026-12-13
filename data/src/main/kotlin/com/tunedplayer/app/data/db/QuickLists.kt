@@ -169,6 +169,8 @@ object QuickLists {
         query: String,
         match: String,
         listId: Long,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int = 0,
     ): QuickQuery<ItemEntity> {
         val orderBy =
             when (order) {
@@ -188,6 +190,7 @@ object QuickLists {
                 "listId" to listId,
                 "query" to query,
                 "match" to match,
+                "genreMask" to genreMask,
             )
         return QuickQuery(name = "titles", sql = TITLES, orderBy = orderBy, args = args, tables = TITLE_TABLES) { dao, q -> dao.items(q) }
     }
@@ -201,6 +204,7 @@ object QuickLists {
         query: String,
         match: String,
         favouriteShows: List<String>,
+        genreMask: Int = 0,
     ): QuickQuery<ShowSummary> {
         val orderBy =
             when (order) {
@@ -219,6 +223,7 @@ object QuickLists {
                 "favouriteShows" to favouriteShows,
                 "query" to query,
                 "match" to match,
+                "genreMask" to genreMask,
             )
         return QuickQuery(name = "shows", sql = SHOWS, orderBy = orderBy, args = args, tables = SHOW_TABLES) { dao, q -> dao.shows(q) }
     }
@@ -230,6 +235,7 @@ object QuickLists {
         adult: Boolean,
         group: String?,
         oneRowEach: Boolean = false,
+        genreMask: Int = 0,
     ): QuickQuery<ShowSummary> {
         val orderBy =
             if (oneRowEach) {
@@ -249,7 +255,7 @@ object QuickLists {
                     TitleSort.Order.TITLE -> SHOWS_TAB_TITLE
                 }
             }
-        val args = mapOf("hidden" to hidden, "adult" to adult, "group" to group)
+        val args = mapOf("hidden" to hidden, "adult" to adult, "group" to group, "genreMask" to genreMask)
         return QuickQuery(
             // Both forms are the same list, so they share a count.
             name = "showsTab",

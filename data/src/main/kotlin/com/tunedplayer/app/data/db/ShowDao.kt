@@ -20,6 +20,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest first: the newest episode or the provider's last change. */
@@ -28,6 +30,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], newest release year first, shows without one last. */
@@ -36,6 +40,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
@@ -44,6 +50,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): Flow<List<ShowSummary>>
 
     /**
@@ -55,6 +63,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** [showsTab], A to Z by title without tags. */
@@ -63,6 +73,8 @@ interface ShowDao {
         hidden: List<String>,
         adult: Boolean,
         group: String?,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     @Query("DELETE FROM show_groups")
@@ -199,6 +211,7 @@ internal const val SHOWS_TAB_WHERE = """
             $KIDS_ONLY_S
             $ROUND_THE_CLOCK_S
             AND (:group IS NULL OR s.groupName = :group)
+            $GENRES_S
 """
 
 /**

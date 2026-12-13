@@ -3,6 +3,7 @@
 // rows — no Room FTS on a TV. Adult is never persisted (needs the parental PIN each time). `@tuned/shared/live-filters`.
 import { languageOf } from "./regions.ts";
 import { searchText } from "./search.ts";
+import { decodeTitleGenres, encodeTitleGenres, type TitleGenre } from "./title-genre.ts";
 
 /** Kind of channel, by words in the name or category (Android `LiveTopic`). */
 export type LiveTopic = "SPORTS" | "PPV" | "NEWS" | "KIDS" | "MOVIES" | "MUSIC" | "DOCUMENTARY" | "ADULT";
@@ -363,6 +364,9 @@ export interface SavedBrowseFilters {
     /** Chip id per section: `all` | `fav` | `recent` | `g:<name>` | `l:<id>`. */
     chips: Partial<Record<"live" | "movie" | "series", string>>;
     live: LiveQuick;
+    /** Genres chosen on Movies and on Shows ([title-genre]); a title must be in all of them. */
+    movieGenres?: TitleGenre[];
+    showGenres?: TitleGenre[];
 }
 
 export const EMPTY_SAVED_FILTERS: SavedBrowseFilters = { chips: {}, live: {} };
@@ -378,6 +382,8 @@ interface StoredFilters {
     withGuide?: boolean;
     catchUp?: boolean;
     watched?: boolean;
+    movieGenres?: string[];
+    showGenres?: string[];
 }
 
 const CHIP_KIND: Record<string, "live" | "movie" | "series"> = {
@@ -428,6 +434,8 @@ export function encodeSavedFilters(saved: SavedBrowseFilters): string {
         withGuide: !!live.withGuide,
         catchUp: !!live.catchUp,
         watched: !!live.watched,
+        movieGenres: encodeTitleGenres(saved.movieGenres ?? []),
+        showGenres: encodeTitleGenres(saved.showGenres ?? []),
     };
     return JSON.stringify(stored);
 }
@@ -468,6 +476,8 @@ export function decodeSavedFilters(text: string | null | undefined): SavedBrowse
                 catchUp: stored.catchUp === true,
                 watched: stored.watched === true,
             },
+            movieGenres: decodeTitleGenres(stored.movieGenres),
+            showGenres: decodeTitleGenres(stored.showGenres),
         };
     } catch {
         return { chips: {}, live: {} };

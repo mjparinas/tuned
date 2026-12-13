@@ -116,3 +116,13 @@ test("SavedFilters round-trip skips Adult and All chips", () => {
     assert.deepEqual(decodeSavedFilters(null), { chips: {}, live: {} });
     assert.deepEqual(decodeSavedFilters("{not json"), { chips: {}, live: {} });
 });
+
+test("SavedFilters keep Movies' and Shows' genres apart, as Android stores them", () => {
+    const back = decodeSavedFilters(encodeSavedFilters({ chips: {}, live: {}, movieGenres: ["COMEDY", "ACTION"], showGenres: ["CRIME"] }));
+    assert.deepEqual(back.movieGenres, ["ACTION", "COMEDY"]);
+    assert.deepEqual(back.showGenres, ["CRIME"]);
+    // Android's own text (SavedFilters.Stored) reads the same; a genre since removed is dropped.
+    const android = decodeSavedFilters('{"chips":{"1":"fav"},"movieGenres":["DRAMA","NO_SUCH"]}');
+    assert.deepEqual(android.movieGenres, ["DRAMA"]);
+    assert.deepEqual(android.showGenres, []);
+});

@@ -35,6 +35,11 @@ data class MetadataEntity(
      * (a row saved before logos were kept, or a summary only).
      */
     val logo: String? = null,
+    /**
+     * TMDB's genres as [com.tunedplayer.app.core.TitleGenre] bits, from the search answer's ids (so a summary has them
+     * too, in any language); null when this answer was kept before genres were, so the genre filters ask again.
+     */
+    val genreMask: Int? = null,
 )
 
 /**

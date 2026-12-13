@@ -159,9 +159,12 @@ interface ItemDao {
         match: String,
         /** One of the person's own lists ([ListEntity]); 0 for none. */
         listId: Long,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ItemEntity>
 
     @Query("$SHOWS $SHOWS_PROVIDER")
+    @Suppress("LongParameterList") // the filters of [ItemDao.shows]
     fun shows(
         hidden: List<String>,
         adult: Boolean,
@@ -170,6 +173,8 @@ interface ItemDao {
         favouriteShows: List<String>,
         query: String,
         match: String,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): PagingSource<Int, ShowSummary>
 
     /** Search everywhere: the first few live channels for a search (names, or what's on now and within the hour). */

@@ -453,6 +453,8 @@ fun HomeScreen(
                         if (tabSort == TitleSort.Order.RATING) {
                             ratings?.let { RatingProgressBar(it) }
                         }
+                        // The genre filters' TMDB fill, in the same place, while this tab has genres chosen.
+                        GenreProgress(vm, kind)
                     }
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     // Catalogue tabs keep their category chips. For you does not: it is shelves, not a filterable list.
@@ -695,6 +697,8 @@ private fun CategoryChips(
         if (kind == ContentKind.LIVE) item(key = "quick") { LiveQuickChip(vm) }
         // Movies and Shows put their sort first; it orders whichever chip is chosen.
         if (kind != ContentKind.LIVE) item(key = "sort") { SortChip(vm, kind) }
+        // Then their genres, chosen together, which narrow whichever chip is chosen too.
+        if (kind != ContentKind.LIVE) item(key = "genres") { GenreChip(vm, kind) }
         item(key = "all") {
             FilterChip(selected = filter == Filter.All, onClick = {
                 filterFlow.value = Filter.All
