@@ -13,7 +13,7 @@
     <string name="settings_page_reliability_summary">Ponowne łączenie, kopie zapasowe, auto-strojenie i stan kanałów</string>
     <string name="settings_page_appearance_summary">Motyw, kolory, czysta czerń, przygotuj kolejne ekrany i kalibracja TV</string>
     <string name="settings_page_about">Aktualizacje i zaawansowane</string>
-    <string name="settings_page_about_summary">Aktualizacje, user agent i dzienniki</string>
+    <string name="settings_page_about_summary">Aktualizacje, user agent, Pomoc i dzienniki</string>
     <string name="settings_header_hidden">Co jest ukryte</string>
     <string name="settings_header_network">Sieć</string>
     <string name="settings_header_guide">Program</string>

@@ -13,7 +13,7 @@
     <string name="settings_page_reliability_summary">Yeniden bağlanma, yedek kopyalar, otomatik ayar ve kanal sağlığı</string>
     <string name="settings_page_appearance_summary">Tema, renkler, saf siyah, sonraki ekranları hazırla ve TV ekran kalibrasyonu</string>
     <string name="settings_page_about">Güncellemeler ve gelişmiş</string>
-    <string name="settings_page_about_summary">Güncellemeler, kullanıcı aracısı ve günlükler</string>
+    <string name="settings_page_about_summary">Güncellemeler, kullanıcı aracısı, Yardım ve günlükler</string>
     <string name="settings_header_hidden">Gizlenenler</string>
     <string name="settings_header_network">Ağ</string>
     <string name="settings_header_guide">Rehber</string>

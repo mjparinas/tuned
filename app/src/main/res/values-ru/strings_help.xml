@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Справка</string>
+    <string name="help_summary">Как настроить Tuned и краткие ответы на частые сбои. Открывает руководства Tuned, когда нужно больше деталей.</string>
+    <string name="help_intro">Краткие ответы и ссылки на руководства Tuned. Ничего не отправляется, пока вы не используете Сообщить о проблеме.</string>
+    <string name="help_header_howto">Как…</string>
+    <string name="help_header_snags">Частые сбои</string>
+    <string name="help_header_more">Ещё</string>
+    <string name="help_howto_xtream">Добавить плейлист Xtream Codes</string>
+    <string name="help_howto_xtream_summary">Сервер, имя пользователя и пароль от провайдера</string>
+    <string name="help_howto_m3u">Добавить плейлист M3U</string>
+    <string name="help_howto_m3u_summary">Ссылка на плейлист или файл на этом устройстве</string>
+    <string name="help_howto_mac">Добавить MAC-портал</string>
+    <string name="help_howto_mac_summary">Адрес портала и MAC, который зарегистрировал провайдер</string>
+    <string name="help_howto_tv_phone">Войти на ТВ с телефона</string>
+    <string name="help_howto_tv_phone_summary">Введите данные один раз на телефоне; ТВ их получит</string>
+    <string name="help_howto_guide">Настроить ТВ-программу</string>
+    <string name="help_howto_guide_summary">Ссылки на программу, часовые пояса и сопоставление каналов</string>
+    <string name="help_snag_not_working">Каналы не воспроизводятся</string>
+    <string name="help_snag_not_working_summary">Ничего не загружается или один канал падает, а другие нет</string>
+    <string name="help_snag_not_working_answer">Попробуйте несколько каналов из разных групп. Если падает только один — он недоступен у провайдера. Если всё падает, проверьте подписку, не занято ли соединение другим устройством, затем перезапустите роутер и приставку. Неверные дата и время тоже могут ломать защищённые соединения.</string>
+    <string name="help_snag_buffering">Буферизация или зависания</string>
+    <string name="help_snag_buffering_summary">Картинка то и дело останавливается, чтобы догнать</string>
+    <string name="help_snag_buffering_answer">Обычно сервер провайдера или ваш интернет. Сделайте тест скорости на этом устройстве, подойдите ближе к роутеру или используйте кабель и в Настройки › Воспроизведение › Буферизация выберите Плавный (меньше остановок). Если буферизуют все плееры в одно время суток — скажите провайдеру.</string>
+    <string name="help_snag_guide">ТВ-программа пустая или неверная</string>
+    <string name="help_snag_guide_summary">Нет передач или время сдвинуто на час</string>
+    <string name="help_snag_guide_answer">Xtream и MAC-порталы приносят свою программу; для M3U нужна ссылка на программу. Проверьте Настройки › Программа и обновление и часовой пояс. Один канал со сдвигом на час можно поправить кнопкой календаря в его программе.</string>
+    <string name="help_snag_errors">Сообщения об ошибках провайдера</string>
+    <string name="help_snag_errors_summary">Вход отклонён, срок истёк или слишком много соединений</string>
+    <string name="help_snag_errors_answer">Большинство сообщений приходят от провайдера, а не от Tuned. «Истёк» обычно значит, что подписка закончилась. «Слишком много соединений» — другое устройство уже смотрит. Неверный вход часто опечатка в сервере, имени или пароле.</string>
+    <string name="help_snag_user_agent">Серверы, которые отказывают Tuned</string>
+    <string name="help_snag_user_agent_summary">Каналы идут в другом приложении, здесь нет</string>
+    <string name="help_snag_user_agent_answer">Некоторые серверы отвечают только знакомым плеерам. Откройте Настройки › Обновления и дополнительно › User agent и попробуйте VLC или другое имя из списка, затем снова включите канал.</string>
+    <string name="help_snag_open_hint">Полное руководство на сайте Tuned содержит более длинный чеклист и картинки.</string>
+    <string name="help_open_guide">Открыть руководство</string>
+    <string name="help_all_guides">Все руководства</string>
+    <string name="help_all_guides_summary">Все статьи «Как…» и по устранению неполадок на tunedplayer.com</string>
+</resources>

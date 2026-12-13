@@ -13,7 +13,7 @@
     <string name="settings_page_reliability_summary">Riconnessione, copie di riserva, sintonizzazione automatica e stato dei canali</string>
     <string name="settings_page_appearance_summary">Tema, colori, nero puro, prepara le schermate successive e calibrazione TV</string>
     <string name="settings_page_about">Aggiornamenti e avanzate</string>
-    <string name="settings_page_about_summary">Aggiornamenti, user agent e log</string>
+    <string name="settings_page_about_summary">Aggiornamenti, user agent, Guida e log</string>
     <string name="settings_header_hidden">Cosa è nascosto</string>
     <string name="settings_header_network">Rete</string>
     <string name="settings_header_guide">Guida</string>

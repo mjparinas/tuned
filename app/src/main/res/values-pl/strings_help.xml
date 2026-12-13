@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Pomoc</string>
+    <string name="help_summary">Jak skonfigurować Tuned i krótkie odpowiedzi na częste problemy. Otwiera przewodniki Tuned, gdy chcesz więcej.</string>
+    <string name="help_intro">Krótkie odpowiedzi i linki do przewodników Tuned. Nic nie jest wysyłane, dopóki nie użyjesz Zgłoś problem.</string>
+    <string name="help_header_howto">Jak…</string>
+    <string name="help_header_snags">Częste problemy</string>
+    <string name="help_header_more">Więcej</string>
+    <string name="help_howto_xtream">Dodaj playlistę Xtream Codes</string>
+    <string name="help_howto_xtream_summary">Serwer, nazwa użytkownika i hasło od dostawcy</string>
+    <string name="help_howto_m3u">Dodaj playlistę M3U</string>
+    <string name="help_howto_m3u_summary">Link do playlisty lub plik na tym urządzeniu</string>
+    <string name="help_howto_mac">Dodaj portal MAC</string>
+    <string name="help_howto_mac_summary">Adres portalu i MAC zarejestrowany przez dostawcę</string>
+    <string name="help_howto_tv_phone">Zaloguj się na TV telefonem</string>
+    <string name="help_howto_tv_phone_summary">Wpisz dane raz na telefonie; TV je otrzyma</string>
+    <string name="help_howto_guide">Skonfiguruj przewodnik TV</string>
+    <string name="help_howto_guide_summary">Linki przewodnika, strefy czasowe i dopasowanie kanałów</string>
+    <string name="help_snag_not_working">Kanały się nie odtwarzają</string>
+    <string name="help_snag_not_working_summary">Nic się nie ładuje albo jeden kanał pada, a inne działają</string>
+    <string name="help_snag_not_working_answer">Wypróbuj kilka kanałów z różnych grup. Jeśli pada tylko jeden, ten kanał jest niedostępny u dostawcy. Jeśli pada wszystko, sprawdź subskrypcję, czy inne urządzenie nie zajmuje połączenia, potem zrestartuj router i dekoder. Zła data i godzina też mogą psuć bezpieczne połączenia.</string>
+    <string name="help_snag_buffering">Buforowanie lub przycinanie</string>
+    <string name="help_snag_buffering_summary">Obraz co chwilę się zatrzymuje, by dogonić</string>
+    <string name="help_snag_buffering_answer">Zwykle serwer dostawcy lub internet. Zrób test prędkości na tym urządzeniu, podejdź bliżej routera lub użyj kabla i w Ustawienia › Odtwarzanie › Buforowanie wybierz Płynne (mniej przerw). Jeśli każdy odtwarzacz buforuje o tej samej porze, powiedz dostawcy.</string>
+    <string name="help_snag_guide">Przewodnik TV pusty lub zły</string>
+    <string name="help_snag_guide_summary">Brak programów albo godziny przesunięte o godzinę</string>
+    <string name="help_snag_guide_answer">Xtream i portale MAC przynoszą własny przewodnik; playlistę M3U potrzebuje linku przewodnika. Sprawdź Ustawienia › Przewodnik i odświeżanie oraz strefę czasową. Jeden kanał przesunięty o godzinę można poprawić przyciskiem kalendarza w jego przewodniku.</string>
+    <string name="help_snag_errors">Komunikaty błędów dostawcy</string>
+    <string name="help_snag_errors_summary">Logowanie odrzucone, wygasłe lub za dużo połączeń</string>
+    <string name="help_snag_errors_answer">Większość komunikatów pochodzi od dostawcy, nie od Tuned. Wygasłe zwykle znaczy, że subskrypcja się skończyła. Za dużo połączeń — inne urządzenie już ogląda. Złe logowanie to często literówka w serwerze, nazwie lub haśle.</string>
+    <string name="help_snag_user_agent">Serwery odmawiające Tuned</string>
+    <string name="help_snag_user_agent_summary">Kanały grają w innej aplikacji, tu nie</string>
+    <string name="help_snag_user_agent_answer">Niektóre serwery odpowiadają tylko znanym odtwarzaczom. Otwórz Ustawienia › Aktualizacje i zaawansowane › User agent i spróbuj VLC lub innej nazwy z listy, potem odtwórz kanał ponownie.</string>
+    <string name="help_snag_open_hint">Pełny przewodnik na stronie Tuned ma dłuższą listę i obrazki.</string>
+    <string name="help_open_guide">Otwórz przewodnik</string>
+    <string name="help_all_guides">Przeglądaj wszystkie przewodniki</string>
+    <string name="help_all_guides_summary">Wszystkie artykuły Jak… i rozwiązywania problemów na tunedplayer.com</string>
+</resources>
