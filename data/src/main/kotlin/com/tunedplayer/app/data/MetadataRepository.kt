@@ -414,7 +414,7 @@ class MetadataRepository(
             } ?: return old?.takeIf { it.found }?.toMetadata() // offline: what the device had
         val row = downloaded.entity
         dao.upsert(row)
-        // Share summary, genres and scores; cast / trailer stay on this device only.
+        // Share summary, genres, cast and scores; trailer stays on this device only.
         shareSummary(row, downloaded.genreIds)
         return row.takeIf { it.found }?.toMetadata()
     }
@@ -446,6 +446,7 @@ class MetadataRepository(
                         imdbRating = row.imdbRating,
                         imdbVotes = row.imdbVotes,
                         scoresFetchedAt = row.scoresFetchedAt,
+                        cast = row.toSharedCast(),
                     ),
                 ),
             )
@@ -460,10 +461,23 @@ class MetadataRepository(
                 genreNames.isNotEmpty() -> TitleGenre.maskOfNames(genreNames.joinToString(","))
                 else -> null
             }
+        val castLines =
+            cast
+                .filter { it.name.isNotBlank() }
+                .take(MAX_CAST)
+                .joinToString("\n") { person ->
+                    listOf(
+                        person.name,
+                        person.character.orEmpty(),
+                        person.photo.orEmpty(),
+                        person.id?.toString().orEmpty(),
+                    ).joinToString("\t")
+                }
         return MetadataEntity(
             cacheKey = key,
             found = found,
-            full = false,
+            // Cast from the shared cache is enough for a details page to draw; logo / cert refresh behind it.
+            full = castLines.isNotEmpty(),
             tmdbId = if (found) tmdbId else 0,
             title = title.ifBlank { key.substringAfter('|') },
             year = year,
@@ -474,7 +488,7 @@ class MetadataRepository(
             genres = genreNames.joinToString(","),
             genreMask = mask,
             runtime = null,
-            cast = "",
+            cast = castLines,
             trailer = null,
             fetchedAt = fetchedAt,
             tomatoMeter = tomatoMeter,
@@ -484,6 +498,21 @@ class MetadataRepository(
             scoresFetchedAt = scoresFetchedAt,
         )
     }
+
+    private fun MetadataEntity.toSharedCast(): List<SharedMetadata.Person> =
+        cast
+            .split('\n')
+            .filter { it.isNotBlank() }
+            .take(MAX_CAST)
+            .map { line ->
+                val p = line.split('\t')
+                SharedMetadata.Person(
+                    name = p.getOrElse(0) { "" },
+                    character = p.getOrNull(1)?.ifBlank { null },
+                    photo = p.getOrNull(2)?.ifBlank { null },
+                    id = p.getOrNull(3)?.toLongOrNull(),
+                )
+            }.filter { it.name.isNotBlank() }
 
     private fun download(
         cacheKey: String,

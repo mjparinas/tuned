@@ -4,6 +4,7 @@
 const API = "https://api.themoviedb.org/3";
 const IMAGES = "https://image.tmdb.org/t/p/w500";
 const BACKDROPS = "https://image.tmdb.org/t/p/w1280";
+const PROFILES = "https://image.tmdb.org/t/p/w185";
 const MDBLIST = "https://api.mdblist.com";
 
 const languagePrefix = /^\s*(?:[\[(|]\s*[A-Za-z]{2,3}\s*[\])|]|[A-Za-z]{2,3}\s*[-:|])\s*/;
@@ -67,6 +68,11 @@ export function searchUrl(q, tv, key) {
     return `${API}/search/${tv ? "tv" : "movie"}?query=${enc(q.title)}${year}&include_adult=false${apiKeyParam(key)}`;
 }
 
+/** TMDB details with credits (cast), for shared cache fills. */
+export function detailsUrl(tmdbId, tv, key) {
+    return `${API}/${tv ? "tv" : "movie"}/${tmdbId}?append_to_response=credits${apiKeyParam(key)}`;
+}
+
 /** MDBList scores URL by TMDB id. */
 export function mdblistUrl(tmdbId, tv, key) {
     const kind = tv ? "show" : "movie";
@@ -84,4 +90,9 @@ export function backdropUrl(path) {
     return path.startsWith("http") ? path : BACKDROPS + path;
 }
 
-export { IMAGES, BACKDROPS };
+export function profileUrl(path) {
+    if (!path || typeof path !== "string") return null;
+    return path.startsWith("http") ? path : PROFILES + path;
+}
+
+export { IMAGES, BACKDROPS, PROFILES };

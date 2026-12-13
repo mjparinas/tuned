@@ -36,6 +36,14 @@ test("a found contribute row keeps its summary fields", () => {
         imdbRating: 8.0,
         imdbVotes: 700_000,
         scoresFetchedAt: 1_700_000_000_000,
+        cast: [
+            {
+                name: "Timothée Chalamet",
+                character: "Paul Atreides",
+                photo: "https://image.tmdb.org/t/p/w185/t.jpg",
+                id: 1190668,
+            },
+        ],
     });
     assert.equal(row.key, "movie|Dune (2021)");
     assert.equal(row.found, true);
@@ -48,6 +56,8 @@ test("a found contribute row keeps its summary fields", () => {
     assert.equal(row.payload.popcornMeter, 90);
     assert.equal(row.payload.imdbRating, 8.0);
     assert.equal(row.payload.imdbVotes, 700_000);
+    assert.equal(row.payload.cast[0].name, "Timothée Chalamet");
+    assert.equal(row.payload.cast[0].id, 1_190_668);
 });
 
 test("a miss is stored without a tmdb id", () => {

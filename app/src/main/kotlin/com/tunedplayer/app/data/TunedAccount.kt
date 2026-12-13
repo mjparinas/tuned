@@ -211,6 +211,15 @@ class TunedAccount(
                 imdbRating = it.imdbRating,
                 imdbVotes = it.imdbVotes,
                 scoresFetchedAt = it.scoresFetchedAt,
+                cast =
+                    it.cast.map { person ->
+                        SharedMetadata.Person(
+                            name = person.name,
+                            character = person.character,
+                            photo = person.photo,
+                            id = person.id,
+                        )
+                    },
             )
         }
     }
@@ -241,6 +250,15 @@ class TunedAccount(
                             imdbRating = it.imdbRating,
                             imdbVotes = it.imdbVotes,
                             scoresFetchedAt = it.scoresFetchedAt,
+                            cast =
+                                it.cast.map { person ->
+                                    MetaCast(
+                                        name = person.name,
+                                        character = person.character,
+                                        photo = person.photo,
+                                        id = person.id,
+                                    )
+                                },
                         )
                     },
                 ),
@@ -509,6 +527,15 @@ class TunedAccount(
         val imdbRating: Double? = null,
         val imdbVotes: Int? = null,
         val scoresFetchedAt: Long? = null,
+        val cast: List<MetaCast> = emptyList(),
+    )
+
+    @Serializable
+    private data class MetaCast(
+        val name: String = "",
+        val character: String? = null,
+        val photo: String? = null,
+        val id: Long? = null,
     )
 
     @Serializable

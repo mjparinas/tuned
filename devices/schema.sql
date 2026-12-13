@@ -80,8 +80,8 @@ CREATE TABLE IF NOT EXISTS channel_lists (
 );
 
 -- Shared TMDB summary answers (docs/decisions/player.md): keyed like Room's metadata table (`movie|<name>` /
--- `tv|<name>`). Devices contribute, and Tuned fills misses from TMDB / MDBList when those keys are set — genres and
--- Tomatometer / Popcornmeter / IMDb ride in payload jsonb so every account benefits.
+-- `tv|<name>`). Devices contribute, and Tuned fills misses from TMDB / MDBList when those keys are set — genres, cast
+-- and Tomatometer / Popcornmeter / IMDb ride in payload jsonb so every account benefits.
 CREATE TABLE IF NOT EXISTS tmdb_cache (
     cache_key text PRIMARY KEY,
     found boolean NOT NULL,

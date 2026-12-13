@@ -1,13 +1,21 @@
 package com.tunedplayer.app.core
 
 /**
- * TMDB summary fields shared between accounts through Tuned's server (docs/decisions/player.md). Keys match Room's
- * `metadata.cacheKey`: `movie|<playlist name>` / `tv|<show name>`. Cast and trailer stay on-device; genres and MDBList
+ * TMDB fields shared between accounts through Tuned's server (docs/decisions/player.md). Keys match Room's
+ * `metadata.cacheKey`: `movie|<playlist name>` / `tv|<show name>`. Trailer stays on-device; genres, cast and MDBList
  * scores (Tomatometer / Popcornmeter / IMDb) ride along so every account benefits. Tuned fills misses from TMDB /
  * MDBList when those keys are set on the server.
  */
 object SharedMetadata {
     const val MAX_BATCH = 200
+
+    /** Someone in the cast, as shared between devices (Room stores the same fields tab-separated). */
+    data class Person(
+        val name: String,
+        val character: String? = null,
+        val photo: String? = null,
+        val id: Long? = null,
+    )
 
     data class Row(
         val key: String,
@@ -30,6 +38,8 @@ object SharedMetadata {
         val imdbVotes: Int? = null,
         /** When MDBList was asked (0 / null when never). */
         val scoresFetchedAt: Long? = null,
+        /** Cast from TMDB credits; empty until a details fill or contribute. */
+        val cast: List<Person> = emptyList(),
     )
 
     fun cacheKey(

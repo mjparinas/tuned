@@ -61,7 +61,7 @@ export async function contributeRows(rows) {
     return rows.length;
 }
 
-/** Keeps genres / scores from [old] when [row]'s payload left them empty. */
+/** Keeps genres / cast / scores from [old] when [row]'s payload left them empty. */
 function mergePreserved(row, old) {
     if (!row.found || !old?.found) return row;
     const payload = { ...row.payload };
@@ -70,6 +70,9 @@ function mergePreserved(row, old) {
     }
     if ((!payload.genres || payload.genres.length === 0) && old.genres?.length) {
         payload.genres = old.genres;
+    }
+    if ((!payload.cast || payload.cast.length === 0) && old.cast?.length) {
+        payload.cast = old.cast;
     }
     if (payload.scoresFetchedAt == null && old.scoresFetchedAt != null) {
         payload.tomatoMeter = old.tomatoMeter ?? null;
