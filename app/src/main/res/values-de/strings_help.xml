@@ -2,7 +2,7 @@
 <resources>
     <string name="help_title">Hilfe</string>
     <string name="help_summary">So richtest du Tuned ein, und kurze Antworten zu häufigen Problemen. Öffnet Tuneds Anleitungen, wenn du mehr brauchst.</string>
-    <string name="help_intro">Kurze Antworten und Links zu Tuneds Anleitungen. Es wird nichts gesendet, ausser du nutzt Problem melden.</string>
+    <string name="help_intro">Kurze Antworten und Links zu Tuneds Anleitungen. Es wird nichts gesendet, außer du nutzt Problem melden.</string>
     <string name="help_header_howto">So geht’s…</string>
     <string name="help_header_snags">Häufige Probleme</string>
     <string name="help_header_more">Mehr</string>
@@ -27,7 +27,7 @@
     <string name="help_snag_guide_answer">Xtream und MAC-Portale bringen ihren eigenen Guide; eine M3U-Playlist braucht einen Guide-Link. Prüfe Einstellungen › Guide und Aktualisierung und die Zeitzone. Ein einzelner Kanal, der eine Stunde daneben liegt, lässt sich über die Kalendertaste seines Guides korrigieren.</string>
     <string name="help_snag_errors">Fehlermeldungen des Anbieters</string>
     <string name="help_snag_errors_summary">Anmeldung abgelehnt, abgelaufen oder zu viele Verbindungen</string>
-    <string name="help_snag_errors_answer">Die meisten Meldungen kommen vom Anbieter, nicht von Tuned. Abgelaufen heisst meist, dass das Abo endete. Zu viele Verbindungen heisst, ein anderes Gerät schaut schon. Falscher Login ist oft ein Tippfehler bei Server, Benutzername oder Passwort.</string>
+    <string name="help_snag_errors_answer">Die meisten Meldungen kommen vom Anbieter, nicht von Tuned. Abgelaufen heißt meist, dass das Abo endete. Zu viele Verbindungen heißt, ein anderes Gerät schaut schon. Falscher Login ist oft ein Tippfehler bei Server, Benutzername oder Passwort.</string>
     <string name="help_snag_user_agent">Server, die Tuned ablehnen</string>
     <string name="help_snag_user_agent_summary">Kanäle laufen in einer anderen App, hier nicht</string>
     <string name="help_snag_user_agent_answer">Manche Server antworten nur bekannten Playern. Öffne Einstellungen › Updates und Erweitert › User-Agent und probiere VLC oder einen anderen Namen aus der Liste, dann spiele erneut einen Kanal.</string>
