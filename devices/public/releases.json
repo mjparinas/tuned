@@ -1,6 +1,92 @@
 {
   "releases": [
     {
+      "version": "2.44.0",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add UHF-style Order groups for Live TV, Movies and Shows"
+        },
+        {
+          "kind": "new",
+          "text": "Bring For you Home to Samsung and Vega TVs"
+        },
+        {
+          "kind": "new",
+          "text": "Search across all playlists from on-device copies"
+        },
+        {
+          "kind": "new",
+          "text": "For you Customize and sound delay stepper"
+        }
+      ]
+    },
+    {
+      "version": "2.43.0",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add touch-first Live TV timeline guide on phones"
+        },
+        {
+          "kind": "new",
+          "text": "Add For you Home with hero and personal shelves"
+        },
+        {
+          "kind": "new",
+          "text": "Customise Home browse rows per profile"
+        },
+        {
+          "kind": "new",
+          "text": "Bring-your-own VPN status, settings, and optional play gate"
+        },
+        {
+          "kind": "new",
+          "text": "Badge Search everything hits by section and playlist"
+        },
+        {
+          "kind": "new",
+          "text": "Pause-to-buffer mid-playback stalls with a bottom progress bar"
+        },
+        {
+          "kind": "new",
+          "text": "Soft Live TV colours from channel logos"
+        },
+        {
+          "kind": "new",
+          "text": "Put Search above Live TV on Android TV"
+        },
+        {
+          "kind": "new",
+          "text": "Sharpen marketing voice and homepage composition"
+        },
+        {
+          "kind": "fixed",
+          "text": "Remove the home page facts strip for good"
+        }
+      ]
+    },
+    {
+      "version": "2.42.0",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Consolidate Android TV search onto one rail destination"
+        },
+        {
+          "kind": "new",
+          "text": "Report errors from every platform to Sentry"
+        },
+        {
+          "kind": "fixed",
+          "text": "Android TV voice, favourites lag, and VOD import feedback"
+        }
+      ]
+    },
+    {
       "version": "2.41.0",
       "date": "2026-12-11",
       "changes": [
