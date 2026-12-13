@@ -471,6 +471,8 @@ private fun EditCarouselDialog(
                             }
                         } else if (loading) {
                             Text(stringResource(R.string.settings_home_carousels_trakt_loading))
+                        } else if (traktOn) {
+                            Text(stringResource(R.string.settings_home_carousels_trakt_pick), style = MaterialTheme.typography.labelLarge)
                         }
                         if (!tv) {
                             OutlinedTextField(
