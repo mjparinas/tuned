@@ -77,8 +77,8 @@ class HiddenChannelsTest {
         db.items().insertAll(listOf(keep, hide, solo))
         db.programmes().insertAll(
             listOf(
-                ProgrammeEntity(channelId = "espn", start = now - 60_000, stop = now + 3_600_000, title = "NBA Finals"),
-                ProgrammeEntity(channelId = "espn2", start = now - 60_000, stop = now + 3_600_000, title = "NHL Game"),
+                ProgrammeEntity(channelId = "espn", start = now - 60_000, stop = now + 3_600_000, title = "NBA Finals", description = null),
+                ProgrammeEntity(channelId = "espn2", start = now - 60_000, stop = now + 3_600_000, title = "NHL Game", description = null),
             ),
         )
         db.library().addFavourite(FavouriteEntity(itemId = keep.id, addedAt = now, position = 0))
