@@ -447,6 +447,9 @@
     <string name="settings_check_updates_summary">Tuned खुलने पर (ज़्यादा से ज़्यादा हर घंटे) और बैकग्राउंड रीफ़्रेश के दौरान नए वर्ज़न के लिए GitHub जांचें</string>
     <string name="settings_gestures">जेस्चर</string>
     <string name="settings_gestures_summary">चमक के लिए बाईं ओर, आवाज़ के लिए दाईं ओर खींचें। छोड़ने के लिए किनारों पर दो बार टैप करें। चैनल बदलने के लिए स्वाइप करें।</string>
+    <string name="settings_vod_scrub_preview">स्क्रब पूर्वावलोकन</string>
+    <string name="settings_vod_scrub_preview_summary">फ़िल्म या एपिसोड स्क्रब करते समय, उसी स्ट्रीम से सीक बार के पास थंबनेल दिखाएँ। लाइव टीवी में नहीं दिखता</string>
+    <string name="player_scrub_preview">%1$s पर पूर्वावलोकन</string>
     <string name="settings_reconnect">अपने आप फिर से कनेक्ट करें</string>
     <string name="settings_reconnect_summary">जब स्ट्रीम टूटे या कनेक्शन लौटे, तो उसे वहीं से फिर शुरू करें</string>
     <string name="gesture_brightness">चमक %1$d%%</string>

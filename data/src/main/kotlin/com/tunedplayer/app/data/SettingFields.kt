@@ -199,6 +199,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("background_play", { backgroundPlay }) { copy(backgroundPlay = it) },
         bool("media_buttons", { mediaButtons }) { copy(mediaButtons = it) },
         bool("player_gestures", { playerGestures }) { copy(playerGestures = it) },
+        bool("vod_scrub_preview", { vodScrubPreview }) { copy(vodScrubPreview = it) },
         bool("auto_reconnect", { autoReconnect }) { copy(autoReconnect = it) },
         bool("landscape_playback", { landscapePlayback }) { copy(landscapePlayback = it) },
         choice("video_fit", { videoFit }) { copy(videoFit = it) },
