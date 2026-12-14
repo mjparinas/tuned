@@ -24,6 +24,10 @@ Providers limit how many streams an account may have open, and Melvin doesn't wa
 
 Among listed mobile and TV players, ranked try-until-picture auto-tune with **Next stream** still had no documented peer after the competitor check. Fixture sports hubs and "tap to watch" lists are near-misses, not this feature. Safe claim: tap Tune and Tuned tries streams one at a time until one plays — never "only Tuned finds sports" ([events](events.md), [website](website.md)).
 
+## Save channel after Tune (2026-12-13, GridStreamr polish)
+
+When auto-tune settles on a working channel, **Save channel** and **Add to list** flash beside **Next stream** for a few seconds (`TuneSave`): Save favourites the channel; Add to list opens the person's lists (Premium) or creates "Saved from Tune". No second stream — only a bookmark for the next time that fixture is on.
+
 ## Not done (yet)
 
 - Checking channels' health in the background. It would open connections while the person is watching something else. A scan started by hand does it instead ([channel scan](channel-scan.md)), and auto-tune skips the channels it hides.

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tune_save">Salva canale</string>
+    <string name="tune_saved">Aggiunto ai preferiti</string>
+    <string name="tune_save_list">Aggiungi all’elenco</string>
+    <string name="tune_save_list_default">Salvato da Tune</string>
+    <string name="tune_save_list_done">Aggiunto all’elenco</string>
+    <string name="tidy_channels">Pulisci i nomi dei canali</string>
+    <string name="tidy_channels_summary">Rivedi i nomi suggeriti da tag e indicazioni di qualità</string>
+    <string name="tidy_channels_help">Tuned suggerisce nomi più chiari dai tag e dalle indicazioni di qualità della playlist — senza IA. Approva ciascuno, o tutti quelli giusti. Premium, come rinominare un canale.</string>
+    <string name="tidy_channels_empty">Tutti i nomi sono già puliti, o li hai già rinominati.</string>
+    <string name="tidy_channels_tv_hint">La revisione dei nomi si fa sul telefono o su tunedplayer.com. Le modifiche compaiono qui dopo.</string>
+    <string name="tidy_channels_apply">Usa questo nome</string>
+    <string name="tidy_channels_apply_all">Usa tutti i suggerimenti</string>
+    <string name="tidy_channels_skip">Salta</string>
+    <string name="tidy_channels_done">Nomi aggiornati</string>
+    <string name="tidy_channels_before">Provider</string>
+    <string name="tidy_channels_after">Suggerito</string>
+    <string name="live_select">Seleziona</string>
+    <string name="live_select_done">Fatto</string>
+    <string name="live_select_add_list">Aggiungi all’elenco</string>
+    <string name="live_select_favourite">Preferito</string>
+    <string name="live_select_none">Seleziona prima i canali</string>
+    <string name="a11y_channel_quality">Qualità immagine %1$s</string>
+    <string name="a11y_channel_topic">Canale %1$s</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="one">%d suggerimento</item>
+        <item quantity="other">%d suggerimenti</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="one">%d selezionato</item>
+        <item quantity="other">%d selezionati</item>
+    </plurals>
+</resources>

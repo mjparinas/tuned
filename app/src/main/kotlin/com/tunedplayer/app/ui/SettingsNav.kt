@@ -20,6 +20,7 @@ import com.tunedplayer.app.ui.settings.SettingsPage
 import com.tunedplayer.app.ui.settings.SettingsPageScreen
 import com.tunedplayer.app.ui.settings.SettingsScreen
 import com.tunedplayer.app.ui.settings.SettingsViewModel
+import com.tunedplayer.app.ui.settings.TidyChannelsScreen
 import com.tunedplayer.app.ui.settings.TvScreenCalibrateScreen
 import kotlinx.serialization.Serializable
 
@@ -47,6 +48,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object ManageListsRoute
 
 @Serializable data object MergeGroupsRoute
+
+@Serializable data object TidyChannelsRoute
 
 @Serializable data object OrderGroupsRoute
 
@@ -100,6 +103,7 @@ fun NavGraphBuilder.settingsScreens(app: AppNav) {
     composable<HomeCarouselsRoute> { HomeCarouselsScreen(onBack = { app.nav.popBackStack() }) }
     composable<ManageListsRoute> { ManageListsScreen(onBack = { app.nav.popBackStack() }) }
     composable<MergeGroupsRoute> { MergeGroupsScreen(onBack = { app.nav.popBackStack() }) }
+    composable<TidyChannelsRoute> { TidyChannelsScreen(onBack = { app.nav.popBackStack() }) }
     composable<OrderGroupsRoute> { OrderGroupsScreen(onBack = { app.nav.popBackStack() }) }
     composable<DeveloperLogRoute> { DeveloperLogScreen(onBack = { app.nav.popBackStack() }) }
     composable<HelpRoute> { HelpScreen(onBack = { app.nav.popBackStack() }) }

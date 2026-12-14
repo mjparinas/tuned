@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tune_save">Guardar canal</string>
+    <string name="tune_saved">Adicionado aos favoritos</string>
+    <string name="tune_save_list">Adicionar à lista</string>
+    <string name="tune_save_list_default">Guardado a partir do Tune</string>
+    <string name="tune_save_list_done">Adicionado à lista</string>
+    <string name="tidy_channels">Organizar nomes dos canais</string>
+    <string name="tidy_channels_summary">Reveja nomes sugeridos a partir de etiquetas e marcas de qualidade</string>
+    <string name="tidy_channels_help">O Tuned sugere nomes mais claros a partir das etiquetas e marcas de qualidade da sua lista — sem IA. Aprove cada um, ou todos os que estiverem certos. Premium, como renomear um canal.</string>
+    <string name="tidy_channels_empty">Todos os nomes já estão organizados, ou já os renomeou.</string>
+    <string name="tidy_channels_tv_hint">Organizar nomes revê-se no telemóvel ou em tunedplayer.com. As alterações aparecem aqui depois.</string>
+    <string name="tidy_channels_apply">Usar este nome</string>
+    <string name="tidy_channels_apply_all">Usar todas as sugestões</string>
+    <string name="tidy_channels_skip">Ignorar</string>
+    <string name="tidy_channels_done">Nomes atualizados</string>
+    <string name="tidy_channels_before">Fornecedor</string>
+    <string name="tidy_channels_after">Sugerido</string>
+    <string name="live_select">Selecionar</string>
+    <string name="live_select_done">Concluído</string>
+    <string name="live_select_add_list">Adicionar à lista</string>
+    <string name="live_select_favourite">Favorito</string>
+    <string name="live_select_none">Selecione canais primeiro</string>
+    <string name="a11y_channel_quality">Qualidade de imagem %1$s</string>
+    <string name="a11y_channel_topic">Canal de %1$s</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="one">%d sugestão</item>
+        <item quantity="other">%d sugestões</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="one">%d selecionado</item>
+        <item quantity="other">%d selecionados</item>
+    </plurals>
+</resources>

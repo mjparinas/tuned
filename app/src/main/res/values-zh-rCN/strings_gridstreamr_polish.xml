@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tune_save">保存频道</string>
+    <string name="tune_saved">已加入收藏</string>
+    <string name="tune_save_list">添加到列表</string>
+    <string name="tune_save_list_default">从调谐保存</string>
+    <string name="tune_save_list_done">已添加到列表</string>
+    <string name="tidy_channels">整理频道名称</string>
+    <string name="tidy_channels_summary">查看由标签和画质标记提出的名称建议</string>
+    <string name="tidy_channels_help">Tuned 根据播放列表中的标签和画质标记提出更清晰的名称——不用 AI。逐条确认，或全部采用合适的。Premium，与重命名频道相同。</string>
+    <string name="tidy_channels_empty">所有频道名称已经整理过，或你已重命名。</string>
+    <string name="tidy_channels_tv_hint">请在手机或 tunedplayer.com 上审阅名称整理。更改之后会同步到这里。</string>
+    <string name="tidy_channels_apply">使用此名称</string>
+    <string name="tidy_channels_apply_all">采用全部建议</string>
+    <string name="tidy_channels_skip">跳过</string>
+    <string name="tidy_channels_done">名称已更新</string>
+    <string name="tidy_channels_before">提供商</string>
+    <string name="tidy_channels_after">建议</string>
+    <string name="live_select">选择</string>
+    <string name="live_select_done">完成</string>
+    <string name="live_select_add_list">添加到列表</string>
+    <string name="live_select_favourite">收藏</string>
+    <string name="live_select_none">请先选择频道</string>
+    <string name="a11y_channel_quality">画质 %1$s</string>
+    <string name="a11y_channel_topic">%1$s 频道</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="other">%d 条建议</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="other">已选 %d 个</item>
+    </plurals>
+</resources>

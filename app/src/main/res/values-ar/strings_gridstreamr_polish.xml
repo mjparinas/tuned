@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tune_save">حفظ القناة</string>
+    <string name="tune_saved">أُضيفت إلى المفضّلة</string>
+    <string name="tune_save_list">إضافة إلى القائمة</string>
+    <string name="tune_save_list_default">محفوظة من الضبط</string>
+    <string name="tune_save_list_done">أُضيفت إلى القائمة</string>
+    <string name="tidy_channels">ترتيب أسماء القنوات</string>
+    <string name="tidy_channels_summary">راجع الأسماء المقترحة من الوسوم وعلامات الجودة</string>
+    <string name="tidy_channels_help">يقترح Tuned أسماء أوضح من الوسوم وعلامات الجودة في قائمتك — بلا ذكاء اصطناعي. وافق على كل واحد أو على كل ما يناسب. Premium، مثل إعادة تسمية قناة.</string>
+    <string name="tidy_channels_empty">كل الأسماء مرتّبة بالفعل، أو أعدت تسميتها.</string>
+    <string name="tidy_channels_tv_hint">ترتيب الأسماء يُراجع على الهاتف أو على tunedplayer.com. تظهر التغييرات هنا لاحقاً.</string>
+    <string name="tidy_channels_apply">استخدم هذا الاسم</string>
+    <string name="tidy_channels_apply_all">استخدم كل الاقتراحات</string>
+    <string name="tidy_channels_skip">تخطَّ</string>
+    <string name="tidy_channels_done">تم تحديث الأسماء</string>
+    <string name="tidy_channels_before">المزوّد</string>
+    <string name="tidy_channels_after">مقترح</string>
+    <string name="live_select">تحديد</string>
+    <string name="live_select_done">تم</string>
+    <string name="live_select_add_list">إضافة إلى القائمة</string>
+    <string name="live_select_favourite">مفضّلة</string>
+    <string name="live_select_none">حدّد القنوات أولاً</string>
+    <string name="a11y_channel_quality">جودة الصورة %1$s</string>
+    <string name="a11y_channel_topic">قناة %1$s</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="zero">%d اقتراح</item>
+        <item quantity="one">اقتراح واحد</item>
+        <item quantity="two">اقتراحان</item>
+        <item quantity="few">%d اقتراحات</item>
+        <item quantity="many">%d اقتراحاً</item>
+        <item quantity="other">%d اقتراح</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="zero">%d محدّد</item>
+        <item quantity="one">واحد محدّد</item>
+        <item quantity="two">اثنان محدّدان</item>
+        <item quantity="few">%d محدّدة</item>
+        <item quantity="many">%d محدّداً</item>
+        <item quantity="other">%d محدّد</item>
+    </plurals>
+</resources>

@@ -144,11 +144,15 @@ class PlayerActivity : FragmentActivity() {
         }
     }
     private var autoTune: AutoTune? = null
-    private val tuneNext by lazy {
-        TuneNext(
+    private val tuneChrome by lazy {
+        TuneChrome(
             activity = this,
+            picks = container.picks,
+            lists = container.lists,
+            premiumUnlocked = { container.premium.unlocked.value },
             hasNext = { autoTune != null && player?.hasNextMediaItem() == true },
             onNext = { player?.seekToNextMediaItem() },
+            currentId = { player?.currentMediaItem?.mediaId?.toLongOrNull() },
         )
     }
 
@@ -373,7 +377,7 @@ class PlayerActivity : FragmentActivity() {
                 tools.onControls(visibility)
                 recorder.onControls(visibility)
                 extras.onControls(visibility)
-                tuneNext.onControls(visibility)
+                tuneChrome.onControls(visibility)
                 zap.onControls(visibility)
             },
         )
@@ -388,7 +392,7 @@ class PlayerActivity : FragmentActivity() {
         recorder.attach(root)
         skipIntro.attach(root)
         extras.attach(root, tools::addButton, loading::flash)
-        tuneNext.attach(root)
+        tuneChrome.attach(root)
         zap.attach(root)
         levelBars.attach(root)
         stallBuffer.attach(root)
@@ -478,43 +482,13 @@ class PlayerActivity : FragmentActivity() {
     }
 
     /** Auto-tune: queue the channels for an event, best first, and let [AutoTune] find one that plays. */
-    private suspend fun startTune(query: String) {
-        val ids = container.tune.candidates(query)
-        val byId =
-            container.db
-                .items()
-                .getAll(ids)
-                .associateBy { it.id }
-        queue = ids.mapNotNull(byId::get)
-        if (queue.isEmpty()) {
-            Toast.makeText(this, getString(R.string.tune_nothing_found, query), Toast.LENGTH_LONG).show()
-            finish()
-            return
-        }
-        val tuner =
-            AutoTune(
-                scope = lifecycleScope,
-                tune = container.tune,
-                timeoutMs = settings.tuneTimeoutMs.toLong(),
-                minHeight = settings.tuneMinHeight,
-                onStatus = { position ->
-                    if (position == null) {
-                        loading.clear()
-                        tuneNext.flash()
-                    } else {
-                        loading.show(getString(R.string.tune_trying, position, queue.size), busy = true)
-                    }
-                },
-                onGiveUp = { Toast.makeText(this, getString(R.string.tune_none, query), Toast.LENGTH_LONG).show() },
-                onDead = backups::channelFailed,
-            )
-        autoTune = tuner
-        start(queue.first())
-        val exo = requireNotNull(player)
-        tuner.player = exo
-        exo.addListener(tuner)
-        tuner.begin()
-    }
+    private suspend fun startTune(query: String) = TuneStart.begin(
+        this,
+        query,
+        TuneSources(container.db, container.tune) { settings },
+        TuneUi(tuneChrome, loading, { player }, ::finish),
+        TuneMutations(backups::channelFailed, { queue = it }, { autoTune = it }) { start(it) },
+    )
 
     private suspend fun start(
         item: ItemEntity,
