@@ -34,19 +34,6 @@
   {
     "group": "Lists",
     "settings": [
-      {
-        "key": "start_tab",
-        "type": "choice",
-        "label": "Open on",
-        "default": "HOME",
-        "options": [
-          ["HOME", "For you"],
-          ["LIVE", "Live TV"],
-          ["MOVIES", "Movies"],
-          ["SHOWS", "Shows"],
-          ["LAST", "Where I left off"]
-        ]
-      },
       { "key": "start_on_last_channel", "type": "bool", "label": "Start on the last channel", "default": false },
       { "key": "show_guide_in_list", "type": "bool", "label": "Show what's on in the channel list", "default": true },
       { "key": "live_grid", "type": "bool", "label": "Live TV as a grid guide", "default": false },
