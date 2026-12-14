@@ -328,6 +328,16 @@
     <string name="captions_override_summary">Ignora los colores y fuentes que trae la emisión</string>
     <string name="captions_reset">Restablecer estilo</string>
     <string name="captions_preview">Los subtítulos se ven así</string>
+    <string name="captions_preset">Estilo predefinido</string>
+    <string name="captions_preset_default">Predeterminado</string>
+    <string name="captions_preset_large_yellow">Amarillo grande</string>
+    <string name="captions_preset_outline_white">Blanco con contorno</string>
+    <string name="captions_preset_semi_box">Cuadro semitransparente</string>
+    <string name="captions_preset_my_style">Mi estilo</string>
+    <string name="captions_preset_custom">Personalizado</string>
+    <string name="captions_save_my_style">Guardar como Mi estilo</string>
+    <string name="captions_save_my_style_summary">Recuerda este aspecto para elegirlo otra vez</string>
+    <string name="captions_save_my_style_replace">Sustituir el aspecto guardado</string>
     <string name="font_default">Predeterminada</string>
     <string name="font_sans">Sans serif</string>
     <string name="font_serif">Serif</string>

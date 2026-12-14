@@ -63,8 +63,9 @@ class TvBrowseLayoutTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
-                onOpenPlaylists = {},
+                onTune = { _, _ -> },
+                onAddPlaylist = {},
+                onManagePlaylists = {},
             )
         }
         // rememberSaveable can keep a prior test's Live tab; land on Movies so the layout is up.

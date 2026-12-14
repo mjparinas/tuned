@@ -323,6 +323,16 @@
     <string name="captions_override_summary">Farben und Schriften des Streams ignorieren</string>
     <string name="captions_reset">Untertitelstil zurücksetzen</string>
     <string name="captions_preview">So sehen Untertitel aus</string>
+    <string name="captions_preset">Stilvorlage</string>
+    <string name="captions_preset_default">Standard</string>
+    <string name="captions_preset_large_yellow">Großes Gelb</string>
+    <string name="captions_preset_outline_white">Weiß mit Umriss</string>
+    <string name="captions_preset_semi_box">Halbtransparenter Kasten</string>
+    <string name="captions_preset_my_style">Mein Stil</string>
+    <string name="captions_preset_custom">Benutzerdefiniert</string>
+    <string name="captions_save_my_style">Als Mein Stil speichern</string>
+    <string name="captions_save_my_style_summary">Dieses Aussehen merken, um es später erneut zu wählen</string>
+    <string name="captions_save_my_style_replace">Gespeichertes Aussehen ersetzen</string>
     <string name="font_default">Standard</string>
     <string name="font_sans">Serifenlos</string>
     <string name="font_serif">Mit Serifen</string>

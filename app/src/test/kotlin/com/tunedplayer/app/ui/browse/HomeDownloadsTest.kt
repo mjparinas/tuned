@@ -55,8 +55,9 @@ class HomeDownloadsTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
-                onOpenPlaylists = {},
+                onTune = { _, _ -> },
+                onAddPlaylist = {},
+                onManagePlaylists = {},
             )
         }
     }

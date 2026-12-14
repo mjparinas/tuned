@@ -11,8 +11,10 @@
         <item quantity="many">%1$s · %2$d enregistrées</item>
         <item quantity="other">%1$s · %2$d enregistrées</item>
     </plurals>
+    <string name="playlists_manage">Gérer</string>
     <string name="playlists_add">Ajouter une playlist</string>
-    <string name="playlists_help">Touchez une playlist pour la regarder. Tuned garde les chaînes d\'une seule playlist à la fois, donc changer télécharge l\'autre.</string>
+    <string name="playlists_help">Touchez une playlist pour la regarder. Tuned garde les chaînes d\'une seule playlist à la fois — les listes ne se mélangent jamais. Avec le changement de playlist instantané, une copie sur cet appareil revient tout de suite.</string>
+    <string name="playlists_switcher_help">Choisissez une playlist à regarder. Tuned garde un seul catalogue en cours — jamais une liste mixte « toutes les playlists ».</string>
     <string name="playlists_active">Utilisée</string>
     <string name="playlists_rename">Renommer</string>
     <string name="playlists_edit">Modifier</string>

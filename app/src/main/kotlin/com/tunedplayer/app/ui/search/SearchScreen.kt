@@ -437,7 +437,7 @@ fun SearchScreen(
     onOpenShow: (String, String) -> Unit,
     onOpenMovie: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
-    onTune: (String) -> Unit,
+    onTune: (String, List<Long>) -> Unit,
     vm: SearchViewModel = viewModel(),
 ) {
     LaunchedEffect(initialQuery) { if (initialQuery.isNotBlank()) vm.query.value = initialQuery }
@@ -536,7 +536,7 @@ fun SearchScreen(
             // Only the active playlist: Tune never opens a stream from an inactive copy.
             if (results?.channels?.any { it.login == null } == true) {
                 ExtendedFloatingActionButton(
-                    onClick = { onTune(text.trim()) },
+                    onClick = { onTune(text.trim(), emptyList()) },
                     icon = { Icon(Icons.Filled.Radar, contentDescription = null) },
                     text = { Text(stringResource(R.string.tune_button)) },
                 )

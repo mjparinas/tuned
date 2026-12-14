@@ -53,8 +53,9 @@ class HomeRailSettingsTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
-                onOpenPlaylists = {},
+                onTune = { _, _ -> },
+                onAddPlaylist = {},
+                onManagePlaylists = {},
             )
         }
     }
@@ -88,8 +89,9 @@ class HomeRailSettingsTest {
                 onOpenProfiles = {},
                 onOpenSearch = { searched++ },
                 onOpenEvents = {},
-                onTune = {},
-                onOpenPlaylists = {},
+                onTune = { _, _ -> },
+                onAddPlaylist = {},
+                onManagePlaylists = {},
             )
         }
         compose.onNode(hasText(app.getString(R.string.settings)) and isSelectable()).performClick()

@@ -343,6 +343,16 @@
     <string name="captions_override_summary">تجاهل الألوان والخطوط التي يأتي بها البث</string>
     <string name="captions_reset">إعادة تعيين نمط الترجمة</string>
     <string name="captions_preview">تبدو الترجمة المصاحبة هكذا</string>
+    <string name="captions_preset">نمط جاهز</string>
+    <string name="captions_preset_default">افتراضي</string>
+    <string name="captions_preset_large_yellow">أصفر كبير</string>
+    <string name="captions_preset_outline_white">أبيض بحدود</string>
+    <string name="captions_preset_semi_box">مربع شبه شفاف</string>
+    <string name="captions_preset_my_style">أسلوبي</string>
+    <string name="captions_preset_custom">مخصص</string>
+    <string name="captions_save_my_style">حفظ كـ أسلوبي</string>
+    <string name="captions_save_my_style_summary">احفظ هذا المظهر لاختياره لاحقاً</string>
+    <string name="captions_save_my_style_replace">استبدال المظهر المحفوظ</string>
     <string name="font_default">افتراضي</string>
     <string name="font_sans">بلا تذييل</string>
     <string name="font_serif">بتذييل</string>

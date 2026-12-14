@@ -5,11 +5,15 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.LoadControl
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.tunedplayer.app.core.LanguagePriority
 import com.tunedplayer.app.data.AppSettings
@@ -31,6 +35,14 @@ internal object PlayerSetup {
         .setTsExtractorFlags(
             DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS,
         ).setConstantBitrateSeekingEnabled(true)
+
+    /** Media sources with Tuned's capped load retries ([TunedLoadErrorPolicy]) so refused answers don't storm. */
+    fun mediaSources(
+        dataSource: DataSource.Factory,
+        subtitleParsers: SubtitleParser.Factory,
+    ): MediaSource.Factory = DefaultMediaSourceFactory(dataSource, extractors())
+        .setSubtitleParserFactory(subtitleParsers)
+        .setLoadErrorHandlingPolicy(TunedLoadErrorPolicy())
 
     /**
      * On-demand resume and scrubbing jump to the nearest keyframe at or before the target instead of [SeekParameters.EXACT],

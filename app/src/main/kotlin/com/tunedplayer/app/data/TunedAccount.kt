@@ -8,6 +8,7 @@ import com.tunedplayer.app.core.CloudSync
 import com.tunedplayer.app.core.DeviceSeats
 import com.tunedplayer.app.core.SeatDevice
 import com.tunedplayer.app.core.SharedMetadata
+import com.tunedplayer.app.core.SharedSports
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.premium.DeviceSeatsClient
@@ -226,6 +227,75 @@ class TunedAccount(
                 certification = it.certification,
             )
         }
+    }
+
+    /**
+     * Shared TheSportsDB schedule + badge rows for [keys] from Tuned's cache. Empty when none are known or the cache is
+     * off. Throws [IOException] when the server can't be asked.
+     */
+    suspend fun lookupSports(keys: List<String>): List<SharedSports.Row> {
+        if (keys.isEmpty()) return emptyList()
+        val body = json.encodeToString(MetaKeys.serializer(), MetaKeys(keys))
+        val request = signedIn(post("api/sports/lookup", body))
+        val (status, text) = call(request)
+        if (status == HTTP_NOT_FOUND) return emptyList()
+        if (status == HTTP_TOO_MANY) throw SharedRateLimited()
+        if (status != HTTP_OK) throw IOException("Sports lookup answered $status")
+        val reply = json.decodeFromString(SportsLookupReply.serializer(), text)
+        return reply.rows.map {
+            SharedSports.Row(
+                key = it.key,
+                found = it.found,
+                fetchedAt = it.fetchedAt,
+                sportsDbEventId = it.sportsDbEventId,
+                league = it.league,
+                season = it.season,
+                homeTeam = it.homeTeam,
+                awayTeam = it.awayTeam,
+                homeBadge = it.homeBadge,
+                awayBadge = it.awayBadge,
+                startTime = it.startTime,
+                startTimeUtc = it.startTimeUtc,
+                venue = it.venue,
+                thumb = it.thumb,
+                sport = it.sport,
+            )
+        }
+    }
+
+    /** Shares TheSportsDB rows this device already fetched. Throws [IOException] when it wasn't saved. */
+    suspend fun contributeSports(rows: List<SharedSports.Row>) {
+        if (rows.isEmpty()) return
+        val body =
+            json.encodeToString(
+                SportsContribute.serializer(),
+                SportsContribute(
+                    rows.map {
+                        SportsRow(
+                            key = it.key,
+                            found = it.found,
+                            fetchedAt = it.fetchedAt,
+                            sportsDbEventId = it.sportsDbEventId,
+                            league = it.league,
+                            season = it.season,
+                            homeTeam = it.homeTeam,
+                            awayTeam = it.awayTeam,
+                            homeBadge = it.homeBadge,
+                            awayBadge = it.awayBadge,
+                            startTime = it.startTime,
+                            startTimeUtc = it.startTimeUtc,
+                            venue = it.venue,
+                            thumb = it.thumb,
+                            sport = it.sport,
+                        )
+                    },
+                ),
+            )
+        val request = signedIn(post("api/sports/contribute", body))
+        val (status) = call(request)
+        if (status == HTTP_NOT_FOUND) return
+        if (status == HTTP_TOO_MANY) throw SharedRateLimited()
+        if (status != HTTP_OK) throw IOException("Sports contribute answered $status")
     }
 
     /** Shares summary TMDB rows this device already fetched. Throws [IOException] when it wasn't saved. */
@@ -548,6 +618,36 @@ class TunedAccount(
         val character: String? = null,
         val photo: String? = null,
         val id: Long? = null,
+    )
+
+    @Serializable
+    private data class SportsLookupReply(
+        val status: String = "",
+        val rows: List<SportsRow> = emptyList(),
+    )
+
+    @Serializable
+    private data class SportsContribute(
+        val rows: List<SportsRow>,
+    )
+
+    @Serializable
+    private data class SportsRow(
+        val key: String,
+        val found: Boolean = false,
+        val fetchedAt: Long = 0,
+        val sportsDbEventId: String? = null,
+        val league: String? = null,
+        val season: String? = null,
+        val homeTeam: String? = null,
+        val awayTeam: String? = null,
+        val homeBadge: String? = null,
+        val awayBadge: String? = null,
+        val startTime: String? = null,
+        val startTimeUtc: String? = null,
+        val venue: String? = null,
+        val thumb: String? = null,
+        val sport: String? = null,
     )
 
     @Serializable

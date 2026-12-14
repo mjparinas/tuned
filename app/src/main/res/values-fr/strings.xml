@@ -328,6 +328,16 @@
     <string name="captions_override_summary">Ignore les couleurs et polices fournies par le flux</string>
     <string name="captions_reset">Réinitialiser le style</string>
     <string name="captions_preview">Les sous-titres ressemblent à ceci</string>
+    <string name="captions_preset">Style prédéfini</string>
+    <string name="captions_preset_default">Par défaut</string>
+    <string name="captions_preset_large_yellow">Jaune grand</string>
+    <string name="captions_preset_outline_white">Blanc avec contour</string>
+    <string name="captions_preset_semi_box">Cadre semi-transparent</string>
+    <string name="captions_preset_my_style">Mon style</string>
+    <string name="captions_preset_custom">Personnalisé</string>
+    <string name="captions_save_my_style">Enregistrer comme Mon style</string>
+    <string name="captions_save_my_style_summary">Mémoriser cet aspect pour le choisir plus tard</string>
+    <string name="captions_save_my_style_replace">Remplacer l’aspect enregistré</string>
     <string name="font_default">Par défaut</string>
     <string name="font_sans">Sans empattement</string>
     <string name="font_serif">Avec empattement</string>

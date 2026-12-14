@@ -323,6 +323,16 @@
     <string name="captions_override_summary">स्ट्रीम के साथ आने वाले रंगों और फ़ॉन्ट को अनदेखा करें</string>
     <string name="captions_reset">कैप्शन शैली रीसेट करें</string>
     <string name="captions_preview">कैप्शन ऐसे दिखते हैं</string>
+    <string name="captions_preset">शैली प्रीसेट</string>
+    <string name="captions_preset_default">डिफ़ॉल्ट</string>
+    <string name="captions_preset_large_yellow">बड़ा पीला</string>
+    <string name="captions_preset_outline_white">आउटलाइन सफ़ेद</string>
+    <string name="captions_preset_semi_box">अर्ध-पारदर्शी बॉक्स</string>
+    <string name="captions_preset_my_style">मेरी शैली</string>
+    <string name="captions_preset_custom">कस्टम</string>
+    <string name="captions_save_my_style">मेरी शैली के रूप में सहेजें</string>
+    <string name="captions_save_my_style_summary">बाद में चुनने के लिए इस लुक को याद रखें</string>
+    <string name="captions_save_my_style_replace">सहेजे गए लुक को बदलें</string>
     <string name="font_default">डिफ़ॉल्ट</string>
     <string name="font_sans">सैन्स सेरिफ़</string>
     <string name="font_serif">सेरिफ़</string>

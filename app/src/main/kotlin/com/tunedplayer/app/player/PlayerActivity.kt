@@ -23,7 +23,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
@@ -129,7 +128,10 @@ class PlayerActivity : FragmentActivity() {
         ReconnectWhenOnline(this) {
             lifecycleScope.launchSafely("Player") {
                 val p = player ?: return@launchSafely
+                // After a capped failure only Try again opens a stream (ban prevention).
+                if (extras.failure.shown) return@launchSafely
                 if (cast?.casting != true && (p.playerError != null || p.playbackState == Player.STATE_IDLE)) {
+                    PlaybackErrors.cancelReconnect()
                     liveRetries = 0
                     loading.show(getString(R.string.player_reconnecting), busy = true)
                     p.prepare()
@@ -144,6 +146,15 @@ class PlayerActivity : FragmentActivity() {
             hasNext = { autoTune != null && player?.hasNextMediaItem() == true },
             onNext = { player?.seekToNextMediaItem() },
         )
+    }
+    private val tuneSave by lazy {
+        TuneSave(this, container, { settings }) {
+            player
+                ?.currentMediaItem
+                ?.mediaId
+                ?.toLongOrNull()
+                ?.let { id -> queue.firstOrNull { it.id == id } }
+        }
     }
 
     private val onAir by lazy {
@@ -385,6 +396,7 @@ class PlayerActivity : FragmentActivity() {
         skipIntro.attach(root)
         extras.attach(root, tools::addButton, loading::flash)
         tuneNext.attach(root)
+        tuneSave.attach(root)
         zap.attach(root)
         levelBars.attach(root)
         stallBuffer.attach(root)
@@ -477,41 +489,30 @@ class PlayerActivity : FragmentActivity() {
 
     /** Auto-tune: queue the channels for an event, best first, and let [AutoTune] find one that plays. */
     private suspend fun startTune(query: String) {
-        val ids = container.tune.candidates(query)
-        val byId =
-            container.db
-                .items()
-                .getAll(ids)
-                .associateBy { it.id }
-        queue = ids.mapNotNull(byId::get)
-        if (queue.isEmpty()) {
-            Toast.makeText(this, getString(R.string.tune_nothing_found, query), Toast.LENGTH_LONG).show()
-            finish()
-            return
-        }
-        val tuner =
-            AutoTune(
-                scope = lifecycleScope,
-                tune = container.tune,
-                timeoutMs = settings.tuneTimeoutMs.toLong(),
-                minHeight = settings.tuneMinHeight,
-                onStatus = { position ->
-                    if (position == null) {
-                        loading.clear()
-                        tuneNext.flash()
-                    } else {
-                        loading.show(getString(R.string.tune_trying, position, queue.size), busy = true)
-                    }
-                },
-                onGiveUp = { Toast.makeText(this, getString(R.string.tune_none, query), Toast.LENGTH_LONG).show() },
-                onDead = backups::channelFailed,
-            )
-        autoTune = tuner
+        val prepared =
+            TuneStart.prepare(
+                this,
+                container.db,
+                container.tune,
+                TuneStart.Request(
+                    query,
+                    intent.getLongArrayExtra(EXTRA_TUNE_CHANNELS)?.toList().orEmpty(),
+                    settings.tuneTimeoutMs.toLong(),
+                    settings.tuneMinHeight,
+                ),
+                TuneStart.Hooks(
+                    queueSize = { queue.size },
+                    onStatusClear = loading::clear,
+                    onStatusTrying = { position, total -> loading.show(getString(R.string.tune_trying, position, total), busy = true) },
+                    onFlashNext = tuneNext::flash,
+                    onDead = backups::channelFailed,
+                    onFound = tuneSave::offerAfterTune,
+                ),
+            ) ?: return finish()
+        queue = prepared.queue
+        autoTune = prepared.tuner
         start(queue.first())
-        val exo = requireNotNull(player)
-        tuner.player = exo
-        exo.addListener(tuner)
-        tuner.begin()
+        TuneStart.attach(prepared.tuner, requireNotNull(player))
     }
 
     private suspend fun start(
@@ -619,9 +620,8 @@ class PlayerActivity : FragmentActivity() {
         val renderers = TunedRenderersFactory(this) { settings.audioDelayMs }
         return ExoPlayer
             .Builder(this, renderers)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(http, PlayerSetup.extractors()).setSubtitleParserFactory(subtitleTiming.parsers),
-            ).setLoadControl(PlayerSetup.loadControl(settings, live = live))
+            .setMediaSourceFactory(PlayerSetup.mediaSources(http, subtitleTiming.parsers))
+            .setLoadControl(PlayerSetup.loadControl(settings, live = live))
             .setTrackSelector(PlayerSetup.trackSelector(this, settings))
             .setSeekBackIncrementMs(settings.seekBackMs)
             .setSeekForwardIncrementMs(settings.seekForwardMs)
@@ -754,6 +754,7 @@ class PlayerActivity : FragmentActivity() {
         siblingsJob?.cancel()
         scrobblers.release()
         autoTune?.release()
+        tuneSave.release()
         backups.release()
         recorder.release()
         timeshift.release()
@@ -785,6 +786,9 @@ class PlayerActivity : FragmentActivity() {
         /** How far the status note sits above the centre: clear of the play button, below the title. */
         private const val STATUS_RAISE_DP = 72
         internal const val EXTRA_TUNE = "tune"
+
+        /** Optional long-array of channel ids to try before the title search (Live events match sheet). */
+        internal const val EXTRA_TUNE_CHANNELS = "tune_channels"
         internal const val EXTRA_FROM = "catchup_from"
         internal const val EXTRA_UNTIL = "catchup_until"
         internal const val EXTRA_TITLE = "catchup_title"
@@ -830,14 +834,20 @@ class PlayerActivity : FragmentActivity() {
         fun tuneIntent(
             context: Context,
             query: String,
-        ): Intent = Intent(context, PlayerActivity::class.java).putExtra(EXTRA_TUNE, query)
+            preferChannels: List<Long> = emptyList(),
+        ): Intent {
+            val intent = Intent(context, PlayerActivity::class.java).putExtra(EXTRA_TUNE, query)
+            if (preferChannels.isNotEmpty()) intent.putExtra(EXTRA_TUNE_CHANNELS, preferChannels.toLongArray())
+            return intent
+        }
 
-        /** Auto-tune: find a working channel showing [query] (a channel name or an event in the guide) and play it. */
+        /** Auto-tune: find a working channel showing [query]; [preferChannels] are tried first when non-empty. */
         fun tune(
             context: Context,
             query: String,
+            preferChannels: List<Long> = emptyList(),
         ) {
-            MiniPlayer.open(context, tuneIntent(context, query))
+            MiniPlayer.open(context, tuneIntent(context, query, preferChannels))
         }
     }
 }

@@ -9,7 +9,8 @@ class AppNav(
     val nav: NavHostController,
     val settings: AppSettings,
     val play: (Long) -> Unit,
-    val tune: (String) -> Unit,
+    /** Auto-tune for [query]; optional preferred channel ids (Live events) are tried first. */
+    val tune: (String, List<Long>) -> Unit,
     val openPerson: (CastMember) -> Unit,
     val openHome: () -> Unit,
     val openWelcome: () -> Unit,

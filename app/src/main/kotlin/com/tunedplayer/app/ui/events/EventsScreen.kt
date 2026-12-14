@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,12 +16,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -45,7 +49,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,9 +62,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.core.SharedSports
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.EventsRepository
 import com.tunedplayer.app.diagnostics.attempt
@@ -85,16 +93,29 @@ data class EventSections(
     val tomorrow: List<Events.Event> = emptyList(),
 ) {
     val empty: Boolean get() = following.isEmpty() && onNow.isEmpty() && later.isEmpty() && tomorrow.isEmpty()
+
+    fun all(): List<Events.Event> = following + onNow + later + tomorrow
+
+    fun filter(sport: Events.Sport?): EventSections {
+        if (sport == null) return this
+
+        fun List<Events.Event>.ofSport() = filter { Events.sportKind(it.title) == sport }
+        return EventSections(following.ofSport(), onNow.ofSport(), later.ofSport(), tomorrow.ofSport())
+    }
 }
 
 class EventsViewModel(
     app: Application,
 ) : AndroidViewModel(app) {
     private val events = app.container.events
+    private val sports = app.container.sports
     private val settings = app.container.settings
 
     /** null while the first look through the guide runs. */
     val sections = MutableStateFlow<EventSections?>(null)
+
+    /** TheSportsDB schedules + badges by [SharedSports.cacheKey]; filled after the guide list is up. */
+    val sportsRows = MutableStateFlow<Map<String, SharedSports.Row>>(emptyMap())
 
     val followed: StateFlow<Set<String>> =
         settings.settings
@@ -140,6 +161,9 @@ class EventsViewModel(
                 later = rest.filter { !it.liveAt(now) && it.start < midnight },
                 tomorrow = rest.filter { it.start >= midnight },
             )
+        attempt(TAG, "Couldn't enrich live events") {
+            sportsRows.value = sports.enrich(all)
+        }
     }
 
     // Following and alerts are Premium; browsing and Tune stay free (docs/decisions/premium.md).
@@ -170,24 +194,37 @@ class EventsViewModel(
 private const val TUNE_BEFORE_MS = 60 * 60_000L
 
 /**
- * Live Events: today's games, fights and pay-per-views from the guide, so one is a tap away instead of a search through
- * dozens of "PPV" channels. Tune hands the title to auto-tune; the bell sets an alert before it starts.
+ * Live events: today's games, fights and pay-per-views from the guide — pick a match, see matching channels, then
+ * Tune tries them one at a time. The screen keeps the store-safe "Live events" name (not a branded sports hub).
  */
 @Composable
 fun EventsScreen(
-    onTune: (String) -> Unit,
+    onTune: (String, List<Long>) -> Unit,
+    onPlay: (Long) -> Unit,
     onBack: () -> Unit,
     vm: EventsViewModel = viewModel(),
 ) {
     val sections by vm.sections.collectAsStateWithLifecycle()
+    val sportsRows by vm.sportsRows.collectAsStateWithLifecycle()
     val followed by vm.followed.collectAsStateWithLifecycle()
     val alerts by vm.alerts.collectAsStateWithLifecycle()
     val toggleAlert = rememberAlertToggle(vm::toggleAlert)
     val now = System.currentTimeMillis()
+    var sportFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedSport = sportFilter?.let { runCatching { Events.Sport.valueOf(it) }.getOrNull() }
+    var matchEvent by remember { mutableStateOf<Events.Event?>(null) }
     Scaffold(topBar = { BackTopBar(stringResource(R.string.events_title), onBack) }) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             item(key = "follow") { FollowRow(followed, vm::follow, vm::unfollow) }
             item(key = "zone") { ZoneNote() }
+            item(key = "hub") {
+                Text(
+                    stringResource(R.string.events_hub_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
             val s = sections
             when {
                 s == null -> {
@@ -199,14 +236,48 @@ fun EventsScreen(
                 }
 
                 else -> {
-                    val row = EventRowActions(now, alerts, onTune, toggleAlert)
-                    section(R.string.events_following, s.following, row)
-                    section(R.string.events_on_now, s.onNow, row)
-                    section(R.string.events_later, s.later, row)
-                    section(R.string.events_tomorrow, s.tomorrow, row)
+                    item(key = "sports") {
+                        SportFilterRow(
+                            available = s.all().map { Events.sportKind(it.title) }.toSet(),
+                            selected = selectedSport,
+                            onSelect = { sportFilter = it?.name },
+                        )
+                    }
+                    val filtered = s.filter(selectedSport)
+                    if (filtered.empty) {
+                        item(key = "sport-empty") {
+                            Text(
+                                stringResource(R.string.events_sport_empty),
+                                modifier = Modifier.padding(24.dp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        val row =
+                            EventRowActions(
+                                now = now,
+                                alerts = alerts,
+                                sports = sportsRows,
+                                onOpenMatch = { matchEvent = it },
+                                onTune = onTune,
+                                toggleAlert = toggleAlert,
+                            )
+                        section(R.string.events_following, filtered.following, row)
+                        section(R.string.events_on_now, filtered.onNow, row)
+                        section(R.string.events_later, filtered.later, row)
+                        section(R.string.events_tomorrow, filtered.tomorrow, row)
+                    }
                 }
             }
         }
+    }
+    matchEvent?.let { event ->
+        EventMatchSheet(
+            event = event,
+            onTune = onTune,
+            onPlayChannel = onPlay,
+            onDismiss = { matchEvent = null },
+        )
     }
 }
 
@@ -236,7 +307,9 @@ private fun rememberAlertToggle(toggle: (Events.Event) -> Unit): (Events.Event) 
 private class EventRowActions(
     val now: Long,
     val alerts: Set<String>,
-    val onTune: (String) -> Unit,
+    val sports: Map<String, SharedSports.Row>,
+    val onOpenMatch: (Events.Event) -> Unit,
+    val onTune: (String, List<Long>) -> Unit,
     val toggleAlert: (Events.Event) -> Unit,
 )
 
@@ -276,15 +349,23 @@ private fun EventRow(
         } else {
             times.dayTime(event.start)
         }
+    val sports = row.sports[SharedSports.cacheKey(event.title, event.start)]
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
                 .fillMaxWidth()
                 .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
-                .clickable { if (tunable) row.onTune(event.title) else row.toggleAlert(event) }
-                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                .clickable {
+                    if (tunable) {
+                        row.onOpenMatch(event)
+                    } else {
+                        row.toggleAlert(event)
+                    }
+                }.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
+        EventArt(Events.sportKind(event.title), sports)
+        Spacer(Modifier.width(10.dp))
         Text(
             time,
             style = MaterialTheme.typography.bodyMedium,
@@ -294,14 +375,21 @@ private fun EventRow(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(event.title, style = MaterialTheme.typography.bodyLarge)
+            val detail =
+                listOfNotNull(
+                    sports?.league?.takeIf { it.isNotBlank() },
+                    pluralStringResource(R.plurals.events_channels, event.channels.size, event.channels.size),
+                ).joinToString(" · ")
             Text(
-                pluralStringResource(R.plurals.events_channels, event.channels.size, event.channels.size),
+                detail,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (tunable) {
-            IconButton(onClick = { row.onTune(event.title) }) {
+            IconButton(
+                onClick = { row.onTune(event.title, event.channels) },
+            ) {
                 Icon(Icons.Filled.Radar, stringResource(R.string.tune_button), tint = MaterialTheme.colorScheme.primary)
             }
         } else {
@@ -313,6 +401,72 @@ private fun EventRow(
                     tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/** Team badges from TheSportsDB when known; otherwise the sport glyph. */
+@Composable
+private fun EventArt(
+    sport: Events.Sport,
+    sports: SharedSports.Row?,
+) {
+    if (sports != null && sports.found && sports.hasBadges) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TeamBadge(sports.homeBadge)
+            TeamBadge(sports.awayBadge)
+        }
+    } else {
+        EventSportGlyph(sport, size = 28.dp)
+    }
+}
+
+@Composable
+private fun TeamBadge(url: String?) {
+    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+        if (!url.isNullOrBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(28.dp).clip(CircleShape),
+            )
+        }
+    }
+}
+
+/** Sport chips for the fixtures on screen — All plus kinds that appear. */
+@Composable
+private fun SportFilterRow(
+    available: Set<Events.Sport>,
+    selected: Events.Sport?,
+    onSelect: (Events.Sport?) -> Unit,
+) {
+    val chips = Events.Sport.entries.filter { it in available }
+    if (chips.isEmpty()) return
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        item(key = "all") {
+            FilterChip(
+                selected = selected == null,
+                onClick = { onSelect(null) },
+                label = { Text(stringResource(R.string.events_sport_all)) },
+                leadingIcon = {
+                    if (selected == null) {
+                        EventSportGlyph(Events.Sport.OTHER, size = 18.dp)
+                    }
+                },
+            )
+        }
+        items(chips, key = { it.name }) { sport ->
+            FilterChip(
+                selected = selected == sport,
+                onClick = { onSelect(if (selected == sport) null else sport) },
+                label = { Text(sport.label()) },
+                leadingIcon = { EventSportGlyph(sport, size = 18.dp) },
+            )
         }
     }
 }
