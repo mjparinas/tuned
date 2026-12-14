@@ -25,10 +25,12 @@
     </plurals>
     <plurals name="health_scan_hidden">
         <item quantity="one">%1$d oculto</item>
+        <item quantity="many">%1$d ocultos</item>
         <item quantity="other">%1$d ocultos</item>
     </plurals>
     <plurals name="health_scan_restored">
         <item quantity="one">%1$d restaurado</item>
+        <item quantity="many">%1$d restaurados</item>
         <item quantity="other">%1$d restaurados</item>
     </plurals>
     <string name="health_stopped_internet">A varredura parou porque a internet caiu. Nenhum canal foi culpado.</string>

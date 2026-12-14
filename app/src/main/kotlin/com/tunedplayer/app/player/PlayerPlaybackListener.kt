@@ -3,11 +3,13 @@ package com.tunedplayer.app.player
 import android.app.Activity
 import android.app.PictureInPictureParams
 import android.os.Build
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
@@ -22,6 +24,7 @@ import kotlinx.coroutines.delay
  * Playback listener for live reconnect, channel flips, audio-only radio and picture-in-picture refresh. Lives outside
  * [PlayerActivity] so that activity stays under detekt's LargeClass limit.
  */
+@OptIn(UnstableApi::class)
 internal class PlayerPlaybackListener(
     private val hooks: Hooks,
     private val live: Boolean,
