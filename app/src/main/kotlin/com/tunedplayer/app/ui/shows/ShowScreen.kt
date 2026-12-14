@@ -66,6 +66,7 @@ import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.EpisodeInfo
+import com.tunedplayer.app.data.Incognito
 import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
@@ -146,7 +147,10 @@ class ShowViewModel(
             val seen = db.seenEpisodes().seen(showKey).toSet()
             // A show opened for the first time has nothing new: everything is simply there.
             freshIds.value = if (seen.isEmpty()) emptySet() else list.map { it.id }.filterNot { it in seen }.toSet()
-            db.seenEpisodes().add(list.map { SeenEpisodeEntity(it.id, showKey) })
+            // Incognito skips seen marks so opening a show doesn't clear "new" for later (docs/decisions/profiles.md).
+            if (Incognito.allowsHistoryWrites()) {
+                db.seenEpisodes().add(list.map { SeenEpisodeEntity(it.id, showKey) })
+            }
         }
     }
 
