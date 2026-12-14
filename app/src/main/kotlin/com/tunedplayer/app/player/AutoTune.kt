@@ -27,6 +27,8 @@ internal class AutoTune(
     private val onGiveUp: () -> Unit,
     /** A channel failed to play (to hide it if the internet and the service were fine). */
     private val onDead: (Long) -> Unit = {},
+    /** First picture landed (or a soft fallback was accepted): offer save-for-next-time. */
+    private val onFound: () -> Unit = {},
 ) : Player.Listener {
     lateinit var player: Player
     private var probe: Job? = null
@@ -98,7 +100,7 @@ internal class AutoTune(
             }
 
             else -> {
-                settle()
+                settle(found = false)
                 player.stop()
                 onGiveUp()
                 return
@@ -108,9 +110,10 @@ internal class AutoTune(
         player.play()
     }
 
-    private fun settle() {
+    private fun settle(found: Boolean = true) {
         searching = false
         onStatus(null)
+        if (found) onFound()
     }
 
     private fun currentId(): Long? = player.currentMediaItem?.mediaId?.toLongOrNull()

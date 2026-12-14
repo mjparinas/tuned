@@ -84,13 +84,11 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
         )
     }
     titleDetailScreens(app, openMovie, openShow)
-    composable<EventsRoute> { EventsScreen(onTune = app.tune, onBack = { app.nav.popBackStack() }) }
+    composable<EventsRoute> { EventsScreen(onTune = app.tune, onPlay = app.play, onBack = { app.nav.popBackStack() }) }
     composable<GuideRoute> { entry ->
         GuideScreen(itemId = entry.toRoute<GuideRoute>().itemId, onPlay = app.play, onBack = { app.nav.popBackStack() })
     }
-    composable<DownloadsRoute> {
-        DownloadsScreen(onPlay = app.play, onBack = { app.nav.popBackStack() })
-    }
+    composable<DownloadsRoute> { DownloadsScreen(onPlay = app.play, onBack = { app.nav.popBackStack() }) }
 }
 
 /** Home with the frosted playlist switcher: Add is Premium-gated; Manage opens Settings › Playlists. */
@@ -107,7 +105,6 @@ private fun HomeRouteScreen(
         onOpenShow = openShow,
         onOpenGuide = { id -> app.nav.navigate(GuideRoute(id)) },
         onOpenMovie = openMovie,
-        onOpenPerson = app.openPerson,
         onOpenSettings = { app.nav.navigate(SettingsRoute) },
         onOpenProfiles = { app.nav.navigate(ProfilesRoute()) },
         onOpenSearch = { app.nav.navigate(SearchRoute(it)) },

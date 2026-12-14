@@ -63,6 +63,7 @@ import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.StandIns
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.EpisodeInfo
@@ -134,15 +135,7 @@ class ShowViewModel(
         viewModelScope.launchSafely("Show") {
             val list =
                 db.items().episodes(showKey).first { rows ->
-                    rows.isNotEmpty() &&
-                        rows.none {
-                            it.url.startsWith("m3u-show:") ||
-                                it.url.startsWith("xtream-series:") ||
-                                it.url.startsWith("stalker-show:") ||
-                                it.url.startsWith("plex-show:") ||
-                                it.url.startsWith("jellyfin-show:") ||
-                                it.url.startsWith("emby-show:")
-                        }
+                    rows.isNotEmpty() && rows.none { StandIns.isStandIn(it.url) }
                 }
             val seen = db.seenEpisodes().seen(showKey).toSet()
             // A show opened for the first time has nothing new: everything is simply there.

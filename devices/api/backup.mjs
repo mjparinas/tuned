@@ -8,7 +8,7 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { baseVersion, MAX_BACKUP_BYTES } from "../lib/accounts.mjs";
 import { caller, deviceCaller, guarded, json } from "../lib/auth.mjs";
-import { command } from "../lib/redis.mjs";
+import { hitLimit } from "../lib/rate-limit.mjs";
 import { backup, backupInfo, deleteBackups, saveBackup } from "../lib/account-store.mjs";
 
 const UPLOADS_PER_HOUR = 120;
@@ -44,10 +44,7 @@ export function PUT(request) {
         } catch {
             return json({ status: "bad request" }, 400);
         }
-        const key = `rl:backup:${device.account}`;
-        const count = await command("INCR", key);
-        if (count === 1) await command("EXPIRE", key, 3600);
-        if (count > UPLOADS_PER_HOUR) return json({ status: "too many" }, 429);
+        if (await hitLimit(`rl:backup:${device.account}`, UPLOADS_PER_HOUR)) return json({ status: "too many" }, 429);
         const data = gzipSync(text).toString("base64");
         const version = await saveBackup(device.account, base, data, Buffer.byteLength(text), device.name);
         if (version == null) {

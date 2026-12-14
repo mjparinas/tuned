@@ -1,42 +1,29 @@
 package com.tunedplayer.app.ui.browse
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -49,6 +36,7 @@ import com.tunedplayer.app.core.ProgrammeGenre
 import com.tunedplayer.app.core.RegionLanguages
 import com.tunedplayer.app.core.Regions
 import com.tunedplayer.app.data.db.RegionCount
+import com.tunedplayer.app.ui.common.EmptyActionState
 import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.regionName
@@ -160,33 +148,13 @@ internal fun LiveQuickChip(vm: BrowseViewModel) {
     val offers by vm.liveOffers.collectAsStateWithLifecycle()
     val regions by vm.liveRegions.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
-    val clearLabel = stringResource(R.string.live_filters_clear)
-    val clear = { vm.liveQuick.value = LiveQuick() }
-    FilterChip(
+    ClearableFilterChip(
         selected = !quick.isEmpty,
+        label = quickLabel(quick) ?: stringResource(R.string.live_filters),
+        icon = Icons.Filled.Tune,
+        clearLabel = stringResource(R.string.live_filters_clear),
         onClick = { open = true },
-        leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp)) },
-        label = { Text(quickLabel(quick) ?: stringResource(R.string.live_filters)) },
-        modifier =
-            if (quick.isEmpty) {
-                Modifier
-            } else {
-                Modifier.semantics {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(clearLabel) {
-                                clear()
-                                true
-                            },
-                        )
-                }
-            },
-        trailingIcon =
-            if (quick.isEmpty) {
-                null
-            } else {
-                { Icon(Icons.Filled.Close, contentDescription = clearLabel, modifier = Modifier.size(18.dp).clickable(onClick = clear)) }
-            },
+        onClear = { vm.liveQuick.value = LiveQuick() },
     )
     if (open) LiveFiltersSheet(vm, quick, offers, regions) { open = false }
 }
@@ -265,15 +233,14 @@ private fun LiveFiltersSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "head") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.live_filters_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
-                    if (!quick.isEmpty) TextButton(onClick = { set(LiveQuick()) }) { Text(stringResource(R.string.live_filters_clear)) }
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.live_filters_done)) }
-                }
+                FilterSheetHeader(
+                    title = stringResource(R.string.live_filters_title),
+                    canClear = !quick.isEmpty,
+                    clearLabel = stringResource(R.string.live_filters_clear),
+                    doneLabel = stringResource(R.string.live_filters_done),
+                    onClear = { set(LiveQuick()) },
+                    onDone = onDismiss,
+                )
             }
             item(key = "topics") {
                 Section(stringResource(R.string.live_filters_type)) {
@@ -467,17 +434,9 @@ internal fun NoQuickMatches(
     val search by vm.search(ContentKind.LIVE).collectAsStateWithLifecycle()
     val empty = items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading
     if (!empty || quick.isEmpty || search.isNotBlank()) return
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.live_filters_none),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        FilledTonalButton(onClick = { vm.liveQuick.value = LiveQuick() }) { Text(stringResource(R.string.live_filters_clear)) }
-    }
+    EmptyActionState(
+        message = stringResource(R.string.live_filters_none),
+        actionLabel = stringResource(R.string.live_filters_clear),
+        onAction = { vm.liveQuick.value = LiveQuick() },
+    )
 }

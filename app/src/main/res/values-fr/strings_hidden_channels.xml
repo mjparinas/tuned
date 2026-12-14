@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Chaînes masquées</string>
+    <string name="settings_hidden_channels_none">Aucune chaîne masquée</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">%1$d chaîne masquée</item>
+        <item quantity="many">%1$d chaînes masquées</item>
+        <item quantity="other">%1$d chaînes masquées</item>
+    </plurals>
+    <string name="hidden_channels_help">Les chaînes masquées restent absentes des listes, de la recherche, du guide, du zapping et de la recherche automatique. Appuyez longuement sur une chaîne sur votre téléphone, ou ouvrez sa page sur un téléviseur, pour la masquer.</string>
+    <string name="channel_hide">Masquer la chaîne</string>
+    <string name="channel_show">Afficher la chaîne</string>
+    <string name="channel_hidden_toast">%1$s masquée</string>
+    <string name="channel_shown_toast">%1$s affichée de nouveau</string>
+</resources>

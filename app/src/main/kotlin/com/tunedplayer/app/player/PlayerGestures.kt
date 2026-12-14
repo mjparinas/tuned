@@ -147,10 +147,25 @@ class PlayerGestures(
         activity.window.attributes = attrs
     }
 
-    private companion object {
-        const val THIRDS = 3
-        const val FLING_FRACTION = 4
-        const val DEFAULT_BRIGHTNESS = 0.5f
-        const val MIN_BRIGHTNESS = 0.01f
+    companion object {
+        private const val THIRDS = 3
+        private const val FLING_FRACTION = 4
+        private const val DEFAULT_BRIGHTNESS = 0.5f
+        private const val MIN_BRIGHTNESS = 0.01f
+
+        /** Wires gestures onto [playerView] and returns the listener so [PlayerActivity] can release brightness. */
+        @SuppressLint("ClickableViewAccessibility")
+        fun install(
+            activity: Activity,
+            playerView: PlayerView,
+            isLive: () -> Boolean,
+            bars: LevelBars,
+            onSeek: (forward: Boolean) -> Unit,
+            onChannel: (next: Boolean) -> Unit,
+        ): PlayerGestures {
+            val g = PlayerGestures(activity, playerView, isLive, onSeek, onChannel, bars)
+            playerView.setOnTouchListener(g)
+            return g
+        }
     }
 }

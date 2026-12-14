@@ -20,6 +20,7 @@ interface EventDao {
         WHERE p.stop > :from AND p.start < :to
             $SPORTY_I
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
+            $HIDDEN_CHANNEL_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
         ORDER BY p.start, i.sortOrder
@@ -43,6 +44,7 @@ interface EventDao {
         WHERE i.kind = 0
             $SPORTY_I
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
+            $HIDDEN_CHANNEL_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
         ORDER BY i.sortOrder

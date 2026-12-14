@@ -1,13 +1,13 @@
 // Where the device list lives in Redis. Only hashes are stored: of the purchase token, of the device id (the app
 // sends Android's id already hashed), and of the order number; plus the device's name and when it was last used.
-import { createHash } from "node:crypto";
+import { sha } from "./accounts.mjs";
 import { command, hash, transaction } from "./redis.mjs";
 import { check } from "./play.mjs";
 
 const KEEP_SECONDS = 400 * 24 * 60 * 60;
 const CHECKED_SECONDS = 6 * 60 * 60;
 
-export const sha = (text) => createHash("sha256").update(text).digest("hex");
+export { sha };
 
 const seatsKey = (purchase) => `seats:${purchase}`;
 const checkedKey = (purchase) => `checked:${purchase}`;

@@ -25,9 +25,3 @@ export function mdblistScores(ratings) {
     }
     return { tomatoMeter, popcornMeter, imdbRating, imdbVotes };
 }
-
-/** Whether any score is present. */
-export function hasScores(scores) {
-    if (!scores || typeof scores !== "object") return false;
-    return scores.tomatoMeter != null || scores.popcornMeter != null || scores.imdbRating != null;
-}

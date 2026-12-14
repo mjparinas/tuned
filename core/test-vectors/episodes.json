@@ -1,0 +1,30 @@
+{
+  "parse": [
+    { "title": "The Bear S02 E03", "group": "g", "showName": "The Bear", "season": 2, "episode": 3 },
+    { "title": "Severance S01E10 - The We We Are", "group": "g", "showName": "Severance", "season": 1, "episode": 10 },
+    { "title": "Dark.S03.E08", "group": "g", "showName": "Dark", "season": 3, "episode": 8 },
+    { "title": "Friends 5x14", "group": "g", "showName": "Friends", "season": 5, "episode": 14 },
+    { "title": "EN - Shogun S01 E02", "group": "g", "showName": "EN - Shogun", "season": 1, "episode": 2 },
+    { "title": "Planet Earth", "group": "Docs", "showName": "Planet Earth", "season": 1, "episode": 1 },
+    { "title": "S02 E01", "group": "Docs", "showName": "Docs", "season": 2, "episode": 1 },
+    { "title": "Dark Season 1 Episode 2", "group": "g", "showName": "Dark", "season": 1, "episode": 2 },
+    { "title": "Lupin - Saison 1 Épisode 2", "group": "g", "showName": "Lupin", "season": 1, "episode": 2 },
+    { "title": "Élite Temporada 3 Episodio 4", "group": "g", "showName": "Élite", "season": 3, "episode": 4 },
+    { "title": "Élite T03E04", "group": "g", "showName": "Élite", "season": 3, "episode": 4 },
+    { "title": "Dark Staffel 2 Folge 5", "group": "g", "showName": "Dark", "season": 2, "episode": 5 },
+    { "title": "The Bear S01 EP02", "group": "g", "showName": "The Bear", "season": 1, "episode": 2 }
+  ],
+  "title": [
+    { "input": "Severance S01E10 - The We We Are", "expected": "The We We Are" },
+    { "input": "Show.S01.E01.Pilot", "expected": "Pilot" },
+    { "input": "Harbour Town S01E01", "expected": null },
+    { "input": "Harbour Town S01E01 -", "expected": null },
+    { "input": "Planet Earth", "expected": "Planet Earth" },
+    { "input": "   ", "expected": null }
+  ],
+  "showKey": [
+    { "input": "Grey's Anatomy", "expected": "grey s anatomy" },
+    { "input": "GREY'S  anatomy", "expected": "grey s anatomy" },
+    { "input": "Télé-Québec", "expected": "tele quebec" }
+  ]
+}

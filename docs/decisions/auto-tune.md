@@ -24,6 +24,10 @@ Providers limit how many streams an account may have open, and Melvin doesn't wa
 
 Among listed mobile and TV players, ranked try-until-picture auto-tune with **Next stream** still had no documented peer after the competitor check. Fixture sports hubs and "tap to watch" lists are near-misses, not this feature. Safe claim: tap Tune and Tuned tries streams one at a time until one plays — never "only Tuned finds sports" ([events](events.md), [website](website.md)).
 
+## Live events seed (2026-12-13)
+
+When Tune starts from a Live event (match sheet or the row's radar), Android now passes that event's known channel ids and tries them first — ranked among themselves with the same health / English / quality rules — then any broader title-search hits (`Tuner.preferFirst`, `TuneRepository.candidates(query, preferIds)`). The match sheet shows a capped ranked preview for clarity; auto-tune still walks the full list. One connection only; no preview panes. After the first picture, the player can offer Favourites / Add to list ([events](events.md#sports-hub-polish-2026-12-13)).
+
 ## Not done (yet)
 
 - Checking channels' health in the background. It would open connections while the person is watching something else. A scan started by hand does it instead ([channel scan](channel-scan.md)), and auto-tune skips the channels it hides.

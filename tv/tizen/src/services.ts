@@ -1,11 +1,10 @@
-// Trakt and Simkl on the TV (docs/decisions/trakt.md, simkl.md): the two accounts, signed in with a code typed on a
-// phone, the Scrobble switch, and what the player tells them. Both come from tv/shared; this file only hands them the
-// TV's network and store, seals their tokens like the logins (security.md), and reads them from the account's backup,
-// so connecting on the phone covers the TV.
+// Trakt and Simkl on the TV (docs/decisions/trakt.md, simkl.md): thin adapter over `@tuned/shared/services`'s
+// ScrobbleQueue and adoptTrackersFromBackup, sealing tokens like logins (security.md).
 import type { Item } from "@tuned/shared";
 import type { KeyValueStore } from "@tuned/shared/platform";
-import { Simkl, simklFromBackup } from "@tuned/shared/simkl";
-import { Trakt, traktFromBackup, traktProgress, traktScrobbleFromBackup, type ScrobbleMedia } from "@tuned/shared/trakt";
+import { adoptTrackersFromBackup, ScrobbleQueue } from "@tuned/shared/services";
+import { Simkl } from "@tuned/shared/simkl";
+import { Trakt, type ScrobbleMedia } from "@tuned/shared/trakt";
 import { kv } from "./db.ts";
 import { log } from "./log.ts";
 import { tvFetch } from "./net.ts";
@@ -72,10 +71,7 @@ export async function readServices(): Promise<void> {
 /** The sign-ins another device keeps in the account's backup, when newer than the TV's own. */
 export async function takeServicesFromBackup(text: string): Promise<void> {
     try {
-        const tookTrakt = await trakt.adopt(traktFromBackup(text));
-        await simkl.adopt(simklFromBackup(text));
-        const scrobble = traktScrobbleFromBackup(text);
-        if (tookTrakt && scrobble !== null) await trakt.setScrobble(scrobble);
+        await adoptTrackersFromBackup(text, { trakt, simkl });
         await readServices();
     } catch (error) {
         log("Services", `Couldn't take the sign-ins from the account: ${String((error as Error)?.message ?? error)}`);
@@ -97,7 +93,7 @@ export function mediaOf(item: Item): ScrobbleMedia | null {
     return null;
 }
 
-let queue: Promise<unknown> = Promise.resolve();
+const scrobbleQueue = new ScrobbleQueue();
 
 /**
  * Tells every signed-in service what the player did, in order (a stop never overtakes its start). Never throws; a
@@ -106,12 +102,21 @@ let queue: Promise<unknown> = Promise.resolve();
 export function scrobble(event: "start" | "pause" | "stop", item: Item, positionMs: number, durationMs: number): Promise<void> {
     const media = mediaOf(item);
     if (!media || !services.length) return Promise.resolve();
-    const progress = traktProgress(positionMs, durationMs);
-    const next = queue.then(async () => {
-        const answers = await Promise.all(services.map((s) => s.client.scrobble(event, media, progress).catch(() => "offline" as const)));
-        if (answers.includes("signed out") && services.some((s, i) => answers[i] === "signed out" && serviceStates.get()[s.name]?.signedIn))
-            await readServices();
-    });
-    queue = next.catch(() => undefined);
-    return next.catch(() => undefined);
+    let refreshed = false;
+    return scrobbleQueue.send(
+        event,
+        media,
+        positionMs,
+        durationMs,
+        services.map((s) => ({
+            name: s.name,
+            scrobble: (ev, m, progress) => s.client.scrobble(ev, m, progress),
+        })),
+        async (name) => {
+            if (!refreshed && serviceStates.get()[name]?.signedIn) {
+                refreshed = true;
+                await readServices();
+            }
+        },
+    );
 }

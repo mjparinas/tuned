@@ -37,7 +37,3 @@ export function cycleSpeed(current: number, speeds: readonly number[] = PLAYBACK
     const at = speeds.findIndex((s) => s === current);
     return speeds[(at + 1) % speeds.length] ?? 1;
 }
-
-export function formatSpeed(rate: number): string {
-    return rate === 1 ? "Normal" : `${rate}×`;
-}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">القنوات المخفية</string>
+    <string name="settings_hidden_channels_none">لا توجد قنوات مخفية</string>
+    <plurals name="channels_hidden">
+        <item quantity="zero">%1$d قناة مخفية</item>
+        <item quantity="one">%1$d قناة مخفية</item>
+        <item quantity="two">%1$d قناة مخفية</item>
+        <item quantity="few">%1$d قنوات مخفية</item>
+        <item quantity="many">%1$d قناة مخفية</item>
+        <item quantity="other">%1$d قناة مخفية</item>
+    </plurals>
+    <string name="hidden_channels_help">تبقى القنوات التي أخفيتها خارج القوائم والبحث والدليل والتنقل بين القنوات والضبط التلقائي. اضغط مطولًا على قناة في هاتفك، أو افتح صفحتها على التلفاز، لإخفائها.</string>
+    <string name="channel_hide">إخفاء القناة</string>
+    <string name="channel_show">إظهار القناة</string>
+    <string name="channel_hidden_toast">أُخفيت %1$s</string>
+    <string name="channel_shown_toast">أُظهرت %1$s مجددًا</string>
+</resources>

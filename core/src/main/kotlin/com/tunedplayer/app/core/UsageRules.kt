@@ -140,6 +140,8 @@ data class RemoteFlags(
     val tmdb: Boolean = true,
     /** Shared TMDB summary cache between signed-in devices (Tuned's server). */
     val tmdbCache: Boolean = true,
+    /** Shared TheSportsDB schedules + team badges between signed-in devices (Tuned's server). */
+    val sportsdbCache: Boolean = true,
     val subtitleSearch: Boolean = true,
     val trakt: Boolean = true,
     val simkl: Boolean = true,
@@ -181,6 +183,7 @@ data class RemoteFlags(
             return RemoteFlags(
                 tmdb = bool("tmdb", d.tmdb),
                 tmdbCache = bool("tmdb_cache", d.tmdbCache),
+                sportsdbCache = bool("sportsdb_cache", d.sportsdbCache),
                 subtitleSearch = bool("subtitle_search", d.subtitleSearch),
                 trakt = bool("trakt", d.trakt),
                 simkl = bool("simkl", d.simkl),

@@ -127,6 +127,29 @@ object Tuner {
             .thenByDescending { it.nameMatch },
     )
 
+    /**
+     * Channels already known for a fixture ([prefer]) stay first in that ranked order; title-search hits that aren't
+     * among them follow. Used so Live events can seed auto-tune with the guide's matching channels before a broader
+     * name search (same idea as the TV apps' `tuneEvent(title, channels)`).
+     */
+    fun preferFirst(
+        prefer: List<Long>,
+        search: List<Long>,
+    ): List<Long> {
+        if (prefer.isEmpty()) return search
+        val seen = prefer.toHashSet()
+        return prefer + search.filter { it !in seen }
+    }
+
+    /** Short quality label for a ranked row (4K / FHD / HD / SD), or null when the name and height say nothing. */
+    fun qualityLabel(candidate: TuneCandidate): String? = when (quality(candidate)) {
+        4 -> "4K"
+        3 -> "FHD"
+        2 -> "HD"
+        0 -> "SD"
+        else -> null
+    }
+
     private fun recentlyDead(
         c: TuneCandidate,
         now: Long,
