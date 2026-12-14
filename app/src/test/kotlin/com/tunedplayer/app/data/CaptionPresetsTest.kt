@@ -17,11 +17,11 @@ class CaptionPresetsTest {
     @Test
     fun `each named preset matches after apply`() {
         CaptionPresets.named.forEach { (id, look) ->
-            val applied = CaptionPresets.apply(CaptionStyle(enabled = true, language = "fr", replay = true), look)
+            val applied = CaptionPresets.apply(CaptionStyle(enabled = true, languages = listOf("fr"), replay = true), look)
             assertEquals(id, CaptionPresets.match(applied, ""))
-            // Switches and language stay as they were.
+            // Switches and preferred languages stay as they were.
             assertTrue(applied.enabled)
-            assertEquals("fr", applied.language)
+            assertEquals(listOf("fr"), applied.languages)
             assertTrue(applied.replay)
         }
     }
