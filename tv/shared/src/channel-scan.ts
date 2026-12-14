@@ -42,6 +42,17 @@ export const emptyRecord = (): ScanRecord => ({
 
 export const recordHidden = (r: ScanRecord): boolean => !r.kept && r.failures >= HIDE_AFTER;
 
+/** Whether saving `next` after `previous` newly hides the channel or brings it back. */
+export type HideChange = "NONE" | "HIDDEN" | "RESTORED";
+
+export function hideChange(previous: ScanRecord | null | undefined, next: ScanRecord): HideChange {
+    const wasHidden = previous ? recordHidden(previous) : false;
+    const nowHidden = recordHidden(next);
+    if (wasHidden && !nowHidden) return "RESTORED";
+    if (!wasHidden && nowHidden) return "HIDDEN";
+    return "NONE";
+}
+
 const ACCOUNT_CODES = new Set([401, 403, 407, 429, 458, 509]);
 const PLAYLIST_PROBE = 16;
 const TEXT_PROBE = 256;
@@ -153,6 +164,17 @@ export interface ScanIo {
     progress(done: number, total: number): void;
     /** True when the scan should stop early (Back / Stop). */
     cancelled?(): boolean;
+}
+
+/** Apply a hide/restore delta from recording [previous] → [next]. */
+export function noteHideChange(
+    previous: ScanRecord | null | undefined,
+    next: ScanRecord,
+    counts: { hidden: number; restored: number },
+): void {
+    const change = hideChange(previous, next);
+    if (change === "HIDDEN") counts.hidden++;
+    else if (change === "RESTORED") counts.restored++;
 }
 
 export interface ScanResult {
@@ -327,6 +349,21 @@ export interface ScanSummary {
     readonly working: number;
     readonly failed: number;
     readonly unsure: number;
+    /** Channels this scan newly hid (second separate failure). */
+    readonly hidden: number;
+    /** Channels this scan brought back after finding them working. */
+    readonly restored: number;
+}
+
+/** Live counts while a scan runs. */
+export interface ScanLiveStats {
+    readonly done: number;
+    readonly total: number;
+    readonly working: number;
+    readonly failed: number;
+    readonly hidden: number;
+    readonly restored: number;
+    readonly startedAt: number;
 }
 
 export interface ScanReportRow {
@@ -401,7 +438,18 @@ export class ScanStore {
         try {
             const raw = await this.store.get(this.key(SUMMARY_KEY));
             if (!raw) return null;
-            return JSON.parse(raw) as ScanSummary;
+            const parsed = JSON.parse(raw) as Partial<ScanSummary>;
+            if (typeof parsed.finishedAt !== "number" || !parsed.outcome) return null;
+            return {
+                finishedAt: parsed.finishedAt,
+                outcome: parsed.outcome,
+                checked: parsed.checked ?? 0,
+                working: parsed.working ?? 0,
+                failed: parsed.failed ?? 0,
+                unsure: parsed.unsure ?? 0,
+                hidden: parsed.hidden ?? 0,
+                restored: parsed.restored ?? 0,
+            };
         } catch {
             return null;
         }

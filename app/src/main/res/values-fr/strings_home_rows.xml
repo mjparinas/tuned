@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Afficher, masquer et réordonner Continuer à regarder, Favoris et plus</string>
     <string name="settings_home_rows_hint">Les changements s\'appliquent tout de suite sur Pour vous, Films et Séries. Personnaliser sur Pour vous ouvre cette liste. Événements en direct est la puce de la TV en direct. La watchlist Trakt apparaît quand vous êtes connecté à Trakt.</string>
     <string name="home_row_trakt_watchlist">Watchlist Trakt</string>
+    <string name="settings_show_for_you_hero">Afficher À la une</string>
+    <string name="settings_show_for_you_hero_summary">Carrousel hero en haut de Pour vous</string>
+    <string name="settings_hero_auto_advance">Faire défiler À la une</string>
+    <string name="settings_hero_auto_advance_summary">Passe d\'un titre À la une à l\'autre toutes les quelques secondes. Tuned ne fait pas défiler les rangées à l\'infini; cela n\'avance que le hero.</string>
 </resources>

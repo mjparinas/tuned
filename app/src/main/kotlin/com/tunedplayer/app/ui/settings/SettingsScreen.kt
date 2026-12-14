@@ -115,7 +115,33 @@ class SettingsViewModel(
 
     override fun matchesLogin(secret: String): Boolean = container.credentials.matches(secret)
 
-    fun refreshNow() = container.scheduler.refreshNow()
+    fun refreshNow() {
+        refreshCancelledFlow.value = false
+        container.scheduler.refreshNow()
+    }
+
+    /**
+     * Cancel a person-started refresh mid-flight (Settings › Guide and refresh). Only the Refresh now / pull /
+     * switch work is stopped; scheduled periods stay. Spinner feedback until WorkManager drops the pending state.
+     */
+    fun cancelRefresh() {
+        if (refreshCancellingFlow.value) return
+        refreshCancellingFlow.value = true
+        viewModelScope.launchSafely("Settings", onError = { refreshCancellingFlow.value = false }) {
+            container.scheduler.cancelRequested()
+            refreshCancelledFlow.value = true
+            refreshCancellingFlow.value = false
+        }
+    }
+
+    private val refreshCancellingFlow = MutableStateFlow(false)
+    private val refreshCancelledFlow = MutableStateFlow(false)
+
+    /** True while Cancel has been tapped and the worker is still being stopped. */
+    val refreshCancelling: StateFlow<Boolean> = refreshCancellingFlow.asStateFlow()
+
+    /** "Refresh cancelled" on the Refresh now row after a cancel, until the next Refresh now. */
+    val refreshCancelled: StateFlow<Boolean> = refreshCancelledFlow.asStateFlow()
 
     /** A refresh the person started is waiting to start or running, for "Refresh now" to say so. */
     val refreshPending =

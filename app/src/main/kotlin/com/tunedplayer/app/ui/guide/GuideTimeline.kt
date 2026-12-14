@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
@@ -56,6 +57,7 @@ import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ProgrammeEntity
+import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
@@ -103,6 +105,16 @@ fun GuideTimelineView(
             value = System.currentTimeMillis()
         }
     }
+    val db = LocalContext.current.container.db
+    // True when the cached guide has anything around now; false coverage → honest empty, not a filter miss.
+    val hasCoverage by produceState(true, now) {
+        value =
+            attempt("GuideTimeline", "guide coverage") {
+                db.programmes().anyOverlapping(now - HOUR, now + DAY)
+            }.getOrNull() ?: true
+    }
+    val channelsReady = channels.itemCount > 0 && channels.loadState.refresh is LoadState.NotLoading
+    val coverageMissing = channelsReady && !hasCoverage
     val state = rememberLazyListState()
     val picker = rememberListPicker()
     val editPicker = rememberChannelEditPicker()
@@ -146,6 +158,9 @@ fun GuideTimelineView(
         }
         FastScrollbar(rememberFastScroll(state), alwaysShowScrollbar) { index ->
             channels.peekOrNull(index)?.let { FastScroll.label(it.groupName, if (showNumbers) it.number else 0) }
+        }
+        if (coverageMissing) {
+            GuideCoverageEmpty(differentDay = false)
         }
     }
 }
@@ -380,3 +395,4 @@ private fun ProgrammeChip(
 
 private val LIST_PADDING = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)
 private const val HOUR = 60 * 60 * 1000L
+private const val DAY = 24 * HOUR

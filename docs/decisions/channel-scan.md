@@ -18,7 +18,7 @@ Settings › Channel health › **Scan channels** looks at every live channel th
 
 ## The report
 
-The same screen shows the last scan's counts (working, failed, not judged) and, when it stopped early, why. Below are the hidden channels, each with **Show again**, and the channels that failed but are still shown. A channel shown again by hand is never hidden by a scan after that. **Hide channels that keep failing** (on by default) turns the hiding off without forgetting anything. Hidden channels stay out of every list, search, channel flipping and auto-tune, through the same hidden keys as countries and groups (`scan:dead`).
+The same screen shows the last scan's counts (working, failed, not judged, newly hidden, restored) and, when it stopped early, why. While a scan runs, the progress line and the notification show the same live tallies so you can see how many channels are being kept working versus newly hidden or brought back, without waiting for the end. Below are the hidden channels, each with **Show again**, and the channels that failed but are still shown. A channel shown again by hand is never hidden by a scan after that. **Hide channels that keep failing** (on by default) turns the hiding off without forgetting anything. Hidden channels stay out of every list, search, channel flipping and auto-tune, through the same hidden keys as countries and groups (`scan:dead`).
 
 ## Hiding channels that won't play (2026-11-17)
 
@@ -39,6 +39,10 @@ Melvin: hiding must not drop "live sports, boxing, UFC, football, NHL, etc., and
 - Auto-tune searches every channel, including "No event" placeholders and channels hidden as dead, and keeps the sports, PPV and event ones. A held channel the guide places the event on is ranked like any other. One that only matches by name is tried last.
 - Other channels stay hidden only until a scan finds them working, as before.
 
+## Radio / audio-only channels stay in the scan (2026-12-13)
+
+Melvin, from a radio station that played AAC with no picture ("T&T - RADIO 92.7 FM"): keep these as part of the channel scan rather than treating "no video" as dead. A channel whose name or category marks it as radio (`core/RadioChannels.kt`, `@tuned/shared/events` `radioChannel`, with tests) is never hidden by a scan or by **Hide channels that won't play**, the same way sports and PPV stay. Binary audio (AAC and the like) already counts as working in the probe; the name rule covers stations that would otherwise be blamed when the player had no frame to wait for. See [player](player.md) for the on-screen radio artwork.
+
 ## One connection at a time
 
 The scan never looks at a channel while the player is open or a download runs. A look in progress is cut off the moment either starts, and the scan carries on after. The account call is not a stream. What scans find is stored in `channel_scan` (Room v9). Switching to a different playlist clears it, and signing out stops a running scan.
@@ -49,4 +53,4 @@ Melvin, 2026-11-17: "Can you hide all these no event streaming links somehow". P
 
 ## Tizen and Vega (2026-12-03)
 
-The same rules run on Samsung and Vega through `@tuned/shared/channel-scan` (classify, ScanEngine, records, placeholders, blame-on-play). Each app probes with fetch while the player is idle, stores results on the device, and exposes Settings › Channel health with the three hide switches and the report. Sports, PPV and event channels stay exempt. App log › Send to Tuned covers the TV diagnostics path that Android uses instead of typed Report a problem ([diagnostics](diagnostics.md), [tv-parity](tv-parity.md)).
+The same rules run on Samsung and Vega through `@tuned/shared/channel-scan` (classify, ScanEngine, records, placeholders, blame-on-play). Each app probes with fetch while the player is idle, stores results on the device, and exposes Settings › Channel health with the three hide switches and the report. Sports, PPV, event and radio channels stay exempt; live scan tallies include newly hidden and restored. App log › Send to Tuned covers the TV diagnostics path that Android uses instead of typed Report a problem ([diagnostics](diagnostics.md), [tv-parity](tv-parity.md)).

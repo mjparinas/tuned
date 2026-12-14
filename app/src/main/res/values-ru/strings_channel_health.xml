@@ -26,6 +26,18 @@
         <item quantity="many">%1$d без оценки</item>
         <item quantity="other">%1$d без оценки</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d скрыт</item>
+        <item quantity="few">%1$d скрыто</item>
+        <item quantity="many">%1$d скрыто</item>
+        <item quantity="other">%1$d скрыто</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d восстановлен</item>
+        <item quantity="few">%1$d восстановлено</item>
+        <item quantity="many">%1$d восстановлено</item>
+        <item quantity="other">%1$d восстановлено</item>
+    </plurals>
     <string name="health_stopped_internet">Проверка остановлена, потому что пропал интернет. Ни один канал не был признан нерабочим.</string>
     <string name="health_stopped_server">Проверка остановлена, потому что сервер не отдавал потоки. Ни один канал не был признан нерабочим.</string>
     <string name="health_stopped_busy">Проверка остановлена, потому что ваш аккаунт использовал все подключения, вероятно на другом устройстве. Попробуйте позже.</string>

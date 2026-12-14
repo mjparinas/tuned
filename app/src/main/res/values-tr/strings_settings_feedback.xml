@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">Yenileme başlatılıyor…</string>
+    <string name="settings_refresh_cancelling">Yenileme iptal ediliyor…</string>
+    <string name="settings_refresh_cancelled">Yenileme iptal edildi</string>
     <string name="settings_history_cleared">İzleme geçmişi temizlendi</string>
 </resources>
