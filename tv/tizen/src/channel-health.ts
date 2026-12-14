@@ -6,8 +6,10 @@ import {
     afterOk,
     afterPlayFailure,
     blameOnPlay,
+    HIDE_AFTER,
     isPlaceholder,
     keep,
+    noteHideChange,
     probeUrl,
     recordHidden,
     ScanEngine,
@@ -16,12 +18,13 @@ import {
     splitStreamLink,
     type ScanFailure,
     type ScanIo,
+    type ScanLiveStats,
     type ScanOutcome,
     type ScanResult,
     type ScanServer,
     type ScanSummary,
 } from "@tuned/shared/channel-scan";
-import { sportyChannel } from "@tuned/shared/events";
+import { radioChannel, sportyChannel } from "@tuned/shared/events";
 import { current, kindItems, settings } from "./app.ts";
 import { deadIds } from "./channel-health-filter.ts";
 import { kv } from "./db.ts";
@@ -37,7 +40,7 @@ const stalker = new StalkerLinks(tvFetch, () => {
     return login?.kind === "stalker" ? { portal: login.portal, mac: login.mac } : null;
 });
 
-export type ScanProgress = { done: number; total: number; startedAt: number } | null;
+export type ScanProgress = ScanLiveStats | null;
 
 export const scanProgress = store<ScanProgress>(null);
 export const scanSummary = store<ScanSummary | null>(null);
@@ -103,7 +106,11 @@ async function resolveUrl(raw: string): Promise<string> {
     return resolvePlayUrl(tvFetch, login, raw);
 }
 
-function makeIo(channels: Map<string, Item>, onProgress: (done: number, total: number) => void): ScanIo {
+function makeIo(
+    channels: Map<string, Item>,
+    counts: { working: number; failed: number; hidden: number; restored: number },
+    onProgress: (done: number, total: number) => void,
+): ScanIo {
     return {
         now: () => Date.now(),
         cancelled: () => stopRequested,
@@ -140,18 +147,26 @@ function makeIo(channels: Map<string, Item>, onProgress: (done: number, total: n
         },
         async recordOk(id) {
             const prev = await scanStore.get(id);
-            await scanStore.save(id, afterOk(prev, Date.now()));
+            const next = afterOk(prev, Date.now());
+            noteHideChange(prev, next, counts);
+            await scanStore.save(id, next);
+            counts.working++;
         },
         async recordFailure(id, failure) {
             const item = channels.get(id);
             const prev = await scanStore.get(id);
             const next = afterFailure(prev, failure, Date.now());
-            // Sports / PPV / event channels are never hidden by a scan.
-            if (item && sportyChannel(item.name, item.group)) {
-                await scanStore.save(id, { ...next, failures: Math.min(next.failures, 1) });
+            // Sports / PPV / event and radio channels are never hidden by a scan.
+            if (item && (sportyChannel(item.name, item.group) || radioChannel(item.name, item.group))) {
+                const capped = { ...next, failures: Math.min(next.failures, HIDE_AFTER - 1) };
+                noteHideChange(prev, capped, counts);
+                await scanStore.save(id, capped);
+                counts.failed++;
                 return;
             }
+            noteHideChange(prev, next, counts);
             await scanStore.save(id, next);
+            counts.failed++;
         },
     };
 }
@@ -165,7 +180,10 @@ export async function startScan(): Promise<ScanResult | null> {
         const channels = live.filter((i) => !(hidePlaceholders && isPlaceholder(i.name)));
         const all = await scanStore.load();
         const release = Object.entries(all)
-            .filter(([id, r]) => recordHidden(r) && live.some((c) => c.id === id && sportyChannel(c.name, c.group)))
+            .filter(
+                ([id, r]) =>
+                    recordHidden(r) && live.some((c) => c.id === id && (sportyChannel(c.name, c.group) || radioChannel(c.name, c.group))),
+            )
             .map(([id]) => id);
         await scanStore.unhide(release);
 
@@ -175,9 +193,12 @@ export async function startScan(): Promise<ScanResult | null> {
                 .sort((a, b) => b[1].lastOkAt - a[1].lastOkAt)
                 .find(([, r]) => r.lastOkAt > 0)?.[0] ?? null;
         const startedAt = Date.now();
-        scanProgress.set({ done: 0, total: channels.length, startedAt });
+        const counts = { working: 0, failed: 0, hidden: 0, restored: 0 };
+        scanProgress.set({ done: 0, total: channels.length, startedAt, ...counts });
         log("Scan", `Starting channel scan (${channels.length})`);
-        const result = await new ScanEngine(makeIo(byId, (done, total) => scanProgress.set({ done, total, startedAt }))).run(
+        const result = await new ScanEngine(
+            makeIo(byId, counts, (done, total) => scanProgress.set({ done, total, startedAt, ...counts })),
+        ).run(
             channels.map((c) => c.id),
             knownGood,
         );
@@ -188,12 +209,17 @@ export async function startScan(): Promise<ScanResult | null> {
             working: result.working,
             failed: result.failed,
             unsure: result.unsure,
+            hidden: counts.hidden,
+            restored: counts.restored,
         };
         await scanStore.setSummary(summary);
         scanSummary.set(summary);
         await refreshDeadIds();
         scanProgress.set(null);
-        log("Scan", `Scan finished: ${result.outcome} · ${result.working} working · ${result.failed} failed`);
+        log(
+            "Scan",
+            `Scan finished: ${result.outcome} · ${result.working} working · ${result.failed} failed · ${counts.hidden} hidden · ${counts.restored} restored`,
+        );
         return result;
     })()
         .catch((error) => {
@@ -222,7 +248,7 @@ export async function showAgain(itemId: string): Promise<void> {
 export async function maybeHideAfterPlayFailure(item: Item): Promise<void> {
     if (item.kind !== "live") return;
     if (settings.get().hideFailedOnPlay === false) return;
-    if (sportyChannel(item.name, item.group)) return;
+    if (sportyChannel(item.name, item.group) || radioChannel(item.name, item.group)) return;
     const prev = await scanStore.get(item.id);
     if (prev?.kept) return;
     const picturedRecently = lastPictureAt > 0 && Date.now() - lastPictureAt <= 10 * 60_000;

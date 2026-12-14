@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Ищем субтитры…</string>
     <string name="subtitle_search_downloading">Загружаем субтитры…</string>
     <string name="subtitle_search_added">Субтитры добавлены из OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">Субтитры как в прошлом эпизоде</string>
     <string name="subtitle_search_none">Для этого видео субтитры не найдены</string>
     <string name="subtitle_search_no_key">Поиск субтитров недоступен в этой сборке</string>
     <string name="subtitle_search_bad_key">OpenSubtitles отклонил ключ этого приложения. Попробуйте после следующего обновления.</string>

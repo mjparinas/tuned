@@ -19,6 +19,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.data.ChannelScanner
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.logFailures
@@ -43,19 +44,25 @@ class ScanWorker(
         if (container.credentials.load() == null) return@logFailures Result.success()
         // Android 12+ may refuse from the background; it runs anyway.
         attempt("Scan", "Couldn't run as a foreground service") { setForeground(foregroundInfo(Progress(0, 0, 0))) }
-        container.channelScan.scan { done, total -> report(done, total) }
+        container.channelScan.scan { stats -> report(stats) }
         Result.success()
     }
 
-    private fun report(
-        done: Int,
-        total: Int,
-    ) {
+    private fun report(stats: ChannelScanner.LiveStats) {
         val now = SystemClock.elapsedRealtime()
-        if (done < total && now - lastReport < REPORT_EVERY_MS) return
+        if (stats.done < stats.total && now - lastReport < REPORT_EVERY_MS) return
         lastReport = now
         if (startedAt == 0L) startedAt = System.currentTimeMillis()
-        val progress = Progress(done, total, startedAt)
+        val progress =
+            Progress(
+                done = stats.done,
+                total = stats.total,
+                startedAt = startedAt,
+                working = stats.working,
+                failed = stats.failed,
+                hidden = stats.hidden,
+                restored = stats.restored,
+            )
         setProgressAsync(progress.toData())
         setForegroundAsync(foregroundInfo(progress))
     }
@@ -76,9 +83,19 @@ class ScanWorker(
         NotificationChannels.ensure(context)
         val text =
             if (progress.total > 0) {
+                val counts =
+                    context.getString(
+                        R.string.health_scan_counts,
+                        context.resources.getQuantityString(R.plurals.health_working, progress.working, progress.working),
+                        context.resources.getQuantityString(R.plurals.health_failed, progress.failed, progress.failed),
+                        context.resources.getQuantityString(R.plurals.health_scan_hidden, progress.hidden, progress.hidden),
+                        context.resources.getQuantityString(R.plurals.health_scan_restored, progress.restored, progress.restored),
+                    )
                 ProgressEta.withEta(
                     context,
-                    context.resources.getQuantityString(R.plurals.scan_progress, progress.total, progress.done, progress.total),
+                    context.resources.getQuantityString(R.plurals.scan_progress, progress.total, progress.done, progress.total) +
+                        " · " +
+                        counts,
                     progress.done.toLong(),
                     progress.total.toLong(),
                     progress.startedAt,
@@ -129,16 +146,36 @@ class ScanWorker(
             }
     }
 
-    /** How far a scan has got: [done] of [total], with [startedAt] for the time left. */
+    /** How far a scan has got: [done] of [total], live keep/fail/hide/restore counts, and [startedAt] for the time left. */
     data class Progress(
         val done: Int,
         val total: Int,
         val startedAt: Long = 0,
+        val working: Int = 0,
+        val failed: Int = 0,
+        val hidden: Int = 0,
+        val restored: Int = 0,
     ) {
-        fun toData() = workDataOf(KEY_DONE to done, KEY_TOTAL to total, KEY_STARTED to startedAt)
+        fun toData() = workDataOf(
+            KEY_DONE to done,
+            KEY_TOTAL to total,
+            KEY_STARTED to startedAt,
+            KEY_WORKING to working,
+            KEY_FAILED to failed,
+            KEY_HIDDEN to hidden,
+            KEY_RESTORED to restored,
+        )
 
         companion object {
-            fun of(data: Data) = Progress(data.getInt(KEY_DONE, 0), data.getInt(KEY_TOTAL, 0), data.getLong(KEY_STARTED, 0))
+            fun of(data: Data) = Progress(
+                done = data.getInt(KEY_DONE, 0),
+                total = data.getInt(KEY_TOTAL, 0),
+                startedAt = data.getLong(KEY_STARTED, 0),
+                working = data.getInt(KEY_WORKING, 0),
+                failed = data.getInt(KEY_FAILED, 0),
+                hidden = data.getInt(KEY_HIDDEN, 0),
+                restored = data.getInt(KEY_RESTORED, 0),
+            )
         }
     }
 
@@ -149,6 +186,10 @@ class ScanWorker(
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         const val KEY_STARTED = "startedAt"
+        const val KEY_WORKING = "working"
+        const val KEY_FAILED = "failed"
+        const val KEY_HIDDEN = "hidden"
+        const val KEY_RESTORED = "restored"
         const val REPORT_EVERY_MS = 1_000L
     }
 }

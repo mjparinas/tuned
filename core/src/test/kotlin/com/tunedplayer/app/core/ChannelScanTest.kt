@@ -75,6 +75,16 @@ class ChannelScanTest {
         assertFalse(back.hidden)
         assertEquals(0, back.failures)
         assertEquals(10, back.lastOkAt)
+        assertEquals(ChannelScan.HideChange.RESTORED, ChannelScan.hideChange(hidden, back))
+    }
+
+    @Test
+    fun hideChangeTracksNewlyHiddenAndRestored() {
+        val once = ChannelScan.afterFailure(null, Failure.HTTP, now = 0)
+        assertEquals(ChannelScan.HideChange.NONE, ChannelScan.hideChange(null, once))
+        val twice = ChannelScan.afterFailure(once, Failure.HTTP, now = ChannelScan.MIN_APART_MS)
+        assertEquals(ChannelScan.HideChange.HIDDEN, ChannelScan.hideChange(once, twice))
+        assertEquals(ChannelScan.HideChange.NONE, ChannelScan.hideChange(twice, twice))
     }
 
     @Test
