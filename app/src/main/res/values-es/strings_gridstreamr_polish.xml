@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tidy_channels">Limpiar nombres de canales</string>
+    <string name="tidy_channels_summary">Revisa nombres sugeridos a partir de etiquetas y marcas de calidad</string>
+    <string name="tidy_channels_help">Tuned sugiere nombres más claros a partir de las etiquetas y marcas de calidad de tu lista — sin IA. Aprueba cada uno, o todos los que estén bien. Premium, como renombrar un canal.</string>
+    <string name="tidy_channels_empty">Todos los nombres ya están limpios, o ya los has renombrado.</string>
+    <string name="tidy_channels_tv_hint">Limpiar nombres se revisa en el teléfono o en tunedplayer.com. Los cambios aparecen aquí después.</string>
+    <string name="tidy_channels_apply">Usar este nombre</string>
+    <string name="tidy_channels_apply_all">Usar todas las sugerencias</string>
+    <string name="tidy_channels_skip">Omitir</string>
+    <string name="tidy_channels_done">Nombres actualizados</string>
+    <string name="tidy_channels_before">Proveedor</string>
+    <string name="tidy_channels_after">Sugerido</string>
+    <string name="live_select">Seleccionar</string>
+    <string name="live_select_done">Hecho</string>
+    <string name="live_select_add_list">Añadir a la lista</string>
+    <string name="live_select_favourite">Favorito</string>
+    <string name="live_select_none">Selecciona canales primero</string>
+    <string name="a11y_channel_quality">Calidad de imagen %1$s</string>
+    <string name="a11y_channel_topic">Canal de %1$s</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="one">%d sugerencia</item>
+        <item quantity="many">%d sugerencias</item>
+        <item quantity="other">%d sugerencias</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="one">%d seleccionado</item>
+        <item quantity="many">%d seleccionados</item>
+        <item quantity="other">%d seleccionados</item>
+    </plurals>
+</resources>

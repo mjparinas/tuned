@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tidy_channels">Навести порядок в названиях</string>
+    <string name="tidy_channels_summary">Просмотрите предложения по тегам и меткам качества</string>
+    <string name="tidy_channels_help">Tuned предлагает более понятные названия по тегам и меткам качества в плейлисте — без ИИ. Подтвердите каждое или все подходящие. Premium, как переименование канала.</string>
+    <string name="tidy_channels_empty">Все названия уже в порядке, или вы уже их переименовали.</string>
+    <string name="tidy_channels_tv_hint">Порядок в названиях проверяется на телефоне или на tunedplayer.com. Изменения появятся здесь позже.</string>
+    <string name="tidy_channels_apply">Использовать это имя</string>
+    <string name="tidy_channels_apply_all">Принять все предложения</string>
+    <string name="tidy_channels_skip">Пропустить</string>
+    <string name="tidy_channels_done">Названия обновлены</string>
+    <string name="tidy_channels_before">Провайдер</string>
+    <string name="tidy_channels_after">Предложение</string>
+    <string name="live_select">Выбрать</string>
+    <string name="live_select_done">Готово</string>
+    <string name="live_select_add_list">Добавить в список</string>
+    <string name="live_select_favourite">В избранное</string>
+    <string name="live_select_none">Сначала выберите каналы</string>
+    <string name="a11y_channel_quality">Качество изображения %1$s</string>
+    <string name="a11y_channel_topic">Канал: %1$s</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="one">%d предложение</item>
+        <item quantity="few">%d предложения</item>
+        <item quantity="many">%d предложений</item>
+        <item quantity="other">%d предложений</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="one">Выбран %d</item>
+        <item quantity="few">Выбрано %d</item>
+        <item quantity="many">Выбрано %d</item>
+        <item quantity="other">Выбрано %d</item>
+    </plurals>
+</resources>

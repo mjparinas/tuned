@@ -1,5 +1,6 @@
 package com.tunedplayer.app.ui.browse
 
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -23,12 +24,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
+import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ChannelColour
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
@@ -187,70 +194,140 @@ private fun LiveList(
     val channels = vm.channels.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
+    val multiPicker = rememberMultiListPicker()
     val editPicker = rememberChannelEditPicker()
     val canEditChannel = !isTelevision()
+    val phone = !isTelevision()
+    var selecting by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf(setOf<Long>()) }
+    val context = LocalContext.current
     val state = rememberLazyListState()
     val focus = rememberTvFocus(focusReturn)
     val fling = rememberTvFlingBehavior()
     WarmVisibleArt(channels, listState = state) { it.logo }
-    Box(Modifier.fillMaxSize()) {
-        if (channels.firstLoad) {
-            // The grey rows have a column of their own, so the list's scroll state is never measured against them:
-            // back on this tab, the list opens where it was left instead of at the top.
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = LIST_PADDING,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                userScrollEnabled = false,
-            ) { items(SKELETON_ROWS) { ChannelRowSkeleton() } }
-        } else {
-            LazyColumn(
-                state = state,
-                modifier = Modifier.fillMaxSize().tvPagedList(focus, state),
-                contentPadding = LIST_PADDING,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                flingBehavior = fling,
-            ) {
-                items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
-                    val channel = channels[index]
-                    if (channel == null) {
-                        ChannelRowSkeleton()
+    Column(Modifier.fillMaxSize()) {
+        if (selecting && phone) {
+            LiveSelectBar(
+                count = selected.size,
+                onDone = {
+                    selecting = false
+                    selected = emptySet()
+                },
+                onFavourite = {
+                    selected.forEach { id -> context.container.picks.setFavourite(id, true) }
+                    selecting = false
+                    selected = emptySet()
+                },
+                onAddToList = {
+                    if (selected.isEmpty()) {
+                        Toast.makeText(context, R.string.live_select_none, Toast.LENGTH_SHORT).show()
                     } else {
-                        val favourite = channel.id in favourites
-                        ChannelRow(
-                            modifier =
-                                Modifier.tvFocusItem(focus, channel.id, first = index == 0).then(
-                                    if (onFocusChannel ==
-                                        null
-                                    ) {
-                                        Modifier
+                        multiPicker.open(selected)
+                    }
+                },
+            )
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (channels.firstLoad) {
+                // The grey rows have a column of their own, so the list's scroll state is never measured against them:
+                // back on this tab, the list opens where it was left instead of at the top.
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = LIST_PADDING,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    userScrollEnabled = false,
+                ) { items(SKELETON_ROWS) { ChannelRowSkeleton() } }
+            } else {
+                LazyColumn(
+                    state = state,
+                    modifier = Modifier.fillMaxSize().tvPagedList(focus, state),
+                    contentPadding = LIST_PADDING,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    flingBehavior = fling,
+                ) {
+                    items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
+                        val channel = channels[index]
+                        if (channel == null) {
+                            ChannelRowSkeleton()
+                        } else {
+                            val favourite = channel.id in favourites
+                            val checked = channel.id in selected
+                            ChannelRow(
+                                modifier =
+                                    Modifier.tvFocusItem(focus, channel.id, first = index == 0).then(
+                                        if (onFocusChannel ==
+                                            null
+                                        ) {
+                                            Modifier
+                                        } else {
+                                            Modifier.onFocusChanged { if (it.hasFocus) onFocusChannel(channel) }
+                                        },
+                                    ),
+                                channel = channel,
+                                favourite = favourite,
+                                showGuide = showGuide,
+                                showNumber = showNumbers,
+                                channelColours = channelColours,
+                                selecting = selecting && phone,
+                                selected = checked,
+                                onPlay = {
+                                    if (selecting && phone) {
+                                        selected = if (checked) selected - channel.id else selected + channel.id
                                     } else {
-                                        Modifier.onFocusChanged { if (it.hasFocus) onFocusChannel(channel) }
+                                        onPlay(channel.id)
+                                    }
+                                },
+                                onGuide = { onOpenGuide(channel.id) },
+                                onToggleFavourite = { vm.toggleFavourite(channel.id, favourite) },
+                                onAddToList = { picker.open(channel.id) },
+                                onRename = if (canEditChannel) ({ editPicker.rename(channel.id) }) else null,
+                                onChangeLogo = if (canEditChannel) ({ editPicker.changeLogo(channel.id) }) else null,
+                                onStartSelect =
+                                    if (phone) {
+                                        {
+                                            selecting = true
+                                            selected = setOf(channel.id)
+                                        }
+                                    } else {
+                                        null
                                     },
-                                ),
-                            channel = channel,
-                            favourite = favourite,
-                            showGuide = showGuide,
-                            showNumber = showNumbers,
-                            channelColours = channelColours,
-                            onPlay = { onPlay(channel.id) },
-                            onGuide = { onOpenGuide(channel.id) },
-                            onToggleFavourite = { vm.toggleFavourite(channel.id, favourite) },
-                            onAddToList = { picker.open(channel.id) },
-                            onRename = if (canEditChannel) ({ editPicker.rename(channel.id) }) else null,
-                            onChangeLogo = if (canEditChannel) ({ editPicker.changeLogo(channel.id) }) else null,
-                            onHide = onHideChannel?.let { hide -> { hide(channel) } },
-                        )
+                                onHide = onHideChannel?.let { hide -> { hide(channel) } },
+                            )
+                        }
                     }
                 }
             }
+            FastScrollbar(rememberFastScroll(state), alwaysShowScrollbar) { index ->
+                channels.peekOrNull(index)?.let { FastScroll.label(it.groupName, if (showNumbers) it.number else 0) }
+            }
+            NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
+            NoPicks(channels, vm, ContentKind.LIVE)
+            NoQuickMatches(channels, vm)
         }
-        FastScrollbar(rememberFastScroll(state), alwaysShowScrollbar) { index ->
-            channels.peekOrNull(index)?.let { FastScroll.label(it.groupName, if (showNumbers) it.number else 0) }
+    }
+}
+
+@Composable
+private fun LiveSelectBar(
+    count: Int,
+    onDone: () -> Unit,
+    onFavourite: () -> Unit,
+    onAddToList: () -> Unit,
+) {
+    Surface(tonalElevation = 2.dp) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                pluralStringResource(R.plurals.live_select_count, count, count),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+            )
+            TextButton(onClick = onFavourite) { Text(stringResource(R.string.live_select_favourite)) }
+            TextButton(onClick = onAddToList) { Text(stringResource(R.string.live_select_add_list)) }
+            TextButton(onClick = onDone) { Text(stringResource(R.string.live_select_done)) }
         }
-        NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
-        NoPicks(channels, vm, ContentKind.LIVE)
-        NoQuickMatches(channels, vm)
     }
 }
 
@@ -286,12 +363,15 @@ private fun ChannelRow(
     showGuide: Boolean,
     showNumber: Boolean,
     channelColours: Boolean,
+    selecting: Boolean,
+    selected: Boolean,
     onPlay: () -> Unit,
     onGuide: () -> Unit,
     onToggleFavourite: () -> Unit,
     onAddToList: () -> Unit,
     onRename: (() -> Unit)?,
     onChangeLogo: (() -> Unit)?,
+    onStartSelect: (() -> Unit)?,
     onHide: (() -> Unit)?,
     /** On a TV, where the remote's focus comes back to ([tvFocusItem]). */
     modifier: Modifier = Modifier,
@@ -299,7 +379,7 @@ private fun ChannelRow(
     var menu by remember { mutableStateOf(false) }
     val locks = LocalChannelLocks.current
     // A TV never opens a long-press menu: favourite and guide are on the row, add to list on the channel page.
-    val longPress = !isTelevision()
+    val longPress = !isTelevision() && !selecting
     val colours = MaterialTheme.colorScheme
     val dark = colours.background.luminance() < 0.5f
     val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
@@ -311,14 +391,27 @@ private fun ChannelRow(
                 .fillMaxWidth()
                 .focusRing(MaterialTheme.shapes.medium, MaterialTheme.colorScheme.primary)
                 .combinedClickable(
-                    onClickLabel = stringResource(R.string.a11y_play),
+                    onClickLabel = stringResource(if (selecting) R.string.live_select else R.string.a11y_play),
                     onClick = onPlay,
                     hapticFeedbackEnabled = hapticsOn(),
-                    onLongClickLabel = if (longPress) stringResource(R.string.a11y_more_options) else null,
-                    onLongClick = if (longPress) ({ menu = true }) else null,
+                    onLongClickLabel =
+                        when {
+                            onStartSelect != null && !selecting -> stringResource(R.string.live_select)
+                            longPress -> stringResource(R.string.a11y_more_options)
+                            else -> null
+                        },
+                    onLongClick =
+                        when {
+                            onStartSelect != null && !selecting -> onStartSelect
+                            longPress -> ({ menu = true })
+                            else -> null
+                        },
                 ).padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selecting) {
+                Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 4.dp))
+            }
             Logo(channel.logo, Modifier.size(width = 64.dp, height = 44.dp), name = channel.name)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -341,6 +434,7 @@ private fun ChannelRow(
                     // A locked channel stays in the list with a padlock; opening it asks for the PIN.
                     LockBadge(locks?.mark(channel.id, channel.groupName) ?: LockMark.None, Modifier.padding(start = 6.dp))
                 }
+                ChannelLiveChips(channel.name, channel.groupName)
                 val now = channel.nowTitle
                 if (showGuide && now != null) {
                     Text(
@@ -367,12 +461,14 @@ private fun ChannelRow(
                     }
                 }
             }
-            FavouriteButton(favourite, onToggleFavourite)
-            // Every channel has its page (its guide, with add to list and, on phones, rename and change logo), so what the
-            // long press offers is also one press away on a remote, guide or not.
-            IconButton(onClick = onGuide) {
-                // Named with the channel, so a screen reader's list of buttons doesn't read "Guide" a hundred times.
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_guide_for, channel.name))
+            if (!selecting) {
+                FavouriteButton(favourite, onToggleFavourite)
+                // Every channel has its page (its guide, with add to list and, on phones, rename and change logo), so what the
+                // long press offers is also one press away on a remote, guide or not.
+                IconButton(onClick = onGuide) {
+                    // Named with the channel, so a screen reader's list of buttons doesn't read "Guide" a hundred times.
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_guide_for, channel.name))
+                }
             }
         }
         if (longPress) {

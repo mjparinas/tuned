@@ -129,4 +129,120 @@ function start() {
     }
 }
 
-if (typeof document !== "undefined") start();
+/** Captions under the chaptered product film on the landing page. */
+export const CHAPTER_CAPTIONS = [
+    "Channels open from the cache. Filters stay until you change them.",
+    "Posters, Continue watching and real episode names.",
+    "A channel's guide with reminders — never a live preview.",
+    "Search Live TV, movies, shows and the guide together.",
+    "Who's watching, with kids profiles and PINs.",
+];
+
+/** Steps for the short Try Tuned walkthrough (indexes into CHANNELS). */
+export const TRY_STEPS = [
+    { channel: 0, label: "Live TV" },
+    { channel: 2, label: "Guide" },
+    { channel: 3, label: "Search" },
+];
+
+/**
+ * Fixed before→after pairs from the same ChannelTidy / ChannelNames.short rules as Settings › Tidy channel names.
+ * Marketing only — no model, no server.
+ */
+export const TIDY_EXAMPLES = [
+    { before: "UK | MERIDIAN NEWS [HD]", after: "Meridian News", chip: "HD" },
+    { before: "CA| Rink Sports 1 HD", after: "Rink Sports 1", chip: "HD" },
+    { before: "US: SportsNet 4K", after: "SportsNet", chip: "4K" },
+    { before: "FR | INFO FHD", after: "Info", chip: "FHD" },
+];
+
+function startFilm() {
+    const root = document.querySelector("[data-film]");
+    if (!root) return;
+    const img = root.querySelector("[data-film-img]");
+    const source = root.querySelector("source");
+    const caption = root.querySelector("[data-film-caption]");
+    const tabs = [...root.querySelectorAll("[data-chapter]")];
+    if (!img || !tabs.length) return;
+    const light = matchMedia("(prefers-color-scheme: light)");
+    const file = (channel) => `${channel.src}${light.matches ? "-light" : ""}.webp`;
+
+    async function show(index) {
+        const channel = CHANNELS[index];
+        if (!channel) return;
+        const next = new Image();
+        next.src = file(channel);
+        await next.decode().catch(() => {});
+        if (source) source.srcset = `${channel.src}-light.webp`;
+        img.src = `${channel.src}.webp`;
+        img.alt = channel.alt;
+        if (caption) caption.textContent = CHAPTER_CAPTIONS[index] || "";
+        tabs.forEach((tab) => tab.setAttribute("aria-selected", tab.dataset.chapter === String(index) ? "true" : "false"));
+    }
+
+    tabs.forEach((tab) => {
+        tab.addEventListener("click", () => show(Number(tab.dataset.chapter)));
+    });
+}
+
+function startTry() {
+    const root = document.querySelector("[data-try]");
+    if (!root) return;
+    const img = root.querySelector("[data-try-img]");
+    const source = root.querySelector("[data-try-source]");
+    const buttons = [...root.querySelectorAll("[data-try-step]")];
+    if (!img || !buttons.length) return;
+    const light = matchMedia("(prefers-color-scheme: light)");
+    const file = (channel) => `${channel.src}${light.matches ? "-light" : ""}.webp`;
+
+    async function show(stepIndex) {
+        const step = TRY_STEPS[stepIndex];
+        const channel = CHANNELS[step?.channel ?? 0];
+        if (!channel) return;
+        const next = new Image();
+        next.src = file(channel);
+        await next.decode().catch(() => {});
+        if (source) source.srcset = `${channel.src}-light.webp`;
+        img.src = `${channel.src}.webp`;
+        img.alt = channel.alt;
+        buttons.forEach((btn) => {
+            const on = btn.dataset.tryStep === String(stepIndex);
+            if (on) btn.setAttribute("aria-current", "step");
+            else btn.removeAttribute("aria-current");
+        });
+    }
+
+    buttons.forEach((btn) => {
+        btn.addEventListener("click", () => show(Number(btn.dataset.tryStep)));
+    });
+}
+
+function startTidy() {
+    const root = document.querySelector("[data-tidy]");
+    if (!root) return;
+    const before = root.querySelector("[data-tidy-before]");
+    const after = root.querySelector("[data-tidy-after]");
+    const chip = root.querySelector("[data-tidy-chip]");
+    const next = root.querySelector("[data-tidy-next]");
+    if (!before || !after || !chip || !next) return;
+    let index = 0;
+
+    function show(i) {
+        const example = TIDY_EXAMPLES[i];
+        if (!example) return;
+        index = i;
+        before.textContent = example.before;
+        after.textContent = example.after;
+        chip.textContent = example.chip;
+        chip.hidden = !example.chip;
+    }
+
+    next.addEventListener("click", () => show((index + 1) % TIDY_EXAMPLES.length));
+}
+
+if (typeof document !== "undefined") {
+    start();
+    startFilm();
+    startTry();
+    startTidy();
+}

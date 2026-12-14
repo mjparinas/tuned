@@ -28,6 +28,10 @@ Among listed mobile and TV players, ranked try-until-picture auto-tune with **Ne
 
 When Tune starts from a Live event (match sheet or the row's radar), Android now passes that event's known channel ids and tries them first — ranked among themselves with the same health / English / quality rules — then any broader title-search hits (`Tuner.preferFirst`, `TuneRepository.candidates(query, preferIds)`). The match sheet shows a capped ranked preview for clarity; auto-tune still walks the full list. One connection only; no preview panes. After the first picture, the player can offer Favourites / Add to list ([events](events.md#sports-hub-polish-2026-12-13)).
 
+## Save channel after Tune (2026-12-13, GridStreamr polish)
+
+When auto-tune settles on a working channel, **Save channel** and **Add to list** flash beside **Next stream** for a few seconds (`TuneSave`): Save favourites the channel; Add to list opens the person's lists (Premium) or creates "Saved from Tune". No second stream — only a bookmark for the next time that fixture is on.
+
 ## Not done (yet)
 
 - Checking channels' health in the background. It would open connections while the person is watching something else. A scan started by hand does it instead ([channel scan](channel-scan.md)), and auto-tune skips the channels it hides.

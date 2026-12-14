@@ -29,6 +29,7 @@ import com.tunedplayer.app.ui.ManageListsRoute
 import com.tunedplayer.app.ui.MergeGroupsRoute
 import com.tunedplayer.app.ui.OrderGroupsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
+import com.tunedplayer.app.ui.TidyChannelsRoute
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +123,12 @@ internal fun ChannelsPage(
         stringResource(R.string.merge_groups),
         stringResource(R.string.merge_groups_summary),
         onClick = { onOpen(MergeGroupsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.tidy_channels),
+        stringResource(R.string.tidy_channels_summary),
+        onClick = { onOpen(TidyChannelsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SettingRow(
