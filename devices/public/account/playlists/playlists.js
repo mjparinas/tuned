@@ -3,6 +3,7 @@
 // Passwords and links never come back from the server; editing leaves a blank one as it was.
 
 import { drawNav, finishLoading, flagOn, showLinkedSection } from "/account/nav.js";
+import { callLibrary, LIBRARY_REFUSALS, tell as setLine } from "/account/client.mjs";
 import { enhanceSelect } from "/select.js";
 
 const $ = (id) => document.getElementById(id);
@@ -10,6 +11,7 @@ let library = null;
 let editing = null;
 
 const refusals = {
+    ...LIBRARY_REFUSALS,
     "server needed": "Type the server's address.",
     "bad server": "That doesn't look like a server address, such as http://provider.example:8080.",
     "username needed": "Type the username.",
@@ -26,10 +28,6 @@ const refusals = {
     "last playlist": "Your devices need at least one playlist. Add another before removing this one.",
     gone: "That playlist was changed on another device. The list now shows it as it is.",
     "bad setting": "That setting couldn't be saved. Reload the page and try again.",
-    "too many": "Too many changes this hour. Try again later.",
-    "too large": "Your backup is too large to change here.",
-    busy: "Another device was saving at the same moment. Try again.",
-    "signed out": "You're signed out. Sign in again on your account page.",
     unavailable: "Something went wrong on our side. Try again in a moment.",
 };
 const kindNames = {
@@ -51,29 +49,10 @@ const kindLines = {
 };
 
 /** A message in the card it belongs to, red for an error and teal for done, with the field it's about outlined. */
-function tell(id, text, tone = "error", field = null) {
-    const line = $(id);
-    line.textContent = text ?? "";
-    line.dataset.tone = tone;
-    document.querySelectorAll("#editor-form input[aria-invalid]").forEach((i) => i.removeAttribute("aria-invalid"));
-    if (field && text && tone === "error") {
-        $(field)?.setAttribute("aria-invalid", "true");
-        $(field)?.focus();
-    }
-}
+const tell = (id, text, tone = "error", field = null) =>
+    setLine(id, text, tone, { field, clearInvalidIn: "#editor-form", focusField: true });
 
-async function call(method, body) {
-    try {
-        const response = await fetch("/api/account/library", {
-            method,
-            headers: body ? { "Content-Type": "application/json" } : {},
-            body: body ? JSON.stringify(body) : undefined,
-        });
-        return await response.json();
-    } catch {
-        return { status: "unavailable" };
-    }
-}
+const call = (method, body) => callLibrary(body, method);
 
 const when = (ms) => new Date(ms).toLocaleString("en-CA", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
 

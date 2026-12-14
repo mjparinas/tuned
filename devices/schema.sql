@@ -89,6 +89,15 @@ CREATE TABLE IF NOT EXISTS tmdb_cache (
     fetched_at timestamptz NOT NULL
 );
 
+-- Shared TheSportsDB schedules + team badges (docs/decisions/events.md): keyed `event|<normalized title>|<yyyy-MM-dd>`.
+-- Devices ask here first; Tuned fills misses when reachable (free TheSportsDB key by default). No live scores on free.
+CREATE TABLE IF NOT EXISTS sportsdb_cache (
+    cache_key text PRIMARY KEY,
+    found boolean NOT NULL,
+    payload jsonb NOT NULL,
+    fetched_at timestamptz NOT NULL
+);
+
 -- Each playlist's movies and show cards (not every episode), for a device whose provider download failed
 -- (docs/decisions/playlist.md). Gzipped JSON in base64; part is `all`, `movies` or `shows` when sharded.
 CREATE TABLE IF NOT EXISTS vod_lists (

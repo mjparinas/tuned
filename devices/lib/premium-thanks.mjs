@@ -3,9 +3,8 @@
 // store that took the payment sends that. It is transactional (it answers a purchase), so it goes out even when the
 // daily tips are switched off, and it still carries tunedMail's footer: no content provided, unsubscribe from the
 // tips, and the postal address.
-import { createHash } from "node:crypto";
 import { PREMIUM_LIFETIME, PREMIUM_YEARLY } from "./accounts.mjs";
-import { SITE, mailReady, sendBatch, tunedMail, unsubscribeUrl } from "./emails.mjs";
+import { SITE, entitlementMailKey, mailReady, sendOnce, tunedMail } from "./emails.mjs";
 
 const PREMIUM = [PREMIUM_YEARLY, PREMIUM_LIFETIME];
 /** Stripe retries an event for three days; a purchase first saved longer ago than this is never thanked for. */
@@ -51,14 +50,6 @@ export function thanksMail({ source, product }, footer) {
     });
 }
 
-const refKey = (source, ref) => `premium-thanks:${source}:${createHash("sha256").update(String(ref)).digest("hex").slice(0, 24)}`;
-
-/**
- * Sends the thank-you for one saved entitlement, at most once. `store` { createdAt(source, ref), email(account),
- * claim(account, key), release(key) }: claim inserts the sent marker and says whether this call made it, so two
- * deliveries of the same event can't both send. A send that fails gives the marker back and throws, so Stripe's retry
- * tries again. Returns "sent", "skipped" or "not set up".
- */
 export async function sendThanks(entitlement, { store, env = process.env, fetcher = fetch, now = Date.now() }) {
     const { source, ref, account, product, status } = entitlement;
     if (!PREMIUM.includes(product) || status !== "active") return "skipped";
@@ -66,17 +57,14 @@ export async function sendThanks(entitlement, { store, env = process.env, fetche
     const createdAt = await store.createdAt(source, ref);
     if (!thanksDue({ product, status, createdAt }, now)) return "skipped";
     const to = await store.email(account);
-    if (!to) return "skipped";
-    const key = refKey(source, ref);
-    if (!(await store.claim(account, key))) return "skipped";
-    const unsubscribe = unsubscribeUrl(account, env.EMAIL_SECRET);
-    const mail = thanksMail({ source, product }, { unsubscribeUrl: unsubscribe, postalAddress: env.MAIL_POSTAL_ADDRESS });
-    let ok = false;
-    try {
-        ok = await sendBatch([{ account, to, key, mail, unsubscribe }], env, fetcher);
-    } finally {
-        if (!ok) await store.release(account, key);
-    }
-    if (!ok) throw new Error("Resend refused the Premium thank-you");
-    return "sent";
+    return sendOnce({
+        account,
+        to,
+        key: entitlementMailKey("thanks", source, ref),
+        buildMail: (footer) => thanksMail({ source, product }, footer),
+        store,
+        env,
+        fetcher,
+        errorLabel: "Premium thank-you",
+    });
 }

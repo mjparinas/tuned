@@ -2,6 +2,7 @@
 title: "Tuned vs IPTV Pro"
 description: "IPTV Pro and Tuned compared: playlists, guide, multicast, parental control and price. A side-by-side IPTV player comparison, with sources."
 date: 2026-11-19
+updated: 2026-12-14
 kind: compare
 ---
 
@@ -11,24 +12,24 @@ IPTV Pro, from Alexander Sofronov, is the paid version of one of the most instal
 
 ## At a glance
 
-|                                | IPTV Pro                                     | Tuned                                                                                    |
-| ------------------------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Where it runs                  | Android phones, tablets, TVs and Chromebooks | Android phones, tablets, Chromebooks, Android TV and Google TV                           |
-| Playlist types                 | M3U, XSPF                                    | Xtream Codes, M3U link or file, MAC portal, Plex, Jellyfin and Emby                      |
-| TV guide                       | XMLTV and JTV                                | XMLTV guide as a list or a full grid, with reminders                                     |
-| Catch-up                       | Not stated by the developer                  | Yes, on Xtream servers that keep recordings                                              |
-| Recording                      | Not stated by the developer                  | Yes, live and from the guide (Premium)                                                   |
-| Pause and rewind live TV       | Not stated by the developer                  | Yes, up to an hour kept on the device (Premium)                                          |
-| Several channels at once       | Not stated by the developer                  | No, on purpose: one stream connection at a time                                          |
-| Casting to a TV                | Not stated by the developer                  | Chromecast and DLNA, phone as remote                                                     |
-| Picture-in-picture             | Not stated by the developer                  | Yes                                                                                      |
-| Offline downloads              | Not stated by the developer                  | Films and episodes, whole seasons too (more than 3 at a time is Premium)                 |
-| Profiles and parental controls | Parental control                             | Up to 6 profiles, kids profiles and PINs (Premium); adult categories locked behind a PIN |
-| Trakt                          | Not stated by the developer                  | Trakt and Simkl; Trakt can import watched history (Premium)                              |
-| Film and show details          | Not stated by the developer                  | TMDB ratings, trailers, cast and actor pages, saved on the device                        |
-| Subtitles                      | Not stated by the developer                  | Full caption styling, timing fix, and subtitle search for films and episodes             |
-| Ads                            | Free version has ads; Pro has none           | None, ever                                                                               |
-| Price                          | Free with ads; Pro US$4.99 once              | Free; Premium US$9.99 a year with a 7-day trial, or US$24.99 once                        |
+|                                | IPTV Pro                                     | Tuned                                                                                     |
+| ------------------------------ | -------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Where it runs                  | Android phones, tablets, TVs and Chromebooks | Android phones, tablets, Chromebooks, Android TV and Google TV (Google Play)              |
+| Playlist types                 | M3U, XSPF                                    | Xtream Codes, M3U link or file, MAC portal, Plex, Jellyfin and Emby                       |
+| TV guide                       | XMLTV and JTV                                | XMLTV list or grid, programme search, reminders and guide fixes                           |
+| Catch-up                       | Not stated by the developer                  | Yes, on Xtream servers that keep recordings                                               |
+| Recording                      | Not stated by the developer                  | On-device live and scheduled guide recordings (Premium); one connection                   |
+| Pause and rewind live TV       | Not stated by the developer                  | Yes, up to an hour kept on the device (Premium)                                           |
+| Several channels at once       | Not stated by the developer                  | No, on purpose: one stream connection at a time                                           |
+| Casting to a TV                | Not stated by the developer                  | Chromecast and DLNA, phone as remote                                                      |
+| Picture-in-picture             | Not stated by the developer                  | Yes; mini player while browsing and background play too                                   |
+| Offline downloads              | Not stated by the developer                  | Films, episodes and whole seasons; more than 3 saved downloads need Premium               |
+| Profiles and parental controls | Parental control                             | Up to 6 profiles, kids profiles and PINs (Premium); channel and group locks free          |
+| Trakt                          | Not stated by the developer                  | Trakt and Simkl, including watched-history import (Premium)                               |
+| Film and show details          | Not stated by the developer                  | TMDB cast, trailers and episode names; IMDb, Tomatometer and Popcornmeter where available |
+| Subtitles                      | Not stated by the developer                  | Text styling, timing and search; PGS, VobSub and DVB image subtitles                      |
+| Ads                            | Free version has ads; Pro has none           | None, ever                                                                                |
+| Price                          | Free with ads; Pro US$4.99 once              | Free; Premium US$9.99 a year with a 7-day trial, or US$24.99 once                         |
 
 "Not stated by the developer" means we couldn't find it on the developer's own pages or store listing. It may still be there, so check before you rule it out.
 
@@ -60,13 +61,25 @@ Tuned's prices are what Google Play charges in the United States; Play shows the
 - **Real names over numbers.** Episodes show their real titles from TMDB rather than "S1 E1", and tapping an actor opens everything they've been in, with what's in your playlist marked.
 - **Sign in on a TV with your phone.** Scan a QR code on the TV and type the login on your phone instead of with the remote.
 
+## More of Tuned today
+
+Premium **series recording rules** can schedule matching programmes after guide refreshes, skip repeats and keep only recent recordings. Scheduled recordings yield to watching and never open a second stream.
+
+Tuned's Android app also has a **sleep timer**, playback speed for on-demand video, skip intro and credits, and a mini player for browsing while the same video continues. Film and show pages keep their details on the device, with age ratings, title artwork and IMDb, Tomatometer and Popcornmeter scores where available. Image subtitles keep their original artwork; font and colour settings apply to text captions.
+
+**Make the playlist yours:** reorder or hide groups, lock individual channels or groups with a parental PIN, and keep browse filters per profile. Premium adds custom lists, channel names and logos, and merging duplicate Live TV groups. Phones and tablets can export supported playlists as M3U. Plex, Jellyfin and Emby are supported alongside IPTV, and MAC portals can supply films and shows as well as Live TV.
+
+**Use your own VPN:** Tuned shows connection status and can require a connected VPN before opening a provider stream. Your separate VPN app makes the connection; Tuned has no built-in VPN client. The switch does not stop a stream already playing if the VPN drops.
+
+**Across devices:** a Premium Tuned account backs up playlists, settings and viewing progress. The website's Channels and guide page includes Live TV, Movies and Shows, filters and favourites, with links to open in VLC or copy. Premium Live TV playback on the [Watch page](/watch) is available when enabled for the account; browser and provider compatibility apply. Samsung TV, Fire TV store releases and the Apple apps are still listed as coming soon. This comparison describes the Android app available through Google Play.
+
 ## Which one to pick
 
 If you only need channels from an M3U file and want the lowest price, IPTV Pro is hard to beat. If your provider gives you an Xtream login with films and shows, Tuned does much more with it.
 
 ## Sources
 
-Checked on 19 November 2026. Features and prices change, so check the developer's page before you buy.
+Checked on 14 December 2026 for Tuned's column; other-app sources keep their original dates unless rechecked. Features and prices change, so check the developer's page before you buy.
 
 - [IPTV Pro on Google Play](https://play.google.com/store/apps/details?id=ru.iptvremote.android.iptv.pro&hl=en_US&gl=US)
 - [IPTV (free) on Google Play](https://play.google.com/store/apps/details?id=ru.iptvremote.android.iptv&hl=en_US)

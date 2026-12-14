@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://www.tunedplayer.com/</loc><lastmod>2026-12-13</lastmod><priority>1.0</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/</loc><lastmod>2026-12-13</lastmod><priority>0.8</priority></url>
+  <url><loc>https://www.tunedplayer.com/</loc><lastmod>2026-12-14</lastmod><priority>1.0</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/</loc><lastmod>2026-12-14</lastmod><priority>0.8</priority></url>
   <url><loc>https://www.tunedplayer.com/privacy/</loc><priority>0.3</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/guides/</loc><lastmod>2026-12-12</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/guides/</loc><lastmod>2026-12-14</lastmod><priority>0.6</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/roundups/</loc><lastmod>2026-11-27</lastmod><priority>0.6</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/</loc><lastmod>2026-11-19</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/</loc><lastmod>2026-12-14</lastmod><priority>0.6</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/</loc><lastmod>2026-12-13</lastmod><priority>0.6</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/guides/find-movies-and-shows/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/guides/for-you-and-custom-home/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/gridstreamr/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/iptvx/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/swiptv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/tivimax/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-48-0/</loc><lastmod>2026-12-13</lastmod><priority>0.5</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-47-0/</loc><lastmod>2026-12-13</lastmod><priority>0.5</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-2-46-0/</loc><lastmod>2026-12-13</lastmod><priority>0.5</priority></url>
@@ -70,7 +76,7 @@
   <url><loc>https://www.tunedplayer.com/blog/guides/move-iptv-to-a-new-phone-or-tv/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/parental-controls-iptv/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/plex-jellyfin-emby-and-iptv/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/guides/organize-a-huge-iptv-playlist/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/guides/organize-a-huge-iptv-playlist/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/roundups/best-free-iptv-player-no-ads/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/roundups/iptv-smarters-alternatives/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/best-picture-and-sound-android-tv/</loc><lastmod>2026-11-27</lastmod><priority>0.7</priority></url>
@@ -132,7 +138,7 @@
   <url><loc>https://www.tunedplayer.com/blog/guides/profiles/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/tv-guide-epg/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/sign-in-on-tv-with-phone/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/guides/subtitles/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/guides/subtitles/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/catch-up/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/glossary/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/provider-errors/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
@@ -143,26 +149,26 @@
   <url><loc>https://www.tunedplayer.com/blog/guides/google-tv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/nvidia-shield/</loc><lastmod>2026-11-26</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/tablets/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/duplecast/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/flix-iptv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/gse-smart-iptv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/ibo-player/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/implayer/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/iptv-pro/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/iptv-smarters-pro/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/kodi/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/ott-navigator/</loc><lastmod>2026-12-05</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/ottplayer/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/perfect-player/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/purple-player/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/set-iptv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/smart-iptv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/sparkle-tv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/televizo/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/tivimate/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/uhf/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/vlc/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
-  <url><loc>https://www.tunedplayer.com/blog/vs/xciptv/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/duplecast/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/flix-iptv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/gse-smart-iptv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/ibo-player/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/implayer/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/iptv-pro/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/iptv-smarters-pro/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/kodi/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/ott-navigator/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/ottplayer/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/perfect-player/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/purple-player/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/set-iptv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/smart-iptv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/sparkle-tv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/televizo/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/tivimate/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/uhf/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/vlc/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
+  <url><loc>https://www.tunedplayer.com/blog/vs/xciptv/</loc><lastmod>2026-12-14</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/premium/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/guides/privacy/</loc><lastmod>2026-11-19</lastmod><priority>0.7</priority></url>
   <url><loc>https://www.tunedplayer.com/blog/whats-new/tuned-1-11-0/</loc><lastmod>2026-11-18</lastmod><priority>0.5</priority></url>

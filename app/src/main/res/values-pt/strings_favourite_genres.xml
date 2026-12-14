@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Gêneros favoritos</string>
+    <string name="settings_favourite_genres_summary">Escolha gêneros para as prateleiras de Para você neste perfil</string>
+    <string name="settings_favourite_genres_hint">Para você mostra uma prateleira “Porque você gosta de…” para cada gênero que escolher, com títulos já neste dispositivo. Deixe vazio para não ter prateleiras de gênero. As alterações sincronizam com sua conta Tuned.</string>
+    <string name="settings_favourite_genres_hint_kids">Em um perfil infantil só aparecem gêneros seguros para a família. Para você mostra uma prateleira “Porque você gosta de…” para cada um que escolher. Deixe vazio para não ter prateleiras de gênero.</string>
+    <string name="settings_favourite_genres_clear">Limpar</string>
+    <string name="for_you_because_you_like">Porque você gosta de %1$s</string>
+</resources>

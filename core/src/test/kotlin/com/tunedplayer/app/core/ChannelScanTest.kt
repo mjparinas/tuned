@@ -78,6 +78,15 @@ class ChannelScanTest {
     }
 
     @Test
+    fun aSecondBlameHidesAndPlayingAgainShows() {
+        val once = ChannelScan.afterFailure(null, Failure.HTTP, now = 0)
+        assertFalse(once.hidden)
+        val twice = ChannelScan.afterFailure(once, Failure.HTTP, now = ChannelScan.MIN_APART_MS)
+        assertTrue(twice.hidden)
+        assertFalse(ChannelScan.afterOk(twice, now = ChannelScan.MIN_APART_MS * 2).hidden)
+    }
+
+    @Test
     fun aChannelShownAgainByHandIsNeverHiddenByAScan() {
         val kept = ChannelScan.keep(ChannelScan.Record(failures = 3))
         val later = ChannelScan.afterFailure(ChannelScan.afterFailure(kept, Failure.HTTP, 0), Failure.HTTP, ChannelScan.MIN_APART_MS)

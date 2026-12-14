@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Altyazı aranıyor…</string>
     <string name="subtitle_search_downloading">Altyazı indiriliyor…</string>
     <string name="subtitle_search_added">Altyazı OpenSubtitles\'tan eklendi</string>
+    <string name="subtitle_search_from_last_episode">Son bölümdeki gibi altyazı</string>
     <string name="subtitle_search_none">Bu video için altyazı bulunamadı</string>
     <string name="subtitle_search_no_key">Altyazı arama bu derlemede kullanılamaz</string>
     <string name="subtitle_search_bad_key">OpenSubtitles bu uygulamanın anahtarını reddetti. Bir sonraki güncellemeden sonra tekrar dene.</string>

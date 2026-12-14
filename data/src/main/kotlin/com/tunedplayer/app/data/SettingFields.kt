@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.tunedplayer.app.core.LanguagePriority
 
 /**
  * One stored setting: its key, and how it reads from and writes to [AppSettings]. A new setting is one field in
@@ -80,6 +81,16 @@ private fun stringSet(
     set: AppSettings.(Set<String>) -> AppSettings,
 ) = plain(stringSetPreferencesKey(name), get, set)
 
+/**
+ * Ordered language priority list under a stable string key (`audio_language`, `cc_language`). A single old value
+ * ("fr") reads as a one-item list; the wire type stays `{s:…}` for sync.
+ */
+private fun languageList(
+    name: String,
+    get: AppSettings.() -> List<String>,
+    set: AppSettings.(List<String>) -> AppSettings,
+) = SettingField(stringPreferencesKey(name), get, set, LanguagePriority::encode, LanguagePriority::decode)
+
 /** Stored by name; a name this version doesn't know (from a newer one) reads as the default. */
 private inline fun <reified E : Enum<E>> choice(
     name: String,
@@ -111,7 +122,9 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("tv_offset_y", { tvOffsetY }) { copy(tvOffsetY = it) },
         float("tv_zoom", { tvZoom }) { copy(tvZoom = it) },
         // Start and lists
-        choice("start_tab", { startTab }) { copy(startTab = it) },
+        // Open on stays on this device (phone vs TV often want different tabs); a backup that still carries the old
+        // synced value seeds once in SettingsRepository.restore (docs/decisions/home.md).
+        choice("start_tab", { startTab }) { copy(startTab = it) }.notBackedUp(),
         int("last_tab", { lastTab }) { copy(lastTab = it) }.notBackedUp(),
         bool("show_guide_in_list", { showGuideInList }) { copy(showGuideInList = it) },
         bool("live_grid", { liveGrid }) { copy(liveGrid = it) },
@@ -120,6 +133,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         choice("movie_sort", { movieSort }) { copy(movieSort = it) },
         choice("show_sort", { showSort }) { copy(showSort = it) },
         bool("channel_numbers", { channelNumbers }) { copy(channelNumbers = it) },
+        // Phone/tablet: double-tap a poster or channel to favourite / open the list picker (docs/decisions/lists.md).
+        bool("double_tap_favourites", { doubleTapFavourites }) { copy(doubleTapFavourites = it) },
         bool("always_show_scrollbar", { alwaysShowScrollbar }) { copy(alwaysShowScrollbar = it) },
         bool("start_on_last_channel", { startOnLastChannel }) { copy(startOnLastChannel = it) },
         bool("pull_to_refresh", { pullToRefresh }) { copy(pullToRefresh = it) },
@@ -128,6 +143,9 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("app_shortcuts", { appShortcuts }) { copy(appShortcuts = it) },
         bool("recent_searches", { recentSearches }) { copy(recentSearches = it) },
         bool("search_all_playlists", { searchAllPlaylists }) { copy(searchAllPlaylists = it) },
+        // For you density: Featured hero and its auto-advance (docs/decisions/home.md › Home density). Synced.
+        bool("show_for_you_hero", { showForYouHero }) { copy(showForYouHero = it) },
+        bool("hero_auto_advance", { heroAutoAdvance }) { copy(heroAutoAdvance = it) },
         // What's hidden
         stringSet("hidden_regions", { hiddenRegions }) { copy(hiddenRegions = it) },
         stringSet("seen_regions", { seenRegions }) { copy(seenRegions = it) }.notBackedUp(),
@@ -165,7 +183,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         string("server_timezone", { serverTimezone }) { copy(serverTimezone = it) }.notBackedUp(),
         // Player
         choice("buffer", { buffer }) { copy(buffer = it) },
-        string("audio_language", { audioLanguage }) { copy(audioLanguage = it) },
+        choice("live_buffer_pace", { liveBufferPace }) { copy(liveBufferPace = it) },
+        languageList("audio_language", { audioLanguages }) { copy(audioLanguages = it) },
         bool("resume_playback", { resumePlayback }) { copy(resumePlayback = it) },
         bool("auto_play_next", { autoPlayNext }) { copy(autoPlayNext = it) },
         bool("backup_copies", { backupCopies }) { copy(backupCopies = it) },
@@ -176,6 +195,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("channel_zap_haptic", { channelZapHaptic }) { copy(channelZapHaptic = it) },
         // Whether a TV's hardware handles it well is the TV's own business, so this stays on the device.
         bool("tunneled_playback", { tunneledPlayback }) { copy(tunneledPlayback = it) }.notBackedUp(),
+        // Each TV's remote layout is its own; remaps stay on the device (docs/decisions/tv.md).
+        string("remote_remap", { remoteRemap }) { copy(remoteRemap = it) }.notBackedUp(),
         int("live_rewind_minutes", { liveRewindMinutes }) { copy(liveRewindMinutes = it) },
         int("record_padding_minutes", { recordPaddingMinutes }) { copy(recordPaddingMinutes = it) },
         bool("picture_in_picture", { pictureInPicture }) { copy(pictureInPicture = it) },
@@ -183,6 +204,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("background_play", { backgroundPlay }) { copy(backgroundPlay = it) },
         bool("media_buttons", { mediaButtons }) { copy(mediaButtons = it) },
         bool("player_gestures", { playerGestures }) { copy(playerGestures = it) },
+        bool("vod_scrub_preview", { vodScrubPreview }) { copy(vodScrubPreview = it) },
         bool("auto_reconnect", { autoReconnect }) { copy(autoReconnect = it) },
         bool("landscape_playback", { landscapePlayback }) { copy(landscapePlayback = it) },
         choice("video_fit", { videoFit }) { copy(videoFit = it) },
@@ -190,13 +212,14 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         long("seek_back_ms", { seekBackMs }) { copy(seekBackMs = it) },
         long("seek_forward_ms", { seekForwardMs }) { copy(seekForwardMs = it) },
         long("skip_intro_ms", { skipIntroMs }) { copy(skipIntroMs = it) },
+        long("skip_recap_ms", { skipRecapMs }) { copy(skipRecapMs = it) },
         long("skip_credits_ms", { skipCreditsMs }) { copy(skipCreditsMs = it) },
         // Auto-tune
         int("tune_timeout_ms", { tuneTimeoutMs }) { copy(tuneTimeoutMs = it) },
         int("tune_min_height", { tuneMinHeight }) { copy(tuneMinHeight = it) },
         // Captions
         bool("cc_enabled", { captions.enabled }) { cc { copy(enabled = it) } },
-        string("cc_language", { captions.language }) { cc { copy(language = it) } },
+        languageList("cc_language", { captions.languages }) { cc { copy(languages = it) } },
         bool("cc_replay", { captions.replay }) { cc { copy(replay = it) } },
         float("cc_scale", { captions.textScale }) { cc { copy(textScale = it) } },
         int("cc_text", { captions.textColor }) { cc { copy(textColor = it) } },
@@ -209,6 +232,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("cc_bold", { captions.bold }) { cc { copy(bold = it) } },
         bool("cc_override", { captions.overrideStreamStyle }) { cc { copy(overrideStreamStyle = it) } },
         float("cc_bottom", { captions.bottomPadding }) { cc { copy(bottomPadding = it) } },
+        // Snapshot for the My style preset; picking a preset still only writes the cc_* style keys above.
+        string("cc_my_style", { captionsMyStyle }) { copy(captionsMyStyle = it) },
         bool("auto_subtitles", { autoSubtitles }) { copy(autoSubtitles = it) },
         // Ratings, network and updates
         string("user_agent", { userAgent }) { copy(userAgent = it) },

@@ -6,6 +6,7 @@ import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.data.AccountChannels
 import com.tunedplayer.app.data.AccountMetadataCache
 import com.tunedplayer.app.data.AccountRepository
+import com.tunedplayer.app.data.AccountSportsCache
 import com.tunedplayer.app.data.AppReset
 import com.tunedplayer.app.data.BrowseFilterStore
 import com.tunedplayer.app.data.ChannelEditor
@@ -14,11 +15,13 @@ import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.data.Connectivity
 import com.tunedplayer.app.data.CredentialStore
 import com.tunedplayer.app.data.EventsRepository
+import com.tunedplayer.app.data.FavouriteGenreStore
 import com.tunedplayer.app.data.GroupMerger
 import com.tunedplayer.app.data.GuideFixRepository
 import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.IntroStore
+import com.tunedplayer.app.data.LastListStore
 import com.tunedplayer.app.data.MediaServerLinks
 import com.tunedplayer.app.data.MetadataRepository
 import com.tunedplayer.app.data.Offline
@@ -41,6 +44,7 @@ import com.tunedplayer.app.data.SharedCatalog
 import com.tunedplayer.app.data.SharedChannels
 import com.tunedplayer.app.data.SimklAccount
 import com.tunedplayer.app.data.SortDetails
+import com.tunedplayer.app.data.SportsRepository
 import com.tunedplayer.app.data.StalkerLinks
 import com.tunedplayer.app.data.SubtitleRepository
 import com.tunedplayer.app.data.SyncCopyRepository
@@ -194,6 +198,7 @@ class AppContainer(
             seriesRules,
             homeRows,
             homeCarousels,
+            favouriteGenres,
         )
     }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }
@@ -217,8 +222,16 @@ class AppContainer(
     val sharedCatalog by lazy { SharedCatalog(context, db, credentials::load, tunedAccount) }
     val accountChannels by lazy { AccountChannels(tunedAccount, sync, credentials::load) }
     private val accountMetadata by lazy { AccountMetadataCache(tunedAccount, online = { connectivity.onlineNow() }) }
+    private val accountSports by lazy { AccountSportsCache(tunedAccount, online = { connectivity.onlineNow() }) }
     val reminders by lazy { Reminders(context) }
     val events by lazy { EventsRepository(db, settings, reminders) }
+    val sports by lazy {
+        SportsRepository(
+            http,
+            accountSports,
+            online = { connectivity.onlineNow() },
+        )
+    }
     val offline by lazy { Offline(context, db, settings) { watching() || recordingOpen.value } }
     val recordings by lazy { Recordings(context) }
     val lists by lazy { OwnLists(db) }
@@ -251,7 +264,17 @@ class AppContainer(
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
     val profiles by lazy {
-        ProfileRepository(db, settings, browseFilters, recentSearches, homeRows, homeCarousels, posterLayouts)
+        ProfileRepository(
+            db,
+            settings,
+            browseFilters,
+            recentSearches,
+            homeRows,
+            homeCarousels,
+            favouriteGenres,
+            posterLayouts,
+            lastLists,
+        )
     }
 
     /** Each profile's chosen filters on the browse tabs, kept until changed ([BrowseFilterStore]). */
@@ -263,8 +286,14 @@ class AppContainer(
     /** Each profile's custom Home carousels (Trakt lists and TMDB Discover) ([HomeCarouselStore]). */
     val homeCarousels by lazy { HomeCarouselStore(context) }
 
+    /** Each profile's preferred genres for For you ([FavouriteGenreStore]). */
+    val favouriteGenres by lazy { FavouriteGenreStore(context) }
+
     /** Each profile's Movies/Shows poster density and chrome ([PosterLayoutStore]). */
     val posterLayouts by lazy { PosterLayoutStore(context) }
+
+    /** Each profile's last list used when adding a channel or film ([LastListStore]). */
+    val lastLists by lazy { LastListStore(context) }
     val recentSearches by lazy { RecentSearchStore(context) }
 
     val premium by lazy { Premium(context, appScope, DeviceSeatsClient.create(context, http)) { tunedAccount } }

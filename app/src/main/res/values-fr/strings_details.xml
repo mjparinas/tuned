@@ -5,6 +5,7 @@
     <string name="details_resume">Reprendre</string>
     <string name="details_play_source">Lire depuis</string>
     <string name="details_cast">Distribution</string>
+    <string name="details_similar">Titres similaires</string>
     <string name="play_now">Lire maintenant</string>
     <string name="details_age_rating">Classification %1$s</string>
     <string name="details_no_key">Dans cette version, les notes, résumés et bandes-annonces ne sont pas disponibles.</string>

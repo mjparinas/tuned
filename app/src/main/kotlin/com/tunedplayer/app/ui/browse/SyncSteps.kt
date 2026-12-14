@@ -23,10 +23,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.SyncText
+import com.tunedplayer.app.ui.common.focusRing
 import java.text.NumberFormat
 
 /**
@@ -221,13 +224,9 @@ internal fun SyncProgressBar(
 
 /** The same place as [RefreshBar], between the tap and the refresh's first report: a moving bar and "Starting the refresh…". */
 @Composable
-internal fun RefreshStarting() {
+internal fun RefreshStarting(onCancel: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(
-            stringResource(R.string.settings_refresh_starting),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        RefreshLine(stringResource(R.string.settings_refresh_starting), onCancel)
         Spacer(Modifier.height(4.dp))
         SyncProgressBar(null, Modifier.fillMaxWidth())
     }
@@ -235,18 +234,41 @@ internal fun RefreshStarting() {
 
 /**
  * A thin bar and one line above the lists while a refresh the person started runs, so a slow server is never a
- * mystery: "Step 2 of 6 · Processing channels · 45% · 12,345 items".
+ * mystery: "Step 2 of 6 · Processing channels · 45% · 12,345 items". Cancel stops that work (2026-12-13).
  */
 @Composable
-internal fun RefreshBar(progress: SyncProgress) {
+internal fun RefreshBar(
+    progress: SyncProgress,
+    onCancel: (() -> Unit)? = null,
+) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        Text(
-            SyncText.describe(LocalContext.current, progress),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        RefreshLine(SyncText.describe(LocalContext.current, progress), onCancel)
         Spacer(Modifier.height(4.dp))
         SyncProgressBar(progress, Modifier.fillMaxWidth())
+    }
+}
+
+/** Progress words on the left; Cancel on the right while a person-started refresh can still be stopped. */
+@Composable
+private fun RefreshLine(
+    text: String,
+    onCancel: (() -> Unit)?,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (onCancel != null) {
+            TextButton(
+                onClick = onCancel,
+                modifier = Modifier.focusRing(ButtonDefaults.textShape, MaterialTheme.colorScheme.primary),
+            ) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
     }
 }
 

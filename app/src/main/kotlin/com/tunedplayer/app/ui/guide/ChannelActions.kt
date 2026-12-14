@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -36,6 +38,8 @@ import com.tunedplayer.app.ui.common.isTelevision
 internal fun ChannelActions(
     channelId: Long,
     modifier: Modifier = Modifier,
+    hidden: Boolean = false,
+    onToggleHidden: (() -> Unit)? = null,
 ) {
     val lists = rememberListPicker()
     val edits = rememberChannelEditPicker()
@@ -57,6 +61,14 @@ internal fun ChannelActions(
                 if (locked) Icons.Filled.LockOpen else Icons.Filled.Lock,
                 stringResource(if (locked) R.string.lock_channel_off else R.string.lock_channel),
             ) { locks.setChannel(channelId, !locked) }
+        }
+        // On a TV too: the remote hides or restores a channel from its page, with no typing needed.
+        if (onToggleHidden != null) {
+            Action(
+                if (hidden) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                stringResource(if (hidden) R.string.channel_show else R.string.channel_hide),
+                onToggleHidden,
+            )
         }
     }
 }

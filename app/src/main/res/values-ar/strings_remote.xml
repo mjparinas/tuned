@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">جهاز التحكم</string>
+    <string name="settings_page_remote_summary">الضغط المزدوج على تشغيل/إيقاف مؤقت واختصارات لوحة الاتجاه أثناء البث المباشر</string>
+    <string name="settings_remote_header_browse">التصفح</string>
+    <string name="settings_remote_header_live">أثناء مشاهدة البث المباشر</string>
+    <string name="settings_remote_double_play">ضغط مزدوج على تشغيل/إيقاف مؤقت</string>
+    <string name="settings_remote_up">أعلى</string>
+    <string name="settings_remote_down">أسفل</string>
+    <string name="settings_remote_left">يسار</string>
+    <string name="settings_remote_right">يمين</string>
+    <string name="settings_remote_up_long">ضغط مطوّل لأعلى</string>
+    <string name="settings_remote_down_long">ضغط مطوّل لأسفل</string>
+    <string name="settings_remote_left_long">ضغط مطوّل لليسار</string>
+    <string name="settings_remote_right_long">ضغط مطوّل لليمين</string>
+    <string name="settings_remote_up_double">ضغط مزدوج لأعلى</string>
+    <string name="settings_remote_down_double">ضغط مزدوج لأسفل</string>
+    <string name="settings_remote_reset">إعادة تعيين مفاتيح جهاز التحكم</string>
+    <string name="settings_remote_reset_done">أُعيد تعيين مفاتيح جهاز التحكم</string>
+    <string name="remote_shortcut_default">افتراضي</string>
+    <string name="remote_shortcut_search">بحث</string>
+    <string name="remote_shortcut_settings">الإعدادات</string>
+    <string name="remote_shortcut_whos_watching">من يشاهد؟</string>
+    <string name="remote_shortcut_profiles">الملفات الشخصية</string>
+    <string name="remote_live_default">افتراضي</string>
+    <string name="remote_live_next_channel">القناة التالية</string>
+    <string name="remote_live_previous_channel">القناة السابقة</string>
+    <string name="remote_live_guide">الدليل المصغّر</string>
+    <string name="remote_live_recent">القنوات الأخيرة</string>
+    <string name="remote_live_last_channel">القناة السابقة</string>
+    <string name="remote_live_info">معلومات البث / عناصر التحكم</string>
+    <string name="remote_live_refresh">تحديث المشغّل</string>
+    <string name="remote_live_none">لا تفعل شيئًا</string>
+    <string name="remote_player_refreshed">جارٍ التحديث…</string>
+    <string name="remote_player_no_recent">لا توجد قنوات أخيرة</string>
+</resources>

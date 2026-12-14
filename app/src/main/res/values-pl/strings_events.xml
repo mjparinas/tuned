@@ -18,4 +18,24 @@
         <item quantity="other">Na %d kanałach</item>
     </plurals>
     <string name="reminder_event_text">Wkrótce się zacznie. Stuknij, aby włączyć.</string>
+    <string name="events_hub_hint">Wybierz mecz, aby zobaczyć pasujące kanały na liście; Tune próbuje ich po kolei.</string>
+    <string name="events_match_hint">Pasujące kanały, najlepsze na górze. Tune próbuje ich po kolei. Dotknij wiersza, aby odtworzyć tylko ten kanał.</string>
+    <string name="events_match_empty">Na tej liście nie ma jeszcze pasujących kanałów. Odśwież listę lub spróbuj Tune z listy.</string>
+    <string name="events_match_guide">W przewodniku</string>
+    <string name="events_match_played">Już odtwarzany</string>
+    <string name="events_sport_all">Wszystkie</string>
+    <string name="events_sport_soccer">Piłka nożna</string>
+    <string name="events_sport_basketball">Koszykówka</string>
+    <string name="events_sport_hockey">Hokej</string>
+    <string name="events_sport_american_football">Futbol amerykański</string>
+    <string name="events_sport_baseball">Baseball</string>
+    <string name="events_sport_tennis">Tenis</string>
+    <string name="events_sport_boxing">Boks</string>
+    <string name="events_sport_combat">Sporty walki</string>
+    <string name="events_sport_motorsport">Sporty motorowe</string>
+    <string name="events_sport_other">Inne</string>
+    <string name="events_sport_empty">Brak wydarzeń w tym sporcie w ciągu najbliższych półtora dnia.</string>
+    <string name="tune_save_title">Zapisać na następnym razem?</string>
+    <string name="tune_save_body">%1$s zadziałał. Dodaj do ulubionych lub listy, aby kolejny mecz był o jedno stuknięcie.</string>
+    <string name="tune_save_not_now">Nie teraz</string>
 </resources>

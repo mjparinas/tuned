@@ -3,12 +3,14 @@ package com.tunedplayer.app.ui.common
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
@@ -22,10 +24,14 @@ import androidx.compose.ui.window.DialogProperties
  * half-height stop, so a long list (What's new) opens as tall as the content needs and stays there instead of
  * expanding then settling halfway (Melvin, 2026-11-29). Use this rather than Material's [ModalBottomSheet]; detekt's
  * ForbiddenImport rule enforces it.
+ *
+ * [frosted] softens the phone sheet with a translucent surface (playlist switcher and similar pickers); a TV keeps the
+ * solid full-screen panel so the remote stays readable over the lists behind.
  */
 @Composable
 fun TunedSheet(
     onDismissRequest: () -> Unit,
+    frosted: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (isTelevision()) {
@@ -33,7 +39,18 @@ fun TunedSheet(
     } else {
         // skipPartiallyExpanded: tall content stays fully open; Material's default settles at half height a moment later.
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(onDismissRequest = onDismissRequest, sheetState = sheetState, content = content)
+        ModalBottomSheet(
+            onDismissRequest = onDismissRequest,
+            sheetState = sheetState,
+            containerColor =
+                if (frosted) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                } else {
+                    BottomSheetDefaults.ContainerColor
+                },
+            tonalElevation = if (frosted) 0.dp else BottomSheetDefaults.Elevation,
+            content = content,
+        )
     }
 }
 

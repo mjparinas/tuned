@@ -5,10 +5,12 @@ import { scanEta, type ScanFailure, type ScanReportRow } from "@tuned/shared/cha
 import { kindItems, saveSettings, settings } from "../app.ts";
 import { loadScanSummary, scanProgress, scanStore, scanSummary, showAgain, startScan, stopScan } from "../channel-health.ts";
 import { useStore } from "../state.ts";
-import { ago, t } from "../strings.ts";
-import { h } from "./channel-health-copy.ts";
+import { CHANNEL_HEALTH_COPY } from "@tuned/shared/strings/channel-health-copy";
+import { ago, language, t } from "../strings.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Brand } from "./parts.tsx";
+
+const h = CHANNEL_HEALTH_COPY[language];
 
 function reasonText(reason: ScanFailure | null): string {
     switch (reason) {
@@ -111,12 +113,19 @@ export function HealthScreen() {
                     <Spinner />
                 </p>
             ) : null}
+            {scanning && progress ? (
+                <p>
+                    {h.healthWorking(progress.working)} · {h.healthFailed(progress.failed)} · {h.healthScanHidden(progress.hidden)} ·{" "}
+                    {h.healthScanRestored(progress.restored)}
+                </p>
+            ) : null}
             {scanning ? <p class="muted small">{h.healthWhileScanning}</p> : null}
             {summary && !scanning ? (
                 <>
                     <p class="muted">{h.healthLastScan(ago(summary.finishedAt))}</p>
                     <p>
-                        {h.healthWorking(summary.working)} · {h.healthFailed(summary.failed)} · {h.healthUnsure(summary.unsure)}
+                        {h.healthWorking(summary.working)} · {h.healthFailed(summary.failed)} · {h.healthUnsure(summary.unsure)} ·{" "}
+                        {h.healthScanHidden(summary.hidden)} · {h.healthScanRestored(summary.restored)}
                     </p>
                     {summary.outcome === "NO_INTERNET" ? <p class="error">{h.healthStoppedInternet}</p> : null}
                     {summary.outcome === "SERVER_DOWN" ? <p class="error">{h.healthStoppedServer}</p> : null}

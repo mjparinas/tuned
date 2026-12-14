@@ -1,9 +1,12 @@
 // Settings › Guide time offset on the remote: left/right (or OK) steps half hours then whole hours. Own file so the
 // remap dialog and its guide-fix-copy pack stay out of Settings' first load.
 import { OFFSETS, label } from "@tuned/shared/guide-apply";
+import { GUIDE_FIX_COPY } from "@tuned/shared/strings/guide-fix-copy";
 import { saveSettings, settings } from "../app.ts";
 import { useStore } from "../state.ts";
-import { gfc } from "./guide-fix-copy.ts";
+import { language } from "../strings.ts";
+
+const gfc = GUIDE_FIX_COPY[language];
 
 function stepOffset(current: number, delta: -1 | 1): number {
     const at = OFFSETS.indexOf(current);

@@ -29,6 +29,7 @@ import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.FavouriteGenresRoute
 import com.tunedplayer.app.ui.HelpRoute
 import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
@@ -113,6 +114,15 @@ class SettingsScreenshots : Screenshots() {
         "settings-tv-calibrate",
         TvScreenCalibrateRoute,
         wait = text(R.string.settings_tv_calibrate_hint),
+    )
+
+    /** Settings › Remote on a TV: double-press Play/Pause and live D-pad remaps (2026-12-13). */
+    @Test
+    @Config(qualifiers = TV)
+    fun tvRemote() = shot(
+        "settings-tv-remote",
+        SettingsPageRoute(SettingsPage.REMOTE.name),
+        wait = text(R.string.settings_remote_double_play),
     )
 
     /** Mini player on Back, beside Picture-in-picture in Settings › Player (Melvin, 2026-11-21). */
@@ -288,7 +298,15 @@ class SettingsScreenshots : Screenshots() {
 
     /** Settings › Home rows: show, hide and reorder browse carousels (docs/decisions/playlist.md). */
     @Test
-    fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
+    fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_show_for_you_hero))
+
+    /** Settings › Favourite genres: per-profile picks for For you shelves (docs/decisions/home.md). */
+    @Test
+    fun favouriteGenres() = shot(
+        "settings-favourite-genres",
+        FavouriteGenresRoute,
+        wait = text(R.string.settings_favourite_genres_hint),
+    )
 
     /** Settings › Custom Home: Collections, Live events, Trakt / TMDB (docs/decisions/home.md). */
     @Test

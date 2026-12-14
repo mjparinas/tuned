@@ -5,6 +5,9 @@
     <string name="grid_now">现在</string>
     <string name="grid_today">今天</string>
     <string name="grid_no_guide">无节目单</string>
+    <string name="guide_coverage_empty_time">此时段没有节目单</string>
+    <string name="guide_coverage_empty_day">节目单未覆盖这一天</string>
+    <string name="guide_coverage_hint">请尝试%1$s，或在设置 › %2$s中添加额外节目单链接。</string>
     <string name="timeline_show">显示可滑动节目单</string>
     <string name="timeline_on_now">正在播出</string>
     <string name="timeline_next">接下来</string>

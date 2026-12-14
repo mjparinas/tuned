@@ -3,7 +3,7 @@
 // output: node devices/build-site.mjs
 // With --check it writes nothing and fails when a generated file is out of date (the test runs the same check).
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSite } from "./lib/site-build.mjs";
 import { FEATURE_GROUPS } from "./site/features.mjs";
@@ -59,7 +59,7 @@ export function check() {
     return [...wrong, ...stale(files)];
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
     if (process.argv.includes("--check")) {
         const wrong = check();
         if (wrong.length) {

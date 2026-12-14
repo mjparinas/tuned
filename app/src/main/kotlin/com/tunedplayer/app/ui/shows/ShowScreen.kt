@@ -63,9 +63,11 @@ import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.StandIns
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.EpisodeInfo
+import com.tunedplayer.app.data.Incognito
 import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
@@ -84,6 +86,7 @@ import com.tunedplayer.app.ui.details.DetailsBody
 import com.tunedplayer.app.ui.details.DetailsViewModel
 import com.tunedplayer.app.ui.details.MetaLine
 import com.tunedplayer.app.ui.details.ScoreBadges
+import com.tunedplayer.app.ui.details.SimilarTitle
 import com.tunedplayer.app.ui.details.TitleArt
 import com.tunedplayer.app.ui.details.TrailerButton
 import com.tunedplayer.app.ui.details.hasExternalScores
@@ -132,20 +135,15 @@ class ShowViewModel(
         viewModelScope.launchSafely("Show") {
             val list =
                 db.items().episodes(showKey).first { rows ->
-                    rows.isNotEmpty() &&
-                        rows.none {
-                            it.url.startsWith("m3u-show:") ||
-                                it.url.startsWith("xtream-series:") ||
-                                it.url.startsWith("stalker-show:") ||
-                                it.url.startsWith("plex-show:") ||
-                                it.url.startsWith("jellyfin-show:") ||
-                                it.url.startsWith("emby-show:")
-                        }
+                    rows.isNotEmpty() && rows.none { StandIns.isStandIn(it.url) }
                 }
             val seen = db.seenEpisodes().seen(showKey).toSet()
             // A show opened for the first time has nothing new: everything is simply there.
             freshIds.value = if (seen.isEmpty()) emptySet() else list.map { it.id }.filterNot { it in seen }.toSet()
-            db.seenEpisodes().add(list.map { SeenEpisodeEntity(it.id, showKey) })
+            // Incognito skips seen marks so opening a show doesn't clear "new" for later (docs/decisions/profiles.md).
+            if (Incognito.allowsHistoryWrites()) {
+                db.seenEpisodes().add(list.map { SeenEpisodeEntity(it.id, showKey) })
+            }
         }
     }
 
@@ -191,6 +189,8 @@ fun ShowScreen(
     onPlay: (Long) -> Unit,
     onBack: () -> Unit,
     onOpenPerson: (CastMember) -> Unit = {},
+    onOpenMovie: (Long) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = { _, _ -> },
     vm: ShowViewModel = viewModel(),
     details: DetailsViewModel = viewModel(),
     library: LibraryViewModel = viewModel(),
@@ -199,6 +199,7 @@ fun ShowScreen(
     LaunchedEffect(title) { details.load(title, tv = true) }
     val metadata by details.details.collectAsStateWithLifecycle()
     val hasKey by details.hasKey.collectAsStateWithLifecycle()
+    val similar by details.similar.collectAsStateWithLifecycle()
     val episodes by vm.episodes.collectAsStateWithLifecycle()
     val progress by vm.progress.collectAsStateWithLifecycle()
     val fresh by vm.fresh.collectAsStateWithLifecycle()
@@ -228,11 +229,14 @@ fun ShowScreen(
             fresh = fresh,
             metadata = metadata,
             hasKey = hasKey,
+            similar = similar,
             showKey = showKey,
             title = title,
             onPlay = onPlay,
             onBack = onBack,
             onOpenPerson = onOpenPerson,
+            onOpenMovie = onOpenMovie,
+            onOpenShow = onOpenShow,
             onToggleWatched = { ids, done -> library.setWatched(ids, done) },
             start = start,
         )
@@ -263,9 +267,12 @@ fun ShowScreen(
                     fresh = fresh,
                     metadata = metadata,
                     hasKey = hasKey,
+                    similar = similar,
                     showKey = showKey,
                     onPlay = onPlay,
                     onOpenPerson = onOpenPerson,
+                    onOpenMovie = onOpenMovie,
+                    onOpenShow = onOpenShow,
                     onToggleWatched = { ids, done -> library.setWatched(ids, done) },
                     start = start,
                     modifier = Modifier.padding(padding),
@@ -287,16 +294,20 @@ private fun PhoneShowDetails(
     fresh: Set<Long>,
     metadata: Metadata?,
     hasKey: Boolean,
+    similar: List<SimilarTitle>,
     showKey: String,
     onPlay: (Long) -> Unit,
     onOpenPerson: (CastMember) -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
     onToggleWatched: (List<Long>, Boolean) -> Unit,
     start: StartFocus,
     modifier: Modifier = Modifier,
 ) {
     val poster = metadata?.poster ?: episodes.firstOrNull()?.logo
     val shown = episodes.filter { season == null || (it.season ?: 1) == season }
-    // Hero, summary and cast first; season tabs sit under the cast so episodes follow the details (Melvin, 2026-12-12).
+    // Hero, summary, cast and similar titles first; season tabs sit under them so episodes follow the details
+    // (Melvin, 2026-12-12).
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
         item(key = "details") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -319,7 +330,14 @@ private fun PhoneShowDetails(
                     ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
                 }
                 Spacer(Modifier.height(12.dp))
-                DetailsBody(metadata, hasKey, onOpenPerson = onOpenPerson)
+                DetailsBody(
+                    metadata,
+                    hasKey,
+                    similar = similar,
+                    onOpenSimilarMovie = onOpenMovie,
+                    onOpenSimilarShow = onOpenShow,
+                    onOpenPerson = onOpenPerson,
+                )
             }
         }
         if (seasons.size > 1) {
@@ -371,11 +389,14 @@ private fun TvShowPage(
     fresh: Set<Long>,
     metadata: Metadata?,
     hasKey: Boolean,
+    similar: List<SimilarTitle>,
     showKey: String,
     title: String,
     onPlay: (Long) -> Unit,
     onBack: () -> Unit,
     onOpenPerson: (CastMember) -> Unit,
+    onOpenMovie: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
     onToggleWatched: (List<Long>, Boolean) -> Unit,
     start: StartFocus,
 ) {
@@ -440,7 +461,14 @@ private fun TvShowPage(
                             ShowFavouriteButton(showKey)
                             ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
                         }
-                        DetailsBody(metadata, hasKey, onOpenPerson = onOpenPerson)
+                        DetailsBody(
+                            metadata,
+                            hasKey,
+                            similar = similar,
+                            onOpenSimilarMovie = onOpenMovie,
+                            onOpenSimilarShow = onOpenShow,
+                            onOpenPerson = onOpenPerson,
+                        )
                         if (seasons.size > 1) {
                             PrimaryScrollableTabRow(
                                 selectedTabIndex = selected.coerceIn(0, seasons.size - 1),

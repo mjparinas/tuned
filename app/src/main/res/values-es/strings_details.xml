@@ -5,6 +5,7 @@
     <string name="details_resume">Reanudar</string>
     <string name="details_play_source">Reproducir desde</string>
     <string name="details_cast">Reparto</string>
+    <string name="details_similar">Títulos similares</string>
     <string name="play_now">Reproducir ahora</string>
     <string name="details_age_rating">Clasificación %1$s</string>
     <string name="details_no_key">En esta versión no están disponibles las valoraciones, resúmenes ni tráileres.</string>

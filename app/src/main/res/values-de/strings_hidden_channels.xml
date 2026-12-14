@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Ausgeblendete Sender</string>
+    <string name="settings_hidden_channels_none">Keine Sender ausgeblendet</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">%1$d Sender ausgeblendet</item>
+        <item quantity="other">%1$d Sender ausgeblendet</item>
+    </plurals>
+    <string name="hidden_channels_help">Ausgeblendete Sender erscheinen nicht in Listen, in der Suche, im Programmführer, beim Umschalten und bei der automatischen Sendersuche. Halte auf dem Smartphone einen Sender gedrückt oder öffne seine Seite auf dem Fernseher, um ihn auszublenden.</string>
+    <string name="channel_hide">Sender ausblenden</string>
+    <string name="channel_show">Sender einblenden</string>
+    <string name="channel_hidden_toast">%1$s ausgeblendet</string>
+    <string name="channel_shown_toast">%1$s wieder eingeblendet</string>
+</resources>

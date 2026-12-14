@@ -79,7 +79,7 @@ import {
     type LiveEvent,
     type TuneCandidate,
 } from "@tuned/shared/events";
-import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
+import { LiveReconnectController } from "@tuned/shared/failover";
 import {
     catchUpLink,
     GUIDE_SEARCH_DAYS,
@@ -110,16 +110,7 @@ import { XmltvReader } from "@tuned/shared/xmltv";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
 import { SleepTimer, type SleepState } from "@tuned/shared/sleep-timer";
 import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "@tuned/shared/episode-queue";
-import {
-    applyPendingImports,
-    importWatchedHistory,
-    localEpisode,
-    localFilm,
-    localShow,
-    savePendingImports,
-    type ImportMatch,
-    type ImportProgress,
-} from "@tuned/shared/history-import";
+import { localEpisode, localFilm, localShow, type ImportMatch, type ImportProgress } from "@tuned/shared/history-import";
 import {
     DEFAULT_SKIP_INTRO_MS,
     getLearnedIntro,
@@ -141,16 +132,29 @@ import {
     setLearnedCredits,
     showCreditsButton,
 } from "@tuned/shared/credits";
+import {
+    AFTER_INTRO_MS,
+    DEFAULT_SKIP_RECAP_MS,
+    getLearnedRecap,
+    introEndMs,
+    isSkipRecapMs,
+    recap,
+    RecapLesson,
+    setLearnedRecap,
+    showRecapButton,
+} from "@tuned/shared/recap";
 import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
 import { accountSnapshotKey, dropRemovedElsewhere } from "@tuned/shared/continue-edit";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
 import { isSortOrder, nextSort, sortItems, type SortOrder } from "@tuned/shared/sort";
 import { search as searchItems, searchAll, searchText } from "@tuned/shared/search";
-import { Simkl, simklFromBackup, simklProgress, simklScrobbleFromBackup, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
-import { Trakt, traktFromBackup, traktScrobbleFromBackup } from "@tuned/shared/trakt";
+import { Simkl, type ScrobbleMedia, type SignInCode } from "@tuned/shared/simkl";
+import { Trakt } from "@tuned/shared/trakt";
+import { adoptTrackersFromBackup, ScrobbleQueue } from "@tuned/shared/services";
+import { HistoryImportRunner, syncImportedHistoryToBackup } from "@tuned/shared/history-import-runner";
 import { MetadataCache } from "@tuned/shared/metadata-cache";
 import { creditKey, findCreditInPlaylist, Tmdb, type Credit, type Details, type EpisodeInfo, type PersonPage } from "@tuned/shared/tmdb";
-import { OpenSubtitlesClient, SubtitleFailed, subtitlesFromBackup, type Result, type Search } from "@tuned/shared/opensubtitles";
+import { CAPTION_LANGUAGES, OpenSubtitlesClient, SubtitleController, type Result, type Search } from "@tuned/shared/opensubtitles";
 import type { Http } from "../core/http";
 import { addSecret, clearSecrets, launchSafely, log } from "../core/log";
 import type { Category, Channel, Episode, GuideProgramme, Library, Lineup, Login, Playable, Programme, Title } from "../core/models";
@@ -183,6 +187,7 @@ import {
     isHomeTab,
     isStartTab,
     openingTab,
+    startTabFromBackup,
     tvSettingsFromBackup,
     type HomeTab,
     type StartTab,
@@ -235,7 +240,7 @@ import {
     saveCaptionPrefs,
     trackScope,
 } from "./captions";
-import { cuesFromSrt, limitResults, onDemand, searchInput, type ExternalSubs } from "./subtitles";
+import { onDemand, targetOf, type ExternalSubs } from "./subtitles";
 import { epgTableUrl, parseEpgTable, parseEpisodes, parseShortEpg, seriesInfoUrl, shortEpgUrl } from "../core/xtream";
 import { GuideIndex, guideKey, type IndexProgramme } from "../core/guideIndex";
 import { StalkerLinks } from "@tuned/shared/stalker-portal";
@@ -326,7 +331,7 @@ export interface Prefs extends Hiding, PlayerPrefs {
     channelNumbers: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     startOnLastChannel: boolean;
-    /** Settings › Open on (Android `start_tab`, synced): For you unless changed (home.md). */
+    /** Settings › Open on (Android `start_tab`, device-local): For you unless changed (home.md). */
     startTab: StartTab;
     /** The Home tab last open, for Open on › Where I left off; kept on the stick only, as Android's `last_tab`. */
     lastTab: HomeTab;
@@ -341,6 +346,8 @@ export interface Prefs extends Hiding, PlayerPrefs {
     playlistRefreshHours: RefreshHours;
     /** Settings › Skip intro button length in ms (0 = Off). */
     skipIntroMs: number;
+    /** Settings › Skip recap button length in ms (0 = Off). */
+    skipRecapMs: number;
     /** Settings › Skip credits button length in ms (0 = Off). */
     skipCreditsMs: number;
     /** Settings › Play next episode automatically. */
@@ -401,6 +408,7 @@ export const DEFAULT_PREFS: Prefs = {
     autoSubtitles: true,
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipRecapMs: DEFAULT_SKIP_RECAP_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
@@ -424,25 +432,7 @@ export const DEFAULT_PREFS: Prefs = {
 };
 
 /** Caption languages Settings › Subtitles cycles through. */
-export const CAPTION_LANGUAGES = [
-    "",
-    "en",
-    "fr",
-    "es",
-    "de",
-    "it",
-    "pt",
-    "ar",
-    "hi",
-    "zh",
-    "ja",
-    "ko",
-    "tl",
-    "ru",
-    "tr",
-    "pl",
-    "nl",
-] as const;
+export { CAPTION_LANGUAGES };
 
 /** At most this many sports channels' guides are read for Live events, so a huge playlist doesn't take all night. */
 export const MAX_EVENT_ROWS = 300;
@@ -461,6 +451,8 @@ export interface Tune {
 }
 
 const PREFS_KEY = "settings";
+/** Set once Open on has been seeded from a legacy synced backup (or confirmed local). */
+const START_TAB_SEEDED_KEY = "start_tab_device_seeded";
 const GUIDE_FIXES_KEY = "guide.fixes";
 /** The account's profiles and the one last used, and the teams followed, as last read from its backup. */
 const PROFILES_KEY = "profiles";
@@ -816,8 +808,9 @@ export class AppModel {
     recent!: RecentChannels;
     readonly tmdb: Tmdb;
     readonly opensubtitles: OpenSubtitlesClient;
-    /** Items already auto-searched this session. */
-    private subtitleTried = new Set<string>();
+    private readonly subtitles: SubtitleController;
+    private readonly scrobbleQueue = new ScrobbleQueue();
+    private readonly historyImport: HistoryImportRunner;
     progress!: WatchProgress;
     seenEpisodes!: SeenEpisodes;
     reminders!: Reminders;
@@ -828,12 +821,7 @@ export class AppModel {
     private tuneTimer: ReturnType<typeof setTimeout> | null = null;
     /** Bumped on each channel auto-tune tries, so a late answer about an earlier one is ignored. */
     private tuneTry = 0;
-    private liveRetries = 0;
-    private pictured = false;
-    private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    private backups: BackupSearch | null = null;
-    /** Bumped when a reconnect wait is cancelled by a channel change. */
-    private reconnectGen = 0;
+    private readonly reconnect: LiveReconnectController;
     /** Waits for the next reminder, its lead before it starts, then shows it over whatever is on screen (`@tuned/shared/reminders`). */
     private readonly reminderClock = new ReminderClock({
         box: () => this.reminders ?? null,
@@ -863,9 +851,13 @@ export class AppModel {
     /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
     private introLesson = new Lesson();
     private learnedIntro: Intro | null = null;
+    /** Skip-recap learning for the episode playing (Android's RecapSkip.Lesson). */
+    private recapLesson = new RecapLesson();
+    private learnedRecap: Intro | null = null;
     /** How long this show's credits run, learned from going to the next episode by hand. */
     private learnedCredits: number | null = null;
     private skippingIntro = false;
+    private skippingRecap = false;
     /** Android/core showKey for the episode playing (backup map key). */
     private introShowKey: string | null = null;
     readonly account: TunedAccount;
@@ -931,8 +923,75 @@ export class AppModel {
             version: "vega",
             log: (tag, message) => log.info(tag, message),
         });
+        this.subtitles = new SubtitleController(this.opensubtitles, {
+            onChange: (externalSubs) => this.set({ externalSubs }),
+            onAutoFindProblem: (problem) => log.warn("AppModel", `subtitle auto-find ${problem}`),
+        });
         this.shared = shared;
         this.trackMemory = new PlaybackTrackMemory(shared);
+        this.reconnect = new LiveReconnectController({
+            autoReconnect: () => this.state.prefs.autoReconnect,
+            backupCopies: () => this.state.prefs.backupCopies,
+            timeoutMs: () => Math.max(5, this.state.prefs.tuneWaitS) * 1000,
+            currentChannelId: () => this.state.channelId,
+            liveChannels: () => {
+                const names = new Map(this.state.lineup?.categories.map((c) => [c.id, c.name]) ?? []);
+                return (this.state.lineup?.channels ?? []).map((c) => ({
+                    id: c.id,
+                    name: c.name,
+                    group: names.get(c.categoryId) ?? "",
+                    region: regionTag(c.name, names.get(c.categoryId) ?? ""),
+                }));
+            },
+            replay: async (channelId) => {
+                const channel = this.state.lineup?.channels.find((c) => c.id === channelId);
+                if (channel) await this.play(channel, { keepRetries: true, keepTune: true });
+            },
+            swapTo: async (id) => {
+                const copy = this.state.lineup?.channels.find((c) => c.id === id);
+                if (copy) await this.play(copy, { keepTune: true });
+            },
+            onReconnecting: (attempt, of) => this.set({ playerNote: t.reconnectingTry(attempt, of) }),
+            onBackupStatus: (at) => this.set({ playerNote: at ? t.tryingCopy(at.at, at.of) : null }),
+            onBackupFound: (id) => {
+                const copy = this.state.lineup?.channels.find((c) => c.id === id);
+                if (copy) this.say({ on: true, name: copy.name, text: t.copyPlaying(copy.name) });
+            },
+            onBackupGiveUp: () => {
+                this.say({ on: false, name: "", text: t.noCopyWorks });
+                this.set({ playerNote: null });
+                const ch = this.state.lineup?.channels.find((c) => c.id === this.state.channelId);
+                if (ch) launchSafely("scan.hide", () => this.channelScan.maybeHideAfterPlayFailure(ch));
+            },
+            onExhausted: (channelId) => {
+                this.set({ playerNote: null });
+                const ch = this.state.lineup?.channels.find((c) => c.id === channelId);
+                if (ch) launchSafely("scan.hide", () => this.channelScan.maybeHideAfterPlayFailure(ch));
+            },
+            healthOf: (id) => this.health.of(id),
+            onMarkFailed: (id) => launchSafely("health.failed", () => this.health.failed(id)),
+            onMarkPlayed: (id) => launchSafely("health.played", () => this.health.played(id)),
+            schedule: (ms, fn) => {
+                const timer = setTimeout(fn, ms);
+                return () => clearTimeout(timer);
+            },
+            logReconnect: (attempt, of) => log.warn("AppModel", `reconnecting live (${attempt} of ${of})`),
+        });
+        this.historyImport = new HistoryImportRunner({
+            store: shared,
+            playlistId: () => this.state.playlistId,
+            films: () =>
+                (this.state.library?.movies ?? []).flatMap((m) => {
+                    if (!m.url) return [];
+                    return [localFilm(m.id, m.id, m.name, m.year ?? null, hexToId(androidIdHex("movie", m.url, m.name)))];
+                }),
+            episodes: () => this.playlistEpisodesForImport(),
+            unresolvedShows: () => this.unresolvedShowsForImport(),
+            resolveEpisodes: (show) => this.resolveShowEpisodesForImport(show.id),
+            mark: (matches) => this.markImported(matches),
+            onProgress: (name, progress) => this.setTracker(name as Tracker, { import: progress }),
+            log: (name, message) => log.info(name === "trakt" ? "Trakt" : "Simkl", message),
+        });
         this.channelScan = new ChannelHealthRunner(shared, services.fetch, {
             login: () => this.state.login,
             channels: () => this.state.lineup?.channels ?? [],
@@ -1722,6 +1781,7 @@ export class AppModel {
                         ? saved.playlistRefreshHours
                         : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
+                    skipRecapMs: isSkipRecapMs(saved.skipRecapMs) ? saved.skipRecapMs : DEFAULT_PREFS.skipRecapMs,
                     skipCreditsMs: isSkipCreditsMs(saved.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_PREFS.skipCreditsMs,
                     autoPlayNext: saved.autoPlayNext !== false,
                     pinnedGroups: typeof saved.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_PREFS.pinnedGroups,
@@ -3021,9 +3081,12 @@ export class AppModel {
         this.scrobbleEnd();
         this.endTune();
         this.introLesson = new Lesson();
+        this.recapLesson = new RecapLesson();
         this.skippingIntro = false;
+        this.skippingRecap = false;
         this.introShowKey = this.introKeyFor(item);
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
+        this.learnedRecap = this.introShowKey ? await getLearnedRecap(this.shared, this.introShowKey).catch(() => null) : null;
         this.learnedCredits = this.introShowKey ? await getLearnedCredits(this.shared, this.introShowKey).catch(() => null) : null;
         this.clearUpNext();
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null, upNext: null });
@@ -3057,19 +3120,18 @@ export class AppModel {
 
     /** Whether this build has OpenSubtitles; the player hides Find subtitles without it. */
     subtitleSearchOn(): boolean {
-        return this.opensubtitles.available;
+        return this.subtitles.available;
     }
 
     async searchSubtitles(vod: Playable): Promise<{ search: Search; results: Result[] }> {
-        const tmdbId = await this.knownTmdbId(vod);
-        const search = searchInput(vod, this.state.prefs.captionLanguage, tmdbId);
-        const results = limitResults(await this.opensubtitles.search(search));
-        return { search, results };
+        return this.subtitles.searchFor(
+            targetOf(vod, () => this.knownTmdbId(vod)),
+            this.state.prefs.captionLanguage,
+        );
     }
 
     async applySubtitle(vod: Playable, search: Search, result: Result): Promise<void> {
-        const text = await this.opensubtitles.download(vod.id, result, search.language);
-        this.set({ externalSubs: cuesFromSrt(vod.id, search.language, text) });
+        await this.subtitles.applyResult(vod.id, search, result);
     }
 
     private async knownTmdbId(vod: Playable): Promise<number | null> {
@@ -3087,22 +3149,14 @@ export class AppModel {
     }
 
     private async prepareSubtitles(vod: Playable): Promise<void> {
-        try {
-            const saved = await this.opensubtitles.saved(vod.id);
-            if (saved) {
-                this.set({ externalSubs: cuesFromSrt(vod.id, saved.language, saved.text) });
-                return;
-            }
-            if (!this.state.prefs.autoSubtitles || this.subtitleTried.has(vod.id)) return;
-            this.subtitleTried.add(vod.id);
-            const { search, results } = await this.searchSubtitles(vod);
-            const best = results[0];
-            if (!best) return;
-            await this.applySubtitle(vod, search, best);
-        } catch (error) {
-            const problem = error instanceof SubtitleFailed ? error.problem : "offline";
-            log.warn("AppModel", `subtitle auto-find ${problem}`);
-        }
+        await this.subtitles.maybeAutoFind(
+            targetOf(vod, () => this.knownTmdbId(vod)),
+            {
+                autoSubtitles: this.state.prefs.autoSubtitles,
+                captionLanguage: this.state.prefs.captionLanguage,
+                loadSavedWhenOff: true,
+            },
+        );
     }
 
     private async readOpensubtitlesUser(): Promise<void> {
@@ -3115,7 +3169,7 @@ export class AppModel {
     }
 
     private async adoptSubtitles(text: string): Promise<void> {
-        await this.opensubtitles.adopt(subtitlesFromBackup(text));
+        await this.subtitles.adoptFromBackup(text);
         await this.readOpensubtitlesUser();
     }
 
@@ -3166,6 +3220,7 @@ export class AppModel {
      */
     skipCreditsVisible(atSec: number, lengthSec: number, paused: boolean, controlsUp: boolean): boolean {
         if (paused || !this.nextEpisodePlayable()) return false;
+        if (this.skipIntroVisible(atSec, lengthSec, paused) || this.skipRecapVisible(atSec, lengthSec, paused)) return false;
         if (controlsUp && this.nextEpisodeVisible(atSec, lengthSec)) return false;
         const length = creditsLength(this.learnedCredits, this.state.prefs.skipCreditsMs, lengthSec * 1000);
         return showCreditsButton(atSec * 1000, lengthSec * 1000, length);
@@ -3195,7 +3250,29 @@ export class AppModel {
         player.seekTo(offer.endMs / 1000);
     }
 
-    /** A seek by hand near the start teaches this show's intro for later episodes. */
+    skipRecapVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay || paused || this.recapLesson.skipped) return false;
+        if (this.skipIntroVisible(atSec, lengthSec, paused) || this.nextEpisodeVisible(atSec, lengthSec)) return false;
+        const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
+        return showRecapButton(atSec * 1000, recap(this.learnedRecap, this.state.prefs.skipRecapMs, introEnd));
+    }
+
+    skipRecap(): void {
+        const vod = this.state.vod;
+        const player = this.services.player;
+        if (!vod?.titleId || !player.seekTo) return;
+        const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const offer = recap(this.learnedRecap, this.state.prefs.skipRecapMs, introEnd);
+        const at = player.position?.().at ?? 0;
+        if (!offer || !showRecapButton(at * 1000, offer)) return;
+        // Programmatic seekTo does not call noteSeek; only clear the flag when a seek listener would fire.
+        this.skippingRecap = true;
+        player.seekTo(offer.endMs / 1000);
+        this.skippingRecap = false;
+    }
+
+    /** A seek by hand near the start teaches intro; after the intro, mid-open seeks teach recap. */
     noteSeek(fromSec: number, toSec: number): void {
         const vod = this.state.vod;
         if (!vod?.titleId || vod.replay) return;
@@ -3203,8 +3280,26 @@ export class AppModel {
             this.skippingIntro = false;
             return;
         }
-        if (this.introLesson.seek(fromSec * 1000, toSec * 1000)) {
-            const key = this.introShowKey;
+        if (this.skippingRecap) {
+            this.skippingRecap = false;
+            return;
+        }
+        const fromMs = fromSec * 1000;
+        const toMs = toSec * 1000;
+        const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const key = this.introShowKey;
+        // Mid-open (after the intro we know, or past the 15 s gap when none) teaches recap, not intro.
+        const afterIntro = fromMs >= introEnd + (introEnd === 0 ? AFTER_INTRO_MS : 0);
+        if (afterIntro) {
+            if (!this.recapLesson.seek(fromMs, toMs, introEnd) || !key) return;
+            void setLearnedRecap(this.shared, key, this.recapLesson.spoiled ? null : this.recapLesson.recap)
+                .then(() => {
+                    if (this.state.account) launchSafely("recap.backup", () => this.runBackupSync());
+                })
+                .catch(() => undefined);
+            return;
+        }
+        if (this.introLesson.seek(fromMs, toMs)) {
             if (!key) return;
             void setLearnedIntro(this.shared, key, this.introLesson.spoiled ? null : this.introLesson.intro)
                 .then(() => {
@@ -3596,11 +3691,7 @@ export class AppModel {
         this.scrobbleEnd();
         if (!opts.keepTune) this.endTune();
         if (!opts.keepRetries && this.state.channelId !== channel.id) {
-            this.liveRetries = 0;
-            this.pictured = false;
-            this.reconnectGen++;
-            this.clearReconnectTimer();
-            this.backups?.onChannelChanged(channel.id);
+            this.reconnect.reset(channel.id, { keepRetries: opts.keepRetries, previousId: this.state.channelId });
             if (this.state.playerNote) this.set({ playerNote: null });
         }
         this.trail.open(channel.id);
@@ -3677,9 +3768,7 @@ export class AppModel {
         if (vod && where) this.pushHistory(vod, where.at, where.length);
         const tuned = !!this.state.tune;
         this.endTune();
-        this.reconnectGen++;
-        this.clearReconnectTimer();
-        this.backups?.cancel();
+        this.reconnect.cancel();
         if (this.state.playerNote) this.set({ playerNote: null });
         await this.stream.stop();
         this.set({ route: vod && this.state.title ? "title" : tuned ? "events" : this.playerFrom, vod: null });
@@ -4288,12 +4377,8 @@ export class AppModel {
     playback(state: "idle" | "starting" | "playing" | "buffering" | "failed"): void {
         if (state === "playing") {
             this.scrobbleStart();
-            this.pictured = true;
-            this.liveRetries = 0;
             this.channelScan.notePicture();
-            if (this.backups?.searching) this.backups.pictured();
-            else if (this.state.channelId && !this.state.vod)
-                launchSafely("health.played", () => this.health.played(this.state.channelId!));
+            if (this.state.channelId && !this.state.vod) this.reconnect.pictureShown(this.state.channelId);
             if (this.state.playerNote) this.set({ playerNote: null });
         }
         const tune = this.state.tune;
@@ -4320,91 +4405,13 @@ export class AppModel {
         if (this.state.vod || this.state.route !== "player") return;
         const channel = this.state.lineup?.channels.find((c) => c.id === this.state.channelId);
         if (!channel) return;
-        if (this.backups?.searching) {
-            this.backups.failCurrent();
-            return;
-        }
-        const prefs = this.state.prefs;
-        const tries = retryLimit(!this.pictured, prefs.backupCopies);
-        if (prefs.autoReconnect && this.liveRetries < tries) {
-            this.liveRetries++;
-            const attempt = this.liveRetries;
-            const mine = ++this.reconnectGen;
-            this.set({ playerNote: t.reconnectingTry(attempt, tries) });
-            log.warn("AppModel", `reconnecting live (${attempt} of ${tries})`);
-            this.clearReconnectTimer();
-            await new Promise<void>((resolve) => {
-                this.reconnectTimer = setTimeout(resolve, reconnectDelayMs(attempt));
-            });
-            if (mine !== this.reconnectGen || this.state.channelId !== channel.id) return;
-            await this.play(channel, { keepRetries: true, keepTune: true });
-            return;
-        }
-        if (afterRetries(true, prefs.backupCopies) !== "backups") {
-            this.set({ playerNote: null });
-            launchSafely("scan.hide", () => this.channelScan.maybeHideAfterPlayFailure(channel));
-            return;
-        }
-        await this.health.failed(channel.id);
-        const names = new Map(this.state.lineup?.categories.map((c) => [c.id, c.name]) ?? []);
-        const all = (this.state.lineup?.channels ?? []).map((c) => ({
-            id: c.id,
-            name: c.name,
-            group: names.get(c.categoryId) ?? "",
-            region: regionTag(c.name, names.get(c.categoryId) ?? ""),
-        }));
-        const ids = findCopies(
-            {
-                id: channel.id,
-                name: channel.name,
-                group: names.get(channel.categoryId) ?? "",
-                region: regionTag(channel.name, names.get(channel.categoryId) ?? ""),
-            },
-            all,
-            {
-                backupCopies: true,
-                health: (id) => this.health.of(id),
-            },
-        );
-        if (!this.ensureBackups().begin(ids)) {
-            this.set({ playerNote: null });
-            launchSafely("scan.hide", () => this.channelScan.maybeHideAfterPlayFailure(channel));
-        }
-    }
-
-    private ensureBackups(): BackupSearch {
-        if (this.backups) return this.backups;
-        this.backups = new BackupSearch({
-            swapTo: async (id) => {
-                const copy = this.state.lineup?.channels.find((c) => c.id === id);
-                if (!copy) return;
-                await this.play(copy, { keepTune: true });
-            },
-            onStatus: (at) => this.set({ playerNote: at ? t.tryingCopy(at.at, at.of) : null }),
-            onFound: (id) => {
-                const copy = this.state.lineup?.channels.find((c) => c.id === id);
-                if (copy) this.say({ on: true, name: copy.name, text: t.copyPlaying(copy.name) });
-                launchSafely("health.played", () => this.health.played(id));
-            },
-            onGiveUp: () => {
-                this.say({ on: false, name: "", text: t.noCopyWorks });
-                this.set({ playerNote: null });
-                const ch = this.state.lineup?.channels.find((c) => c.id === this.state.channelId);
-                if (ch) launchSafely("scan.hide", () => this.channelScan.maybeHideAfterPlayFailure(ch));
-            },
-            onDead: (id) => launchSafely("health.failed", () => this.health.failed(id)),
-            timeoutMs: () => Math.max(5, this.state.prefs.tuneWaitS) * 1000,
-            schedule: (ms, fn) => {
-                const t = setTimeout(fn, ms);
-                return () => clearTimeout(t);
-            },
+        const group = this.state.lineup?.categories.find((c) => c.id === channel.categoryId)?.name ?? "";
+        await this.reconnect.handleDrop({
+            id: channel.id,
+            name: channel.name,
+            group,
+            region: regionTag(channel.name, group),
         });
-        return this.backups;
-    }
-
-    private clearReconnectTimer(): void {
-        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
-        this.reconnectTimer = null;
     }
 
     private async tuneFailed(id: string): Promise<void> {
@@ -4557,7 +4564,7 @@ export class AppModel {
         if (!result.ok) return false;
         // Keys touched while the run was in flight keep the device's newer choice.
         const previousGuideOffset = this.state.prefs.guideOffsetMinutes;
-        const savingSettings = this.adoptBackupSettings(result.settings);
+        const savingSettings = this.adoptBackupSettings(result.settings, result.legacyStartTab);
         this.settingsChanged.clear();
         await savingSettings;
         await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
@@ -4572,10 +4579,17 @@ export class AppModel {
         return true;
     }
 
-    private async adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>): Promise<void> {
+    private async adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>, legacyStartTab?: StartTab): Promise<void> {
         const beforePrefs = this.state.prefs;
         const beforeCaptions = this.state.captions;
-        const prefs = applyTvSettings(beforePrefs, fromBackup, this.settingsChanged);
+        let prefs = applyTvSettings(beforePrefs, fromBackup, this.settingsChanged);
+        // Open on is device-local; seed once from a legacy synced backup when this stick has no settings yet.
+        if ((await this.shared.get(START_TAB_SEEDED_KEY)) !== "1") {
+            if (!(await this.shared.get(PREFS_KEY)) && legacyStartTab) {
+                prefs = { ...prefs, startTab: legacyStartTab };
+            }
+            await this.shared.set(START_TAB_SEEDED_KEY, "1").catch((e) => log.warn("AppModel", "start tab seed", e));
+        }
         const captions = applyTvCaptions(beforeCaptions, fromBackup, this.settingsChanged);
         const prefsChanged = JSON.stringify(prefs) !== JSON.stringify(beforePrefs);
         const captionsChanged = JSON.stringify(captions) !== JSON.stringify(beforeCaptions);
@@ -4761,7 +4775,7 @@ export class AppModel {
         if (!settingsAlreadyApplied) {
             try {
                 const copy = syncCopyOf(parseKeepingIds(text));
-                await this.adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
+                await this.adoptBackupSettings(tvSettingsFromBackup(copy?.settings), startTabFromBackup(copy?.settings));
                 const { introsFromCopy } = await import("@tuned/shared/backup-sync");
                 await replaceIntros(this.shared, introsFromCopy(copy)).catch((e) => log.warn("AppModel", "intros from backup", e));
                 const { saveSeriesRules, seriesRulesFromCopy } = await import("@tuned/shared/series-rules");
@@ -5317,17 +5331,12 @@ export class AppModel {
 
     /** The phone's sign-ins and Scrobble switches from the account's backup, taken when newer (one sign-in covers every device). */
     private async adoptTrackers(text: string): Promise<void> {
-        const found = {
-            trakt: { session: traktFromBackup(text), scrobble: traktScrobbleFromBackup(text) },
-            simkl: { session: simklFromBackup(text), scrobble: simklScrobbleFromBackup(text) },
-        };
-        for (const name of TRACKERS) {
-            const tracker = this.trackers[name];
-            const { session, scrobble } = found[name];
-            const took = await (tracker as Simkl).adopt(session);
-            if (took && scrobble !== null) await tracker.setScrobble(scrobble);
-            if (took) await this.readTracker(name);
-        }
+        const took = await adoptTrackersFromBackup(text, {
+            trakt: this.trackers.trakt as Trakt,
+            simkl: this.trackers.simkl as Simkl,
+        });
+        if (took.trakt) await this.readTracker("trakt");
+        if (took.simkl) await this.readTracker("simkl");
     }
 
     /**
@@ -5395,28 +5404,12 @@ export class AppModel {
         if (!view.signedIn || (view.import && view.import.kind !== "done" && view.import.kind !== "failed")) return;
         this.clearTrackerImport(name);
         const tracker = this.trackers[name];
-        await importWatchedHistory(
-            {
-                get signedIn() {
-                    return !!view.signedIn;
-                },
-                watchedHistory: () => tracker.watchedHistory(),
+        await this.historyImport.run(name, {
+            get signedIn() {
+                return !!view.signedIn;
             },
-            {
-                films: async () =>
-                    (this.state.library?.movies ?? []).flatMap((m) => {
-                        if (!m.url) return [];
-                        return [localFilm(m.id, m.id, m.name, m.year ?? null, hexToId(androidIdHex("movie", m.url, m.name)))];
-                    }),
-                episodes: async () => this.playlistEpisodesForImport(),
-                unresolvedShows: async () => this.unresolvedShowsForImport(),
-                resolveEpisodes: (show) => this.resolveShowEpisodesForImport(show.id),
-                savePending: (pending) => savePendingImports(this.shared, this.state.playlistId, pending),
-                mark: (matches) => this.markImported(matches),
-                onProgress: (progress) => this.setTracker(name, { import: progress }),
-                log: (message) => log.info(name === "trakt" ? "Trakt" : "Simkl", message),
-            },
-        );
+            watchedHistory: () => tracker.watchedHistory(),
+        });
     }
 
     /** Episode rows already on the stick (M3U catalogue, deferred episodes, or previously opened Xtream shows). */
@@ -5493,37 +5486,21 @@ export class AppModel {
                 ),
             ];
         });
-        const matches = await applyPendingImports(this.shared, this.state.playlistId, rows);
-        if (matches.length) await this.markImported(matches);
+        await this.historyImport.applyPending(rows);
     }
 
     private async markImported(matches: readonly ImportMatch[]): Promise<void> {
         await this.progress.markFromImport(matches);
-        const profile = this.currentProfile();
-        if (!profile) return;
-        const changes = matches.flatMap((match) => {
-            if (!match.androidId) return [];
-            const length = Math.max(1, Math.round((this.progress.all.find((w) => w.id === match.id)?.length ?? 1) * 1000));
-            return [
-                {
-                    op: "history" as const,
-                    profileId: profile.id,
-                    itemId: match.androidId,
-                    positionMs: length,
-                    durationMs: length,
-                    watchedAt: match.watchedAt,
-                },
-            ];
-        });
-        if (!changes.length) return;
-        const done = await changeBackup(this.account, changes, {
+        await syncImportedHistoryToBackup({
+            account: this.account,
+            matches,
+            profileId: this.currentProfile()?.id,
+            lengthSecOf: (id) => this.progress.all.find((w) => w.id === id)?.length,
             random: (b) => (b.set(this.services.random(b.length)), b),
-        }).catch((e) => {
-            log.warn("AppModel", "import account sync", e);
-            return { problem: "offline" as const };
+            onBackupText: (text) => this.takeBackup(text),
+            onProblem: (problem) => log.warn("AppModel", `import account sync: ${problem}`),
+            onError: (e) => log.warn("AppModel", "import account sync", e),
         });
-        if ("problem" in done) log.warn("AppModel", `import account sync: ${done.problem}`);
-        else await this.takeBackup(done.text).catch((e) => log.warn("AppModel", "import backup", e));
     }
 
     /** The player paused or went on (the remote's play and pause), told to Trakt and Simkl as Android does. */
@@ -5549,15 +5526,20 @@ export class AppModel {
 
     private scrobbleSend(kind: "start" | "pause" | "stop", media: ScrobbleMedia): void {
         const where = this.services.player.position?.() ?? { at: 0, length: 0 };
-        const progress = simklProgress(where.at * 1000, where.length * 1000);
-        for (const name of TRACKERS) {
+        const targets = TRACKERS.flatMap((name) => {
             const view = this.state.trackers[name];
-            if (!this.trackerOn(name) || !view.signedIn || !view.scrobble) continue;
-            launchSafely(`${name}.${kind}`, async () => {
-                const answer = await this.trackers[name].scrobble(kind, media, progress);
-                if (answer === "signed out") await this.readTracker(name);
-            });
-        }
+            if (!this.trackerOn(name) || !view.signedIn || !view.scrobble) return [];
+            return [
+                {
+                    name,
+                    scrobble: (ev: "start" | "pause" | "stop", m: ScrobbleMedia, progress: number) =>
+                        this.trackers[name].scrobble(ev, m, progress),
+                },
+            ];
+        });
+        void this.scrobbleQueue.send(kind, media, where.at * 1000, where.length * 1000, targets, (name) =>
+            this.readTracker(name as Tracker),
+        );
     }
 
     /** Sign out: back to how the stick was installed (AGENTS.md), the account signed out too. */
@@ -5569,7 +5551,7 @@ export class AppModel {
         await this.stream.stop();
         this.trail.clear();
         for (const name of TRACKERS) await this.trackers[name].forget().catch((e) => log.warn("AppModel", `${name} forget`, e));
-        await this.opensubtitles.forgetAccount().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
+        await this.subtitles.forget().catch((e) => log.warn("AppModel", "opensubtitles forget", e));
         if (this.state.account) await this.account.signOut();
         await forgetBackupSync(this.shared).catch((e) => log.warn("AppModel", "forget backup", e));
         await this.channelScan.forget().catch((e) => log.warn("AppModel", "forget scan", e));
@@ -5647,11 +5629,10 @@ export class AppModel {
             externalSubs: null,
             opensubtitlesUser: null,
         });
-        this.subtitleTried.clear();
+        this.subtitles.clearTried();
         this.picked = false;
         this.endTune();
-        this.backups?.cancel();
-        this.clearReconnectTimer();
+        this.reconnect.cancel();
         this.gridAsked.clear();
         this.listAsked.clear();
         this.linkGuideRead = false;

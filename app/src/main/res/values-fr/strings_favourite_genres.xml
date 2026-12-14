@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Genres favoris</string>
+    <string name="settings_favourite_genres_summary">Choisissez des genres pour les rangées Pour vous de ce profil</string>
+    <string name="settings_favourite_genres_hint">Pour vous affiche une rangée « Parce que vous aimez… » pour chaque genre choisi, à partir des titres déjà sur cet appareil. Laissez vide pour aucune rangée de genre. Les changements se synchronisent avec votre compte Tuned.</string>
+    <string name="settings_favourite_genres_hint_kids">Sur un profil enfants, seuls les genres adaptés à la famille sont proposés. Pour vous affiche une rangée « Parce que vous aimez… » pour chacun que vous choisissez. Laissez vide pour aucune rangée de genre.</string>
+    <string name="settings_favourite_genres_clear">Effacer</string>
+    <string name="for_you_because_you_like">Parce que vous aimez %1$s</string>
+</resources>

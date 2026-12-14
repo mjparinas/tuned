@@ -36,6 +36,7 @@ import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CaptionEdge
 import com.tunedplayer.app.data.CaptionFont
+import com.tunedplayer.app.data.CaptionPresets
 import com.tunedplayer.app.data.CaptionStyle
 import com.tunedplayer.app.player.CaptionStyles
 import com.tunedplayer.app.ui.common.BackTopBar
@@ -56,7 +57,9 @@ fun CaptionSettingsScreen(
     val start = rememberStartFocus()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_captions), onBack) }) { padding ->
         val rows: @Composable (Modifier) -> Unit = { modifier ->
-            CompositionLocalProvider(LocalRowStartFocus provides start.takeIf { it.enabled }) { CaptionRows(c, set, vm, modifier) }
+            CompositionLocalProvider(LocalRowStartFocus provides start.takeIf { it.enabled }) {
+                CaptionRows(c, settings.captionsMyStyle, set, vm, modifier)
+            }
         }
         if (ScreenLayout.panes(windowWidthDp())) {
             // A wide screen (a TV, a tablet) puts the preview beside the rows: on a TV 480 dp tall, a preview above
@@ -78,22 +81,51 @@ fun CaptionSettingsScreen(
 @Composable
 private fun CaptionRows(
     c: CaptionStyle,
+    myStyleEncoded: String,
     set: (CaptionStyle.() -> CaptionStyle) -> Unit,
     vm: SettingsViewModel,
     modifier: Modifier = Modifier,
 ) {
+    val matched = CaptionPresets.match(c, myStyleEncoded)
+    val myLook = CaptionPresets.decode(myStyleEncoded)
+    // Custom stays in the list only while nothing named matches, so the row's summary can name it.
+    val presetOptions =
+        buildList {
+            addAll(CaptionPresets.named.map { it.first })
+            if (myLook != null) add(CaptionPresets.Id.MY_STYLE)
+            if (matched == CaptionPresets.Id.CUSTOM) add(CaptionPresets.Id.CUSTOM)
+        }
     Column(modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         SwitchRow(stringResource(R.string.captions_show), c.enabled, stringResource(R.string.captions_show_summary)) { on ->
             set {
                 copy(enabled = on)
             }
         }
-        ChoiceRow(stringResource(R.string.captions_language), languageCodes, c.language, label = { languageName(it) }) { l ->
-            set { copy(language = l) }
+        LanguagePriorityRow(stringResource(R.string.captions_language), c.languages) { next ->
+            set { copy(languages = next) }
         }
         SwitchRow(stringResource(R.string.captions_replay), c.replay, stringResource(R.string.captions_replay_summary)) { on ->
             set { copy(replay = on) }
         }
+        // Presets write the ordinary cc_* style keys; picking Custom keeps the hand-tuned look.
+        ChoiceRow(
+            stringResource(R.string.captions_preset),
+            presetOptions,
+            matched,
+            label = { presetLabel(it) },
+        ) { id ->
+            CaptionPresets.lookFor(id, myStyleEncoded)?.let { look -> set { CaptionPresets.apply(this, look) } }
+        }
+        SettingRow(
+            stringResource(R.string.captions_save_my_style),
+            summary =
+                stringResource(
+                    if (myLook != null) R.string.captions_save_my_style_replace else R.string.captions_save_my_style_summary,
+                ),
+            onClick = {
+                vm.update { it.copy(captionsMyStyle = CaptionPresets.encode(CaptionPresets.lookOf(c))) }
+            },
+        )
         SectionHeader(stringResource(R.string.captions_text))
         SliderRow(
             stringResource(R.string.captions_size),
@@ -150,10 +182,22 @@ private fun CaptionRows(
             set { copy(overrideStreamStyle = on) }
         }
         SettingRow(stringResource(R.string.captions_reset), onClick = {
-            vm.update { it.copy(captions = CaptionStyle(enabled = c.enabled, language = c.language, replay = c.replay)) }
+            vm.update { it.copy(captions = CaptionStyle(enabled = c.enabled, languages = c.languages, replay = c.replay)) }
         })
     }
 }
+
+@Composable
+private fun presetLabel(id: CaptionPresets.Id): String = stringResource(
+    when (id) {
+        CaptionPresets.Id.DEFAULT -> R.string.captions_preset_default
+        CaptionPresets.Id.LARGE_YELLOW -> R.string.captions_preset_large_yellow
+        CaptionPresets.Id.OUTLINE_WHITE -> R.string.captions_preset_outline_white
+        CaptionPresets.Id.SEMI_BOX -> R.string.captions_preset_semi_box
+        CaptionPresets.Id.MY_STYLE -> R.string.captions_preset_my_style
+        CaptionPresets.Id.CUSTOM -> R.string.captions_preset_custom
+    },
+)
 
 @Composable
 private fun CaptionPreview(c: CaptionStyle) {

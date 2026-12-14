@@ -29,6 +29,8 @@ class SettingFieldsTest {
             hiddenGroups = setOf("g"),
             pinnedGroups = "g:0:UK Sports",
             appShortcuts = false,
+            showForYouHero = false,
+            heroAutoAdvance = false,
             followedEvents = setOf("Canucks"),
             playlistRefreshHours = 24,
             guideRefreshHours = 3,
@@ -40,7 +42,8 @@ class SettingFieldsTest {
             refreshRequestedAt = 7,
             keepPlaylistCopies = false,
             buffer = BufferMode.SMOOTH,
-            audioLanguage = "fr",
+            liveBufferPace = LiveBufferPace.SLOW_DOWN,
+            audioLanguages = listOf("fr"),
             resumePlayback = false,
             autoPlayNext = false,
             pullToRefresh = true,
@@ -52,6 +55,7 @@ class SettingFieldsTest {
             channelZapDelayMs = 500,
             channelZapHaptic = false,
             tunneledPlayback = true,
+            remoteRemap = "play=SEARCH\nup=GUIDE",
             liveRewindMinutes = 60,
             recordPaddingMinutes = 5,
             hidePlaceholders = false,
@@ -60,6 +64,7 @@ class SettingFieldsTest {
             backgroundPlay = false,
             mediaButtons = false,
             playerGestures = false,
+            vodScrubPreview = false,
             autoReconnect = false,
             landscapePlayback = false,
             videoFit = VideoFit.ZOOM,
@@ -85,7 +90,7 @@ class SettingFieldsTest {
             captions =
                 CaptionStyle(
                     enabled = true,
-                    language = "en",
+                    languages = listOf("en"),
                     replay = true,
                     textScale = 1.5f,
                     textColor = 1,
@@ -134,6 +139,28 @@ class SettingFieldsTest {
         assertEquals(ThemeMode.SYSTEM, read(p).theme)
     }
 
+    /** Old single-language values under `audio_language` / `cc_language` become one-item priority lists. */
+    @Test
+    fun `language priority lists migrate from a single stored code`() {
+        val p =
+            mutablePreferencesOf(
+                stringPreferencesKey("audio_language") to "fr",
+                stringPreferencesKey("cc_language") to "en",
+            )
+        val s = read(p)
+        assertEquals(listOf("fr"), s.audioLanguages)
+        assertEquals(listOf("en"), s.captions.languages)
+        val out = mutablePreferencesOf()
+        val next =
+            s.copy(
+                audioLanguages = listOf("en", "fr", ""),
+                captions = s.captions.copy(languages = listOf("de", "en")),
+            )
+        SETTING_FIELDS.forEach { it.write(out, next) }
+        assertEquals("en,fr,", out[stringPreferencesKey("audio_language")])
+        assertEquals("de,en", out[stringPreferencesKey("cc_language")])
+    }
+
     /** These names are on people's phones and in their backups; renaming one silently resets that setting. */
     @Test
     fun `stored key names never change`() {
@@ -165,6 +192,8 @@ private val KNOWN_KEYS =
         "app_shortcuts",
         "recent_searches",
         "search_all_playlists",
+        "show_for_you_hero",
+        "hero_auto_advance",
         "followed_events",
         "playlist_refresh_hours",
         "guide_refresh_hours",
@@ -180,6 +209,7 @@ private val KNOWN_KEYS =
         "load_episodes_on_open",
         "skip_hidden_at_import",
         "buffer",
+        "live_buffer_pace",
         "audio_language",
         "resume_playback",
         "auto_play_next",
@@ -192,6 +222,7 @@ private val KNOWN_KEYS =
         "channel_zap_delay_ms",
         "channel_zap_haptic",
         "tunneled_playback",
+        "remote_remap",
         "live_rewind_minutes",
         "record_padding_minutes",
         "hide_placeholders",
@@ -201,6 +232,7 @@ private val KNOWN_KEYS =
         "background_play",
         "media_buttons",
         "player_gestures",
+        "vod_scrub_preview",
         "auto_reconnect",
         "landscape_playback",
         "video_fit",
@@ -210,6 +242,7 @@ private val KNOWN_KEYS =
         "seek_back_ms",
         "seek_forward_ms",
         "skip_intro_ms",
+        "skip_recap_ms",
         "skip_credits_ms",
         "user_agent",
         "show_guide_in_list",
@@ -219,6 +252,7 @@ private val KNOWN_KEYS =
         "movie_sort",
         "show_sort",
         "channel_numbers",
+        "double_tap_favourites",
         "always_show_scrollbar",
         "start_on_last_channel",
         "check_updates",
@@ -238,6 +272,7 @@ private val KNOWN_KEYS =
         "cc_bold",
         "cc_override",
         "cc_bottom",
+        "cc_my_style",
         "auto_subtitles",
         "last_playlist_sync",
         "last_guide_sync",

@@ -10,6 +10,8 @@
     <string name="download_failed">تعذّر التنزيل</string>
     <string name="download_waiting">في الانتظار (تتوقف التنزيلات مؤقتًا أثناء التشغيل)</string>
     <string name="download_progress">%1$s من %2$s</string>
+    <string name="download_speed">%1$s/s</string>
+    <string name="download_percent">%1$d%%</string>
     <string name="downloads_space">%1$s منزّلة · %2$s متاحة على هذا الجهاز</string>
     <string name="downloads_space_used">%1$s منزّلة</string>
     <string name="downloads_other_episodes">حلقات أخرى</string>

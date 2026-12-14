@@ -20,6 +20,7 @@ import {
     pickTvSettings,
     READ_ONLY_BACKUP_SETTING_KEYS,
     refreshRequestedAt,
+    startTabFromBackup,
     TV_SETTING_KEYS,
     tvSettingsFromBackup,
     type TvSettings,
@@ -47,6 +48,7 @@ test("reads TV settings from Android's wire form", () => {
             backup_copies: { b: false },
             auto_play_next: { b: false },
             skip_intro_ms: { l: 0 },
+            skip_recap_ms: { l: 90000 },
             skip_credits_ms: { l: 60000 },
             auto_subtitles: { b: false },
             accent: { s: "TEAL" },
@@ -74,6 +76,7 @@ test("reads TV settings from Android's wire form", () => {
             backupCopies: false,
             autoPlayNext: false,
             skipIntroMs: 0,
+            skipRecapMs: 90_000,
             skipCreditsMs: 60_000,
             autoSubtitles: false,
             accent: "TEAL",
@@ -142,10 +145,12 @@ test("encodes TV settings back with stable Android key names and sorted sets", (
         skip_credits_ms: { l: DEFAULT_TV_SETTINGS.skipCreditsMs },
         channel_zap_delay_ms: { i: DEFAULT_TV_SETTINGS.channelZapDelayMs },
         skip_intro_ms: { l: DEFAULT_TV_SETTINGS.skipIntroMs },
+        skip_recap_ms: { l: DEFAULT_TV_SETTINGS.skipRecapMs },
         start_on_last_channel: { b: false },
-        start_tab: { s: "HOME" },
         tune_timeout_ms: { i: 5000 },
     });
+    // Open on is device-local; encode must not push start_tab back into the backup.
+    assert.equal("start_tab" in encoded, false);
     // Optional keys not present on the TV are omitted rather than overwriting the backup.
     assert.equal("cc_language" in encoded, false);
 });
@@ -337,7 +342,9 @@ test("the smaller settings sync under Android's keys, and only a choice the TVs 
 test("every Android SETTING_FIELDS key is classified into exactly one sync category", () => {
     const kotlinPath = resolve(import.meta.dirname, "../../../data/src/main/kotlin/com/tunedplayer/app/data/SettingFields.kt");
     const source = readFileSync(kotlinPath, "utf8");
-    const androidKeys = [...source.matchAll(/\b(?:bool|int|long|float|string|stringSet|choice)\("([a-z0-9_]+)"/g)].map((m) => m[1]!);
+    const androidKeys = [...source.matchAll(/\b(?:bool|int|long|float|string|stringSet|choice|languageList)\("([a-z0-9_]+)"/g)].map(
+        (m) => m[1]!,
+    );
     assert.ok(androidKeys.length >= 90, `expected >= 90 Android SETTING_FIELDS keys, got ${androidKeys.length}`);
 
     const buckets = [
@@ -359,18 +366,19 @@ test("every Android SETTING_FIELDS key is classified into exactly one sync categ
     assert.deepEqual(extra, [], `classified keys missing from SettingFields.kt: ${extra.join(", ")}`);
 });
 
-test("Open on (start_tab) syncs both ways with Android's StartTab names, For you by default", () => {
+test("Open on (start_tab) is device-local; legacy backup seeds once via startTabFromBackup", () => {
     assert.equal(DEFAULT_TV_SETTINGS.startTab, "HOME");
-    assert.equal(tvSettingsFromBackup({ start_tab: { s: "MOVIES" } }).startTab, "MOVIES");
-    assert.equal(tvSettingsFromBackup({ start_tab: { s: "FAVOURITES" } }).startTab, "FAVOURITES");
-    assert.equal(tvSettingsFromBackup({ start_tab: { s: "NOPE" } }).startTab, undefined);
-    assert.deepEqual(encodeTvSettings({ startTab: "LAST" }).start_tab, { s: "LAST" });
-    assert.deepEqual(encodeTvSettings({ startTab: "FAVOURITES" }).start_tab, { s: "FAVOURITES" });
-    assert.equal(PASSTHROUGH_SETTING_KEYS.includes("start_tab" as never), false);
-    assert.deepEqual(changedSettingKeys({ startTab: "LIVE" }), ["start_tab"]);
+    assert.equal(tvSettingsFromBackup({ start_tab: { s: "MOVIES" } }).startTab, undefined);
+    assert.equal(startTabFromBackup({ start_tab: { s: "MOVIES" } }), "MOVIES");
+    assert.equal(startTabFromBackup({ start_tab: { s: "FAVOURITES" } }), "FAVOURITES");
+    assert.equal(startTabFromBackup({ start_tab: { s: "NOPE" } }), undefined);
+    assert.equal("start_tab" in encodeTvSettings({ startTab: "LAST" }), false);
+    assert.ok(NOT_APPLICABLE_SETTING_KEYS.includes("start_tab" as never));
+    assert.deepEqual(changedSettingKeys({ startTab: "LIVE" }), []);
     assert.equal(nextStartTab("HOME"), "LIVE");
     assert.equal(nextStartTab("LAST"), "HOME");
     assert.equal(nextStartTab(undefined), "LIVE");
+    // applyTvSettingsTo no longer overwrites a local Open on from the backup join.
     const applied = applyTvSettingsTo({ startTab: "HOME" }, { startTab: "SHOWS" });
-    assert.equal(applied.startTab, "SHOWS");
+    assert.equal(applied.startTab, "HOME");
 });

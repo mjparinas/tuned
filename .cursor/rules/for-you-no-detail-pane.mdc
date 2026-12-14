@@ -1,0 +1,14 @@
+---
+description: Films and shows always open the full cinematic page — never Home's right-hand detail pane
+globs: app/src/main/kotlin/com/tunedplayer/app/ui/browse/{HomeScreen,ForYouHome,HomeLayout,Grids}.kt
+alwaysApply: false
+---
+
+# No title detail pane
+
+Melvin, 2026-12-13: tapping a film or show must **never** open Home's right-hand list-and-detail pane on any platform (phone, tablet, foldable, TV). Always navigate to the full cinematic movie/show page.
+
+- `openMovie` / `openShow` in `HomeScreen` are the full-screen navigators (`onOpenMovie` / `onOpenShow`), not `Detail.movie` / `Detail.show`.
+- `Detail` / `DetailPane` are **guide-only** on wide Live TV. Do not add film or show kinds back.
+- Applies to For you, Movies, Shows, Search, and every other entry point.
+- Decision records: [docs/decisions/home.md](../../docs/decisions/home.md), [docs/decisions/large-screens.md](../../docs/decisions/large-screens.md).

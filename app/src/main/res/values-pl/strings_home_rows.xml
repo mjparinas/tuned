@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Pokazuj, ukrywaj i zmieniaj kolejność Kontynuuj oglądanie, Ulubionych i innych</string>
     <string name="settings_home_rows_hint">Zmiany od razu widać w Dla ciebie, Filmach i Serialach. Dostosuj w Dla ciebie otwiera tę listę. Wydarzenia na żywo to chip w Live TV. Lista Trakt pojawia się po zalogowaniu do Trakt.</string>
     <string name="home_row_trakt_watchlist">Lista Trakt</string>
+    <string name="settings_show_for_you_hero">Pokaż Wyróżnione</string>
+    <string name="settings_show_for_you_hero_summary">Karuzela hero na górze Dla ciebie</string>
+    <string name="settings_hero_auto_advance">Automatycznie przełączaj Wyróżnione</string>
+    <string name="settings_hero_auto_advance_summary">Przechodzi przez tytuły Wyróżnione co kilka sekund. Tuned nie przewija w nieskończoność wierszy strony głównej; dotyczy tylko hero.</string>
 </resources>

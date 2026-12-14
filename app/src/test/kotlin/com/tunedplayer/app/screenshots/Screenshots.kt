@@ -6,6 +6,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -28,6 +29,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BrowseFilterStore
+import com.tunedplayer.app.data.FavouriteGenreStore
 import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.PosterLayoutStore
@@ -87,6 +89,7 @@ abstract class Screenshots {
             BrowseFilterStore(app).clear()
             HomeRowStore(app).clear()
             HomeCarouselStore(app).clear()
+            FavouriteGenreStore(app).clear()
             PosterLayoutStore(app).clear()
         }
     }
@@ -109,6 +112,8 @@ abstract class Screenshots {
         compose.setContent {
             TunedTheme(mode = settings.theme, pureBlack = settings.pureBlack, accent = settings.accent) {
                 CompositionLocalProvider(
+                    // Stops timed UI (For you hero advance) racing the virtual clock before wait text paints.
+                    LocalInspectionMode provides true,
                     LocalTimeZone provides TimeZones.resolve(settings.timeZone),
                     LocalTvCalibration provides settings.tvCalibration(),
                 ) {
@@ -116,7 +121,8 @@ abstract class Screenshots {
                     ChannelLocksHost(settings) {
                         TvSafeArea {
                             val nav = rememberNavController()
-                            val appNav = AppNav(nav, settings, play = {}, tune = {}, openPerson = {}, openHome = {}, openWelcome = {})
+                            val appNav =
+                                AppNav(nav, settings, play = {}, tune = { _, _ -> }, openPerson = {}, openHome = {}, openWelcome = {})
                             NavHost(navController = nav, startDestination = route) {
                                 playlistScreens(appNav)
                                 browseScreens(appNav)

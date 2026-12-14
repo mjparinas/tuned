@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">Lancement de l’actualisation…</string>
+    <string name="settings_refresh_cancelling">Annulation de l’actualisation…</string>
+    <string name="settings_refresh_cancelled">Actualisation annulée</string>
     <string name="settings_history_cleared">Historique de visionnage effacé</string>
 </resources>

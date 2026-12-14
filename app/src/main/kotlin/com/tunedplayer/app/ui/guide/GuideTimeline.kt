@@ -1,9 +1,7 @@
 package com.tunedplayer.app.ui.guide
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
@@ -56,10 +55,12 @@ import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.LiveGuide
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ProgrammeEntity
+import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.browse.rememberChannelEditPicker
+import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
 import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
@@ -67,6 +68,7 @@ import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LockBadge
 import com.tunedplayer.app.ui.common.LockMark
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
+import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.firstLoad
@@ -85,7 +87,6 @@ import kotlinx.coroutines.flow.emptyFlow
  * that channel's guide (reminders and catch-up). Heart or long-press favourites a channel, as on the channel list.
  * Never a live preview — one stream connection only.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GuideTimelineView(
     channels: LazyPagingItems<ChannelWithNow>,
@@ -95,7 +96,8 @@ fun GuideTimelineView(
     favourites: Set<Long>,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
-    onToggleFavourite: (Long, Boolean) -> Unit,
+    doubleTapFavourites: Boolean = false,
+    onHideChannel: ((ChannelWithNow) -> Unit)? = null,
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -103,6 +105,16 @@ fun GuideTimelineView(
             value = System.currentTimeMillis()
         }
     }
+    val db = LocalContext.current.container.db
+    // True when the cached guide has anything around now; false coverage → honest empty, not a filter miss.
+    val hasCoverage by produceState(true, now) {
+        value =
+            attempt("GuideTimeline", "guide coverage") {
+                db.programmes().anyOverlapping(now - HOUR, now + DAY)
+            }.getOrNull() ?: true
+    }
+    val channelsReady = channels.itemCount > 0 && channels.loadState.refresh is LoadState.NotLoading
+    val coverageMissing = channelsReady && !hasCoverage
     val state = rememberLazyListState()
     val picker = rememberListPicker()
     val editPicker = rememberChannelEditPicker()
@@ -127,6 +139,7 @@ fun GuideTimelineView(
                         ChannelRowSkeleton()
                     } else {
                         val favourite = channel.id in favourites
+                        val favouriteOrPick = rememberFavouriteOrPick(channel.id, favourite, picker)
                         TimelineChannelCard(
                             channel = channel,
                             favourite = favourite,
@@ -135,10 +148,12 @@ fun GuideTimelineView(
                             now = now,
                             onPlay = { onPlay(channel.id) },
                             onOpenGuide = { onOpenGuide(channel.id) },
-                            onToggleFavourite = { onToggleFavourite(channel.id, favourite) },
+                            onToggleFavourite = favouriteOrPick,
                             onAddToList = { picker.open(channel.id) },
                             onRename = { editPicker.rename(channel.id) },
                             onChangeLogo = { editPicker.changeLogo(channel.id) },
+                            onDoubleFavourite = favouriteOrPick.takeIf { doubleTapFavourites },
+                            onHide = onHideChannel?.let { hide -> { hide(channel) } },
                         )
                     }
                 }
@@ -147,10 +162,12 @@ fun GuideTimelineView(
         FastScrollbar(rememberFastScroll(state), alwaysShowScrollbar) { index ->
             channels.peekOrNull(index)?.let { FastScroll.label(it.groupName, if (showNumbers) it.number else 0) }
         }
+        if (coverageMissing) {
+            GuideCoverageEmpty(differentDay = false)
+        }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimelineChannelCard(
     channel: ChannelWithNow,
@@ -164,6 +181,8 @@ private fun TimelineChannelCard(
     onAddToList: () -> Unit,
     onRename: () -> Unit,
     onChangeLogo: () -> Unit,
+    onHide: (() -> Unit)? = null,
+    onDoubleFavourite: (() -> Unit)? = null,
 ) {
     val locks = LocalChannelLocks.current
     val tick = rememberTick()
@@ -183,7 +202,7 @@ private fun TimelineChannelCard(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .combinedClickable(
+                    .browseClickable(
                         onClickLabel = stringResource(R.string.a11y_play),
                         onClick = {
                             tick()
@@ -192,6 +211,7 @@ private fun TimelineChannelCard(
                         hapticFeedbackEnabled = hapticsOn(),
                         onLongClickLabel = stringResource(R.string.a11y_more_options),
                         onLongClick = { menu = true },
+                        onDoubleClick = onDoubleFavourite,
                     ).padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -232,6 +252,7 @@ private fun TimelineChannelCard(
                 channelId = channel.id,
                 onRename = onRename,
                 onChangeLogo = onChangeLogo,
+                onHide = onHide,
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -380,3 +401,4 @@ private fun ProgrammeChip(
 
 private val LIST_PADDING = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp)
 private const val HOUR = 60 * 60 * 1000L
+private const val DAY = 24 * HOUR

@@ -16,6 +16,7 @@ import {
 import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "./credits.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { DEFAULT_SKIP_RECAP_MS, isSkipRecapMs } from "./recap.ts";
 import { locksFromWire } from "./locks.ts";
 import {
     CONTROLS_TIMEOUT_CHOICES,
@@ -98,12 +99,17 @@ export interface TvSettings {
     /** Settings › Channel health › Hide empty event channels. */
     readonly hidePlaceholders: boolean;
     readonly startOnLastChannel: boolean;
-    /** Settings › Open on (Android `start_tab`); For you unless changed (docs/decisions/home.md). */
+    /**
+     * Settings › Open on (Android `start_tab`); For you unless changed. Device-local on Android and both TVs — not in
+     * `TV_SETTING_FIELDS`; a legacy backup may still carry it for a one-shot seed ([startTabFromBackup]).
+     */
     readonly startTab?: StartTab;
     readonly autoReconnect: boolean;
     readonly backupCopies: boolean;
     readonly autoPlayNext: boolean;
     readonly skipIntroMs: number;
+    /** Settings › Skip recap button length in ms (0 = Off). */
+    readonly skipRecapMs: number;
     /** Settings › Skip credits button length in ms (0 = Off). */
     readonly skipCreditsMs: number;
     /** Settings › Channel zapping delay in ms (0 = Off); pause between close and open. */
@@ -114,7 +120,7 @@ export interface TvSettings {
     /** Settings › Appearance › Pure black, for OLED. */
     readonly pureBlack: boolean;
 
-    // ---- Captions & preferred audio language (`cc_*`, `audio_language`) ----
+    // ---- Captions & preferred audio languages (`cc_*`, `audio_language`; comma-separated priority lists) ----
     readonly audioLanguage?: string;
     readonly ccEnabled?: boolean;
     readonly ccLanguage?: string;
@@ -166,6 +172,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     backupCopies: true,
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipRecapMs: DEFAULT_SKIP_RECAP_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     channelZapDelayMs: 0,
     autoSubtitles: true,
@@ -299,7 +306,6 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     field({ key: "show_sort", prop: "sortShows", fromWire: sortFromAndroid, toWire: (s) => ({ s: TO_ANDROID_SORT[s] }) }),
     field({ key: "channel_numbers", prop: "channelNumbers", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "start_on_last_channel", prop: "startOnLastChannel", fromWire: boolVal, toWire: (b) => ({ b }) }),
-    field({ key: "start_tab", prop: "startTab", fromWire: (v) => (isStartTab(v) ? v : undefined), toWire: (s) => ({ s }) }),
     field({ key: "pinned_groups", prop: "pinnedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
     field({ key: "ordered_groups", prop: "orderedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
     // What's hidden
@@ -385,6 +391,12 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         toWire: (l) => ({ l }),
     }),
     field({
+        key: "skip_recap_ms",
+        prop: "skipRecapMs",
+        fromWire: (v) => (typeof v === "number" && isSkipRecapMs(v) ? v : undefined),
+        toWire: (l) => ({ l }),
+    }),
+    field({
         key: "skip_credits_ms",
         prop: "skipCreditsMs",
         fromWire: (v) => (typeof v === "number" && isSkipCreditsMs(v) ? v : undefined),
@@ -454,12 +466,17 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "phone_guide",
     // Android Live TV logo colours; TV apps keep the preference in the backup until they draw the same tint.
     "channel_colours",
+    // Phone/tablet double-tap to favourite; TVs use the heart / OK on the remote and leave this in the backup.
+    "double_tap_favourites",
     "always_show_scrollbar",
     "pull_to_refresh",
     "app_shortcuts",
     "recent_searches",
     // Android Search everything across playlist copies; TVs keep the preference until they search caches the same way.
     "search_all_playlists",
+    // For you Featured density (Android Home rows); TVs keep the preference until For you wires the same toggles.
+    "show_for_you_hero",
+    "hero_auto_advance",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
     // Quiet new-episode shade notices are Android-only; TVs keep the shelf and leave this in the backup.
@@ -471,13 +488,20 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "keep_playlist_copies",
     // Player: phone chrome or Media3 / OS-blocked options.
     "buffer",
+    // Android Media3 live slow-start; TVs keep the choice in the backup until they can pace the same way.
+    "live_buffer_pace",
+    // Android caption "My style" snapshot; TVs keep the wire string until they offer the same presets.
+    "cc_my_style",
     "match_frame_rate",
     "live_rewind_minutes",
+
     "picture_in_picture",
     "mini_player",
     "background_play",
     "media_buttons",
     "player_gestures",
+    // Android Media3 VOD scrub thumbnails; TVs keep the preference until their players draw the same preview.
+    "vod_scrub_preview",
     "landscape_playback",
     // Phone-only haptic on channel change (Android View tick); TVs have nothing to vibrate.
     "channel_zap_haptic",
@@ -496,6 +520,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
 export const NOT_APPLICABLE_SETTING_KEYS = [
     "lighter_mode",
     "warm_next_screens",
+    // Open on: each device keeps its own launch tab (phone For you vs TV Live); seed once via startTabFromBackup.
+    "start_tab",
     "last_tab",
     "seen_regions",
     "load_episodes_on_open",
@@ -508,6 +534,8 @@ export const NOT_APPLICABLE_SETTING_KEYS = [
     "server_timezone",
     "audio_delay_ms",
     "tunneled_playback",
+    // Android TV remote remap; each panel keeps its own map (like sound delay).
+    "remote_remap",
     "usage_stats",
     "auto_report",
     "profile_id",
@@ -542,6 +570,16 @@ const CAPTION_STYLE_MAP: readonly {
 ];
 
 type MutablePartialTv = { -readonly [K in keyof TvSettings]?: TvSettings[K] };
+
+/**
+ * Reads Settings › Open on from a backup that still carries the old synced `start_tab` wire key. Open on is device-local
+ * now; each TV seeds once from this when it has no local settings yet, then keeps its own choice.
+ */
+export function startTabFromBackup(settings: unknown): StartTab | undefined {
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+    const raw = unwrapSetting((settings as Record<string, unknown>).start_tab);
+    return isStartTab(raw) ? raw : undefined;
+}
 
 /**
  * The TV-relevant settings in a backup's `copy.settings` map. Missing or unreadable keys are left out so the device's

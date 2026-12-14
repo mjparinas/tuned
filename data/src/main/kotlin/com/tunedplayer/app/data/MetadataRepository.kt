@@ -228,8 +228,9 @@ class MetadataRepository(
     }
 
     /**
-     * Titles TMDB recommends from one film or show ([tmdbId]), for For you's "Because you watched…" shelf. Empty without
-     * a key, offline, or when TMDB can't be read. One page; callers cap how many seeds they ask.
+     * Titles TMDB recommends from one film or show ([tmdbId]), for For you's "Because you watched…" shelf and the
+     * Similar titles row on a film or show page. Empty without a key, offline, or when TMDB can't be read. One page;
+     * callers cap how many they keep.
      */
     suspend fun recommendationsWanted(
         tmdbId: Long,

@@ -6,6 +6,7 @@
     <string name="list_name">Ad</string>
     <string name="list_save">Kaydet</string>
     <string name="list_done">Bitti</string>
+    <string name="list_own_premium_hint">Kendi listelerin Premium. Açmak için dokun.</string>
     <string name="lists_manage">Listeleri yönet</string>
     <string name="lists_manage_summary">Kendi listelerinizi yeniden adlandırın veya silin</string>
     <string name="lists_manage_empty">Henüz listeniz yok. Bir kanal veya filmden liste ekleyin.</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">Listeyi sil</string>
     <string name="list_delete_title">“%s” silinsin mi?</string>
     <string name="list_delete_body">Liste silinir ama içindeki kanallar ve filmler yerinde kalır.</string>
+    <string name="settings_double_tap_favourites">Favoriler için çift dokunuş</string>
+    <string name="settings_double_tap_favourites_summary">Favorilere veya bir listeye eklemek için bir postere veya kanala çift dokun. Yanlışlıkla favorilememek için varsayılan olarak kapalı.</string>
 </resources>

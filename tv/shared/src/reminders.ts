@@ -25,11 +25,6 @@ const KEEP = 100;
 export const REMINDER_LEADS = [0, 1, 5, 10, 15, 30] as const;
 export const DEFAULT_REMINDER_LEAD = 5;
 
-/** A lead in minutes the app offers, or null. */
-export function isReminderLead(minutes: unknown): minutes is number {
-    return typeof minutes === "number" && (REMINDER_LEADS as readonly number[]).includes(minutes);
-}
-
 export const remindersKey = (playlistId: string) => `reminders.${playlistId}`;
 
 const same = (a: Pick<Reminder, "channelId" | "start">, b: Pick<Reminder, "channelId" | "start">) =>

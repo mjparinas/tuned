@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANGUAGES, missingKeys } from "@tuned/shared/i18n";
 import { browsePrefs } from "./browse.ts";
-import { REGIONS_COPY } from "./ui/regions-copy.ts";
+import { REGIONS_COPY } from "@tuned/shared/strings/regions-copy";
 
 // Settings › Countries and languages keeps its words beside its lazy screen; every language still has every line.
 test("Countries and languages reads in every language", () => {

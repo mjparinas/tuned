@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Controle remoto</string>
+    <string name="settings_page_remote_summary">Toque duplo em Play/Pausa e atalhos do D-pad ao vivo</string>
+    <string name="settings_remote_header_browse">Navegar</string>
+    <string name="settings_remote_header_live">Enquanto assiste ao vivo</string>
+    <string name="settings_remote_double_play">Toque duplo em Play/Pausa</string>
+    <string name="settings_remote_up">Cima</string>
+    <string name="settings_remote_down">Baixo</string>
+    <string name="settings_remote_left">Esquerda</string>
+    <string name="settings_remote_right">Direita</string>
+    <string name="settings_remote_up_long">Toque longo para cima</string>
+    <string name="settings_remote_down_long">Toque longo para baixo</string>
+    <string name="settings_remote_left_long">Toque longo para a esquerda</string>
+    <string name="settings_remote_right_long">Toque longo para a direita</string>
+    <string name="settings_remote_up_double">Toque duplo para cima</string>
+    <string name="settings_remote_down_double">Toque duplo para baixo</string>
+    <string name="settings_remote_reset">Redefinir teclas do controle</string>
+    <string name="settings_remote_reset_done">Teclas do controle redefinidas</string>
+    <string name="remote_shortcut_default">Padrão</string>
+    <string name="remote_shortcut_search">Pesquisar</string>
+    <string name="remote_shortcut_settings">Configurações</string>
+    <string name="remote_shortcut_whos_watching">Quem está assistindo?</string>
+    <string name="remote_shortcut_profiles">Perfis</string>
+    <string name="remote_live_default">Padrão</string>
+    <string name="remote_live_next_channel">Próximo canal</string>
+    <string name="remote_live_previous_channel">Canal anterior</string>
+    <string name="remote_live_guide">Mini guia</string>
+    <string name="remote_live_recent">Canais recentes</string>
+    <string name="remote_live_last_channel">Último canal</string>
+    <string name="remote_live_info">Info do stream / controles</string>
+    <string name="remote_live_refresh">Atualizar o player</string>
+    <string name="remote_live_none">Não fazer nada</string>
+    <string name="remote_player_refreshed">Atualizando…</string>
+    <string name="remote_player_no_recent">Nenhum canal recente</string>
+</resources>

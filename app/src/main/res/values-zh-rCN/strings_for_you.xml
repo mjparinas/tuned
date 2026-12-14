@@ -8,6 +8,10 @@
     <string name="for_you_hero_favourite">收藏</string>
     <string name="for_you_hero_popular">热门</string>
     <string name="for_you_live_events">今日直播赛事</string>
+    <string name="for_you_on_now_morning">今早正在播出</string>
+    <string name="for_you_on_now_afternoon">下午正在播出</string>
+    <string name="for_you_on_now_evening">今晚正在播出</string>
+    <string name="for_you_on_now_late">深夜正在播出</string>
     <string name="for_you_favourite_channels">收藏的频道</string>
     <string name="for_you_favourite_movies">收藏的电影</string>
     <string name="for_you_favourite_shows">收藏的剧集</string>
@@ -20,5 +24,7 @@
     <string name="for_you_popular_movies">热门电影</string>
     <string name="for_you_popular_shows">热门剧集</string>
     <string name="for_you_hero_page">第 %1$d 个，共 %2$d 个</string>
+    <string name="for_you_kind_movie">电影</string>
+    <string name="for_you_kind_show">剧集</string>
     <string name="for_you_customize">自定义</string>
 </resources>

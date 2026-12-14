@@ -8,6 +8,10 @@
     <string name="for_you_hero_favourite">Preferito</string>
     <string name="for_you_hero_popular">Popolare</string>
     <string name="for_you_live_events">Eventi di oggi</string>
+    <string name="for_you_on_now_morning">In onda stamattina</string>
+    <string name="for_you_on_now_afternoon">In onda questo pomeriggio</string>
+    <string name="for_you_on_now_evening">In onda stasera</string>
+    <string name="for_you_on_now_late">In onda di notte</string>
     <string name="for_you_favourite_channels">Canali preferiti</string>
     <string name="for_you_favourite_movies">Film preferiti</string>
     <string name="for_you_favourite_shows">Serie preferite</string>
@@ -20,5 +24,7 @@
     <string name="for_you_popular_movies">Film popolari</string>
     <string name="for_you_popular_shows">Serie popolari</string>
     <string name="for_you_hero_page">Titolo %1$d di %2$d</string>
+    <string name="for_you_kind_movie">Film</string>
+    <string name="for_you_kind_show">Serie</string>
     <string name="for_you_customize">Personalizza</string>
 </resources>

@@ -5,6 +5,7 @@
     <string name="details_resume">Wznów</string>
     <string name="details_play_source">Odtwórz z</string>
     <string name="details_cast">Obsada</string>
+    <string name="details_similar">Podobne tytuły</string>
     <string name="play_now">Odtwórz teraz</string>
     <string name="details_age_rating">Kategoria wiekowa %1$s</string>
     <string name="details_no_key">W tej wersji oceny, opisy i zwiastuny są niedostępne.</string>

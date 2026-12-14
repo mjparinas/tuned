@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SettingsRemote
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -103,6 +104,13 @@ class SettingsViewModel(
             .map { it.size }
             .stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
+    /** How many live channels are hidden by hand, for the Hidden channels row. */
+    val hiddenChannelsCount =
+        container.db
+            .hiddenChannels()
+            .countFlow()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), 0)
+
     override suspend fun setPin(pin: String) = container.settings.setAdultPin(pin)
 
     override suspend fun unlock(pin: String): PinResult {
@@ -115,7 +123,33 @@ class SettingsViewModel(
 
     override fun matchesLogin(secret: String): Boolean = container.credentials.matches(secret)
 
-    fun refreshNow() = container.scheduler.refreshNow()
+    fun refreshNow() {
+        refreshCancelledFlow.value = false
+        container.scheduler.refreshNow()
+    }
+
+    /**
+     * Cancel a person-started refresh mid-flight (Settings › Guide and refresh). Only the Refresh now / pull /
+     * switch work is stopped; scheduled periods stay. Spinner feedback until WorkManager drops the pending state.
+     */
+    fun cancelRefresh() {
+        if (refreshCancellingFlow.value) return
+        refreshCancellingFlow.value = true
+        viewModelScope.launchSafely("Settings", onError = { refreshCancellingFlow.value = false }) {
+            container.scheduler.cancelRequested()
+            refreshCancelledFlow.value = true
+            refreshCancellingFlow.value = false
+        }
+    }
+
+    private val refreshCancellingFlow = MutableStateFlow(false)
+    private val refreshCancelledFlow = MutableStateFlow(false)
+
+    /** True while Cancel has been tapped and the worker is still being stopped. */
+    val refreshCancelling: StateFlow<Boolean> = refreshCancellingFlow.asStateFlow()
+
+    /** "Refresh cancelled" on the Refresh now row after a cancel, until the next Refresh now. */
+    val refreshCancelled: StateFlow<Boolean> = refreshCancelledFlow.asStateFlow()
 
     /** A refresh the person started is waiting to start or running, for "Refresh now" to say so. */
     val refreshPending =
@@ -370,6 +404,15 @@ enum class SettingsPage(
         BadgeHue.TEAL,
         SettingsSection.WATCHING,
     ),
+
+    /** Android TV / Fire only — filtered out on phones ([visibleOn]). */
+    REMOTE(
+        R.string.settings_page_remote,
+        R.string.settings_page_remote_summary,
+        Icons.Filled.SettingsRemote,
+        BadgeHue.TEAL,
+        SettingsSection.WATCHING,
+    ),
     RELIABILITY(
         R.string.settings_page_reliability,
         R.string.settings_page_reliability_summary,
@@ -385,6 +428,10 @@ enum class SettingsPage(
         SettingsSection.APP,
     ),
     ABOUT(R.string.settings_page_about, R.string.settings_page_about_summary, Icons.Filled.Info, BadgeHue.AMBER, SettingsSection.APP),
+    ;
+
+    /** Remote keys only apply with a D-pad; phones and tablets never list this page. */
+    fun visibleOn(tv: Boolean): Boolean = this != REMOTE || tv
 }
 
 /** The headed groups of Settings' first screen, each one card. */
@@ -422,7 +469,7 @@ fun SettingsScreen(
         } else {
             SettingsSection.entries.forEach { section ->
                 SectionHeader(stringResource(section.title))
-                SettingsPage.entries.filter { it.section == section }.forEach { page ->
+                SettingsPage.entries.filter { it.section == section && it.visibleOn(tv) }.forEach { page ->
                     PageRow(page, open, selected = page == shown, start = start.takeIf { page == (shown ?: SettingsPage.PLAYLISTS) })
                     // Captions is a screen of its own, so it has its own row after Playback.
                     if (page == SettingsPage.PLAYBACK) CaptionsRow(settings, open)
@@ -568,7 +615,8 @@ private fun SettingsResults(
         shown++
         CaptionsRow(settings, onOpen)
     }
-    SettingsPage.entries.forEach { page ->
+    // Search runs on phones only; Remote never appears there.
+    SettingsPage.entries.filter { it.visibleOn(tv = false) }.forEach { page ->
         val count = counts.getValue(page)
         val title = stringResource(page.title)
         val pageMatches = hasWords(title, words)
@@ -622,6 +670,7 @@ private fun SettingsPageContent(
         SettingsPage.CHANNELS -> ChannelsPage(settings, vm, onOpen)
         SettingsPage.GUIDE -> GuidePage(settings, vm)
         SettingsPage.PLAYBACK -> PlaybackPage(settings, vm)
+        SettingsPage.REMOTE -> RemotePage(settings, vm)
         SettingsPage.RELIABILITY -> ReliabilityPage(settings, vm, onOpen)
         SettingsPage.APPEARANCE -> AppearancePage(settings, vm, onOpen)
         SettingsPage.ABOUT -> AboutPage(settings, vm, onOpen)

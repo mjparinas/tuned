@@ -5,6 +5,7 @@
     <string name="details_resume">Devam et</string>
     <string name="details_play_source">Şuradan oynat</string>
     <string name="details_cast">Oyuncular</string>
+    <string name="details_similar">Benzer başlıklar</string>
     <string name="play_now">Şimdi oynat</string>
     <string name="details_age_rating">Yaş sınırı %1$s</string>
     <string name="details_no_key">Bu derlemede puanlar, özetler ve fragmanlar kullanılamıyor.</string>

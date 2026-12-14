@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Procurando legendas…</string>
     <string name="subtitle_search_downloading">Baixando legendas…</string>
     <string name="subtitle_search_added">Legendas adicionadas do OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">Legendas como no episódio anterior</string>
     <string name="subtitle_search_none">Nenhuma legenda encontrada para este vídeo</string>
     <string name="subtitle_search_no_key">A busca de legendas não está disponível nesta versão</string>
     <string name="subtitle_search_bad_key">O OpenSubtitles recusou a chave deste app. Tente de novo depois da próxima atualização.</string>

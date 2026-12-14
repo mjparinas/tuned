@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">सबटाइटल खोजे जा रहे हैं…</string>
     <string name="subtitle_search_downloading">सबटाइटल डाउनलोड हो रहे हैं…</string>
     <string name="subtitle_search_added">OpenSubtitles से सबटाइटल जोड़े गए</string>
+    <string name="subtitle_search_from_last_episode">पिछले एपिसोड जैसे सबटाइटल</string>
     <string name="subtitle_search_none">इस वीडियो के लिए कोई सबटाइटल नहीं मिला</string>
     <string name="subtitle_search_no_key">इस बिल्ड में सबटाइटल खोज उपलब्ध नहीं है</string>
     <string name="subtitle_search_bad_key">OpenSubtitles ने इस ऐप की कुंजी अस्वीकार कर दी। अगले अपडेट के बाद फिर कोशिश करें।</string>

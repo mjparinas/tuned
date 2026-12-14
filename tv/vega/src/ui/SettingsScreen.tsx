@@ -5,6 +5,7 @@ import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-ke
 import { CAPTION_EDGES, CAPTION_FONTS, nextChoice, resetCaptionStyle, type CaptionStyle } from "@tuned/shared/captions";
 import type { ImportProgress } from "@tuned/shared/history-import";
 import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
+import { SKIP_RECAP_MS } from "@tuned/shared/recap";
 import { FOR_YOU_WORDS } from "@tuned/shared/for-you-strings";
 import { nextStartTab } from "@tuned/shared/for-you";
 import type { StartTab } from "@tuned/shared/settings-sync";
@@ -18,7 +19,7 @@ import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextCol
 import { CAPTION_LANGUAGES, hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
 import { eta } from "../core/progress";
 import { BUNDLED_WHATS_NEW } from "../platform/releaseNotes";
-import { CaptionPreview, languageName } from "./Captions";
+import { CaptionPreview, languagePriorityName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button as ActionButton, Focusable, OneLineCode, Screen, Spinner } from "./parts";
 import { PlayerPrefsRows } from "./PlayerPrefsSection";
@@ -452,12 +453,12 @@ function CaptionsSection({ model, state }: { model: AppModel; state: State }) {
             <Toggle label={t.captionsReplay} hint={t.captionsReplayHint} on={style.replay} onChange={(replay) => set({ replay })} />
             <Choice
                 label={t.captionLanguage}
-                value={languageName(style.language)}
+                value={languagePriorityName(style.language)}
                 onPress={() => set({ language: nextLanguage(style.language) })}
             />
             <Choice
                 label={t.audioLanguage}
-                value={languageName(prefs.audioLanguage)}
+                value={languagePriorityName(prefs.audioLanguage)}
                 onPress={() => void model.setCaptions({ ...prefs, audioLanguage: nextLanguage(prefs.audioLanguage) })}
             />
             <CaptionPreview style={style} />
@@ -917,6 +918,14 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                 const choices = [0, 30_000, 60_000, 85_000, 90_000, 120_000] as const;
                                 const at = choices.indexOf(state.prefs.skipIntroMs as (typeof choices)[number]);
                                 void model.setPrefs({ skipIntroMs: choices[(at + 1) % choices.length] });
+                            }}
+                        />
+                        <Choice
+                            label={t.skipRecapSetting}
+                            value={state.prefs.skipRecapMs === 0 ? t.skipIntroOff : t.seconds(state.prefs.skipRecapMs / 1000)}
+                            onPress={() => {
+                                const at = SKIP_RECAP_MS.indexOf(state.prefs.skipRecapMs as (typeof SKIP_RECAP_MS)[number]);
+                                void model.setPrefs({ skipRecapMs: SKIP_RECAP_MS[(at + 1) % SKIP_RECAP_MS.length] });
                             }}
                         />
                         <Choice

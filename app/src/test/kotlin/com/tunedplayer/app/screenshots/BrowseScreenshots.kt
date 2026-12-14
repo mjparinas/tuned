@@ -52,6 +52,7 @@ import com.tunedplayer.app.ui.ShowRoute
 import com.tunedplayer.app.ui.browse.FirstDownload
 import com.tunedplayer.app.ui.browse.FirstRun
 import com.tunedplayer.app.ui.browse.HomeRail
+import com.tunedplayer.app.ui.browse.ProfileQuickMenu
 import com.tunedplayer.app.ui.browse.RefreshBar
 import com.tunedplayer.app.ui.browse.UpdatingBar
 import kotlinx.coroutines.Dispatchers
@@ -239,6 +240,29 @@ class BrowseScreenshots : Screenshots() {
         then = {
             compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
         },
+    )
+
+    /**
+     * For you hero under-card: kind · genre · year · runtime and age badge from the device TMDB cache (SWIPTV-style).
+     * Stays on the hero — do not scroll to shelves. Inspection mode (see [Screenshots.shot]) keeps the carousel from
+     * advancing while device-cache blurbs fill the meta line.
+     */
+    @Test
+    fun forYouHero() = shot(
+        "browse-for-you-hero",
+        HomeRoute,
+        // Meta line from Harbour Town's cached show row (Show · Drama · 2024 · 45m) plus the TV-14 badge.
+        wait = "Show · Drama · 2024 · 45m",
+        settings = DARK.copy(startTab = StartTab.HOME),
+    )
+
+    /** For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). */
+    @Test
+    fun forYouHeroHidden() = shot(
+        "browse-for-you-hero-hidden",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME, showForYouHero = false),
     )
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
@@ -510,6 +534,46 @@ class BrowseScreenshots : Screenshots() {
     fun showsWithProfiles() =
         shot("browse-shows-profiles", HomeRoute, wait = "Snowline", settings = DARK.copy(startTab = StartTab.SHOWS, profileCount = 2))
 
+    /** Profile badge quick menu: Switch profile / playlist, Refresh, Settings, Incognito (docs/decisions/profiles.md). */
+    @Test
+    fun profileQuickMenu() = shot(
+        "browse-profile-quick-menu",
+        HomeRoute,
+        wait = text(R.string.profile_incognito),
+        settings = DARK.copy(profileCount = 2),
+        overlay = {
+            ProfileQuickMenu(
+                kidsProfile = false,
+                refreshing = false,
+                onDismiss = {},
+                onSwitchProfile = {},
+                onSwitchPlaylist = {},
+                onRefreshNow = {},
+                onOpenSettings = {},
+            )
+        },
+    )
+
+    /** Kids profile: quick menu only offers Switch profile. */
+    @Test
+    fun profileQuickMenuKids() = shot(
+        "browse-profile-quick-menu-kids",
+        HomeRoute,
+        wait = text(R.string.profile_switch),
+        settings = DARK.copy(profileCount = 2, kidsProfile = true),
+        overlay = {
+            ProfileQuickMenu(
+                kidsProfile = true,
+                refreshing = false,
+                onDismiss = {},
+                onSwitchProfile = {},
+                onSwitchPlaylist = {},
+                onRefreshNow = {},
+                onOpenSettings = {},
+            )
+        },
+    )
+
     @Test
     @Config(qualifiers = TV)
     fun liveTvOnTvWithProfiles() =
@@ -528,9 +592,10 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun movie() = shot("browse-movie", MovieRoute(SampleData.MOVIE_IDS), wait = "Northern Lights")
 
-    @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = "Maple News 24")
+    /** Catch-up channel guide: logo strip, day groups and a one-line synopsis (SWIPTV Replays polish). */
+    @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = text(R.string.catchup_channels))
 
-    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = "Maple News 24", settings = LIGHT)
+    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = text(R.string.catchup_channels), settings = LIGHT)
 
     @Test fun search() = shot("browse-search", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
 
@@ -575,7 +640,7 @@ class BrowseScreenshots : Screenshots() {
     @Config(qualifiers = TV)
     fun searchOnTv() = shot("browse-search-tv", SearchRoute("northern lights"), wait = "Northern Lights")
 
-    @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
+    @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_hub_hint))
 
     /** Pay-per-view slots with no guide: the events come from their names, one with a time and one without. */
     @Test
