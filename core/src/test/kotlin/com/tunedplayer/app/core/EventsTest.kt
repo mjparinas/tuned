@@ -38,6 +38,9 @@ class EventsTest {
         assertEquals(Events.Sport.HOCKEY, Events.sportKind("NHL: Leafs vs. Canucks"))
         assertEquals(Events.Sport.MOTORSPORT, Events.sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"))
         assertEquals(Events.Sport.OTHER, Events.sportKind("Leafs vs. Canucks"))
+        assertEquals(Events.Sport.SOCCER, Events.sportKind("Liverpool vs. AFC Bournemouth"))
+        assertEquals(Events.Sport.SOCCER, Events.sportKind("Washington Spirit vs. Vancouver Rise FC Academy"))
+        assertEquals(Events.Sport.OTHER, Events.sportKind("Bayern vs. Barcelona"))
     }
 
     @Test

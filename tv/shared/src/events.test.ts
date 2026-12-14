@@ -138,9 +138,51 @@ test("a date and a weekday are read", () => {
         title: "Lakers vs Celtics",
         start: at(2026, 11, 25, 19, 30, -5),
     });
+    assert.deepEqual(parse("NBA 03 - Lakers vs Celtics (2026-11-25 19:30:00)"), {
+        title: "Lakers vs Celtics",
+        start: at(2026, 11, 25, 19, 30, -5),
+    });
     assert.deepEqual(parse("LALIGA 2: Real Madrid vs Barcelona Nov 26 3pm ET"), {
         title: "Real Madrid vs Barcelona",
         start: at(2026, 11, 26, 15, 0, -5),
+    });
+});
+
+test("Paramount-style country tag and ISO seconds come off", () => {
+    assert.deepEqual(parse("US (Paramount 006) | Liverpool vs. AFC Bournemouth (2026-12-16 15:00:00)"), {
+        title: "Liverpool vs. AFC Bournemouth",
+        start: at(2026, 12, 16, 15, 0, -5),
+    });
+    assert.deepEqual(parse("US (Paramount 008) | Bayern vs. Barcelona (2026-12-16 15:00:10)"), {
+        title: "Bayern vs. Barcelona",
+        start: at(2026, 12, 16, 15, 0, -5) + 10_000,
+    });
+    assert.deepEqual(parse("US (Peacock 003) | Bills vs. Chiefs (2026-11-21 20:30:00)"), {
+        title: "Bills vs. Chiefs",
+        start: at(2026, 11, 21, 20, 30, -5),
+    });
+    assert.deepEqual(parse("US (P+) Liverpool vs. Arsenal (2026-11-21 15:00:00)"), {
+        title: "Liverpool vs. Arsenal",
+        start: at(2026, 11, 21, 15, 0, -5),
+    });
+    assert.deepEqual(parse("(Apple) (MLS) 002 |  New England vs. Philadelphia  (2026-11-21 13:55:00)"), {
+        title: "New England vs. Philadelphia",
+        start: at(2026, 11, 21, 13, 55, -5),
+    });
+    assert.deepEqual(parse("(MX) (VIX 01) | Japón vs. Colombia (2026-11-21 07:15:00)"), {
+        title: "Japón vs. Colombia",
+        start: at(2026, 11, 21, 7, 15, -5),
+    });
+});
+
+test("End/Next/Live rows with European dates clean up", () => {
+    assert.deepEqual(parse("End | Rockets vs. Nuggets | all | 21-11-2026 | 00:00 (GMT) | 8K EXCLUSIVE | FR: SOCCER PPV 3"), {
+        title: "Rockets vs. Nuggets",
+        start: at(2026, 11, 21, 0, 0, 0),
+    });
+    assert.deepEqual(parse("Next | Arsenal vs. Dortmund | all | 24-11-2026 | 15:00 (GMT) | 8K EXCLUSIVE | FR: SOCCER PPV 1"), {
+        title: "Arsenal vs. Dortmund",
+        start: at(2026, 11, 24, 15, 0, 0),
     });
 });
 

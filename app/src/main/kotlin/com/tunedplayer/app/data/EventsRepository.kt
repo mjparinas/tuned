@@ -20,13 +20,15 @@ class EventsRepository(
     private val settings: SettingsRepository,
     private val reminders: Reminders,
 ) {
-    /** Events from now until [AHEAD_MS] ahead: live ones first, then by start. */
+    /** Events from now until the guide window ahead: live ones first, then by start. */
     suspend fun events(now: Long = System.currentTimeMillis()): List<Events.Event> {
         val s = settings.settings.first()
+        // At least 36 hours; follow Settings › Guide days so ISO-dated channel names (tomorrow + 1) still appear.
+        val aheadMs = maxOf(AHEAD_MS, s.guideDays.coerceIn(1, 14) * DAY_MS)
         val rows =
             db
                 .events()
-                .eventProgrammes(now, now + AHEAD_MS, s.hiddenKeys(), s.showAdult)
+                .eventProgrammes(now, now + aheadMs, s.hiddenKeys(), s.showAdult)
         val channels =
             attempt(TAG, "Couldn't read event channel names") {
                 db.events().eventChannels(s.hiddenKeys(), s.showAdult)
@@ -45,7 +47,7 @@ class EventsRepository(
             attempt(TAG, "Couldn't read events from channel names") {
                 val unlisted =
                     channels.filter { it.itemId !in listed }.map { ChannelEvents.Channel(it.itemId, it.name) }
-                val named = ChannelEvents.find(unlisted, now, now + AHEAD_MS, TimeZones.resolve(s.timeZone))
+                val named = ChannelEvents.find(unlisted, now, now + aheadMs, TimeZones.resolve(s.timeZone))
                 Events.withNamed(fromGuide, named, now)
             }.getOrDefault(fromGuide)
         }
@@ -105,6 +107,7 @@ class EventsRepository(
     companion object {
         private const val TAG = "Events"
         const val AHEAD_MS = 36 * 3_600_000L
+        private const val DAY_MS = 24 * 3_600_000L
 
         /** The key ([Reminders.key]) of [event]'s alert. */
         fun alertKey(event: Events.Event): String = Reminders.key(event.channels.firstOrNull() ?: 0, event.start)

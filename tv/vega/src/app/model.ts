@@ -64,7 +64,7 @@ import {
 import { hiddenRegionSet, hiddenRegionsFrom, regionCounts, regionKey } from "@tuned/shared/regions";
 import {
     ChannelHealth,
-    EVENTS_AHEAD_MS,
+    eventsAheadMs,
     eventsInNames,
     followsFromBackup,
     groupEvents,
@@ -4213,7 +4213,7 @@ export class AppModel {
      */
     buildEvents(now = Date.now()): void {
         const sports = this.sportsChannels();
-        const to = now + EVENTS_AHEAD_MS;
+        const to = now + eventsAheadMs(this.state.prefs.guideDays);
         const rows: EventProgramme[] = [];
         for (const c of sports) {
             for (const p of this.state.grid[c.id] ?? []) {
