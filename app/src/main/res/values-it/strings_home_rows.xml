@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Mostra, nascondi e riordina Continua a guardare, Preferiti e altro</string>
     <string name="settings_home_rows_hint">Le modifiche valgono subito su Per te, Film e Serie. Personalizza su Per te apre questo elenco. Eventi live è il chip su Live TV. La watchlist Trakt compare quando hai effettuato l\'accesso a Trakt.</string>
     <string name="home_row_trakt_watchlist">Watchlist Trakt</string>
+    <string name="settings_show_for_you_hero">Mostra In evidenza</string>
+    <string name="settings_show_for_you_hero_summary">Carosello hero in alto su Per te</string>
+    <string name="settings_hero_auto_advance">Avanza In evidenza automaticamente</string>
+    <string name="settings_hero_auto_advance_summary">Scorre i titoli In evidenza ogni pochi secondi. Tuned non scorre all\'infinito le righe home; avanza solo l\'hero.</string>
 </resources>

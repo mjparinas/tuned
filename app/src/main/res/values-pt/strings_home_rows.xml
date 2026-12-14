@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Mostrar, ocultar e reordenar Continuar assistindo, Favoritos e mais</string>
     <string name="settings_home_rows_hint">As alterações aplicam-se de imediato em Para você, Filmes e Séries. Personalizar em Para você abre esta lista. Eventos ao vivo é o chip da TV ao vivo. A lista do Trakt aparece quando você está ligado ao Trakt.</string>
     <string name="home_row_trakt_watchlist">Lista do Trakt</string>
+    <string name="settings_show_for_you_hero">Mostrar Destaques</string>
+    <string name="settings_show_for_you_hero_summary">Carrossel em destaque no topo de Para você</string>
+    <string name="settings_hero_auto_advance">Avançar Destaques automaticamente</string>
+    <string name="settings_hero_auto_advance_summary">Passa pelos títulos em Destaque a cada poucos segundos. O Tuned não faz rolagem infinita das linhas da página inicial; isso só avança o hero.</string>
 </resources>

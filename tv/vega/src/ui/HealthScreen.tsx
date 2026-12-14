@@ -122,12 +122,17 @@ export function HealthScreen({ model, state }: { model: AppModel; state: State }
                     <Button label={t.back} onPress={() => model.go("settings")} />
                 </View>
                 {progress ? <Line text={`${t.healthProgress(progress.done, progress.total)}${left ? ` · ${left}` : ""}`} /> : null}
+                {progress ? (
+                    <Line
+                        text={`${t.healthWorking(progress.working)} · ${t.healthFailed(progress.failed)} · ${t.healthScanHidden(progress.hidden)} · ${t.healthScanRestored(progress.restored)}`}
+                    />
+                ) : null}
                 {progress ? <Line text={t.healthWhileScanning} /> : null}
                 {summary && !progress ? (
                     <>
                         <Line text={t.healthLastScan(new Date(summary.finishedAt).toLocaleString())} />
                         <Line
-                            text={`${t.healthWorking(summary.working)} · ${t.healthFailed(summary.failed)} · ${t.healthUnsure(summary.unsure)}`}
+                            text={`${t.healthWorking(summary.working)} · ${t.healthFailed(summary.failed)} · ${t.healthUnsure(summary.unsure)} · ${t.healthScanHidden(summary.hidden)} · ${t.healthScanRestored(summary.restored)}`}
                         />
                         {summary.outcome === "NO_INTERNET" ? <Line text={t.healthStoppedInternet} tone="bad" /> : null}
                         {summary.outcome === "SERVER_DOWN" ? <Line text={t.healthStoppedServer} tone="bad" /> : null}

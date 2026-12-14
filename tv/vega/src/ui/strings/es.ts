@@ -114,6 +114,8 @@ export const es: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("es")} funcionando`,
     healthFailed: (n: number) => `${n.toLocaleString("es")} fallaron`,
     healthUnsure: (n: number) => `${n.toLocaleString("es")} sin juzgar`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("es")} ocultos`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("es")} restaurados`,
     healthStoppedInternet: "El escaneo se detuvo porque no había internet. No se culpó a ningún canal.",
     healthStoppedServer: "El escaneo se detuvo porque el servidor no enviaba streams. No se culpó a ningún canal.",
     healthStoppedBusy:

@@ -190,6 +190,12 @@
     <string name="profile_delete_confirm">Eliminare %1$s? Vengono eliminati anche i suoi preferiti, la cronologia e l\'elenco Guarda più tardi.</string>
     <string name="profile_delete_button">Elimina</string>
     <string name="profile_switch">Cambia profilo</string>
+    <string name="profile_menu">Menu profilo</string>
+    <string name="profile_menu_incognito">Menu profilo, Navigazione in incognito attiva</string>
+    <string name="profile_menu_title">Profilo</string>
+    <string name="profile_switch_playlist">Cambia playlist</string>
+    <string name="profile_incognito">Navigazione in incognito</string>
+    <string name="profile_incognito_summary">Non salva Continua a guardare, la cronologia né lo scrobble mentre è attiva. I preferiti funzionano ancora.</string>
     <string name="settings_profiles">Profili</string>
     <string name="settings_profiles_summary_one">Aggiungi persone e profili bambini, ognuno con i propri preferiti e la propria cronologia</string>
     <string name="settings_guide_in_list">Mostra cosa va in onda nell\'elenco dei canali</string>

@@ -194,6 +194,12 @@
     <string name="profile_delete_confirm">Удалить %1$s? Избранное, история и список «Посмотреть позже» тоже удалятся.</string>
     <string name="profile_delete_button">Удалить</string>
     <string name="profile_switch">Сменить профиль</string>
+    <string name="profile_menu">Меню профиля</string>
+    <string name="profile_menu_incognito">Меню профиля, инкогнито включено</string>
+    <string name="profile_menu_title">Профиль</string>
+    <string name="profile_switch_playlist">Сменить плейлист</string>
+    <string name="profile_incognito">Инкогнито</string>
+    <string name="profile_incognito_summary">Пока включено, не сохраняет «Продолжить просмотр», историю и скробблинг. Избранное работает.</string>
     <string name="settings_profiles">Профили</string>
     <string name="settings_profiles_summary_one">Добавляйте людей и детские профили, у каждого своё избранное и история</string>
     <string name="settings_guide_in_list">Показывать текущую передачу в списке каналов</string>

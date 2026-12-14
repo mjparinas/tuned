@@ -111,6 +111,8 @@ export const ar: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("ar")} تعمل`,
     healthFailed: (n: number) => `${n.toLocaleString("ar")} فشلت`,
     healthUnsure: (n: number) => `${n.toLocaleString("ar")} لم تُحكم`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("ar")} مخفية`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("ar")} مُستعادة`,
     healthStoppedInternet: "توقف الفحص لأن الإنترنت كان مقطوعًا. لم تُلَم أي قناة على ذلك.",
     healthStoppedServer: "توقف الفحص لأن الخادم لم يكن يرسل أي بث. لم تُلَم أي قناة على ذلك.",
     healthStoppedBusy: "توقف الفحص لأن حسابك كان يستخدم كل اتصالاته، على الأرجح على جهاز آخر. حاول مرة أخرى لاحقًا.",
