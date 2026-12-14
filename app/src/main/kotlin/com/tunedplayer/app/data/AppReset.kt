@@ -98,6 +98,7 @@ class AppReset(
                     step("the database") { c.db.wipe(if (keepDownloads) KEPT_WITH_DOWNLOADS else emptySet()) },
                     step("the settings") { c.settings.reset() },
                     step("the learned intros") { IntroStore(context).clear() },
+                    step("the remembered OpenSubtitles picks") { SubtitlePickStore(context).clear() },
                     step("the series recording rules") { SeriesRuleStore(context).clear() },
                     step("the remembered playback tracks") { clearPlaybackTrackChoices(context) },
                     step("the chosen filters") { c.browseFilters.clear() },

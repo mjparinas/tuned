@@ -79,14 +79,16 @@ private val HeroShape = RoundedCornerShape(20.dp)
 private val AgeBadgeShape = RoundedCornerShape(4.dp)
 
 /**
- * For you's hero: a wide picture, what the title is, Play when the stream is clear, and More info. It advances on its
- * own and waits while a finger or the remote is on it. On a TV the remote starts on Play when there is one. A soft
- * poster-colour glow sits behind the card (device palette when the art is cached); nothing previews a stream.
+ * For you's hero: a wide picture, what the title is, Play when the stream is clear, and More info. When
+ * [autoAdvance] is on it advances on its own and waits while a finger or the remote is on it. On a TV the remote
+ * starts on Play when there is one. A soft poster-colour glow sits behind the card (device palette when the art is
+ * cached); nothing previews a stream.
  */
 @Composable
 internal fun HeroCarousel(
     slides: List<HeroSlide>,
     modifier: Modifier = Modifier,
+    autoAdvance: Boolean = true,
     onPlay: (HeroSlide) -> Unit,
     onMoreInfo: (HeroSlide) -> Unit,
 ) {
@@ -104,8 +106,8 @@ internal fun HeroCarousel(
     val inspecting = LocalInspectionMode.current
     // Settled, not current: currentPage flips at the scroll midpoint and would restart this effect,
     // cancelling animateScrollToPage and leaving the backdrop half between slides.
-    LaunchedEffect(settled, paused, slides.size, still, inspecting) {
-        if (inspecting || paused || slides.size < 2) return@LaunchedEffect
+    LaunchedEffect(settled, paused, slides.size, still, autoAdvance, inspecting) {
+        if (inspecting || !autoAdvance || paused || slides.size < 2) return@LaunchedEffect
         delay(ADVANCE_MS)
         if (pager.isScrollInProgress) return@LaunchedEffect
         val next = heroNextPage(pager.settledPage.coerceIn(0, slides.lastIndex), slides.size)

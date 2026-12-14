@@ -5,6 +5,7 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.AppContainer
 import com.tunedplayer.app.core.CloudSync
+import com.tunedplayer.app.data.Incognito
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.CloudSyncWorker
@@ -15,6 +16,7 @@ import kotlinx.coroutines.launch
 /**
  * Where each film and episode was left, saved every few seconds, and live channel visits for Live TV › Recent.
  * Continue watching is films and episodes only; live never stores a resume position ([LibraryDao.saveProgress]).
+ * Skips every write while [Incognito] is on.
  */
 internal class PlaybackProgress(
     private val app: AppContainer,
@@ -30,6 +32,7 @@ internal class PlaybackProgress(
 
     /** Live channels go into history with no position, for Live TV › Recent — never Continue watching. */
     fun rememberChannel(id: Long) {
+        if (!Incognito.allowsHistoryWrites()) return
         app.appScope.launch {
             app.db.library().saveProgress(HistoryEntity(id, 0, 0, System.currentTimeMillis()))
         }
@@ -49,6 +52,7 @@ internal class PlaybackProgress(
         exo: ExoPlayer,
         context: Context? = null,
     ) {
+        if (!Incognito.allowsHistoryWrites()) return
         val id =
             exo.currentMediaItem
                 ?.mediaId
@@ -68,6 +72,7 @@ internal class PlaybackProgress(
         exo: ExoPlayer,
         context: Context,
     ) {
+        if (!Incognito.allowsHistoryWrites()) return
         val id = exo.currentMediaItem?.mediaId?.toLongOrNull()
         val position = exo.currentPosition
         val duration = exo.duration
