@@ -243,7 +243,8 @@ class BrowseScreenshots : Screenshots() {
 
     /**
      * For you hero under-card: kind · genre · year · runtime and age badge from the device TMDB cache (SWIPTV-style).
-     * Stays on the hero — do not scroll to shelves.
+     * Stays on the hero — do not scroll to shelves. Inspection mode (see [Screenshots.shot]) keeps the carousel from
+     * advancing while device-cache blurbs fill the meta line.
      */
     @Test
     fun forYouHero() = shot(

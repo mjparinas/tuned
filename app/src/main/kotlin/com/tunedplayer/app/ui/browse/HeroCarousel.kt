@@ -50,6 +50,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -98,10 +99,13 @@ internal fun HeroCarousel(
     val page = pager.currentPage.coerceIn(0, slides.lastIndex)
     val settled = pager.settledPage.coerceIn(0, slides.lastIndex)
     val slide = slides[page]
+    // Previews and screenshot tests set inspection mode; advancing there races the virtual clock past Harbour Town
+    // before device-cache blurbs paint the meta line.
+    val inspecting = LocalInspectionMode.current
     // Settled, not current: currentPage flips at the scroll midpoint and would restart this effect,
     // cancelling animateScrollToPage and leaving the backdrop half between slides.
-    LaunchedEffect(settled, paused, slides.size, still) {
-        if (paused || slides.size < 2) return@LaunchedEffect
+    LaunchedEffect(settled, paused, slides.size, still, inspecting) {
+        if (inspecting || paused || slides.size < 2) return@LaunchedEffect
         delay(ADVANCE_MS)
         if (pager.isScrollInProgress) return@LaunchedEffect
         val next = heroNextPage(pager.settledPage.coerceIn(0, slides.lastIndex), slides.size)
