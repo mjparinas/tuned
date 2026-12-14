@@ -1,6 +1,5 @@
 package com.tunedplayer.app.player
 
-import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -104,6 +103,13 @@ class PlayerActivity : FragmentActivity() {
             casting = { cast?.casting == true },
             holdOpen = { autoTune?.searching == true || backups.searching },
         )
+    }
+
+    /** VOD scrubbing thumbnails from the same player; see [ScrubPreview]. */
+    private val scrubPreview by lazy {
+        ScrubPreview(this, { playerView }, { player }, { settings.vodScrubPreview }, ::live, { cast?.casting == true }) {
+            playerAccent(this, settings.accent, settings.dynamicColour)
+        }
     }
 
     /** Picture size, frame rate and sound under the title; see [InfoPills]. */
@@ -400,6 +406,7 @@ class PlayerActivity : FragmentActivity() {
         zap.attach(root)
         levelBars.attach(root)
         stallBuffer.attach(root)
+        scrubPreview.attach(root)
         castScreen.attach(root, playerView)
         audioOnly =
             PlayerAudioOnly(this, root, {
@@ -457,13 +464,13 @@ class PlayerActivity : FragmentActivity() {
         tools.addButton(recorder.button)
     }
 
-    @SuppressLint("ClickableViewAccessibility") // PlayerGestures performs the click once a single tap is confirmed
     private fun setUpGestures() {
-        val g =
-            PlayerGestures(
-                activity = this,
-                playerView = playerView,
-                isLive = ::live,
+        gestures =
+            PlayerGestures.install(
+                this,
+                playerView,
+                ::live,
+                levelBars,
                 onSeek = { forward ->
                     playerView.player?.let { p ->
                         if (forward) p.seekForward() else p.seekBack()
@@ -472,10 +479,7 @@ class PlayerActivity : FragmentActivity() {
                     }
                 },
                 onChannel = { next -> playerView.player?.let { p -> if (next) p.seekToNextMediaItem() else p.seekToPreviousMediaItem() } },
-                bars = levelBars,
             )
-        gestures = g
-        playerView.setOnTouchListener(g)
     }
 
     /** A cast began or ended, or the TV changed: the controls show the TV, and what can't work there is greyed out. */
@@ -485,6 +489,7 @@ class PlayerActivity : FragmentActivity() {
         tools.onControls(View.VISIBLE)
         recorder.onControls(View.VISIBLE)
         pills.update()
+        scrubPreview.applyMode()
     }
 
     /** Auto-tune: queue the channels for an event, best first, and let [AutoTune] find one that plays. */
@@ -542,6 +547,7 @@ class PlayerActivity : FragmentActivity() {
             ) { zap.flip(exo, it) }
         playerView.player = shown
         shown.addListener(extras.listener)
+        scrubPreview.bind(exo, live)
         tools.onTracks(shown.currentTracks)
         // Media buttons and the Assistant act through the same player as the on-screen controls.
         session.attach(shown)
@@ -595,12 +601,6 @@ class PlayerActivity : FragmentActivity() {
             }
         siblingsJob = launchDeferredQueue(deferSiblings, lifecycleScope, container, settings, item, target)
     }
-
-    /** A saved download or a recording, which play from the device and open no connection. */
-    private fun playsFromDevice(
-        item: ItemEntity,
-        saved: Map<Long, *>,
-    ): Boolean = item.id in saved || item.url.startsWith("file:")
 
     private fun buildPlayer(live: Boolean): ExoPlayer {
         // Streams over OkHttp (through the live rewind copy on live TV), with the headers the playlist asks for;
@@ -765,19 +765,13 @@ class PlayerActivity : FragmentActivity() {
         reconnect.stop()
         background.release()
         session.release()
+        scrubPreview.release()
         // The stream closes before downloads carry on, so the provider never sees two connections.
         player?.release()
         player = null
         container.account.noStreamSince = System.currentTimeMillis()
         MiniPlayer.playerClosed(container)
         super.onDestroy()
-    }
-
-    /** A download or scheduled recording stopped as the player opened hangs up first: never two connections. */
-    private suspend fun awaitHangUp() {
-        withTimeoutOrNull(DOWNLOAD_STOP_MS) {
-            combine(container.downloadOpen, container.recordingOpen) { down, rec -> down || rec }.first { !it }
-        }
     }
 
     companion object {
@@ -793,7 +787,6 @@ class PlayerActivity : FragmentActivity() {
         internal const val EXTRA_UNTIL = "catchup_until"
         internal const val EXTRA_TITLE = "catchup_title"
         internal const val EXTRA_RECORDING = "recording"
-        private const val DOWNLOAD_STOP_MS = 2_000L
 
         fun intent(
             context: Context,
@@ -851,3 +844,18 @@ class PlayerActivity : FragmentActivity() {
         }
     }
 }
+
+/** A saved download or a recording, which play from the device and open no connection. */
+private fun playsFromDevice(
+    item: ItemEntity,
+    saved: Map<Long, *>,
+): Boolean = item.id in saved || item.url.startsWith("file:")
+
+/** A download or scheduled recording stopped as the player opened hangs up first: never two connections. */
+private suspend fun PlayerActivity.awaitHangUp() {
+    withTimeoutOrNull(DOWNLOAD_STOP_MS) {
+        combine(container.downloadOpen, container.recordingOpen) { down, rec -> down || rec }.first { !it }
+    }
+}
+
+private const val DOWNLOAD_STOP_MS = 2_000L

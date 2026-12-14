@@ -79,7 +79,6 @@ class MovieSortTest {
                 onOpenShow = { _, _ -> },
                 onOpenGuide = {},
                 onOpenMovie = {},
-                onOpenPerson = {},
                 onOpenSettings = {},
                 onOpenProfiles = {},
                 onOpenSearch = {},

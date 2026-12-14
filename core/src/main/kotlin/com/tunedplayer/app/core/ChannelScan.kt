@@ -112,21 +112,6 @@ object ChannelScan {
         val hidden: Boolean get() = !kept && failures >= HIDE_AFTER
     }
 
-    /** Whether saving [next] after [previous] newly hides the channel or brings it back. */
-    enum class HideChange { NONE, HIDDEN, RESTORED }
-
-    fun hideChange(
-        previous: Record?,
-        next: Record,
-    ): HideChange {
-        val wasHidden = previous?.hidden == true
-        return when {
-            wasHidden && !next.hidden -> HideChange.RESTORED
-            !wasHidden && next.hidden -> HideChange.HIDDEN
-            else -> HideChange.NONE
-        }
-    }
-
     fun afterOk(
         previous: Record?,
         now: Long,

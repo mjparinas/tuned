@@ -538,14 +538,15 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 
 ## Episode queue, Skip intro and playback speed
 
-| Behaviour                                               | Android TV                       | Samsung                                      | Vega                 |
-| ------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
-| Sibling episode queue; Next episode in last 10% (≤90 s) | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
-| Auto-play next episode (Settings)                       | Yes                              | Yes                                          | Yes                  |
-| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`)                  | Yes                  |
-| Skip credits (Settings length + learned per show)       | Yes (`CreditsSkip`)              | Yes (`@tuned/shared/credits`)                | Yes                  |
-| VOD playback speed 0.25×–2×; not live                   | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
-| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | Yes (`copy.intros` via backup-sync)          | Yes                  |
+| Behaviour                                                | Android TV                       | Samsung                                      | Vega                 |
+| -------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
+| Sibling episode queue; Next episode in last 10% (≤90 s)  | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
+| Auto-play next episode (Settings)                        | Yes                              | Yes                                          | Yes                  |
+| Skip intro (Settings length + learned per show)          | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`)                  | Yes                  |
+| Skip intro / credits auto-selected when shown (OK skips) | Yes (`setSkipVisible`)           | Yes (`SkipOffer` / `data-start`)             | Yes (`start`)        |
+| Skip credits (Settings length + learned per show)        | Yes (`CreditsSkip`)              | Yes (`@tuned/shared/credits`)                | Yes                  |
+| VOD playback speed 0.25×–2×; not live                    | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
+| Learned intros sync with the Tuned account               | Yes (`IntroStore` in sync copy)  | Yes (`copy.intros` via backup-sync)          | Yes                  |
 
 **Gap:** Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`). Learned intros use Android's showKey map (`startMs:endMs`) in `copy.intros` on both TVs. **Skip credits** (Melvin, 2026-12-05; [player](player.md)) is the same on all four: the button for the last part of an episode with a next one, Settings' length or the show's learned one, kept in that same map as `credits|<showKey>` → `0:<lengthMs>`. On the TVs the Next episode button on the controls is the only press that teaches, since a remote has no other way to the next episode.
 

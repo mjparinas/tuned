@@ -12,6 +12,7 @@ interface ChannelScanDao {
         """
         SELECT id FROM items
         WHERE kind = 0 AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden)
+            $HIDDEN_CHANNEL
             $TAGGED_HIDDEN
             AND (:adult OR adult = 0)
         ORDER BY sortOrder

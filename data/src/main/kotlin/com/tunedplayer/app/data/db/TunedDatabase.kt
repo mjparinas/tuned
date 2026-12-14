@@ -39,8 +39,9 @@ import com.tunedplayer.app.diagnostics.AppLog
         DeferredEpisodeEntity::class,
         LibraryCopyFilmEntity::class,
         LibraryCopyShowEntity::class,
+        HiddenChannelEntity::class,
     ],
-    version = 35,
+    version = 36,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -89,6 +90,8 @@ abstract class TunedDatabase : RoomDatabase() {
     abstract fun lists(): ListDao
 
     abstract fun channelEdits(): ChannelEditDao
+
+    abstract fun hiddenChannels(): HiddenChannelDao
 
     abstract fun groupMerges(): GroupMergeDao
 
@@ -145,6 +148,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_32_33,
                 MIGRATION_33_34,
                 MIGRATION_34_35,
+                MIGRATION_35_36,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -630,6 +634,17 @@ abstract class TunedDatabase : RoomDatabase() {
                     )
                     db.execSQL(
                         "CREATE INDEX IF NOT EXISTS `index_library_copy_shows_groupKey` ON `library_copy_shows` (`groupKey`)",
+                    )
+                }
+            }
+
+        /** Channels the person hid by hand (Settings › What's hidden › Hidden channels). */
+        val MIGRATION_35_36 =
+            object : Migration(35, 36) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `hidden_channels` (`itemId` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
+                            "`groupName` TEXT NOT NULL, `logo` TEXT, `hiddenAt` INTEGER NOT NULL, PRIMARY KEY(`itemId`))",
                     )
                 }
             }

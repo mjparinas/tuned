@@ -61,7 +61,6 @@ class TvLiveLayoutTest {
                 onOpenShow = { _, _ -> },
                 onOpenGuide = {},
                 onOpenMovie = {},
-                onOpenPerson = {},
                 onOpenSettings = {},
                 onOpenProfiles = {},
                 onOpenSearch = {},

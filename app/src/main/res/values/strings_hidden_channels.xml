@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Hidden channels</string>
+    <string name="settings_hidden_channels_none">No channels hidden</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">%1$d channel hidden</item>
+        <item quantity="other">%1$d channels hidden</item>
+    </plurals>
+    <string name="hidden_channels_help">Channels you hid stay out of lists, search, the guide, channel flipping and auto-tune. Press and hold a channel on your phone, or open its page on a TV, to hide it.</string>
+    <string name="channel_hide">Hide channel</string>
+    <string name="channel_show">Show channel</string>
+    <string name="channel_hidden_toast">%1$s hidden</string>
+    <string name="channel_shown_toast">%1$s shown again</string>
+</resources>

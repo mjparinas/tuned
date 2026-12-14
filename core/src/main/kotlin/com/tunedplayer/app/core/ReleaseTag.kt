@@ -10,8 +10,6 @@ object ReleaseTag {
     private val legacy = Regex("""^v?(.+)-build\.(\d+)$""")
     private const val PART = 1_000
 
-    fun of(versionName: String): String = "v$versionName"
-
     /** The version code for a version name: 1.2.3 is 1002003. scripts/next-version.mjs works it out the same way. */
     fun code(versionName: String): Int? {
         val (major, minor, patch) = plain.find(versionName.trim())?.destructured ?: return null
