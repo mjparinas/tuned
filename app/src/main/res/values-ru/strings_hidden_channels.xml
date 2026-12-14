@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Скрытые каналы</string>
+    <string name="settings_hidden_channels_none">Скрытых каналов нет</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">Скрыт %1$d канал</item>
+        <item quantity="few">Скрыто %1$d канала</item>
+        <item quantity="many">Скрыто %1$d каналов</item>
+        <item quantity="other">Скрыто %1$d канала</item>
+    </plurals>
+    <string name="hidden_channels_help">Скрытые каналы не отображаются в списках, поиске, телепрограмме, при переключении каналов и автоподборе. Удерживайте канал на телефоне или откройте его страницу на телевизоре, чтобы скрыть его.</string>
+    <string name="channel_hide">Скрыть канал</string>
+    <string name="channel_show">Показать канал</string>
+    <string name="channel_hidden_toast">%1$s скрыт</string>
+    <string name="channel_shown_toast">%1$s снова показан</string>
+</resources>

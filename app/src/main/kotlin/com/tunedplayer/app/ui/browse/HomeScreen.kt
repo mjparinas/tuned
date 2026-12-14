@@ -291,6 +291,20 @@ fun HomeScreen(
             snackbar.showSnackbar(refreshCancelled)
         }
     }
+    val res = LocalResources.current
+    val onChannelHidden: (ChannelWithNow) -> Unit = { channel ->
+        vm.hideChannel(channel)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result =
+                snackbar.showSnackbar(
+                    res.getString(R.string.channel_hidden_toast, channel.name),
+                    actionLabel = undoLabel,
+                    duration = SnackbarDuration.Long,
+                )
+            if (result == SnackbarResult.ActionPerformed) vm.unhideChannel(channel.id)
+        }
+    }
 
     // On a TV the rail shows Tuned's mark, so Downloads' and the panes' title bars leave it out.
     CompositionLocalProvider(LocalTvBrandShown provides (tv && rail)) {
@@ -571,6 +585,7 @@ fun HomeScreen(
                                         onOpenSearch,
                                         focusReturn,
                                         onFocusChannel = if (tvLiveInfo) ({ focusedChannel = it }) else null,
+                                        onHideChannel = onChannelHidden.takeUnless { settings.kidsProfile },
                                     )
                                 }
 

@@ -243,6 +243,7 @@ fun GuideGridView(
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
     onToggleFavourite: (Long, Boolean) -> Unit,
+    onHideChannel: ((ChannelWithNow) -> Unit)? = null,
     grid: GuideGridViewModel = viewModel(),
 ) {
     val generation by grid.generation.collectAsStateWithLifecycle()
@@ -355,6 +356,7 @@ fun GuideGridView(
                                     onOpenGuide = { onOpenGuide(channel.id) },
                                     onToggleFavourite = { onToggleFavourite(channel.id, favourite) },
                                     onAddToList = { picker.open(channel.id) },
+                                    onHide = onHideChannel?.let { hide -> { hide(channel) } },
                                 )
                                 ProgrammeRow(
                                     channel = channel,
@@ -451,6 +453,7 @@ private fun ChannelCell(
     onOpenGuide: () -> Unit,
     onToggleFavourite: () -> Unit,
     onAddToList: () -> Unit,
+    onHide: (() -> Unit)?,
 ) {
     val colours = MaterialTheme.colorScheme
     val dark = colours.background.luminance() < 0.5f
@@ -513,6 +516,7 @@ private fun ChannelCell(
                 onAddToList = onAddToList,
                 onGuide = onOpenGuide,
                 channelId = channel.id,
+                onHide = onHide,
             )
         }
     }
