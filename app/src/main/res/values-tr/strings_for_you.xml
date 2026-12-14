@@ -20,5 +20,7 @@
     <string name="for_you_popular_movies">Popüler filmler</string>
     <string name="for_you_popular_shows">Popüler diziler</string>
     <string name="for_you_hero_page">Başlık %1$d / %2$d</string>
+    <string name="for_you_kind_movie">Film</string>
+    <string name="for_you_kind_show">Dizi</string>
     <string name="for_you_customize">Özelleştir</string>
 </resources>
