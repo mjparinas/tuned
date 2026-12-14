@@ -1,0 +1,28 @@
+{
+  "fnv64": [
+    { "input": "", "expected": "-3750763034362895579" },
+    { "input": "show|breaking bad", "expected": "-8280274774364748610" },
+    { "input": "0|101|News HD", "expected": "-8023478761195144066" }
+  ],
+  "show": [{ "showKey": "breaking bad", "expected": "-8280274774364748610" }],
+  "of": [
+    {
+      "name": "News HD",
+      "url": "http://h/live/u1/p1/101.ts",
+      "kind": "LIVE",
+      "expected": "-8023478761195144066"
+    },
+    {
+      "name": "News HD",
+      "url": "http://h/live/u2/p2/101.m3u8?token=xyz|User-Agent=VLC",
+      "kind": "LIVE",
+      "expected": "-8023478761195144066"
+    },
+    {
+      "name": "Example Film",
+      "url": "https://cdn.example/film.mp4|User-Agent=Foo",
+      "kind": "MOVIE",
+      "expected": "2703146943678595494"
+    }
+  ]
+}

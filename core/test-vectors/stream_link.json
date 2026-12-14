@@ -1,0 +1,59 @@
+{
+  "split": [
+    {
+      "input": "https://cdn.example/a.m3u8|User-Agent=Mozilla%2F5.0&Referer=https%3A%2F%2Fsite.example%2F",
+      "url": "https://cdn.example/a.m3u8",
+      "headers": [
+        { "name": "User-Agent", "value": "Mozilla/5.0" },
+        { "name": "Referer", "value": "https://site.example/" }
+      ]
+    },
+    {
+      "input": "http://host/u/p/1.ts",
+      "url": "http://host/u/p/1.ts",
+      "headers": []
+    },
+    {
+      "input": "https://cdn.example/a.m3u8|X-Forwarded-For=1.2.3.4&referrer=https://site.example/&Origin=https://site.example&Cookie=a=1",
+      "url": "https://cdn.example/a.m3u8",
+      "headers": [
+        { "name": "Referer", "value": "https://site.example/" },
+        { "name": "Origin", "value": "https://site.example" },
+        { "name": "Cookie", "value": "a=1" }
+      ]
+    },
+    {
+      "input": "https://cdn.example/a.m3u8|User-Agent=App+1.0",
+      "url": "https://cdn.example/a.m3u8",
+      "headers": [{ "name": "User-Agent", "value": "App+1.0" }]
+    },
+    {
+      "input": "https://cdn.example/a.m3u8|no-equals-here",
+      "url": "https://cdn.example/a.m3u8|no-equals-here",
+      "headers": []
+    }
+  ],
+  "join": [
+    {
+      "url": "https://cdn.example/a.m3u8",
+      "headers": [],
+      "expected": "https://cdn.example/a.m3u8"
+    },
+    {
+      "url": "https://cdn.example/a.m3u8",
+      "headers": [
+        { "name": "User-Agent", "value": "VLC/3.0 (Linux; x86)" },
+        { "name": "Referer", "value": "https://site.example/?a=1&b=2" }
+      ],
+      "expected": "https://cdn.example/a.m3u8|User-Agent=VLC%2F3.0%20%28Linux%3B%20x86%29&Referer=https%3A%2F%2Fsite.example%2F%3Fa%3D1%26b%3D2"
+    }
+  ],
+  "vlcOption": [
+    { "line": "#EXTVLCOPT:http-user-agent=Mozilla/5.0", "name": "User-Agent", "value": "Mozilla/5.0" },
+    { "line": "#EXTVLCOPT:http-referrer=https://site.example/", "name": "Referer", "value": "https://site.example/" },
+    { "line": "#EXTVLCOPT:http-referer=https://site.example/", "name": "Referer", "value": "https://site.example/" },
+    { "line": "#EXTVLCOPT:http-origin=https://site.example", "name": "Origin", "value": "https://site.example" },
+    { "line": "#EXTVLCOPT:network-caching=1000", "name": null, "value": null },
+    { "line": "#EXTVLCOPT:http-user-agent=", "name": null, "value": null }
+  ]
+}
