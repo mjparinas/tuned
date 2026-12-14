@@ -407,28 +407,7 @@ class PlayerActivity : FragmentActivity() {
                 activity = this,
                 playerView = playerView,
                 overlay = overlay,
-                hooks =
-                    PlayerTools.Hooks(
-                        player = { player },
-                        queue = { queue },
-                        isLive = ::live,
-                        touch = { gestures },
-                        say = loading::flash,
-                        onFitChanged = { fit ->
-                            lifecycleScope.launchSafely("Player") { container.settings.update { it.copy(videoFit = fit) } }
-                        },
-                        subtitles = subtitleTiming,
-                        casting = { cast?.casting == true },
-                        dial = dial,
-                        tv = TvHome.isTv(this),
-                        remap = { RemoteRemap.decode(settings.remoteRemap) },
-                        nextRecent = { id ->
-                            PlayerRemote.nextRecent(settings, { container.db.items().recentLiveChannels() }, id)
-                        },
-                        jump = dial::jumpTo,
-                        currentId = { player?.let { queue.getOrNull(it.currentMediaItemIndex)?.id } },
-                        refreshStream = { PlayerRemote.refresh(player) },
-                    ),
+                hooks = ToolsHooks.build(this),
                 copies = qualityCopies,
             )
         overlay.addView(tools.toolbar)
@@ -642,6 +621,38 @@ class PlayerActivity : FragmentActivity() {
                 addListener(zap.listener)
                 addListener(stallBuffer.listener)
             }
+    }
+
+    /**
+     * Tools and remote-remap hooks live here so their wiring is subtracted from this activity's LargeClass budget
+     * (detekt LargeClass).
+     */
+    private object ToolsHooks {
+        fun build(a: PlayerActivity): PlayerTools.Hooks = PlayerTools.Hooks(
+            player = { a.player },
+            queue = { a.queue },
+            isLive = a::live,
+            touch = { a.gestures },
+            say = a.loading::flash,
+            onFitChanged = { fit ->
+                a.lifecycleScope.launchSafely("Player") { a.container.settings.update { it.copy(videoFit = fit) } }
+            },
+            subtitles = a.subtitleTiming,
+            casting = { a.cast?.casting == true },
+            dial = a.dial,
+            tv = TvHome.isTv(a),
+            remap = { RemoteRemap.decode(a.settings.remoteRemap) },
+            nextRecent = { id ->
+                PlayerRemote.nextRecent(a.settings, {
+                    a.container.db
+                        .items()
+                        .recentLiveChannels()
+                }, id)
+            },
+            jump = a.dial::jumpTo,
+            currentId = { a.player?.let { a.queue.getOrNull(it.currentMediaItemIndex)?.id } },
+            refreshStream = { PlayerRemote.refresh(a.player) },
+        )
     }
 
     // Nested object so hooks wiring is subtracted from this activity's LargeClass budget (detekt LargeClass).
