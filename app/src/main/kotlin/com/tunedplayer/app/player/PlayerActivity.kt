@@ -56,6 +56,7 @@ import java.util.concurrent.ConcurrentHashMap
  * captions, audio tracks and on-demand playback speed. PlayerView is Media3's own tested playback surface.
  */
 @OptIn(UnstableApi::class)
+@Suppress("LargeClass") // One player surface; features (LiveSlowDown, StallBuffer, …) live in their own files.
 class PlayerActivity : FragmentActivity() {
     private var player: ExoPlayer? = null
     private val session =
@@ -286,7 +287,7 @@ class PlayerActivity : FragmentActivity() {
         container.offline.pause()
         // A cast carries on while the app is in the background; downloads keep waiting while a TV plays.
         container.tvCasting.watch()
-        // Back keeps regular content playing in a small window over the app; before the tools' own Back, so they come first.
+        // Back keeps live play in a small window; before the tools' own Back so they come first.
         MiniPlayer.Screen(this, { settings }, { cast?.casting == true }, { player }) { playerView }
         buildViews()
         loading.opening()
@@ -641,6 +642,9 @@ class PlayerActivity : FragmentActivity() {
                 addListener(pills.listener)
                 addListener(zap.listener)
                 addListener(stallBuffer.listener)
+                LiveSlowDown.attach(this@PlayerActivity, this, { settings.liveBufferPace }, { settings.buffer }, ::live) {
+                    cast?.casting == true
+                }
             }
     }
 

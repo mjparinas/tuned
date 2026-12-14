@@ -225,6 +225,9 @@
     <string name="buffer_fast">Быстрый старт</string>
     <string name="buffer_balanced">Сбалансированно</string>
     <string name="buffer_smooth">Плавно (меньше остановок)</string>
+    <string name="settings_live_buffer_pace">Старт эфира</string>
+    <string name="live_buffer_wait">Ждать (сначала заполнить буфер)</string>
+    <string name="live_buffer_slow_down">Замедлить (старт раньше)</string>
     <string name="settings_resume">Продолжать с места остановки</string>
     <string name="settings_autoplay">Автоматически включать следующую серию</string>
     <string name="settings_pip">Картинка в картинке</string>

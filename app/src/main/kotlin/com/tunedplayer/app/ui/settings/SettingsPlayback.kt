@@ -10,6 +10,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ChannelZapDelay
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BufferMode
+import com.tunedplayer.app.data.LiveBufferPace
 import com.tunedplayer.app.premium.LockedRow
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.isTelevision
@@ -97,6 +98,14 @@ internal fun PlaybackPage(
         label = { stringResource(bufferLabel(it)) },
     ) { b ->
         vm.update { it.copy(buffer = b) }
+    }
+    ChoiceRow(
+        stringResource(R.string.settings_live_buffer_pace),
+        LiveBufferPace.entries,
+        settings.liveBufferPace,
+        label = { stringResource(liveBufferPaceLabel(it)) },
+    ) { pace ->
+        vm.update { it.copy(liveBufferPace = pace) }
     }
     SectionHeader(stringResource(R.string.settings_header_screen))
     // Landscape, PiP, the mini player, background play and gestures are phone concepts; a TV remote never uses them.
@@ -250,4 +259,9 @@ private fun bufferLabel(mode: BufferMode): Int = when (mode) {
     BufferMode.FAST_START -> R.string.buffer_fast
     BufferMode.BALANCED -> R.string.buffer_balanced
     BufferMode.SMOOTH -> R.string.buffer_smooth
+}
+
+private fun liveBufferPaceLabel(pace: LiveBufferPace): Int = when (pace) {
+    LiveBufferPace.WAIT -> R.string.live_buffer_wait
+    LiveBufferPace.SLOW_DOWN -> R.string.live_buffer_slow_down
 }

@@ -165,6 +165,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         string("server_timezone", { serverTimezone }) { copy(serverTimezone = it) }.notBackedUp(),
         // Player
         choice("buffer", { buffer }) { copy(buffer = it) },
+        choice("live_buffer_pace", { liveBufferPace }) { copy(liveBufferPace = it) },
         string("audio_language", { audioLanguage }) { copy(audioLanguage = it) },
         bool("resume_playback", { resumePlayback }) { copy(resumePlayback = it) },
         bool("auto_play_next", { autoPlayNext }) { copy(autoPlayNext = it) },

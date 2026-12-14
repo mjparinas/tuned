@@ -217,6 +217,9 @@
     <string name="buffer_fast">तेज़ शुरुआत</string>
     <string name="buffer_balanced">संतुलित</string>
     <string name="buffer_smooth">सहज (कम रुकावटें)</string>
+    <string name="settings_live_buffer_pace">लाइव शुरू</string>
+    <string name="live_buffer_wait">प्रतीक्षा (पहले बफ़र भरें)</string>
+    <string name="live_buffer_slow_down">धीमा करें (जल्दी शुरू)</string>
     <string name="settings_resume">जहां छोड़ा था वहीं से शुरू करें</string>
     <string name="settings_autoplay">अगला एपिसोड अपने आप चलाएं</string>
     <string name="settings_pip">पिक्चर-इन-पिक्चर</string>
