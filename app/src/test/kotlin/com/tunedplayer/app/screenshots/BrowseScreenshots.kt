@@ -242,6 +242,20 @@ class BrowseScreenshots : Screenshots() {
         },
     )
 
+    /**
+     * For you hero under-card: kind · genre · year · runtime and age badge from the device TMDB cache (SWIPTV-style).
+     * Stays on the hero — do not scroll to shelves. Inspection mode (see [Screenshots.shot]) keeps the carousel from
+     * advancing while device-cache blurbs fill the meta line.
+     */
+    @Test
+    fun forYouHero() = shot(
+        "browse-for-you-hero",
+        HomeRoute,
+        // Meta line from Harbour Town's cached show row (Show · Drama · 2024 · 45m) plus the TV-14 badge.
+        wait = "Show · Drama · 2024 · 45m",
+        settings = DARK.copy(startTab = StartTab.HOME),
+    )
+
     /** For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). */
     @Test
     fun forYouHeroHidden() = shot(
@@ -578,9 +592,10 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun movie() = shot("browse-movie", MovieRoute(SampleData.MOVIE_IDS), wait = "Northern Lights")
 
-    @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = "Maple News 24")
+    /** Catch-up channel guide: logo strip, day groups and a one-line synopsis (SWIPTV Replays polish). */
+    @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = text(R.string.catchup_channels))
 
-    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = "Maple News 24", settings = LIGHT)
+    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = text(R.string.catchup_channels), settings = LIGHT)
 
     @Test fun search() = shot("browse-search", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
 

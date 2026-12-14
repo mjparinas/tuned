@@ -9,12 +9,14 @@ import com.tunedplayer.app.core.BecauseYou
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.core.FavouriteGenres
 import com.tunedplayer.app.core.HeroPicks
 import com.tunedplayer.app.core.HiddenGroups
 import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.MoreWith
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TimeOfDayChannels
+import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.FavouriteShows
@@ -41,6 +43,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -48,7 +51,8 @@ import kotlinx.coroutines.flow.stateIn
 /**
  * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list,
  * "Because you watched…" recommendations, "More with…" cast credits and custom Home carousels are matched into the
- * playlist only after [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
+ * playlist only after [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has. Favourite-genre
+ * shelves use the device's genre masks only (cache-first); empty picks show none.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ForYouViewModel(
@@ -143,7 +147,7 @@ internal class ForYouViewModel(
 
     val popularMovies: StateFlow<List<ShelfTitle>?> =
         filters
-            .flatMapLatest { (hidden, adult) -> items.homeTopMovies(hidden, adult) }
+            .flatMapLatest { (hidden, adult) -> items.homeTopMovies(hidden, adult, genreMask = 0) }
             .map { rows -> rows.map { it.toFilmShelf() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -152,6 +156,44 @@ internal class ForYouViewModel(
             .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0) }
             .map { rows -> rows.map { it.toShowShelf() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * One Room shelf per favourite genre ("Because you like Comedy"), films and shows interleaved by rating. Empty
+     * picks stay empty so For you is never spammed. Kids profiles only keep [FavouriteGenres.KIDS_SAFE].
+     */
+    val favouriteGenreShelves: StateFlow<List<FavouriteGenreShelf>> =
+        filters
+            .combine(
+                container.settings.settings
+                    .map { it.profileId to it.kidsProfile }
+                    .distinctUntilChanged()
+                    .flatMapLatest { (id, kids) ->
+                        container.favouriteGenres
+                            .flow(id)
+                            .map { FavouriteGenres.decode(it, kids = kids) }
+                            .distinctUntilChanged()
+                    },
+            ) { filters, genres -> filters to genres }
+            .flatMapLatest { (hiddenAdult, genres) ->
+                val (hidden, adult) = hiddenAdult
+                if (genres.isEmpty()) {
+                    flowOf(emptyList())
+                } else {
+                    val shelfFlows =
+                        TitleGenre.entries.filter { it in genres }.map { genre ->
+                            combine(
+                                items.homeTopMovies(hidden, adult, genre.bit),
+                                shows.homeTopShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genre.bit),
+                            ) { films, series ->
+                                FavouriteGenreShelf(
+                                    genre,
+                                    interleave(films.map { it.toFilmShelf() }, series.map { it.toShowShelf() }).take(SHELF),
+                                )
+                            }
+                        }
+                    combine(shelfFlows) { shelves -> shelves.filter { it.titles.isNotEmpty() }.toList() }
+                }
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val events = MutableStateFlow<List<Events.Event>?>(null)
     val watchlist = MutableStateFlow<List<ShelfTitle>>(emptyList())
@@ -229,13 +271,33 @@ internal class ForYouViewModel(
             fillFromNetwork()
             networkDone.value = true
         }
+        // Genre masks fill in the background once favourite genres are set, so shelves grow as TMDB answers (Room first).
         viewModelScope.launchSafely("ForYou") {
             container.quietStart.await()
+            container.settings.settings
+                .map { it.profileId to it.kidsProfile }
+                .distinctUntilChanged()
+                .flatMapLatest { (id, kids) ->
+                    container.favouriteGenres
+                        .flow(id)
+                        .map { FavouriteGenres.decode(it, kids = kids) }
+                        .distinctUntilChanged()
+                }.collect { genres ->
+                    if (genres.isEmpty()) return@collect
+                    attempt("ForYou", "Film genres for favourite shelves failed") { container.titleGenres.fill(tv = false) }
+                    attempt("ForYou", "Show genres for favourite shelves failed") { container.titleGenres.fill(tv = true) }
+                }
+        }
+        viewModelScope.launchSafely("ForYou") {
             hero.collect { slides ->
                 for (slide in slides) {
                     if (!askedArt.add(slide.key)) continue
                     launchSafely("ForYou") {
-                        val meta = container.metadata.summary(slide.lookupName, slide.tv) ?: return@launchSafely
+                        // Device cache first so year, genre, runtime and age rating paint without waiting on the network.
+                        container.metadata.cached(slide.lookupName, slide.tv)?.let { blurbs.value += slide.key to it }
+                        // Network / shared-cache fill waits on QuietStart so the first frame never stalls.
+                        container.quietStart.await()
+                        val meta = container.metadata.details(slide.lookupName, slide.tv) ?: return@launchSafely
                         blurbs.value += slide.key to meta
                     }
                 }
@@ -583,6 +645,12 @@ internal class ForYouViewModel(
     }
 }
 
+/** One favourite-genre shelf on For you, already matched to playlist rows with that genre mask on the device. */
+internal data class FavouriteGenreShelf(
+    val genre: TitleGenre,
+    val titles: List<ShelfTitle>,
+)
+
 /** A film or show on a For you shelf, already matched to a row in the playlist. */
 internal data class ShelfTitle(
     val key: String,
@@ -613,6 +681,12 @@ internal data class HeroSlide(
     val badge: Int,
     val year: String?,
     val rating: Double?,
+    /** Primary TMDB genre when the device cache has one. */
+    val genre: String?,
+    /** Running time as TMDB formats it ("2h 8m"), when known. */
+    val runtime: String?,
+    /** Age rating from TMDB (PG-13, TV-14, …); null when unknown. */
+    val certification: String?,
     val overview: String?,
     val image: String?,
     val itemId: Long?,
@@ -701,6 +775,9 @@ private fun Pick.toSlide(meta: Metadata?) = HeroSlide(
     badge = badge,
     year = meta?.year ?: year?.toString(),
     rating = meta?.rating,
+    genre = meta?.genres?.firstOrNull(),
+    runtime = meta?.runtime,
+    certification = meta?.certification,
     overview = meta?.overview,
     image = meta?.backdrop ?: image,
     itemId = itemId,

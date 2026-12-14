@@ -23,6 +23,16 @@
         <item quantity="many">%1$d sin evaluar</item>
         <item quantity="other">%1$d sin evaluar</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d oculto</item>
+        <item quantity="many">%1$d ocultos</item>
+        <item quantity="other">%1$d ocultos</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d restaurado</item>
+        <item quantity="many">%1$d restaurados</item>
+        <item quantity="other">%1$d restaurados</item>
+    </plurals>
     <string name="health_stopped_internet">El escaneo se detuvo porque no había internet. No se culpó a ningún canal.</string>
     <string name="health_stopped_server">El escaneo se detuvo porque el servidor no enviaba ninguna emisión. No se culpó a ningún canal.</string>
     <string name="health_stopped_busy">El escaneo se detuvo porque tu cuenta usaba todas sus conexiones, probablemente en otro dispositivo. Vuelve a intentarlo más tarde.</string>

@@ -17,6 +17,7 @@ import {
     regionTag,
     ruleOffset,
     sportKind,
+    radioChannel,
     sportyChannel,
     tuneWords,
     withNamed,
@@ -46,6 +47,9 @@ test("events are matches and named events; shows and replays aren't", () => {
     assert.equal(sportyChannel("PPV 7", "US| PPV"), true);
     assert.equal(sportyChannel("Sky Sports Main Event", "UK"), true);
     assert.equal(sportyChannel("CNN", "US| News"), false);
+    assert.equal(radioChannel("T&T - RADIO 92.7 FM", "Caribbean"), true);
+    assert.equal(radioChannel("BBC Radio 1", ""), true);
+    assert.equal(radioChannel("CNN HD", "News"), false);
 });
 
 test("sportKind splits boxing from other combat", () => {

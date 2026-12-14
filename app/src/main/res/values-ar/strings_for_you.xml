@@ -24,5 +24,7 @@
     <string name="for_you_popular_movies">أفلام شائعة</string>
     <string name="for_you_popular_shows">مسلسلات شائعة</string>
     <string name="for_you_hero_page">العنوان %1$d من %2$d</string>
+    <string name="for_you_kind_movie">فيلم</string>
+    <string name="for_you_kind_show">مسلسل</string>
     <string name="for_you_customize">تخصيص</string>
 </resources>

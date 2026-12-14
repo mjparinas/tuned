@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Szukamy napisów…</string>
     <string name="subtitle_search_downloading">Pobieramy napisy…</string>
     <string name="subtitle_search_added">Dodano napisy z OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">Napisy jak w poprzednim odcinku</string>
     <string name="subtitle_search_none">Nie znaleziono napisów do tego filmu</string>
     <string name="subtitle_search_no_key">Wyszukiwanie napisów jest niedostępne w tej kompilacji</string>
     <string name="subtitle_search_bad_key">OpenSubtitles odrzucił klucz tej aplikacji. Spróbuj po następnej aktualizacji.</string>

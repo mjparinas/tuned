@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="catchup_watch">Ver desde el principio</string>
+    <string name="catchup_channels">Canales con catch-up</string>
+    <string name="a11y_catchup_channel">Catch-up de %1$s</string>
 </resources>

@@ -115,6 +115,7 @@ internal fun ForYouHome(
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
     val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
     val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
+    val favouriteGenreShelves by vm.favouriteGenreShelves.collectAsStateWithLifecycle()
     val moreWith by vm.moreWith.collectAsStateWithLifecycle()
     val moreWithPerson by vm.moreWithPerson.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
@@ -146,6 +147,7 @@ internal fun ForYouHome(
             !popularShows.isNullOrEmpty() ||
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
+            favouriteGenreShelves.isNotEmpty() ||
             becauseYouWatched.isNotEmpty() ||
             moreWith.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
@@ -179,6 +181,7 @@ internal fun ForYouHome(
             newForYou,
             events,
             watchlist,
+            favouriteGenreShelves,
             becauseYouWatched,
             becauseYouSeed,
             moreWith,
@@ -223,6 +226,7 @@ internal fun ForYouHome(
                     }
                 }
                 if (!liveEventsOn && !timeOfDayChannels.isNullOrEmpty()) add("time-of-day")
+                for (shelf in favouriteGenreShelves) add("genre:${shelf.genre.name}")
                 if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
                 if (moreWith.isNotEmpty() && !moreWithPerson.isNullOrBlank()) add("more-with")
                 if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
@@ -293,11 +297,12 @@ internal fun ForYouHome(
                     }
                 }
             }
-            // When Live events is hidden, still offer the daypart shelf before Because you watched….
+            // When Live events is hidden, still offer the daypart shelf before favourite genres / Because you watched….
             if (!liveEventsOn) {
                 timeOfDayChannelShelf(timeOfDayChannels.orEmpty(), timeOfDayBucket, onPlay, onOpenLive, fling)
             }
-            // For-you-only: recommendations and cast credits from Continue watching / favourites, after Home rows, before trending.
+            // For-you-only: favourite-genre shelves (Room, cache-first), then recommendations and cast credits.
+            favouriteGenreShelves(favouriteGenreShelves, openTitle, fling)
             becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle, fling)
             moreWithShelf(moreWith, moreWithPerson, openTitle, fling)
             titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
@@ -446,6 +451,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
             ) {
                 items(rows, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.favouriteGenreShelves(
+    shelves: List<FavouriteGenreShelf>,
+    onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
+) {
+    for (shelf in shelves) {
+        if (shelf.titles.isEmpty()) continue
+        item(key = "genre:${shelf.genre.name}") {
+            val genreName = stringResource(genreLabel(shelf.genre))
+            Shelf(stringResource(R.string.for_you_because_you_like, genreName), onViewAll = null) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    flingBehavior = fling,
+                    modifier = Modifier.focusRestorer(),
+                ) {
+                    items(shelf.titles, key = { it.key }) { row ->
+                        FavouriteCardView(row.card()) { onOpen(row) }
+                    }
                 }
             }
         }

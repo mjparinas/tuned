@@ -24,5 +24,7 @@
     <string name="for_you_popular_movies">热门电影</string>
     <string name="for_you_popular_shows">热门剧集</string>
     <string name="for_you_hero_page">第 %1$d 个，共 %2$d 个</string>
+    <string name="for_you_kind_movie">电影</string>
+    <string name="for_you_kind_show">剧集</string>
     <string name="for_you_customize">自定义</string>
 </resources>
