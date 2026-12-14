@@ -194,6 +194,12 @@
     <string name="profile_delete_confirm">Usunąć %1$s? Ulubione, historia i lista Do obejrzenia też zostaną usunięte.</string>
     <string name="profile_delete_button">Usuń</string>
     <string name="profile_switch">Przełącz profil</string>
+    <string name="profile_menu">Menu profilu</string>
+    <string name="profile_menu_incognito">Menu profilu, tryb incognito włączony</string>
+    <string name="profile_menu_title">Profil</string>
+    <string name="profile_switch_playlist">Przełącz listę</string>
+    <string name="profile_incognito">Incognito</string>
+    <string name="profile_incognito_summary">Gdy jest włączone, nie zapisuje Oglądaj dalej, historii ani scrobble. Ulubione nadal działają.</string>
     <string name="settings_profiles">Profile</string>
     <string name="settings_profiles_summary_one">Dodaj osoby i profile dziecięce, każdy z własnymi ulubionymi i historią</string>
     <string name="settings_guide_in_list">Pokazuj, co leci, na liście kanałów</string>

@@ -190,6 +190,12 @@
     <string name="profile_delete_confirm">Supprimer %1$s ? Ses favoris, son historique et sa liste À regarder plus tard disparaissent aussi.</string>
     <string name="profile_delete_button">Supprimer</string>
     <string name="profile_switch">Changer de profil</string>
+    <string name="profile_menu">Menu du profil</string>
+    <string name="profile_menu_incognito">Menu du profil, Navigation privée activée</string>
+    <string name="profile_menu_title">Profil</string>
+    <string name="profile_switch_playlist">Changer de liste</string>
+    <string name="profile_incognito">Navigation privée</string>
+    <string name="profile_incognito_summary">N\'enregistre pas Reprendre, l\'historique ni le scrobble tant que c\'est activé. Les favoris fonctionnent toujours.</string>
     <string name="settings_profiles">Profils</string>
     <string name="settings_profiles_summary_one">Ajoutez des personnes et des profils enfants, chacun avec ses favoris et son historique</string>
     <string name="settings_guide_in_list">Afficher le programme dans la liste des chaînes</string>

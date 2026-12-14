@@ -156,6 +156,17 @@ data class AppSettings(
      * them into Room. Off by default so single-playlist search stays the clear default (docs/decisions/playlist.md).
      */
     val searchAllPlaylists: Boolean = false,
+    /**
+     * Featured hero at the top of For you. On by default; off starts For you at the shelves (Continue watching and so
+     * on). Synced with the Tuned account like other Home choices, not device-local like poster density
+     * (docs/decisions/home.md › Home density).
+     */
+    val showForYouHero: Boolean = true,
+    /**
+     * When For you shows Featured, advance its slides every few seconds. Tuned does not endless-scroll Home shelves;
+     * this is the "Endless Home" mapping (docs/decisions/home.md › Home density). On by default.
+     */
+    val heroAutoAdvance: Boolean = true,
     /** Search, Live events and the last channel on the app icon's long-press menu. */
     val appShortcuts: Boolean = true,
     /** Teams, leagues and fighters followed on Live Events ("Canucks", "UFC"), as typed. */

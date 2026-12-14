@@ -186,6 +186,12 @@
     <string name="profile_delete_confirm">%1$s को हटाएं? उनके पसंदीदा, इतिहास और बाद में देखें सूची भी हट जाएगी।</string>
     <string name="profile_delete_button">हटाएं</string>
     <string name="profile_switch">प्रोफ़ाइल बदलें</string>
+    <string name="profile_menu">प्रोफ़ाइल मेनू</string>
+    <string name="profile_menu_incognito">प्रोफ़ाइल मेनू, गुप्त मोड चालू</string>
+    <string name="profile_menu_title">प्रोफ़ाइल</string>
+    <string name="profile_switch_playlist">प्लेलिस्ट बदलें</string>
+    <string name="profile_incognito">गुप्त मोड</string>
+    <string name="profile_incognito_summary">चालू होने पर जारी रखें देखना, इतिहास या स्क्रॉबल सेव नहीं होता। पसंदीदा फिर भी काम करते हैं।</string>
     <string name="settings_profiles">प्रोफ़ाइल</string>
     <string name="settings_profiles_summary_one">लोगों और बच्चों की प्रोफ़ाइल जोड़ें, हर एक के अपने पसंदीदा और इतिहास के साथ</string>
     <string name="settings_guide_in_list">चैनल सूची में दिखाएं कि क्या चल रहा है</string>

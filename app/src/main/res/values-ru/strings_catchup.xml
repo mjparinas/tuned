@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="catchup_watch">Смотреть с начала</string>
+    <string name="catchup_channels">Каналы с архивом</string>
+    <string name="a11y_catchup_channel">Архив канала %1$s</string>
 </resources>

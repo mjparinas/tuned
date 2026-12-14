@@ -3,16 +3,26 @@ package com.tunedplayer.app.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -26,6 +36,7 @@ import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.startActivitySafely
 import com.tunedplayer.app.ui.SyncText
 import com.tunedplayer.app.ui.browse.syncErrorText
+import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import java.time.ZoneId
 import android.provider.Settings as AndroidSettings
@@ -162,8 +173,8 @@ private fun LoadAllEpisodesRow(vm: SettingsViewModel) {
 
 /**
  * Refresh now: while the refresh it started waits or runs, says which step it is on (the same line as the bar above the
- * lists) with a spinner; a scheduled refresh shows the quieter Updating line; otherwise a short hint (Last refreshed
- * has its own row).
+ * lists) with a spinner and Cancel beside it; a scheduled refresh shows the quieter Updating line; otherwise a short
+ * hint (Last refreshed has its own row). Cancel stops only that person-started work (2026-12-13).
  */
 @Composable
 private fun RefreshNowRow(
@@ -174,16 +185,27 @@ private fun RefreshNowRow(
     val progress by vm.refreshProgress.collectAsStateWithLifecycle()
     val anyRefreshing by vm.anyRefreshing.collectAsStateWithLifecycle()
     val anyProgress by vm.anyProgress.collectAsStateWithLifecycle()
+    val cancelling by vm.refreshCancelling.collectAsStateWithLifecycle()
+    val cancelled by vm.refreshCancelled.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val quiet = QuietUpdating.backgroundProgress(anyProgress, progress)
+    val requestedBusy = pending || progress != null
     val summary =
         when {
+            cancelling -> {
+                stringResource(R.string.settings_refresh_cancelling)
+            }
+
             progress != null -> {
                 SyncText.describe(context, checkNotNull(progress))
             }
 
             pending -> {
                 stringResource(R.string.settings_refresh_starting)
+            }
+
+            cancelled -> {
+                stringResource(R.string.settings_refresh_cancelled)
             }
 
             quiet != null -> {
@@ -205,8 +227,35 @@ private fun RefreshNowRow(
     SettingRow(
         stringResource(R.string.settings_refresh_now),
         summary,
-        onClick = vm::refreshNow,
-        trailing = if (pending || progress != null || anyRefreshing) ({ RowSpinner() }) else null,
+        onClick = if (requestedBusy || cancelling) null else vm::refreshNow,
+        trailing =
+            when {
+                requestedBusy || cancelling -> {
+                    {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RowSpinner()
+                            if (requestedBusy) {
+                                Spacer(Modifier.width(4.dp))
+                                TextButton(
+                                    onClick = vm::cancelRefresh,
+                                    enabled = !cancelling,
+                                    modifier = Modifier.focusRing(ButtonDefaults.textShape, MaterialTheme.colorScheme.primary),
+                                ) {
+                                    Text(stringResource(R.string.cancel))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                anyRefreshing -> {
+                    { RowSpinner() }
+                }
+
+                else -> {
+                    null
+                }
+            },
     )
 }
 

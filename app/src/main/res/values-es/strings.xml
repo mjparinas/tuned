@@ -190,6 +190,12 @@
     <string name="profile_delete_confirm">¿Borrar %1$s? También se borran sus favoritos, su historial y su lista para ver más tarde.</string>
     <string name="profile_delete_button">Borrar</string>
     <string name="profile_switch">Cambiar de perfil</string>
+    <string name="profile_menu">Menú del perfil</string>
+    <string name="profile_menu_incognito">Menú del perfil, Incógnito activado</string>
+    <string name="profile_menu_title">Perfil</string>
+    <string name="profile_switch_playlist">Cambiar de lista</string>
+    <string name="profile_incognito">Incógnito</string>
+    <string name="profile_incognito_summary">No guardar Seguir viendo, el historial ni el scrobble mientras esté activado. Los favoritos sí funcionan.</string>
     <string name="settings_profiles">Perfiles</string>
     <string name="settings_profiles_summary_one">Añade personas y perfiles infantiles, cada uno con sus favoritos e historial</string>
     <string name="settings_guide_in_list">Mostrar qué se emite en la lista de canales</string>

@@ -113,6 +113,8 @@ export const pt: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("pt")} a funcionar`,
     healthFailed: (n: number) => `${n.toLocaleString("pt")} falharam`,
     healthUnsure: (n: number) => `${n.toLocaleString("pt")} sem julgamento`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("pt")} ocultos`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("pt")} restaurados`,
     healthStoppedInternet: "A análise parou porque a internet estava em baixo. Nenhum canal foi culpado.",
     healthStoppedServer: "A análise parou porque o servidor não enviava streams. Nenhum canal foi culpado.",
     healthStoppedBusy: "A análise parou porque a sua conta usava todas as ligações, provavelmente noutro dispositivo. Tente mais tarde.",

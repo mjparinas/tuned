@@ -182,6 +182,12 @@
     <string name="profile_delete_confirm">删除 %1$s？其收藏、观看记录和稍后观看列表也会一并删除。</string>
     <string name="profile_delete_button">删除</string>
     <string name="profile_switch">切换个人资料</string>
+    <string name="profile_menu">个人资料菜单</string>
+    <string name="profile_menu_incognito">个人资料菜单，无痕模式已开启</string>
+    <string name="profile_menu_title">个人资料</string>
+    <string name="profile_switch_playlist">切换播放列表</string>
+    <string name="profile_incognito">无痕模式</string>
+    <string name="profile_incognito_summary">开启时不保存继续观看、历史或同步记录。收藏仍可用。</string>
     <string name="settings_profiles">个人资料</string>
     <string name="settings_profiles_summary_one">添加成人和儿童个人资料，各自拥有收藏和观看记录</string>
     <string name="settings_guide_in_list">在频道列表中显示正在播出的节目</string>

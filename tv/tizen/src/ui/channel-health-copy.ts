@@ -21,6 +21,8 @@ const en = {
     healthWorking: (n: number) => `${n.toLocaleString("en-CA")} working`,
     healthFailed: (n: number) => `${n.toLocaleString("en-CA")} failed`,
     healthUnsure: (n: number) => `${n.toLocaleString("en-CA")} not judged`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("en-CA")} hidden`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("en-CA")} restored`,
     healthStoppedInternet: "The scan stopped because the internet was down. No channels were blamed for it.",
     healthStoppedServer: "The scan stopped because the server wasn't sending any streams. No channels were blamed for it.",
     healthStoppedBusy: "The scan stopped because your account was using all its connections, probably on another device. Try again later.",
@@ -61,6 +63,8 @@ export type ChannelHealthCopy = {
     readonly healthWorking: (n: number) => string;
     readonly healthFailed: (n: number) => string;
     readonly healthUnsure: (n: number) => string;
+    readonly healthScanHidden: (n: number) => string;
+    readonly healthScanRestored: (n: number) => string;
     readonly healthStoppedInternet: string;
     readonly healthStoppedServer: string;
     readonly healthStoppedBusy: string;
@@ -103,6 +107,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("es")} funcionando`,
         healthFailed: (n: number) => `${n.toLocaleString("es")} fallaron`,
         healthUnsure: (n: number) => `${n.toLocaleString("es")} sin juzgar`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("es")} ocultos`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("es")} restaurados`,
         healthStoppedInternet: "El escaneo se detuvo porque no había internet. No se culpó a ningún canal.",
         healthStoppedServer: "El escaneo se detuvo porque el servidor no enviaba streams. No se culpó a ningún canal.",
         healthStoppedBusy:
@@ -146,6 +152,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("pt")} a funcionar`,
         healthFailed: (n: number) => `${n.toLocaleString("pt")} falharam`,
         healthUnsure: (n: number) => `${n.toLocaleString("pt")} sem julgamento`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("pt")} ocultos`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("pt")} restaurados`,
         healthStoppedInternet: "A análise parou porque a internet estava em baixo. Nenhum canal foi culpado.",
         healthStoppedServer: "A análise parou porque o servidor não enviava streams. Nenhum canal foi culpado.",
         healthStoppedBusy:
@@ -188,6 +196,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("fr")} fonctionnent`,
         healthFailed: (n: number) => `${n.toLocaleString("fr")} en échec`,
         healthUnsure: (n: number) => `${n.toLocaleString("fr")} non jugées`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("fr")} masquées`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("fr")} restaurées`,
         healthStoppedInternet: "L'analyse s'est arrêtée parce qu'internet était coupé. Aucune chaîne n'a été accusée.",
         healthStoppedServer: "L'analyse s'est arrêtée parce que le serveur n'envoyait aucun flux. Aucune chaîne n'a été accusée.",
         healthStoppedBusy:
@@ -231,6 +241,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("de")} funktionieren`,
         healthFailed: (n: number) => `${n.toLocaleString("de")} fehlgeschlagen`,
         healthUnsure: (n: number) => `${n.toLocaleString("de")} nicht bewertet`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("de")} ausgeblendet`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("de")} wiederhergestellt`,
         healthStoppedInternet: "Der Scan stoppte, weil das Internet ausgefallen war. Kein Sender wurde dafür verantwortlich gemacht.",
         healthStoppedServer: "Der Scan stoppte, weil der Server keine Streams sendete. Kein Sender wurde dafür verantwortlich gemacht.",
         healthStoppedBusy:
@@ -273,6 +285,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("it")} funzionanti`,
         healthFailed: (n: number) => `${n.toLocaleString("it")} non riusciti`,
         healthUnsure: (n: number) => `${n.toLocaleString("it")} non giudicati`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("it")} nascosti`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("it")} ripristinati`,
         healthStoppedInternet: "La scansione si è fermata perché internet non funzionava. Nessun canale è stato incolpato.",
         healthStoppedServer: "La scansione si è fermata perché il server non inviava stream. Nessun canale è stato incolpato.",
         healthStoppedBusy:
@@ -314,6 +328,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("tr")} çalışıyor`,
         healthFailed: (n: number) => `${n.toLocaleString("tr")} başarısız`,
         healthUnsure: (n: number) => `${n.toLocaleString("tr")} değerlendirilmedi`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("tr")} gizlendi`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("tr")} geri geldi`,
         healthStoppedInternet: "İnternet kesildiği için tarama durdu. Bunun için hiçbir kanal suçlanmadı.",
         healthStoppedServer: "Sunucu hiç yayın göndermediği için tarama durdu. Bunun için hiçbir kanal suçlanmadı.",
         healthStoppedBusy:
@@ -355,6 +371,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("ru")} работают`,
         healthFailed: (n: number) => `${n.toLocaleString("ru")} не удалось`,
         healthUnsure: (n: number) => `${n.toLocaleString("ru")} без оценки`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("ru")} скрыто`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("ru")} восстановлено`,
         healthStoppedInternet: "Сканирование остановилось, потому что не было интернета. Ни один канал не был обвинён.",
         healthStoppedServer: "Сканирование остановилось, потому что сервер не отдавал потоки. Ни один канал не был обвинён.",
         healthStoppedBusy:
@@ -396,6 +414,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("pl")} działa`,
         healthFailed: (n: number) => `${n.toLocaleString("pl")} nie udało się`,
         healthUnsure: (n: number) => `${n.toLocaleString("pl")} bez oceny`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("pl")} ukrytych`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("pl")} przywróconych`,
         healthStoppedInternet: "Skanowanie zatrzymało się, bo nie było internetu. Żaden kanał nie został obwiniony.",
         healthStoppedServer: "Skanowanie zatrzymało się, bo serwer nie wysyłał strumieni. Żaden kanał nie został obwiniony.",
         healthStoppedBusy:
@@ -437,6 +457,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("ar")} تعمل`,
         healthFailed: (n: number) => `${n.toLocaleString("ar")} فشلت`,
         healthUnsure: (n: number) => `${n.toLocaleString("ar")} لم تُحكم`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("ar")} مخفية`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("ar")} مُستعادة`,
         healthStoppedInternet: "توقف الفحص لأن الإنترنت كان مقطوعًا. لم تُلَم أي قناة على ذلك.",
         healthStoppedServer: "توقف الفحص لأن الخادم لم يكن يرسل أي بث. لم تُلَم أي قناة على ذلك.",
         healthStoppedBusy: "توقف الفحص لأن حسابك كان يستخدم كل اتصالاته، على الأرجح على جهاز آخر. حاول مرة أخرى لاحقًا.",
@@ -476,6 +498,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("hi")} काम कर रहे`,
         healthFailed: (n: number) => `${n.toLocaleString("hi")} विफल`,
         healthUnsure: (n: number) => `${n.toLocaleString("hi")} बिना निर्णय`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("hi")} छिपाए`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("hi")} बहाल`,
         healthStoppedInternet: "स्कैन रुक गया क्योंकि इंटरनेट बंद था। इसके लिए किसी चैनल को दोष नहीं दिया गया।",
         healthStoppedServer: "स्कैन रुक गया क्योंकि सर्वर कोई स्ट्रीम नहीं भेज रहा था। इसके लिए किसी चैनल को दोष नहीं दिया गया।",
         healthStoppedBusy: "स्कैन रुक गया क्योंकि आपका खाता अपने सभी कनेक्शन इस्तेमाल कर रहा था, शायद किसी दूसरे डिवाइस पर। बाद में फिर कोशिश करें।",
@@ -515,6 +539,8 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthWorking: (n: number) => `${n.toLocaleString("zh")} 个正常`,
         healthFailed: (n: number) => `${n.toLocaleString("zh")} 个失败`,
         healthUnsure: (n: number) => `${n.toLocaleString("zh")} 个未判定`,
+        healthScanHidden: (n: number) => `${n.toLocaleString("zh")} 个已隐藏`,
+        healthScanRestored: (n: number) => `${n.toLocaleString("zh")} 个已恢复`,
         healthStoppedInternet: "由于网络中断，扫描已停止。没有频道因此被判定失败。",
         healthStoppedServer: "由于服务器没有发送任何直播流，扫描已停止。没有频道因此被判定失败。",
         healthStoppedBusy: "由于你的账号占用了所有连接（可能在另一台设备上），扫描已停止。请稍后重试。",

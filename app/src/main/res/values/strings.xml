@@ -199,6 +199,12 @@
     <string name="profile_delete_confirm">Delete %1$s? Their favourites, history and watch later list go too.</string>
     <string name="profile_delete_button">Delete</string>
     <string name="profile_switch">Switch profile</string>
+    <string name="profile_menu">Profile menu</string>
+    <string name="profile_menu_incognito">Profile menu, Incognito on</string>
+    <string name="profile_menu_title">Profile</string>
+    <string name="profile_switch_playlist">Switch playlist</string>
+    <string name="profile_incognito">Incognito</string>
+    <string name="profile_incognito_summary">Don\'t save Continue watching, history or scrobble while this is on. Favourites still work.</string>
     <string name="settings_profiles">Profiles</string>
     <string name="settings_profiles_summary_one">Add people and kids profiles, each with their own favourites and history</string>
     <string name="settings_guide_in_list">Show what\'s on in the channel list</string>
