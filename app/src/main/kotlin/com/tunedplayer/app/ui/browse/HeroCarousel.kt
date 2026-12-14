@@ -1,6 +1,7 @@
 package com.tunedplayer.app.ui.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -37,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -46,7 +49,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -56,9 +58,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
+import com.tunedplayer.app.core.ChannelColour
 import com.tunedplayer.app.ui.common.StartFocus
+import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.rememberStillMotion
 import com.tunedplayer.app.ui.common.startFocus
@@ -70,9 +75,12 @@ private const val ADVANCE_MS = 6_000L
 
 private val HeroShape = RoundedCornerShape(20.dp)
 
+private val AgeBadgeShape = RoundedCornerShape(4.dp)
+
 /**
  * For you's hero: a wide picture, what the title is, Play when the stream is clear, and More info. It advances on its
- * own and waits while a finger or the remote is on it. On a TV the remote starts on Play when there is one.
+ * own and waits while a finger or the remote is on it. On a TV the remote starts on Play when there is one. A soft
+ * poster-colour glow sits behind the card (device palette when the art is cached); nothing previews a stream.
  */
 @Composable
 internal fun HeroCarousel(
@@ -105,64 +113,99 @@ internal fun HeroCarousel(
             LocalWindowInfo.current.containerSize.height
                 .toDp() * HERO_FRACTION
         }
+    val tint = rememberHeroTint(slide.image, slide.title)
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(HeroShape)
-            .focusRing(HeroShape, MaterialTheme.colorScheme.primary)
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown || slides.size < 2) return@onPreviewKeyEvent false
-                val delta =
-                    when (event.key) {
-                        Key.DirectionRight -> 1
-                        Key.DirectionLeft -> -1
-                        else -> return@onPreviewKeyEvent false
-                    }
-                scope.launch {
-                    val next = (page + delta + slides.size) % slides.size
-                    if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
-                }
-                true
-            }.pointerInput(slides.size) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    paused = true
-                    waitForUpOrCancellation()
-                    paused = false
-                }
-            },
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
-            val picture = slides[index].image
-            if (picture != null) {
-                AsyncImage(
-                    model = picture,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
-            }
-        }
-        val scrim = if (slide.image != null) Color.Black else Color.Transparent
+        // Soft glow behind the rounded card — muted, pure-black friendly, never a purple AI wash.
+        Box(
+            Modifier
+                .matchParentSize()
+                .drawBehind {
+                    val glow = tint ?: return@drawBehind
+                    drawRect(
+                        Brush.radialGradient(
+                            colors = listOf(glow.copy(alpha = GLOW_CORE), Color.Transparent),
+                            center = Offset(size.width / 2f, size.height * GLOW_CENTER_Y),
+                            radius = size.maxDimension * GLOW_RADIUS,
+                        ),
+                    )
+                },
+        )
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, scrim.copy(alpha = 0.2f), scrim.copy(alpha = 0.86f)))),
-        )
-        HeroCopy(
-            slide,
-            onPlay = { onPlay(slide) },
-            onMore = { onMoreInfo(slide) },
-            start = start,
-            page = page,
-            count = slides.size,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
+                .clip(HeroShape)
+                .focusRing(HeroShape, MaterialTheme.colorScheme.primary)
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown || slides.size < 2) return@onPreviewKeyEvent false
+                    val delta =
+                        when (event.key) {
+                            Key.DirectionRight -> 1
+                            Key.DirectionLeft -> -1
+                            else -> return@onPreviewKeyEvent false
+                        }
+                    scope.launch {
+                        val next = (page + delta + slides.size) % slides.size
+                        if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
+                    }
+                    true
+                }.pointerInput(slides.size) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        paused = true
+                        waitForUpOrCancellation()
+                        paused = false
+                    }
+                },
+        ) {
+            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
+                val picture = slides[index].image
+                if (picture != null) {
+                    AsyncImage(
+                        model = picture,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                }
+            }
+            val scrim = if (slide.image != null) Color.Black else Color.Transparent
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, scrim.copy(alpha = 0.2f), scrim.copy(alpha = 0.86f)),
+                        ),
+                    ),
+            )
+            HeroCopy(
+                slide,
+                onPlay = { onPlay(slide) },
+                onMore = { onMoreInfo(slide) },
+                start = start,
+                page = page,
+                count = slides.size,
+                modifier = Modifier.align(Alignment.BottomStart),
+            )
+        }
     }
+}
+
+/** Muted fill from the hero art when Coil has it, else from the title's hue — never blocks first paint. */
+@Composable
+private fun rememberHeroTint(
+    imageUrl: String?,
+    title: String,
+): Color? {
+    val swatch = rememberChannelSwatch(imageUrl, title, enabled = true) ?: return null
+    return swatch.composeFill(dark = true, ChannelColour.Role.ON_NOW)
 }
 
 @Composable
@@ -193,12 +236,9 @@ private fun HeroCopy(
                     .padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Text(slide.title, color = ink, style = MaterialTheme.typography.headlineMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        val meta = heroMeta(slide)
-        if (meta.isNotEmpty()) {
-            Text(meta, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        HeroMetaRow(slide, ink = ink, muted = muted)
         slide.overview?.let {
-            Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -261,13 +301,63 @@ private fun HeroCopy(
     }
 }
 
+/** Kind · genre · year · runtime, with an age-rating badge when TMDB left one on the device. */
 @Composable
-private fun heroMeta(slide: HeroSlide): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return listOfNotNull(slide.year, slide.rating?.let { String.format(locale, "%.1f", it) }).joinToString(" · ")
+private fun HeroMetaRow(
+    slide: HeroSlide,
+    ink: Color,
+    muted: Color,
+) {
+    val kind = stringResource(if (slide.tv) R.string.for_you_kind_show else R.string.for_you_kind_movie)
+    val line = heroMetaLine(kind, slide.genre, slide.year, slide.runtime)
+    if (line.isEmpty() && slide.certification == null) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (line.isNotEmpty()) {
+            Text(line, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        slide.certification?.let { HeroAgeBadge(it, ink) }
+    }
+}
+
+/** Outlined PG-13 / TV-14 chip over the hero art (TalkBack reads [details_age_rating]). */
+@Composable
+private fun HeroAgeBadge(
+    text: String,
+    ink: Color,
+) {
+    val label = stringResource(R.string.details_age_rating, text)
+    Text(
+        text,
+        color = ink,
+        style = MaterialTheme.typography.labelMedium,
+        modifier =
+            Modifier
+                .semantics { contentDescription = label }
+                .border(1.dp, ink.copy(alpha = 0.72f), AgeBadgeShape)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** Joins the known meta parts with middots; empty when nothing is known yet. */
+internal fun heroMetaLine(
+    kind: String?,
+    genre: String?,
+    year: String?,
+    runtime: String?,
+): String {
+    fun part(value: String?) = value?.takeIf { it.isNotBlank() }
+    return listOfNotNull(part(kind), part(genre), part(year), part(runtime)).joinToString(" · ")
 }
 
 private const val HERO_FRACTION = 0.56f
+
+/** Soft radial glow strength — low enough for pure black, high enough to read as poster colour. */
+private const val GLOW_CORE = 0.28f
+private const val GLOW_CENTER_Y = 0.42f
+private const val GLOW_RADIUS = 0.72f
 
 /** Next hero index after [settled] has rested; [slideCount] must be at least 2. */
 internal fun heroNextPage(

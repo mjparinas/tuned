@@ -241,6 +241,19 @@ class BrowseScreenshots : Screenshots() {
         },
     )
 
+    /**
+     * For you hero under-card: kind · genre · year · runtime and age badge from the device TMDB cache (SWIPTV-style).
+     * Stays on the hero — do not scroll to shelves.
+     */
+    @Test
+    fun forYouHero() = shot(
+        "browse-for-you-hero",
+        HomeRoute,
+        // Meta line from Harbour Town's cached show row (Show · Drama · 2024 · 45m) plus the TV-14 badge.
+        wait = "Show · Drama · 2024 · 45m",
+        settings = DARK.copy(startTab = StartTab.HOME),
+    )
+
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
     @Test
     fun forYouCustomize() = shot(
