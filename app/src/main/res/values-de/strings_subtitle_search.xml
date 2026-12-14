@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Untertitel werden gesucht…</string>
     <string name="subtitle_search_downloading">Untertitel werden heruntergeladen…</string>
     <string name="subtitle_search_added">Untertitel von OpenSubtitles hinzugefügt</string>
+    <string name="subtitle_search_from_last_episode">Untertitel wie in der letzten Folge</string>
     <string name="subtitle_search_none">Keine Untertitel für dieses Video gefunden</string>
     <string name="subtitle_search_no_key">Die Untertitelsuche ist in diesem Build nicht verfügbar</string>
     <string name="subtitle_search_bad_key">OpenSubtitles hat den Schlüssel dieser App abgelehnt. Versuche es nach dem nächsten Update erneut.</string>
