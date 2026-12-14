@@ -1,6 +1,7 @@
 package com.tunedplayer.app.ui.browse
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.DropdownMenu
@@ -36,8 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -105,7 +105,7 @@ private fun PosterBackdrop(
 private const val BACKDROP_ALPHA = 0.45f
 private val BACKDROP_BLUR = 16.dp
 
-/** A show card's picture and rating, from one TMDB lookup ([rememberShowArt]). */
+/** A film or show card's picture and rating, from one TMDB lookup ([rememberShowArt]). */
 @Immutable
 data class ShowArt(
     /** False until the device's cache has been read, so the card doesn't flash the provider's still first. */
@@ -115,23 +115,41 @@ data class ShowArt(
 )
 
 /**
- * The show's cover for its card: TMDB's poster from the device's cache at once, then from TMDB only when the device
- * has none, falling back to the provider's cover ([PosterArt.showCover]). It never touches the provider, so it never
- * takes the one stream connection.
+ * The card's cover: TMDB's poster from the device's cache at once, then from TMDB only when the device has none,
+ * falling back to the provider's cover ([PosterArt.showCover]). It never touches the provider stream, so it never
+ * takes the one stream connection. Films and shows share this path ([tv]).
  */
 @Composable
 fun rememberShowArt(
     name: String,
     providerCover: String?,
+    tv: Boolean = true,
 ): ShowArt {
     val metadata = LocalContext.current.container.metadata
-    val art by produceState(ShowArt(ready = false, image = null, rating = null), name, providerCover) {
-        val cached = attempt(TAG, "cached show art") { metadata.cached(name, tv = true) }.getOrNull()
+    val art by produceState(ShowArt(ready = false, image = null, rating = null), name, providerCover, tv) {
+        val cached = attempt(TAG, "cached title art") { metadata.cached(name, tv) }.getOrNull()
         value = ShowArt(ready = true, image = PosterArt.showCover(cached?.poster, providerCover), rating = cached?.rating)
-        val fresh = attempt(TAG, "show art") { metadata.summary(name, tv = true) }.getOrNull() ?: return@produceState
+        val fresh = attempt(TAG, "title art") { metadata.summary(name, tv) }.getOrNull() ?: return@produceState
         value = ShowArt(ready = true, image = PosterArt.showCover(fresh.poster ?: cached?.poster, providerCover), rating = fresh.rating)
     }
     return art
+}
+
+/**
+ * TMDB's star for a film or show card that isn't already looking up show art ([rememberShowArt]): device cache first,
+ * then one summary ask. Used by Continue watching and For you / Favourites film covers.
+ */
+@Composable
+fun rememberTitleRating(
+    name: String,
+    tv: Boolean,
+): Double? {
+    val metadata = LocalContext.current.container.metadata
+    val rating by produceState<Double?>(null, name, tv) {
+        value = attempt(TAG, "cached title rating") { metadata.cached(name, tv) }.getOrNull()?.rating
+        value = attempt(TAG, "title rating") { metadata.summary(name, tv) }.getOrNull()?.rating ?: value
+    }
+    return rating
 }
 
 private const val TAG = "Posters"
@@ -183,24 +201,30 @@ fun Poster(
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
                     .clip(RoundedCornerShape(10.dp))
+            val cover = PosterArt.coverUrl(image)
             // Known once the picture loads: a show's wide picture gets its backdrop behind it.
-            var backdrop by remember(image, show) { mutableStateOf(false) }
-            // A picture that won't load shows the title's initials rather than a blank tile.
-            var failed by remember(image) { mutableStateOf(false) }
+            var backdrop by remember(cover, show) { mutableStateOf(false) }
             Box(tile.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                if (backdrop) PosterBackdrop(image, Modifier.matchParentSize())
-                if (failed) ChannelInitials(title, Modifier.matchParentSize())
-                AsyncImage(
-                    model = image ?: R.drawable.placeholder_poster,
+                if (backdrop) PosterBackdrop(cover, Modifier.matchParentSize())
+                // Stand-in until a real cover draws over it: missing URL, still loading, or a failed load.
+                Image(
+                    painterResource(R.drawable.placeholder_poster),
                     contentDescription = null,
-                    contentScale = if (show) ShowScale else FilmScale,
-                    onSuccess = { loaded ->
-                        val size = loaded.painter.intrinsicSize
-                        backdrop = PosterArt.fit(size.width, size.height, show) == PosterArt.Fit.WHOLE_ON_BACKDROP
-                    },
-                    onError = { failed = image != null },
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize(),
                 )
+                if (cover != null) {
+                    AsyncImage(
+                        model = cover,
+                        contentDescription = null,
+                        contentScale = if (show) ShowScale else FilmScale,
+                        onSuccess = { loaded ->
+                            val size = loaded.painter.intrinsicSize
+                            backdrop = PosterArt.fit(size.width, size.height, show) == PosterArt.Fit.WHOLE_ON_BACKDROP
+                        },
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
             }
             if (showRating) {
                 rating?.let { RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }

@@ -214,17 +214,15 @@ export const ar: Strings = {
     personInYourPlaylist: "في قائمة التشغيل",
     personInPlaylist: (n: number) => `${n} في قائمة التشغيل`,
     personUnavailable: "تعذّر تحميل هذه الصفحة. تحقّق من اتصالك وحاول مرة أخرى.",
-    personNoCredits: "لا تسرد TMDB أي أفلام أو مسلسلات لهذا الشخص بعد.",
+    personNoCredits: "لا توجد أفلام أو مسلسلات مدرجة لهذا الشخص بعد.",
     personNoneInPlaylist: "لا شيء من هذه في قائمة التشغيل.",
     personOpen: (name: string) => `فتح أفلام ومسلسلات ${name}`,
     personEpisodes: (n: number) => `${n} حلقة`,
-    detailsSource: "التفاصيل من The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
         return h && m ? `${h} س ${m} د` : h ? `${h} س` : `${m} د`;
     },
-    tmdbNotice: "يستخدم هذا المنتج واجهة TMDB البرمجية، لكنه غير معتمد أو موثق من TMDB.",
     continueWatching: "متابعة المشاهدة",
     continueEdit: "تعديل",
     continueRemoveNamed: (name: string) => `إزالة ${name} من متابعة المشاهدة`,

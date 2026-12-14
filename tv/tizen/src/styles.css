@@ -2042,11 +2042,6 @@ button.row:focus {
     font-size: 22px;
 }
 
-.person-source {
-    margin-top: 18px;
-    font-size: 18px;
-}
-
 .events {
     overflow-y: auto;
 }

@@ -213,17 +213,15 @@ export const zh: Strings = {
     personInYourPlaylist: "在你的播放列表中",
     personInPlaylist: (n: number) => `${n} 部在你的播放列表中`,
     personUnavailable: "无法加载此页面。请检查网络连接后重试。",
-    personNoCredits: "TMDB 尚未列出此人的电影或剧集。",
+    personNoCredits: "此人尚无电影或剧集。",
     personNoneInPlaylist: "这些都不在你的播放列表中。",
     personOpen: (name: string) => `打开 ${name} 的电影和剧集`,
     personEpisodes: (n: number) => `${n} 集`,
-    detailsSource: "详情来自 The Movie Database (TMDB)",
     runtime: (minutes: number) => {
         const h = Math.floor(minutes / 60);
         const m = minutes % 60;
         return h && m ? `${h}小时 ${m}分钟` : h ? `${h}小时` : `${m}分钟`;
     },
-    tmdbNotice: "本产品使用 TMDB API，但未经 TMDB 认可或认证。",
     continueWatching: "继续观看",
     continueEdit: "编辑",
     continueRemoveNamed: (name: string) => `从继续观看中移除 ${name}`,

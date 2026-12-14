@@ -204,6 +204,26 @@ class TunedAccount(
                 rating = it.rating,
                 poster = it.poster,
                 backdrop = it.backdrop,
+                genres = it.genres,
+                genreIds = it.genreIds,
+                tomatoMeter = it.tomatoMeter,
+                popcornMeter = it.popcornMeter,
+                imdbRating = it.imdbRating,
+                imdbVotes = it.imdbVotes,
+                scoresFetchedAt = it.scoresFetchedAt,
+                cast =
+                    it.cast.map { person ->
+                        SharedMetadata.Person(
+                            name = person.name,
+                            character = person.character,
+                            photo = person.photo,
+                            id = person.id,
+                        )
+                    },
+                runtime = it.runtime,
+                trailer = it.trailer,
+                logo = it.logo,
+                certification = it.certification,
             )
         }
     }
@@ -227,6 +247,26 @@ class TunedAccount(
                             rating = it.rating,
                             poster = it.poster,
                             backdrop = it.backdrop,
+                            genres = it.genres,
+                            genreIds = it.genreIds,
+                            tomatoMeter = it.tomatoMeter,
+                            popcornMeter = it.popcornMeter,
+                            imdbRating = it.imdbRating,
+                            imdbVotes = it.imdbVotes,
+                            scoresFetchedAt = it.scoresFetchedAt,
+                            cast =
+                                it.cast.map { person ->
+                                    MetaCast(
+                                        name = person.name,
+                                        character = person.character,
+                                        photo = person.photo,
+                                        id = person.id,
+                                    )
+                                },
+                            runtime = it.runtime,
+                            trailer = it.trailer,
+                            logo = it.logo,
+                            certification = it.certification,
                         )
                     },
                 ),
@@ -488,6 +528,26 @@ class TunedAccount(
         val rating: Double? = null,
         val poster: String? = null,
         val backdrop: String? = null,
+        val genres: List<String> = emptyList(),
+        val genreIds: List<Int> = emptyList(),
+        val tomatoMeter: Int? = null,
+        val popcornMeter: Int? = null,
+        val imdbRating: Double? = null,
+        val imdbVotes: Int? = null,
+        val scoresFetchedAt: Long? = null,
+        val cast: List<MetaCast> = emptyList(),
+        val runtime: String? = null,
+        val trailer: String? = null,
+        val logo: String? = null,
+        val certification: String? = null,
+    )
+
+    @Serializable
+    private data class MetaCast(
+        val name: String = "",
+        val character: String? = null,
+        val photo: String? = null,
+        val id: Long? = null,
     )
 
     @Serializable

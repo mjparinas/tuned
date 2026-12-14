@@ -1,6 +1,7 @@
 package com.tunedplayer.app.ui.browse
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +38,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +62,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.HomeRows
+import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.FavouriteShows
@@ -132,10 +134,9 @@ internal fun MovieGrid(
                         PosterPlaceholder()
                     } else {
                         val favourite = movie.id in favourites
-                        // Skip the TMDB lookup when the badge is off so Compact/clean stays cheap to scroll.
-                        val rating by produceState<Double?>(null, movie.name, layout.showRating) {
-                            value = if (layout.showRating) vm.rating(movie.name, tv = false) else null
-                        }
+                        // TMDB's poster from the device first (same as Shows), then the provider's cover; the lookup
+                        // also supplies the star when the badge is on.
+                        val art = rememberShowArt(movie.name, movie.logo, tv = false)
                         // A tap opens the film's page; Play now is in the long-press menu for a straight start.
                         val done = movie.id in watched
                         Poster(
@@ -145,9 +146,9 @@ internal fun MovieGrid(
                                     .prefetchOnPress(movie.name, tv = false)
                                     .prefetchOnFocus(movie.name, tv = false),
                             title = Titles.display(movie.name),
-                            image = movie.logo,
+                            image = art.image,
                             favourite = favourite,
-                            rating = rating,
+                            rating = if (layout.showRating) art.rating else null,
                             watched = done,
                             showRating = layout.showRating,
                             showWatched = layout.showWatched,
@@ -482,6 +483,9 @@ internal fun ContinueCard(
     onRemove: () -> Unit,
 ) {
     val title = continueTitle(row, episodeName)
+    val showName = row.showName
+    // Film uses its own name; an episode wears the show's TMDB star (same as Shows posters).
+    val rating = rememberTitleRating(showName ?: row.name, tv = showName != null)
     val hasMenu = !isTelevision()
     var menu by remember { mutableStateOf(false) }
     Column(
@@ -504,12 +508,29 @@ internal fun ContinueCard(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            AsyncImage(model = row.logo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(
+                painterResource(R.drawable.placeholder_poster),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            PosterArt.coverUrl(row.logo)?.let { cover ->
+                AsyncImage(
+                    model = cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             LinearProgressIndicator(
                 progress = { row.fraction },
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
                 drawStopIndicator = {},
             )
+            rating?.let {
+                // Sit above the progress strip so the star stays readable.
+                RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
+            }
             if (hasMenu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(

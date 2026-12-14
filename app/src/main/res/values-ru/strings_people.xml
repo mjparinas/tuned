@@ -6,7 +6,7 @@
     <string name="person_as">в роли: %1$s</string>
     <string name="person_in_your_playlist">В вашем плейлисте</string>
     <string name="person_unavailable">Не удалось загрузить страницу. Проверьте подключение и попробуйте снова.</string>
-    <string name="person_no_credits">В TMDB пока нет фильмов или сериалов с этим человеком.</string>
+    <string name="person_no_credits">Для этого человека пока нет фильмов или сериалов.</string>
     <string name="person_none_in_playlist">Ничего из этого нет в вашем плейлисте.</string>
     <string name="person_open">Открыть фильмы и сериалы: %1$s</string>
     <plurals name="person_in_playlist">

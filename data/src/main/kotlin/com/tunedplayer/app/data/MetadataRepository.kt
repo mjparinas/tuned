@@ -78,13 +78,16 @@ data class Metadata(
 )
 
 /**
- * Looks films and shows up on TMDB with the key from Settings and keeps every answer in the database, so a page or
- * a rating seen once loads from the device after that (Melvin, 2026-11-17: "grab from the cache first"). The device's
- * answer always comes first: an answer over a month old (a week for "nothing found") is still shown at once and
- * refreshed behind it, and nothing is asked while the device is offline. Without a key nothing is asked. Tomatometer,
- * Popcornmeter and IMDb scores come from MDBList once a details page is opened, with the same cache-first rule.
+ * Looks films and shows up with Room first, then Tuned's shared cache, then TMDB / MDBList as a fallback (Melvin,
+ * 2026-11-17: "grab from the cache first"; shared cache-first 2026-12-13). An answer over a month old (a week for
+ * "nothing found") is still shown at once and refreshed behind it, and nothing is asked while the device is offline.
+ * Without a TMDB key nothing is asked of TMDB. Provider fetches extract everything needed in one pass and contribute
+ * it to the shared cache.
  */
-@Suppress("TooManyFunctions") // TMDB search, details, seasons, trending, recommendations and Discover each need their own entry.
+@Suppress(
+    "TooManyFunctions",
+    "LargeClass",
+) // TMDB search, details, seasons, trending, recommendations and Discover; shared cache stays in one repository.
 class MetadataRepository(
     private val http: OkHttpClient,
     /** The app's TMDB key (v3 key or v4 read token), built in from the release secret; blank turns TMDB off. */
@@ -133,8 +136,8 @@ class MetadataRepository(
      * spend another shared-cache request (Melvin, 2026-11-30).
      *
      * With [genres], for the genre filters ([TitleGenres]): answered only when the device knows the title's genres (or
-     * that TMDB has no such title). An answer kept before genres were, or one from the shared cache (which has none),
-     * is fetched again as the kind it was, so a details page keeps its cast.
+     * that TMDB has no such title). An answer kept before genres were, or a shared row that still has none, is fetched
+     * again as the kind it was, so a details page keeps its cast.
      */
     suspend fun ask(
         name: String,
@@ -314,14 +317,52 @@ class MetadataRepository(
                 }
 
                 MetadataCache.Use.FETCH -> {
-                    if (!full && useShared && tryShared(key)) {
-                        dao.get(key)?.takeIf { it.found }?.toMetadata()
-                    } else {
-                        fetch(key, name, tv, full, row)
+                    // Shared cache first; providers only when Tuned has nothing useful (Melvin, 2026-12-13).
+                    val seeded =
+                        if (useShared && tryShared(key)) {
+                            dao.get(key)
+                        } else {
+                            null
+                        }
+                    when {
+                        seeded != null && !full -> {
+                            seeded.takeIf { it.found }?.toMetadata()
+                        }
+
+                        seeded != null && seeded.found && seeded.full -> {
+                            // Warm shared/details hit: show it; refresh logo/cert/scores behind if still missing.
+                            if (needsProviderRefresh(seeded, full)) {
+                                scope.launchSafely(TAG) { refresh(key, name, tv, full = true) }
+                            }
+                            seeded.toMetadata()
+                        }
+
+                        seeded != null && !seeded.found -> {
+                            null
+                        }
+
+                        else -> {
+                            fetch(key, name, tv, full, seeded ?: row)
+                        }
                     }
                 }
             }
         }
+    }
+
+    /** Whether a full page still needs a provider ask (missing extras the shared row didn't carry). */
+    private fun needsProviderRefresh(
+        row: MetadataEntity,
+        full: Boolean,
+    ): Boolean {
+        if (!full || !row.found || !row.full) return false
+        val missingExtras = row.logo == null || row.certification == null
+        val scoresAt = row.scoresFetchedAt
+        val missingScores =
+            scores.hasKey() &&
+                row.tmdbId > 0 &&
+                (scoresAt == null || (scoresAt > 0L && System.currentTimeMillis() - scoresAt >= KEEP_SCORES_MS))
+        return missingExtras || missingScores
     }
 
     /** One shared-cache lookup for [key]; true when a row (found or miss) is now in Room. */
@@ -370,6 +411,7 @@ class MetadataRepository(
                 row.full &&
                 (row.logo == null || row.certification == null)
         // Same for MDBList scores: a full page that never asked (or whose answer is a week old) asks once more.
+        // Shared-cache scores count; only re-ask when this build has an MDBList key and the shared/local answer is stale.
         val scoresAt = row?.scoresFetchedAt
         val missingScores =
             full &&
@@ -394,7 +436,7 @@ class MetadataRepository(
         old: MetadataEntity?,
     ): Metadata? {
         if (apiKey.isEmpty()) return old?.takeIf { it.found }?.toMetadata()
-        val row =
+        val downloaded =
             try {
                 withContext(Dispatchers.IO) { download(cacheKey, Tmdb.query(name), tv, full, apiKey, old) }
             } catch (e: TooManyRequests) {
@@ -404,13 +446,16 @@ class MetadataRepository(
             } catch (_: SerializationException) {
                 null
             } ?: return old?.takeIf { it.found }?.toMetadata() // offline: what the device had
+        val row = downloaded.entity
         dao.upsert(row)
-        // Share the summary with other devices; details (cast/trailer) stay on this device only.
-        if (!full) shareSummary(row)
+        shareSummary(row, downloaded.genreIds)
         return row.takeIf { it.found }?.toMetadata()
     }
 
-    private fun shareSummary(row: MetadataEntity) {
+    private fun shareSummary(
+        row: MetadataEntity,
+        genreIds: List<Int> = emptyList(),
+    ) {
         val store = shared ?: return
         if (!store.enabled()) return
         scope.launchSafely(TAG) {
@@ -427,30 +472,90 @@ class MetadataRepository(
                         rating = row.rating,
                         poster = row.poster,
                         backdrop = row.backdrop,
+                        genres = row.genres.split(',').filter { it.isNotBlank() },
+                        genreIds = genreIds,
+                        tomatoMeter = row.tomatoMeter,
+                        popcornMeter = row.popcornMeter,
+                        imdbRating = row.imdbRating,
+                        imdbVotes = row.imdbVotes,
+                        scoresFetchedAt = row.scoresFetchedAt,
+                        cast = row.toSharedCast(),
+                        runtime = row.runtime,
+                        trailer = row.trailer,
+                        logo = row.logo?.ifBlank { null },
+                        certification = row.certification?.ifBlank { null },
                     ),
                 ),
             )
         }
     }
 
-    private fun SharedMetadata.Row.toEntity(): MetadataEntity = MetadataEntity(
-        cacheKey = key,
-        found = found,
-        full = false,
-        tmdbId = if (found) tmdbId else 0,
-        title = title.ifBlank { key.substringAfter('|') },
-        year = year,
-        overview = overview,
-        rating = rating,
-        poster = poster,
-        backdrop = backdrop,
-        genres = "",
-        runtime = null,
-        cast = "",
-        trailer = null,
-        fetchedAt = fetchedAt,
-    )
+    private fun SharedMetadata.Row.toEntity(): MetadataEntity {
+        val genreNames = genres.filter { it.isNotBlank() }
+        val mask =
+            when {
+                genreIds.isNotEmpty() -> TitleGenre.maskOf(genreIds)
+                genreNames.isNotEmpty() -> TitleGenre.maskOfNames(genreNames.joinToString(","))
+                else -> null
+            }
+        val castLines =
+            cast
+                .filter { it.name.isNotBlank() }
+                .take(MAX_CAST)
+                .joinToString("\n") { person ->
+                    listOf(
+                        person.name,
+                        person.character.orEmpty(),
+                        person.photo.orEmpty(),
+                        person.id?.toString().orEmpty(),
+                    ).joinToString("\t")
+                }
+        val details = hasDetails()
+        return MetadataEntity(
+            cacheKey = key,
+            found = found,
+            full = details,
+            tmdbId = if (found) tmdbId else 0,
+            title = title.ifBlank { key.substringAfter('|') },
+            year = year,
+            overview = overview,
+            rating = rating,
+            poster = poster,
+            backdrop = backdrop,
+            genres = genreNames.joinToString(","),
+            genreMask = mask,
+            runtime = runtime,
+            cast = castLines,
+            trailer = trailer,
+            fetchedAt = fetchedAt,
+            logo = logo,
+            certification = certification,
+            tomatoMeter = tomatoMeter,
+            popcornMeter = popcornMeter,
+            imdbRating = imdbRating,
+            imdbVotes = imdbVotes,
+            scoresFetchedAt = scoresFetchedAt,
+        )
+    }
 
+    private fun MetadataEntity.toSharedCast(): List<SharedMetadata.Person> = cast
+        .split('\n')
+        .filter { it.isNotBlank() }
+        .take(MAX_CAST)
+        .map { line ->
+            val p = line.split('\t')
+            SharedMetadata.Person(
+                name = p.getOrElse(0) { "" },
+                character = p.getOrNull(1)?.ifBlank { null },
+                photo = p.getOrNull(2)?.ifBlank { null },
+                id = p.getOrNull(3)?.toLongOrNull(),
+            )
+        }.filter { it.name.isNotBlank() }
+
+    /**
+     * One provider pass: search when [old] has no TMDB id, or when only genres are missing; details + MDBList only when
+     * [full], in sequence after the id is known. Everything needed is extracted once into the Room row.
+     */
     private fun download(
         cacheKey: String,
         query: Tmdb.Query,
@@ -458,69 +563,169 @@ class MetadataRepository(
         full: Boolean,
         key: String,
         old: MetadataEntity?,
-    ): MetadataEntity {
+    ): Downloaded {
         val now = System.currentTimeMillis()
-        val hit =
-            get<Results<Hit>>(Tmdb.search(query, tv, key), key).results.firstOrNull()
-                ?: return MetadataEntity(cacheKey, false, false, 0, query.title, null, null, null, null, null, "", null, "", null, now)
+        val knownId = old?.takeIf { it.found && it.tmdbId > 0 }?.tmdbId
+        val hit = resolveDownloadHit(knownId, old, query, tv, key, full) ?: return notFoundDownload(cacheKey, query.title, now)
         val locale = Locale.getDefault()
         val language = locale.language
+        // One details ask when the page needs it; skip search above when [old] already had the TMDB id for a full page.
         val more = if (full) get<Details>(Tmdb.details(hit.id, tv, key, language), key) else null
+        val fetched = if (full) scores.fetch(hit.id, tv) else null
+        val genreIdList = (hit.genreIds + more?.genres.orEmpty().mapNotNull { it.id }).distinct()
+        val entity =
+            buildDownloadedEntity(
+                DownloadAssembly(
+                    cacheKey = cacheKey,
+                    query = query,
+                    tv = tv,
+                    full = full,
+                    old = old,
+                    hit = hit,
+                    more = more,
+                    language = language,
+                    locale = locale,
+                    genreIdList = genreIdList,
+                    fetched = fetched,
+                    now = now,
+                ),
+            )
+        return Downloaded(entity, genreIdList)
+    }
+
+    /** TMDB search, or a stub hit when [old] already had an id for a full download (no second search). */
+    private fun resolveDownloadHit(
+        knownId: Long?,
+        old: MetadataEntity?,
+        query: Tmdb.Query,
+        tv: Boolean,
+        key: String,
+        full: Boolean,
+    ): Hit? {
+        if (knownId != null && full) {
+            val row = old ?: return null
+            return Hit(
+                id = knownId,
+                title = row.title.ifBlank { null },
+                name = row.title.ifBlank { null },
+                overview = row.overview,
+                voteAverage = row.rating,
+                voteCount = if (row.rating != null) MIN_VOTES else 0,
+                posterPath = null,
+                backdropPath = null,
+                releaseDate = row.year?.let { "$it-01-01" },
+                firstAirDate = row.year?.let { "$it-01-01" },
+                genreIds = emptyList(),
+            )
+        }
+        return get<Results<Hit>>(Tmdb.search(query, tv, key), key).results.firstOrNull()
+    }
+
+    private fun notFoundDownload(
+        cacheKey: String,
+        title: String,
+        now: Long,
+    ): Downloaded = Downloaded(
+        MetadataEntity(cacheKey, false, false, 0, title, null, null, null, null, null, "", null, "", null, now),
+    )
+
+    private fun buildDownloadedEntity(assembly: DownloadAssembly): MetadataEntity {
+        val old = assembly.old
+        val hit = assembly.hit
+        val query = assembly.query
+        val more = assembly.more
         val videos =
             more
                 ?.videos
                 ?.results
                 .orEmpty()
                 .map { Tmdb.Video(it.site, it.type, it.key, it.official) }
-        // Keep any scores the device already has when this ask fails or this is only a summary refresh.
-        val fetched = if (full) scores.fetch(hit.id, tv) else null
         return MetadataEntity(
-            cacheKey = cacheKey,
+            cacheKey = assembly.cacheKey,
             found = true,
-            full = full,
+            full = assembly.full,
             tmdbId = hit.id,
-            title = hit.title ?: hit.name ?: query.title,
-            year = (hit.releaseDate ?: hit.firstAirDate)?.take(4)?.takeIf { it.length == 4 },
-            overview = hit.overview?.takeIf { it.isNotBlank() },
-            rating = hit.voteAverage?.takeIf { (hit.voteCount ?: 0) >= MIN_VOTES && it > 0 },
-            poster = hit.posterPath?.let { Tmdb.IMAGES + it },
-            backdrop = hit.backdropPath?.let { Tmdb.BACKDROPS + it },
-            genres = more?.genres.orEmpty().joinToString(",") { it.name },
-            // By id, so the genre filters read it in any language, and from the search alone for a summary.
-            genreMask = TitleGenre.maskOf(hit.genreIds + more?.genres.orEmpty().mapNotNull { it.id }),
-            runtime = Tmdb.runtime(more?.runtime ?: more?.episodeRunTime?.firstOrNull()),
-            cast =
+            title = hit.title ?: hit.name ?: old?.title ?: query.title,
+            year =
+                (hit.releaseDate ?: hit.firstAirDate)?.take(4)?.takeIf { it.length == 4 }
+                    ?: old?.year,
+            overview = hit.overview?.takeIf { it.isNotBlank() } ?: old?.overview,
+            rating =
+                hit.voteAverage?.takeIf { (hit.voteCount ?: 0) >= MIN_VOTES && it > 0 }
+                    ?: old?.rating,
+            poster = hit.posterPath?.let { Tmdb.IMAGES + it } ?: old?.poster,
+            backdrop = hit.backdropPath?.let { Tmdb.BACKDROPS + it } ?: old?.backdrop,
+            genres =
                 more
-                    ?.credits
-                    ?.cast
+                    ?.genres
                     .orEmpty()
-                    .take(MAX_CAST)
-                    .joinToString("\n") { c ->
-                        listOf(
-                            c.name.clean(),
-                            c.character.orEmpty().clean(),
-                            c.profilePath?.let { Tmdb.PROFILES + it }.orEmpty(),
-                            c.id?.toString().orEmpty(),
-                        ).joinToString("\t")
-                    },
-            trailer = Tmdb.trailer(videos),
-            fetchedAt = now,
-            logo =
-                more?.let { d ->
-                    Tmdb
-                        .logo(
-                            d.images
-                                ?.logos
-                                .orEmpty()
-                                .map { Tmdb.Logo(it.filePath, it.language, it.aspectRatio, it.voteAverage) },
-                            language,
-                        ).orEmpty()
-                } ?: old?.logo,
-            certification =
-                more?.let { Tmdb.certification(it.ageRatings(tv), locale.country).orEmpty() }
-                    ?: old?.certification,
-        ).withMdblistScores(fetched, old, now)
+                    .joinToString(",") { it.name }
+                    .ifBlank { old?.genres.orEmpty() },
+            genreMask = TitleGenre.maskOf(assembly.genreIdList).takeIf { it != 0 } ?: old?.genreMask,
+            runtime = Tmdb.runtime(more?.runtime ?: more?.episodeRunTime?.firstOrNull()) ?: old?.runtime,
+            cast = more.castField(old),
+            trailer = Tmdb.trailer(videos) ?: old?.trailer,
+            fetchedAt = assembly.now,
+            logo = more.logoField(assembly.language, old),
+            certification = more.certificationField(assembly.tv, assembly.locale, old),
+        ).withMdblistScores(assembly.fetched, old, assembly.now)
     }
+
+    private fun Details?.castField(old: MetadataEntity?): String = this
+        ?.credits
+        ?.cast
+        .orEmpty()
+        .take(MAX_CAST)
+        .joinToString("\n") { c ->
+            listOf(
+                c.name.clean(),
+                c.character.orEmpty().clean(),
+                c.profilePath?.let { Tmdb.PROFILES + it }.orEmpty(),
+                c.id?.toString().orEmpty(),
+            ).joinToString("\t")
+        }.ifBlank { old?.cast.orEmpty() }
+
+    private fun Details?.logoField(
+        language: String,
+        old: MetadataEntity?,
+    ): String? = this?.let { d ->
+        Tmdb
+            .logo(
+                d.images
+                    ?.logos
+                    .orEmpty()
+                    .map { Tmdb.Logo(it.filePath, it.language, it.aspectRatio, it.voteAverage) },
+                language,
+            ).orEmpty()
+    } ?: old?.logo
+
+    private fun Details?.certificationField(
+        tv: Boolean,
+        locale: Locale,
+        old: MetadataEntity?,
+    ): String? = this?.let { Tmdb.certification(it.ageRatings(tv), locale.country).orEmpty() } ?: old?.certification
+
+    /** Inputs for turning one TMDB search/details pass into a Room row. */
+    private data class DownloadAssembly(
+        val cacheKey: String,
+        val query: Tmdb.Query,
+        val tv: Boolean,
+        val full: Boolean,
+        val old: MetadataEntity?,
+        val hit: Hit,
+        val more: Details?,
+        val language: String,
+        val locale: Locale,
+        val genreIdList: List<Int>,
+        val fetched: Mdblist.Scores?,
+        val now: Long,
+    )
+
+    /** TMDB download for one title, with genre ids to share (Room only keeps the mask). */
+    private data class Downloaded(
+        val entity: MetadataEntity,
+        val genreIds: List<Int> = emptyList(),
+    )
 
     /** A season's episodes the device already has, by episode number, without asking the network. */
     suspend fun cachedSeason(

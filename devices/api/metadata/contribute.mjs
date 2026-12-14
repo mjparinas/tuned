@@ -1,5 +1,6 @@
 // POST /api/metadata/contribute: a signed-in device shares TMDB summary rows it already fetched
-// (docs/decisions/player.md). Body `{ rows: [...] }`; answer `{ status: "ok", saved: N }`.
+// (docs/decisions/player.md), including genres and MDBList scores when it has them. Body `{ rows: [...] }`;
+// answer `{ status: "ok", saved: N }`. Tuned also fills misses itself on lookup when TMDB_API_KEY is set.
 import { body, deviceCaller, guarded, json } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";
 import { flagsFor } from "../../lib/admin/flags.mjs";

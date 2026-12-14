@@ -49,7 +49,6 @@ import { useStore } from "../state.ts";
 import { ago, language, t } from "../strings.ts";
 import { GuideOffsetRow } from "./guide-offset-row.tsx";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
-import { tmdb } from "../tmdb-client.ts";
 import { h as healthCopy } from "./channel-health-copy.ts";
 import { open, useKeys } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
@@ -518,7 +517,6 @@ export function Settings(props: { height: number }) {
                 <p class="muted small">
                     Tuned {typeof __VERSION__ === "string" ? __VERSION__ : ""} · {t.noContent}
                 </p>
-                {tmdb.enabled ? <p class="muted small">{t.tmdbNotice}</p> : null}
             </section>
             {confirming ? <ConfirmSignOut onClose={() => setConfirming(false)} /> : null}
             {askingPin ? (

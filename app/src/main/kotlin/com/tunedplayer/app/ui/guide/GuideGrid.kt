@@ -2,8 +2,10 @@ package com.tunedplayer.app.ui.guide
 
 import android.app.Application
 import android.util.LruCache
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -28,6 +30,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +41,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,10 +75,13 @@ import com.tunedplayer.app.core.GuideGrid
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberChannelSwatch
 import com.tunedplayer.app.ui.common.rememberTimeLabels
@@ -211,15 +221,18 @@ internal object GuideTimelineBringIntoView : BringIntoViewSpec {
  * Live TV as a grid: channels down the side, time across the top, like a TV guide. The channels are the same paged
  * list as the Live TV list (same groups, favourites and search); each row reads only the programmes in view. A swipe
  * across moves every row together. Tapping what's on now plays it; anything else opens that channel's guide, where
- * reminders and catch-up are.
+ * reminders and catch-up are. On a phone, long-press the channel name to favourite it (the column is too narrow for a
+ * heart button).
  */
 @Composable
 fun GuideGridView(
     channels: LazyPagingItems<ChannelWithNow>,
     guideDays: Int,
     channelColours: Boolean,
+    favourites: Set<Long>,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
+    onToggleFavourite: (Long, Boolean) -> Unit,
     grid: GuideGridViewModel = viewModel(),
 ) {
     val generation by grid.generation.collectAsStateWithLifecycle()
@@ -239,6 +252,7 @@ fun GuideGridView(
     val offset = rememberSaveable { mutableFloatStateOf(0f) }
 
     val tv = isTelevision()
+    val picker = rememberListPicker()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth.value >= WIDE_DP
         // A TV's grid is narrower than WIDE_DP beside the rail, yet has room: long channel names get 260 dp there, two
@@ -312,9 +326,19 @@ fun GuideGridView(
                         if (channel == null) {
                             Spacer(Modifier.fillMaxWidth().height(guideRowHeight()))
                         } else {
+                            val favourite = channel.id in favourites
                             GuideGridChannelRow {
                                 val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
-                                ChannelCell(channel, channelWidth, swatch) { onPlay(channel.id) }
+                                ChannelCell(
+                                    channel = channel,
+                                    width = channelWidth,
+                                    swatch = swatch,
+                                    favourite = favourite,
+                                    onPlay = { onPlay(channel.id) },
+                                    onOpenGuide = { onOpenGuide(channel.id) },
+                                    onToggleFavourite = { onToggleFavourite(channel.id, favourite) },
+                                    onAddToList = { picker.open(channel.id) },
+                                )
                                 ProgrammeRow(
                                     channel = channel,
                                     grid = grid,
@@ -396,36 +420,81 @@ private fun TimeHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelCell(
     channel: ChannelWithNow,
     width: Dp,
     swatch: ChannelColour.Swatch?,
+    favourite: Boolean,
     onPlay: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onToggleFavourite: () -> Unit,
+    onAddToList: () -> Unit,
 ) {
     val colours = MaterialTheme.colorScheme
     val dark = colours.background.luminance() < 0.5f
     val fill = swatch?.composeFill(dark, ChannelColour.Role.ROW) ?: colours.surfaceContainer
-    Row(
+    // A TV never opens a long-press menu: open the channel's guide page for favourite and Add to list.
+    val longPress = !isTelevision()
+    var menu by remember { mutableStateOf(false) }
+    Box(
         Modifier
             .width(width)
             .fillMaxHeight()
-            .padding(end = 2.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(fill)
-            .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onPlay)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(end = 2.dp),
     ) {
-        Logo(channel.logo, Modifier.size(36.dp), name = channel.name)
-        Spacer(Modifier.width(6.dp))
-        Text(
-            channel.name,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(8.dp))
+                .background(fill)
+                .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
+                .then(
+                    if (longPress) {
+                        Modifier.combinedClickable(
+                            onClickLabel = stringResource(R.string.a11y_play),
+                            onClick = onPlay,
+                            hapticFeedbackEnabled = hapticsOn(),
+                            onLongClickLabel = stringResource(R.string.a11y_more_options),
+                            onLongClick = { menu = true },
+                        )
+                    } else {
+                        Modifier.clickable(onClick = onPlay)
+                    },
+                ).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Logo(channel.logo, Modifier.size(36.dp), name = channel.name)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                channel.name,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            // The channel column is too narrow for a heart button; a tiny mark shows when it is already a favourite.
+            if (favourite) {
+                Icon(
+                    Icons.Filled.Favorite,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(14.dp).padding(start = 2.dp),
+                )
+            }
+        }
+        if (longPress) {
+            ChannelLongPressMenu(
+                expanded = menu,
+                onDismiss = { menu = false },
+                favourite = favourite,
+                onToggleFavourite = onToggleFavourite,
+                onAddToList = onAddToList,
+                onGuide = onOpenGuide,
+                channelId = channel.id,
+            )
+        }
     }
 }
 
