@@ -19,6 +19,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.OptIn
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import androidx.core.view.isVisible
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -267,7 +269,7 @@ internal class ScrubPreview(
                 }
                 val w = (PREVIEW_WIDTH_DP * density).toInt().coerceAtLeast(1)
                 val h = (PREVIEW_HEIGHT_DP * density).toInt().coerceAtLeast(1)
-                val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val out = createBitmap(w, h)
                 val src = Rect(0, 0, surface.width.coerceAtLeast(1), surface.height.coerceAtLeast(1))
                 attempt(TAG, "Couldn't copy the scrub frame") {
                     PixelCopy.request(surface, src, out, { result ->
@@ -353,7 +355,7 @@ internal class ScrubPreview(
         ): Bitmap {
             if (width <= 0 || height <= 0) return source
             if (source.width == width && source.height == height) return source
-            return Bitmap.createScaledBitmap(source, width, height, true)
+            return source.scale(width, height)
         }
     }
 
