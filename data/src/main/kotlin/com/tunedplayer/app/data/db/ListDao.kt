@@ -89,6 +89,17 @@ interface ListDao {
     @Query("SELECT li.* FROM list_items li JOIN lists l ON l.id = li.listId WHERE l.profileId = $ME")
     suspend fun allItems(): List<ListItemEntity>
 
+    /** Item ids in one list, in the list's order, for Custom Home Collections. */
+    @Query(
+        """
+        SELECT li.itemId FROM list_items li
+        JOIN lists l ON l.id = li.listId
+        WHERE li.listId = :listId AND l.profileId = $ME
+        ORDER BY li.position, li.addedAt
+        """,
+    )
+    suspend fun itemIds(listId: Long): List<Long>
+
     @Query("DELETE FROM list_items WHERE listId IN (SELECT id FROM lists WHERE profileId = :profileId)")
     suspend fun deleteItemsOf(profileId: Long)
 

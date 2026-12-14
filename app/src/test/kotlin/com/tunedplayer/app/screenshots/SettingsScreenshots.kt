@@ -16,11 +16,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.AccountSeats
+import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.ReleaseNotes
 import com.tunedplayer.app.data.AppReset
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CaptionStyle
+import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.LighterMode
 import com.tunedplayer.app.premium.AccountOnlyOffer
 import com.tunedplayer.app.premium.MoreDevicesOffer
@@ -45,6 +47,8 @@ import com.tunedplayer.app.ui.settings.SettingsPage
 import com.tunedplayer.app.ui.settings.SignOutDialog
 import com.tunedplayer.app.ui.settings.SignOutDownloadsDialog
 import com.tunedplayer.app.ui.settings.WhatsNew
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -286,9 +290,33 @@ class SettingsScreenshots : Screenshots() {
     @Test
     fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
 
-    /** Settings › Custom Home: add Trakt / TMDB carousels (docs/decisions/home.md). */
+    /** Settings › Custom Home: Collections, Live events, Trakt / TMDB (docs/decisions/home.md). */
     @Test
-    fun homeCarousels() = shot("settings-home-carousels", HomeCarouselsRoute, wait = text(R.string.settings_home_carousels_hint))
+    fun homeCarousels() {
+        runBlocking(Dispatchers.IO) {
+            HomeCarouselStore(app).set(
+                DARK.profileId,
+                HomeCarousels.encode(
+                    listOf(
+                        HomeCarousels.Carousel(
+                            id = "c1",
+                            kind = HomeCarousels.Kind.COLLECTION,
+                            title = "Weekend picks",
+                            coverUrl = "https://example.com/weekend.gif",
+                            collectionTitles = "Glass Harbour\nHarbour Town",
+                        ),
+                        HomeCarousels.Carousel(
+                            id = "c2",
+                            kind = HomeCarousels.Kind.LIVE_EVENTS,
+                            title = "NHL tonight",
+                            eventQuery = "NHL",
+                        ),
+                    ),
+                ),
+            )
+        }
+        shot("settings-home-carousels", HomeCarouselsRoute, wait = "Weekend picks")
+    }
 
     /** Settings › Channels and lists › Search all playlists (docs/decisions/playlist.md). */
     @Test

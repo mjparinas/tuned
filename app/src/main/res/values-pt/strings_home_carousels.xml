@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_home_carousels">Início personalizado</string>
-    <string name="settings_home_carousels_summary">Crie suas próprias prateleiras de listas do Trakt e TMDB Discover</string>
-    <string name="settings_home_carousels_hint">Só aparecem no Início os títulos da sua lista. Nada pré-visualiza um stream. As mudanças sincronizam com sua conta Tuned.</string>
+    <string name="settings_home_carousels_summary">Crie suas próprias prateleiras de Collections, eventos ao vivo, Trakt e TMDB Discover</string>
+    <string name="settings_home_carousels_hint">Só aparecem no Início os títulos da sua lista. Carrosséis de eventos ao vivo filtram o guia. Nada pré-visualiza um stream. As mudanças sincronizam com sua conta Tuned.</string>
     <string name="settings_home_carousels_from_rows">Crie as suas…</string>
     <string name="settings_home_carousels_add">Adicionar carrossel</string>
     <string name="settings_home_carousels_add_trakt">Adicionar lista do Trakt</string>
     <string name="settings_home_carousels_add_tmdb">Adicionar TMDB Discover</string>
-    <string name="settings_home_carousels_empty">Ainda não há prateleiras personalizadas. Adicione uma lista do Trakt ou um feed do TMDB Discover.</string>
-    <string name="settings_home_carousels_unavailable">Entre no Trakt ou use uma versão com chave TMDB para adicionar prateleiras personalizadas.</string>
+    <string name="settings_home_carousels_add_collection">Adicionar Collection</string>
+    <string name="settings_home_carousels_add_live_events">Adicionar eventos ao vivo</string>
+    <string name="settings_home_carousels_empty">Ainda não há prateleiras personalizadas. Adicione uma Collection, um filtro de eventos ao vivo, uma lista do Trakt ou um feed do TMDB Discover.</string>
     <string name="settings_home_carousels_edit">Editar %1$s</string>
     <string name="settings_home_carousels_edit_title">Editar carrossel</string>
     <string name="settings_home_carousels_remove">Remover</string>
@@ -17,6 +18,8 @@
     <string name="settings_home_carousels_kind">Tipo</string>
     <string name="settings_home_carousels_kind_trakt">Lista do Trakt</string>
     <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_kind_collection">Collection</string>
+    <string name="settings_home_carousels_kind_live_events">Eventos ao vivo</string>
     <string name="settings_home_carousels_title">Nome no Início</string>
     <string name="settings_home_carousels_trakt_list">Suas listas</string>
     <string name="settings_home_carousels_trakt_pick">Escolha uma lista</string>
@@ -35,4 +38,11 @@
     <string name="settings_home_carousels_language_hint">Código de duas letras como en ou fr. Em branco significa qualquer.</string>
     <string name="settings_home_carousels_year_from">Do ano</string>
     <string name="settings_home_carousels_year_to">Até o ano</string>
+    <string name="settings_home_carousels_own_list">Suas listas</string>
+    <string name="settings_home_carousels_cover_url">GIF ou imagem de capa (opcional)</string>
+    <string name="settings_home_carousels_cover_url_hint">Um link para um GIF ou imagem fixa. O Tuned carrega em tamanho pequeno para a rolagem ficar suave.</string>
+    <string name="settings_home_carousels_collection_titles">Títulos (um por linha)</string>
+    <string name="settings_home_carousels_collection_titles_hint">Só aparecem títulos da sua lista. Use uma lista acima ou digite títulos aqui.</string>
+    <string name="settings_home_carousels_event_query">Filtro (opcional)</string>
+    <string name="settings_home_carousels_event_query_hint">Uma palavra inteira como hockey ou boxe. Em branco mostra todo evento ao vivo.</string>
 </resources>

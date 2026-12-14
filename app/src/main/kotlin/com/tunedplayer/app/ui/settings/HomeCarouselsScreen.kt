@@ -74,8 +74,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Settings › Custom Home: add, edit, hide and reorder Trakt-list and TMDB Discover carousels per profile (Melvin,
- * 2026-12-12). Up/down arrows so a TV remote works; no stream preview.
+ * Settings › Custom Home: add, edit, hide and reorder Trakt-list, TMDB Discover, Collection and Live events carousels
+ * per profile (Melvin, 2026-12-12; Collections + Live events 2026-12-13). Up/down arrows so a TV remote works; no
+ * stream preview.
  */
 class HomeCarouselsViewModel(
     app: Application,
@@ -98,6 +99,11 @@ class HomeCarouselsViewModel(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val hasTmdb: Boolean = container.metadata.hasKey()
+
+    /** The person's own lists, for Collection carousels. */
+    val ownLists: StateFlow<List<com.tunedplayer.app.data.db.ListEntity>> =
+        container.lists.all
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val personalLists = MutableStateFlow<List<TraktAccount.PersonalList>>(emptyList())
     val listsLoading = MutableStateFlow(false)
@@ -170,25 +176,20 @@ fun HomeCarouselsScreen(
     var editing by remember { mutableStateOf<HomeCarousels.Carousel?>(null) }
     var addingKind by remember { mutableStateOf<HomeCarousels.Kind?>(null) }
     var deleting by remember { mutableStateOf<HomeCarousels.Carousel?>(null) }
+    val ownLists by vm.ownLists.collectAsStateWithLifecycle()
     Scaffold(
         topBar = {
             BackTopBar(
                 stringResource(R.string.settings_home_carousels),
                 onBack,
                 actions = {
-                    if (traktOn || vm.hasTmdb) {
-                        IconButton(
-                            onClick = {
-                                addingKind =
-                                    HomeCarousels.Kind.TRAKT_LIST.takeIf { traktOn }
-                                        ?: HomeCarousels.Kind.TMDB_DISCOVER
-                            },
-                        ) {
-                            Icon(
-                                Icons.Filled.Add,
-                                contentDescription = stringResource(R.string.settings_home_carousels_add),
-                            )
-                        }
+                    IconButton(
+                        onClick = { addingKind = HomeCarousels.Kind.COLLECTION },
+                    ) {
+                        Icon(
+                            Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.settings_home_carousels_add),
+                        )
                     }
                 },
             )
@@ -201,13 +202,7 @@ fun HomeCarouselsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
-            if (!traktOn && !vm.hasTmdb) {
-                Text(
-                    stringResource(R.string.settings_home_carousels_unavailable),
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else if (rows.isEmpty()) {
+            if (rows.isEmpty()) {
                 Text(
                     stringResource(R.string.settings_home_carousels_empty),
                     modifier = Modifier.padding(16.dp),
@@ -243,6 +238,7 @@ fun HomeCarouselsScreen(
             hasTmdb = vm.hasTmdb,
             lists = vm.personalLists,
             listsLoading = vm.listsLoading,
+            ownLists = ownLists,
             onRefreshLists = vm::refreshLists,
             onSave = {
                 vm.save(it)
@@ -259,6 +255,7 @@ fun HomeCarouselsScreen(
             hasTmdb = vm.hasTmdb,
             lists = vm.personalLists,
             listsLoading = vm.listsLoading,
+            ownLists = ownLists,
             onRefreshLists = vm::refreshLists,
             onSave = {
                 vm.save(it)
@@ -287,13 +284,23 @@ fun HomeCarouselsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddButtons(
     traktOn: Boolean,
     hasTmdb: Boolean,
     onAdd: (HomeCarousels.Kind) -> Unit,
 ) {
-    Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        Modifier.padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        TextButton(onClick = { onAdd(HomeCarousels.Kind.COLLECTION) }) {
+            Text(stringResource(R.string.settings_home_carousels_add_collection))
+        }
+        TextButton(onClick = { onAdd(HomeCarousels.Kind.LIVE_EVENTS) }) {
+            Text(stringResource(R.string.settings_home_carousels_add_live_events))
+        }
         if (traktOn) {
             TextButton(onClick = { onAdd(HomeCarousels.Kind.TRAKT_LIST) }) {
                 Text(stringResource(R.string.settings_home_carousels_add_trakt))
@@ -405,6 +412,7 @@ private fun EditCarouselDialog(
     hasTmdb: Boolean,
     lists: StateFlow<List<TraktAccount.PersonalList>>,
     listsLoading: StateFlow<Boolean>,
+    ownLists: List<com.tunedplayer.app.data.db.ListEntity>,
     onRefreshLists: () -> Unit,
     onSave: (HomeCarousels.Carousel) -> Unit,
     onDismiss: () -> Unit,
@@ -428,10 +436,12 @@ private fun EditCarouselDialog(
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (isNew && traktOn && hasTmdb) {
+                if (isNew) {
                     Text(stringResource(R.string.settings_home_carousels_kind), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (kind in HomeCarousels.Kind.entries) {
+                            if (kind == HomeCarousels.Kind.TRAKT_LIST && !traktOn) continue
+                            if (kind == HomeCarousels.Kind.TMDB_DISCOVER && !hasTmdb) continue
                             FilterChip(
                                 selected = draft.kind == kind,
                                 onClick = { draft = draft.copy(kind = kind) },
@@ -545,14 +555,79 @@ private fun EditCarouselDialog(
                             )
                         }
                     }
+
+                    HomeCarousels.Kind.COLLECTION -> {
+                        if (ownLists.isNotEmpty()) {
+                            Text(stringResource(R.string.settings_home_carousels_own_list), style = MaterialTheme.typography.labelLarge)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (list in ownLists.take(12)) {
+                                    FilterChip(
+                                        selected = draft.ownListId == list.id,
+                                        onClick = {
+                                            draft =
+                                                draft.copy(
+                                                    ownListId = list.id,
+                                                    title = draft.title.ifBlank { list.name },
+                                                )
+                                        },
+                                        label = { Text(list.name) },
+                                    )
+                                }
+                            }
+                        }
+                        if (!tv) {
+                            OutlinedTextField(
+                                value = draft.coverUrl,
+                                onValueChange = { draft = draft.copy(coverUrl = it.trim()) },
+                                label = { Text(stringResource(R.string.settings_home_carousels_cover_url)) },
+                                supportingText = { Text(stringResource(R.string.settings_home_carousels_cover_url_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = draft.collectionTitles,
+                                onValueChange = { draft = draft.copy(collectionTitles = it) },
+                                label = { Text(stringResource(R.string.settings_home_carousels_collection_titles)) },
+                                supportingText = { Text(stringResource(R.string.settings_home_carousels_collection_titles_hint)) },
+                                minLines = 3,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    HomeCarousels.Kind.LIVE_EVENTS -> {
+                        if (!tv) {
+                            OutlinedTextField(
+                                value = draft.eventQuery,
+                                onValueChange = { draft = draft.copy(eventQuery = it.trim()) },
+                                label = { Text(stringResource(R.string.settings_home_carousels_event_query)) },
+                                supportingText = { Text(stringResource(R.string.settings_home_carousels_event_query_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             val ready =
                 when (draft.kind) {
-                    HomeCarousels.Kind.TRAKT_LIST -> draft.traktListId.isNotBlank()
-                    HomeCarousels.Kind.TMDB_DISCOVER -> true
+                    HomeCarousels.Kind.TRAKT_LIST -> {
+                        draft.traktListId.isNotBlank()
+                    }
+
+                    HomeCarousels.Kind.TMDB_DISCOVER -> {
+                        true
+                    }
+
+                    HomeCarousels.Kind.COLLECTION -> {
+                        draft.ownListId > 0 || HomeCarousels.titleLines(draft).isNotEmpty()
+                    }
+
+                    HomeCarousels.Kind.LIVE_EVENTS -> {
+                        true
+                    }
                 }
             TextButton(
                 enabled = ready,
@@ -562,8 +637,22 @@ private fun EditCarouselDialog(
                             title =
                                 draft.title.ifBlank {
                                     when (draft.kind) {
-                                        HomeCarousels.Kind.TRAKT_LIST -> draft.traktListId
-                                        HomeCarousels.Kind.TMDB_DISCOVER -> "TMDB"
+                                        HomeCarousels.Kind.TRAKT_LIST -> {
+                                            draft.traktListId
+                                        }
+
+                                        HomeCarousels.Kind.TMDB_DISCOVER -> {
+                                            "TMDB"
+                                        }
+
+                                        HomeCarousels.Kind.COLLECTION -> {
+                                            ownLists.firstOrNull { it.id == draft.ownListId }?.name
+                                                ?: "Collection"
+                                        }
+
+                                        HomeCarousels.Kind.LIVE_EVENTS -> {
+                                            draft.eventQuery.ifBlank { "Live events" }
+                                        }
                                     }
                                 },
                         )
@@ -580,6 +669,8 @@ private fun EditCarouselDialog(
 internal fun kindLabel(kind: HomeCarousels.Kind): Int = when (kind) {
     HomeCarousels.Kind.TRAKT_LIST -> R.string.settings_home_carousels_kind_trakt
     HomeCarousels.Kind.TMDB_DISCOVER -> R.string.settings_home_carousels_kind_tmdb
+    HomeCarousels.Kind.COLLECTION -> R.string.settings_home_carousels_kind_collection
+    HomeCarousels.Kind.LIVE_EVENTS -> R.string.settings_home_carousels_kind_live_events
 }
 
 internal fun mediaLabel(media: HomeCarousels.Media): Int = when (media) {

@@ -151,6 +151,19 @@ object Events {
     }
 
     /**
+     * Live events for a custom Home carousel: blank [query] keeps every event; otherwise the same whole-word match as
+     * [follows] (Melvin, 2026-12-13: independently filtered Live events carousels).
+     */
+    fun matching(
+        events: List<Event>,
+        query: String,
+    ): List<Event> {
+        val q = query.trim()
+        if (q.isEmpty()) return events
+        return events.filter { follows(it, listOf(q)) }
+    }
+
+    /**
      * The events whose alerts go when [name] is unfollowed: those it matched that nothing still [followed] covers.
      * Following "Canucks" and "NHL" and dropping "Canucks" keeps the alert for "NHL: Canucks vs Oilers".
      */

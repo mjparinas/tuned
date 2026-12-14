@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -36,6 +38,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Size
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HomeRows
@@ -191,7 +197,7 @@ internal fun ForYouHome(
                 if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
                 if (trendingShows.isNotEmpty()) add(R.string.for_you_trending_shows)
                 for (shelf in customShelves) {
-                    if (shelf.titles.isNotEmpty()) add("custom:${shelf.id}")
+                    if (shelf.titles.isNotEmpty() || shelf.events.isNotEmpty()) add("custom:${shelf.id}")
                 }
                 if (!popularMovies.isNullOrEmpty()) add(R.string.for_you_popular_movies)
                 if (!popularShows.isNullOrEmpty()) add(R.string.for_you_popular_shows)
@@ -259,7 +265,7 @@ internal fun ForYouHome(
             titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle, fling)
             for (shelf in customShelves) {
-                customTitleShelf(shelf, openTitle, fling)
+                customShelf(shelf, openTitle, onOpenEvents, onTune, fling)
             }
             titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle, fling)
@@ -422,27 +428,80 @@ private fun androidx.compose.foundation.lazy.LazyListScope.moreWithShelf(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.customTitleShelf(
+private fun androidx.compose.foundation.lazy.LazyListScope.customShelf(
     shelf: CustomShelf,
     onOpen: (ShelfTitle) -> Unit,
+    onOpenEvents: () -> Unit,
+    onTune: (String) -> Unit,
     fling: FlingBehavior,
 ) {
-    if (shelf.titles.isEmpty()) return
+    if (shelf.titles.isEmpty() && shelf.events.isEmpty()) return
     item(key = "custom:${shelf.id}") {
-        Shelf(shelf.title, onViewAll = null) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp),
-                flingBehavior = fling,
-                modifier = Modifier.focusRestorer(),
-            ) {
-                items(shelf.titles, key = { it.key }) { row ->
-                    FavouriteCardView(row.card()) { onOpen(row) }
+        Shelf(shelf.title, onViewAll = onOpenEvents.takeIf { shelf.events.isNotEmpty() }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (shelf.coverUrl.isNotBlank()) {
+                    CollectionCover(shelf.coverUrl, shelf.title)
+                }
+                if (shelf.events.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        flingBehavior = fling,
+                        modifier = Modifier.focusRestorer(),
+                    ) {
+                        items(shelf.events, key = { it.key }) { event ->
+                            EventCard(event, onClick = { onTune(event.title) })
+                        }
+                    }
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        flingBehavior = fling,
+                        modifier = Modifier.focusRestorer(),
+                    ) {
+                        items(shelf.titles, key = { it.key }) { row ->
+                            FavouriteCardView(row.card()) { onOpen(row) }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+/** GIF/still Collection cover; Coil decodes at a fixed size so animated covers stay cheap while scrolling. */
+@Composable
+private fun CollectionCover(
+    url: String,
+    title: String,
+) {
+    val context = LocalContext.current
+    val model =
+        remember(url) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .size(Size(COVER_W, COVER_H))
+                .precision(Precision.INEXACT)
+                .build()
+        }
+    AsyncImage(
+        model = model,
+        contentDescription = title,
+        contentScale = ContentScale.Crop,
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .height(COVER_DP.dp)
+                .clip(RoundedCornerShape(16.dp)),
+    )
+}
+
+private const val COVER_W = 720
+private const val COVER_H = 240
+private const val COVER_DP = 96
 
 @Composable
 private fun Shelf(
