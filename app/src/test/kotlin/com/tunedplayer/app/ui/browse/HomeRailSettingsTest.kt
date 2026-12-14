@@ -52,7 +52,7 @@ class HomeRailSettingsTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
+                onTune = { _, _ -> },
                 onAddPlaylist = {},
                 onManagePlaylists = {},
             )
@@ -87,7 +87,7 @@ class HomeRailSettingsTest {
                 onOpenProfiles = {},
                 onOpenSearch = { searched++ },
                 onOpenEvents = {},
-                onTune = {},
+                onTune = { _, _ -> },
                 onAddPlaylist = {},
                 onManagePlaylists = {},
             )

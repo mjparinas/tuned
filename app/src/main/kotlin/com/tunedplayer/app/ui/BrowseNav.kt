@@ -109,13 +109,11 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
             onBack = { app.nav.popBackStack() },
         )
     }
-    composable<EventsRoute> { EventsScreen(onTune = app.tune, onBack = { app.nav.popBackStack() }) }
+    composable<EventsRoute> { EventsScreen(onTune = app.tune, onPlay = app.play, onBack = { app.nav.popBackStack() }) }
     composable<GuideRoute> { entry ->
         GuideScreen(itemId = entry.toRoute<GuideRoute>().itemId, onPlay = app.play, onBack = { app.nav.popBackStack() })
     }
-    composable<DownloadsRoute> {
-        DownloadsScreen(onPlay = app.play, onBack = { app.nav.popBackStack() })
-    }
+    composable<DownloadsRoute> { DownloadsScreen(onPlay = app.play, onBack = { app.nav.popBackStack() }) }
 }
 
 /** Home with the frosted playlist switcher: Add is Premium-gated; Manage opens Settings › Playlists. */

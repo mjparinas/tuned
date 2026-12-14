@@ -1,0 +1,134 @@
+// Shared TheSportsDB schedules + badges cache (docs/decisions/events.md). Keys are
+// `event|<normalized title>|<yyyy-MM-dd>`. Devices ask Tuned first; Tuned fills misses from TheSportsDB
+// (free key by default). No live scores on the free tier — schedules and team badges only.
+// Plain functions, so they are tested without a server.
+
+/** Most keys one lookup may ask for. */
+export const MAX_LOOKUP_KEYS = 80;
+/** Most rows one contribute may send. */
+export const MAX_CONTRIBUTE_ROWS = 80;
+/** Longest cache key. */
+export const MAX_KEY_LENGTH = 512;
+/** Longest text field. */
+export const MAX_TEXT = 500;
+
+const KEY = /^event\|[^|]{1,400}\|\d{4}-\d{2}-\d{2}$/;
+
+const isText = (v) => typeof v === "string";
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * Checks a lookup body: `{ keys: string[] }`. Returns `{ keys }` or `{ error }`.
+ */
+export function readLookup(body) {
+    if (!body || !Array.isArray(body.keys)) return { error: "bad request" };
+    if (body.keys.length === 0) return { error: "bad request" };
+    if (body.keys.length > MAX_LOOKUP_KEYS) return { error: "too many" };
+    const keys = [];
+    const seen = new Set();
+    for (const key of body.keys) {
+        if (!isText(key) || key.length > MAX_KEY_LENGTH || !KEY.test(key)) return { error: "bad request" };
+        if (seen.has(key)) continue;
+        seen.add(key);
+        keys.push(key);
+    }
+    return { keys };
+}
+
+/**
+ * Checks one contribute / upstream row. Returns the normalised row or null.
+ */
+export function readRow(row) {
+    if (!row || typeof row !== "object") return null;
+    if (!isText(row.key) || row.key.length > MAX_KEY_LENGTH || !KEY.test(row.key)) return null;
+    if (typeof row.found !== "boolean") return null;
+    if (!isNum(row.fetchedAt) || row.fetchedAt <= 0) return null;
+    if (!row.found) {
+        return { key: row.key, found: false, fetchedAt: Math.floor(row.fetchedAt), payload: { found: false } };
+    }
+    const homeTeam = textOrNull(row.homeTeam, MAX_TEXT);
+    const awayTeam = textOrNull(row.awayTeam, MAX_TEXT);
+    if (!homeTeam || !awayTeam) return null;
+    return {
+        key: row.key,
+        found: true,
+        fetchedAt: Math.floor(row.fetchedAt),
+        payload: {
+            found: true,
+            sportsDbEventId: textOrNull(row.sportsDbEventId, 32),
+            league: textOrNull(row.league, 120),
+            season: textOrNull(row.season, 32),
+            homeTeam,
+            awayTeam,
+            homeBadge: urlOrNull(row.homeBadge),
+            awayBadge: urlOrNull(row.awayBadge),
+            startTime: textOrNull(row.startTime, 64),
+            startTimeUtc: textOrNull(row.startTimeUtc, 64),
+            venue: textOrNull(row.venue, 200),
+            thumb: urlOrNull(row.thumb),
+            sport: textOrNull(row.sport, 64),
+        },
+    };
+}
+
+/**
+ * Checks a contribute body: `{ rows: [...] }`. Returns `{ rows }` or `{ error }`.
+ */
+export function readContribute(body) {
+    if (!body || !Array.isArray(body.rows)) return { error: "bad request" };
+    if (body.rows.length === 0) return { error: "bad request" };
+    if (body.rows.length > MAX_CONTRIBUTE_ROWS) return { error: "too many" };
+    const rows = [];
+    const seen = new Set();
+    for (const raw of body.rows) {
+        const row = readRow(raw);
+        if (!row) return { error: "bad request" };
+        if (seen.has(row.key)) continue;
+        seen.add(row.key);
+        rows.push(row);
+    }
+    return { rows };
+}
+
+/** Flattens a stored payload into the lookup answer shape devices expect. */
+export function publicRow(key, found, fetchedAt, payload) {
+    const base = { key, found, fetchedAt };
+    if (!found) return base;
+    const p = payload && typeof payload === "object" ? payload : {};
+    return {
+        ...base,
+        sportsDbEventId: p.sportsDbEventId ?? null,
+        league: p.league ?? null,
+        season: p.season ?? null,
+        homeTeam: p.homeTeam ?? null,
+        awayTeam: p.awayTeam ?? null,
+        homeBadge: p.homeBadge ?? null,
+        awayBadge: p.awayBadge ?? null,
+        startTime: p.startTime ?? null,
+        startTimeUtc: p.startTimeUtc ?? null,
+        venue: p.venue ?? null,
+        thumb: p.thumb ?? null,
+        sport: p.sport ?? null,
+    };
+}
+
+/** Splits `event|<title>|<yyyy-MM-dd>` into parts, or null. */
+export function parseKey(key) {
+    if (!isText(key) || !KEY.test(key)) return null;
+    const parts = key.split("|");
+    if (parts.length !== 3 || parts[0] !== "event") return null;
+    return { title: parts[1], date: parts[2] };
+}
+
+function textOrNull(v, max) {
+    if (v == null || v === "") return null;
+    if (!isText(v) || v.length > max) return null;
+    return v;
+}
+
+function urlOrNull(v) {
+    if (v == null || v === "") return null;
+    if (!isText(v) || v.length > 2_000) return null;
+    if (!/^https?:\/\//i.test(v)) return null;
+    return v;
+}

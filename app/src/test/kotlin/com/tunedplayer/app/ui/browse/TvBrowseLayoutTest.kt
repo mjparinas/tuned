@@ -62,7 +62,7 @@ class TvBrowseLayoutTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
+                onTune = { _, _ -> },
                 onAddPlaylist = {},
                 onManagePlaylists = {},
             )
