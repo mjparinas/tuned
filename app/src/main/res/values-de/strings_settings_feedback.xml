@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">Aktualisierung wird gestartet…</string>
+    <string name="settings_refresh_cancelling">Aktualisierung wird abgebrochen…</string>
+    <string name="settings_refresh_cancelled">Aktualisierung abgebrochen</string>
     <string name="settings_history_cleared">Verlauf gelöscht</string>
 </resources>
