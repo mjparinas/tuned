@@ -10,6 +10,8 @@
     <string name="download_failed">Не удалось загрузить</string>
     <string name="download_waiting">Ожидание (загрузки останавливаются, пока что-то воспроизводится)</string>
     <string name="download_progress">%1$s из %2$s</string>
+    <string name="download_speed">%1$s/s</string>
+    <string name="download_percent">%1$d%%</string>
     <string name="downloads_space">Загружено %1$s · свободно %2$s на этом устройстве</string>
     <string name="downloads_space_used">Загружено %1$s</string>
     <string name="downloads_other_episodes">Другие серии</string>
