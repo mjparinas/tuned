@@ -41,7 +41,8 @@ jobs:
         id: draw
         run: |
           start=$(date +%s)
-          ./gradlew :app:testGithubDebugUnitTest -Pscreenshots --continue
+          # Maven Central 429 / cold resolve can flake outside the product (AGENTS.md › scripts/retry-once.sh).
+          bash scripts/retry-once.sh ./gradlew :app:testGithubDebugUnitTest -Pscreenshots --continue
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

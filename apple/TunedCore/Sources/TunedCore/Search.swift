@@ -3,7 +3,6 @@ import Foundation
 /// Search text: lower case, no accents, single spaces, so "Télé-Québec" matches "tele quebec". The Swift port of
 /// `core/Search.kt`. Uses Foundation only for NFD decomposition (available on Linux's swift-corelibs-foundation).
 public enum Search {
-    private static let marks = Pattern(#"\p{Mn}+"#)
     private static let nonWord = Pattern(#"[^\p{L}\p{N}]+"#)
     private static let apostrophes = Pattern(#"[''`´’‘ʼ]"#)
     private static let stop: Set<String> = [
@@ -12,8 +11,23 @@ public enum Search {
     ]
 
     public static func normalize(_ text: String) -> String {
-        let decomposed = text.decomposedStringWithCanonicalMapping
-        return Text.trim(nonWord.replacing(in: marks.replacing(in: decomposed, with: ""), with: " ").lowercased())
+        // Filter combining marks at the Unicode scalar level: Swift's default grapheme-cluster Regex won't match
+        // a combining mark inside a decomposed grapheme cluster (e.g. "e" + U+0301).
+        let stripped = String(String.UnicodeScalarView(
+            text.decomposedStringWithCanonicalMapping.unicodeScalars.filter {
+                $0.properties.generalCategory != .nonspacingMark
+            }
+        ))
+        return Text.trim(nonWord.replacing(in: stripped, with: " ").lowercased())
+    }
+
+    /// Live catalogue search waits until the normalised query has this many characters (Android TV Search everything;
+    /// Melvin, 2026-12-12), so one- and two-letter typing does not thrash huge playlists.
+    public static let minQuery = 3
+
+    /// True once `text` is long enough to run a live search (spaces do not count toward the floor).
+    public static func ready(_ text: String) -> Bool {
+        normalize(text).reduce(0) { $0 + ($1 == " " ? 0 : 1) } >= minQuery
     }
 
     public static func indexText(_ text: String) -> String {

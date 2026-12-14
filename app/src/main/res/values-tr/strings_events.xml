@@ -16,4 +16,24 @@
         <item quantity="other">%d kanalda</item>
     </plurals>
     <string name="reminder_event_text">Birazdan başlıyor. İzlemek için dokun.</string>
+    <string name="events_hub_hint">Oynatma listenizdeki eşleşen kanalları görmek için bir maç seçin; Tune bunları sırayla dener.</string>
+    <string name="events_match_hint">Eşleşen kanallar, en iyiler önce. Tune bunları sırayla dener. Yalnızca o kanalı oynatmak için bir satıra dokunun.</string>
+    <string name="events_match_empty">Bu listede henüz eşleşen kanal yok. Listeyi yenileyin veya listeden Tune deneyin.</string>
+    <string name="events_match_guide">Rehberde</string>
+    <string name="events_match_played">Daha önce oynatıldı</string>
+    <string name="events_sport_all">Tümü</string>
+    <string name="events_sport_soccer">Futbol</string>
+    <string name="events_sport_basketball">Basketbol</string>
+    <string name="events_sport_hockey">Buz hokeyi</string>
+    <string name="events_sport_american_football">Amerikan futbolu</string>
+    <string name="events_sport_baseball">Beyzbol</string>
+    <string name="events_sport_tennis">Tenis</string>
+    <string name="events_sport_boxing">Boks</string>
+    <string name="events_sport_combat">Dövüş sporları</string>
+    <string name="events_sport_motorsport">Motor sporları</string>
+    <string name="events_sport_other">Diğer</string>
+    <string name="events_sport_empty">Önümüzdeki bir buçuk günde bu spor için etkinlik yok.</string>
+    <string name="tune_save_title">Bir sonraki için kaydedilsin mi?</string>
+    <string name="tune_save_body">%1$s çalıştı. Sonraki maç için favorilere veya bir listeye ekleyin.</string>
+    <string name="tune_save_not_now">Şimdi değil</string>
 </resources>

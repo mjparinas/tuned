@@ -1,0 +1,41 @@
+{
+  "normalize": [
+    { "input": "Télé-Québec", "expected": "tele quebec" },
+    { "input": "Top  Gu", "expected": "top gu" },
+    { "input": "\"UFC\" 310 -*", "expected": "ufc 310" },
+    { "input": "  ()*  ", "expected": "" },
+    { "input": "Ocean's Eleven", "expected": "ocean s eleven" }
+  ],
+  "ready": [
+    { "input": "", "expected": false },
+    { "input": "ab", "expected": false },
+    { "input": "a b", "expected": false },
+    { "input": "a-b", "expected": false },
+    { "input": "abc", "expected": true },
+    { "input": "UFC", "expected": true },
+    { "input": "  HBO  ", "expected": true },
+    { "input": "a b c", "expected": true },
+    { "input": "Été", "expected": true }
+  ],
+  "indexText": [
+    { "input": "Spider-Man", "expected": "spider man spiderman" },
+    { "input": "Heat", "expected": "heat" },
+    { "input": "   ", "expected": "" },
+    { "input": "S.W.A.T.", "expected": "s w a t sw wa at swat" }
+  ],
+  "matches": [
+    { "query": "The Santa Clause", "name": "EN - The Santa Clause 1 (1994)", "expected": true },
+    { "query": "The Santa Clause", "name": "Santa Clause", "expected": true },
+    { "query": "santa clause", "name": "EN - The Santa Clause 1 (1994)", "expected": true },
+    { "query": "Oceans Eleven", "name": "Ocean's Eleven", "expected": true },
+    { "query": "Ocean's Eleven", "name": "Oceans Eleven", "expected": true },
+    { "query": "spiderman", "name": "Spider-Man", "expected": true },
+    { "query": "Spider Man", "name": "SpiderMan", "expected": true },
+    { "query": "swat", "name": "S.W.A.T.", "expected": true },
+    { "query": "Law and Order", "name": "Law & Order", "expected": true },
+    { "query": "tele quebec", "name": "Télé-Québec HD", "expected": true },
+    { "query": "gun", "name": "Topgun", "expected": false },
+    { "query": "wirex", "name": "The Wire", "expected": false },
+    { "query": "   ", "name": "The Wire", "expected": false }
+  ]
+}

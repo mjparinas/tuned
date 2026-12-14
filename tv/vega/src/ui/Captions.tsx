@@ -105,6 +105,13 @@ export function languageName(code: string): string {
     return code.toUpperCase();
 }
 
+/** Summary for a synced priority list (`en,fr` → "English, Français"), or Stream default when empty. */
+export function languagePriorityName(stored: string): string {
+    const codes = stored.split(",").map((c) => c.trim());
+    if (!codes.length || (codes.length === 1 && !codes[0])) return languageName("");
+    return codes.map((c) => languageName(c)).join(", ");
+}
+
 export function timingWords(offsetMs: number): string {
     return timingLabel(offsetMs, { inSync: t.timingInSync, earlier: t.timingEarlier, later: t.timingLater });
 }

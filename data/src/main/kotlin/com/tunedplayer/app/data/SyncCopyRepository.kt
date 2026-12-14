@@ -4,6 +4,7 @@ import com.tunedplayer.app.data.db.ChannelEditEntity
 import com.tunedplayer.app.data.db.FavouriteEntity
 import com.tunedplayer.app.data.db.GroupMergeEntity
 import com.tunedplayer.app.data.db.GuideFixEntity
+import com.tunedplayer.app.data.db.HiddenChannelEntity
 import com.tunedplayer.app.data.db.ListEntity
 import com.tunedplayer.app.data.db.ListItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
@@ -78,6 +79,8 @@ class SyncCopyRepository(
         val lists: List<OwnList> = emptyList(),
         /** Renamed channels and their own logos ([ChannelEditor]); left out while there are none. */
         val channelEdits: List<ChannelEdit> = emptyList(),
+        /** Live channels hidden by hand ([HiddenChannelEntity]); left out while there are none. */
+        val hiddenChannels: List<HiddenChannel> = emptyList(),
         /**
          * Live TV groups folded into another ([GroupMerger]); null in a copy from before they synced, which keeps this
          * device's; an empty list clears them.
@@ -93,10 +96,10 @@ class SyncCopyRepository(
         /** Each show's learned intro, by show key; null in an older copy. */
         val intros: Map<String, String>? = null,
         /** The Trakt sign-in, taken when newer than a device's own ([TraktAccount.adopt]). */
-        val trakt: TraktAccount.Session? = null,
+        val trakt: OAuthTokenStore.Session? = null,
         val traktScrobble: Boolean? = null,
         /** The Simkl sign-in, taken when newer than a device's own ([SimklAccount.adopt]). */
-        val simkl: SimklAccount.Session? = null,
+        val simkl: OAuthTokenStore.Session? = null,
         val simklScrobble: Boolean? = null,
         /** The OpenSubtitles account, for downloading subtitles. */
         val subtitles: SubtitleLogin? = null,
@@ -123,6 +126,15 @@ class SyncCopyRepository(
         val itemId: Long,
         val name: String? = null,
         val logo: String? = null,
+    )
+
+    @Serializable
+    private data class HiddenChannel(
+        val itemId: Long,
+        val name: String = "",
+        val groupName: String = "",
+        val logo: String? = null,
+        val hiddenAt: Long = 0,
     )
 
     @Serializable
@@ -251,6 +263,12 @@ class SyncCopyRepository(
                         .all()
                         .map { ChannelEdit(it.itemId, it.name, it.logo) }
                         .sortedBy { it.itemId },
+                hiddenChannels =
+                    db
+                        .hiddenChannels()
+                        .all()
+                        .map { HiddenChannel(it.itemId, it.name, it.groupName, it.logo, it.hiddenAt) }
+                        .sortedBy { it.itemId },
                 groupMerges =
                     db
                         .groupMerges()
@@ -315,6 +333,9 @@ class SyncCopyRepository(
         // A device that hasn't updated still sends Watch later; it is part of Favourites now.
         attempt("SyncCopy", "Watch later into Favourites failed") { WatchLaterFold.fold(db) }
         ChannelEditor(db).replaceAll(contents.channelEdits.map { ChannelEditEntity(it.itemId, it.name, it.logo, "", null) })
+        db.hiddenChannels().replaceAll(
+            contents.hiddenChannels.map { HiddenChannelEntity(it.itemId, it.name, it.groupName, it.logo, it.hiddenAt) },
+        )
         contents.groupMerges?.let { rows ->
             GroupMerger(db, settings).replaceAll(rows.map { GroupMergeEntity(it.sourceGroup, it.targetGroup) })
         }

@@ -4,7 +4,11 @@ import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
 
-/** Store builds never name a provider, channel or sports brand, in any language (AGENTS.md › Modules). */
+/**
+ * Hardcoded product strings never name a provider, channel or sports brand, in any language — store listings and
+ * screenshots stay clean (AGENTS.md › Modules; Melvin 2026-12-13: team badges from TheSportsDB are fine in the
+ * running app, not in store screenshots).
+ */
 class NoBrandsTest {
     private val brands =
         listOf(

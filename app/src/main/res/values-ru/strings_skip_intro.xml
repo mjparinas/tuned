@@ -3,6 +3,8 @@
     <string name="skip_intro">Пропустить заставку</string>
     <string name="settings_skip_intro">Кнопка «Пропустить заставку»</string>
     <string name="settings_skip_intro_off">Выкл.</string>
+    <string name="skip_recap">Пропустить краткое содержание</string>
+    <string name="settings_skip_recap">Кнопка «Пропустить краткое содержание»</string>
     <string name="skip_credits">Пропустить титры</string>
     <string name="settings_skip_credits">Кнопка «Пропустить титры»</string>
 </resources>

@@ -26,13 +26,15 @@ import { play, playReplay } from "../player/controller.ts";
 import { scheduled, toggleScheduledRecording } from "../recording.ts";
 import { useStore } from "../state.ts";
 import { reminders, toggleProgrammeReminder } from "../tune.ts";
+import { GUIDE_FIX_COPY } from "@tuned/shared/strings/guide-fix-copy";
 import { language, t, timeOfDay } from "../strings.ts";
 import { GuideFixDialog } from "./guide-fix.tsx";
-import { gfc } from "./guide-fix-copy.ts";
 import { px } from "./lists.tsx";
 import { LockBadge } from "./lock-badge.tsx";
 import { Logo } from "./parts.tsx";
 import { useKeys } from "./nav.ts";
+
+const gfc = GUIDE_FIX_COPY[language];
 
 const CHANNEL_WIDTH = 300;
 const ROW = 76;

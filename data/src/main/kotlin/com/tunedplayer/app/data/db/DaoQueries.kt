@@ -1,6 +1,21 @@
 package com.tunedplayer.app.data.db
 
+import com.tunedplayer.app.core.StandIns
+
 // SQL pieces the DAOs share: the profile in use and the filters every list applies.
+
+/**
+ * Excludes stand-in show rows (unexpanded M3U, Xtream, Stalker, Plex, Jellyfin, Emby, and account-catalog stand-ins)
+ * so only real playable episodes match. Keep in step with [StandIns.PREFIXES].
+ */
+internal const val NOT_STAND_IN =
+    "AND url NOT LIKE '${StandIns.M3U_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.XTREAM_SERIES}%' " +
+        "AND url NOT LIKE '${StandIns.STALKER_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.PLEX_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.JELLYFIN_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
 
 /** The profile in use; 1 (the first profile) when none is set, as in a fresh test database. */
 internal const val ME = "COALESCE((SELECT profileId FROM current_profile), 1)"
@@ -23,6 +38,12 @@ internal const val KIDS_ONLY_TAGS = "AND NOT ('kids' IN (:hidden) AND (tags & ${
 internal const val TAGGED_HIDDEN =
     "AND NOT ('247' IN (:hidden) AND (tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
         "AND NOT ('placeholder' IN (:hidden) AND (tags & ${ItemTags.PLACEHOLDER}) != 0)"
+
+/** Channels the person hid by hand ([HiddenChannelEntity]): integer primary-key check with zero bind parameters. */
+internal const val HIDDEN_CHANNEL_I = "AND i.id NOT IN (SELECT itemId FROM hidden_channels)"
+
+/** [HIDDEN_CHANNEL_I] for queries that don't name the table. */
+internal const val HIDDEN_CHANNEL = "AND id NOT IN (SELECT itemId FROM hidden_channels)"
 
 /**
  * Live Events: sports and pay-per-view channels by name or category, a quick first cut that
@@ -114,14 +135,16 @@ internal const val NOW_JOIN =
 const val GROUP_COUNTS =
     "SELECT groupName, COUNT(*) AS count FROM items " +
         "WHERE kind = :kind AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden) " +
-        "AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) AND (:adult OR adult = 0) " +
+        "AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+        "$HIDDEN_CHANNEL AND (:adult OR adult = 0) " +
         "$KIDS_ONLY_TAGS $TAGGED_HIDDEN " +
         "GROUP BY groupName ORDER BY MIN(sortOrder)"
 
-/** Hidden countries, groups, dead channels and empty event slots stay out; the group chip and the search narrow. */
+/** Hidden countries, groups, dead channels, manually hidden channels and empty event slots stay out; the group chip and search narrow. */
 internal const val CHANNEL_FILTER =
     "i.kind = 0 AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:0:' || i.groupName) NOT IN (:hidden) " +
         "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+        "$HIDDEN_CHANNEL_I " +
         "$TAGGED_HIDDEN_I " +
         "AND (:adult OR i.adult = 0) $KIDS_ONLY_I AND (:group IS NULL OR i.groupName = :group) " +
         "AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match) OR i.tvgId IN (" +

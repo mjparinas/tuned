@@ -4,8 +4,8 @@
 // copy the Tuned app keeps in the account, as Channels and guide does. Behind the web_player flag (preview
 // deployments and localhost always).
 import { drawNav, finishLoading, flagOn } from "/account/nav.js";
+import { appCopy, downloadM3u, getJson, tell as setLine } from "/account/client.mjs";
 import { enhanceSelect } from "/select.js";
-import { isPreviewHost } from "/check/verdict.mjs";
 import {
     ago,
     applyFilters,
@@ -16,7 +16,6 @@ import {
     m3uFor,
     NO_FILTERS,
     nowNext,
-    parseWholeIds,
     platformOf,
 } from "/account/channels/core.mjs";
 import { playStream } from "/watch/player.mjs";
@@ -88,23 +87,7 @@ const FAVOURITES_KEY = "tuned.watch.favourites";
 
 let stopPlay = () => {};
 
-function tell(id, text, tone = "ok") {
-    const line = $(id);
-    if (!line) return;
-    line.textContent = text ?? "";
-    line.dataset.tone = tone;
-    if (id === "lease") line.hidden = !text;
-}
-
-async function getJson(url, init) {
-    try {
-        const res = await fetch(url, { cache: "no-store", credentials: "same-origin", ...init });
-        const body = await res.json().catch(() => ({}));
-        return { http: res.status, ...body };
-    } catch {
-        return { http: 0, status: "unavailable" };
-    }
-}
+const tell = (id, text, tone = "ok") => setLine(id, text, tone, { hideWhenEmpty: id === "lease" });
 
 function browserId() {
     const key = "tuned-watch-browser";
@@ -117,10 +100,7 @@ function browserId() {
     return id;
 }
 
-async function enabled() {
-    if (isPreviewHost(location.hostname)) return true;
-    return flagOn("web_player");
-}
+const enabled = () => flagOn("web_player");
 
 // ---------- lease ----------
 
@@ -181,23 +161,6 @@ window.addEventListener("pagehide", () => {
 });
 
 // ---------- channels ----------
-
-async function appCopy(playlistId) {
-    try {
-        const res = await fetch(`/api/account/channels?playlist=${encodeURIComponent(playlistId)}`, {
-            cache: "no-store",
-            credentials: "same-origin",
-        });
-        if (!res.ok) {
-            const status = (await res.json().catch(() => null))?.status;
-            return { missing: res.status === 404 && status === "none" ? "none" : status === "too many" ? "too many" : "error" };
-        }
-        // The app's channel ids are 64-bit and would round as Numbers, so they are read as strings.
-        return { body: parseWholeIds(await res.text()), by: decodeURIComponent(res.headers.get("x-saved-by") ?? "") };
-    } catch {
-        return { missing: "error" };
-    }
-}
 
 function onNow(channel) {
     if (!channel?.epgId) return "";
@@ -460,17 +423,6 @@ function stop() {
     $("vlc").hidden = true;
     showHelperButtons({});
     drawList();
-}
-
-function downloadM3u(name, text) {
-    const blob = new Blob([text], { type: "audio/x-mpegurl" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
 
 async function copyText(text) {

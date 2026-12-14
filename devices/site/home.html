@@ -98,6 +98,99 @@
     </div>
 </section>
 
+<section class="section" aria-labelledby="chapters">
+    <div class="wrap">
+        <p class="eyebrow">See Tuned</p>
+        <h2 id="chapters" class="section-title">Match day. Movie night. Your lists. TV.</h2>
+        <p class="lede">Real screens from the app. Pick a chapter — nothing waits on a stream.</p>
+        <div class="film-chapters" data-film>
+            <div class="film-tabs" role="tablist" aria-label="Product chapters">
+                <button type="button" role="tab" aria-selected="true" data-chapter="0">Live TV</button>
+                <button type="button" role="tab" aria-selected="false" data-chapter="1">Shows</button>
+                <button type="button" role="tab" aria-selected="false" data-chapter="2">Guide</button>
+                <button type="button" role="tab" aria-selected="false" data-chapter="3">Search</button>
+                <button type="button" role="tab" aria-selected="false" data-chapter="4">Profiles</button>
+            </div>
+            <div class="film-stage">
+                <div class="phone film-phone">
+                    <picture>
+                        <source srcset="/img/live-tv-light.webp" media="(prefers-color-scheme: light)" />
+                        <img
+                            src="/img/live-tv.webp"
+                            alt="Tuned's Live TV on a phone: channels with what's on now, favourites and quick filters"
+                            width="600"
+                            height="1301"
+                            loading="lazy"
+                            data-film-img
+                        />
+                    </picture>
+                </div>
+                <p class="muted film-caption" data-film-caption>Channels open from the cache. Filters stay until you change them.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="tidy">
+    <div class="wrap">
+        <p class="eyebrow">Channel names</p>
+        <h2 id="tidy" class="section-title">Messy tags, cleaned with rules.</h2>
+        <p class="lede">
+            Providers shout country codes and quality marks into every title. Tuned strips them with the same rules as its filters — no AI —
+            and you approve each rename.
+        </p>
+        <div class="tidy-demo" data-tidy aria-live="polite" aria-label="Example of a cleaned channel name">
+            <div class="tidy-before">
+                <span class="tidy-label">Provider</span>
+                <code data-tidy-before>UK | MERIDIAN NEWS [HD]</code>
+            </div>
+            <span class="tidy-arrow" aria-hidden="true">→</span>
+            <div class="tidy-after">
+                <span class="tidy-label">In Tuned</span>
+                <strong data-tidy-after>Meridian News</strong>
+                <span class="tidy-chip" data-tidy-chip>HD</span>
+            </div>
+            <button type="button" class="tidy-next" data-tidy-next>Another example</button>
+        </div>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="try-title" id="try">
+    <div class="wrap">
+        <p class="eyebrow">Try it here</p>
+        <h2 id="try-title" class="section-title">A three-step walkthrough.</h2>
+        <p class="lede">Fictional channels only — no playlist, no stream. Learn the shape of Tuned before you install it.</p>
+        <div class="try-lab" data-try>
+            <ol class="try-steps">
+                <li>
+                    <button type="button" data-try-step="0" aria-current="step">
+                        <strong>1 · Open Live TV</strong>
+                        <span class="muted">Channels and what's on now from the device.</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-try-step="1">
+                        <strong>2 · Check the guide</strong>
+                        <span class="muted">Reminders and catch-up without a second stream.</span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-try-step="2">
+                        <strong>3 · Search everything</strong>
+                        <span class="muted">Live, movies, shows and the guide in one place.</span>
+                    </button>
+                </li>
+            </ol>
+            <div class="phone try-phone">
+                <picture>
+                    <source srcset="/img/live-tv-light.webp" media="(prefers-color-scheme: light)" data-try-source />
+                    <img src="/img/live-tv.webp" alt="Tuned's Live TV on a phone" width="600" height="1301" loading="lazy" data-try-img />
+                </picture>
+            </div>
+        </div>
+    </div>
+</section>
+
 <section class="section" aria-labelledby="how">
     <div class="wrap">
         <p class="eyebrow">How it works</p>

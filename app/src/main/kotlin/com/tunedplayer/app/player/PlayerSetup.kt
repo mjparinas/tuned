@@ -15,9 +15,8 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import com.tunedplayer.app.core.LanguagePriority
 import com.tunedplayer.app.data.AppSettings
-import com.tunedplayer.app.data.BufferMode
-import kotlin.math.min
 
 /**
  * The parts of the player that come straight from Settings: buffering, track choices and sound. Kept out of
@@ -50,15 +49,16 @@ internal object PlayerSetup {
     fun seekParameters(live: Boolean): SeekParameters = if (live) SeekParameters.DEFAULT else SeekParameters.PREVIOUS_SYNC
 
     /**
-     * [live] keeps the person's buffer start as chosen. Films and episodes (especially Continue watching) already wait
-     * on a mid-file seek, so they start once Fast start's amount is buffered and then fill up to the usual min/max.
+     * [live] with Wait keeps the person's buffer start; Slow down uses Fast start's amount so the picture arrives soon
+     * while [LiveSlowDown] plays slightly under 1× until the reserve is healthy. Films and episodes always cap at Fast
+     * start's start buffer, then fill to the usual min/max.
      */
     fun loadControl(
         settings: AppSettings,
         live: Boolean = true,
     ): LoadControl {
         val buffer = settings.buffer
-        val startMs = if (live) buffer.startMs else min(buffer.startMs, BufferMode.FAST_START.startMs)
+        val startMs = LiveSlowDown.Policy.startMs(buffer, settings.liveBufferPace, live)
         // After a mid-playback stall, wait for StallBuffer's refill target (Balanced/Smooth longer than Fast start)
         // so playback doesn't resume with a 1–2 s cushion and stutter again.
         val afterMs = StallBuffer.Policy.afterRebufferMs(buffer)
@@ -74,11 +74,12 @@ internal object PlayerSetup {
         settings: AppSettings,
     ): DefaultTrackSelector {
         val captions = settings.captions
+        val audio = LanguagePriority.preferredCodes(settings.audioLanguages)
+        val text = LanguagePriority.preferredCodes(captions.languages)
         return DefaultTrackSelector(context).apply {
             setParameters(
                 buildUponParameters()
-                    .setPreferredAudioLanguage(settings.audioLanguage.ifBlank { null })
-                    .setPreferredTextLanguage(captions.language.ifBlank { null })
+                    .also { it.preferAudio(audio).preferText(text) }
                     .setSelectUndeterminedTextLanguage(true)
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !captions.enabled)
                     // Android TV: the TV's video hardware keeps picture and sound together. Media3 uses it only
@@ -94,4 +95,28 @@ internal object PlayerSetup {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
+
+    /**
+     * Media3 only offers a vararg preferred-language API. The Settings menu caps the list, so a fixed arity covers
+     * every choice without a spread.
+     */
+    private fun DefaultTrackSelector.Parameters.Builder.preferAudio(codes: List<String>): DefaultTrackSelector.Parameters.Builder =
+        when (codes.size) {
+            0 -> setPreferredAudioLanguage(null)
+            1 -> setPreferredAudioLanguage(codes[0])
+            2 -> setPreferredAudioLanguages(codes[0], codes[1])
+            3 -> setPreferredAudioLanguages(codes[0], codes[1], codes[2])
+            4 -> setPreferredAudioLanguages(codes[0], codes[1], codes[2], codes[3])
+            else -> setPreferredAudioLanguages(codes[0], codes[1], codes[2], codes[3], codes[4])
+        }
+
+    private fun DefaultTrackSelector.Parameters.Builder.preferText(codes: List<String>): DefaultTrackSelector.Parameters.Builder =
+        when (codes.size) {
+            0 -> setPreferredTextLanguage(null)
+            1 -> setPreferredTextLanguage(codes[0])
+            2 -> setPreferredTextLanguages(codes[0], codes[1])
+            3 -> setPreferredTextLanguages(codes[0], codes[1], codes[2])
+            4 -> setPreferredTextLanguages(codes[0], codes[1], codes[2], codes[3])
+            else -> setPreferredTextLanguages(codes[0], codes[1], codes[2], codes[3], codes[4])
+        }
 }

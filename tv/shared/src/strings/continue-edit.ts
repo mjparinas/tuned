@@ -2,7 +2,7 @@
 // sit in this one table rather than each language's file because only the Edit dialog, loaded when it opens, reads
 // them: the first-paint bundle stays inside its budget for 2020 TVs (scripts/check-build.mjs). The chip's "Edit" is
 // `continueEdit` in each language's file. A new line here needs every language; the type and strings.test.ts check.
-import type { Language } from "@tuned/shared/i18n";
+import type { Language } from "../i18n.ts";
 
 export interface ContinueEditWords {
     continueRemoveNamed: (name: string) => string;

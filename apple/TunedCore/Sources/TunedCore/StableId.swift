@@ -7,7 +7,7 @@ public enum StableId {
         let withoutQuery = Text.beforeFirst(address, "?")
         let file = Text.afterLast(withoutQuery, "/")
         let tail = file.contains(".") ? String(file[..<(file.lastIndex(of: ".") ?? file.endIndex)]) : file
-        return fnv64("\(entry.kind.rawValue)|\(tail)|\(entry.name)")
+        return fnv64("\(entry.kind.code)|\(tail)|\(entry.name)")
     }
 
     /// A whole show's id, for a favourite that is the show itself rather than one episode. `showKey` is

@@ -189,27 +189,12 @@ export function beyondKeep(started: readonly number[], keep: number): number[] {
     return [...started].sort((a, b) => b - a).slice(keep);
 }
 
-/** A removal mark is kept this long, which is longer than a device is likely to stay away. */
-export const FORGET_REMOVED_MS = 90 * 24 * 60 * 60_000;
-const FORGET_CANCELLED_MS = 2 * 24 * 60 * 60_000;
-const KEEP_EPISODES = 500;
 const SERIES_RULES_KEY = "series.rules";
 const SERIES_RECORDED_KEY = "series.recorded";
-const SERIES_CANCELLED_KEY = "series.cancelled";
 
 function isRule(x: unknown): x is SeriesRule {
     const r = x as SeriesRule;
     return !!r && typeof r.id === "number" && typeof r.title === "string" && typeof r.channelId === "string";
-}
-
-/** Joins two devices' rules: a rule only one side has is kept, and one both have takes the later change. */
-export function joinSeriesRules(mine: readonly SeriesRule[], incoming: readonly SeriesRule[], now: number): SeriesRule[] {
-    const byId = new Map<number, SeriesRule>();
-    for (const r of [...mine, ...incoming]) {
-        const prev = byId.get(r.id);
-        if (!prev || (r.updatedAt ?? r.id) >= (prev.updatedAt ?? prev.id)) byId.set(r.id, r);
-    }
-    return [...byId.values()].filter((r) => !r.removed || (r.updatedAt ?? r.id) > now - FORGET_REMOVED_MS).sort((a, b) => a.id - b.id);
 }
 
 /** Every rule and removal mark, for sync between devices (`copy.seriesRules`). */
@@ -229,57 +214,8 @@ export async function saveSeriesRules(store: KeyValueStore, rules: readonly Seri
     else await store.remove(SERIES_RULES_KEY);
 }
 
-/** Puts another device's rules in place of this one's through [joinSeriesRules]. */
-export async function adoptSeriesRules(store: KeyValueStore, incoming: readonly SeriesRule[], now: number = Date.now()): Promise<boolean> {
-    const mine = await loadSeriesRules(store);
-    const joined = joinSeriesRules(mine, incoming, now);
-    if (JSON.stringify(joined) === JSON.stringify(mine)) return false;
-    await saveSeriesRules(store, joined);
-    return true;
-}
-
 export async function activeSeriesRules(store: KeyValueStore): Promise<SeriesRule[]> {
     return (await loadSeriesRules(store)).filter((r) => !r.removed);
-}
-
-export async function addSeriesRule(
-    store: KeyValueStore,
-    title: string,
-    channelId: string,
-    channelName: string,
-    now: number = Date.now(),
-): Promise<SeriesRule> {
-    const list = await loadSeriesRules(store);
-    const existing = list.find((r) => !r.removed && sameRule(r, title, channelId));
-    if (existing) return existing;
-    let id = now;
-    while (list.some((r) => r.id === id)) id++;
-    const rule: SeriesRule = {
-        id,
-        title: title.trim(),
-        channelId,
-        channelName,
-        anyChannel: false,
-        skipRepeats: true,
-        keep: 0,
-        updatedAt: now,
-        removed: false,
-    };
-    await saveSeriesRules(store, [...list, rule]);
-    return rule;
-}
-
-export async function updateSeriesRule(
-    store: KeyValueStore,
-    id: number,
-    change: Partial<Pick<SeriesRule, "anyChannel" | "skipRepeats" | "keep" | "channelName">>,
-    now: number = Date.now(),
-): Promise<void> {
-    const list = await loadSeriesRules(store);
-    await saveSeriesRules(
-        store,
-        list.map((r) => (r.id === id && !r.removed ? { ...r, ...change, id, updatedAt: now } : r)),
-    );
 }
 
 export async function removeSeriesRule(store: KeyValueStore, id: number, now: number = Date.now()): Promise<void> {
@@ -296,7 +232,7 @@ export async function removeSeriesRule(store: KeyValueStore, id: number, now: nu
     }
 }
 
-export async function loadRecordedEpisodes(store: KeyValueStore): Promise<Record<string, string[]>> {
+async function loadRecordedEpisodes(store: KeyValueStore): Promise<Record<string, string[]>> {
     try {
         const raw = await store.get(SERIES_RECORDED_KEY);
         const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -314,34 +250,6 @@ export async function loadRecordedEpisodes(store: KeyValueStore): Promise<Record
 async function saveRecordedEpisodes(store: KeyValueStore, map: Record<string, string[]>): Promise<void> {
     if (Object.keys(map).length) await store.set(SERIES_RECORDED_KEY, JSON.stringify(map));
     else await store.remove(SERIES_RECORDED_KEY);
-}
-
-export async function markSeriesEpisode(store: KeyValueStore, ruleId: number, episode: string): Promise<void> {
-    const all = await loadRecordedEpisodes(store);
-    const mine = [...(all[String(ruleId)] ?? []).filter((e) => e !== episode), episode].slice(-KEEP_EPISODES);
-    await saveRecordedEpisodes(store, { ...all, [String(ruleId)]: mine });
-}
-
-export async function loadCancelledShowings(store: KeyValueStore): Promise<string[]> {
-    try {
-        const raw = await store.get(SERIES_CANCELLED_KEY);
-        const parsed: unknown = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-    } catch {
-        return [];
-    }
-}
-
-export async function setCancelledShowing(store: KeyValueStore, key: string, on: boolean, now: number = Date.now()): Promise<void> {
-    const startOf = (k: string) => Number(k.split("@")[1] || 0) || 0;
-    const fresh = (await loadCancelledShowings(store)).filter((k) => k !== key && startOf(k) > now - FORGET_CANCELLED_MS);
-    const next = on ? [...fresh, key] : fresh;
-    if (next.length) await store.set(SERIES_CANCELLED_KEY, JSON.stringify(next));
-    else await store.remove(SERIES_CANCELLED_KEY);
-}
-
-export async function clearSeriesRules(store: KeyValueStore): Promise<void> {
-    await Promise.all([store.remove(SERIES_RULES_KEY), store.remove(SERIES_RECORDED_KEY), store.remove(SERIES_CANCELLED_KEY)]);
 }
 
 /** Series rules from a sync copy (or empty when the copy has none yet). */

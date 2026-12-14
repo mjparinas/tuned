@@ -4,7 +4,7 @@ import { CAPTION_EDGES, CAPTION_FONTS } from "@tuned/shared/captions";
 import { LANGUAGES, missingKeys } from "@tuned/shared/i18n";
 import { seconds } from "@tuned/shared/subtitleOffset";
 import { en } from "./strings/en.ts";
-import { CONTINUE_EDIT } from "./strings/continue-edit.ts";
+import { CONTINUE_EDIT } from "@tuned/shared/strings/continue-edit";
 import { TRANSLATIONS } from "./strings.ts";
 
 // As Android Lint's MissingTranslation: every line in English is in every language (docs/decisions/languages.md).
@@ -61,6 +61,8 @@ test("every line reads in every language, with Tuned and Premium left as they ar
             t.speedLabel(1.5),
             t.autoPlayNext,
             t.skipIntroSetting,
+            t.skipRecap,
+            t.skipRecapSetting,
             t.skipCredits,
             t.upNextIn(8),
             t.playNow,

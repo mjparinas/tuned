@@ -9,9 +9,10 @@
 // handed to the player or copied.
 
 import { drawNav, finishLoading } from "/account/nav.js";
+import { appCopy, downloadM3u as download, getJson, probe as probeUrl, tell, timed as timedFetch } from "/account/client.mjs";
 import { enhanceSelect } from "/select.js";
 import { toast } from "/toast.js";
-import { access, httpsVariant, isMixed, parseServer } from "/check/verdict.mjs";
+import { httpsVariant, parseServer } from "/check/verdict.mjs";
 import {
     ago,
     applyFilters,
@@ -19,7 +20,6 @@ import {
     clickPlan,
     fileName,
     fromAppCopy,
-    parseWholeIds,
     noCopyText,
     GENRES,
     genreOf,
@@ -133,72 +133,13 @@ const kindNames = {
     file: "File",
 };
 
-function tell(id, text, tone = "error") {
-    const line = $(id);
-    line.textContent = text ?? "";
-    line.dataset.tone = tone;
-}
-
-// ---------- the account ----------
-
-async function getJson(url) {
-    try {
-        const res = await fetch(url, { cache: "no-store", credentials: "same-origin" });
-        const body = await res.json().catch(() => ({}));
-        return { http: res.status, ...body };
-    } catch {
-        return { http: 0, status: "unavailable" };
-    }
-}
-
 // ---------- reading the provider ----------
 
-async function timed(url, init = {}, ms = LIST_TIMEOUT_MS) {
-    const ctrl = new AbortController();
-    const stop = () => ctrl.abort();
-    state.abort?.signal.addEventListener("abort", stop);
-    const timer = setTimeout(stop, ms);
-    try {
-        return await fetch(url, { ...init, signal: ctrl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
-    } finally {
-        clearTimeout(timer);
-        state.abort?.signal.removeEventListener("abort", stop);
-    }
-}
-
-let insecureOk = null;
-/** Whether this browser lets this https page load http (an opaque request to our own http address). */
-async function insecureAllowed() {
-    if (location.protocol !== "https:") return true;
-    if (insecureOk != null) return insecureOk;
-    try {
-        await timed(`http://${location.host}/check/ping.txt`, { mode: "no-cors" }, 5000);
-        insecureOk = true;
-    } catch {
-        insecureOk = false;
-    }
-    return insecureOk;
-}
+const timed = (url, init = {}, ms = LIST_TIMEOUT_MS) => timedFetch(url, init, { ms, signal: state.abort?.signal });
 
 /** A request, and when it fails an opaque one, to tell a missing CORS answer from a provider that isn't there. */
-async function probe(url, ms) {
-    try {
-        const res = await timed(url, {}, ms);
-        if (!res.ok) return { how: res.status === 401 || res.status === 403 ? "refused" : "unreachable" };
-        return { how: "ok", res };
-    } catch {
-        if (state.abort?.signal.aborted) return { how: "stopped" };
-        let opaque = false;
-        try {
-            await timed(url, { mode: "no-cors" }, 8000);
-            opaque = true;
-        } catch {
-            opaque = false;
-        }
-        const mixed = isMixed(url, location.protocol);
-        return { how: access({ cors: false, opaque, mixed, insecureAllowed: mixed ? await insecureAllowed() : true }), mixed };
-    }
-}
+const probe = (url, ms) =>
+    probeUrl(url, { ms: ms ?? LIST_TIMEOUT_MS, opaqueMs: 8000, signal: state.abort?.signal, cacheInsecure: true, checkStatus: true });
 
 const reasons = {
     insecure: "Your provider's address is http, and this browser blocks http from an https page.",
@@ -307,17 +248,6 @@ async function readGuide(url, reader, onProgress) {
 }
 
 // ---------- opening a channel in the player ----------
-
-function download(name, text) {
-    const blob = new Blob([text], { type: "audio/x-mpegurl" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
-}
 
 /** Copies text, with the old way for browsers that refuse the clipboard API. Starts at once, inside the click. */
 async function copyText(text) {
@@ -1014,27 +944,6 @@ async function open(p) {
     showNoCopy(missing, "Meanwhile, the channels above come straight from your provider, which this browser could read.");
     show(read.channels, new Map());
     loadGuide(read.guides, id);
-}
-
-/**
- * The copy the Tuned app keeps in the account (docs/decisions/web.md › The app's copy) as `{ body, by }`, or
- * `{ missing }` saying why there's none: "none" (the app never saved one), "too many", or "error".
- */
-async function appCopy(playlistId) {
-    try {
-        const res = await fetch(`/api/account/channels?playlist=${encodeURIComponent(playlistId)}`, {
-            cache: "no-store",
-            credentials: "same-origin",
-        });
-        if (!res.ok) {
-            const status = (await res.json().catch(() => null))?.status;
-            return { missing: res.status === 404 && status === "none" ? "none" : status === "too many" ? "too many" : "error" };
-        }
-        // The app's channel ids are 64-bit and would round as Numbers, so they are read as strings.
-        return { body: parseWholeIds(await res.text()), by: decodeURIComponent(res.headers.get("x-saved-by") ?? "") };
-    } catch {
-        return { missing: "error" };
-    }
 }
 
 /** The card that says this playlist has no channels in the account yet, why, and what to do. */

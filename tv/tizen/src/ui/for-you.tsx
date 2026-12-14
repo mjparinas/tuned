@@ -7,7 +7,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { core, type Item } from "@tuned/shared";
 import { sportKind, type LiveEvent } from "@tuned/shared/events";
-import { SPORT_ICON_PATHS } from "@tuned/shared/sport-icons";
+import { SPORT_COLOURS, SPORT_ICON_PATHS } from "@tuned/shared/sport-icons";
 import { FOR_YOU_WORDS, type ForYouWords } from "@tuned/shared/for-you-strings";
 import {
     FOR_YOU_SHELF,
@@ -432,8 +432,9 @@ function clockOf(ms: number): string {
 
 function EventSportGlyph(props: { title: string }) {
     const sport = sportKind(props.title);
+    const look = SPORT_COLOURS[sport];
     return (
-        <span class="event-glyph" aria-hidden="true">
+        <span class="event-glyph" aria-hidden="true" style={{ color: look.glyph, background: look.tile }}>
             <svg viewBox="0 0 24 24" width={48} height={48} focusable="false">
                 <path fill="currentColor" d={SPORT_ICON_PATHS[sport]} />
             </svg>

@@ -3,30 +3,16 @@
 // phone and web (Melvin, 2026-11-22).
 import { ask } from "/ask.js";
 import { toast } from "/toast.js";
+import { callLibrary as call, LIBRARY_REFUSALS, tell } from "/account/client.mjs";
 
 const $ = (id) => document.getElementById(id);
 
-async function call(body) {
-    try {
-        const response = await fetch("/api/account/library", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-        });
-        return await response.json();
-    } catch {
-        return { status: "unavailable" };
-    }
-}
-
 const refusals = {
+    ...LIBRARY_REFUSALS,
     gone: "That was already removed.",
     "bad request": "Check what you typed and try again.",
     "bad logo": "Use an http or https picture link.",
     "too many lists": "An account can keep up to 50 lists per profile.",
-    unavailable: "Couldn't reach Tuned. Check your connection and try again.",
-    "too many": "Too many changes this hour. Try again later.",
-    busy: "Another device was saving. Try again.",
 };
 
 /**
@@ -128,13 +114,6 @@ export function wireEdits({ getState, onLibrary, redraw }) {
         field.hidden = false;
         select.replaceChildren(...state.profiles.map((p) => new Option(p.name, String(p.id))));
         select.value = String(state.profileId);
-    }
-
-    function tell(id, text, tone = "error") {
-        const line = $(id);
-        if (!line) return;
-        line.textContent = text ?? "";
-        line.dataset.tone = tone;
     }
 
     function openEdit(kind, channel, initial, title, label, showOriginal) {

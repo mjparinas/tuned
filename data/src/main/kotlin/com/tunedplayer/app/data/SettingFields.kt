@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.tunedplayer.app.core.LanguagePriority
 
 /**
  * One stored setting: its key, and how it reads from and writes to [AppSettings]. A new setting is one field in
@@ -79,6 +80,16 @@ private fun stringSet(
     get: AppSettings.() -> Set<String>,
     set: AppSettings.(Set<String>) -> AppSettings,
 ) = plain(stringSetPreferencesKey(name), get, set)
+
+/**
+ * Ordered language priority list under a stable string key (`audio_language`, `cc_language`). A single old value
+ * ("fr") reads as a one-item list; the wire type stays `{s:…}` for sync.
+ */
+private fun languageList(
+    name: String,
+    get: AppSettings.() -> List<String>,
+    set: AppSettings.(List<String>) -> AppSettings,
+) = SettingField(stringPreferencesKey(name), get, set, LanguagePriority::encode, LanguagePriority::decode)
 
 /** Stored by name; a name this version doesn't know (from a newer one) reads as the default. */
 private inline fun <reified E : Enum<E>> choice(
@@ -170,7 +181,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         string("server_timezone", { serverTimezone }) { copy(serverTimezone = it) }.notBackedUp(),
         // Player
         choice("buffer", { buffer }) { copy(buffer = it) },
-        string("audio_language", { audioLanguage }) { copy(audioLanguage = it) },
+        choice("live_buffer_pace", { liveBufferPace }) { copy(liveBufferPace = it) },
+        languageList("audio_language", { audioLanguages }) { copy(audioLanguages = it) },
         bool("resume_playback", { resumePlayback }) { copy(resumePlayback = it) },
         bool("auto_play_next", { autoPlayNext }) { copy(autoPlayNext = it) },
         bool("backup_copies", { backupCopies }) { copy(backupCopies = it) },
@@ -188,6 +200,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("background_play", { backgroundPlay }) { copy(backgroundPlay = it) },
         bool("media_buttons", { mediaButtons }) { copy(mediaButtons = it) },
         bool("player_gestures", { playerGestures }) { copy(playerGestures = it) },
+        bool("vod_scrub_preview", { vodScrubPreview }) { copy(vodScrubPreview = it) },
         bool("auto_reconnect", { autoReconnect }) { copy(autoReconnect = it) },
         bool("landscape_playback", { landscapePlayback }) { copy(landscapePlayback = it) },
         choice("video_fit", { videoFit }) { copy(videoFit = it) },
@@ -195,13 +208,14 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         long("seek_back_ms", { seekBackMs }) { copy(seekBackMs = it) },
         long("seek_forward_ms", { seekForwardMs }) { copy(seekForwardMs = it) },
         long("skip_intro_ms", { skipIntroMs }) { copy(skipIntroMs = it) },
+        long("skip_recap_ms", { skipRecapMs }) { copy(skipRecapMs = it) },
         long("skip_credits_ms", { skipCreditsMs }) { copy(skipCreditsMs = it) },
         // Auto-tune
         int("tune_timeout_ms", { tuneTimeoutMs }) { copy(tuneTimeoutMs = it) },
         int("tune_min_height", { tuneMinHeight }) { copy(tuneMinHeight = it) },
         // Captions
         bool("cc_enabled", { captions.enabled }) { cc { copy(enabled = it) } },
-        string("cc_language", { captions.language }) { cc { copy(language = it) } },
+        languageList("cc_language", { captions.languages }) { cc { copy(languages = it) } },
         bool("cc_replay", { captions.replay }) { cc { copy(replay = it) } },
         float("cc_scale", { captions.textScale }) { cc { copy(textScale = it) } },
         int("cc_text", { captions.textColor }) { cc { copy(textColor = it) } },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANGUAGES, missingKeys } from "@tuned/shared/i18n";
-import { SMALL_SETTINGS_COPY } from "./ui/small-settings-copy.ts";
+import { SMALL_SETTINGS_COPY } from "@tuned/shared/strings/small-settings-copy";
 
 test("every language has every smaller-settings and settings-search line", () => {
     for (const language of LANGUAGES) {

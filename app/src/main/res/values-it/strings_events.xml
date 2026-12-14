@@ -17,4 +17,24 @@
         <item quantity="other">Su %d canali</item>
     </plurals>
     <string name="reminder_event_text">Inizia a breve. Tocca per sintonizzarti.</string>
+    <string name="events_hub_hint">Scegli una partita per vedere i canali corrispondenti nella tua lista; poi Tune li prova uno alla volta.</string>
+    <string name="events_match_hint">Canali corrispondenti, i migliori per primi. Tune li prova uno alla volta. Tocca una riga per riprodurre solo quel canale.</string>
+    <string name="events_match_empty">Nessun canale corrispondente in questa lista. Aggiorna la lista o prova Tune dalla lista.</string>
+    <string name="events_match_guide">Nella guida</string>
+    <string name="events_match_played">Già riprodotto</string>
+    <string name="events_sport_all">Tutti</string>
+    <string name="events_sport_soccer">Calcio</string>
+    <string name="events_sport_basketball">Pallacanestro</string>
+    <string name="events_sport_hockey">Hockey</string>
+    <string name="events_sport_american_football">Football americano</string>
+    <string name="events_sport_baseball">Baseball</string>
+    <string name="events_sport_tennis">Tennis</string>
+    <string name="events_sport_boxing">Boxe</string>
+    <string name="events_sport_combat">Sport da combattimento</string>
+    <string name="events_sport_motorsport">Motori</string>
+    <string name="events_sport_other">Altro</string>
+    <string name="events_sport_empty">Nessun evento per questo sport nel prossimo giorno e mezzo.</string>
+    <string name="tune_save_title">Salvare per la prossima volta?</string>
+    <string name="tune_save_body">%1$s ha funzionato. Aggiungilo ai preferiti o a un elenco per la prossima partita.</string>
+    <string name="tune_save_not_now">Non ora</string>
 </resources>

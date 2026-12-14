@@ -10,6 +10,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ChannelZapDelay
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BufferMode
+import com.tunedplayer.app.data.LiveBufferPace
 import com.tunedplayer.app.premium.LockedRow
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.isTelevision
@@ -22,13 +23,8 @@ internal fun PlaybackPage(
     settings: AppSettings,
     vm: SettingsViewModel,
 ) {
-    ChoiceRow(
-        stringResource(R.string.settings_audio_language),
-        languageCodes,
-        settings.audioLanguage,
-        label = { languageName(it) },
-    ) { l ->
-        vm.update { it.copy(audioLanguage = l) }
+    LanguagePriorityRow(stringResource(R.string.settings_audio_language), settings.audioLanguages) { next ->
+        vm.update { it.copy(audioLanguages = next) }
     }
     SwitchRow(
         stringResource(R.string.settings_resume),
@@ -47,6 +43,18 @@ internal fun PlaybackPage(
             }
         },
     ) { ms -> vm.update { it.copy(skipIntroMs = ms) } }
+    ChoiceRow(
+        stringResource(R.string.settings_skip_recap),
+        listOf(0L, 30_000L, 45_000L, 60_000L, 75_000L, 90_000L, 120_000L),
+        settings.skipRecapMs,
+        label = { ms ->
+            if (ms == 0L) {
+                stringResource(R.string.settings_skip_intro_off)
+            } else {
+                pluralStringResource(R.plurals.seconds, (ms / 1000).toInt(), (ms / 1000).toInt())
+            }
+        },
+    ) { ms -> vm.update { it.copy(skipRecapMs = ms) } }
     ChoiceRow(
         stringResource(R.string.settings_skip_credits),
         listOf(0L, 15_000L, 30_000L, 45_000L, 60_000L, 90_000L, 120_000L),
@@ -97,6 +105,14 @@ internal fun PlaybackPage(
         label = { stringResource(bufferLabel(it)) },
     ) { b ->
         vm.update { it.copy(buffer = b) }
+    }
+    ChoiceRow(
+        stringResource(R.string.settings_live_buffer_pace),
+        LiveBufferPace.entries,
+        settings.liveBufferPace,
+        label = { stringResource(liveBufferPaceLabel(it)) },
+    ) { pace ->
+        vm.update { it.copy(liveBufferPace = pace) }
     }
     SectionHeader(stringResource(R.string.settings_header_screen))
     // Landscape, PiP, the mini player, background play and gestures are phone concepts; a TV remote never uses them.
@@ -175,6 +191,11 @@ internal fun PlaybackPage(
             stringResource(R.string.settings_gestures_summary),
         ) { on -> vm.update { it.copy(playerGestures = on) } }
     }
+    SwitchRow(
+        stringResource(R.string.settings_vod_scrub_preview),
+        settings.vodScrubPreview,
+        stringResource(R.string.settings_vod_scrub_preview_summary),
+    ) { on -> vm.update { it.copy(vodScrubPreview = on) } }
     ChoiceRow(
         stringResource(R.string.settings_controls_timeout),
         listOf(2_000, 3_000, 5_000, 8_000),
@@ -250,4 +271,9 @@ private fun bufferLabel(mode: BufferMode): Int = when (mode) {
     BufferMode.FAST_START -> R.string.buffer_fast
     BufferMode.BALANCED -> R.string.buffer_balanced
     BufferMode.SMOOTH -> R.string.buffer_smooth
+}
+
+private fun liveBufferPaceLabel(pace: LiveBufferPace): Int = when (pace) {
+    LiveBufferPace.WAIT -> R.string.live_buffer_wait
+    LiveBufferPace.SLOW_DOWN -> R.string.live_buffer_slow_down
 }

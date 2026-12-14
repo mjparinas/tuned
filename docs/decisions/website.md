@@ -38,6 +38,16 @@ Melvin, 2026-12-05, asked "Is there any user delight we can add to the homepage"
 - **Light pictures on a light page.** Every phone screenshot on the landing page has a `-light` twin from the screenshot tests (`browse-*-light`), chosen with `<picture>` and `prefers-color-scheme`. The player and Android TV pictures stay dark, as those screens are, and so does Downloads until its screenshot test draws saved films again (it draws an empty screen today). The dark pictures were drawn again in the same run so each pair matches.
 - **Polish:** screenshots ease in as they scroll into view (CSS scroll-driven animation, where the browser has it), the questions and Show more open smoothly (`::details-content`, where the browser has it), and Tuned's mark in the header settles in once a visit.
 
+## GridStreamr polish on the landing page (2026-12-13)
+
+Melvin asked to borrow usability and UI polish from [gridstreamr.com](https://www.gridstreamr.com/) (items 6–8 and a rule-based before/after for item 7 — **no AI**). The quieter homepage stays; these sit below the hero:
+
+- **Chaptered product film** — tabs for Live TV, Shows, Guide, Search and Profiles swap the same sample screenshots the hero already uses (`data-film` in `home.js`).
+- **Tidy before/after** — cycling rule-based examples (`TIDY_EXAMPLES` in `home.js`, starting with `UK | MERIDIAN NEWS [HD]` → **Meridian News** + HD chip), with **Another example** to flip through them. Same `ChannelNames` / `ChannelTidy` rules as Settings › Tidy channel names; **no AI**, no server.
+- **Try Tuned walkthrough** — three steps (Live TV → Guide → Search) that flip a phone mock with fictional screens only; no playlist and no stream (`#try`).
+
+`lib/home.test.mjs` pins the chapters, try steps and tidy copy.
+
 ## One header and footer on every page (Melvin, 2026-11-19)
 
 "Every page should have a header and footer, similar to the one on the home page." The header (the channel stack and name, Features, Guides, Blog, Account and Download; Melvin, 2026-12-02: Guides in the top nav as well as the footer) and the footer (links, the note that Tuned includes no channels, and the store trademarks) are written once, `siteHeader` and `siteFooter` in `lib/site-build.mjs`. The generated pages (landing page and blog) have them inline. The hand-written pages (`/account`, `/account/channels`, `/tv`, `/devices`, `/check`, `/watch`, `/app/signed-in`) load `site.css` and `web.css` and include `/chrome.js` twice, `<script src="/chrome.js" data-part="header"></script>` first in `<body>` and `data-part="footer"` last, which writes the same header and footer in place before the page draws. `chrome.js` is generated from the same functions, so a change to the header reaches every page. A new page does the same; a test checks the hand-written pages have both. The admin keeps its own look.

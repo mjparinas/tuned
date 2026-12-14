@@ -5,10 +5,12 @@ import { isPinned, KIND } from "@tuned/shared/pinned-groups";
 import { moveUnpinned } from "@tuned/shared/ordered-groups";
 import { ALL, FAVOURITES, RECENT, groupsOf, kindItems, saveSettings, settings, type Group } from "../app.ts";
 import { useStore } from "../state.ts";
-import { t } from "../strings.ts";
+import { ORDER_GROUPS_COPY } from "@tuned/shared/strings/order-groups-copy";
+import { language, t } from "../strings.ts";
 import { back } from "./nav.ts";
-import { og } from "./order-groups-copy.ts";
 import { Button, Screen } from "./parts.tsx";
+
+const og = ORDER_GROUPS_COPY[language];
 
 type KindTab = "live" | "movie" | "series";
 

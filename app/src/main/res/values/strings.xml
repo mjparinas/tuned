@@ -232,12 +232,20 @@
     <string name="settings_captions">Captions</string>
     <string name="captions_on">On</string>
     <string name="captions_off">Off</string>
-    <string name="settings_audio_language">Preferred audio language</string>
+    <string name="settings_audio_language">Preferred audio languages</string>
     <string name="language_default">Stream default</string>
+    <string name="language_priority_hint">First match wins when the stream has several tracks.</string>
+    <string name="language_priority_add">Add a language</string>
+    <string name="language_priority_remove">Remove</string>
+    <string name="language_priority_up">Move up</string>
+    <string name="language_priority_down">Move down</string>
     <string name="settings_buffer">Buffering</string>
     <string name="buffer_fast">Fast start</string>
     <string name="buffer_balanced">Balanced</string>
     <string name="buffer_smooth">Smooth (fewer stalls)</string>
+    <string name="settings_live_buffer_pace">Live start</string>
+    <string name="live_buffer_wait">Wait (fill buffer first)</string>
+    <string name="live_buffer_slow_down">Slow down (start sooner)</string>
     <string name="settings_resume">Resume where I left off</string>
     <string name="settings_autoplay">Play next episode automatically</string>
     <string name="settings_pip">Picture-in-picture</string>
@@ -356,7 +364,7 @@
     <string name="captions_show_summary">Use the CC button to change captions while watching. Image tracks from the stream (PGS, VobSub, DVB) appear there too; text style applies only to text captions.</string>
     <string name="player_captions">Captions</string>
     <string name="caption_track_with_format" translatable="false">%1$s · %2$s</string>
-    <string name="captions_language">Caption language</string>
+    <string name="captions_language">Preferred caption languages</string>
     <string name="captions_text">Text</string>
     <string name="captions_size">Size</string>
     <string name="captions_font">Font</string>
@@ -500,6 +508,9 @@
     <string name="settings_check_updates_summary">Check GitHub for new versions when Tuned opens (at most hourly) and during background refreshes</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Drag left for brightness, right for volume. Double-tap the sides to skip. Swipe to change channel.</string>
+    <string name="settings_vod_scrub_preview">Scrubbing previews</string>
+    <string name="settings_vod_scrub_preview_summary">While scrubbing a film or episode, show a thumbnail near the seek bar from the same stream. Live TV never shows one</string>
+    <string name="player_scrub_preview">Preview at %1$s</string>
     <string name="settings_reconnect">Reconnect automatically</string>
     <string name="settings_reconnect_summary">When a stream drops or the connection comes back, start it again where it was</string>
     <string name="gesture_brightness">Brightness %1$d%%</string>

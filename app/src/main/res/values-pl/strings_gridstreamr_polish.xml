@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tidy_channels">Uporządkuj nazwy kanałów</string>
+    <string name="tidy_channels_summary">Przejrzyj sugerowane nazwy z tagów i oznaczeń jakości</string>
+    <string name="tidy_channels_help">Tuned sugeruje czytelniejsze nazwy na podstawie tagów i oznaczeń jakości na liście — bez AI. Zatwierdź każdą albo wszystkie, które pasują. Premium, jak zmiana nazwy kanału.</string>
+    <string name="tidy_channels_empty">Wszystkie nazwy są już uporządkowane albo już je zmieniłeś.</string>
+    <string name="tidy_channels_tv_hint">Porządkowanie nazw robisz na telefonie lub na tunedplayer.com. Zmiany pojawią się tu później.</string>
+    <string name="tidy_channels_apply">Użyj tej nazwy</string>
+    <string name="tidy_channels_apply_all">Użyj wszystkich sugestii</string>
+    <string name="tidy_channels_skip">Pomiń</string>
+    <string name="tidy_channels_done">Nazwy zaktualizowane</string>
+    <string name="tidy_channels_before">Dostawca</string>
+    <string name="tidy_channels_after">Propozycja</string>
+    <string name="live_select">Wybierz</string>
+    <string name="live_select_done">Gotowe</string>
+    <string name="live_select_add_list">Dodaj do listy</string>
+    <string name="live_select_favourite">Ulubione</string>
+    <string name="live_select_none">Najpierw wybierz kanały</string>
+    <string name="a11y_channel_quality">Jakość obrazu %1$s</string>
+    <string name="a11y_channel_topic">Kanał: %1$s</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="one">%d sugestia</item>
+        <item quantity="few">%d sugestie</item>
+        <item quantity="many">%d sugestii</item>
+        <item quantity="other">%d sugestii</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="one">Wybrano %d</item>
+        <item quantity="few">Wybrano %d</item>
+        <item quantity="many">Wybrano %d</item>
+        <item quantity="other">Wybrano %d</item>
+    </plurals>
+</resources>

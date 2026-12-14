@@ -15,8 +15,86 @@ class TuneRepository(
     private val db: TunedDatabase,
     private val settings: SettingsRepository,
 ) {
-    /** Channel ids, best first, for a search such as "UFC". Matches names and anything on now or within the hour. */
-    suspend fun candidates(query: String): List<Long> {
+    /**
+     * One matching channel for the Live events match sheet: name, quality hint, and whether the guide placed the
+     * event on it. Never opens a stream — ranking only.
+     */
+    data class RankedMatch(
+        val id: Long,
+        val name: String,
+        /** 4K / FHD / HD / SD when known from the name or last play, else null. */
+        val quality: String?,
+        val guideMatch: Boolean,
+        /** Played successfully in the last week. */
+        val knownGood: Boolean,
+    )
+
+    /**
+     * Channel ids, best first, for a search such as "UFC". Matches names and anything on now or within the hour.
+     * [preferIds] (an event's known channels from the guide) are ranked among themselves and tried before the broader
+     * title search, so Live events seed auto-tune the same way the TV apps' `tuneEvent` does.
+     */
+    suspend fun candidates(
+        query: String,
+        preferIds: List<Long> = emptyList(),
+    ): List<Long> {
+        val search = searchCandidates(query)
+        if (preferIds.isEmpty()) return search
+        val preferred = rankKnown(preferIds, guideIds = preferIds.toHashSet()).map { it.id }
+        return Tuner.preferFirst(preferred, search)
+    }
+
+    /**
+     * Ranked matching channels for the match sheet: known event channels first, then title-search hits. Caps the list
+     * so the sheet stays scannable; Tune still tries the full [candidates] list.
+     */
+    suspend fun rankedMatches(
+        query: String,
+        preferIds: List<Long>,
+    ): List<RankedMatch> {
+        val now = System.currentTimeMillis()
+        val preferred = rankKnown(preferIds, guideIds = preferIds.toHashSet())
+        val seen = preferred.mapTo(HashSet()) { it.id }
+        val fromSearch =
+            Tuner.rank(
+                searchCandidateRows(query).map { it.candidate }.filter { it.id !in seen },
+                now,
+            )
+        return (preferred + fromSearch).take(MATCH_SHEET_CAP).map { row ->
+            RankedMatch(
+                id = row.id,
+                name = row.name,
+                quality = Tuner.qualityLabel(row),
+                guideMatch = row.guideMatch,
+                knownGood = row.okAt > 0 && now - row.okAt < Tuner.OK_FOR_MS && row.okAt > row.deadAt,
+            )
+        }
+    }
+
+    /** Title / guide search only (no [preferIds] seed), ranked best first. */
+    private suspend fun searchCandidates(query: String): List<Long> {
+        val now = System.currentTimeMillis()
+        val rows = searchCandidateRows(query)
+        if (rows.isEmpty()) return emptyList()
+        // A held channel the guide doesn't place the event on is a long shot: tried after everything else.
+        val longShots = rows.filter { it.held && !it.guideMatch }.mapTo(HashSet()) { it.id }
+        val (likely, rest) =
+            Tuner
+                .rank(rows.map { it.candidate }, now)
+                .map { it.id }
+                .partition { it !in longShots }
+        return likely + rest
+    }
+
+    private data class SearchRow(
+        val candidate: TuneCandidate,
+        val held: Boolean,
+    ) {
+        val id: Long get() = candidate.id
+        val guideMatch: Boolean get() = candidate.guideMatch
+    }
+
+    private suspend fun searchCandidateRows(query: String): List<SearchRow> {
         val words = Tuner.words(Search.normalize(query))
         // The admin's `auto_tune` switch: off, Tune finds nothing to try.
         if (words.isEmpty() || !ServerFlags.now.value.autoTune) return emptyList()
@@ -34,29 +112,55 @@ class TuneRepository(
             )
         // Hidden channels stay out, except sports, PPV and event slots: an empty slot may carry the event searched for.
         // A locked channel is never tried while the locks are shut: auto-tune opens streams without anyone picking one.
-        val kept = rows.filter { (!it.held || EventChannels.matches(it.name, it.groupName)) && !s.lockedNow(it.id, it.groupName) }
-        val candidates =
-            kept.map {
-                TuneCandidate(
-                    id = it.id,
-                    name = it.name,
-                    group = it.groupName,
-                    region = it.region,
-                    nameMatch = it.nameMatch,
-                    guideMatch = it.guideMatch,
-                    okAt = it.okAt ?: 0,
-                    deadAt = it.deadAt ?: 0,
-                    height = it.height ?: 0,
+        return rows
+            .filter { (!it.held || EventChannels.matches(it.name, it.groupName)) && !s.lockedNow(it.id, it.groupName) }
+            .map {
+                SearchRow(
+                    candidate =
+                        TuneCandidate(
+                            id = it.id,
+                            name = it.name,
+                            group = it.groupName,
+                            region = it.region,
+                            nameMatch = it.nameMatch,
+                            guideMatch = it.guideMatch,
+                            okAt = it.okAt ?: 0,
+                            deadAt = it.deadAt ?: 0,
+                            height = it.height ?: 0,
+                        ),
+                    held = it.held,
                 )
             }
-        // A held channel the guide doesn't place the event on is a long shot: tried after everything else.
-        val longShots = kept.filter { it.held && !it.guideMatch }.mapTo(HashSet()) { it.id }
-        val (likely, rest) =
-            Tuner
-                .rank(candidates, now)
-                .map { it.id }
-                .partition { it !in longShots }
-        return likely + rest
+    }
+
+    /** Rank [ids] with stored health; [guideIds] are marked as guide matches for ranking. */
+    private suspend fun rankKnown(
+        ids: List<Long>,
+        guideIds: Set<Long>,
+    ): List<TuneCandidate> {
+        if (ids.isEmpty()) return emptyList()
+        val s = settings.settings.first()
+        val items = db.items().getAll(ids).associateBy { it.id }
+        val now = System.currentTimeMillis()
+        // Few channels per event — one health lookup each keeps LibraryDao under detekt's TooManyFunctions.
+        val candidates =
+            ids.mapNotNull { id ->
+                val item = items[id] ?: return@mapNotNull null
+                if (s.lockedNow(item.id, item.groupName)) return@mapNotNull null
+                val h = db.library().health(id)
+                TuneCandidate(
+                    id = item.id,
+                    name = item.name,
+                    group = item.groupName,
+                    region = item.region,
+                    nameMatch = true,
+                    guideMatch = id in guideIds,
+                    okAt = h?.okAt ?: 0,
+                    deadAt = h?.deadAt ?: 0,
+                    height = h?.height ?: 0,
+                )
+            }
+        return Tuner.rank(candidates, now)
     }
 
     /**
@@ -158,5 +262,8 @@ class TuneRepository(
 
         /** Enough logos to choose from without a long row. */
         const val MAX_LOGOS = 12
+
+        /** Match sheet stays short; auto-tune still walks the full candidate list. */
+        const val MATCH_SHEET_CAP = 24
     }
 }

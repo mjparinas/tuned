@@ -2,6 +2,7 @@
 // `core/ChannelScan` and `core/ScanEngine`, in plain TypeScript so Samsung and Vega share them. A probe opens the
 // stream with fetch (first 16 KB), never the player, and only while nothing is watching — one connection at a time.
 // No `tuned-core` import: the pure rules stay testable without a Kotlin/JS build. `@tuned/shared/channel-scan`.
+import { radioChannel, sportyChannel } from "./events.ts";
 import type { AbortSignalLike, Fetch, HttpResponse, KeyValueStore } from "./platform.ts";
 import { searchText } from "./search.ts";
 
@@ -664,4 +665,280 @@ export function splitStreamLink(link: string): { url: string; headers: Record<st
         if (value) headers[name] = value;
     }
     return { url: link.slice(0, bar).trim(), headers };
+}
+
+export interface ScanChannel {
+    readonly id: string;
+    readonly name: string;
+    readonly group: string;
+    readonly url: string;
+}
+
+export interface ChannelHealthRunnerDeps {
+    channels: () => Promise<readonly ScanChannel[]> | readonly ScanChannel[];
+    playing: () => boolean;
+    hidePlaceholders: () => boolean;
+    hideDead: () => boolean;
+    hideFailedOnPlay: () => boolean;
+    resolveUrl?: (url: string) => Promise<string>;
+    serverStatus: () => Promise<ScanServer>;
+    internetUp: () => Promise<boolean>;
+    logInfo?: (message: string) => void;
+    logError?: (message: string, error: unknown) => void;
+    onChange?: () => void;
+    now?: () => number;
+    pause?: (ms: number) => Promise<void>;
+}
+
+/** Filters out placeholder channels and scan-hidden dead channels (never hiding sports/PPV or radio). */
+export function filterDeadChannels<T extends { readonly id: string; readonly name: string }>(
+    channels: readonly T[],
+    groupOf: (channel: T) => string,
+    dead: ReadonlySet<string>,
+    hidePlaceholders: boolean,
+): T[] {
+    return channels.filter((c) => {
+        if (hidePlaceholders && isPlaceholder(c.name)) return false;
+        const group = groupOf(c);
+        if (dead.has(c.id) && !sportyChannel(c.name, group) && !radioChannel(c.name, group)) return false;
+        return true;
+    });
+}
+
+function runnerPause(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        const set = (globalThis as { setTimeout?: (fn: () => void, delay: number) => unknown }).setTimeout;
+        if (set) set(() => resolve(), ms);
+        else resolve();
+    });
+}
+
+/**
+ * Shared channel-health runner for TV apps: drives [ScanEngine] against [ScanStore], pauses while the player holds
+ * the one connection, and hides channels that fail on play when internet + server + another picture blame the channel.
+ */
+export class ChannelHealthRunner {
+    readonly store: ScanStore;
+    private readonly fetch: Fetch;
+    private readonly deps: ChannelHealthRunnerDeps;
+    private stopRequested = false;
+    private running: Promise<ScanResult | null> | null = null;
+    private lastPictureAt = 0;
+    progress: ScanLiveStats | null = null;
+    summary: ScanSummary | null = null;
+    dead = new Set<string>();
+
+    constructor(kv: KeyValueStore, fetch: Fetch, deps: ChannelHealthRunnerDeps) {
+        this.store = new ScanStore(kv);
+        this.fetch = fetch;
+        this.deps = deps;
+    }
+
+    private now(): number {
+        return this.deps.now ? this.deps.now() : Date.now();
+    }
+
+    private pause(ms: number): Promise<void> {
+        return this.deps.pause ? this.deps.pause(ms) : runnerPause(ms);
+    }
+
+    notePicture(): void {
+        this.lastPictureAt = this.now();
+    }
+
+    async boot(): Promise<void> {
+        this.summary = await this.store.summary();
+        await this.refreshDead();
+    }
+
+    async loadSummary(): Promise<void> {
+        this.summary = await this.store.summary();
+        this.deps.onChange?.();
+    }
+
+    async refreshDead(): Promise<void> {
+        this.dead = await this.store.hiddenIds(this.deps.hideDead());
+        this.deps.onChange?.();
+    }
+
+    async forget(): Promise<void> {
+        await this.store.clear();
+        this.summary = null;
+        this.dead = new Set();
+        this.progress = null;
+        this.deps.onChange?.();
+    }
+
+    stop(): void {
+        this.stopRequested = true;
+    }
+
+    async showAgain(id: string): Promise<void> {
+        await this.store.save(id, keep(await this.store.get(id)));
+        await this.refreshDead();
+    }
+
+    async maybeHideAfterPlayFailure(channel: ScanChannel): Promise<void> {
+        if (!this.deps.hideFailedOnPlay()) return;
+        if (sportyChannel(channel.name, channel.group) || radioChannel(channel.name, channel.group)) return;
+        const prev = await this.store.get(channel.id);
+        if (prev?.kept) return;
+        const now = this.now();
+        const pictured = this.lastPictureAt > 0 && now - this.lastPictureAt <= OTHER_PLAYED_WITHIN_MS;
+        const up = await this.deps.internetUp();
+        const server = await this.deps.serverStatus();
+        if (!blameOnPlay(up, server, pictured)) return;
+        await this.store.save(channel.id, afterPlayFailure(prev, now));
+        await this.refreshDead();
+        this.deps.logInfo?.(`Hid ${channel.name} after play failure`);
+    }
+
+    start(onChange?: () => void): Promise<ScanResult | null> {
+        if (this.running) return this.running;
+        this.stopRequested = false;
+        const notify = () => {
+            this.deps.onChange?.();
+            onChange?.();
+        };
+        this.running = this.run(notify).finally(() => {
+            this.running = null;
+            this.stopRequested = false;
+        });
+        return this.running;
+    }
+
+    private async run(onChange: () => void): Promise<ScanResult | null> {
+        try {
+            const all = await this.deps.channels();
+            const hidePh = this.deps.hidePlaceholders();
+            const channels = all.filter((c) => !(hidePh && isPlaceholder(c.name)));
+            const records = await this.store.load();
+            const release = Object.entries(records)
+                .filter(([id, r]) => {
+                    if (!recordHidden(r)) return false;
+                    const channel = all.find((c) => c.id === id);
+                    if (!channel) return false;
+                    return sportyChannel(channel.name, channel.group) || radioChannel(channel.name, channel.group);
+                })
+                .map(([id]) => id);
+            await this.store.unhide(release);
+
+            const byId = new Map(channels.map((c) => [c.id, c]));
+            const knownGood =
+                Object.entries(await this.store.load())
+                    .sort((a, b) => b[1].lastOkAt - a[1].lastOkAt)
+                    .find(([, r]) => r.lastOkAt > 0)?.[0] ?? null;
+            const startedAt = this.now();
+            const counts = { working: 0, failed: 0, hidden: 0, restored: 0 };
+            this.progress = { done: 0, total: channels.length, startedAt, ...counts };
+            onChange();
+            this.deps.logInfo?.(`Starting channel scan (${channels.length})`);
+            const result = await new ScanEngine(this.io(byId, onChange, startedAt, counts)).run(
+                channels.map((c) => c.id),
+                knownGood,
+            );
+            this.summary = {
+                finishedAt: this.now(),
+                outcome: result.outcome,
+                checked: result.checked,
+                working: result.working,
+                failed: result.failed,
+                unsure: result.unsure,
+                hidden: counts.hidden,
+                restored: counts.restored,
+            };
+            await this.store.setSummary(this.summary);
+            await this.refreshDead();
+            this.progress = null;
+            onChange();
+            this.deps.logInfo?.(
+                `Scan finished: ${result.outcome} · ${result.working} working · ${result.failed} failed · ${counts.hidden} hidden · ${counts.restored} restored`,
+            );
+            return result;
+        } catch (error) {
+            this.deps.logError?.("Scan failed", error);
+            this.progress = null;
+            onChange();
+            return null;
+        }
+    }
+
+    private io(
+        channels: Map<string, ScanChannel>,
+        onChange: () => void,
+        startedAt: number,
+        counts: { working: number; failed: number; hidden: number; restored: number },
+    ): ScanIo {
+        const self = this;
+        const publish = (done: number, total: number) => {
+            self.progress = { done, total, startedAt, ...counts };
+            onChange();
+        };
+        return {
+            now: () => self.now(),
+            cancelled: () => self.stopRequested,
+            progress: publish,
+            pause: (ms) => self.pause(ms),
+            internetUp: () => self.deps.internetUp(),
+            server: () => self.deps.serverStatus(),
+            async probe(id) {
+                await self.waitIdle();
+                if (self.stopRequested) return "CONNECTION";
+                const item = channels.get(id);
+                if (!item?.url) return "HTTP";
+                const parts = splitStreamLink(item.url);
+                let url = parts.url;
+                if (self.deps.resolveUrl) {
+                    try {
+                        url = await self.deps.resolveUrl(parts.url);
+                    } catch {
+                        return "CONNECTION";
+                    }
+                }
+                await self.waitIdle();
+                if (self.stopRequested) return "CONNECTION";
+                if (self.deps.playing()) {
+                    await self.waitIdle();
+                    return this.probe(id);
+                }
+                const look = await probeUrl(self.fetch, url, {
+                    headers: { "User-Agent": "Tuned/TV", ...parts.headers },
+                });
+                if (self.deps.playing()) {
+                    await self.waitIdle();
+                    return this.probe(id);
+                }
+                return look.failure;
+            },
+            async recordOk(id) {
+                const prev = await self.store.get(id);
+                const next = afterOk(prev, self.now());
+                noteHideChange(prev, next, counts);
+                await self.store.save(id, next);
+                counts.working++;
+            },
+            async recordFailure(id, failure) {
+                const item = channels.get(id);
+                const prev = await self.store.get(id);
+                const next = afterFailure(prev, failure, self.now());
+                if (item && (sportyChannel(item.name, item.group) || radioChannel(item.name, item.group))) {
+                    const capped = { ...next, failures: Math.min(next.failures, HIDE_AFTER - 1) };
+                    noteHideChange(prev, capped, counts);
+                    await self.store.save(id, capped);
+                    counts.failed++;
+                    return;
+                }
+                noteHideChange(prev, next, counts);
+                await self.store.save(id, next);
+                counts.failed++;
+            },
+        };
+    }
+
+    private async waitIdle(): Promise<void> {
+        while (this.deps.playing()) {
+            await this.pause(400);
+            if (this.stopRequested) return;
+        }
+    }
 }

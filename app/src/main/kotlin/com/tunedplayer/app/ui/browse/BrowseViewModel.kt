@@ -31,6 +31,7 @@ import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.data.db.GroupCount
 import com.tunedplayer.app.data.db.GuideSearchIndex
+import com.tunedplayer.app.data.db.HiddenChannelEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ListCounts
@@ -52,6 +53,7 @@ import com.tunedplayer.app.ui.settings.PinActions
 import com.tunedplayer.app.ui.settings.PinResult
 import com.tunedplayer.app.ui.settings.matches
 import com.tunedplayer.app.ui.settings.toPinResult
+import com.tunedplayer.app.work.CloudSyncWorker
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -756,6 +758,30 @@ class BrowseViewModel(
             container.settings.update { it.copy(hiddenGroups = it.hiddenGroups - HiddenGroups.key(kind.code, group)) }
             filter(kind).value = Filter.Group(group)
             if (skip) container.scheduler.refreshNow()
+        }
+    }
+
+    /** Hides one live channel by hand; Settings › What's hidden › Hidden channels brings it back. */
+    fun hideChannel(channel: ChannelWithNow) {
+        viewModelScope.launchSafely("BrowseViewModel") {
+            container.db.hiddenChannels().hide(
+                HiddenChannelEntity(
+                    itemId = channel.id,
+                    name = channel.name,
+                    groupName = channel.groupName,
+                    logo = channel.logo,
+                    hiddenAt = System.currentTimeMillis(),
+                ),
+            )
+            CloudSyncWorker.schedule(getApplication())
+        }
+    }
+
+    /** Undo for [hideChannel]: the channel returns to lists, search, flipping and auto-tune at once. */
+    fun unhideChannel(id: Long) {
+        viewModelScope.launchSafely("BrowseViewModel") {
+            container.db.hiddenChannels().show(id)
+            CloudSyncWorker.schedule(getApplication())
         }
     }
 

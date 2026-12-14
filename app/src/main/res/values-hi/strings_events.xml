@@ -16,4 +16,24 @@
         <item quantity="other">%d चैनलों पर</item>
     </plurals>
     <string name="reminder_event_text">जल्द शुरू हो रहा है। देखने के लिए टैप करें।</string>
+    <string name="events_hub_hint">अपनी सूची में मिलते चैनल देखने के लिए मैच चुनें; फिर Tune उन्हें एक-एक करके आज़माता है।</string>
+    <string name="events_match_hint">मिलते चैनल, बेहतर पहले। Tune उन्हें एक-एक करके आज़माता है। सिर्फ़ उसी चैनल को चलाने के लिए पंक्ति पर टैप करें।</string>
+    <string name="events_match_empty">इस सूची में अभी कोई मिलता चैनल नहीं। सूची रीफ़्रेश करें या सूची से Tune आज़माएँ।</string>
+    <string name="events_match_guide">गाइड में</string>
+    <string name="events_match_played">पहले चलाया गया</string>
+    <string name="events_sport_all">सभी</string>
+    <string name="events_sport_soccer">फ़ुटबॉल</string>
+    <string name="events_sport_basketball">बास्केटबॉल</string>
+    <string name="events_sport_hockey">हॉकी</string>
+    <string name="events_sport_american_football">अमेरिकी फ़ुटबॉल</string>
+    <string name="events_sport_baseball">बेसबॉल</string>
+    <string name="events_sport_tennis">टेनिस</string>
+    <string name="events_sport_boxing">बॉक्सिंग</string>
+    <string name="events_sport_combat">मार्शल आर्ट</string>
+    <string name="events_sport_motorsport">मोटरस्पोर्ट</string>
+    <string name="events_sport_other">अन्य</string>
+    <string name="events_sport_empty">अगले डेढ़ दिन में इस खेल का कोई इवेंट नहीं।</string>
+    <string name="tune_save_title">अगली बार के लिए सहेजें?</string>
+    <string name="tune_save_body">%1$s काम कर गया। अगले मैच के लिए पसंदीदा या सूची में जोड़ें।</string>
+    <string name="tune_save_not_now">अभी नहीं</string>
 </resources>

@@ -476,6 +476,11 @@ export const FEATURE_GROUPS = [
                 premium: true,
             },
             {
+                title: "Tidy channel names",
+                body: "Review suggested names from country tags and quality marks in the playlist — rules only, no AI.",
+                premium: true,
+            },
+            {
                 title: "Themes and accent colours",
                 body: "Light, dark and pure black, with your choice of accent colour.",
                 premium: true,

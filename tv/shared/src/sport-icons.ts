@@ -2,6 +2,22 @@
 // closed-gloves path so it stays distinct from SportsMma's open gloves). `@tuned/shared/sport-icons`.
 import type { EventSport } from "./events.ts";
 
+/** Glyph + soft tile colours per sport (matches Android EventSportGlyph.palette). */
+export type SportPalette = { glyph: string; tile: string };
+
+export const SPORT_COLOURS: Record<EventSport, SportPalette> = {
+    soccer: { glyph: "#4ADE80", tile: "#14532D" },
+    basketball: { glyph: "#FB923C", tile: "#7C2D12" },
+    hockey: { glyph: "#7DD3FC", tile: "#0C4A6E" },
+    americanFootball: { glyph: "#FBBF24", tile: "#78350F" },
+    baseball: { glyph: "#F87171", tile: "#7F1D1D" },
+    tennis: { glyph: "#A3E635", tile: "#3F6212" },
+    boxing: { glyph: "#FB7185", tile: "#9F1239" },
+    combat: { glyph: "#C084FC", tile: "#581C87" },
+    motorsport: { glyph: "#F97316", tile: "#9A3412" },
+    other: { glyph: "#A78BFA", tile: "#4C1D95" },
+};
+
 /** 24×24 viewBox path(s) for [EventSport]. Multiple paths are joined for boxing. */
 export const SPORT_ICON_PATHS: Record<EventSport, string> = {
     // Material sports_soccer
@@ -30,8 +46,8 @@ export const SPORT_ICON_PATHS: Record<EventSport, string> = {
     other: "M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z",
 };
 
-/** Build a data-URI SVG for Image sources (Vega preview / RN) tinted with [fill]. */
-export function sportIconDataUri(sport: EventSport, fill: string): string {
+/** Build a data-URI SVG for Image sources (Vega preview / RN) tinted with [fill] (defaults to the sport glyph colour). */
+export function sportIconDataUri(sport: EventSport, fill: string = SPORT_COLOURS[sport].glyph): string {
     const path = SPORT_ICON_PATHS[sport];
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48"><path fill="${fill}" d="${path}"/></svg>`;
     return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
