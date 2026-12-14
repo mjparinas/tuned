@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Looking for subtitles…</string>
     <string name="subtitle_search_downloading">Downloading subtitles…</string>
     <string name="subtitle_search_added">Subtitles added from OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">Using subtitles like the last episode</string>
     <string name="subtitle_search_none">No subtitles found for this video</string>
     <string name="subtitle_search_no_key">Subtitle search isn\'t available in this build</string>
     <string name="subtitle_search_bad_key">OpenSubtitles turned down this app\'s key. Try again after the next update.</string>

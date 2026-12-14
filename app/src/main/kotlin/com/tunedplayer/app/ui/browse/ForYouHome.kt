@@ -79,6 +79,10 @@ internal fun ForYouHome(
     onTune: (String, List<Long>) -> Unit,
     /** Visible Home rows in order; shelves that map onto [HomeRows] follow this. Null skips that filter. */
     homeRows: List<HomeRows.Id> = HomeRows.visible(null),
+    /** Featured hero at the top; off starts at the shelves (docs/decisions/home.md › Home density). */
+    showHero: Boolean = true,
+    /** When [showHero] is on, advance Featured slides every few seconds. */
+    heroAutoAdvance: Boolean = true,
     /** Opens Home rows (or a fuller editor later). Null hides Customize (kids profile). */
     onCustomize: (() -> Unit)? = null,
     vm: ForYouViewModel = viewModel(),
@@ -112,8 +116,9 @@ internal fun ForYouHome(
             popularMovies != null &&
             popularShows != null &&
             events != null
+    val showFeatured = showHero && hero.isNotEmpty()
     val any =
-        hero.isNotEmpty() ||
+        showFeatured ||
             !continueRows.isNullOrEmpty() ||
             !channels.isNullOrEmpty() ||
             !films.isNullOrEmpty() ||
@@ -145,7 +150,7 @@ internal fun ForYouHome(
     // and focus on the row the remote was on instead of thrashing to a new index (docs/decisions/tv.md › Kinetic polish).
     val shelfKeys =
         remember(
-            hero,
+            showFeatured,
             homeRows,
             continueRows,
             channels,
@@ -166,7 +171,7 @@ internal fun ForYouHome(
             onCustomize,
         ) {
             buildList {
-                if (hero.isNotEmpty()) add("hero")
+                if (showFeatured) add("hero")
                 for (id in homeRows) {
                     when (id) {
                         HomeRows.Id.CONTINUE_WATCHING -> {
@@ -220,10 +225,11 @@ internal fun ForYouHome(
             contentPadding = PaddingValues(bottom = 24.dp),
             flingBehavior = fling,
         ) {
-            if (hero.isNotEmpty()) {
+            if (showFeatured) {
                 item(key = "hero") {
                     HeroCarousel(
                         slides = hero,
+                        autoAdvance = heroAutoAdvance,
                         onPlay = { slide -> slide.itemId?.let(onPlay) },
                         onMoreInfo = { slide ->
                             val show = slide.showKey

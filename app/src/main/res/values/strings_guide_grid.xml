@@ -6,6 +6,9 @@
     <string name="grid_now">Now</string>
     <string name="grid_today">Today</string>
     <string name="grid_no_guide">No guide</string>
+    <string name="guide_coverage_empty_time">No guide for this time</string>
+    <string name="guide_coverage_empty_day">Your guide doesn\'t cover this day</string>
+    <string name="guide_coverage_hint">Try %1$s, or add an extra guide link in Settings › %2$s.</string>
     <string name="grid_time_range" translatable="false">%1$s – %2$s</string>
     <string name="timeline_on_now">On now</string>
     <string name="timeline_next">Next</string>

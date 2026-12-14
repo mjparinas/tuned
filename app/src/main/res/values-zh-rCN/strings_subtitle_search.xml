@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">正在查找字幕…</string>
     <string name="subtitle_search_downloading">正在下载字幕…</string>
     <string name="subtitle_search_added">已从 OpenSubtitles 添加字幕</string>
+    <string name="subtitle_search_from_last_episode">沿用上一集的字幕</string>
     <string name="subtitle_search_none">未找到此视频的字幕</string>
     <string name="subtitle_search_no_key">此版本不支持字幕搜索</string>
     <string name="subtitle_search_bad_key">OpenSubtitles 拒绝了此应用的密钥。请在下次更新后重试。</string>
