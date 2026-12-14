@@ -98,7 +98,10 @@ export interface TvSettings {
     /** Settings › Channel health › Hide empty event channels. */
     readonly hidePlaceholders: boolean;
     readonly startOnLastChannel: boolean;
-    /** Settings › Open on (Android `start_tab`); For you unless changed (docs/decisions/home.md). */
+    /**
+     * Settings › Open on (Android `start_tab`); For you unless changed. Device-local on Android and both TVs — not in
+     * `TV_SETTING_FIELDS`; a legacy backup may still carry it for a one-shot seed ([startTabFromBackup]).
+     */
     readonly startTab?: StartTab;
     readonly autoReconnect: boolean;
     readonly backupCopies: boolean;
@@ -299,7 +302,6 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
     field({ key: "show_sort", prop: "sortShows", fromWire: sortFromAndroid, toWire: (s) => ({ s: TO_ANDROID_SORT[s] }) }),
     field({ key: "channel_numbers", prop: "channelNumbers", fromWire: boolVal, toWire: (b) => ({ b }) }),
     field({ key: "start_on_last_channel", prop: "startOnLastChannel", fromWire: boolVal, toWire: (b) => ({ b }) }),
-    field({ key: "start_tab", prop: "startTab", fromWire: (v) => (isStartTab(v) ? v : undefined), toWire: (s) => ({ s }) }),
     field({ key: "pinned_groups", prop: "pinnedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
     field({ key: "ordered_groups", prop: "orderedGroups", fromWire: strVal, toWire: (s) => ({ s }) }),
     // What's hidden
@@ -496,6 +498,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
 export const NOT_APPLICABLE_SETTING_KEYS = [
     "lighter_mode",
     "warm_next_screens",
+    // Open on: each device keeps its own launch tab (phone For you vs TV Live); seed once via startTabFromBackup.
+    "start_tab",
     "last_tab",
     "seen_regions",
     "load_episodes_on_open",
@@ -542,6 +546,16 @@ const CAPTION_STYLE_MAP: readonly {
 ];
 
 type MutablePartialTv = { -readonly [K in keyof TvSettings]?: TvSettings[K] };
+
+/**
+ * Reads Settings › Open on from a backup that still carries the old synced `start_tab` wire key. Open on is device-local
+ * now; each TV seeds once from this when it has no local settings yet, then keeps its own choice.
+ */
+export function startTabFromBackup(settings: unknown): StartTab | undefined {
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+    const raw = unwrapSetting((settings as Record<string, unknown>).start_tab);
+    return isStartTab(raw) ? raw : undefined;
+}
 
 /**
  * The TV-relevant settings in a backup's `copy.settings` map. Missing or unreadable keys are left out so the device's

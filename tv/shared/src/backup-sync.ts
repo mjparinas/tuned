@@ -12,7 +12,9 @@ import {
     joinTvSettings,
     mergeSettingsIntoCopy,
     refreshRequestedAt,
+    startTabFromBackup,
     tvSettingsFromBackup,
+    type StartTab,
     type TvSettings,
 } from "./settings-sync.ts";
 import { seriesRulesFromCopy, type SeriesRule } from "./series-rules.ts";
@@ -33,6 +35,11 @@ export type BackupRunResult =
           readonly step: SyncStep;
           readonly copyText: string | null;
           readonly settings: Partial<TvSettings>;
+          /**
+           * Open on from a backup that still carries the old synced `start_tab`. Device-local now; each TV seeds once
+           * when it has no local settings yet ([startTabFromBackup]).
+           */
+          readonly legacyStartTab?: StartTab;
           /** Learned Skip-intro offsets from the joined copy (Android `copy.intros`). */
           readonly intros: Record<string, string>;
           /** Series recording rules from the joined copy (Android `copy.seriesRules`). */
@@ -270,6 +277,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
                     intros: introsSnap,
                     seriesRules: seriesSnap,
                     refreshAt: 0,
+                    legacyStartTab: undefined,
                 };
             }
             const local = buildLocalCopy({
@@ -295,6 +303,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
                 intros: introsFromCopy(local),
                 seriesRules: seriesRulesFromCopy(local),
                 refreshAt: 0,
+                legacyStartTab: undefined,
             };
         }
 
@@ -369,6 +378,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
                 intros: introsFromCopy(remoteCopy),
                 seriesRules: seriesRulesFromCopy(remoteCopy),
                 refreshAt: refreshRequestedAt(remoteCopy.settings),
+                legacyStartTab: startTabFromBackup(remoteCopy.settings),
             };
         }
 
@@ -408,6 +418,7 @@ export async function runBackupSync(deps: BackupSyncDeps): Promise<BackupRunResu
             intros: introsFromCopy(local),
             seriesRules: seriesRulesFromCopy(local),
             refreshAt: refreshRequestedAt(remoteCopy.settings),
+            legacyStartTab: startTabFromBackup(remoteCopy.settings),
         };
     } catch (error) {
         log?.("Backup", `Backup run failed: ${String((error as Error)?.message ?? error)}`);
@@ -473,6 +484,7 @@ async function joinAndMaybePush(
         intros: introsFromCopy(merged),
         seriesRules: seriesRulesFromCopy(merged),
         refreshAt: refreshRequestedAt(merged.settings),
+        legacyStartTab: startTabFromBackup(merged.settings),
     };
 }
 
@@ -485,6 +497,7 @@ export async function restoreFromBackup(deps: Pick<BackupSyncDeps, "account" | "
           readonly ok: true;
           readonly playlists: PlaylistLogin[];
           readonly settings: Partial<TvSettings>;
+          readonly legacyStartTab?: StartTab;
           readonly intros: Record<string, string>;
           readonly seriesRules: readonly SeriesRule[];
           readonly copyText: string;
@@ -514,6 +527,7 @@ export async function restoreFromBackup(deps: Pick<BackupSyncDeps, "account" | "
         ok: true,
         playlists,
         settings: tvSettingsFromBackup(copy.settings),
+        legacyStartTab: startTabFromBackup(copy.settings),
         intros: introsFromCopy(copy),
         seriesRules: seriesRulesFromCopy(copy),
         copyText: found.text,

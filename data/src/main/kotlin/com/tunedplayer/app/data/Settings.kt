@@ -462,6 +462,15 @@ class SettingsRepository(
     ) {
         context.dataStore.edit { prefs ->
             val now = prefs.asMap().mapKeys { it.key.name }
+            // Open on used to sync; seed once from a backup that still carries it when this device has no local choice.
+            if (prefs[K.startTabSeeded] != true) {
+                val local = prefs[stringPreferencesKey("start_tab")]
+                val fromBackup = values["start_tab"] as? String
+                if (local == null && fromBackup != null && StartTab.entries.any { it.name == fromBackup }) {
+                    prefs[stringPreferencesKey("start_tab")] = fromBackup
+                }
+                prefs[K.startTabSeeded] = true
+            }
             for ((name, value) in values.filterKeys { it !in DEVICE_ONLY }) {
                 if (since != null && now[name] != since[name]) continue
                 when (value) {
@@ -506,6 +515,9 @@ class SettingsRepository(
 
         /** Set once For you's tab index has been applied to [AppSettings.lastTab]. Not a synced setting. */
         val forYouTabShift = booleanPreferencesKey("for_you_tab_shifted")
+
+        /** Set once Open on has been seeded from a legacy synced backup (or confirmed local). Not synced. */
+        val startTabSeeded = booleanPreferencesKey("start_tab_device_seeded")
     }
 
     private companion object {

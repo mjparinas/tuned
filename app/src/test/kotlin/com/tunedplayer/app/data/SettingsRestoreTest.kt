@@ -43,4 +43,25 @@ class SettingsRestoreTest {
         settings.restore(mapOf("movie_sort" to TitleSort.Order.RATING.name))
         assertEquals(TitleSort.Order.RATING, settings.settings.first().movieSort)
     }
+
+    @Test
+    fun openOnSeedsOnceFromALegacyBackupThenStaysLocal() = runBlocking {
+        // Fresh device: no local Open on yet; an older backup still carries the synced value.
+        settings.restore(mapOf("start_tab" to StartTab.LIVE.name, "movie_sort" to TitleSort.Order.TITLE.name))
+        assertEquals(StartTab.LIVE, settings.settings.first().startTab)
+        assertEquals(TitleSort.Order.TITLE, settings.settings.first().movieSort)
+        // A later backup must not fight this device's Open on (device-local after the seed).
+        settings.restore(mapOf("start_tab" to StartTab.MOVIES.name))
+        assertEquals(StartTab.LIVE, settings.settings.first().startTab)
+        settings.update { it.copy(startTab = StartTab.HOME) }
+        settings.restore(mapOf("start_tab" to StartTab.SHOWS.name))
+        assertEquals(StartTab.HOME, settings.settings.first().startTab)
+    }
+
+    @Test
+    fun openOnKeepsAnExistingLocalChoiceInsteadOfReseeding() = runBlocking {
+        settings.update { it.copy(startTab = StartTab.FAVOURITES) }
+        settings.restore(mapOf("start_tab" to StartTab.LIVE.name))
+        assertEquals(StartTab.FAVOURITES, settings.settings.first().startTab)
+    }
 }

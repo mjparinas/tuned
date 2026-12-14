@@ -53,7 +53,6 @@ class WebSettingsTest {
             mapOf(
                 "theme" to ThemeMode.entries,
                 "accent" to Accent.entries,
-                "start_tab" to StartTab.entries,
                 "phone_guide" to PhoneGuide.entries,
                 "buffer" to BufferMode.entries,
                 "video_fit" to VideoFit.entries,
