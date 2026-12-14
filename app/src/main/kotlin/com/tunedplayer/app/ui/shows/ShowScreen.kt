@@ -193,7 +193,7 @@ fun ShowScreen(
     onBack: () -> Unit,
     onOpenPerson: (CastMember) -> Unit = {},
     onOpenMovie: (Long) -> Unit = {},
-    onOpenShow: (String, String) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = { _, _ -> },
     vm: ShowViewModel = viewModel(),
     details: DetailsViewModel = viewModel(),
     library: LibraryViewModel = viewModel(),

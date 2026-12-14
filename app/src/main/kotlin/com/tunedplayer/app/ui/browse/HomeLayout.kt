@@ -178,7 +178,7 @@ internal fun DetailPane(
     onClose: () -> Unit,
     onOpenPerson: (CastMember) -> Unit,
     onOpenMovie: (Long) -> Unit = {},
-    onOpenShow: (String, String) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = { _, _ -> },
 ) {
     key(detail) {
         when (detail.kind) {

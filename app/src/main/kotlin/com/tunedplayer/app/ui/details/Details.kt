@@ -266,7 +266,7 @@ fun MovieScreen(
     onBack: () -> Unit,
     onOpenPerson: (CastMember) -> Unit = {},
     onOpenMovie: (Long) -> Unit = {},
-    onOpenShow: (String, String) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = { _, _ -> },
     vm: DetailsViewModel = viewModel(),
 ) {
     val start = rememberStartFocus()
@@ -494,7 +494,7 @@ fun DetailsBody(
     modifier: Modifier = Modifier,
     similar: List<SimilarTitle> = emptyList(),
     onOpenSimilarMovie: (Long) -> Unit = {},
-    onOpenSimilarShow: (String, String) -> Unit = {},
+    onOpenSimilarShow: (String, String) -> Unit = { _, _ -> },
     onOpenPerson: (CastMember) -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
