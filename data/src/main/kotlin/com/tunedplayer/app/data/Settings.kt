@@ -290,6 +290,8 @@ data class AppSettings(
     val seekForwardMs: Long = 30_000,
     /** How far "Skip intro" jumps on a show it hasn't learned yet; 0 hides the button. */
     val skipIntroMs: Long = 85_000,
+    /** How far "Skip recap" jumps on a show it hasn't learned yet; 0 hides the button. */
+    val skipRecapMs: Long = 75_000,
     /** How long before an episode's end "Skip credits" shows on a show it hasn't learned yet; 0 hides the button. */
     val skipCreditsMs: Long = 30_000,
     val userAgent: String = "",

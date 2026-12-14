@@ -12,6 +12,7 @@ import {
     type CaptionStyle,
 } from "@tuned/shared/captions";
 import { SKIP_CREDITS_MS } from "@tuned/shared/credits";
+import { SKIP_RECAP_MS } from "@tuned/shared/recap";
 import { matchesSettingsQuery, settingsWords } from "@tuned/shared/settings-search";
 import { cycleChoice, SMALL_SETTING_CHOICES, stepChoice } from "@tuned/shared/small-settings";
 import { ACCENT_LOOK, nextAccent, type Accent } from "@tuned/shared/tv-calibrate";
@@ -475,6 +476,18 @@ export function Settings(props: { height: number }) {
                 >
                     <span class="grow">{t.skipIntroSetting}</span>
                     <span>{s.skipIntroMs === 0 ? t.skipIntroOff : t.seconds(s.skipIntroMs / 1000)}</span>
+                </button>
+                <button
+                    type="button"
+                    class="row"
+                    data-focus
+                    onClick={() => {
+                        const at = SKIP_RECAP_MS.indexOf(s.skipRecapMs as (typeof SKIP_RECAP_MS)[number]);
+                        void saveSettings({ skipRecapMs: SKIP_RECAP_MS[(at + 1) % SKIP_RECAP_MS.length] ?? 75_000 });
+                    }}
+                >
+                    <span class="grow">{t.skipRecapSetting}</span>
+                    <span>{s.skipRecapMs === 0 ? t.skipIntroOff : t.seconds(s.skipRecapMs / 1000)}</span>
                 </button>
                 <button
                     type="button"

@@ -778,6 +778,17 @@ export const PlayerScreen = React.forwardRef<
                     <Button label={t.skipIntro} filled start onPress={() => model.skipIntro()} />
                 </View>
             ) : null}
+            {vod && !timing && model.skipRecapVisible(position.at, position.length, paused) ? (
+                <View
+                    style={{
+                        position: "absolute",
+                        right: dp(SAFE.side + 24),
+                        bottom: dp(SAFE.top + 112),
+                    }}
+                >
+                    <Button label={t.skipRecap} filled start onPress={() => model.skipRecap()} />
+                </View>
+            ) : null}
             {vod && !timing && model.skipCreditsVisible(position.at, position.length, paused, controls) ? (
                 <View
                     style={{
