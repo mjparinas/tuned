@@ -10,6 +10,7 @@ import com.tunedplayer.app.core.ChannelScan
 import com.tunedplayer.app.core.ChannelScan.Failure
 import com.tunedplayer.app.core.EventChannels
 import com.tunedplayer.app.core.Placeholders
+import com.tunedplayer.app.core.RadioChannels
 import com.tunedplayer.app.core.RoundTheClock
 import com.tunedplayer.app.core.ScanEngine
 import com.tunedplayer.app.core.StreamLink
@@ -57,6 +58,20 @@ class ChannelScanner(
         val working: Int,
         val failed: Int,
         val unsure: Int,
+        /** Channels this scan newly hid (second separate failure). */
+        val hidden: Int,
+        /** Channels this scan brought back after finding them working. */
+        val restored: Int,
+    )
+
+    /** Live counts while a scan runs: how far it is, and what it has kept, failed, hidden or restored so far. */
+    data class LiveStats(
+        val done: Int,
+        val total: Int,
+        val working: Int,
+        val failed: Int,
+        val hidden: Int,
+        val restored: Int,
     )
 
     val summary: Flow<Summary?> =
@@ -69,6 +84,8 @@ class ChannelScanner(
                 working = p[K.working] ?: 0,
                 failed = p[K.failed] ?: 0,
                 unsure = p[K.unsure] ?: 0,
+                hidden = p[K.hidden] ?: 0,
+                restored = p[K.restored] ?: 0,
             )
         }
 
@@ -84,7 +101,7 @@ class ChannelScanner(
             .build()
     }
 
-    suspend fun scan(progress: (done: Int, total: Int) -> Unit): ScanEngine.Result {
+    suspend fun scan(progress: (LiveStats) -> Unit): ScanEngine.Result {
         releaseEventChannels()
         val s = settings.settings.first()
         // Hidden-by-scan channels are scanned too (to bring them back); empty event slots never play, so they aren't.
@@ -96,7 +113,8 @@ class ChannelScanner(
                 )
         val channels = db.channelScan().channels(hidden, s.showAdult)
         val agent = s.userAgent.ifBlank { "Tuned/${BuildConfig.VERSION_NAME}" }
-        val result = ScanEngine(DeviceIo(agent, progress)).run(channels, db.channelScan().knownGood())
+        val io = DeviceIo(agent, progress)
+        val result = ScanEngine(io).run(channels, db.channelScan().knownGood())
         context.scanStore.edit { p ->
             p[K.at] = System.currentTimeMillis()
             p[K.outcome] = result.outcome.name
@@ -104,6 +122,8 @@ class ChannelScanner(
             p[K.working] = result.working
             p[K.failed] = result.failed
             p[K.unsure] = result.unsure
+            p[K.hidden] = io.hidden
+            p[K.restored] = io.restored
         }
         return result
     }
@@ -140,33 +160,47 @@ class ChannelScanner(
     }
 
     /**
-     * Brings back sports, PPV and event channels hidden before they were exempt ([EventChannels]), or that a playlist
-     * refresh has since renamed into one. Cheap: it reads only the hidden rows.
+     * Brings back sports, PPV, event and radio channels hidden before they were exempt ([EventChannels],
+     * [RadioChannels]), or that a playlist refresh has since renamed into one. Cheap: it reads only the hidden rows.
      */
     suspend fun releaseEventChannels() {
         val ids =
             db
                 .channelScan()
                 .hiddenNames()
-                .filter { EventChannels.matches(it.name, it.groupName) }
+                .filter { neverHide(it.name, it.groupName) }
                 .map { it.itemId }
         if (ids.isNotEmpty()) db.channelScan().unhide(ids)
     }
 
-    /** Saves what a scan or the player found. Sports, PPV and event channels are never hidden ([EventChannels]). */
+    /** Saves what a scan or the player found. Sports, PPV, event and radio channels are never hidden. */
     private suspend fun save(
         itemId: Long,
         record: ChannelScan.Record,
     ) {
         val item = db.items().get(itemId)
-        val exempt = item != null && EventChannels.matches(item.name, item.groupName)
+        val exempt = item != null && neverHide(item.name, item.groupName)
         db.channelScan().save(record.toEntity(itemId).let { if (exempt) it.copy(hidden = false) else it })
     }
 
+    private fun neverHide(
+        name: String,
+        group: String,
+    ): Boolean = EventChannels.matches(name, group) || RadioChannels.matches(name, group)
+
     private inner class DeviceIo(
         private val agent: String,
-        private val onProgress: (Int, Int) -> Unit,
+        private val onProgress: (LiveStats) -> Unit,
     ) : ScanEngine.Io {
+        var working = 0
+            private set
+        var failed = 0
+            private set
+        var hidden = 0
+            private set
+        var restored = 0
+            private set
+
         override fun now(): Long = System.currentTimeMillis()
 
         override suspend fun probe(id: Long): Failure? {
@@ -196,22 +230,48 @@ class ChannelScanner(
         override suspend fun pause(ms: Long) = delay(ms)
 
         override suspend fun recordOk(id: Long) {
-            val record = ChannelScan.afterOk(db.channelScan().get(id)?.toRecord(), now())
+            val previous = db.channelScan().get(id)
+            val record = ChannelScan.afterOk(previous?.toRecord(), now())
+            noteHideChange(previous?.hidden == true, willHide(id, record))
             save(id, record)
+            working++
         }
 
         override suspend fun recordFailure(
             id: Long,
             failure: Failure,
         ) {
-            val record = ChannelScan.afterFailure(db.channelScan().get(id)?.toRecord(), failure, now())
+            val previous = db.channelScan().get(id)
+            val record = ChannelScan.afterFailure(previous?.toRecord(), failure, now())
+            noteHideChange(previous?.hidden == true, willHide(id, record))
             save(id, record)
+            failed++
+        }
+
+        /** Same hidden flag [save] will store (sports, PPV, event and radio channels stay shown). */
+        private suspend fun willHide(
+            id: Long,
+            record: ChannelScan.Record,
+        ): Boolean {
+            if (!record.hidden) return false
+            val item = db.items().get(id) ?: return record.hidden
+            return !neverHide(item.name, item.groupName)
+        }
+
+        private fun noteHideChange(
+            wasHidden: Boolean,
+            nowHidden: Boolean,
+        ) {
+            when {
+                wasHidden && !nowHidden -> restored++
+                !wasHidden && nowHidden -> hidden++
+            }
         }
 
         override fun progress(
             done: Int,
             total: Int,
-        ) = onProgress(done, total)
+        ) = onProgress(LiveStats(done, total, working, failed, hidden, restored))
 
         /** Runs [block] with a call that is cancelled if the player opens; null when that happened. */
         private suspend fun <T> interruptible(block: (Call.Factory) -> T): T? = coroutineScope {
@@ -316,6 +376,8 @@ class ChannelScanner(
         val working = intPreferencesKey("working")
         val failed = intPreferencesKey("failed")
         val unsure = intPreferencesKey("unsure")
+        val hidden = intPreferencesKey("hidden")
+        val restored = intPreferencesKey("restored")
     }
 
     private companion object {

@@ -1,7 +1,7 @@
 // Pure Live TV filtering for channel health (dead channels + empty event slots). Kept apart from the scan runner so
 // `app.ts` can use it without pulling `@tuned/shared/channel-scan` into the first-paint chunk (Chromium 69 size budget).
 import type { Item } from "@tuned/shared";
-import { sportyChannel } from "@tuned/shared/events";
+import { radioChannel, sportyChannel } from "@tuned/shared/events";
 import { searchText } from "@tuned/shared/search";
 import { store } from "./state.ts";
 
@@ -18,7 +18,7 @@ export function filterHealth(items: readonly Item[], dead: ReadonlySet<string>, 
     return items.filter((item) => {
         if (item.kind !== "live") return true;
         if (hidePlaceholders && isPlaceholder(item.name)) return false;
-        if (dead.has(item.id) && !sportyChannel(item.name, item.group)) return false;
+        if (dead.has(item.id) && !sportyChannel(item.name, item.group) && !radioChannel(item.name, item.group)) return false;
         return true;
     });
 }

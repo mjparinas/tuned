@@ -110,6 +110,8 @@ export const zh: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("zh")} 个正常`,
     healthFailed: (n: number) => `${n.toLocaleString("zh")} 个失败`,
     healthUnsure: (n: number) => `${n.toLocaleString("zh")} 个未判定`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("zh")} 个已隐藏`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("zh")} 个已恢复`,
     healthStoppedInternet: "由于网络中断，扫描已停止。没有频道因此被判定失败。",
     healthStoppedServer: "由于服务器没有发送任何直播流，扫描已停止。没有频道因此被判定失败。",
     healthStoppedBusy: "由于你的账号占用了所有连接（可能在另一台设备上），扫描已停止。请稍后重试。",

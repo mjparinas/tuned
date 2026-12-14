@@ -5,6 +5,9 @@
     <string name="grid_now">अभी</string>
     <string name="grid_today">आज</string>
     <string name="grid_no_guide">कोई गाइड नहीं</string>
+    <string name="guide_coverage_empty_time">इस समय की गाइड नहीं है</string>
+    <string name="guide_coverage_empty_day">आपकी गाइड इस दिन को कवर नहीं करती</string>
+    <string name="guide_coverage_hint">%1$s आज़माएँ, या सेटिंग › %2$s में अतिरिक्त गाइड लिंक जोड़ें।</string>
     <string name="timeline_show">स्वाइप करने वाला गाइड दिखाएँ</string>
     <string name="timeline_on_now">अभी</string>
     <string name="timeline_next">अगला</string>

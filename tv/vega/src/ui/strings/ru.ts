@@ -114,6 +114,8 @@ export const ru: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("ru")} работают`,
     healthFailed: (n: number) => `${n.toLocaleString("ru")} не удалось`,
     healthUnsure: (n: number) => `${n.toLocaleString("ru")} без оценки`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("ru")} скрыто`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("ru")} восстановлено`,
     healthStoppedInternet: "Сканирование остановилось, потому что не было интернета. Ни один канал не был обвинён.",
     healthStoppedServer: "Сканирование остановилось, потому что сервер не отдавал потоки. Ни один канал не был обвинён.",
     healthStoppedBusy:
