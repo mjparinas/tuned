@@ -322,6 +322,16 @@
     <string name="captions_override_summary">Ignoruj kolory i czcionki ze strumienia</string>
     <string name="captions_reset">Resetuj styl napisów</string>
     <string name="captions_preview">Tak wyglądają napisy</string>
+    <string name="captions_preset">Gotowy styl</string>
+    <string name="captions_preset_default">Domyślny</string>
+    <string name="captions_preset_large_yellow">Duży żółty</string>
+    <string name="captions_preset_outline_white">Biały z konturem</string>
+    <string name="captions_preset_semi_box">Półprzezroczyste tło</string>
+    <string name="captions_preset_my_style">Mój styl</string>
+    <string name="captions_preset_custom">Własny</string>
+    <string name="captions_save_my_style">Zapisz jako Mój styl</string>
+    <string name="captions_save_my_style_summary">Zapamiętaj ten wygląd, by wybrać go później</string>
+    <string name="captions_save_my_style_replace">Zastąp zapisany wygląd</string>
     <string name="font_default">Domyślna</string>
     <string name="font_sans">Bezszeryfowa</string>
     <string name="font_serif">Szeryfowa</string>

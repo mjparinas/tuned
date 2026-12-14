@@ -317,6 +317,16 @@
     <string name="captions_override_summary">Ignora i colori e i caratteri dello stream</string>
     <string name="captions_reset">Ripristina stile</string>
     <string name="captions_preview">I sottotitoli appaiono così</string>
+    <string name="captions_preset">Stile predefinito</string>
+    <string name="captions_preset_default">Predefinito</string>
+    <string name="captions_preset_large_yellow">Giallo grande</string>
+    <string name="captions_preset_outline_white">Bianco con contorno</string>
+    <string name="captions_preset_semi_box">Riquadro semitrasparente</string>
+    <string name="captions_preset_my_style">Il mio stile</string>
+    <string name="captions_preset_custom">Personalizzato</string>
+    <string name="captions_save_my_style">Salva come Il mio stile</string>
+    <string name="captions_save_my_style_summary">Ricorda questo aspetto per sceglierlo di nuovo</string>
+    <string name="captions_save_my_style_replace">Sostituisci l’aspetto salvato</string>
     <string name="font_default">Predefinito</string>
     <string name="font_sans">Sans serif</string>
     <string name="font_serif">Serif</string>

@@ -238,6 +238,7 @@ private val KNOWN_KEYS =
         "cc_bold",
         "cc_override",
         "cc_bottom",
+        "cc_my_style",
         "auto_subtitles",
         "last_playlist_sync",
         "last_guide_sync",

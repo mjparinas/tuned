@@ -322,6 +322,16 @@
     <string name="captions_override_summary">Игнорировать цвета и шрифты из потока</string>
     <string name="captions_reset">Сбросить стиль субтитров</string>
     <string name="captions_preview">Так выглядят субтитры</string>
+    <string name="captions_preset">Готовый стиль</string>
+    <string name="captions_preset_default">По умолчанию</string>
+    <string name="captions_preset_large_yellow">Крупный жёлтый</string>
+    <string name="captions_preset_outline_white">Белый с обводкой</string>
+    <string name="captions_preset_semi_box">Полупрозрачный фон</string>
+    <string name="captions_preset_my_style">Мой стиль</string>
+    <string name="captions_preset_custom">Свой</string>
+    <string name="captions_save_my_style">Сохранить как Мой стиль</string>
+    <string name="captions_save_my_style_summary">Запомнить этот вид, чтобы выбрать позже</string>
+    <string name="captions_save_my_style_replace">Заменить сохранённый вид</string>
     <string name="font_default">По умолчанию</string>
     <string name="font_sans">Без засечек</string>
     <string name="font_serif">С засечками</string>

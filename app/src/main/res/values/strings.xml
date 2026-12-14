@@ -366,6 +366,16 @@
     <string name="captions_override_summary">Ignore the colours and fonts a stream brings</string>
     <string name="captions_reset">Reset caption style</string>
     <string name="captions_preview">Captions look like this</string>
+    <string name="captions_preset">Style preset</string>
+    <string name="captions_preset_default">Default</string>
+    <string name="captions_preset_large_yellow">Large yellow</string>
+    <string name="captions_preset_outline_white">Outline white</string>
+    <string name="captions_preset_semi_box">Semi-transparent box</string>
+    <string name="captions_preset_my_style">My style</string>
+    <string name="captions_preset_custom">Custom</string>
+    <string name="captions_save_my_style">Save as My style</string>
+    <string name="captions_save_my_style_summary">Remember this look to pick again later</string>
+    <string name="captions_save_my_style_replace">Replace the saved look</string>
     <string name="font_default">Default</string>
     <string name="font_sans">Sans serif</string>
     <string name="font_serif">Serif</string>

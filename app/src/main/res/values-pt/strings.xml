@@ -317,6 +317,16 @@
     <string name="captions_override_summary">Ignora as cores e fontes que vêm com a transmissão</string>
     <string name="captions_reset">Redefinir estilo da legenda</string>
     <string name="captions_preview">As legendas ficam assim</string>
+    <string name="captions_preset">Estilo predefinido</string>
+    <string name="captions_preset_default">Predefinição</string>
+    <string name="captions_preset_large_yellow">Amarelo grande</string>
+    <string name="captions_preset_outline_white">Branco com contorno</string>
+    <string name="captions_preset_semi_box">Caixa semitransparente</string>
+    <string name="captions_preset_my_style">O meu estilo</string>
+    <string name="captions_preset_custom">Personalizado</string>
+    <string name="captions_save_my_style">Guardar como O meu estilo</string>
+    <string name="captions_save_my_style_summary">Lembrar este aspeto para escolher mais tarde</string>
+    <string name="captions_save_my_style_replace">Substituir o aspeto guardado</string>
     <string name="font_default">Padrão</string>
     <string name="font_sans">Sem serifa</string>
     <string name="font_serif">Serifa</string>

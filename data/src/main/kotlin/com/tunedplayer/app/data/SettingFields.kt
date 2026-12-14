@@ -209,6 +209,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("cc_bold", { captions.bold }) { cc { copy(bold = it) } },
         bool("cc_override", { captions.overrideStreamStyle }) { cc { copy(overrideStreamStyle = it) } },
         float("cc_bottom", { captions.bottomPadding }) { cc { copy(bottomPadding = it) } },
+        // Snapshot for the My style preset; picking a preset still only writes the cc_* style keys above.
+        string("cc_my_style", { captionsMyStyle }) { copy(captionsMyStyle = it) },
         bool("auto_subtitles", { autoSubtitles }) { copy(autoSubtitles = it) },
         // Ratings, network and updates
         string("user_agent", { userAgent }) { copy(userAgent = it) },
