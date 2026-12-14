@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Radar
@@ -585,7 +586,7 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchBody(
+internal fun SearchBody(
     text: String,
     shortQuery: Boolean,
     results: SearchViewModel.Results?,
@@ -649,12 +650,10 @@ private fun SearchBody(
             )
             return@Box
         }
+        // Focus the first result row, never the LazyColumn: a focusable list parent forces an extra OK before the
+        // remote can move through hits (Right from the docked keyboard, Down from the search box).
         LazyColumn(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .focusRequester(resultsFocus)
-                    .focusable(),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -662,7 +661,13 @@ private fun SearchBody(
             // Live TV, Movies and Shows first so a remote doesn't have to scroll past a long guide list to reach films
             // and shows (Melvin, 2026-12-08). In the guide stays under those three. A single scope chip flattens to that
             // kind only (still under its section header when All is chosen).
-            section(R.string.tab_live, r.channels) { hit ->
+            var firstResultFocus: FocusRequester? = resultsFocus
+
+            fun claimFirstResultFocus(rows: List<*>): FocusRequester? {
+                if (rows.isEmpty() || firstResultFocus == null) return null
+                return firstResultFocus.also { firstResultFocus = null }
+            }
+            section(R.string.tab_live, r.channels, firstItemFocus = claimFirstResultFocus(r.channels)) { hit, rowMod ->
                 val c = hit.row
                 val favourite = hit.login == null && c.id in favourites
                 ResultRow(
@@ -672,6 +677,7 @@ private fun SearchBody(
                     source = SearchSource.LIVE,
                     playlistName = hit.sourceName,
                     onClickLabel = stringResource(R.string.a11y_play),
+                    modifier = rowMod,
                     trailing = {
                         if (hit.login == null) {
                             FavouriteButton(favourite) { onToggleFavourite(c.id, favourite) }
@@ -688,7 +694,7 @@ private fun SearchBody(
                 }
             }
             // Films play on tap/OK (UHF's extra Play step); details stay on a long press on the phone.
-            section(R.string.tab_movies, r.movies) { hit ->
+            section(R.string.tab_movies, r.movies, firstItemFocus = claimFirstResultFocus(r.movies)) { hit, rowMod ->
                 val m = hit.row
                 val openDetails = { onOpenFrom(hit.login) { onOpenMovie(m.id) } }
                 ResultRow(
@@ -700,9 +706,10 @@ private fun SearchBody(
                     onClickLabel = stringResource(R.string.a11y_play),
                     onLongClickLabel = if (!isTelevision()) stringResource(R.string.a11y_details) else null,
                     onLongClick = if (!isTelevision()) openDetails else null,
+                    modifier = rowMod,
                 ) { onOpenFrom(hit.login) { onPlay(m.id) } }
             }
-            section(R.string.tab_shows, r.shows) { hit ->
+            section(R.string.tab_shows, r.shows, firstItemFocus = claimFirstResultFocus(r.shows)) { hit, rowMod ->
                 val s = hit.row
                 ResultRow(
                     Titles.display(s.showName),
@@ -711,12 +718,13 @@ private fun SearchBody(
                     source = SearchSource.SHOWS,
                     playlistName = hit.sourceName,
                     onClickLabel = stringResource(R.string.a11y_details),
+                    modifier = rowMod,
                 ) {
                     onOpenFrom(hit.login) { onOpenShow(s.showKey, s.showName) }
                 }
             }
             // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
-            section(R.string.search_in_guide, r.guide) { hit ->
+            section(R.string.search_in_guide, r.guide, firstItemFocus = claimFirstResultFocus(r.guide)) { hit, rowMod ->
                 val p = hit.row
                 val onNow = p.start <= r.now
                 ResultRow(
@@ -727,6 +735,7 @@ private fun SearchBody(
                     playlistName = hit.sourceName,
                     initialsOf = p.channelName,
                     onClickLabel = stringResource(if (onNow) R.string.a11y_play else R.string.a11y_details),
+                    modifier = rowMod,
                 ) {
                     onOpenFrom(hit.login) {
                         if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
@@ -818,7 +827,8 @@ private fun guideWhen(
 private fun <T> LazyListScope.section(
     title: Int,
     rows: List<T>,
-    row: @Composable (T) -> Unit,
+    firstItemFocus: FocusRequester? = null,
+    row: @Composable (T, Modifier) -> Unit,
 ) {
     if (rows.isEmpty()) return
     item(key = "h:$title") {
@@ -828,7 +838,10 @@ private fun <T> LazyListScope.section(
             modifier = Modifier.padding(start = 4.dp, top = 16.dp, bottom = 4.dp),
         )
     }
-    items(rows) { row(it) }
+    itemsIndexed(rows) { index, item ->
+        val rowMod = if (index == 0 && firstItemFocus != null) Modifier.focusRequester(firstItemFocus) else Modifier
+        row(item, rowMod)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -838,6 +851,7 @@ private fun ResultRow(
     subtitle: String,
     image: String?,
     source: SearchSource,
+    modifier: Modifier = Modifier,
     playlistName: String? = null,
     /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
     initialsOf: String = title,
@@ -848,7 +862,7 @@ private fun ResultRow(
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
             .combinedClickable(
