@@ -16,6 +16,7 @@ import {
     rankForTune,
     regionTag,
     ruleOffset,
+    sportKind,
     sportyChannel,
     tuneWords,
     withNamed,
@@ -45,6 +46,16 @@ test("events are matches and named events; shows and replays aren't", () => {
     assert.equal(sportyChannel("PPV 7", "US| PPV"), true);
     assert.equal(sportyChannel("Sky Sports Main Event", "UK"), true);
     assert.equal(sportyChannel("CNN", "US| News"), false);
+});
+
+test("sportKind splits boxing from other combat", () => {
+    assert.equal(sportKind("UFC 312: Du Plessis vs. Strickland 2"), "combat");
+    assert.equal(sportKind("WWE Wrestlemania Main Card"), "combat");
+    assert.equal(sportKind("Canelo vs Crawford Boxing Final"), "boxing");
+    assert.equal(sportKind("PPV 3: Boxing Final 12/25 9PM ET"), "boxing");
+    assert.equal(sportKind("NHL: Leafs vs. Canucks"), "hockey");
+    assert.equal(sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"), "motorsport");
+    assert.equal(sportKind("Leafs vs. Canucks"), "other");
 });
 
 test("the same event on several channels is one", () => {

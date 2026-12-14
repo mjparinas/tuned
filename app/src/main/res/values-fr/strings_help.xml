@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Aide</string>
+    <string name="help_summary">Comment configurer Tuned, et de courtes réponses aux problèmes courants. Ouvre les guides de Tuned pour aller plus loin.</string>
+    <string name="help_intro">De courtes réponses et des liens vers les guides de Tuned. Rien n\'est envoyé sauf si vous utilisez Signaler un problème.</string>
+    <string name="help_header_howto">Comment…</string>
+    <string name="help_header_snags">Problèmes courants</string>
+    <string name="help_header_more">Plus</string>
+    <string name="help_howto_xtream">Ajouter une playlist Xtream Codes</string>
+    <string name="help_howto_xtream_summary">Serveur, nom d\'utilisateur et mot de passe de votre fournisseur</string>
+    <string name="help_howto_m3u">Ajouter une playlist M3U</string>
+    <string name="help_howto_m3u_summary">Un lien de playlist ou un fichier sur cet appareil</string>
+    <string name="help_howto_mac">Ajouter un portail MAC</string>
+    <string name="help_howto_mac_summary">Adresse du portail et la MAC enregistrée par votre fournisseur</string>
+    <string name="help_howto_tv_phone">Se connecter sur la TV avec le téléphone</string>
+    <string name="help_howto_tv_phone_summary">Saisissez l\'accès une fois sur le téléphone ; la TV le reçoit</string>
+    <string name="help_howto_guide">Configurer le guide TV</string>
+    <string name="help_howto_guide_summary">Liens de guide, fuseaux horaires et correspondance des chaînes</string>
+    <string name="help_snag_not_working">Les chaînes ne jouent pas</string>
+    <string name="help_snag_not_working_summary">Rien ne charge, ou une chaîne échoue pendant que d\'autres marchent</string>
+    <string name="help_snag_not_working_answer">Essayez quelques chaînes de groupes différents. Si une seule échoue, elle est hors service chez le fournisseur. Si tout échoue, vérifiez l\'abonnement, qu\'un autre appareil n\'utilise pas votre connexion, puis redémarrez le routeur et le boîtier. Une date et une heure incorrectes peuvent aussi casser les connexions sécurisées.</string>
+    <string name="help_snag_buffering">Mise en mémoire tampon ou coupures</string>
+    <string name="help_snag_buffering_summary">L\'image s\'arrête sans cesse pour rattraper</string>
+    <string name="help_snag_buffering_answer">En général le serveur du fournisseur ou votre internet. Faites un test de débit sur cet appareil, rapprochez-vous du routeur ou utilisez un câble, et réglez Paramètres › Lecture › Mise en mémoire tampon sur Fluide (moins de coupures). Si tous les lecteurs tamponnent à la même heure, prévenez votre fournisseur.</string>
+    <string name="help_snag_guide">Guide TV vide ou incorrect</string>
+    <string name="help_snag_guide_summary">Aucun programme, ou horaires décalés d\'une heure</string>
+    <string name="help_snag_guide_answer">Xtream et les portails MAC apportent leur propre guide ; une playlist M3U a besoin d\'un lien de guide. Vérifiez Paramètres › Guide et actualisation et le fuseau horaire. Une seule chaîne décalée d\'une heure se corrige depuis le bouton calendrier de son guide.</string>
+    <string name="help_snag_errors">Messages d\'erreur du fournisseur</string>
+    <string name="help_snag_errors_summary">Connexion refusée, expirée ou trop de connexions</string>
+    <string name="help_snag_errors_answer">La plupart des messages viennent du fournisseur, pas de Tuned. Expiré signifie souvent que l\'abonnement est terminé. Trop de connexions signifie qu\'un autre appareil regarde déjà. Un mauvais identifiant est souvent une faute de frappe dans le serveur, le nom d\'utilisateur ou le mot de passe.</string>
+    <string name="help_snag_user_agent">Serveurs qui refusent Tuned</string>
+    <string name="help_snag_user_agent_summary">Les chaînes jouent dans une autre appli, pas ici</string>
+    <string name="help_snag_user_agent_answer">Certains serveurs ne répondent qu\'aux lecteurs qu\'ils connaissent. Ouvrez Paramètres › Mises à jour et avancées › Agent utilisateur et essayez VLC ou un autre nom de la liste, puis rejouez une chaîne.</string>
+    <string name="help_snag_open_hint">Le guide complet sur le site de Tuned a la checklist plus longue et les images.</string>
+    <string name="help_open_guide">Ouvrir le guide</string>
+    <string name="help_all_guides">Parcourir tous les guides</string>
+    <string name="help_all_guides_summary">Tous les articles Comment… et de dépannage sur tunedplayer.com</string>
+</resources>

@@ -14,6 +14,7 @@
     <string name="for_you_new">Nowości dla ciebie</string>
     <string name="for_you_watchlist">Lista Trakt</string>
     <string name="for_you_because_you_watched">Bo obejrzałeś %1$s</string>
+    <string name="for_you_more_with">Więcej z %1$s</string>
     <string name="for_you_trending_movies">Filmy na czasie</string>
     <string name="for_you_trending_shows">Seriale na czasie</string>
     <string name="for_you_popular_movies">Popularne filmy</string>

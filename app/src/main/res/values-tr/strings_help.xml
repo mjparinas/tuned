@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="help_title">Yardım</string>
+    <string name="help_summary">Tuned\'ı nasıl kuracağınız ve sık sorunlar için kısa yanıtlar. Daha fazlası için Tuned\'ın rehberlerini açar.</string>
+    <string name="help_intro">Kısa yanıtlar ve Tuned rehberlerine bağlantılar. Sorun bildir kullanmadıkça hiçbir şey gönderilmez.</string>
+    <string name="help_header_howto">Nasıl…</string>
+    <string name="help_header_snags">Sık sorunlar</string>
+    <string name="help_header_more">Daha fazla</string>
+    <string name="help_howto_xtream">Xtream Codes oynatma listesi ekle</string>
+    <string name="help_howto_xtream_summary">Sağlayıcınızdan sunucu, kullanıcı adı ve parola</string>
+    <string name="help_howto_m3u">M3U oynatma listesi ekle</string>
+    <string name="help_howto_m3u_summary">Bir liste bağlantısı veya bu cihazdaki bir dosya</string>
+    <string name="help_howto_mac">MAC portalı ekle</string>
+    <string name="help_howto_mac_summary">Portal adresi ve sağlayıcının kaydettiği MAC</string>
+    <string name="help_howto_tv_phone">Telefondan TV\'de oturum aç</string>
+    <string name="help_howto_tv_phone_summary">Girişi bir kez telefonda yazın; TV alır</string>
+    <string name="help_howto_guide">TV rehberini ayarla</string>
+    <string name="help_howto_guide_summary">Rehber bağlantıları, saat dilimleri ve kanal eşleştirme</string>
+    <string name="help_snag_not_working">Kanallar oynamıyor</string>
+    <string name="help_snag_not_working_summary">Hiçbir şey yüklenmiyor veya bir kanal başarısız, diğerleri değil</string>
+    <string name="help_snag_not_working_answer">Farklı gruplardan birkaç kanal deneyin. Yalnızca biri başarısızsa kanal sağlayıcıda kapalıdır. Hepsi başarısızsa aboneliği, başka bir cihazın bağlantınızı kullanıp kullanmadığını kontrol edin, ardından yönlendiriciyi ve kutuyu yeniden başlatın. Yanlış tarih ve saat güvenli bağlantıları da bozabilir.</string>
+    <string name="help_snag_buffering">Arabelleğe alma veya takılma</string>
+    <string name="help_snag_buffering_summary">Görüntü yetişmek için sürekli duruyor</string>
+    <string name="help_snag_buffering_answer">Genelde sağlayıcının sunucusu veya internetiniz. Bu cihazda hız testi yapın, yönlendiriciye yaklaşın veya kablo kullanın ve Ayarlar › Oynatma › Arabelleğe alma için Akıcı (daha az takılma) seçin. Her oynatıcı aynı saatte arabelleğe alıyorsa sağlayıcıya söyleyin.</string>
+    <string name="help_snag_guide">TV rehberi boş veya yanlış</string>
+    <string name="help_snag_guide_summary">Program yok veya saatler bir saat sapmış</string>
+    <string name="help_snag_guide_answer">Xtream ve MAC portalları kendi rehberlerini getirir; M3U listesi için rehber bağlantısı gerekir. Ayarlar › Rehber ve yenileme ile saat dilimini kontrol edin. Bir saat sapmış tek bir kanal, rehberinin takvim düğmesinden düzeltilebilir.</string>
+    <string name="help_snag_errors">Sağlayıcı hata iletileri</string>
+    <string name="help_snag_errors_summary">Giriş reddedildi, süresi doldu veya çok fazla bağlantı</string>
+    <string name="help_snag_errors_answer">Çoğu ileti Tuned\'dan değil sağlayıcıdan gelir. Süresi doldu genelde aboneliğin bittiği anlamına gelir. Çok fazla bağlantı başka bir cihazın zaten izlediği anlamına gelir. Yanlış giriş çoğu zaman sunucu, kullanıcı adı veya parolada yazım hatasıdır.</string>
+    <string name="help_snag_user_agent">Tuned\'ı reddeden sunucular</string>
+    <string name="help_snag_user_agent_summary">Kanallar başka uygulamada oynuyor, burada değil</string>
+    <string name="help_snag_user_agent_answer">Bazı sunucular yalnızca bildikleri oynatıcılara yanıt verir. Ayarlar › Güncellemeler ve gelişmiş › Kullanıcı aracısı\'nı açıp listeden VLC veya başka bir ad deneyin, sonra bir kanalı yeniden oynatın.</string>
+    <string name="help_snag_open_hint">Tuned sitesindeki tam rehber daha uzun kontrol listesini ve görselleri içerir.</string>
+    <string name="help_open_guide">Rehberi aç</string>
+    <string name="help_all_guides">Tüm rehberlere göz at</string>
+    <string name="help_all_guides_summary">tunedplayer.com\'daki tüm Nasıl… ve sorun giderme yazıları</string>
+</resources>

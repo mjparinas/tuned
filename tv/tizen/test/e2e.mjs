@@ -214,6 +214,17 @@ const step = async (what, work) => {
     console.log("ok");
 };
 const shot = (name) => page.screenshot({ path: join(out, `${name}.png`) });
+/** Wait until the stand-in's clip has started; Chromium under CI load can miss the first poll. */
+const waitPlaying = async (timeout = 20_000) => {
+    await page.waitForFunction(
+        () => {
+            const v = document.querySelector("video");
+            return !!v && !v.error && v.readyState >= 2 && v.currentTime > 0.25;
+        },
+        null,
+        { timeout },
+    );
+};
 const key = async (k, times = 1) => {
     for (let i = 0; i < times; i++) {
         await page.keyboard.press(k);
@@ -305,7 +316,7 @@ try {
     });
     await step("OK plays the channel", async () => {
         await key("Enter");
-        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await waitPlaying();
         await page.waitForTimeout(500);
         await shot("4-player");
     });
@@ -323,9 +334,9 @@ try {
     await step("Channel up changes channel", async () => {
         await key("PageUp");
         await page.locator(".banner").getByText("TSN 1").waitFor();
-        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await waitPlaying();
         await key("PageUp", 3);
-        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await waitPlaying();
     });
     await step("Back hides the controls, then stops", async () => {
         await page.waitForTimeout(5500);
@@ -376,7 +387,7 @@ try {
         await page.waitForTimeout(300);
         await shot("9-catch-up");
         await key("Enter");
-        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await waitPlaying();
         const start = Math.floor((now - 9000_000) / 1000);
         if (replays[replays.length - 1] !== `${start}-7200.webm`) throw new Error(`Asked for the recording ${replays.join(", ")}`);
         await page.waitForTimeout(5500);
@@ -399,7 +410,7 @@ try {
         await shot("9b-guide-reminder");
         await key("Enter");
         await page.locator(".player").waitFor({ timeout: 5000 });
-        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await waitPlaying();
         await page.waitForTimeout(5500);
         await key("Escape");
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });
@@ -423,7 +434,7 @@ try {
         await shot("4b-search-guide");
         await key("ArrowDown");
         await key("Enter");
-        await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5, null, { timeout: 15_000 });
+        await waitPlaying();
         await page.waitForTimeout(5500);
         await key("Escape");
         await page.locator(".player").waitFor({ state: "detached", timeout: 5000 });

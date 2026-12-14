@@ -462,6 +462,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "search_all_playlists",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
+    // Quiet new-episode shade notices are Android-only; TVs keep the shelf and leave this in the backup.
+    "notify_new_episodes",
     "time_zone",
     "unmetered_only",
     // Bring-your-own VPN play gate: Android/Fire OS detect TRANSPORT_VPN; Tizen/Vega carry the choice until they gate too.
@@ -498,6 +500,8 @@ export const NOT_APPLICABLE_SETTING_KEYS = [
     "seen_regions",
     "load_episodes_on_open",
     "skip_hidden_at_import",
+    // Fingerprint of the last New for you notice; device-only so each phone does not re-nag from another device.
+    "new_episodes_notified",
     "last_playlist_sync",
     "last_guide_sync",
     "last_sync_error",

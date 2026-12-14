@@ -143,6 +143,10 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("playlist_refresh_hours", { playlistRefreshHours }) { copy(playlistRefreshHours = it) },
         int("guide_refresh_hours", { guideRefreshHours }) { copy(guideRefreshHours = it) },
         int("reminder_lead_minutes", { reminderLeadMinutes }) { copy(reminderLeadMinutes = it) },
+        // Quiet notice when opened shows gain episodes after refresh (docs/decisions/home.md); on by default.
+        bool("notify_new_episodes", { notifyNewEpisodes }) { copy(notifyNewEpisodes = it) },
+        // Fingerprint of the last New for you set we told the person about; device-only so it does not sync.
+        string("new_episodes_notified", { newEpisodesNotified }) { copy(newEpisodesNotified = it) }.notBackedUp(),
         int("guide_days", { guideDays }) { copy(guideDays = it) },
         int("guide_offset_minutes", { guideOffsetMinutes }) { copy(guideOffsetMinutes = it) },
         string("time_zone", { timeZone }) { copy(timeZone = it) },

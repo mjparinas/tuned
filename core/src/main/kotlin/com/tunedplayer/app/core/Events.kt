@@ -34,8 +34,44 @@ object Events {
         fun liveAt(now: Long): Boolean = timeKnown && start <= now && now < stop
     }
 
+    /**
+     * A sport glyph for For you (and matching TV shelves): inferred from the title only, never league or team art.
+     * Boxing stays separate from other combat so closed gloves and open MMA gloves don't collide.
+     */
+    enum class Sport {
+        SOCCER,
+        BASKETBALL,
+        HOCKEY,
+        AMERICAN_FOOTBALL,
+        BASEBALL,
+        TENNIS,
+        BOXING,
+        COMBAT,
+        MOTORSPORT,
+        OTHER,
+    }
+
     /** A title that names a match ("Leafs vs. Canucks", "Arsenal v Chelsea", "Lakers @ Celtics"). */
     private val match = Regex("""\S.*\s(vs?\.?|@|at)\s.*\S""", RegexOption.IGNORE_CASE)
+
+    private val combat =
+        Regex(
+            """\b(ufc|mma|wwe|aew|wrestling|wrestlemania|martial arts?|bellator|one championship|kickboxing|muay thai)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+    private val boxing = Regex("""\b(boxing|boxer|boxers)\b""", RegexOption.IGNORE_CASE)
+    private val motorsport =
+        Regex("""\b(f1|formula(?:\s*1)?|motogp|nascar|indycar|grand prix|\bgp\b)\b""", RegexOption.IGNORE_CASE)
+    private val hockey = Regex("""\b(nhl|hockey|stanley cup)\b""", RegexOption.IGNORE_CASE)
+    private val basketball = Regex("""\b(nba|basketball|wnba)\b""", RegexOption.IGNORE_CASE)
+    private val americanFootball = Regex("""\b(nfl|super bowl|cfl|college football)\b""", RegexOption.IGNORE_CASE)
+    private val soccer =
+        Regex(
+            """\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league)\b""",
+            RegexOption.IGNORE_CASE,
+        )
+    private val tennis = Regex("""\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b""", RegexOption.IGNORE_CASE)
+    private val baseball = Regex("""\b(mlb|baseball|world series)\b""", RegexOption.IGNORE_CASE)
 
     /** A title that names an event ("UFC 312", "Fight Night", "Grand Prix", "Super Bowl", "Final"). */
     private val eventWords =
@@ -77,6 +113,26 @@ object Events {
 
     /** The title without "LIVE:", "(L)" and similar, as shown. */
     fun clean(title: String): String = markers.replace(title, " ").trim().replace(Regex("""\s{2,}"""), " ")
+
+    /**
+     * Which sport glyph an event title should wear. Combat (open gloves) is checked before boxing so "UFC" never
+     * picks closed gloves; a bare match with no sport words falls to [Sport.OTHER] (trophy).
+     */
+    fun sportKind(title: String): Sport {
+        val t = clean(title)
+        return when {
+            combat.containsMatchIn(t) -> Sport.COMBAT
+            boxing.containsMatchIn(t) -> Sport.BOXING
+            motorsport.containsMatchIn(t) -> Sport.MOTORSPORT
+            hockey.containsMatchIn(t) -> Sport.HOCKEY
+            basketball.containsMatchIn(t) -> Sport.BASKETBALL
+            americanFootball.containsMatchIn(t) -> Sport.AMERICAN_FOOTBALL
+            soccer.containsMatchIn(t) -> Sport.SOCCER
+            tennis.containsMatchIn(t) -> Sport.TENNIS
+            baseball.containsMatchIn(t) -> Sport.BASEBALL
+            else -> Sport.OTHER
+        }
+    }
 
     /** What the same event's listings on different channels have in common. */
     fun key(title: String): String = Search.normalize(clean(title))
@@ -148,6 +204,19 @@ object Events {
             val k = Search.normalize(f)
             k.isNotEmpty() && " $k " in words
         }
+    }
+
+    /**
+     * Live events for a custom Home carousel: blank [query] keeps every event; otherwise the same whole-word match as
+     * [follows] (Melvin, 2026-12-13: independently filtered Live events carousels).
+     */
+    fun matching(
+        events: List<Event>,
+        query: String,
+    ): List<Event> {
+        val q = query.trim()
+        if (q.isEmpty()) return events
+        return events.filter { follows(it, listOf(q)) }
     }
 
     /**

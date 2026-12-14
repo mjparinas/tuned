@@ -169,6 +169,8 @@ private val KNOWN_KEYS =
         "playlist_refresh_hours",
         "guide_refresh_hours",
         "reminder_lead_minutes",
+        "notify_new_episodes",
+        "new_episodes_notified",
         "guide_days",
         "guide_offset_minutes",
         "unmetered_only",

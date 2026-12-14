@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_home_carousels">الرئيسية المخصّصة</string>
-    <string name="settings_home_carousels_summary">أنشئ رفوفك من قوائم Trakt وTMDB Discover</string>
-    <string name="settings_home_carousels_hint">تظهر في الرئيسية فقط العناوين الموجودة في قائمتك. لا شيء يعرض معاينة للبث. تُزامَن التغييرات مع حساب Tuned.</string>
+    <string name="settings_home_carousels_summary">أنشئ رفوفك من Collection والأحداث المباشرة وقوائم Trakt وTMDB Discover</string>
+    <string name="settings_home_carousels_hint">تظهر في الرئيسية فقط العناوين الموجودة في قائمتك. دوّارات الأحداث المباشرة تُرشّح دليل البرامج. لا شيء يعرض معاينة للبث. تُزامَن التغييرات مع حساب Tuned.</string>
     <string name="settings_home_carousels_from_rows">أنشئ خاصتك…</string>
     <string name="settings_home_carousels_add">إضافة دوّارة</string>
     <string name="settings_home_carousels_add_trakt">إضافة قائمة Trakt</string>
     <string name="settings_home_carousels_add_tmdb">إضافة TMDB Discover</string>
-    <string name="settings_home_carousels_empty">لا توجد رفوف مخصّصة بعد. أضف قائمة Trakt أو موجز TMDB Discover.</string>
-    <string name="settings_home_carousels_unavailable">سجّل الدخول إلى Trakt أو استخدم إصدارًا بمفتاح TMDB لإضافة رفوف مخصّصة.</string>
+    <string name="settings_home_carousels_add_collection">إضافة Collection</string>
+    <string name="settings_home_carousels_add_live_events">إضافة أحداث مباشرة</string>
+    <string name="settings_home_carousels_empty">لا توجد رفوف مخصّصة بعد. أضف Collection أو مرشّح أحداث مباشرة أو قائمة Trakt أو موجز TMDB Discover.</string>
     <string name="settings_home_carousels_edit">تعديل %1$s</string>
     <string name="settings_home_carousels_edit_title">تعديل الدوّارة</string>
     <string name="settings_home_carousels_remove">إزالة</string>
@@ -17,6 +18,8 @@
     <string name="settings_home_carousels_kind">النوع</string>
     <string name="settings_home_carousels_kind_trakt">قائمة Trakt</string>
     <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_kind_collection">Collection</string>
+    <string name="settings_home_carousels_kind_live_events">أحداث مباشرة</string>
     <string name="settings_home_carousels_title">الاسم في الرئيسية</string>
     <string name="settings_home_carousels_trakt_list">قوائمك</string>
     <string name="settings_home_carousels_trakt_pick">اختر قائمة</string>
@@ -35,4 +38,11 @@
     <string name="settings_home_carousels_language_hint">رمز من حرفين مثل en أو fr. الفراغ يعني أي لغة.</string>
     <string name="settings_home_carousels_year_from">من سنة</string>
     <string name="settings_home_carousels_year_to">إلى سنة</string>
+    <string name="settings_home_carousels_own_list">قوائمك</string>
+    <string name="settings_home_carousels_cover_url">GIF أو صورة غلاف (اختياري)</string>
+    <string name="settings_home_carousels_cover_url_hint">رابط إلى GIF أو صورة ثابتة. يحمّل Tuned الصورة بحجم صغير ليبقى التمرير سلسًا.</string>
+    <string name="settings_home_carousels_collection_titles">العناوين (واحد في كل سطر)</string>
+    <string name="settings_home_carousels_collection_titles_hint">تظهر فقط العناوين في قائمتك. اختر قائمة أعلاه أو اكتب العناوين هنا.</string>
+    <string name="settings_home_carousels_event_query">تصفية (اختياري)</string>
+    <string name="settings_home_carousels_event_query_hint">كلمة كاملة مثل hockey أو boxing. الفراغ يعرض كل حدث مباشر.</string>
 </resources>

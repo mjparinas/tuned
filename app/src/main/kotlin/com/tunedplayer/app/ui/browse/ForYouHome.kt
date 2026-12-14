@@ -8,15 +8,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.SportsBaseball
+import androidx.compose.material.icons.filled.SportsBasketball
+import androidx.compose.material.icons.filled.SportsFootball
+import androidx.compose.material.icons.filled.SportsHockey
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material.icons.filled.SportsMotorsports
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.SportsTennis
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,14 +42,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Size
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HomeRows
@@ -46,6 +67,7 @@ import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberShelfListState
+import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.library.FavouriteCardView
@@ -86,6 +108,8 @@ internal fun ForYouHome(
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
     val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
     val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
+    val moreWith by vm.moreWith.collectAsStateWithLifecycle()
+    val moreWithPerson by vm.moreWithPerson.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
     val trendingShows by vm.trendingShows.collectAsStateWithLifecycle()
     val customShelves by vm.customShelves.collectAsStateWithLifecycle()
@@ -112,6 +136,7 @@ internal fun ForYouHome(
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
             becauseYouWatched.isNotEmpty() ||
+            moreWith.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
             trendingShows.isNotEmpty() ||
             customShelves.isNotEmpty()
@@ -143,6 +168,8 @@ internal fun ForYouHome(
             watchlist,
             becauseYouWatched,
             becauseYouSeed,
+            moreWith,
+            moreWithPerson,
             trendingMovies,
             trendingShows,
             customShelves,
@@ -182,10 +209,11 @@ internal fun ForYouHome(
                     }
                 }
                 if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
+                if (moreWith.isNotEmpty() && !moreWithPerson.isNullOrBlank()) add("more-with")
                 if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
                 if (trendingShows.isNotEmpty()) add(R.string.for_you_trending_shows)
                 for (shelf in customShelves) {
-                    if (shelf.titles.isNotEmpty()) add("custom:${shelf.id}")
+                    if (shelf.titles.isNotEmpty() || shelf.events.isNotEmpty()) add("custom:${shelf.id}")
                 }
                 if (!popularMovies.isNullOrEmpty()) add(R.string.for_you_popular_movies)
                 if (!popularShows.isNullOrEmpty()) add(R.string.for_you_popular_shows)
@@ -247,12 +275,13 @@ internal fun ForYouHome(
                     }
                 }
             }
-            // For-you-only: recommendations from Continue watching / favourites, after Home rows, before trending.
+            // For-you-only: recommendations and cast credits from Continue watching / favourites, after Home rows, before trending.
             becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle, fling)
+            moreWithShelf(moreWith, moreWithPerson, openTitle, fling)
             titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_trending_shows, trendingShows, onOpenShows, openTitle, fling)
             for (shelf in customShelves) {
-                customTitleShelf(shelf, openTitle, fling)
+                customShelf(shelf, openTitle, onOpenEvents, onTune, fling)
             }
             titleShelf(R.string.for_you_popular_movies, popularMovies.orEmpty(), onOpenMovies, openTitle, fling)
             titleShelf(R.string.for_you_popular_shows, popularShows.orEmpty(), onOpenShows, openTitle, fling)
@@ -392,27 +421,103 @@ private fun androidx.compose.foundation.lazy.LazyListScope.becauseYouShelf(
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.customTitleShelf(
-    shelf: CustomShelf,
+private fun androidx.compose.foundation.lazy.LazyListScope.moreWithShelf(
+    rows: List<ShelfTitle>,
+    person: String?,
     onOpen: (ShelfTitle) -> Unit,
     fling: FlingBehavior,
 ) {
-    if (shelf.titles.isEmpty()) return
-    item(key = "custom:${shelf.id}") {
-        Shelf(shelf.title, onViewAll = null) {
+    if (rows.isEmpty() || person.isNullOrBlank()) return
+    item(key = "more-with") {
+        Shelf(stringResource(R.string.for_you_more_with, person), onViewAll = null) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 flingBehavior = fling,
                 modifier = Modifier.focusRestorer(),
             ) {
-                items(shelf.titles, key = { it.key }) { row ->
+                items(rows, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }
                 }
             }
         }
     }
 }
+
+private fun androidx.compose.foundation.lazy.LazyListScope.customShelf(
+    shelf: CustomShelf,
+    onOpen: (ShelfTitle) -> Unit,
+    onOpenEvents: () -> Unit,
+    onTune: (String) -> Unit,
+    fling: FlingBehavior,
+) {
+    if (shelf.titles.isEmpty() && shelf.events.isEmpty()) return
+    item(key = "custom:${shelf.id}") {
+        Shelf(shelf.title, onViewAll = onOpenEvents.takeIf { shelf.events.isNotEmpty() }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (shelf.coverUrl.isNotBlank()) {
+                    CollectionCover(shelf.coverUrl, shelf.title)
+                }
+                if (shelf.events.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        flingBehavior = fling,
+                        modifier = Modifier.focusRestorer(),
+                    ) {
+                        items(shelf.events, key = { it.key }) { event ->
+                            EventCard(event, onClick = { onTune(event.title) })
+                        }
+                    }
+                } else {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        flingBehavior = fling,
+                        modifier = Modifier.focusRestorer(),
+                    ) {
+                        items(shelf.titles, key = { it.key }) { row ->
+                            FavouriteCardView(row.card()) { onOpen(row) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** GIF/still Collection cover; Coil decodes at a fixed size so animated covers stay cheap while scrolling. */
+@Composable
+private fun CollectionCover(
+    url: String,
+    title: String,
+) {
+    val context = LocalContext.current
+    val model =
+        remember(url) {
+            ImageRequest
+                .Builder(context)
+                .data(url)
+                .size(Size(COVER_W, COVER_H))
+                .precision(Precision.INEXACT)
+                .build()
+        }
+    AsyncImage(
+        model = model,
+        contentDescription = title,
+        contentScale = ContentScale.Crop,
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp)
+                .fillMaxWidth()
+                .height(COVER_DP.dp)
+                .clip(RoundedCornerShape(16.dp)),
+    )
+}
+
+private const val COVER_W = 720
+private const val COVER_H = 240
+private const val COVER_DP = 96
 
 @Composable
 private fun Shelf(
@@ -434,31 +539,81 @@ private fun Shelf(
     }
 }
 
+private val EventCardShape = RoundedCornerShape(20.dp)
+
 @Composable
 private fun EventCard(
     event: Events.Event,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val now = System.currentTimeMillis()
+    val live = event.liveAt(now)
+    val times = rememberTimeLabels()
+    val whenLabel =
+        when {
+            live -> stringResource(R.string.events_live)
+            !event.timeKnown -> stringResource(R.string.events_no_time)
+            times.isToday(event.start, now) -> times.time(event.start)
+            else -> times.dayTime(event.start)
+        }
     Column(
         Modifier
             .width(220.dp)
             .focusGrow()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .focusRing(shape, MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .clip(EventCardShape)
+            .focusRing(EventCardShape, MaterialTheme.colorScheme.primary)
+            .clickable(onClick = onClick),
     ) {
-        if (event.liveAt(System.currentTimeMillis())) {
-            Text(
-                stringResource(R.string.events_live),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-            )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(EventCardShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            EventSportGlyph(Events.sportKind(event.title))
         }
-        Text(event.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            whenLabel,
+            color = if (live) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+        )
+        Text(
+            event.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
+        )
     }
+}
+
+/** Sport glyph on the event tile: closed gloves for boxing, open MMA gloves for other combat. */
+@Composable
+private fun EventSportGlyph(sport: Events.Sport) {
+    val tint = MaterialTheme.colorScheme.primary
+    val size = Modifier.size(44.dp)
+    if (sport == Events.Sport.BOXING) {
+        Icon(painterResource(R.drawable.ic_sport_boxing), contentDescription = null, tint = tint, modifier = size)
+    } else {
+        Icon(sport.materialIcon(), contentDescription = null, tint = tint, modifier = size)
+    }
+}
+
+private fun Events.Sport.materialIcon(): ImageVector = when (this) {
+    Events.Sport.SOCCER -> Icons.Filled.SportsSoccer
+    Events.Sport.BASKETBALL -> Icons.Filled.SportsBasketball
+    Events.Sport.HOCKEY -> Icons.Filled.SportsHockey
+    Events.Sport.AMERICAN_FOOTBALL -> Icons.Filled.SportsFootball
+    Events.Sport.BASEBALL -> Icons.Filled.SportsBaseball
+    Events.Sport.TENNIS -> Icons.Filled.SportsTennis
+    Events.Sport.COMBAT -> Icons.Filled.SportsMma
+    Events.Sport.MOTORSPORT -> Icons.Filled.SportsMotorsports
+    Events.Sport.BOXING, Events.Sport.OTHER -> Icons.Filled.EmojiEvents
 }
 
 @Composable

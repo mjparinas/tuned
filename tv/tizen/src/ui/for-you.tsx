@@ -1,18 +1,20 @@
 // For you (docs/decisions/home.md): a hero and personal shelves, so opening Tuned offers something to watch without
-// picking Live TV, Movies or Shows first. Shelves come from the TV first (Continue watching, live events, favourites,
-// popular by rating); Trakt's watchlist and TMDB's trending list are matched into the playlist once the first screen
-// has settled, and only titles the playlist has are shown. Nothing here previews a stream. The remote starts on More
-// info; left and right move the hero, as on Android TV.
+// picking Live TV, Movies or Shows first. Shelves come from the TV first (Continue watching, New for you, live events,
+// favourites, popular by rating); Trakt's watchlist, TMDB's trending and Because you watched… are matched into the
+// playlist once the first screen has settled, and only titles the playlist has are shown. Nothing here previews a
+// stream. The remote starts on More info; left and right move the hero, as on Android TV.
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import type { Item } from "@tuned/shared";
-import type { LiveEvent } from "@tuned/shared/events";
+import { core, type Item } from "@tuned/shared";
+import { sportKind, type LiveEvent } from "@tuned/shared/events";
+import { SPORT_ICON_PATHS } from "@tuned/shared/sport-icons";
 import { FOR_YOU_WORDS, type ForYouWords } from "@tuned/shared/for-you-strings";
 import {
     FOR_YOU_SHELF,
     heroFor,
     heroStep,
     networkShelves,
+    newForYouShows,
     NO_NETWORK_SHELVES,
     popularTitles,
     wantsNetwork,
@@ -20,6 +22,7 @@ import {
     type NetworkShelves,
 } from "@tuned/shared/for-you";
 import { HERO_ADVANCE_MS } from "@tuned/shared/hero-picks";
+import { newEpisodeCount } from "@tuned/shared/seen";
 import type { Details } from "@tuned/shared/tmdb";
 import { favourites, shows } from "../app.ts";
 import { continueItems } from "../browse.ts";
@@ -32,7 +35,7 @@ import { useStore } from "../state.ts";
 import { language, t } from "../strings.ts";
 import { tmdb, tmdbRatings } from "../tmdb-client.ts";
 import { buildEvents, liveEvents, reminderOn, toggleEventReminder, tuneEvent } from "../tune.ts";
-import { watchingList } from "../watching.ts";
+import { seenList, watchingList } from "../watching.ts";
 import { useItems } from "./library.ts";
 import { open, setTab, useKeys, type Tab } from "./nav.ts";
 import { FadeImg, Logo } from "./parts.tsx";
@@ -66,6 +69,7 @@ export function ForYou(props: { height: number }) {
     const live = useItems("live");
     const favs = useStore(favourites);
     const watched = useStore(watchingList);
+    const seen = useStore(seenList);
     const ratings = useStore(tmdbRatings);
     const events = useStore(liveEvents);
     const [now, setNow] = useState(Date.now());
@@ -75,21 +79,38 @@ export function ForYou(props: { height: number }) {
     const root = useRef<HTMLDivElement>(null);
 
     const showList = useMemo(() => shows(series.items), [series.items]);
+    const episodeIdsByShow = useMemo(() => {
+        const map = new Map<string, string[]>();
+        for (const item of series.items) {
+            if (item.url.startsWith("xtream-series:") || item.url.startsWith("m3u-show:")) continue;
+            const key = core.showKey(item.showName ?? item.name);
+            const list = map.get(key) ?? [];
+            list.push(item.id);
+            map.set(key, list);
+        }
+        return map;
+    }, [series.items]);
     const favIds = useMemo(() => [...favs], [favs]);
     const shelves = useMemo(() => {
         const watching = continueItems([...movies.items, ...showList], watched);
-        const seen = new Set<string>();
-        const continuing = watching.filter((i) => !seen.has(i.id) && !!seen.add(i.id)).slice(0, FOR_YOU_SHELF);
+        const seenIds = new Set<string>();
+        const continuing = watching.filter((i) => !seenIds.has(i.id) && !!seenIds.add(i.id)).slice(0, FOR_YOU_SHELF);
         const rating = (i: Item) => ratings[i.id] ?? i.rating;
         return {
             continuing,
+            newForYou: newForYouShows(
+                showList,
+                (item) => episodeIdsByShow.get(core.showKey(item.showName ?? item.name)) ?? [],
+                (item) => core.showKey(item.showName ?? item.name),
+                seen,
+            ),
             channels: inOrder(favIds, live.items).slice(0, FOR_YOU_SHELF),
             favouriteMovies: inOrder(favIds, movies.items).slice(0, FOR_YOU_SHELF),
             favouriteShows: inOrder(favIds, showList).slice(0, FOR_YOU_SHELF),
             popularMovies: popularTitles(movies.items, rating),
             popularShows: popularTitles(showList, rating),
         };
-    }, [movies.items, showList, live.items, favIds, watched, ratings]);
+    }, [movies.items, showList, live.items, favIds, watched, ratings, seen, episodeIdsByShow]);
     const hero = useMemo(
         () =>
             heroFor(
@@ -126,19 +147,33 @@ export function ForYou(props: { height: number }) {
         void (async () => {
             const network = { trakt, tmdb };
             if (!(await wantsNetwork(network))) return;
-            const got = await networkShelves(network, {
-                movies: movies.items,
-                shows: showList,
-                id: (i) => i.id,
-                name: nameOf,
-                year: (i) => i.year,
-            });
+            const got = await networkShelves(
+                network,
+                {
+                    movies: movies.items,
+                    shows: showList,
+                    id: (i) => i.id,
+                    name: nameOf,
+                    year: (i) => i.year,
+                },
+                {
+                    watching: shelves.continuing,
+                    favouriteMovies: shelves.favouriteMovies,
+                    favouriteShows: shelves.favouriteShows,
+                    isShow: (i) => i.kind === "series",
+                    knownId: async (i) => {
+                        const cached = details[i.id];
+                        if (cached?.tmdbId) return cached.tmdbId;
+                        return tmdb.knownId(i.kind === "series" ? "show" : "movie", nameOf(i), i.year);
+                    },
+                },
+            );
             if (live) setNet(got);
         })().catch((e: unknown) => log("ForYou", String(e)));
         return () => {
             live = false;
         };
-    }, [quiet, loading, movies.items, showList]);
+    }, [quiet, loading, movies.items, showList, shelves.continuing, shelves.favouriteMovies, shelves.favouriteShows]);
     // The hero's wide pictures and summaries from TMDB, from the TV's cache first, once the screen has settled.
     useEffect(() => {
         if (!quiet || !tmdb.enabled) return;
@@ -175,7 +210,9 @@ export function ForYou(props: { height: number }) {
         !hero.length &&
         !todays.length &&
         !shelves.channels.length &&
+        !shelves.newForYou.length &&
         !net.watchlist.length &&
+        !net.becauseYouWatched.length &&
         !net.trendingMovies.length &&
         !net.trendingShows.length;
     return (
@@ -183,10 +220,14 @@ export function ForYou(props: { height: number }) {
             {hero.length ? <Hero picks={hero} details={details} w={w} /> : null}
             {empty ? <p class="empty">{w.empty}</p> : null}
             <TitleShelf title={t.continueWatching} items={shelves.continuing} progress={watched} start={!hero.length} />
+            <NewForYouShelf items={shelves.newForYou} episodeIdsByShow={episodeIdsByShow} seen={seen} w={w} />
             <EventShelf title={w.liveEvents} events={todays} now={now} w={w} />
             <ChannelShelf title={w.favouriteChannels} items={shelves.channels} w={w} />
             <TitleShelf title={w.favouriteMovies} items={shelves.favouriteMovies} more="movie" w={w} />
             <TitleShelf title={w.favouriteShows} items={shelves.favouriteShows} more="series" w={w} />
+            {net.becauseYouSeed && net.becauseYouWatched.length ? (
+                <TitleShelf title={w.becauseYouWatched(net.becauseYouSeed)} items={net.becauseYouWatched} />
+            ) : null}
             <TitleShelf title={w.watchlist} items={net.watchlist} />
             <TitleShelf title={w.trendingMovies} items={net.trendingMovies} more="movie" w={w} />
             <TitleShelf title={w.trendingShows} items={net.trendingShows} more="series" w={w} />
@@ -292,6 +333,38 @@ function MoreCard(props: { to: ViewAll; w: ForYouWords; kind: "poster" | "wide" 
     );
 }
 
+function NewForYouShelf(props: {
+    items: readonly Item[];
+    episodeIdsByShow: Map<string, string[]>;
+    seen: readonly { itemId: string; showKey: string }[];
+    w: ForYouWords;
+}) {
+    if (!props.items.length) return null;
+    return (
+        <Shelf title={props.w.newForYou}>
+            {props.items.map((item) => {
+                const key = core.showKey(item.showName ?? item.name);
+                const ids = props.episodeIdsByShow.get(key) ?? [];
+                const n = newEpisodeCount(key, ids, props.seen);
+                const subtitle = n > 0 ? t.newEpisodes(n) : null;
+                return (
+                    <button
+                        key={item.id}
+                        type="button"
+                        class="shelf-card poster"
+                        data-focus
+                        aria-label={subtitle ? `${shown(item)}, ${subtitle}` : shown(item)}
+                        onClick={() => openTitle(item)}
+                    >
+                        <Poster item={item} subtitle={subtitle} />
+                    </button>
+                );
+            })}
+            <MoreCard to="series" w={props.w} kind="poster" />
+        </Shelf>
+    );
+}
+
 function TitleShelf(props: {
     title: string;
     items: readonly Item[];
@@ -357,6 +430,17 @@ function clockOf(ms: number): string {
     }
 }
 
+function EventSportGlyph(props: { title: string }) {
+    const sport = sportKind(props.title);
+    return (
+        <span class="event-glyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width={48} height={48} focusable="false">
+                <path fill="currentColor" d={SPORT_ICON_PATHS[sport]} />
+            </svg>
+        </span>
+    );
+}
+
 function EventShelf(props: { title: string; events: readonly LiveEvent[]; now: number; w: ForYouWords }) {
     if (!props.events.length) return null;
     return (
@@ -379,6 +463,7 @@ function EventShelf(props: { title: string; events: readonly LiveEvent[]; now: n
                             else void toggleEventReminder(event);
                         }}
                     >
+                        <EventSportGlyph title={event.title} />
                         <span class={onNow ? "when live" : "when"}>{when}</span>
                         <span class="card-name">{event.title}</span>
                         <span class="muted small">{canTune ? action : `🔔 ${action}`}</span>

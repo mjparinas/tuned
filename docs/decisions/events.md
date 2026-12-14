@@ -34,6 +34,12 @@ Melvin, 2026-11-18: "it's not clear what timezone these are in, it should be adj
 
 The Live events chip, first in the Live TV tab's row of categories, opens it (it was a trophy button beside search until Melvin's UI review on 2026-11-18 moved it, to give the search box its width). On a Samsung TV the same chip leads the group row when the playlist has a sports or pay-per-view channel, and auto-tune and reminders use `@tuned/shared/events` and `@tuned/shared/reminders` while the app is open ([Samsung TVs](tizen.md)).
 
+## For you glyphs (2026-12-13)
+
+Live events on For you (Android, Samsung, Vega) show a soft tonal tile with a sport glyph inferred from the event title (`Events.sportKind` / `@tuned/shared/events` `sportKind`): Material sport icons for soccer, basketball, hockey and the rest; **boxing** uses closed gloves (`ic_sport_boxing` / Tuned path); **other combat** (UFC, MMA, wrestling, …) uses open MMA gloves (`SportsMma`). Unknown titles get a trophy. No channel logos, league marks or stock photos — store builds must not name sports brands, and the guide has no event artwork.
+
+**Custom Home Live events carousels** (2026-12-13, Chillio UX borrow). Beside the built-in Live events shelf on For you, Settings › Custom Home can add several carousels that each filter today's events with a whole-word query (`Events.matching`, the same rules as Follow — "hockey", "boxing"; blank keeps every event). They share the guide-built list; nothing opens a stream until Tune. Store strings never name a sports brand. Definitions ride with the other custom shelves (`homeCarousels`); see [For you](home.md#build-your-own-carousels-melvin-2026-12-12).
+
 ## Marketing (Melvin, 2026-12-05)
 
 Sell the combination, not uniqueness of name parsing alone: Live events from the guide **and** empty pay-per-view slot names, then **Tune** tries streams one at a time until one plays. OTT Navigator's Sports Center (from 1.7.6.1) also reads event-channel names when the guide is a placeholder and lists channels for the user to pick — that is discovery, not Tuned's Tune loop ([website](website.md)). Sports hubs that jump from a fixture to a mapped channel are the same kind of near-miss. Store and website copy stay behavioural and name no sports brand.

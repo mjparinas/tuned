@@ -29,3 +29,12 @@ export function keepRating(itemId: string, rating: number | null): void {
     if (rating === null || tmdbRatings.get()[itemId] === rating) return;
     tmdbRatings.set({ ...tmdbRatings.get(), [itemId]: rating });
 }
+
+/** Genre masks from TMDB details / shared cache, for Movies/Shows genre filters ([title-genre]). */
+export const tmdbGenreMasks = store<Record<string, number>>({});
+
+export function keepGenreMask(itemId: string, mask: number): void {
+    // 0 marks a miss so genre fill doesn't ask again; positive masks are the title's genres.
+    if (tmdbGenreMasks.get()[itemId] === mask) return;
+    tmdbGenreMasks.set({ ...tmdbGenreMasks.get(), [itemId]: mask });
+}

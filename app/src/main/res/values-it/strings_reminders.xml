@@ -5,8 +5,10 @@
     <string name="remind_me">Ricordamelo</string>
     <string name="reminder_cancel">Annulla promemoria</string>
     <string name="settings_reminder_lead">Avvisami prima di un programma</string>
+    <string name="settings_notify_new_episodes">Avvisi di nuovi episodi</string>
+    <string name="settings_notify_new_episodes_summary">Avvisarti in silenzio quando le serie che hai aperto ricevono nuovi episodi dopo un aggiornamento</string>
     <string name="settings_notifications">Notifiche</string>
-    <string name="settings_notifications_summary">Promemoria e avvisi aggiungono un punto sull\'icona dell\'app. Disattivalo, o cambia i suoni, nelle impostazioni di Android</string>
+    <string name="settings_notifications_summary">Promemoria, avvisi e nuovi episodi aggiungono un punto sull\'icona dell\'app. Disattivalo, o cambia i suoni, nelle impostazioni di Android</string>
     <string name="playback_channel">In riproduzione</string>
     <string name="reminder_at_start">All\'inizio</string>
     <plurals name="minutes_before">

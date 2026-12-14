@@ -64,6 +64,38 @@ export function isEvent(title: string): boolean {
     return matchTitle.test(clean) || eventWords.test(clean);
 }
 
+/**
+ * Sport glyph for For you (core/Events.sportKind): inferred from the title only. Boxing stays separate from other
+ * combat so closed gloves and open MMA gloves don't collide.
+ */
+export type EventSport =
+    "soccer" | "basketball" | "hockey" | "americanFootball" | "baseball" | "tennis" | "boxing" | "combat" | "motorsport" | "other";
+
+const combatRe = /\b(ufc|mma|wwe|aew|wrestling|wrestlemania|martial arts?|bellator|one championship|kickboxing|muay thai)\b/i;
+const boxingRe = /\b(boxing|boxer|boxers)\b/i;
+const motorsportRe = /\b(f1|formula(?:\s*1)?|motogp|nascar|indycar|grand prix|\bgp\b)\b/i;
+const hockeyRe = /\b(nhl|hockey|stanley cup)\b/i;
+const basketballRe = /\b(nba|basketball|wnba)\b/i;
+const americanFootballRe = /\b(nfl|super bowl|cfl|college football)\b/i;
+const soccerRe = /\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league)\b/i;
+const tennisRe = /\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b/i;
+const baseballRe = /\b(mlb|baseball|world series)\b/i;
+
+/** Which sport glyph an event title should wear (trophy when nothing matches). */
+export function sportKind(title: string): EventSport {
+    const t = cleanTitle(title);
+    if (combatRe.test(t)) return "combat";
+    if (boxingRe.test(t)) return "boxing";
+    if (motorsportRe.test(t)) return "motorsport";
+    if (hockeyRe.test(t)) return "hockey";
+    if (basketballRe.test(t)) return "basketball";
+    if (americanFootballRe.test(t)) return "americanFootball";
+    if (soccerRe.test(t)) return "soccer";
+    if (tennisRe.test(t)) return "tennis";
+    if (baseballRe.test(t)) return "baseball";
+    return "other";
+}
+
 /** What the same event's listings on different channels have in common. */
 export const eventKey = (title: string): string => searchText(cleanTitle(title));
 

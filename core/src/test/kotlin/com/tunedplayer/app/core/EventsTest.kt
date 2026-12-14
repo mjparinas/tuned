@@ -30,6 +30,17 @@ class EventsTest {
     }
 
     @Test
+    fun sportKindSplitsBoxingFromOtherCombat() {
+        assertEquals(Events.Sport.COMBAT, Events.sportKind("UFC 312: Du Plessis vs. Strickland 2"))
+        assertEquals(Events.Sport.COMBAT, Events.sportKind("WWE Wrestlemania Main Card"))
+        assertEquals(Events.Sport.BOXING, Events.sportKind("Canelo vs Crawford Boxing Final"))
+        assertEquals(Events.Sport.BOXING, Events.sportKind("PPV 3: Boxing Final 12/25 9PM ET"))
+        assertEquals(Events.Sport.HOCKEY, Events.sportKind("NHL: Leafs vs. Canucks"))
+        assertEquals(Events.Sport.MOTORSPORT, Events.sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"))
+        assertEquals(Events.Sport.OTHER, Events.sportKind("Leafs vs. Canucks"))
+    }
+
+    @Test
     fun sportyChannelsAreFoundByNameOrCategory() {
         assertTrue(Events.sportyChannel("US| ESPN HD", "US| Entertainment"))
         assertTrue(Events.sportyChannel("PPV 7", "US| PPV"))
@@ -61,6 +72,21 @@ class EventsTest {
         assertTrue(Events.follows(e, listOf("Leafs")))
         assertFalse(Events.follows(e, listOf("Can")))
         assertFalse(Events.follows(e, listOf("")))
+    }
+
+    @Test
+    fun matchingFiltersCustomLiveEventsCarousels() {
+        val events =
+            Events.group(
+                listOf(
+                    Row(1, "ESPN", "Sports", "NHL: Canucks vs. Oilers", 0, hour),
+                    Row(2, "UFC", "PPV", "UFC 312: Main Card", 0, hour),
+                ),
+                now = 0,
+            )
+        assertEquals(listOf("NHL: Canucks vs. Oilers"), Events.matching(events, "NHL").map { it.title })
+        assertEquals(events, Events.matching(events, ""))
+        assertEquals(emptyList(), Events.matching(events, "Can"))
     }
 
     @Test

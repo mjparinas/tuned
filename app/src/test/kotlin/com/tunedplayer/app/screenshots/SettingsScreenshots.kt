@@ -9,23 +9,27 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.AccountSeats
+import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.ReleaseNotes
 import com.tunedplayer.app.data.AppReset
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CaptionStyle
+import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.LighterMode
 import com.tunedplayer.app.premium.AccountOnlyOffer
 import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
 import com.tunedplayer.app.ui.CaptionSettingsRoute
 import com.tunedplayer.app.ui.DeveloperLogRoute
+import com.tunedplayer.app.ui.HelpRoute
 import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
@@ -43,6 +47,8 @@ import com.tunedplayer.app.ui.settings.SettingsPage
 import com.tunedplayer.app.ui.settings.SignOutDialog
 import com.tunedplayer.app.ui.settings.SignOutDownloadsDialog
 import com.tunedplayer.app.ui.settings.WhatsNew
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -125,6 +131,24 @@ class SettingsScreenshots : Screenshots() {
         SettingsPageRoute(SettingsPage.PLAYBACK.name),
         wait = text(R.string.settings_resume),
         then = { compose.onNodeWithText(text(R.string.settings_audio_delay)).performScrollTo() },
+    )
+
+    /** Help, under Troubleshooting in Settings › Updates and advanced. */
+    @Test
+    fun help() = shot("settings-help", HelpRoute, wait = text(R.string.help_header_howto))
+
+    /** A common-snag answer dialog on Help, with Open the guide. */
+    @Test
+    fun helpSnagDialog() = shot(
+        "settings-help-snag",
+        HelpRoute,
+        wait = text(R.string.help_snag_not_working),
+        then = {
+            compose.onNodeWithText(text(R.string.help_snag_not_working)).performScrollTo().performClick()
+            compose.waitUntil(15_000) {
+                compose.onAllNodes(hasText(text(R.string.help_open_guide))).fetchSemanticsNodes().isNotEmpty()
+            }
+        },
     )
 
     /** Report a problem, under Troubleshooting in Settings › About. */
@@ -266,9 +290,33 @@ class SettingsScreenshots : Screenshots() {
     @Test
     fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
 
-    /** Settings › Custom Home: add Trakt / TMDB carousels (docs/decisions/home.md). */
+    /** Settings › Custom Home: Collections, Live events, Trakt / TMDB (docs/decisions/home.md). */
     @Test
-    fun homeCarousels() = shot("settings-home-carousels", HomeCarouselsRoute, wait = text(R.string.settings_home_carousels_hint))
+    fun homeCarousels() {
+        runBlocking(Dispatchers.IO) {
+            HomeCarouselStore(app).set(
+                DARK.profileId,
+                HomeCarousels.encode(
+                    listOf(
+                        HomeCarousels.Carousel(
+                            id = "c1",
+                            kind = HomeCarousels.Kind.COLLECTION,
+                            title = "Weekend picks",
+                            coverUrl = "https://example.com/weekend.gif",
+                            collectionTitles = "Glass Harbour\nHarbour Town",
+                        ),
+                        HomeCarousels.Carousel(
+                            id = "c2",
+                            kind = HomeCarousels.Kind.LIVE_EVENTS,
+                            title = "NHL tonight",
+                            eventQuery = "NHL",
+                        ),
+                    ),
+                ),
+            )
+        }
+        shot("settings-home-carousels", HomeCarouselsRoute, wait = "Weekend picks")
+    }
 
     /** Settings › Channels and lists › Search all playlists (docs/decisions/playlist.md). */
     @Test
@@ -358,12 +406,12 @@ class SettingsScreenshots : Screenshots() {
             ),
     )
 
-    /** Settings › Guide and refresh › Notifications, which opens Android's page for the dot on the app icon. */
+    /** Settings › Guide and refresh › New episode notices and Notifications (icon-dot channels). */
     @Test
     fun notifications() = shot(
         "settings-notifications",
         SettingsPageRoute(SettingsPage.GUIDE.name),
-        wait = text(R.string.settings_reminder_lead),
+        wait = text(R.string.settings_notify_new_episodes),
         then = { compose.onNodeWithText(text(R.string.settings_notifications)).performScrollTo() },
     )
 

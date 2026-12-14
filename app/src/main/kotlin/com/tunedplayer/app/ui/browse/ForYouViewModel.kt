@@ -10,7 +10,9 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HeroPicks
+import com.tunedplayer.app.core.HiddenGroups
 import com.tunedplayer.app.core.HomeCarousels
+import com.tunedplayer.app.core.MoreWith
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Titles
@@ -44,8 +46,8 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * For you (docs/decisions/home.md). Shelves come from Room first. Trakt's watchlist, TMDB's trending list,
- * "Because you watched…" recommendations and custom Home carousels are matched into the playlist only after
- * [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
+ * "Because you watched…" recommendations, "More with…" cast credits and custom Home carousels are matched into the
+ * playlist only after [com.tunedplayer.app.work.QuietStart], and only for titles the playlist has.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ForYouViewModel(
@@ -132,7 +134,13 @@ internal class ForYouViewModel(
     /** Display name for the seed that leads the "Because you watched…" shelf, or null when the shelf is empty. */
     val becauseYouSeed = MutableStateFlow<String?>(null)
 
-    /** Custom Trakt / TMDB shelves the profile added; empty until QuietStart fills them. */
+    /** Playlist titles from a cast member of what this profile watched or favourited; empty until QuietStart. */
+    val moreWith = MutableStateFlow<List<ShelfTitle>>(emptyList())
+
+    /** Display name for the person that leads the "More with…" shelf, or null when the shelf is empty. */
+    val moreWithPerson = MutableStateFlow<String?>(null)
+
+    /** Custom Home shelves the profile added; empty until QuietStart fills them (and when events refresh). */
     val customShelves = MutableStateFlow<List<CustomShelf>>(emptyList())
 
     /** True once the network shelves have been filled, or there is nothing to ask for. */
@@ -175,7 +183,12 @@ internal class ForYouViewModel(
 
     init {
         viewModelScope.launchSafely("ForYou") {
-            now.collect { at -> events.value = container.events.events(at) }
+            now.collect { at ->
+                val next = container.events.events(at)
+                events.value = next
+                // Independently filtered Live events carousels stay in step with the guide (local; no stream).
+                refreshLiveEventShelves(next)
+            }
         }
         viewModelScope.launchSafely("ForYou", onError = { networkDone.value = true }) {
             if (!wantsNetwork()) {
@@ -215,6 +228,8 @@ internal class ForYouViewModel(
         val hidden = settings.hiddenKeys()
         val adult = settings.showAdult
         val profileId = settings.profileId
+        // Collections and Live events match the playlist / guide only — paint them before Trakt or TMDB.
+        customShelves.value = loadCustomShelves(profileId, hidden, adult)
         val trakt = container.trakt
         if (trakt.available && trakt.signedIn) {
             val films = trakt.watchlist(shows = false).orEmpty()
@@ -223,10 +238,10 @@ internal class ForYouViewModel(
         }
         if (container.metadata.hasKey()) {
             fillBecauseYouWatched(hidden, adult)
+            fillMoreWith(hidden, adult)
             trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
             trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
         }
-        customShelves.value = loadCustomShelves(profileId, hidden, adult)
     }
 
     private suspend fun loadCustomShelves(
@@ -236,12 +251,46 @@ internal class ForYouViewModel(
     ): List<CustomShelf> {
         val defs = HomeCarousels.visible(container.homeCarousels.get(profileId))
         if (defs.isEmpty()) return emptyList()
+        val guide = events.value.orEmpty()
         return defs.mapNotNull { def ->
             attempt("ForYou", "Couldn't fill custom Home carousel ${def.id}") {
-                val titles = titlesFor(def, hidden, adult)
-                if (titles.isEmpty()) null else CustomShelf(def.id, def.title, titles)
+                when (def.kind) {
+                    HomeCarousels.Kind.LIVE_EVENTS -> {
+                        val matched = Events.matching(guide, def.eventQuery).take(SHELF)
+                        if (matched.isEmpty()) null else CustomShelf(def.id, def.title, events = matched)
+                    }
+
+                    else -> {
+                        val titles = titlesFor(def, hidden, adult)
+                        if (titles.isEmpty()) {
+                            null
+                        } else {
+                            CustomShelf(def.id, def.title, titles = titles, coverUrl = def.coverUrl)
+                        }
+                    }
+                }
             }.getOrNull()
         }
+    }
+
+    /** Rebuilds only the Live events custom shelves when the guide ticks, keeping title shelves. */
+    private suspend fun refreshLiveEventShelves(guide: List<Events.Event>) {
+        val profileId =
+            container.settings.settings
+                .first()
+                .profileId
+        val defs = HomeCarousels.visible(container.homeCarousels.get(profileId)).filter { it.kind == HomeCarousels.Kind.LIVE_EVENTS }
+        if (defs.isEmpty() && customShelves.value.none { it.events.isNotEmpty() }) return
+        val kept = customShelves.value.filter { it.events.isEmpty() }
+        val live =
+            defs.mapNotNull { def ->
+                val matched = Events.matching(guide, def.eventQuery).take(SHELF)
+                if (matched.isEmpty()) null else CustomShelf(def.id, def.title, events = matched)
+            }
+        // Keep Custom Home order: interleave by re-reading all visible defs' positions.
+        val order = HomeCarousels.visible(container.homeCarousels.get(profileId)).map { it.id }
+        val byId = (kept + live).associateBy { it.id }
+        customShelves.value = order.mapNotNull { byId[it] }
     }
 
     private suspend fun titlesFor(
@@ -298,6 +347,39 @@ internal class ForYouViewModel(
                 HomeCarousels.Media.BOTH -> (films + series).take(SHELF)
             }
         }
+
+        HomeCarousels.Kind.COLLECTION -> {
+            collectionTitles(def, hidden, adult)
+        }
+
+        HomeCarousels.Kind.LIVE_EVENTS -> {
+            emptyList()
+        }
+    }
+
+    private suspend fun collectionTitles(
+        def: HomeCarousels.Carousel,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ShelfTitle> {
+        if (def.ownListId > 0) {
+            val ids = container.db.lists().itemIds(def.ownListId)
+            if (ids.isNotEmpty()) {
+                val byId = items.getAll(ids).associateBy { it.id }
+                val movies =
+                    ids
+                        .mapNotNull { byId[it] }
+                        .filter { it.kind == ContentKind.MOVIE.code && (!it.adult || adult) }
+                        .filter { HiddenGroups.key(it.kind, it.groupName) !in hidden }
+                        .take(SHELF)
+                        .map { it.toFilmShelf() }
+                if (movies.isNotEmpty()) return movies
+            }
+        }
+        val lines = HomeCarousels.titleLines(def)
+        if (lines.isEmpty()) return emptyList()
+        val wanted = lines.map { TitleMatch.Wanted(it, TitleMatch.year(it, null)) }
+        return (matchMovies(wanted, hidden, adult) + matchShows(wanted, hidden, adult)).take(SHELF)
     }
 
     /**
@@ -341,7 +423,76 @@ internal class ForYouViewModel(
                 watching.map { it.showName ?: it.name } + films.map { it.lookupName } + series.map { it.lookupName },
             )
         val wanted = BecauseYou.merge(pages, seeds, exclude, SHELF)
-        // Recommendations mix films and shows; match each kind and keep the merged order.
+        becauseYouWatched.value = keepMatchedOrder(wanted, hidden, adult)
+        becauseYouSeed.value = if (becauseYouWatched.value.isEmpty()) null else Titles.display(seeds.first().title)
+    }
+
+    /**
+     * Picks a cast member from Continue watching / favourites whose TMDB person id is already on a cached title, loads
+     * their filmography (cache first), and keeps only playlist matches. Cast without an id is never looked up by name.
+     */
+    private suspend fun fillMoreWith(
+        hidden: List<String>,
+        adult: Boolean,
+    ) {
+        data class TitleCast(
+            val cast: List<MoreWith.CastRef>,
+        )
+
+        suspend fun titleCast(
+            name: String,
+            tv: Boolean,
+        ): TitleCast {
+            val members =
+                container.metadata
+                    .cached(name, tv)
+                    ?.cast
+                    .orEmpty()
+                    .mapNotNull { member ->
+                        val id = member.id?.takeIf { it > 0 } ?: return@mapNotNull null
+                        val person = member.name.trim()
+                        if (person.isEmpty()) null else MoreWith.CastRef(person, id)
+                    }
+            return TitleCast(members)
+        }
+        val watching = continueRows.value.orEmpty()
+        val films = favouriteFilms.value.orEmpty()
+        val series = favouriteShows.value.orEmpty()
+        val people =
+            MoreWith.people(
+                watching.map { titleCast(it.showName ?: it.name, tv = it.showName != null) },
+                films.map { titleCast(it.lookupName, tv = false) },
+                series.map { titleCast(it.lookupName, tv = true) },
+                cast = TitleCast::cast,
+            )
+        if (people.isEmpty()) {
+            moreWith.value = emptyList()
+            moreWithPerson.value = null
+            return
+        }
+        val exclude =
+            MoreWith.excludeKeys(
+                watching.map { it.showName ?: it.name } + films.map { it.lookupName } + series.map { it.lookupName },
+            )
+        for (person in people) {
+            val loaded = container.people.cached(person.personId) ?: container.people.load(person.personId) ?: continue
+            val wanted = MoreWith.wanted(loaded.credits, exclude, SHELF)
+            val matched = keepMatchedOrder(wanted, hidden, adult)
+            if (matched.isEmpty()) continue
+            moreWith.value = matched
+            moreWithPerson.value = loaded.name.ifBlank { person.name }
+            return
+        }
+        moreWith.value = emptyList()
+        moreWithPerson.value = null
+    }
+
+    /** Match films and shows for [wanted], keeping the merged order (recommendations / cast credits mix both). */
+    private suspend fun keepMatchedOrder(
+        wanted: List<TitleMatch.Wanted>,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ShelfTitle> {
         val filmHits = matchMovies(wanted, hidden, adult).associateBy { TitleMatch.key(it.lookupName) }
         val showHits = matchShows(wanted, hidden, adult).associateBy { TitleMatch.key(it.lookupName) }
         val matched = ArrayList<ShelfTitle>(SHELF)
@@ -353,8 +504,7 @@ internal class ForYouViewModel(
             val hit = filmHits[key] ?: showHits[key] ?: continue
             matched += hit
         }
-        becauseYouWatched.value = matched
-        becauseYouSeed.value = if (matched.isEmpty()) null else Titles.display(seeds.first().title)
+        return matched
     }
 
     private suspend fun matchMovies(
@@ -417,11 +567,13 @@ internal data class ShelfTitle(
     val newEpisodes: Int = 0,
 )
 
-/** One custom Home carousel filled with playlist matches. */
+/** One custom Home carousel filled with playlist matches or filtered Live events. */
 internal data class CustomShelf(
     val id: String,
     val title: String,
-    val titles: List<ShelfTitle>,
+    val titles: List<ShelfTitle> = emptyList(),
+    val events: List<Events.Event> = emptyList(),
+    val coverUrl: String = "",
 )
 
 /** One hero page: the picture, the line under the title, and what More info opens. */

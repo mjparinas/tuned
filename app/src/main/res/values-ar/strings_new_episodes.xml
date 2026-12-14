@@ -9,4 +9,13 @@
         <item quantity="many">%1$d جديدة</item>
         <item quantity="other">%1$d جديدة</item>
     </plurals>
+    <string name="new_episodes_channel">حلقات جديدة</string>
+    <plurals name="new_episodes_notice_many">
+        <item quantity="zero">%1$d مسلسلات بها حلقات جديدة</item>
+        <item quantity="one">%1$d مسلسل به حلقات جديدة</item>
+        <item quantity="two">%1$d مسلسلان بهما حلقات جديدة</item>
+        <item quantity="few">%1$d مسلسلات بها حلقات جديدة</item>
+        <item quantity="many">%1$d مسلسلاً بها حلقات جديدة</item>
+        <item quantity="other">%1$d مسلسل بها حلقات جديدة</item>
+    </plurals>
 </resources>

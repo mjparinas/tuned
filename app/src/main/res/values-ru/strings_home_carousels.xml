@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_home_carousels">Своя главная</string>
-    <string name="settings_home_carousels_summary">Создавайте полки из списков Trakt и TMDB Discover</string>
-    <string name="settings_home_carousels_hint">На главной показываются только названия из вашего плейлиста. Ничего не предпросматривает поток. Изменения синхронизируются с аккаунтом Tuned.</string>
+    <string name="settings_home_carousels_summary">Создавайте полки Collection, прямого эфира, Trakt и TMDB Discover</string>
+    <string name="settings_home_carousels_hint">На главной показываются только названия из вашего плейлиста. Карусели прямого эфира фильтруют телегид. Ничего не предпросматривает поток. Изменения синхронизируются с аккаунтом Tuned.</string>
     <string name="settings_home_carousels_from_rows">Создать свои…</string>
     <string name="settings_home_carousels_add">Добавить карусель</string>
     <string name="settings_home_carousels_add_trakt">Добавить список Trakt</string>
     <string name="settings_home_carousels_add_tmdb">Добавить TMDB Discover</string>
-    <string name="settings_home_carousels_empty">Пока нет своих полок. Добавьте список Trakt или ленту TMDB Discover.</string>
-    <string name="settings_home_carousels_unavailable">Войдите в Trakt или используйте сборку с ключом TMDB, чтобы добавить свои полки.</string>
+    <string name="settings_home_carousels_add_collection">Добавить Collection</string>
+    <string name="settings_home_carousels_add_live_events">Добавить прямой эфир</string>
+    <string name="settings_home_carousels_empty">Пока нет своих полок. Добавьте Collection, фильтр прямого эфира, список Trakt или ленту TMDB Discover.</string>
     <string name="settings_home_carousels_edit">Изменить %1$s</string>
     <string name="settings_home_carousels_edit_title">Изменить карусель</string>
     <string name="settings_home_carousels_remove">Удалить</string>
@@ -17,6 +18,8 @@
     <string name="settings_home_carousels_kind">Тип</string>
     <string name="settings_home_carousels_kind_trakt">Список Trakt</string>
     <string name="settings_home_carousels_kind_tmdb">TMDB Discover</string>
+    <string name="settings_home_carousels_kind_collection">Collection</string>
+    <string name="settings_home_carousels_kind_live_events">Прямой эфир</string>
     <string name="settings_home_carousels_title">Название на главной</string>
     <string name="settings_home_carousels_trakt_list">Ваши списки</string>
     <string name="settings_home_carousels_trakt_pick">Выберите список</string>
@@ -35,4 +38,11 @@
     <string name="settings_home_carousels_language_hint">Двухбуквенный код, например en или fr. Пусто значит любой.</string>
     <string name="settings_home_carousels_year_from">С года</string>
     <string name="settings_home_carousels_year_to">По год</string>
+    <string name="settings_home_carousels_own_list">Ваши списки</string>
+    <string name="settings_home_carousels_cover_url">GIF или обложка (необязательно)</string>
+    <string name="settings_home_carousels_cover_url_hint">Ссылка на GIF или кадр. Tuned загружает его мелко, чтобы прокрутка оставалась плавной.</string>
+    <string name="settings_home_carousels_collection_titles">Названия (по одному на строку)</string>
+    <string name="settings_home_carousels_collection_titles_hint">Показываются только названия из плейлиста. Выберите список выше или введите названия здесь.</string>
+    <string name="settings_home_carousels_event_query">Фильтр (необязательно)</string>
+    <string name="settings_home_carousels_event_query_hint">Целое слово, например хоккей или бокс. Пусто — все события в прямом эфире.</string>
 </resources>
