@@ -104,6 +104,7 @@ class AppReset(
                     step("the chosen filters") { c.browseFilters.clear() },
                     step("the Home rows") { c.homeRows.clear() },
                     step("the custom Home carousels") { c.homeCarousels.clear() },
+                    step("the favourite genres") { c.favouriteGenres.clear() },
                     step("the poster layouts") { c.posterLayouts.clear() },
                     step("the recent searches") { c.recentSearches.clear() },
                     step("the channel scan report") { c.channelScan.forgetReport() },

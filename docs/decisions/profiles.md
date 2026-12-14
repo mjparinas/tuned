@@ -4,11 +4,11 @@ Melvin (2026-11-17) asked for "profiles and pin lock". The parental PIN for adul
 
 ## What a profile keeps
 
-Each profile has its own **favourites, watch history (Continue Watching and watched marks) and seen episodes** ("new episodes"). Everything else is shared: the playlist and guide, settings, downloads, channel health and the saved logins. One household shares one provider account, so splitting the playlist or settings would only add work. The filters chosen on Live TV, Movies and Shows are each profile's own too, kept on the device until changed ([playlist](playlist.md), Melvin, 2026-11-21).
+Each profile has its own **favourites, watch history (Continue Watching and watched marks) and seen episodes** ("new episodes"). Everything else is shared: the playlist and guide, settings, downloads, channel health and the saved logins. One household shares one provider account, so splitting the playlist or settings would only add work. The filters chosen on Live TV, Movies and Shows are each profile's own too, kept on the device until changed ([playlist](playlist.md), Melvin, 2026-11-21). **Favourite genres** for For you shelves are per profile as well (Melvin, 2026-12-13: SWIPTV-inspired), encoded beside Home rows in the Tuned account backup — not a household setting.
 
 - The profiles live in Room (`profiles`), and the one in use is a single row in `current_profile`. Every list query reads that row in SQL, so a switch refreshes every list, pager and Continue Watching row at once with no code passing a profile id around. Writes go through DAO methods that stamp the profile in use.
 - The profile in use is mirrored into DataStore (`profile_id`, `kids_profile`, `profile_count`) so the first frame knows it without opening the database. `ProfileRepository` writes both and puts the mirror right at start. The mirror is never backed up.
-- **Profiles sync between devices** (Melvin, 2026-11-19): every profile, its avatar and PIN hash, and everything it keeps travel in the backup, so a TV restored from the Tuned account has the phone's profiles ([accounts](accounts.md)).
+- **Profiles sync between devices** (Melvin, 2026-11-19): every profile, its avatar and PIN hash, and everything it keeps travel in the backup, so a TV restored from the Tuned account has the phone's profiles ([accounts](accounts.md)). Favourite genres ride on each profile as `favouriteGenres` (`FavouriteGenreStore` / `ProfileSync`), blank in older copies meaning none.
 - Upgrading (database version 13) gives everything already saved to the first profile, named "Me" until renamed.
 
 ## Kids profiles
@@ -16,6 +16,7 @@ Each profile has its own **favourites, watch history (Continue Watching and watc
 - Only kids and family categories show: groups with kid, child, cartoon, family, junior, disney, nick, baby, animation or boomerang in the name, plus live channels whose own name has one of those words (except family and animation, which match grown-up channels such as "Family Guy 24/7"). `core/KidsContent` holds the rule; the SQL in `Daos.kt` applies it, and a test checks the two agree.
 - Adult categories never show, even with the parental PIN.
 - There's no Settings button on Home, and profiles can't be added, changed or removed from a kids profile.
+- **Favourite genres on kids** (2026-12-13): the picker and For you shelves only keep family-safe TMDB genres (`FavouriteGenres.KIDS_SAFE` — Animation, Adventure, Comedy, Documentary, Family, Fantasy, Music). Horror and the rest are never offered; a grown-up copy's unsafe picks are dropped when read for a kids profile.
 - **Leaving a kids profile asks for the parental PIN** (or the target profile's own PIN), including from "Who's watching?" at start. So a kids profile can't be made without a parental PIN: saving the first one asks to set it.
 
 ## PIN locks
