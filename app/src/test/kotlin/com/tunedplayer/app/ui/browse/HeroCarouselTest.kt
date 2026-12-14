@@ -1,5 +1,6 @@
 package com.tunedplayer.app.ui.browse
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,5 +17,11 @@ class HeroCarouselTest {
         // Scheduling from settled (4) matches the resting slide; from current (5) skips ahead.
         assertEquals(4, heroNextPage(3, 6))
         assertEquals(5, heroNextPage(4, 6))
+    }
+
+    @Test
+    fun heroHeightIsAFixedShareOfTheWindow() {
+        assertEquals(268.8f, heroCarouselHeight(480.dp).value, 0.01f)
+        assertEquals(448f, heroCarouselHeight(800.dp).value, 0.01f)
     }
 }
