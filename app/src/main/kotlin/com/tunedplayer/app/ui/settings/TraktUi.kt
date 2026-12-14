@@ -6,11 +6,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Trakt
+import com.tunedplayer.app.data.OAuthTokenStore
 import com.tunedplayer.app.data.TraktAccount
 
 class TraktViewModel(
     app: Application,
-) : ScrobblerViewModel<TraktAccount.Session, TraktAccount.DeviceCode>(
+) : ScrobblerViewModel<OAuthTokenStore.Session, TraktAccount.DeviceCode>(
         app = app,
         historyImport = app.container.traktImport,
         tag = "TraktSettings",
@@ -20,7 +21,7 @@ class TraktViewModel(
     override val session = account.session
     override val scrobble = account.scrobbleOn
 
-    override fun username(session: TraktAccount.Session): String? = session.username
+    override fun username(session: OAuthTokenStore.Session): String? = session.username
 
     override suspend fun requestCode(): TraktAccount.DeviceCode? = account.requestCode()
 
