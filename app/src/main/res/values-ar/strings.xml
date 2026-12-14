@@ -502,6 +502,9 @@
     <string name="settings_check_updates_summary">التحقق من GitHub بحثًا عن إصدارات جديدة عند فتح Tuned (مرة كل ساعة على الأكثر) وأثناء التحديثات في الخلفية</string>
     <string name="settings_gestures">الإيماءات</string>
     <string name="settings_gestures_summary">اسحب يسارًا للسطوع ويمينًا لمستوى الصوت. انقر مرتين على الجانبين للتخطي. اسحب لتغيير القناة.</string>
+    <string name="settings_vod_scrub_preview">معاينات التمرير</string>
+    <string name="settings_vod_scrub_preview_summary">أثناء تمرير فيلم أو حلقة، اعرض صورة مصغرة قرب شريط التمرير من البث نفسه. التلفزيون المباشر لا يعرض واحدة</string>
+    <string name="player_scrub_preview">معاينة عند %1$s</string>
     <string name="settings_reconnect">إعادة الاتصال تلقائيًا</string>
     <string name="settings_reconnect_summary">عندما ينقطع البث أو يعود الاتصال، أعِد تشغيله من حيث كان</string>
     <string name="gesture_brightness">السطوع %1$d%%</string>

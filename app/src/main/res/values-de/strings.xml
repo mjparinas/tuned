@@ -426,6 +426,9 @@
     <string name="settings_check_updates_summary">Beim Öffnen von Tuned (höchstens stündlich) und bei Hintergrundaktualisierungen auf GitHub nach neuen Versionen suchen</string>
     <string name="settings_gestures">Gesten</string>
     <string name="settings_gestures_summary">Links ziehen für Helligkeit, rechts für Lautstärke. Doppelt auf die Seiten tippen zum Springen. Wischen zum Senderwechsel.</string>
+    <string name="settings_vod_scrub_preview">Vorschaubilder beim Spulen</string>
+    <string name="settings_vod_scrub_preview_summary">Beim Spulen eines Films oder einer Folge ein Vorschaubild neben dem Seek-Balken aus demselben Stream zeigen. Live-TV zeigt keines</string>
+    <string name="player_scrub_preview">Vorschau bei %1$s</string>
     <string name="settings_reconnect">Automatisch neu verbinden</string>
     <string name="settings_reconnect_summary">Wenn ein Stream abbricht oder die Verbindung zurückkommt, dort weitermachen, wo er war</string>
     <string name="gesture_brightness">Helligkeit %1$d %%</string>

@@ -478,6 +478,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "background_play",
     "media_buttons",
     "player_gestures",
+    // Android Media3 VOD scrub thumbnails; TVs keep the preference until their players draw the same preview.
+    "vod_scrub_preview",
     "landscape_playback",
     // Phone-only haptic on channel change (Android View tick); TVs have nothing to vibrate.
     "channel_zap_haptic",

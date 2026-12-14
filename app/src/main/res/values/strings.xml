@@ -484,6 +484,9 @@
     <string name="settings_check_updates_summary">Check GitHub for new versions when Tuned opens (at most hourly) and during background refreshes</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Drag left for brightness, right for volume. Double-tap the sides to skip. Swipe to change channel.</string>
+    <string name="settings_vod_scrub_preview">Scrubbing previews</string>
+    <string name="settings_vod_scrub_preview_summary">While scrubbing a film or episode, show a thumbnail near the seek bar from the same stream. Live TV never shows one</string>
+    <string name="player_scrub_preview">Preview at %1$s</string>
     <string name="settings_reconnect">Reconnect automatically</string>
     <string name="settings_reconnect_summary">When a stream drops or the connection comes back, start it again where it was</string>
     <string name="gesture_brightness">Brightness %1$d%%</string>
