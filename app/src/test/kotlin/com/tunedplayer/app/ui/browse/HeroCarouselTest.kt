@@ -20,6 +20,20 @@ class HeroCarouselTest {
     }
 
     @Test
+    fun metaLineJoinsKindGenreYearAndRuntime() {
+        assertEquals(
+            "Movie · Drama · 2023 · 2h 8m",
+            heroMetaLine("Movie", "Drama", "2023", "2h 8m"),
+        )
+    }
+
+    @Test
+    fun metaLineSkipsBlankParts() {
+        assertEquals("Show · 2024", heroMetaLine("Show", "  ", "2024", null))
+        assertEquals("", heroMetaLine(null, null, null, null))
+    }
+
+    @Test
     fun heroHeightIsAFixedShareOfTheWindow() {
         assertEquals(268.8f, heroCarouselHeight(480.dp).value, 0.01f)
         assertEquals(448f, heroCarouselHeight(800.dp).value, 0.01f)

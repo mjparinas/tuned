@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
- * On a short 16:9 TV the phone hero copy (tall top pad + three overview lines) outgrew the cinema band, so the
+ * On a short 16:9 TV the phone hero copy (tall top pad + denser meta) outgrew the cinema band, so the
  * bottom-aligned column clipped the badge and title above Play. Melvin's Shield lays out at about 853 by 480 dp.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -46,6 +46,7 @@ class HeroCarouselTvTest {
                     Box(Modifier.fillMaxSize().testTag(ROOT_TAG)) {
                         HeroCarousel(
                             slides = listOf(SLIDE),
+                            autoAdvance = false,
                             onPlay = {},
                             onMoreInfo = {},
                         )
@@ -88,8 +89,11 @@ class HeroCarouselTvTest {
                 badge = R.string.for_you_hero_continue,
                 year = "2024",
                 rating = 8.1,
+                genre = "Drama",
+                runtime = "2h 8m",
+                certification = "PG-13",
                 overview =
-                    "A long harbour town overview that would force three body lines on a phone and used to push the " +
+                    "A long harbour town overview that would force several body lines on a phone and used to push the " +
                         "badge and title above the clipped cinema band on a short television.",
                 image = null,
                 itemId = 1L,

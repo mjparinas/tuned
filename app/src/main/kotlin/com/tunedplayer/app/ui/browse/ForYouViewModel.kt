@@ -200,12 +200,15 @@ internal class ForYouViewModel(
             networkDone.value = true
         }
         viewModelScope.launchSafely("ForYou") {
-            container.quietStart.await()
             hero.collect { slides ->
                 for (slide in slides) {
                     if (!askedArt.add(slide.key)) continue
                     launchSafely("ForYou") {
-                        val meta = container.metadata.summary(slide.lookupName, slide.tv) ?: return@launchSafely
+                        // Device cache first so year, genre, runtime and age rating paint without waiting on the network.
+                        container.metadata.cached(slide.lookupName, slide.tv)?.let { blurbs.value += slide.key to it }
+                        // Network / shared-cache fill waits on QuietStart so the first frame never stalls.
+                        container.quietStart.await()
+                        val meta = container.metadata.details(slide.lookupName, slide.tv) ?: return@launchSafely
                         blurbs.value += slide.key to meta
                     }
                 }
@@ -583,6 +586,12 @@ internal data class HeroSlide(
     val badge: Int,
     val year: String?,
     val rating: Double?,
+    /** Primary TMDB genre when the device cache has one. */
+    val genre: String?,
+    /** Running time as TMDB formats it ("2h 8m"), when known. */
+    val runtime: String?,
+    /** Age rating from TMDB (PG-13, TV-14, …); null when unknown. */
+    val certification: String?,
     val overview: String?,
     val image: String?,
     val itemId: Long?,
@@ -671,6 +680,9 @@ private fun Pick.toSlide(meta: Metadata?) = HeroSlide(
     badge = badge,
     year = meta?.year ?: year?.toString(),
     rating = meta?.rating,
+    genre = meta?.genres?.firstOrNull(),
+    runtime = meta?.runtime,
+    certification = meta?.certification,
     overview = meta?.overview,
     image = meta?.backdrop ?: image,
     itemId = itemId,
