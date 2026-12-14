@@ -23,7 +23,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
@@ -129,7 +128,10 @@ class PlayerActivity : FragmentActivity() {
         ReconnectWhenOnline(this) {
             lifecycleScope.launchSafely("Player") {
                 val p = player ?: return@launchSafely
+                // After a capped failure only Try again opens a stream (ban prevention).
+                if (extras.failure.shown) return@launchSafely
                 if (cast?.casting != true && (p.playerError != null || p.playbackState == Player.STATE_IDLE)) {
+                    PlaybackErrors.cancelReconnect()
                     liveRetries = 0
                     loading.show(getString(R.string.player_reconnecting), busy = true)
                     p.prepare()
@@ -619,9 +621,8 @@ class PlayerActivity : FragmentActivity() {
         val renderers = TunedRenderersFactory(this) { settings.audioDelayMs }
         return ExoPlayer
             .Builder(this, renderers)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(http, PlayerSetup.extractors()).setSubtitleParserFactory(subtitleTiming.parsers),
-            ).setLoadControl(PlayerSetup.loadControl(settings, live = live))
+            .setMediaSourceFactory(PlayerSetup.mediaSources(http, subtitleTiming.parsers))
+            .setLoadControl(PlayerSetup.loadControl(settings, live = live))
             .setTrackSelector(PlayerSetup.trackSelector(this, settings))
             .setSeekBackIncrementMs(settings.seekBackMs)
             .setSeekForwardIncrementMs(settings.seekForwardMs)
