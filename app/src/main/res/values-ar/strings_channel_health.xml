@@ -32,6 +32,22 @@
         <item quantity="many">%1$d لم يُحكم عليها</item>
         <item quantity="other">%1$d لم يُحكم عليها</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="zero">%1$d مخفية</item>
+        <item quantity="one">%1$d مخفية</item>
+        <item quantity="two">%1$d مخفية</item>
+        <item quantity="few">%1$d مخفية</item>
+        <item quantity="many">%1$d مخفية</item>
+        <item quantity="other">%1$d مخفية</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="zero">%1$d مُستعادة</item>
+        <item quantity="one">%1$d مُستعادة</item>
+        <item quantity="two">%1$d مُستعادة</item>
+        <item quantity="few">%1$d مُستعادة</item>
+        <item quantity="many">%1$d مُستعادة</item>
+        <item quantity="other">%1$d مُستعادة</item>
+    </plurals>
     <string name="health_stopped_internet">توقف الفحص لأن الإنترنت كان مقطوعًا. لم تُلَم أي قناة على ذلك.</string>
     <string name="health_stopped_server">توقف الفحص لأن الخادم لم يكن يرسل أي بث. لم تُلَم أي قناة على ذلك.</string>
     <string name="health_stopped_busy">توقف الفحص لأن حسابك كان يستخدم كل اتصالاته، على الأرجح على جهاز آخر. حاول مرة أخرى لاحقًا.</string>

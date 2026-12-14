@@ -5,6 +5,9 @@
     <string name="grid_now">Jetzt</string>
     <string name="grid_today">Heute</string>
     <string name="grid_no_guide">Kein Programm</string>
+    <string name="guide_coverage_empty_time">Kein Programm für diese Zeit</string>
+    <string name="guide_coverage_empty_day">Dein Programm deckt diesen Tag nicht ab</string>
+    <string name="guide_coverage_hint">Versuch %1$s, oder füge unter Einstellungen › %2$s einen zusätzlichen Programm-Link hinzu.</string>
     <string name="timeline_show">Wischbaren Guide anzeigen</string>
     <string name="timeline_on_now">Jetzt</string>
     <string name="timeline_next">Als Nächstes</string>

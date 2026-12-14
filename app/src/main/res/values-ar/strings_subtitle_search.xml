@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">جارٍ البحث عن ترجمات…</string>
     <string name="subtitle_search_downloading">جارٍ تنزيل الترجمات…</string>
     <string name="subtitle_search_added">أُضيفت ترجمات من OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">ترجمات مثل الحلقة السابقة</string>
     <string name="subtitle_search_none">لم يُعثر على ترجمات لهذا الفيديو</string>
     <string name="subtitle_search_no_key">البحث عن الترجمات غير متاح في هذا الإصدار</string>
     <string name="subtitle_search_bad_key">رفض OpenSubtitles مفتاح هذا التطبيق. حاول مرة أخرى بعد التحديث القادم.</string>

@@ -34,6 +34,10 @@ const sporty = new RegExp(
 /** Whether a channel's name or category marks it as sport, pay-per-view or an event slot. */
 export const sportyChannel = (name: string, group: string): boolean => sporty.test(`${group} ${name}`);
 
+/** Live radio / audio stations (core/RadioChannels.kt) — never hidden by a scan; no picture to wait for. */
+const radio = /\b(radio|radios|fm|am)\b|\b\d+(\.\d+)?\s*fm\b|\bfm\s*\d|\b\d+\s*am\b/i;
+export const radioChannel = (name: string, group: string): boolean => radio.test(`${group} ${name}`);
+
 const matchTitle = /\S.*\s(vs?\.?|@|at)\s.*\S/i;
 const eventWords = new RegExp(
     "\\b(ufc \\d+|ufc fight night|fight night|ppv|pay[- ]per[- ]view|grand prix|gp|super bowl|stanley cup|world series|" +

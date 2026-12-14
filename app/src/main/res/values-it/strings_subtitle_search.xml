@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Ricerca dei sottotitoli…</string>
     <string name="subtitle_search_downloading">Download dei sottotitoli…</string>
     <string name="subtitle_search_added">Sottotitoli aggiunti da OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">Sottotitoli come nell\'episodio precedente</string>
     <string name="subtitle_search_none">Nessun sottotitolo trovato per questo video</string>
     <string name="subtitle_search_no_key">La ricerca dei sottotitoli non è disponibile in questa build</string>
     <string name="subtitle_search_bad_key">OpenSubtitles ha rifiutato la chiave di questa app. Riprova dopo il prossimo aggiornamento.</string>

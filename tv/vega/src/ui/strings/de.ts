@@ -114,6 +114,8 @@ export const de: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("de")} funktionieren`,
     healthFailed: (n: number) => `${n.toLocaleString("de")} fehlgeschlagen`,
     healthUnsure: (n: number) => `${n.toLocaleString("de")} nicht bewertet`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("de")} ausgeblendet`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("de")} wiederhergestellt`,
     healthStoppedInternet: "Der Scan stoppte, weil das Internet ausgefallen war. Kein Sender wurde dafür verantwortlich gemacht.",
     healthStoppedServer: "Der Scan stoppte, weil der Server keine Streams sendete. Kein Sender wurde dafür verantwortlich gemacht.",
     healthStoppedBusy:

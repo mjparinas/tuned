@@ -20,6 +20,14 @@
         <item quantity="one">%1$d का फ़ैसला नहीं हुआ</item>
         <item quantity="other">%1$d का फ़ैसला नहीं हुआ</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d छिपा</item>
+        <item quantity="other">%1$d छिपाए</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d बहाल</item>
+        <item quantity="other">%1$d बहाल</item>
+    </plurals>
     <string name="health_stopped_internet">स्कैन रुक गया क्योंकि इंटरनेट बंद था। इसके लिए किसी चैनल को दोष नहीं दिया गया।</string>
     <string name="health_stopped_server">स्कैन रुक गया क्योंकि सर्वर कोई स्ट्रीम नहीं भेज रहा था। इसके लिए किसी चैनल को दोष नहीं दिया गया।</string>
     <string name="health_stopped_busy">स्कैन रुक गया क्योंकि आपका खाता अपने सभी कनेक्शन इस्तेमाल कर रहा था, शायद किसी दूसरे डिवाइस पर। बाद में फिर कोशिश करें।</string>
