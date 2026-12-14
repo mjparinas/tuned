@@ -217,7 +217,7 @@ class SimklAccount(
         target: Simkl.Target,
         progress: Double,
     ) {
-        if (!available || !scrobbleFlow.value) return
+        if (!available || !scrobbleFlow.value || !Incognito.allowsHistoryWrites()) return
         val token = token() ?: return
         val body =
             buildJsonObject {

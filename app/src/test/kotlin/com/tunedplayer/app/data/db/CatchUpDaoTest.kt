@@ -41,4 +41,48 @@ class CatchUpDaoTest {
         assertEquals(3, db.catchUp().days(CatchUp.key(link)).first())
         assertEquals(7, db.catchUp().days(CatchUp.key("http://h/live/u/p/42.ts")).first(), "Xtream channels still match by stream id")
     }
+
+    @Test
+    fun catchUpChannelsArePlaylistOrder() = runTest {
+        db.items().insertAll(
+            listOf(
+                item(10, "Later", sort = 2),
+                item(3, "First", sort = 0),
+                item(7, "Middle", sort = 1),
+                item(9, "No catch-up", sort = 3),
+            ),
+        )
+        db.catchUp().insertItems(listOf(CatchUpItemEntity(7), CatchUpItemEntity(3), CatchUpItemEntity(10)))
+
+        assertEquals(
+            listOf(3L to "First", 7L to "Middle", 10L to "Later"),
+            db
+                .catchUp()
+                .catchUpChannels()
+                .first()
+                .map { it.id to it.name },
+        )
+    }
+
+    private fun item(
+        id: Long,
+        name: String,
+        sort: Int,
+    ) = ItemEntity(
+        id = id,
+        kind = 0,
+        name = name,
+        searchName = name.lowercase(),
+        groupName = "News",
+        region = "CA",
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/$id",
+        tvgId = "ch$id",
+        showKey = null,
+        showName = null,
+        season = null,
+        episode = null,
+        sortOrder = sort,
+    )
 }

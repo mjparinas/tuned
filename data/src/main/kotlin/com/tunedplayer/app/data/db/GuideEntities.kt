@@ -35,6 +35,13 @@ data class CatchUpItemEntity(
     @PrimaryKey val itemId: Long,
 )
 
+/** A catch-up channel for the guide page's logo strip (id, name and logo only). */
+data class CatchUpChannel(
+    val id: Long,
+    val name: String,
+    val logo: String?,
+)
+
 /**
  * A live channel that keeps recordings, replaced on every playlist refresh. Xtream channels (`tv_archive`) are keyed
  * by stream id; plain M3U channels by [com.tunedplayer.app.core.CatchUp.key] with their link template in [source]

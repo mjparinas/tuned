@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -70,6 +71,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.CatchUp
+import com.tunedplayer.app.data.db.CatchUpChannel
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -120,12 +122,19 @@ class GuideViewModel(
         viewModelScope.launchSafely("Guide") { channel.value = db.items().get(id) }
     }
 
+    /** Switches the guide to another catch-up channel from the logo strip without a new navigation entry. */
+    fun selectChannel(id: Long) = load(id)
+
     /** Days of recordings the channel keeps (catch-up), 0 for none. */
     val catchUpDays: StateFlow<Int> =
         channel
             .filterNotNull()
             .flatMapLatest { c -> db.catchUp().days(CatchUp.key(c.url)).map { it ?: 0 } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Catch-up channels for the logo strip; empty when the playlist has none. */
+    val catchUpChannels: StateFlow<List<CatchUpChannel>> =
+        db.catchUp().catchUpChannels().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** What's on now and next; on a catch-up channel, also what's been on within its recordings. */
     val programmes: StateFlow<List<ProgrammeEntity>> =
@@ -237,6 +246,7 @@ fun GuideScreen(
     val programmes by vm.programmes.collectAsStateWithLifecycle()
     val favourite by vm.favourite.collectAsStateWithLifecycle()
     val catchUpDays by vm.catchUpDays.collectAsStateWithLifecycle()
+    val catchUpChannels by vm.catchUpChannels.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val locks = LocalChannelLocks.current
     val resources = LocalResources.current
@@ -250,6 +260,9 @@ fun GuideScreen(
     val haptics = hapticsOn()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val channelId = channel?.id ?: itemId
+    // Logo strip only on catch-up channels (or when switching among them); keeps ordinary guide pages quiet.
+    val showCatchUpStrip = catchUpChannels.isNotEmpty() && catchUpChannels.any { it.id == channelId }
     // Setting a reminder says so for a moment, without a pop-up to dismiss (Melvin, 2026-12-05).
     val reminderSet: (ProgrammeEntity, Int) -> Unit = { p, lead ->
         val message =
@@ -346,7 +359,7 @@ fun GuideScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { onPlay(itemId) },
+                onClick = { onPlay(channelId) },
                 icon = { Icon(Icons.Filled.PlayArrow, null) },
                 text = { Text(stringResource(R.string.watch_now)) },
             )
@@ -354,10 +367,23 @@ fun GuideScreen(
     ) { padding ->
         if (programmes.isEmpty()) {
             Column(Modifier.padding(padding)) {
-                ChannelActions(itemId)
+                if (showCatchUpStrip) {
+                    CatchUpChannelStrip(catchUpChannels, selectedId = channelId, onSelect = vm::selectChannel)
+                }
+                ChannelActions(channelId)
                 Text(
                     stringResource(R.string.guide_empty),
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(
+                        R.string.guide_coverage_hint,
+                        stringResource(R.string.settings_refresh_now),
+                        stringResource(R.string.settings_page_guide),
+                    ),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -372,115 +398,137 @@ fun GuideScreen(
             }
         // With catch-up the list starts in the past, so it opens on what's on now.
         val listState = rememberLazyListState()
-        var scrolled by remember { mutableStateOf(false) }
-        LaunchedEffect(rows) {
-            if (!scrolled) {
+        var scrolledFor by remember { mutableStateOf<Long?>(null) }
+        LaunchedEffect(channelId, rows) {
+            if (scrolledFor != channelId) {
                 val current = rows.indexOfFirst { it.first.stop > now }
                 // One past it, since the channel's buttons are the list's first item.
                 if (current > 0) listState.scrollToItem(current + 1)
-                scrolled = true
+                scrolledFor = channelId
             }
         }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
-            item(key = "actions") { ChannelActions(itemId) }
-            items(rows, key = { it.first.rowId }) { (p, label, header) ->
-                val onNow = p.start <= now && p.stop > now
-                val replay = !onNow && CatchUp.available(p.start, now, catchUpDays)
-                // A locked channel's recordings sit behind the same PIN as the channel.
-                val watchAgain = { locks.orPlay(itemId) { PlayerActivity.catchUp(context, itemId, p.title, p.start, p.stop) } }
-                Column {
-                    if (header) {
-                        Text(
-                            stringResource(R.string.grid_day_zone, label, times.zoneName(p.start)),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
-                        )
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (showCatchUpStrip) {
+                CatchUpChannelStrip(catchUpChannels, selectedId = channelId, onSelect = vm::selectChannel)
+            }
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                state = listState,
+                contentPadding = PaddingValues(bottom = 96.dp),
+            ) {
+                item(key = "actions") { ChannelActions(channelId) }
+                items(rows, key = { it.first.rowId }) { (p, label, header) ->
+                    val onNow = p.start <= now && p.stop > now
+                    val replay = !onNow && CatchUp.available(p.start, now, catchUpDays)
+                    // A locked channel's recordings sit behind the same PIN as the channel.
+                    val watchAgain = {
+                        locks.orPlay(channelId) { PlayerActivity.catchUp(context, channelId, p.title, p.start, p.stop) }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (onNow) {
-                                        Modifier.background(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                ).focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
-                                .clickable(enabled = onNow || replay) { if (onNow) onPlay(itemId) else watchAgain() }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                    ) {
-                        Text(
-                            times.time(p.start),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.widthIn(min = 64.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
+                    Column {
+                        if (header) {
                             Text(
-                                if (onNow) stringResource(R.string.guide_on_now, p.title) else p.title,
-                                style = MaterialTheme.typography.bodyLarge,
+                                stringResource(R.string.grid_day_zone, label, times.zoneName(p.start)),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
                             )
-                            p.description?.let {
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (onNow) {
+                                            Modifier.background(
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    ).focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
+                                    .clickable(enabled = onNow || replay) {
+                                        if (onNow) onPlay(channelId) else watchAgain()
+                                    }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                times.time(p.start),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.widthIn(min = 64.dp),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
                                 Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
+                                    if (onNow) stringResource(R.string.guide_on_now, p.title) else p.title,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
+                                // One-line synopsis when the guide still has one (descriptions are usually dropped on import).
+                                p.description?.takeIf { it.isNotBlank() }?.let { synopsis ->
+                                    Text(
+                                        synopsis,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-                        }
-                        if (replay) {
-                            IconButton(onClick = watchAgain) {
+                            if (replay) {
+                                IconButton(onClick = watchAgain) {
+                                    Icon(
+                                        Icons.Filled.Replay,
+                                        contentDescription = stringResource(R.string.catchup_watch),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
+                            // Recording is Premium, as the player's Record button is (docs/decisions/premium.md).
+                            // A short press records once; a long press (or the sheet) offers Record series.
+                            if (p.stop > now) {
+                                val recorded = ScheduledRecordings.key(channelId, p.start) in recording
+                                @OptIn(ExperimentalFoundationApi::class)
                                 Icon(
-                                    Icons.Filled.Replay,
-                                    contentDescription = stringResource(R.string.catchup_watch),
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    if (recorded) Icons.Filled.FiberManualRecord else Icons.Filled.RadioButtonUnchecked,
+                                    contentDescription =
+                                        stringResource(
+                                            if (recorded) R.string.recording_cancel else R.string.recording_set,
+                                        ),
+                                    tint = if (recorded) RECORD_RED else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier =
+                                        Modifier
+                                            .size(48.dp)
+                                            .combinedClickable(
+                                                role = Role.Button,
+                                                hapticFeedbackEnabled = haptics,
+                                                onClick = { recordOnce(p) },
+                                                onLongClick = { if (!recorded) longRecord(p) },
+                                            ).padding(12.dp),
                                 )
                             }
-                        }
-                        // Recording is Premium, as the player's Record button is (docs/decisions/premium.md).
-                        // A short press records once; a long press (or the sheet) offers Record series.
-                        if (p.stop > now) {
-                            val recorded = channel?.let { ScheduledRecordings.key(it.id, p.start) in recording } == true
-                            @OptIn(ExperimentalFoundationApi::class)
-                            Icon(
-                                if (recorded) Icons.Filled.FiberManualRecord else Icons.Filled.RadioButtonUnchecked,
-                                contentDescription =
-                                    stringResource(
-                                        if (recorded) R.string.recording_cancel else R.string.recording_set,
-                                    ),
-                                tint = if (recorded) RECORD_RED else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier =
-                                    Modifier
-                                        .size(48.dp)
-                                        .combinedClickable(
-                                            role = Role.Button,
-                                            hapticFeedbackEnabled = haptics,
-                                            onClick = { recordOnce(p) },
-                                            onLongClick = { if (!recorded) longRecord(p) },
-                                        ).padding(12.dp),
-                            )
-                        }
-                        if (p.start > now) {
-                            val reminded = channel?.let { Reminders.key(it.id, p.start) in scheduled } == true
-                            IconButton(onClick = {
-                                tick()
-                                toggleReminder(p)
-                            }) {
-                                // The bell pops as it rings on or off, like the favourite heart.
-                                PopIcon(
-                                    on = reminded,
-                                    onIcon = Icons.Filled.Notifications,
-                                    offIcon = Icons.Filled.NotificationsNone,
-                                    contentDescription = stringResource(if (reminded) R.string.reminder_cancel else R.string.remind_me),
-                                    tint = if (reminded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            if (p.start > now) {
+                                val reminded = Reminders.key(channelId, p.start) in scheduled
+                                IconButton(onClick = {
+                                    tick()
+                                    toggleReminder(p)
+                                }) {
+                                    // The bell pops as it rings on or off, like the favourite heart.
+                                    PopIcon(
+                                        on = reminded,
+                                        onIcon = Icons.Filled.Notifications,
+                                        offIcon = Icons.Filled.NotificationsNone,
+                                        contentDescription =
+                                            stringResource(if (reminded) R.string.reminder_cancel else R.string.remind_me),
+                                        tint =
+                                            if (reminded) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                    )
+                                }
                             }
                         }
                     }

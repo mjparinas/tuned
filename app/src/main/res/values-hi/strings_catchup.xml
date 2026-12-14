@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="catchup_watch">शुरुआत से देखें</string>
+    <string name="catchup_channels">कैच-अप चैनल</string>
+    <string name="a11y_catchup_channel">%1$s का कैच-अप</string>
 </resources>

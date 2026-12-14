@@ -462,6 +462,9 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "recent_searches",
     // Android Search everything across playlist copies; TVs keep the preference until they search caches the same way.
     "search_all_playlists",
+    // For you Featured density (Android Home rows); TVs keep the preference until For you wires the same toggles.
+    "show_for_you_hero",
+    "hero_auto_advance",
     // Refresh and guide: phone network policy or Android-only guide options.
     "guide_refresh_hours",
     // Quiet new-episode shade notices are Android-only; TVs keep the shelf and leave this in the backup.
