@@ -241,6 +241,15 @@ class BrowseScreenshots : Screenshots() {
         },
     )
 
+    /** For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). */
+    @Test
+    fun forYouHeroHidden() = shot(
+        "browse-for-you-hero-hidden",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME, showForYouHero = false),
+    )
+
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
     @Test
     fun forYouCustomize() = shot(

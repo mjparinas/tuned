@@ -532,6 +532,8 @@ fun HomeScreen(
                                         onOpenEvents = onOpenEvents,
                                         onTune = onTune,
                                         homeRows = homeRows,
+                                        showHero = settings.showForYouHero,
+                                        heroAutoAdvance = settings.heroAutoAdvance,
                                         onCustomize = onCustomizeHomeRows.takeUnless { settings.kidsProfile },
                                     )
                                 }
