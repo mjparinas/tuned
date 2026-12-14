@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Любимые жанры</string>
+    <string name="settings_favourite_genres_summary">Выберите жанры для полок «Для вас» в этом профиле</string>
+    <string name="settings_favourite_genres_hint">«Для вас» показывает полку «Потому что вам нравится…» для каждого выбранного жанра из названий уже на этом устройстве. Оставьте пустым, если полки жанров не нужны. Изменения синхронизируются с аккаунтом Tuned.</string>
+    <string name="settings_favourite_genres_hint_kids">В детском профиле предлагаются только семейные жанры. «Для вас» показывает полку «Потому что вам нравится…» для каждого выбранного. Оставьте пустым, если полки жанров не нужны.</string>
+    <string name="settings_favourite_genres_clear">Очистить</string>
+    <string name="for_you_because_you_like">Потому что вам нравится %1$s</string>
+</resources>

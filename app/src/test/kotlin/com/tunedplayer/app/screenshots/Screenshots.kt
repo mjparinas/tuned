@@ -29,6 +29,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.BrowseFilterStore
+import com.tunedplayer.app.data.FavouriteGenreStore
 import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.PosterLayoutStore
@@ -88,6 +89,7 @@ abstract class Screenshots {
             BrowseFilterStore(app).clear()
             HomeRowStore(app).clear()
             HomeCarouselStore(app).clear()
+            FavouriteGenreStore(app).clear()
             PosterLayoutStore(app).clear()
         }
     }
