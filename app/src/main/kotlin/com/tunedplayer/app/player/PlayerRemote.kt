@@ -2,6 +2,7 @@ package com.tunedplayer.app.player
 
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.annotation.OptIn
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
