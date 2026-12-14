@@ -24,7 +24,11 @@ export function inferSport(title) {
     if (/\b(nhl|hockey|stanley cup)\b/i.test(t)) return "Ice_Hockey";
     if (/\b(nba|basketball|wnba)\b/i.test(t)) return "Basketball";
     if (/\b(nfl|super bowl|cfl|college football)\b/i.test(t)) return "American_Football";
-    if (/\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league)\b/i.test(t)) {
+    if (
+        /\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league|europa league|nwsl|afc|wfc|fc)\b/i.test(
+            t,
+        )
+    ) {
         return "Soccer";
     }
     if (/\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b/i.test(t)) return "Tennis";
