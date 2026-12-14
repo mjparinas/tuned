@@ -6,9 +6,11 @@ import { OFFSETS, isFixed, label } from "@tuned/shared/guide-apply";
 import { guideChannelChoices, searchGuideChannels } from "@tuned/shared/guide-picker";
 import { guideByChannel, guideFixes, saveGuideFix } from "../app.ts";
 import { useStore } from "../state.ts";
-import { t } from "../strings.ts";
+import { GUIDE_FIX_COPY } from "@tuned/shared/strings/guide-fix-copy";
+import { language, t } from "../strings.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
-import { gfc } from "./guide-fix-copy.ts";
+
+const gfc = GUIDE_FIX_COPY[language];
 
 export { GuideOffsetRow } from "./guide-offset-row.tsx";
 
