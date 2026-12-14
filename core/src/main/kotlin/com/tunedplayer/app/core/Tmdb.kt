@@ -72,12 +72,6 @@ object Tmdb {
         return "$API/search/${if (tv) "tv" else "movie"}?query=${enc(query.title)}$year&include_adult=false${apiKey(key)}"
     }
 
-    fun videos(
-        id: Long,
-        tv: Boolean,
-        key: String,
-    ): String = "$API/${if (tv) "tv" else "movie"}/$id/videos?${apiKey(key).removePrefix("&")}"
-
     /**
      * Everything for the details page in one answer: genres, runtime, trailers, cast, the title logos and the age
      * rating (a film's `release_dates`, a show's `content_ratings`), in the device's [language] (a two-letter code),
