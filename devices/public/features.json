@@ -71,11 +71,11 @@
         },
         {
           "title": "Cancel a refresh",
-          "body": "Coming soon: stop a refresh you started, with a clear cancelled message; scheduled refreshes keep their schedule."
+          "body": "Stop a refresh you started, with a clear cancelled message; scheduled refreshes keep their schedule."
         },
         {
           "title": "A clearer playlist switcher",
-          "body": "Coming soon: find the active playlist and switch to another with clearer status and progress."
+          "body": "Find the active playlist and switch to another with clearer status and progress."
         }
       ]
     },
@@ -110,23 +110,23 @@
         },
         {
           "title": "Favourite genres",
-          "body": "Coming soon: choose genres per profile on Android for Because you like shelves, with family-safe choices for kids."
+          "body": "Choose genres per profile on Android for Because you like shelves, with family-safe choices for kids."
         },
         {
           "title": "More detail on Featured",
-          "body": "Coming soon: genre, year, runtime and age rating when available on Android, plus a quiet glow drawn from the artwork."
+          "body": "Genre, year, runtime and age rating when available on Android, plus a quiet glow drawn from the artwork."
         },
         {
           "title": "A quieter Home",
-          "body": "Coming soon: hide Featured on Android or stop its automatic slide changes while keeping manual browsing."
+          "body": "Hide Featured on Android or stop its automatic slide changes while keeping manual browsing."
         },
         {
           "title": "A starting screen for each device",
-          "body": "Coming soon: let your phone open For you and your TV open Live TV, without account sync changing either choice."
+          "body": "Let your phone open For you and your TV open Live TV, without account sync changing either choice."
         },
         {
           "title": "Channels for this time of day",
-          "body": "Coming soon: an Android on-now shelf for morning, afternoon, evening or late night, drawn from your guide, favourites and recent channels."
+          "body": "An Android on-now shelf for morning, afternoon, evening or late night, drawn from your guide, favourites and recent channels."
         }
       ]
     },
@@ -149,7 +149,7 @@
         },
         {
           "title": "Quick filters that stick",
-          "body": "Sports, PPV, News, Kids, quality, on now, guide, catch-up and watched — kept per profile until you change them. Coming soon: quality and type chips on Android channel rows make them easier to scan."
+          "body": "Sports, PPV, News, Kids, quality, on now, guide, catch-up and watched — kept per profile until you change them. Quality and type chips on Android channel rows make them easier to scan."
         },
         {
           "title": "Channel numbers and flip back",
@@ -207,27 +207,27 @@
         },
         {
           "title": "Catch-up TV",
-          "body": "Replay past programmes when your provider supports catch-up. Coming soon: on Android, switch catch-up channels from a logo strip above programmes grouped by day."
+          "body": "Replay past programmes when your provider supports catch-up. On Android, switch catch-up channels from a logo strip above programmes grouped by day."
         },
         {
           "title": "Find a match, choose a channel",
-          "body": "Coming soon: Android sport filters, a match sheet with ranked broadcasts, and team badges and league names when available."
+          "body": "Android sport filters, a match sheet with ranked broadcasts, and team badges and league names when available."
         },
         {
           "title": "Keep the channel Tune found",
-          "body": "Coming soon: save a working Tune result on Android to Favourites, or to your own list with Premium, for next time."
+          "body": "Save a working Tune result on Android to Favourites, or to your own list with Premium, for next time."
         },
         {
           "title": "Hide individual channels",
-          "body": "Coming soon: on Android, hide a channel without hiding its whole group, undo it, or show it again in Settings."
+          "body": "On Android, hide a channel without hiding its whole group, undo it, or show it again in Settings."
         },
         {
           "title": "When the guide runs out",
-          "body": "Coming soon: a clear Android message when the cached guide does not cover the time or day, with tips to fill the gap."
+          "body": "A clear Android message when the cached guide does not cover the time or day, with tips to fill the gap."
         },
         {
           "title": "Radio with a face",
-          "body": "Coming soon: audio-only live stations on Android show their name and artwork, and radio-named channels stay out of scan hiding."
+          "body": "Audio-only live stations on Android show their name and artwork, and radio-named channels stay out of scan hiding."
         }
       ]
     },
@@ -262,7 +262,7 @@
         },
         {
           "title": "Skip intro and credits",
-          "body": "Buttons that learn each show’s intro and credits. Coming soon: the remote lands on each button when it appears, so OK alone skips."
+          "body": "Buttons that learn each show’s intro and credits. The remote lands on each button when it appears, so OK alone skips."
         },
         {
           "title": "Downloads",
@@ -292,15 +292,15 @@
         },
         {
           "title": "Similar titles",
-          "body": "Coming soon: related films and shows below Cast on Android, matched to titles in your playlist."
+          "body": "Related films and shows below Cast on Android, matched to titles in your playlist."
         },
         {
           "title": "Download speed at a glance",
-          "body": "Coming soon: live speed, percentage and clearer pause and resume controls on download posters on phones and tablets."
+          "body": "Live speed, percentage and clearer pause and resume controls on download posters on phones and tablets."
         },
         {
           "title": "Skip recap",
-          "body": "Coming soon: skip a show’s recap with its own button and adjustable skip length, learning from your manual skips."
+          "body": "Skip a show’s recap with its own button and adjustable skip length, learning from your manual skips."
         }
       ]
     },
@@ -363,27 +363,27 @@
         },
         {
           "title": "Caption presets",
-          "body": "Coming soon: choose a ready-made caption style on Android or save your own style to use again."
+          "body": "Choose a ready-made caption style on Android or save your own style to use again."
         },
         {
           "title": "Remember subtitle picks",
-          "body": "Coming soon: a subtitle you choose for a show on Android helps find a matching OpenSubtitles file for its next episode when in-stream captions are missing."
+          "body": "A subtitle you choose for a show on Android helps find a matching OpenSubtitles file for its next episode when in-stream captions are missing."
         },
         {
           "title": "Languages in your order",
-          "body": "Coming soon: rank preferred audio and caption languages, and let the first available match win."
+          "body": "Rank preferred audio and caption languages, and let the first available match win."
         },
         {
           "title": "Preview while seeking",
-          "body": "Coming soon: Android film and episode thumbnails above the seek bar, using the same player and connection. No live-TV or casting previews."
+          "body": "Android film and episode thumbnails above the seek bar, using the same player and connection. No live-TV or casting previews."
         },
         {
           "title": "Choose how live TV starts",
-          "body": "Coming soon: on Android, wait for the buffer, or start sooner and briefly slow playback while it fills, on the same connection."
+          "body": "On Android, wait for the buffer, or start sooner and briefly slow playback while it fills, on the same connection."
         },
         {
           "title": "Clearer playback failures",
-          "body": "Coming soon: plain-language Android errors and Try again, with retries stopped when the provider refuses a stream or the format cannot play."
+          "body": "Plain-language Android errors and Try again, with retries stopped when the provider refuses a stream or the format cannot play."
         },
         {
           "title": "Channel changes your way",
@@ -410,7 +410,7 @@
         },
         {
           "title": "Cinematic title pages",
-          "body": "TV browsing pairs posters with details. Coming soon: every film and show opens its full cinematic page across Android phones, tablets and TVs."
+          "body": "TV browsing pairs posters with details. Every film and show opens its full cinematic page across Android phones, tablets and TVs."
         },
         {
           "title": "Search with the remote",
@@ -438,7 +438,7 @@
         },
         {
           "title": "Your remote, your shortcuts",
-          "body": "Coming soon: on Android TV and Fire OS, remap double-press Play/Pause and live D-pad actions, with a separate map for each device."
+          "body": "On Android TV and Fire OS, remap double-press Play/Pause and live D-pad actions, with a separate map for each device."
         }
       ]
     },
@@ -487,20 +487,20 @@
         },
         {
           "title": "A quicker list picker",
-          "body": "Coming soon: choose Favourites or a Premium list on Android with the last-used list first; optional double-tap to favourite on phones and tablets."
+          "body": "Choose Favourites or a Premium list on Android with the last-used list first; optional double-tap to favourite on phones and tablets."
         },
         {
           "title": "Tidy channel names",
-          "body": "Coming soon: review local rename suggestions on phones and tablets, approve one or apply the set. No AI service needed.",
+          "body": "Review local rename suggestions on phones and tablets, approve one or apply the set. No AI service needed.",
           "premium": true
         },
         {
           "title": "Save several channels together",
-          "body": "Coming soon: select several channels in the phone channel list to favourite at once, or add them to a Premium list."
+          "body": "Select several channels in the phone channel list to favourite at once, or add them to a Premium list."
         },
         {
           "title": "Profile shortcuts and Incognito",
-          "body": "Coming soon: the Android profile menu brings switching and refresh together, with a session mode that skips watch history and Trakt or Simkl scrobbles. Kids profiles only offer profile switching."
+          "body": "The Android profile menu brings switching and refresh together, with a session mode that skips watch history and Trakt or Simkl scrobbles. Kids profiles only offer profile switching."
         }
       ]
     },
