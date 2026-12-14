@@ -265,6 +265,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val pullTick = rememberTick(HapticFeedbackType.GestureThresholdActivate)
     val undoLabel = stringResource(R.string.group_hidden_undo)
+    val refreshCancelled = stringResource(R.string.settings_refresh_cancelled)
     // Hiding a category says so with Undo, rather than a toast that can't take it back.
     val onGroupHidden: (ContentKind, String, String) -> Unit = { kind, group, message ->
         scope.launch {
@@ -276,6 +277,13 @@ fun HomeScreen(
                     duration = SnackbarDuration.Long,
                 )
             if (result == SnackbarResult.ActionPerformed) vm.unhideGroup(kind, group)
+        }
+    }
+    val onCancelRefresh: () -> Unit = {
+        vm.cancelRefresh()
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(refreshCancelled)
         }
     }
 
@@ -413,19 +421,19 @@ fun HomeScreen(
                             }
                         when {
                             firstRun && progress != null -> {
-                                RefreshBar(checkNotNull(progress))
+                                RefreshBar(checkNotNull(progress), onCancel = onCancelRefresh)
                             }
 
                             firstRun -> {
-                                RefreshStarting()
+                                RefreshStarting(onCancel = onCancelRefresh)
                             }
 
                             requestedProgress != null -> {
-                                RefreshBar(checkNotNull(requestedProgress))
+                                RefreshBar(checkNotNull(requestedProgress), onCancel = onCancelRefresh)
                             }
 
                             pending -> {
-                                RefreshStarting()
+                                RefreshStarting(onCancel = onCancelRefresh)
                             }
 
                             quietProgress != null -> {
@@ -486,11 +494,11 @@ fun HomeScreen(
                         }
 
                         requestedProgress != null -> {
-                            RefreshBar(checkNotNull(requestedProgress))
+                            RefreshBar(checkNotNull(requestedProgress), onCancel = onCancelRefresh)
                         }
 
                         pending -> {
-                            RefreshStarting()
+                            RefreshStarting(onCancel = onCancelRefresh)
                         }
 
                         quietProgress != null -> {

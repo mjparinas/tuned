@@ -50,8 +50,8 @@ class UpdateScreenshots : Screenshots() {
     /** Settings › Simkl › Import watched history, from the tap to how it ended. */
     @Test fun simklImport() = part("settings-simkl-import", "Fetching shows from Simkl") { SimklImportRows() }
 
-    /** Home's bar between asking for a refresh and its first report. */
-    @Test fun refreshStarting() = part("browse-refresh-starting", "Starting the refresh") { Column { RefreshStarting() } }
+    /** Home's bar between asking for a refresh and its first report, with Cancel. */
+    @Test fun refreshStarting() = part("browse-refresh-starting", "Starting the refresh") { Column { RefreshStarting(onCancel = {}) } }
 }
 
 @Composable
@@ -114,6 +114,7 @@ private fun BusyRows() {
             stringResource(R.string.settings_refresh_now),
             SyncText.describe(context, SyncProgress(SyncProgress.Step.DownloadPlaylist, 6_200_000, 18_500_000)),
         ) { RowSpinner() }
+        SettingRow(stringResource(R.string.settings_refresh_now), stringResource(R.string.settings_refresh_cancelled))
         SettingRow(stringResource(R.string.settings_clear_history), stringResource(R.string.settings_history_cleared))
         SettingRow(stringResource(R.string.trakt_import), stringResource(R.string.trakt_import_films)) { RowSpinner() }
         SettingRow(stringResource(R.string.trakt_import), stringResource(R.string.trakt_import_marking, 42, 318)) { RowSpinner() }
