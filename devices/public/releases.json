@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.47.0",
+      "date": "2026-12-13",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Share TMDB and MDBList metadata across accounts"
+        },
+        {
+          "kind": "fixed",
+          "text": "Finish hero gallery auto-advance instead of stopping halfway"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show placeholder poster when covers are missing or loading"
+        }
+      ]
+    },
+    {
       "version": "2.46.0",
       "date": "2026-12-13",
       "changes": [
