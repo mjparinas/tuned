@@ -5,6 +5,7 @@
     <string name="details_resume">Продолжить</string>
     <string name="details_play_source">Смотреть из</string>
     <string name="details_cast">В ролях</string>
+    <string name="details_similar">Похожие названия</string>
     <string name="play_now">Смотреть сейчас</string>
     <string name="details_age_rating">Возрастной рейтинг %1$s</string>
     <string name="details_no_key">В этой сборке рейтинги, описания и трейлеры недоступны.</string>

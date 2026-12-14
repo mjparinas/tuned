@@ -5,6 +5,7 @@
     <string name="details_resume">Riprendi</string>
     <string name="details_play_source">Riproduci da</string>
     <string name="details_cast">Cast</string>
+    <string name="details_similar">Titoli simili</string>
     <string name="play_now">Riproduci ora</string>
     <string name="details_age_rating">Classificazione %1$s</string>
     <string name="details_no_key">In questa build valutazioni, trame e trailer non sono disponibili.</string>
