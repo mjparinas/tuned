@@ -453,3 +453,163 @@ export class OpenSubtitlesClient {
         throw new SubtitleFailed("offline");
     }
 }
+
+/** Caption languages Settings › Subtitles cycles through, matching Android's Captions language list. */
+export const CAPTION_LANGUAGES = [
+    "",
+    "en",
+    "fr",
+    "es",
+    "de",
+    "it",
+    "pt",
+    "ar",
+    "hi",
+    "zh",
+    "ja",
+    "ko",
+    "tl",
+    "ru",
+    "tr",
+    "pl",
+    "nl",
+] as const;
+
+export interface ExternalSubs {
+    readonly itemId: string;
+    readonly language: string;
+    readonly cues: readonly Cue[];
+}
+
+export interface SubtitleTarget {
+    readonly itemId: string;
+    readonly name: string;
+    readonly showName?: string | null;
+    readonly season?: number | null;
+    readonly episode?: number | null;
+    readonly year?: number | null;
+    readonly tmdbId?: () => Promise<number | null> | number | null;
+}
+
+export interface SubtitleControllerHooks {
+    onChange?: (subs: ExternalSubs | null) => void;
+    onAutoFindProblem?: (problem: SubtitleProblem) => void;
+    onBackupError?: (error: unknown) => void;
+}
+
+/**
+ * Shared OpenSubtitles controller for Samsung Tizen and Vega OS: manages session auto-find deduplication,
+ * saved SRT loading, search + result capping, cue lookup, and account backup adoption.
+ */
+export class SubtitleController {
+    readonly client: OpenSubtitlesClient;
+    private readonly hooks: SubtitleControllerHooks;
+    private readonly tried = new Set<string>();
+    current: ExternalSubs | null = null;
+
+    constructor(client: OpenSubtitlesClient, hooks: SubtitleControllerHooks = {}) {
+        this.client = client;
+        this.hooks = hooks;
+    }
+
+    get available(): boolean {
+        return this.client.available;
+    }
+
+    async searchFor(target: SubtitleTarget, captionLanguage: string): Promise<{ search: Search; results: Result[] }> {
+        const tmdbId = target.tmdbId ? await Promise.resolve(target.tmdbId()).catch(() => null) : null;
+        const search = buildSearch({
+            name: target.name,
+            showName: target.showName ?? null,
+            season: target.season ?? null,
+            episode: target.episode ?? null,
+            year: target.year ?? null,
+            tmdbId,
+            captionLanguage,
+        });
+        const results = await this.client.search(search);
+        return { search, results: results.slice(0, MAX_RESULTS) };
+    }
+
+    async applyResult(itemId: string, search: Search, result: Result): Promise<ExternalSubs> {
+        const text = await this.client.download(itemId, result, search.language);
+        return this.setExternal(itemId, search.language, text);
+    }
+
+    async loadSaved(itemId: string): Promise<ExternalSubs | null> {
+        const saved = await this.client.saved(itemId);
+        if (!saved) return null;
+        return this.setExternal(itemId, saved.language, saved.text);
+    }
+
+    clear(): void {
+        this.current = null;
+        this.hooks.onChange?.(null);
+    }
+
+    clearTried(): void {
+        this.tried.clear();
+    }
+
+    /** The cue for the current playhead in milliseconds, or null. */
+    lineAt(atMs: number, itemId?: string): string | null {
+        const subs = this.current;
+        if (!subs) return null;
+        if (itemId !== undefined && subs.itemId !== itemId) return null;
+        return cueAt(subs.cues, atMs);
+    }
+
+    /**
+     * Quiet auto-find when captions would show and the stream has none (Settings › Subtitles).
+     * Always loads a previously saved SRT first when `loadSavedWhenOff` is true; otherwise only when auto-find runs.
+     */
+    async maybeAutoFind(
+        target: SubtitleTarget,
+        options: { hasTextTrack?: boolean; autoSubtitles: boolean; captionLanguage: string; loadSavedWhenOff?: boolean },
+    ): Promise<ExternalSubs | null> {
+        if (!this.client.available) return null;
+        if (this.current?.itemId === target.itemId) return this.current;
+        try {
+            if (options.loadSavedWhenOff) {
+                const saved = await this.loadSaved(target.itemId);
+                if (saved) return saved;
+            }
+            if (!options.autoSubtitles || options.hasTextTrack || this.tried.has(target.itemId)) return null;
+            this.tried.add(target.itemId);
+            if (!options.loadSavedWhenOff) {
+                const saved = await this.loadSaved(target.itemId);
+                if (saved) return saved;
+            }
+            const { search, results } = await this.searchFor(target, options.captionLanguage);
+            const best = results[0];
+            if (!best) return null;
+            return await this.applyResult(target.itemId, search, best);
+        } catch (error) {
+            const problem = error instanceof SubtitleFailed ? error.problem : "offline";
+            this.hooks.onAutoFindProblem?.(problem);
+            return null;
+        }
+    }
+
+    async adoptFromBackup(text: string): Promise<boolean> {
+        try {
+            return await this.client.adopt(subtitlesFromBackup(text));
+        } catch (error) {
+            this.hooks.onBackupError?.(error);
+            return false;
+        }
+    }
+
+    async forget(): Promise<void> {
+        await this.client.forgetAccount().catch(() => undefined);
+        this.clear();
+        this.tried.clear();
+    }
+
+    private setExternal(itemId: string, language: string, text: string): ExternalSubs {
+        const subs: ExternalSubs = { itemId, language, cues: parseSrt(text) };
+        this.current = subs;
+        this.hooks.onChange?.(subs);
+        return subs;
+    }
+}

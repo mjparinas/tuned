@@ -1,6 +1,5 @@
 // The app's state below the screens: playlists, the lists read from the device, the guide, refresh with its steps,
 // the Tuned account and Premium. Screens read the stores here and call the functions; nothing here draws.
-import { forgetServices, readServices, takeServicesFromBackup } from "./services.ts";
 import { forgetSubtitles, takeSubtitlesFromBackup } from "./subtitles.ts";
 import {
     LastChannels,
@@ -305,7 +304,7 @@ export async function start(): Promise<void> {
         undefined,
     );
     ready.set(true);
-    void readServices();
+    void import("./services.ts").then((m) => m.readServices());
     // Network work waits until the first screen is up (speed.md › QuietStart).
     setTimeout(() => {
         void safely(
@@ -467,7 +466,7 @@ export async function signOutEverything(): Promise<void> {
     lockSession.relock();
     backup.set({ busy: false, result: null });
     await safely("SignOut", clearEverything, undefined);
-    await safely("SignOut", forgetServices, undefined);
+    await safely("SignOut", () => import("./services.ts").then((m) => m.forgetServices()), undefined);
     await safely("SignOut", forgetSubtitles, undefined);
     await safely("SignOut", forgetKey, undefined);
     playlists.set([]);
@@ -1166,7 +1165,7 @@ export async function takeBackup(text: string, { settingsAlreadyApplied = false 
     }
     await loadFavourites();
     libraryVersion.set((v) => v + 1);
-    await takeServicesFromBackup(text);
+    await import("./services.ts").then((m) => m.takeServicesFromBackup(text));
     await takeSubtitlesFromBackup(text);
 }
 
