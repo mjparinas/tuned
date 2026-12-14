@@ -5,6 +5,9 @@
     <string name="grid_now">Ahora</string>
     <string name="grid_today">Hoy</string>
     <string name="grid_no_guide">Sin guía</string>
+    <string name="guide_coverage_empty_time">No hay guía para esta hora</string>
+    <string name="guide_coverage_empty_day">Tu guía no cubre este día</string>
+    <string name="guide_coverage_hint">Prueba %1$s, o añade un enlace de guía extra en Ajustes › %2$s.</string>
     <string name="timeline_show">Mostrar la guía deslizable</string>
     <string name="timeline_on_now">Ahora</string>
     <string name="timeline_next">A continuación</string>
