@@ -1,6 +1,7 @@
 // One stream connection, ever (Melvin, 2026-11-17: "i dont want to get banned"; scope.md). Each TV app's player
 // (AVPlay on Tizen, Vega's VideoPlayer) sits behind this guard: the old stream is closed, and that close has finished,
-// before the next one opens. Nothing prefetches and nothing previews.
+// before the next one opens, and a newer request cancels an older one that is still waiting. Nothing prefetches and
+// nothing previews. `@tuned/shared/player`.
 
 /** What an app's player must do. `close` resolves only once the old connection is really shut. */
 export interface StreamPlayer {
@@ -11,6 +12,7 @@ export interface StreamPlayer {
 export class OneConnection {
     private readonly player: StreamPlayer;
     private queue: Promise<unknown> = Promise.resolve();
+    private generation = 0;
     private current: string | null = null;
     /** Opens in flight or playing: never more than 1 (the device smoke test's rule, on the TV). */
     open = 0;
@@ -27,20 +29,25 @@ export class OneConnection {
     }
 
     /**
-     * Closes whatever plays, then opens `url`. Calls run in order, so channel up pressed five times quickly closes
-     * and opens one after another and never overlaps. A failed open leaves nothing open and rejects.
+     * Closes whatever plays, then opens `url`. A later `play` or `stop` supersedes any queued open that hasn't
+     * started yet (returns `false` without opening), so channel up pressed five times quickly opens only the final
+     * channel and never overlaps. A failed open leaves nothing open and rejects.
      */
-    play(url: string, options: { headers?: Record<string, string>; startAt?: number } = {}): Promise<void> {
-        const run = this.queue.then(async () => {
+    play(url: string, options: { headers?: Record<string, string>; startAt?: number } = {}): Promise<boolean> {
+        const mine = ++this.generation;
+        const run = this.queue.then(async (): Promise<boolean> => {
             await this.shut();
+            if (mine !== this.generation) return false;
             this.open++;
             this.highest = Math.max(this.highest, this.open);
             try {
                 await this.player.open(url, { headers: options.headers ?? {}, startAt: options.startAt ?? 0 });
                 this.current = url;
+                return true;
             } catch (error) {
                 await this.player.close().catch(() => undefined);
-                this.open--;
+                this.open = Math.max(0, this.open - 1);
+                this.current = null;
                 throw error;
             }
         });
@@ -48,8 +55,9 @@ export class OneConnection {
         return run;
     }
 
-    /** Closes the stream, after anything already queued. */
+    /** Closes the stream, cancelling any queued opens before it. */
     stop(): Promise<void> {
+        this.generation++;
         const run = this.queue.then(() => this.shut());
         this.queue = run.catch(() => undefined);
         return run;

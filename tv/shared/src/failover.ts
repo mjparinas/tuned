@@ -345,3 +345,146 @@ export class BackupSearch {
         this.cancelProbe = undefined;
     }
 }
+
+export interface LiveReconnectHooks {
+    /** Whether auto-reconnect is enabled in Settings. */
+    autoReconnect: () => boolean;
+    /** Whether backup copies are enabled in Settings. */
+    backupCopies: () => boolean;
+    /** Timeout for trying each backup copy, in ms. */
+    timeoutMs: () => number;
+    /** Returns the currently active live channel id, so a stale retry timer doesn't fire on another channel. */
+    currentChannelId: () => string | null;
+    /** Returns all visible live channels for finding backup copies. */
+    liveChannels: () => Promise<readonly CopyChannel[]> | readonly CopyChannel[];
+    /** Replays the same channel on a reconnect attempt. */
+    replay: (channelId: string) => Promise<void> | void;
+    /** Switches playback to a backup copy id. */
+    swapTo: (copyId: string) => Promise<void> | void;
+    /** Updates the player note during reconnect attempts ("Reconnecting… (1 of 5)"). */
+    onReconnecting: (attempt: number, of: number) => void;
+    /** Updates the player note during backup search ("Trying a backup copy (1 of 3)"), or null to clear. */
+    onBackupStatus: (at: { at: number; of: number } | null) => void;
+    /** Called when a backup copy starts playing. */
+    onBackupFound: (copyId: string) => void;
+    /** Called when all backup copies fail. */
+    onBackupGiveUp: () => void;
+    /** Called when retries and backups are exhausted with no backup search started. */
+    onExhausted?: (channelId: string) => void;
+    /** Optional health lookup & feedback for ranking copies. */
+    healthOf?: (id: string) => { okAt: number; deadAt: number };
+    onMarkFailed?: (id: string) => Promise<void> | void;
+    onMarkPlayed?: (id: string) => Promise<void> | void;
+    /** Timer hook (injected so shared stays free of DOM/Node timer types). */
+    schedule: (ms: number, fn: () => void) => () => void;
+    logReconnect?: (attempt: number, of: number) => void;
+}
+
+/**
+ * Shared live-stream reconnect and backup-copy controller wrapping [BackupSearch].
+ * Handles retry backoff, stale-generation cancellation, backup copy search, and exhaustion callbacks.
+ */
+export class LiveReconnectController {
+    private readonly hooks: LiveReconnectHooks;
+    private readonly backups: BackupSearch;
+    private liveRetries = 0;
+    private pictured = false;
+    private generation = 0;
+    private cancelTimer: (() => void) | undefined;
+
+    constructor(hooks: LiveReconnectHooks) {
+        this.hooks = hooks;
+        this.backups = new BackupSearch({
+            swapTo: (id) => hooks.swapTo(id),
+            onStatus: (at) => hooks.onBackupStatus(at),
+            onFound: (id) => {
+                void hooks.onMarkPlayed?.(id);
+                hooks.onBackupFound(id);
+            },
+            onGiveUp: () => hooks.onBackupGiveUp(),
+            onDead: (id) => void hooks.onMarkFailed?.(id),
+            timeoutMs: () => hooks.timeoutMs(),
+            schedule: (ms, fn) => hooks.schedule(ms, fn),
+        });
+    }
+
+    get searching(): boolean {
+        return this.backups.searching;
+    }
+
+    /** Called when a channel is opened. Resets retries & pictured unless keeping retries for the same channel. */
+    reset(channelId: string, options: { keepRetries?: boolean; previousId?: string | null } = {}): void {
+        this.clearTimer();
+        this.generation++;
+        const sameChannel = options.keepRetries === true || (options.previousId !== undefined && options.previousId === channelId);
+        if (!sameChannel) {
+            this.liveRetries = 0;
+            this.pictured = false;
+        }
+        this.backups.onChannelChanged(channelId);
+    }
+
+    /** Called when video starts showing for `channelId`. */
+    pictureShown(channelId: string): void {
+        this.pictured = true;
+        this.liveRetries = 0;
+        if (this.backups.searching) this.backups.pictured();
+        else void this.hooks.onMarkPlayed?.(channelId);
+    }
+
+    /**
+     * Handles a live stream drop or open failure. Returns true when handled (retry scheduled or backup search active),
+     * false when exhausted so the caller can show the failure state.
+     */
+    async handleDrop(channel: CopyChannel): Promise<boolean> {
+        if (this.backups.searching) {
+            this.backups.failCurrent();
+            return true;
+        }
+        const backupOn = this.hooks.backupCopies();
+        const tries = retryLimit(!this.pictured, backupOn);
+        if (this.hooks.autoReconnect() && this.liveRetries < tries) {
+            this.liveRetries++;
+            const attempt = this.liveRetries;
+            const mine = ++this.generation;
+            this.hooks.onReconnecting(attempt, tries);
+            this.hooks.logReconnect?.(attempt, tries);
+            this.clearTimer();
+            await new Promise<void>((resolve) => {
+                this.cancelTimer = this.hooks.schedule(reconnectDelayMs(attempt), resolve);
+            });
+            this.cancelTimer = undefined;
+            if (mine !== this.generation || this.hooks.currentChannelId() !== channel.id) return true;
+            await this.hooks.replay(channel.id);
+            return true;
+        }
+        if (afterRetries(true, backupOn) === "backups") {
+            await this.hooks.onMarkFailed?.(channel.id);
+            const all = await this.hooks.liveChannels();
+            const ids = findCopies(channel, all, {
+                backupCopies: true,
+                health: this.hooks.healthOf,
+            });
+            if (this.backups.begin(ids)) return true;
+        }
+        this.hooks.onExhausted?.(channel.id);
+        return false;
+    }
+
+    cancel(): void {
+        this.clearTimer();
+        this.generation++;
+        this.backups.cancel();
+    }
+
+    release(): void {
+        this.clearTimer();
+        this.generation++;
+        this.backups.release();
+    }
+
+    private clearTimer(): void {
+        this.cancelTimer?.();
+        this.cancelTimer = undefined;
+    }
+}
