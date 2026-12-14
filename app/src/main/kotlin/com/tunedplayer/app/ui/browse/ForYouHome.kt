@@ -57,6 +57,7 @@ import com.tunedplayer.app.ui.common.rememberShelfListState
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.events.EventSportGlyph
+import com.tunedplayer.app.ui.events.palette
 import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.library.FavouriteCardView
 
@@ -550,6 +551,8 @@ private fun EventCard(
             times.isToday(event.start, now) -> times.time(event.start)
             else -> times.dayTime(event.start)
         }
+    val sport = Events.sportKind(event.title)
+    val palette = sport.palette()
     Column(
         Modifier
             .width(220.dp)
@@ -563,10 +566,10 @@ private fun EventCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(EventCardShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(palette.tile),
             contentAlignment = Alignment.Center,
         ) {
-            EventSportGlyph(Events.sportKind(event.title))
+            EventSportGlyph(sport, tint = palette.glyph)
         }
         Text(
             whenLabel,

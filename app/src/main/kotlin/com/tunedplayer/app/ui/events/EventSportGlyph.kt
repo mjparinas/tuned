@@ -12,9 +12,9 @@ import androidx.compose.material.icons.filled.SportsMotorsports
 import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -23,14 +23,37 @@ import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.Events
 
+/**
+ * Glyph + soft tile colours for a sport on For you (and matching Live events chips). Each kind gets its own pair so
+ * shelves aren't a wall of the same accent.
+ */
+data class SportPalette(
+    val glyph: Color,
+    val tile: Color,
+)
+
+/** Distinct colours per [Events.Sport] — soft tiles, brighter glyphs. */
+fun Events.Sport.palette(): SportPalette = when (this) {
+    Events.Sport.SOCCER -> SportPalette(glyph = Color(0xFF4ADE80), tile = Color(0xFF14532D))
+    Events.Sport.BASKETBALL -> SportPalette(glyph = Color(0xFFFB923C), tile = Color(0xFF7C2D12))
+    Events.Sport.HOCKEY -> SportPalette(glyph = Color(0xFF7DD3FC), tile = Color(0xFF0C4A6E))
+    Events.Sport.AMERICAN_FOOTBALL -> SportPalette(glyph = Color(0xFFFBBF24), tile = Color(0xFF78350F))
+    Events.Sport.BASEBALL -> SportPalette(glyph = Color(0xFFF87171), tile = Color(0xFF7F1D1D))
+    Events.Sport.TENNIS -> SportPalette(glyph = Color(0xFFA3E635), tile = Color(0xFF3F6212))
+    Events.Sport.BOXING -> SportPalette(glyph = Color(0xFFFB7185), tile = Color(0xFF9F1239))
+    Events.Sport.COMBAT -> SportPalette(glyph = Color(0xFFC084FC), tile = Color(0xFF581C87))
+    Events.Sport.MOTORSPORT -> SportPalette(glyph = Color(0xFFF97316), tile = Color(0xFF9A3412))
+    Events.Sport.OTHER -> SportPalette(glyph = Color(0xFFA78BFA), tile = Color(0xFF4C1D95))
+}
+
 /** Sport glyph for Live events: inferred from the title only — never league or team art. */
 @Composable
 fun EventSportGlyph(
     sport: Events.Sport,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
+    tint: Color = sport.palette().glyph,
 ) {
-    val tint = MaterialTheme.colorScheme.primary
     val iconMod = modifier.size(size)
     if (sport == Events.Sport.BOXING) {
         Icon(painterResource(R.drawable.ic_sport_boxing), contentDescription = null, tint = tint, modifier = iconMod)
@@ -39,7 +62,7 @@ fun EventSportGlyph(
     }
 }
 
-/** Store-safe sport chip label (behavioural names only — no league brands). */
+/** Sport chip label (behavioural names — Soccer, Boxing, …). */
 fun Events.Sport.labelRes(): Int = when (this) {
     Events.Sport.SOCCER -> R.string.events_sport_soccer
     Events.Sport.BASKETBALL -> R.string.events_sport_basketball
