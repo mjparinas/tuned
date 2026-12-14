@@ -82,3 +82,11 @@ Melvin asked to "fix sentry errors"; Tuned had no Sentry then, so the coordinato
 ## Device smoke test (2026-11-18)
 
 From the gap review Melvin asked for ("what else are we missing"): the app had JVM tests only, so nothing checked the real screens or the one-connection rule end to end. `:smoketest` installs the github debug app on an emulator (a Gradle managed device, Pixel 6, API 34 ATD image) and drives it with UI Automator against `:fakeprovider`, a stand-in provider on the loopback that serves a generated playlist and a 30 second test clip at about the speed it plays, so a stream connection stays open the way a live channel's does. It clears the app's data, adds the playlist link from the welcome screen, waits for the channels, plays one, changes channel twice with the remote's channel key, and goes back to Live TV. It fails if two stream connections were ever open at the same moment. CI runs it on every pull request as **Device smoke test**, part of "CI passed". No real login or playlist is involved. Gradle Managed Devices do not support android-tv images, so Android TV stays covered by Robolectric TV-qualifier tests and a real box ([TV](tv.md)).
+
+## CI reliability (2026-12-13)
+
+Audit of recent CI: almost every red "Lint, static analysis and unit tests" run that survived a workflow re-run was a real bug (lint typos, unused strings, compile errors). The recoveries that were true flakes were **Samsung TV** (cold `:tvcore` Gradle plugin resolve, Playwright e2e timing) and similar infrastructure. Policy:
+
+- **Fix product flakes at the cause** (unit tests, detekt, spotless, Android Lint, Formatting). Never retry those.
+- **Infrastructure steps retry once**, then fail: `scripts/retry-once.sh` wraps the device smoke Gradle task, Samsung `:tvcore` and e2e, Vega screenshots / `.vpkg` build, and the website axe check. The Samsung e2e's play waits also check `readyState` so a slow first frame under CI load is not a miss.
+- **Job-level second chance only for flaky-prone jobs**: `ci-rerun-failed.yml` re-runs Device smoke / Samsung TV / Vega once after attempt 1, and only when no deterministic job failed beside them — so a broken unit test stays red without burning another emulator hour.

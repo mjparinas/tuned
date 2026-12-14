@@ -105,10 +105,28 @@ class TitleGenresTest {
         assertEquals(1, server.requestCount, "TMDB's earlier 'nothing matched' isn't asked again")
     }
 
+    /** A row kept before genres existed: [MetadataEntity.genreMask] stays null so [TitleGenres] asks again. */
     private fun old(
         key: String,
         found: Boolean,
-    ) = MetadataEntity(key, found, false, if (found) 1 else 0, key.substringAfter('|'), null, null, 7.0, null, null, "", null, "", null, 0)
+    ) = MetadataEntity(
+        cacheKey = key,
+        found = found,
+        full = false,
+        tmdbId = if (found) 1L else 0L,
+        title = key.substringAfter('|'),
+        year = null,
+        overview = null,
+        rating = 7.0,
+        poster = null,
+        backdrop = null,
+        genres = "",
+        runtime = null,
+        cast = "",
+        trailer = null,
+        fetchedAt = 0,
+        genreMask = null,
+    )
 
     private fun film(
         id: Long,
