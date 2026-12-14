@@ -116,7 +116,8 @@ abstract class Screenshots {
                     ChannelLocksHost(settings) {
                         TvSafeArea {
                             val nav = rememberNavController()
-                            val appNav = AppNav(nav, settings, play = {}, tune = {}, openPerson = {}, openHome = {}, openWelcome = {})
+                            val appNav =
+                                AppNav(nav, settings, play = {}, tune = { _, _ -> }, openPerson = {}, openHome = {}, openWelcome = {})
                             NavHost(navController = nav, startDestination = route) {
                                 playlistScreens(appNav)
                                 browseScreens(appNav)

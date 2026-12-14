@@ -36,25 +36,35 @@ The Live events chip, first in the Live TV tab's row of categories, opens it (it
 
 ## For you glyphs (2026-12-13)
 
-Live events on For you (Android, Samsung, Vega) show a soft tonal tile with a sport glyph inferred from the event title (`Events.sportKind` / `@tuned/shared/events` `sportKind`): Material sport icons for soccer, basketball, hockey and the rest; **boxing** uses closed gloves (`ic_sport_boxing` / Tuned path); **other combat** (UFC, MMA, wrestling, …) uses open MMA gloves (`SportsMma`). Unknown titles get a trophy. No channel logos, league marks or stock photos — store builds must not name sports brands, and the guide has no event artwork.
+Live events on For you (Android, Samsung, Vega) show a soft tonal tile with a sport glyph inferred from the event title (`Events.sportKind` / `@tuned/shared/events` `sportKind`): Material sport icons for soccer, basketball, hockey and the rest; **boxing** uses closed gloves (`ic_sport_boxing` / Tuned path); **other combat** (UFC, MMA, wrestling, …) uses open MMA gloves (`SportsMma`). Unknown titles get a trophy. Channel logos stay off that shelf (one stream rule — no live previews). Team badges on the Live events list come from TheSportsDB when matched (below).
 
-**Custom Home Live events carousels** (2026-12-13, Chillio UX borrow). Beside the built-in Live events shelf on For you, Settings › Custom Home can add several carousels that each filter today's events with a whole-word query (`Events.matching`, the same rules as Follow — "hockey", "boxing"; blank keeps every event). They share the guide-built list; nothing opens a stream until Tune. Store strings never name a sports brand. Definitions ride with the other custom shelves (`homeCarousels`); see [For you](home.md#build-your-own-carousels-melvin-2026-12-12).
+**Custom Home Live events carousels** (2026-12-13, Chillio UX borrow). Beside the built-in Live events shelf on For you, Settings › Custom Home can add several carousels that each filter today's events with a whole-word query (`Events.matching`, the same rules as Follow — "hockey", "boxing"; blank keeps every event). They share the guide-built list; nothing opens a stream until Tune. Definitions ride with the other custom shelves (`homeCarousels`); see [For you](home.md#build-your-own-carousels-melvin-2026-12-12).
 
 ## Marketing (Melvin, 2026-12-05)
 
-Sell the combination, not uniqueness of name parsing alone: Live events from the guide **and** empty pay-per-view slot names, then **Tune** tries streams one at a time until one plays. OTT Navigator's Sports Center (from 1.7.6.1) also reads event-channel names when the guide is a placeholder and lists channels for the user to pick — that is discovery, not Tuned's Tune loop ([website](website.md)). Sports hubs that jump from a fixture to a mapped channel are the same kind of near-miss. Store and website copy stay behavioural and name no sports brand.
+Sell the combination, not uniqueness of name parsing alone: Live events from the guide **and** empty pay-per-view slot names, then **Tune** tries streams one at a time until one plays. OTT Navigator's Sports Center (from 1.7.6.1) also reads event-channel names when the guide is a placeholder and lists channels for the user to pick — that is discovery, not Tuned's Tune loop ([website](website.md)). Sports hubs that jump from a fixture to a mapped channel are the same kind of near-miss. Store **listings and screenshots** stay behavioural and name no sports brand; the running app may show team badges ([premium](premium.md)).
 
 ## Sports Hub polish (2026-12-13)
 
-Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the match → see matching broadcasts → watch), without MultiView, live previews, third-party scores, or branded league/team art — those stay ruled out ([scope](scope.md), [auto-tune](auto-tune.md)).
+Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the match → see matching broadcasts → watch), without MultiView or live previews ([scope](scope.md), [auto-tune](auto-tune.md)).
 
-- The screen keeps the store-safe title **Live events** (not "Sports Hub"), with a short hub hint: pick a match, see matching channels, Tune tries them one at a time.
-- Sport filter chips (All + kinds present on screen) use `Events.sportKind` labels only — Soccer, Boxing, Combat sports, and so on; no league names.
+- The screen keeps the title **Live events** (not "Sports Hub"), with a short hub hint: pick a match, see matching channels, Tune tries them one at a time.
+- Sport filter chips (All + kinds present on screen) use `Events.sportKind` labels — Soccer, Boxing, Combat sports, and so on.
 - Tapping a tunable row opens a **match sheet**: ranked playlist channels (guide hits and health first, quality labels when known). **Tune** still walks the full ranked list one connection at a time; tapping a row plays that channel alone. The radar button on the row still starts Tune immediately with the event's known channel ids preferred (same seed as the TV apps' `tuneEvent(title, channels)`).
 - After Tune lands on a working channel, the player offers **Save for next time?** — Add to favourites or Add to list — opt-in only, never auto-star.
-- No external sports-score feed. TV shared parity for the match sheet / post-Tune save can follow; Android ships first. Samsung/Vega already seed Tune with known channels.
+- TV shared parity for the match sheet / post-Tune save can follow; Android ships first. Samsung/Vega already seed Tune with known channels.
+
+## Schedules and team badges from TheSportsDB (2026-12-13)
+
+Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule stays for **store screenshots and listings only**), and ship schedules + badges from TheSportsDB — free for now, Premium key later if needed. No live scores on the free tier.
+
+- Devices ask Tuned's shared cache first (`POST /api/sports/lookup`, flag `sportsdb_cache`), keyed `event|<normalized title>|<yyyy-MM-dd>` — the same fill-on-miss + contribute pattern as TMDB / MDBList ([player](player.md)).
+- On a cache miss Tuned fills from TheSportsDB (public free key `123`, or `THESPORTSDB_API_KEY` when set), stores the row, and answers. Clients that fetched TheSportsDB themselves (Tuned down, overloaded, or signed out) contribute back via `POST /api/sports/contribute` when Tuned recovers.
+- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. Process memory keeps recent answers so a minute refresh does not re-hit the API.
+- Scores / results stay out until a paid SportsDB (or other) tier is decided.
 
 ## Not done
 
-- Scores and results. They would need an outside sports data service.
+- Live scores and results (need a paid sports data tier).
 - Match sheet and post-Tune save on Samsung/Vega (shared ranking helpers already exist; UI polish is Android-first this cut).
+- TheSportsDB enrichment on Samsung/Vega (Android ships the shared cache + client fallback first).
