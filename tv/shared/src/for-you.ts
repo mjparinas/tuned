@@ -243,6 +243,48 @@ export function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
     return out;
 }
 
+/** Local daypart for For you's "On now this …" shelf (core/TimeOfDayChannels). */
+export type TimeOfDayBucket = "morning" | "afternoon" | "evening" | "late";
+
+/** Daypart for a local hour-of-day (0–23): morning 5–11, afternoon 12–16, evening 17–21, late otherwise. */
+export function timeOfDayBucket(hour: number): TimeOfDayBucket {
+    if (hour >= 5 && hour <= 11) return "morning";
+    if (hour >= 12 && hour <= 16) return "afternoon";
+    if (hour >= 17 && hour <= 21) return "evening";
+    return "late";
+}
+
+/**
+ * Live channels with a programme on now: favourites, then recent, then popular filler (core/TimeOfDayChannels.pick).
+ * Guide/cache only — never opens a stream.
+ */
+export function pickTimeOfDayChannels<T>(
+    favourites: readonly T[],
+    recent: readonly T[],
+    popular: readonly T[],
+    id: (item: T) => string | number,
+    onNow: (item: T) => boolean,
+    limit = FOR_YOU_SHELF,
+): T[] {
+    if (limit <= 0) return [];
+    const out: T[] = [];
+    const seen = new Set<string>();
+    const take = (rows: readonly T[]) => {
+        for (const row of rows) {
+            if (out.length >= limit) return;
+            if (!onNow(row)) continue;
+            const key = String(id(row));
+            if (seen.has(key)) continue;
+            seen.add(key);
+            out.push(row);
+        }
+    };
+    take(favourites);
+    take(recent);
+    take(popular);
+    return out;
+}
+
 /** The highest-rated titles already on the device (provider or TMDB rating), best first; unrated ones are left out. */
 export function popularTitles<T>(items: readonly T[], rating: (item: T) => number | null | undefined, limit = FOR_YOU_SHELF): T[] {
     const rated: { item: T; r: number; at: number }[] = [];

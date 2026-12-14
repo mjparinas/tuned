@@ -108,6 +108,44 @@ interface ItemDao {
         genre: Int,
     ): Flow<List<ChannelWithNow>>
 
+    /**
+     * Recent live channels for For you's time-of-day shelf, latest first, at most [HOME_SHELF]. Same open filters as
+     * [homeFavouriteChannels].
+     */
+    @Suppress("LongParameterList") // The same Live TV filters as [recentChannels], so the shelf is one read.
+    @Query("$LIVE_RECENT $LIVE_RECENT_ORDER LIMIT $HOME_SHELF")
+    fun homeRecentChannels(
+        now: Long,
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+        query: String,
+        match: String,
+        topic: String,
+        quick: List<String>,
+        quality: String,
+        genre: Int,
+    ): Flow<List<ChannelWithNow>>
+
+    /**
+     * Live channels with a programme on now (playlist order) for For you's time-of-day shelf filler, at most
+     * [HOME_SHELF]. Cache / guide only — never a stream.
+     */
+    @Suppress("LongParameterList") // The same Live TV filters as [channels], so the shelf is one read.
+    @Query("$LIVE_ALL AND p.title IS NOT NULL $LIVE_ALL_ORDER LIMIT $HOME_SHELF")
+    fun homeOnNowChannels(
+        now: Long,
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+        query: String,
+        match: String,
+        topic: String,
+        quick: List<String>,
+        quality: String,
+        genre: Int,
+    ): Flow<List<ChannelWithNow>>
+
     /** Channels watched lately, latest first. */
     @Suppress("LongParameterList") // Every Live TV filter is a parameter of the one query, so the list stays one read.
     @Query("$LIVE_RECENT $LIVE_RECENT_ORDER")
