@@ -20,6 +20,8 @@ test("sportParam maps Tuned sports", () => {
 test("inferSport reads guide titles", () => {
     assert.equal(inferSport("Leafs vs Canucks NHL"), "Ice_Hockey");
     assert.equal(inferSport("Arsenal v Chelsea — Premier League"), "Soccer");
+    assert.equal(inferSport("Liverpool vs. AFC Bournemouth"), "Soccer");
+    assert.equal(inferSport("Washington Spirit vs. Vancouver Rise FC Academy"), "Soccer");
     assert.equal(inferSport("UFC 312"), "Fighting");
     assert.equal(inferSport("Random title"), null);
 });

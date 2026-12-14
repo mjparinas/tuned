@@ -7,15 +7,18 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.math.abs
 
 /**
  * Live events read from a channel's own name when the guide lists none for it (docs/decisions/events.md). Providers
  * rename event slots before each event ("PPV 7: UFC 312 10PM ET", "US| NHL 05: Leafs vs Canucks @ 7:00 PM EST",
- * "DAZN 3 | Canelo vs Crawford Sat 9/13 9PM ET") and follow no one format, so this takes the slot label and country off
- * the front, reads a time (with its date, weekday and zone, if any) from anywhere in the name, and keeps what is left
- * when [Events.isEvent] says it names an event. A name that says nothing ("PPV 7", "NFL 01 -- No Event --") is no event.
+ * "US (Paramount 006) | Liverpool vs. AFC Bournemouth (2026-12-16 15:00:00)", "DAZN 3 | Canelo vs Crawford Sat 9PM ET",
+ * "End | Rockets vs. Nuggets | all | 21-11-2026 | 00:00 (GMT) | …", "(Apple) (MLS) 002 | New England vs. Philadelphia …")
+ * and follow no one format, so this takes the slot label and country off the front, reads a time (with its date,
+ * weekday and zone, if any) from anywhere in the name, and keeps what is left when [Events.isEvent] says it names an
+ * event. A name that says nothing ("PPV 7", "NFL 01 -- No Event --") is no event.
  *
  * Only java.time that Android 8.0 has (minSdk 26).
  */
@@ -46,10 +49,18 @@ object ChannelEvents {
         zone: ZoneId,
     ): Named? {
         var text = " " + quality.replace(name, " ") + " "
-        val first = time.find(text)
         var start: Long? = null
+        // Full ISO / SQL datetimes first ("(2026-12-16 15:00:00)", "2026-12-16T15:00:00Z"). The clock regex alone
+        // rejects times with seconds because of its digit look-ahead, so Paramount-style names used to stay "No time".
+        while (true) {
+            val iso = isoDateTime.find(text) ?: break
+            if (start == null) start = isoStart(iso, zone)
+            val range = parenAround(text, iso.range)
+            text = text.substring(0, range.first) + " | " + text.substring(range.last + 1)
+        }
+        val first = time.find(text)
         if (first != null) {
-            start = startOf(text, first, now, zone)
+            if (start == null) start = startOf(text, first, now, zone)
             // Remove every time and its date, weekday and zone ("7PM ET / 4PM PT").
             while (true) {
                 val t = time.find(text) ?: break
@@ -58,7 +69,11 @@ object ChannelEvents {
             }
         }
         text = trailingDate.replace(text, " ")
-        val (title, split) = strip(text)
+        val (stripped, split) = strip(text)
+        var title = preferEventSegment(stripped)
+        title = trailingNetwork.replace(title, " ")
+        title = trailingAt.replace(title, " ")
+        title = edges.replace(emptyBrackets.replace(title, " "), "").replace(spaces, " ").trim()
         if (title.length < MIN_TITLE) return null
         if (isSlot(title)) return null
         if (!Events.isEvent(title)) return null
@@ -91,13 +106,19 @@ object ChannelEvents {
         }
     }
 
-    // A time: "10PM", "10:30 pm", "7p", "19:30", "19h30". Not a score or a number inside a word.
+    // Full datetime: "2026-12-16 15:00:00", "2026-12-16T15:00", optional Z / ±offset. Seconds optional.
+    private val isoDateTime =
+        Regex(
+            """(?<![\d])(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?(?![\d])""",
+        )
+
+    // A time: "10PM", "10:30 pm", "7p", "19:30", "19h30", "19:30:00". Not a score or a number inside a word.
     // Character classes must not start with "[:": Android's ICU treats that as a POSIX class and throws
     // PatternSyntaxException ("Incorrect Unicode property") — so "[.:]" / "[h:]", never "[:.]" / "[:h]".
     private val time =
         Regex(
-            """(?<![\d:./])(?:(\d{1,2})(?:[.:](\d{2}))?\s?(a\.m\.|p\.m\.|am|pm|a|p)(?![\p{L}\d])""" +
-                """|([01]?\d|2[0-3])[h:]([0-5]\d)(?![\d:]))""",
+            """(?<![\d:./])(?:(\d{1,2})(?:[.:](\d{2}))?(?::(\d{2}))?\s?(a\.m\.|p\.m\.|am|pm|a|p)(?![\p{L}\d])""" +
+                """|([01]?\d|2[0-3])[h:]([0-5]\d)(?::([0-5]\d))?(?![\d]))""",
             RegexOption.IGNORE_CASE,
         )
 
@@ -106,8 +127,11 @@ object ChannelEvents {
     private const val MONTH =
         """(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|""" +
             """nov|november|dec|december)\.?"""
+
+    // ISO yyyy-MM-dd, European dd-MM-yyyy (End|…|21-11-2026|), and US slash dates.
     private const val DATE =
-        """(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{1,2}(?:st|nd|rd|th)?\s+$MONTH|$MONTH\s+\d{1,2}(?:st|nd|rd|th)?)"""
+        """(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?|""" +
+            """\d{1,2}(?:st|nd|rd|th)?\s+$MONTH|$MONTH\s+\d{1,2}(?:st|nd|rd|th)?)"""
     private const val ZONE =
         """(?:et|est|edt|ct|cst|cdt|mt|mst|mdt|pt|pst|pdt|at|ast|adt|gmt|utc|bst|uk|cet|cest|aest|aedt)"""
 
@@ -121,6 +145,7 @@ object ChannelEvents {
     private val zoneWord = Regex("""(?<![\p{L}])$ZONE(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val weekdayWord = Regex("""(?<![\p{L}])$WEEKDAY(?![\p{L}])""", RegexOption.IGNORE_CASE)
     private val isoDate = Regex("""(\d{4})-(\d{1,2})-(\d{1,2})""")
+    private val dmyDate = Regex("""(\d{1,2})-(\d{1,2})-(\d{4})""")
     private val slashDate = Regex("""(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?""")
     private val dayMonth = Regex("""(\d{1,2})(?:st|nd|rd|th)?\s+($MONTH)""", RegexOption.IGNORE_CASE)
     private val monthDay = Regex("""($MONTH)\s+(\d{1,2})""", RegexOption.IGNORE_CASE)
@@ -141,7 +166,47 @@ object ChannelEvents {
             RegexOption.IGNORE_CASE,
         )
     private val country = Regex("""^(?:[A-Z]{2,3}|USA|LATAM|VIP|4K)$""")
-    private val match = Regex("""\S\s(vs?\.?|@)\s\S""", RegexOption.IGNORE_CASE)
+
+    /**
+     * "US (Paramount 05)", "CA (TSN+ 02)", "US (P+)": IPTV country plus a stream-brand tag. Allowlisted countries so
+     * titles like "FBI (5) …" are not eaten. Paren must look like a brand (letter plus a digit or +).
+     */
+    private const val COUNTRY_CODES =
+        """(?:US|UK|CA|AU|FR|DE|ES|IT|NL|SE|NO|DK|BR|MX|AR|IN|IE|NZ|PT|CH|AT|BE|PL|TR|JP|KR|CN|USA|LATAM|EU|EN)"""
+
+    private val countryTagged = Regex("""^$COUNTRY_CODES\s*\(([^)]{1,48})\)$""")
+
+    /** Leading "US (P+) " with only a space before the event (no pipe) — common on Paramount+/P+ slots. */
+    private val countryTaggedLeading = Regex("""^$COUNTRY_CODES\s*\(([^)]{1,48})\)\s+""")
+
+    /** "(Victory+ 001)", "(Fanatiz 01)", "(MX) (VIX 01)", "(Apple) (MLS) 002" — platform tags before the event. */
+    private val platformSlot = Regex("""^(?:\([A-Za-z][^)]{0,39}\)\s*)+(?:\d{1,3})?$""")
+
+    /** "End | …", "Next | …", "Live | …" status chips on 8K-exclusive style names. */
+    private val statusLabel = Regex("""^(?i:end(?:ed)?|next|live|now|upcoming)$""")
+
+    /** "Fotboll:", "Basket:", "Övrigt - Fotboll:" language sport labels before the match. */
+    private val sportLang =
+        Regex(
+            """^(?i:(?:ö?vrigt|ovrigt)\s*-\s*)?(?:fotboll|basket|bandy|ishockey|hockey|handboll|tennis|football|soccer|""" +
+                """baseball|boxing|rugby|cricket)$""",
+        )
+
+    /**
+     * Trailing ":Expressen 02", ":MAX FR 01" network tags left after an ISO stamp is removed. Must end with a slot
+     * number so "Week 6: New York Slice vs. Atlanta Blazers" is not eaten.
+     */
+    private val trailingNetwork = Regex("""\s*:\s*[A-Za-z][A-Za-z0-9 .+-]{0,24}\d{1,3}\s*$""")
+    private val trailingAt = Regex("""\s*@\s*$""")
+
+    /** Pipe segments that are metadata, not the fixture title. */
+    private val metaSegment =
+        Regex(
+            """(?i)^(?:all|exclusive|\d+k(?:\s+exclusive)?|(?:fr|en|es|de|pt)\s*:.*|max\s+fr.*|expressen.*|spanish|english|""" +
+                """em\s+portugu[eê]s|multiview|portugu[eê]s)$""",
+        )
+
+    private val match = Regex("""\S\s(vs?\.?|@|at)\s\S""", RegexOption.IGNORE_CASE)
     private val edges = Regex("""^[\s|:,@\-–—»▎┃•/]+|[\s|:,@\-–—»▎┃•/(\[]+$""")
 
     /** The span of [t]'s time with its weekday, date and zone around it. */
@@ -164,13 +229,13 @@ object ChannelEvents {
     ): Long? {
         val g = t.groupValues
         val local =
-            if (g[3].isNotEmpty()) {
+            if (g[4].isNotEmpty()) {
                 val h = g[1].toInt()
                 if (h !in 1..12) return null
-                val pm = g[3].startsWith("p", ignoreCase = true)
+                val pm = g[4].startsWith("p", ignoreCase = true)
                 LocalTime.of((h % 12) + if (pm) 12 else 0, g[2].ifEmpty { "0" }.toInt())
             } else {
-                LocalTime.of(g[4].toInt(), g[5].toInt())
+                LocalTime.of(g[5].toInt(), g[6].toInt())
             }
         val range = chunk(text, t)
         val around = text.substring(range.first, range.last + 1)
@@ -188,6 +253,35 @@ object ChannelEvents {
             .firstOrNull { it + LENGTH_MS > now }
     }
 
+    /** Epoch millis for an [isoDateTime] match; Z / ±offset when present, otherwise [localZone]. */
+    private fun isoStart(
+        match: MatchResult,
+        localZone: ZoneId,
+    ): Long {
+        val g = match.groupValues
+        val date = LocalDate.of(g[1].toInt(), g[2].toInt(), g[3].toInt())
+        val local = LocalTime.of(g[4].toInt(), g[5].toInt(), g[6].ifEmpty { "0" }.toInt())
+        val zone: ZoneId =
+            when (val offset = g[7]) {
+                "" -> localZone
+                "Z", "z" -> ZoneOffset.UTC
+                else -> ZoneOffset.of(offset)
+            }
+        return ZonedDateTime.of(date, local, zone).toInstant().toEpochMilli()
+    }
+
+    /** Widen [range] to include wrapping parentheses so "(2026-12-16 15:00:00)" comes off cleanly. */
+    private fun parenAround(
+        text: String,
+        range: IntRange,
+    ): IntRange {
+        var from = range.first
+        var to = range.last
+        if (from > 0 && text[from - 1] == '(') from--
+        if (to + 1 < text.length && text[to + 1] == ')') to++
+        return from..to
+    }
+
     /** A date written in [text], in the year that puts it nearest [today]. */
     private fun dateIn(
         text: String,
@@ -195,6 +289,13 @@ object ChannelEvents {
     ): LocalDate? {
         isoDate.find(text)?.let { m ->
             return LocalDate.of(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt())
+        }
+        // European dd-MM-yyyy on End/Next/Live rows ("21-11-2026") — after ISO so yyyy-MM-dd stays unambiguous.
+        dmyDate.find(text)?.let { m ->
+            val day = m.groupValues[1].toInt()
+            val month = m.groupValues[2].toInt()
+            val year = m.groupValues[3].toInt()
+            if (month in 1..12 && day in 1..31) return LocalDate.of(year, month, day)
         }
         val (month, day, year) =
             slashDate.find(text)?.let { m ->
@@ -223,21 +324,114 @@ object ChannelEvents {
         var rest = edges.replace(text.trim(), "")
         var split = false
         while (true) {
-            val sep = separator.find(rest) ?: break
-            if (sep.range.first == 0) {
-                rest = rest.substring(sep.range.last + 1)
-                continue
-            }
-            val left = rest.substring(0, sep.range.first).trim()
-            val right = rest.substring(sep.range.last + 1).trim()
-            val isSlot = isSlot(left)
-            val label = isSlot || country.matches(left) || (EventChannels.matches(left, "") && !Events.isEvent(left))
-            if (!label || right.length < MIN_TITLE) break
-            rest = right
-            // A country or "Sky Sports" off the front says nothing; "PPV 7:" says an event follows.
-            split = split || isSlot
+            val step = stripOnce(rest) ?: break
+            rest = step.rest
+            split = split || step.split
         }
         return edges.replace(emptyBrackets.replace(rest, " "), "").replace(spaces, " ") to split
+    }
+
+    private data class StripStep(
+        val rest: String,
+        val split: Boolean,
+    )
+
+    /** One strip pass: leading country tag, separator label, or soft colon lead-in. Null when nothing more comes off. */
+    private fun stripOnce(rest: String): StripStep? {
+        // "US (P+) Liverpool vs …" — country tag with only a space, no pipe.
+        val leading = countryTaggedLeading.find(rest)
+        if (leading != null && looksLikeStreamTag(leading.groupValues[1])) {
+            val right = rest.substring(leading.range.last + 1).trim()
+            if (right.length >= MIN_TITLE) return StripStep(right, split = false)
+        }
+        val sep = separator.find(rest) ?: return null
+        if (sep.range.first == 0) return StripStep(rest.substring(sep.range.last + 1), split = false)
+        val left = rest.substring(0, sep.range.first).trim()
+        val right = rest.substring(sep.range.last + 1).trim()
+        val slot = isSlot(left)
+        val platform = isPlatformSlot(left)
+        if (isStripLabel(left, slot, platform) && right.length >= MIN_TITLE) {
+            // A country or "Sky Sports" off the front says nothing; "PPV 7:" / platform slots say an event follows.
+            return StripStep(right, split = slot || platform)
+        }
+        // "THSCA Game of the Week : Frisco Lone Star at Melissa" — descriptive lead-in before the match.
+        val softColon =
+            ':' in sep.value &&
+                right.length >= MIN_TITLE &&
+                !match.containsMatchIn(left) &&
+                match.containsMatchIn(right)
+        return if (softColon) StripStep(right, split = false) else null
+    }
+
+    private fun isStripLabel(
+        left: String,
+        slot: Boolean,
+        platform: Boolean,
+    ): Boolean = slot ||
+        statusLabel.matches(left) ||
+        sportLang.matches(left) ||
+        isCountryTagged(left) ||
+        platform ||
+        country.matches(left) ||
+        (EventChannels.matches(left, "") && !Events.isEvent(left))
+
+    /**
+     * When pipes remain after times are removed ("Rockets vs. Nuggets | all | | 8K EXCLUSIVE | FR: …"), keep the
+     * fixture segment and drop the metadata tails.
+     */
+    private fun preferEventSegment(title: String): String {
+        val pipeBest =
+            if ('|' !in title) {
+                title
+            } else {
+                val parts =
+                    title
+                        .split('|')
+                        .map { edges.replace(it.trim(), "").replace(spaces, " ").trim() }
+                        .filter { it.length >= MIN_TITLE }
+                when {
+                    parts.isEmpty() -> {
+                        title
+                    }
+
+                    parts.size == 1 -> {
+                        parts[0]
+                    }
+
+                    else -> {
+                        parts.firstOrNull { match.containsMatchIn(it) && Events.isEvent(it) }
+                            ?: parts.firstOrNull { Events.isEvent(it) && !metaSegment.matches(it) }
+                            ?: parts.firstOrNull { !metaSegment.matches(it) }
+                            ?: parts.first()
+                    }
+                }
+            }
+        // "MLTT - Week 6: New York Slice vs. Atlanta Blazers" → keep the match after the colon.
+        val colon = pipeBest.lastIndexOf(':')
+        if (colon > 0) {
+            val right = pipeBest.substring(colon + 1).trim()
+            if (right.length >= MIN_TITLE && match.containsMatchIn(right) && Events.isEvent(right)) return right
+        }
+        return pipeBest
+    }
+
+    private fun isCountryTagged(text: String): Boolean {
+        val m = countryTagged.matchEntire(text.trim()) ?: return false
+        return looksLikeStreamTag(m.groupValues[1])
+    }
+
+    /** Paren content like "Paramount 006", "P+", "ESPN+ 14" — not bare numbers. */
+    private fun looksLikeStreamTag(inside: String): Boolean {
+        val t = inside.trim()
+        if (t.isEmpty() || !t.any { it.isLetter() }) return false
+        return t.any { it.isDigit() || it == '+' }
+    }
+
+    private fun isPlatformSlot(text: String): Boolean {
+        val t = text.trim()
+        if (!platformSlot.matches(t)) return false
+        // Brand-ish: a +, a slot number, or two adjacent paren groups — not a lone "(L)".
+        return '+' in t || t.any { it.isDigit() } || Regex("""\)\s*\(""").containsMatchIn(t)
     }
 
     private fun isSlot(text: String) = slot.matches(text) && !match.containsMatchIn(text)

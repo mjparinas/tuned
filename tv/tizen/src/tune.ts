@@ -3,7 +3,7 @@
 import type { Item } from "@tuned/shared";
 import {
     ChannelHealth,
-    EVENTS_AHEAD_MS,
+    eventsAheadMs,
     eventsInNames,
     groupEvents,
     hasWords,
@@ -86,7 +86,7 @@ export async function buildEvents(): Promise<void> {
     const sports = await sportsChannels();
     const guide = await guideByChannel();
     const now = Date.now();
-    const until = now + EVENTS_AHEAD_MS;
+    const until = now + eventsAheadMs(settings.get().guideDays);
     const rows: { channelId: string; title: string; start: number; stop: number }[] = [];
     for (const channel of sports) {
         if (!channel.tvgId) continue;

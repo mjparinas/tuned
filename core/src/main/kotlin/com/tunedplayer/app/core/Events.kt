@@ -67,7 +67,8 @@ object Events {
     private val americanFootball = Regex("""\b(nfl|super bowl|cfl|college football)\b""", RegexOption.IGNORE_CASE)
     private val soccer =
         Regex(
-            """\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league)\b""",
+            """\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league|""" +
+                """europa league|nwsl|afc|wfc|fc)\b""",
             RegexOption.IGNORE_CASE,
         )
     private val tennis = Regex("""\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b""", RegexOption.IGNORE_CASE)
