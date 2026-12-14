@@ -3,6 +3,7 @@
 import { normalizeCode } from "/tv/seal.js";
 import { toast } from "/toast.js";
 import { drawNav, finishLoading, showLinkedSection } from "/account/nav.js";
+import { callApi as call, tell as setLine } from "/account/client.mjs";
 import { enhanceSelect } from "/select.js";
 import { BUYING_KEY, pollDelays, readPurchase, settled, waitingCopy, welcomeCopy } from "/account/welcome.mjs";
 
@@ -34,29 +35,11 @@ const say = (text) => (status.textContent = text ?? "");
  * A message inside the card it belongs to (Melvin, 2026-11-19: errors "should show in the same tile"), red for an
  * error and teal for done. The field it is about, if any, is marked invalid so its outline turns red too.
  */
-function tell(id, text, tone = "error", field = null) {
-    const line = $(id);
-    line.textContent = text ?? "";
-    line.dataset.tone = tone;
-    if (field) $(field).setAttribute("aria-invalid", String(Boolean(text) && tone === "error"));
-}
+const tell = (id, text, tone = "error", field = null) => setLine(id, text, tone, { field });
 const clear = (id, field) => tell(id, "", "error", field);
 
 // The same rules the server uses (lib/admin/codes.mjs normalizeCode): letters, numbers and dashes, 4 to 24 long.
 const codeLooksRight = (value) => /^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$/.test(value.trim().toUpperCase().replace(/\s+/g, "-"));
-
-async function call(method, path, body) {
-    try {
-        const response = await fetch(path, {
-            method,
-            headers: body ? { "Content-Type": "application/json" } : {},
-            body: body ? JSON.stringify(body) : undefined,
-        });
-        return await response.json();
-    } catch {
-        return { status: "unavailable" };
-    }
-}
 
 const when = (ms) => new Date(ms).toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
 const shortWhen = (ms) => new Date(ms).toLocaleDateString("en-CA", { month: "short", day: "numeric" });

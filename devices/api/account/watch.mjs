@@ -4,11 +4,10 @@
 //   DELETE { browserId }        give the lease up when this tab stops.
 // The web player doesn't take a device seat. Only the person's own signed-in browser from our own page, while the
 // web_player flag is on (preview deployments always). Streams still go straight from the provider to the browser.
-import { body, guarded, json, webAccount } from "../../lib/auth.mjs";
+import { body, guarded, json, pageAccount } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";
 import { flagsFor } from "../../lib/admin/flags.mjs";
 import { summary } from "../../lib/account-api.mjs";
-import { fromOurPage } from "../../lib/library.mjs";
 import { command } from "../../lib/redis.mjs";
 import { claimLease, holdsLease, LEASE_SECONDS, validBrowserId } from "../../lib/watch-lease.mjs";
 
@@ -20,8 +19,7 @@ async function watchOn() {
 const keyOf = (account) => `watch:lease:${account}`;
 
 async function gate(request) {
-    if (!fromOurPage(request.headers)) return { error: json({ status: "signed out" }, 401) };
-    const account = await webAccount(request);
+    const account = await pageAccount(request);
     if (!account) return { error: json({ status: "signed out" }, 401) };
     if (!(await watchOn())) return { error: json({ status: "off" }, 404) };
     const found = await summary(account);

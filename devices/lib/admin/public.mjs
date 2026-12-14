@@ -1,41 +1,18 @@
 // The endpoints the app and the website call for the admin's numbers (docs/decisions/admin.md). Each limits how often
 // one address may call it (the address kept only hashed, for the hour) and answers 503 on any failure of ours, which
 // the app takes as "try later". Over `deps`: { data, redis, env, auth }.
-import { createHash } from "node:crypto";
 import { cleanBatch, cleanPageView, cleanReport, countryOf, visitorHash } from "./analytics.mjs";
 import { flagsFor } from "./flags.mjs";
 import { normalizeCode } from "./codes.mjs";
-import { cleanReport as cleanError, dsnFor, reportError, send } from "../sentry.mjs";
+import { cleanReport as cleanError, dsnFor, send } from "../sentry.mjs";
+import { guarded as httpGuarded, json, readJsonBody as body, sameOrigin } from "../http.mjs";
+import { clientIp as ipOf, overIpLimit } from "../rate-limit.mjs";
 
-const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
-const ipOf = (request) => (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-const sha = (t) => createHash("sha256").update(t).digest("hex");
 const LIMITS = { collect: 120, report: 10, pv: 300, flags: 120, redeem: 10, errors: 60 };
 
-async function body(request) {
-    try {
-        return await request.json();
-    } catch {
-        return null;
-    }
-}
-
 export function publicApi({ data, redis, env = process.env, auth, fetcher = fetch }) {
-    async function overLimit(request, what) {
-        const key = `rl:admin-${what}:${sha(ipOf(request))}`;
-        const count = await redis.command("INCR", key);
-        if (count === 1) await redis.command("EXPIRE", key, 3600);
-        return count > LIMITS[what];
-    }
-
-    const guarded = (work) => async (request) => {
-        try {
-            return await work(request);
-        } catch (error) {
-            await reportError(error, "public", env, fetcher);
-            return json({ status: "unavailable" }, 503);
-        }
-    };
+    const overLimit = (request, what) => overIpLimit(request, `rl:admin-${what}`, LIMITS[what], { redis });
+    const guarded = (work) => (request) => httpGuarded(() => work(request), { scope: "public", env, fetcher });
 
     return {
         /** POST /api/collect from the app: one install's details and a batch of allow-listed events. */
@@ -89,8 +66,7 @@ export function publicApi({ data, redis, env = process.env, auth, fetcher = fetc
 
         /** POST /api/codes/redeem { code } from the signed-in account page. */
         redeem: guarded(async (request) => {
-            const origin = request.headers.get("origin");
-            if (!origin || origin !== new URL(request.url).origin) return json({ status: "bad request" }, 400);
+            if (!sameOrigin(request)) return json({ status: "bad request" }, 400);
             const accountId = await auth.webAccount(request);
             if (!accountId) return json({ status: "signed out" }, 401);
             const code = normalizeCode((await body(request))?.code);
