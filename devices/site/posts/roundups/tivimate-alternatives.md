@@ -47,3 +47,5 @@ Each link is a full comparison with Tuned.
 Not on Android TV? See [Smart IPTV](/blog/vs/smart-iptv/), [SET IPTV](/blog/vs/set-iptv/), [Flix IPTV](/blog/vs/flix-iptv/), [IBO Player](/blog/vs/ibo-player/), [Duplecast](/blog/vs/duplecast/), [Purple IPTV players](/blog/vs/purple-player/) and [UHF](/blog/vs/uhf/).
 
 More: [the best IPTV player for Android TV](/blog/roundups/best-iptv-player-android-tv/).
+
+Also compare [IPTVX](/blog/vs/iptvx/) and [GridStreamr](/blog/vs/gridstreamr/). If you are moving to Apple devices, the [Swiptv](/blog/vs/swiptv/) and [TiviMax](/blog/vs/tivimax/) pages cover their different approaches to playlists and the guide.
