@@ -528,9 +528,10 @@ class BrowseScreenshots : Screenshots() {
 
     @Test fun movie() = shot("browse-movie", MovieRoute(SampleData.MOVIE_IDS), wait = "Northern Lights")
 
-    @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = "Maple News 24")
+    /** Catch-up channel guide: logo strip, day groups and a one-line synopsis (SWIPTV Replays polish). */
+    @Test fun guide() = shot("browse-guide", GuideRoute(1), wait = text(R.string.catchup_channels))
 
-    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = "Maple News 24", settings = LIGHT)
+    @Test fun guideLight() = shot("browse-guide-light", GuideRoute(1), wait = text(R.string.catchup_channels), settings = LIGHT)
 
     @Test fun search() = shot("browse-search", SearchRoute("hockey"), wait = "Riverton Hockey Hour")
 
