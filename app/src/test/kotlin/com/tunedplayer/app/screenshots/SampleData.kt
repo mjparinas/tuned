@@ -146,8 +146,9 @@ object SampleData {
     }
 
     /**
-     * A few saved episodes and a film for the Downloads page, all finished so no badge shows on Home. Each show has its
-     * TMDB answer on the device, as [com.tunedplayer.app.data.SavedArtwork] leaves it, so its poster is the show's main cover.
+     * A few saved episodes and a film for the Downloads page, plus one film mid-download so the poster progress ring and
+     * pause control show up. Finished rows keep the Home badge clear of a huge count. Each show has its TMDB answer on
+     * the device, as [com.tunedplayer.app.data.SavedArtwork] leaves it, so its poster is the show's main cover.
      */
     @Suppress("MagicNumber") // Made-up file sizes and TMDB ids.
     private suspend fun seedDownloads(
@@ -165,6 +166,20 @@ object SampleData {
                 DownloadEntity(item.id, item.name, item.url, "/offline/${item.id}.mp4", size, size, DownloadEntity.DONE, now - i),
             )
         }
+        // Mid-download film: ring + pause over the poster, and a known percent for the status line.
+        val downloading = items.first { it.id == MOVIE_IDS + 2 }
+        db.downloads().upsert(
+            DownloadEntity(
+                downloading.id,
+                downloading.name,
+                downloading.url,
+                "/offline/${downloading.id}.mp4",
+                bytes = 800_000_000L,
+                total = 2_100_000_000L,
+                state = DownloadEntity.QUEUED,
+                addedAt = now + 1,
+            ),
+        )
         seedShowMetadata(db, now)
         seedMovieMetadata(db, now)
         TitleRatingsSql.applyAll(db)
