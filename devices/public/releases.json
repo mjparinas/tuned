@@ -1,6 +1,32 @@
 {
   "releases": [
     {
+      "version": "2.46.0",
+      "date": "2026-12-13",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Colour phone Live TV timeline rows like the guide grid"
+        },
+        {
+          "kind": "new",
+          "text": "Show cover ratings on Continue watching and For you"
+        },
+        {
+          "kind": "fixed",
+          "text": "Let phone Live TV grid and timeline favourite channels"
+        },
+        {
+          "kind": "fixed",
+          "text": "Put phone show season tabs below the cast"
+        },
+        {
+          "kind": "fixed",
+          "text": "Show real RT score icons and stop clipping the pills"
+        }
+      ]
+    },
+    {
       "version": "2.44.0",
       "date": "2026-12-12",
       "changes": [
