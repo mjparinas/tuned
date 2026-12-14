@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">Przeglądanie</string>
     <string name="settings_remote_header_live">Podczas oglądania na żywo</string>
     <string name="settings_remote_double_play">Podwójne naciśnięcie Odtwórz/Pauza</string>
-    <string name="settings_remote_double_play_summary">Otwiera ekran zamiast dwukrotnie wstrzymywać. Domyślnie zostawia Odtwórz/Pauza bez zmian.</string>
     <string name="settings_remote_up">W górę</string>
     <string name="settings_remote_down">W dół</string>
     <string name="settings_remote_left">W lewo</string>

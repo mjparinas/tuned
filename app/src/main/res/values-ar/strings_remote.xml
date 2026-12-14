@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">التصفح</string>
     <string name="settings_remote_header_live">أثناء مشاهدة البث المباشر</string>
     <string name="settings_remote_double_play">ضغط مزدوج على تشغيل/إيقاف مؤقت</string>
-    <string name="settings_remote_double_play_summary">يفتح شاشة بدل الإيقاف مرتين. الافتراضي يترك تشغيل/إيقاف كما هو.</string>
     <string name="settings_remote_up">أعلى</string>
     <string name="settings_remote_down">أسفل</string>
     <string name="settings_remote_left">يسار</string>

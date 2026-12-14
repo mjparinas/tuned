@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">Göz at</string>
     <string name="settings_remote_header_live">Canlı izlerken</string>
     <string name="settings_remote_double_play">Çift basış Play/Pause</string>
-    <string name="settings_remote_double_play_summary">İki kez duraklatmak yerine bir ekran açar. Varsayılan Play/Pause’u olduğu gibi bırakır.</string>
     <string name="settings_remote_up">Yukarı</string>
     <string name="settings_remote_down">Aşağı</string>
     <string name="settings_remote_left">Sol</string>

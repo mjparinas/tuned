@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">Explorar</string>
     <string name="settings_remote_header_live">Mientras ves en directo</string>
     <string name="settings_remote_double_play">Doble pulsación de Play/Pausa</string>
-    <string name="settings_remote_double_play_summary">Abre una pantalla en lugar de pausar dos veces. Por defecto deja Play/Pausa igual.</string>
     <string name="settings_remote_up">Arriba</string>
     <string name="settings_remote_down">Abajo</string>
     <string name="settings_remote_left">Izquierda</string>

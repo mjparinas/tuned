@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">Parcourir</string>
     <string name="settings_remote_header_live">Pendant le direct</string>
     <string name="settings_remote_double_play">Double pression Lecture/Pause</string>
-    <string name="settings_remote_double_play_summary">Ouvre un écran au lieu de mettre en pause deux fois. Par défaut, Lecture/Pause reste inchangé.</string>
     <string name="settings_remote_up">Haut</string>
     <string name="settings_remote_down">Bas</string>
     <string name="settings_remote_left">Gauche</string>

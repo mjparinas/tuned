@@ -1,5 +1,6 @@
 package com.tunedplayer.app.ui
 
+import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Intent
 import android.os.Bundle
@@ -136,6 +137,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Lint flags ComponentActivity.dispatchKeyEvent as library-group restricted; overriding it is the
+    // supported way to intercept remote keys before Compose (same false positive pattern as TvHome).
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (TvHome.isTv(this) && shortcutKeys.onKey(event)) return true
         return super.dispatchKeyEvent(event)

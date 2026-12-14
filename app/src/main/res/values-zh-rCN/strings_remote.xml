@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">浏览</string>
     <string name="settings_remote_header_live">观看直播时</string>
     <string name="settings_remote_double_play">双击播放/暂停</string>
-    <string name="settings_remote_double_play_summary">打开某个界面，而不是暂停两次。默认保持播放/暂停不变。</string>
     <string name="settings_remote_up">上</string>
     <string name="settings_remote_down">下</string>
     <string name="settings_remote_left">左</string>

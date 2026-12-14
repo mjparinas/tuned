@@ -3,6 +3,7 @@ package com.tunedplayer.app.player
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
@@ -23,6 +24,7 @@ import kotlinx.coroutines.delay
  * Settings › Remote remaps for the player: live D-pad gestures and double-press Play/Pause. Kept out of
  * [PlayerTools] / [PlayerActivity] so those stay under detekt's size limits.
  */
+@OptIn(UnstableApi::class)
 class PlayerRemote(
     private val activity: ComponentActivity,
     private val playerView: PlayerView,

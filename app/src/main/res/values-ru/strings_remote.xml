@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">Обзор</string>
     <string name="settings_remote_header_live">Во время прямого эфира</string>
     <string name="settings_remote_double_play">Двойное нажатие Play/Pause</string>
-    <string name="settings_remote_double_play_summary">Открывает экран вместо двойной паузы. По умолчанию Play/Pause без изменений.</string>
     <string name="settings_remote_up">Вверх</string>
     <string name="settings_remote_down">Вниз</string>
     <string name="settings_remote_left">Влево</string>

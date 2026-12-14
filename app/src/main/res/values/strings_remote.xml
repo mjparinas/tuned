@@ -6,7 +6,6 @@
     <string name="settings_remote_header_browse">Browse</string>
     <string name="settings_remote_header_live">While watching live</string>
     <string name="settings_remote_double_play">Double-press Play/Pause</string>
-    <string name="settings_remote_double_play_summary">Opens a screen instead of pausing twice. Default leaves Play/Pause alone.</string>
     <string name="settings_remote_up">Up</string>
     <string name="settings_remote_down">Down</string>
     <string name="settings_remote_left">Left</string>

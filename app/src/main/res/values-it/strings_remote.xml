@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">Sfoglia</string>
     <string name="settings_remote_header_live">Durante la diretta</string>
     <string name="settings_remote_double_play">Doppia pressione Play/Pausa</string>
-    <string name="settings_remote_double_play_summary">Apre una schermata invece di mettere in pausa due volte. L\'impostazione predefinita lascia Play/Pausa com\'è.</string>
     <string name="settings_remote_up">Su</string>
     <string name="settings_remote_down">Giù</string>
     <string name="settings_remote_left">Sinistra</string>

@@ -5,7 +5,6 @@
     <string name="settings_remote_header_browse">ब्राउज़</string>
     <string name="settings_remote_header_live">लाइव देखते समय</string>
     <string name="settings_remote_double_play">प्ले/पॉज़ दो बार दबाएँ</string>
-    <string name="settings_remote_double_play_summary">दो बार पॉज़ करने की जगह कोई स्क्रीन खोलता है। डिफ़ॉल्ट प्ले/पॉज़ जैसा रखता है।</string>
     <string name="settings_remote_up">ऊपर</string>
     <string name="settings_remote_down">नीचे</string>
     <string name="settings_remote_left">बाएँ</string>
