@@ -1,6 +1,132 @@
 {
   "releases": [
     {
+      "version": "2.49.0",
+      "date": "2026-12-14",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Customizable Android TV remote keys"
+        },
+        {
+          "kind": "new",
+          "text": "Favourites list picker and last used"
+        },
+        {
+          "kind": "new",
+          "text": "Refresh website features, guides and comparisons"
+        },
+        {
+          "kind": "new",
+          "text": "Similar titles on film and show pages"
+        },
+        {
+          "kind": "new",
+          "text": "GridStreamr polish for Tune save, tidy names and website story"
+        },
+        {
+          "kind": "new",
+          "text": "Skip recap on episodes"
+        },
+        {
+          "kind": "new",
+          "text": "Live buffer wait or slow down"
+        },
+        {
+          "kind": "new",
+          "text": "For you channels for this time of day"
+        },
+        {
+          "kind": "new",
+          "text": "Audio and subtitle language priority lists"
+        },
+        {
+          "kind": "new",
+          "text": "Auto-select Skip intro and Skip credits when shown"
+        },
+        {
+          "kind": "new",
+          "text": "Hide individual Live TV channels"
+        },
+        {
+          "kind": "new",
+          "text": "VOD scrubbing previews"
+        },
+        {
+          "kind": "new",
+          "text": "Sports Hub polish + TheSportsDB badges cache"
+        },
+        {
+          "kind": "new",
+          "text": "Download speed and clearer pause resume"
+        },
+        {
+          "kind": "new",
+          "text": "Clearer playback errors without retry storms"
+        },
+        {
+          "kind": "new",
+          "text": "Caption style presets"
+        },
+        {
+          "kind": "new",
+          "text": "Polish playlist switcher sheet"
+        },
+        {
+          "kind": "new",
+          "text": "Favourite genres per profile for For you"
+        },
+        {
+          "kind": "new",
+          "text": "Richer For you hero metadata"
+        },
+        {
+          "kind": "new",
+          "text": "Open on preference per device"
+        },
+        {
+          "kind": "new",
+          "text": "Radio stays in channel health; audio-only player artwork"
+        },
+        {
+          "kind": "new",
+          "text": "Polish catch-up channel strip and day list"
+        },
+        {
+          "kind": "new",
+          "text": "Remember OpenSubtitles pick for the next episode"
+        },
+        {
+          "kind": "new",
+          "text": "Cancel playlist refresh"
+        },
+        {
+          "kind": "new",
+          "text": "Empty guide message when coverage missing"
+        },
+        {
+          "kind": "new",
+          "text": "Profile quick menu and incognito"
+        },
+        {
+          "kind": "new",
+          "text": "Hide For you hero and home motion toggles"
+        },
+        {
+          "kind": "fixed",
+          "text": "Open films and shows full screen, never the detail pane"
+        },
+        {
+          "kind": "fixed",
+          "text": "Land Android TV search focus on the first result"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep For you cinema gallery above the fold on Android TV"
+        }
+      ]
+    },
+    {
       "version": "2.48.0",
       "date": "2026-12-13",
       "changes": [
