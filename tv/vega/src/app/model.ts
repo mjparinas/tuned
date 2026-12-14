@@ -183,6 +183,7 @@ import {
     isHomeTab,
     isStartTab,
     openingTab,
+    startTabFromBackup,
     tvSettingsFromBackup,
     type HomeTab,
     type StartTab,
@@ -326,7 +327,7 @@ export interface Prefs extends Hiding, PlayerPrefs {
     channelNumbers: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     startOnLastChannel: boolean;
-    /** Settings › Open on (Android `start_tab`, synced): For you unless changed (home.md). */
+    /** Settings › Open on (Android `start_tab`, device-local): For you unless changed (home.md). */
     startTab: StartTab;
     /** The Home tab last open, for Open on › Where I left off; kept on the stick only, as Android's `last_tab`. */
     lastTab: HomeTab;
@@ -461,6 +462,8 @@ export interface Tune {
 }
 
 const PREFS_KEY = "settings";
+/** Set once Open on has been seeded from a legacy synced backup (or confirmed local). */
+const START_TAB_SEEDED_KEY = "start_tab_device_seeded";
 const GUIDE_FIXES_KEY = "guide.fixes";
 /** The account's profiles and the one last used, and the teams followed, as last read from its backup. */
 const PROFILES_KEY = "profiles";
@@ -4557,7 +4560,7 @@ export class AppModel {
         if (!result.ok) return false;
         // Keys touched while the run was in flight keep the device's newer choice.
         const previousGuideOffset = this.state.prefs.guideOffsetMinutes;
-        const savingSettings = this.adoptBackupSettings(result.settings);
+        const savingSettings = this.adoptBackupSettings(result.settings, result.legacyStartTab);
         this.settingsChanged.clear();
         await savingSettings;
         await replaceIntros(this.shared, result.intros).catch((e) => log.warn("AppModel", "intros", e));
@@ -4572,10 +4575,17 @@ export class AppModel {
         return true;
     }
 
-    private async adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>): Promise<void> {
+    private async adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>, legacyStartTab?: StartTab): Promise<void> {
         const beforePrefs = this.state.prefs;
         const beforeCaptions = this.state.captions;
-        const prefs = applyTvSettings(beforePrefs, fromBackup, this.settingsChanged);
+        let prefs = applyTvSettings(beforePrefs, fromBackup, this.settingsChanged);
+        // Open on is device-local; seed once from a legacy synced backup when this stick has no settings yet.
+        if ((await this.shared.get(START_TAB_SEEDED_KEY)) !== "1") {
+            if (!(await this.shared.get(PREFS_KEY)) && legacyStartTab) {
+                prefs = { ...prefs, startTab: legacyStartTab };
+            }
+            await this.shared.set(START_TAB_SEEDED_KEY, "1").catch((e) => log.warn("AppModel", "start tab seed", e));
+        }
         const captions = applyTvCaptions(beforeCaptions, fromBackup, this.settingsChanged);
         const prefsChanged = JSON.stringify(prefs) !== JSON.stringify(beforePrefs);
         const captionsChanged = JSON.stringify(captions) !== JSON.stringify(beforeCaptions);
@@ -4761,7 +4771,7 @@ export class AppModel {
         if (!settingsAlreadyApplied) {
             try {
                 const copy = syncCopyOf(parseKeepingIds(text));
-                await this.adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
+                await this.adoptBackupSettings(tvSettingsFromBackup(copy?.settings), startTabFromBackup(copy?.settings));
                 const { introsFromCopy } = await import("@tuned/shared/backup-sync");
                 await replaceIntros(this.shared, introsFromCopy(copy)).catch((e) => log.warn("AppModel", "intros from backup", e));
                 const { saveSeriesRules, seriesRulesFromCopy } = await import("@tuned/shared/series-rules");

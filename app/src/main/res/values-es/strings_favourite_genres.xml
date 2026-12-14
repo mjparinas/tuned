@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Géneros favoritos</string>
+    <string name="settings_favourite_genres_summary">Elige géneros para las filas de Para ti en este perfil</string>
+    <string name="settings_favourite_genres_hint">Para ti muestra una fila «Porque te gusta…» por cada género que elijas, con títulos que ya están en este dispositivo. Déjalos vacíos si no quieres filas de género. Los cambios se sincronizan con tu cuenta Tuned.</string>
+    <string name="settings_favourite_genres_hint_kids">En un perfil infantil solo se ofrecen géneros aptos para toda la familia. Para ti muestra una fila «Porque te gusta…» por cada uno que elijas. Déjalos vacíos si no quieres filas de género.</string>
+    <string name="settings_favourite_genres_clear">Borrar</string>
+    <string name="for_you_because_you_like">Porque te gusta %1$s</string>
+</resources>

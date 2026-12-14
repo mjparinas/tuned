@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="catchup_watch">Baştan izle</string>
+    <string name="catchup_channels">Catch-up kanalları</string>
+    <string name="a11y_catchup_channel">%1$s catch-up</string>
 </resources>

@@ -6,6 +6,7 @@ import com.tunedplayer.app.data.RecentSearchStore
 import com.tunedplayer.app.data.StartTab
 import com.tunedplayer.app.ui.HomeRoute
 import com.tunedplayer.app.ui.SearchRoute
+import com.tunedplayer.app.ui.guide.GuideCoverageEmpty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -34,6 +35,21 @@ class EmptyStateScreenshots : Screenshots() {
             wait = text(R.string.empty_favourites_movies),
             settings = DARK.copy(startTab = StartTab.MOVIES),
         )
+    }
+
+    /** Guide grid when the cached EPG has nothing for the time in view (SWIPTV-inspired honesty). */
+    @Test
+    fun guideCoverageEmpty() {
+        part("guide-coverage-empty", wait = text(R.string.guide_coverage_empty_time)) {
+            GuideCoverageEmpty(differentDay = false)
+        }
+    }
+
+    @Test
+    fun guideCoverageEmptyDay() {
+        part("guide-coverage-empty-day", wait = text(R.string.guide_coverage_empty_day)) {
+            GuideCoverageEmpty(differentDay = true)
+        }
     }
 
     @Test

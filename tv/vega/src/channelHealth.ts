@@ -5,8 +5,10 @@ import {
     afterOk,
     afterPlayFailure,
     blameOnPlay,
+    HIDE_AFTER,
     isPlaceholder,
     keep,
+    noteHideChange,
     probeUrl,
     recordHidden,
     ScanEngine,
@@ -14,11 +16,12 @@ import {
     serverFromAccountBody,
     splitStreamLink,
     type ScanIo,
+    type ScanLiveStats,
     type ScanResult,
     type ScanServer,
     type ScanSummary,
 } from "@tuned/shared/channel-scan";
-import { sportyChannel } from "@tuned/shared/events";
+import { radioChannel, sportyChannel } from "@tuned/shared/events";
 import { resolveMediaUrl } from "@tuned/shared/mediaserver";
 import type { Fetch, KeyValueStore } from "@tuned/shared/platform";
 import { log } from "./core/log";
@@ -26,9 +29,9 @@ import type { Channel, Login } from "./core/models";
 import { accountUrl } from "./core/xtream";
 
 export { isPlaceholder, scanEta } from "@tuned/shared/channel-scan";
-export type { ScanSummary, ScanResult };
+export type { ScanSummary, ScanResult, ScanLiveStats };
 
-export type ScanProgress = { done: number; total: number; startedAt: number } | null;
+export type ScanProgress = ScanLiveStats | null;
 
 export function filterDeadChannels(
     channels: readonly Channel[],
@@ -39,7 +42,7 @@ export function filterDeadChannels(
     return channels.filter((c) => {
         if (hidePlaceholders && isPlaceholder(c.name)) return false;
         const group = categories.get(c.categoryId) ?? "";
-        if (dead.has(c.id) && !sportyChannel(c.name, group)) return false;
+        if (dead.has(c.id) && !sportyChannel(c.name, group) && !radioChannel(c.name, group)) return false;
         return true;
     });
 }
@@ -104,7 +107,7 @@ export class ChannelHealthRunner {
     async maybeHideAfterPlayFailure(channel: Channel): Promise<void> {
         if (!this.deps.hideFailedOnPlay()) return;
         const group = this.deps.categoryName(channel.categoryId);
-        if (sportyChannel(channel.name, group)) return;
+        if (sportyChannel(channel.name, group) || radioChannel(channel.name, group)) return;
         const prev = await this.store.get(channel.id);
         if (prev?.kept) return;
         const pictured = this.lastPictureAt > 0 && Date.now() - this.lastPictureAt <= 10 * 60_000;
@@ -133,10 +136,13 @@ export class ChannelHealthRunner {
             const channels = all.filter((c) => !(hidePh && isPlaceholder(c.name)));
             const records = await this.store.load();
             const release = Object.entries(records)
-                .filter(
-                    ([id, r]) =>
-                        recordHidden(r) && all.some((c) => c.id === id && sportyChannel(c.name, this.deps.categoryName(c.categoryId))),
-                )
+                .filter(([id, r]) => {
+                    if (!recordHidden(r)) return false;
+                    const channel = all.find((c) => c.id === id);
+                    if (!channel) return false;
+                    const group = this.deps.categoryName(channel.categoryId);
+                    return sportyChannel(channel.name, group) || radioChannel(channel.name, group);
+                })
                 .map(([id]) => id);
             await this.store.unhide(release);
 
@@ -146,10 +152,11 @@ export class ChannelHealthRunner {
                     .sort((a, b) => b[1].lastOkAt - a[1].lastOkAt)
                     .find(([, r]) => r.lastOkAt > 0)?.[0] ?? null;
             const startedAt = Date.now();
-            this.progress = { done: 0, total: channels.length, startedAt };
+            const counts = { working: 0, failed: 0, hidden: 0, restored: 0 };
+            this.progress = { done: 0, total: channels.length, startedAt, ...counts };
             onChange();
             log.info("Scan", `Starting channel scan (${channels.length})`);
-            const result = await new ScanEngine(this.io(byId, onChange, startedAt)).run(
+            const result = await new ScanEngine(this.io(byId, onChange, startedAt, counts)).run(
                 channels.map((c) => c.id),
                 knownGood,
             );
@@ -160,6 +167,8 @@ export class ChannelHealthRunner {
                 working: result.working,
                 failed: result.failed,
                 unsure: result.unsure,
+                hidden: counts.hidden,
+                restored: counts.restored,
             };
             await this.store.setSummary(this.summary);
             await this.refreshDead();
@@ -175,15 +184,21 @@ export class ChannelHealthRunner {
         }
     }
 
-    private io(channels: Map<string, Channel>, onChange: () => void, startedAt: number): ScanIo {
+    private io(
+        channels: Map<string, Channel>,
+        onChange: () => void,
+        startedAt: number,
+        counts: { working: number; failed: number; hidden: number; restored: number },
+    ): ScanIo {
         const self = this;
+        const publish = (done: number, total: number) => {
+            self.progress = { done, total, startedAt, ...counts };
+            onChange();
+        };
         return {
             now: () => Date.now(),
             cancelled: () => self.stopRequested,
-            progress: (done, total) => {
-                self.progress = { done, total, startedAt };
-                onChange();
-            },
+            progress: publish,
             pause: (ms) => new Promise((r) => setTimeout(r, ms)),
             internetUp: () => self.internetUp(),
             server: () => self.serverStatus(),
@@ -215,16 +230,27 @@ export class ChannelHealthRunner {
                 return look.failure;
             },
             async recordOk(id) {
-                await self.store.save(id, afterOk(await self.store.get(id), Date.now()));
+                const prev = await self.store.get(id);
+                const next = afterOk(prev, Date.now());
+                noteHideChange(prev, next, counts);
+                await self.store.save(id, next);
+                counts.working++;
             },
             async recordFailure(id, failure) {
                 const item = channels.get(id);
-                const next = afterFailure(await self.store.get(id), failure, Date.now());
-                if (item && sportyChannel(item.name, self.deps.categoryName(item.categoryId))) {
-                    await self.store.save(id, { ...next, failures: Math.min(next.failures, 1) });
+                const prev = await self.store.get(id);
+                const next = afterFailure(prev, failure, Date.now());
+                const group = item ? self.deps.categoryName(item.categoryId) : "";
+                if (item && (sportyChannel(item.name, group) || radioChannel(item.name, group))) {
+                    const capped = { ...next, failures: Math.min(next.failures, HIDE_AFTER - 1) };
+                    noteHideChange(prev, capped, counts);
+                    await self.store.save(id, capped);
+                    counts.failed++;
                     return;
                 }
+                noteHideChange(prev, next, counts);
                 await self.store.save(id, next);
+                counts.failed++;
             },
         };
     }

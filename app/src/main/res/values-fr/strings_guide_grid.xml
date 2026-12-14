@@ -5,6 +5,9 @@
     <string name="grid_now">Maintenant</string>
     <string name="grid_today">Aujourd\'hui</string>
     <string name="grid_no_guide">Pas de guide</string>
+    <string name="guide_coverage_empty_time">Pas de guide pour cette heure</string>
+    <string name="guide_coverage_empty_day">Votre guide ne couvre pas ce jour</string>
+    <string name="guide_coverage_hint">Essayez %1$s, ou ajoutez un lien de guide supplémentaire dans Réglages › %2$s.</string>
     <string name="timeline_show">Afficher le guide glissable</string>
     <string name="timeline_on_now">À l’antenne</string>
     <string name="timeline_next">Ensuite</string>

@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">إظهار وإخفاء وإعادة ترتيب متابعة المشاهدة والمفضّلة والمزيد</string>
     <string name="settings_home_rows_hint">تُطبَّق التغييرات فورًا في لك وللأفلام والمسلسلات. يفتح تخصيص في لك هذه القائمة. الأحداث المباشرة هي الشريحة في البث المباشر. تظهر قائمة Trakt عند تسجيل الدخول إلى Trakt.</string>
     <string name="home_row_trakt_watchlist">قائمة Trakt</string>
+    <string name="settings_show_for_you_hero">إظهار المميّز</string>
+    <string name="settings_show_for_you_hero_summary">شريط البطل أعلى لك</string>
+    <string name="settings_hero_auto_advance">تقدّم المميّز تلقائيًا</string>
+    <string name="settings_hero_auto_advance_summary">ينتقل بين عناوين المميّز كل بضع ثوانٍ. لا تمرّر Tuned صفوف الرئيسية بلا نهاية؛ هذا يقدّم البطل فقط.</string>
 </resources>

@@ -104,6 +104,7 @@ import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.Incognito
 import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.QuietUpdating
 import com.tunedplayer.app.data.StartTab
@@ -129,6 +130,7 @@ import com.tunedplayer.app.ui.common.searchBoxTrailing
 import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.offline.DownloadsScreen
 import com.tunedplayer.app.ui.offline.DownloadsViewModel
+import com.tunedplayer.app.ui.settings.PlaylistSwitcherSheet
 import com.tunedplayer.app.ui.settings.ProfileBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -147,7 +149,10 @@ fun HomeScreen(
     onOpenSearch: (String) -> Unit,
     onOpenEvents: () -> Unit,
     onTune: (String) -> Unit,
-    onOpenPlaylists: () -> Unit,
+    /** First-run Change playlist and the home switcher: Add a playlist (Premium-gated upstream). */
+    onAddPlaylist: () -> Unit,
+    /** Full Settings › Playlists for rename, edit, remove and export. */
+    onManagePlaylists: () -> Unit,
     /** For you › Customize: the shared Home rows editor (hook for a fuller editor later). */
     onCustomizeHomeRows: () -> Unit = {},
     vm: BrowseViewModel = viewModel(),
@@ -156,6 +161,7 @@ fun HomeScreen(
     val visibleCounts by vm.visibleLibraryCountsFlow.collectAsStateWithLifecycle()
     val start = startTabIndex(settings.startTab, settings.lastTab, empty, visibleCounts)
     var selected by rememberSaveable { mutableIntStateOf(start) }
+    var showPlaylistSwitcher by rememberSaveable { mutableStateOf(false) }
     val tab = tabs[selected]
     // Each tab keeps its place: its scroll position and, on a TV, the item the remote was on, so switching to Movies
     // and back to Live TV lands where it was left (Melvin, 2026-11-28: "Even if things take long to load there are
@@ -194,6 +200,12 @@ fun HomeScreen(
     val requestedRefreshing by vm.requestedRefreshing.collectAsStateWithLifecycle()
     val requestedPending by vm.requestedPending.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val incognito by Incognito.on.collectAsStateWithLifecycle()
+    // Kids profiles never keep Incognito on (no manage in their quick menu).
+    LaunchedEffect(settings.kidsProfile) {
+        if (settings.kidsProfile && Incognito.on.value) Incognito.set(false)
+    }
+    var profileMenuOpen by rememberSaveable { mutableStateOf(false) }
     // Phone Live-tab Tune only; a TV uses Search everything's Tune instead.
     val liveSearch by vm.search(ContentKind.LIVE).collectAsStateWithLifecycle()
     val widthDp = windowWidthDp()
@@ -258,6 +270,7 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val pullTick = rememberTick(HapticFeedbackType.GestureThresholdActivate)
     val undoLabel = stringResource(R.string.group_hidden_undo)
+    val refreshCancelled = stringResource(R.string.settings_refresh_cancelled)
     // Hiding a category says so with Undo, rather than a toast that can't take it back.
     val onGroupHidden: (ContentKind, String, String) -> Unit = { kind, group, message ->
         scope.launch {
@@ -271,12 +284,20 @@ fun HomeScreen(
             if (result == SnackbarResult.ActionPerformed) vm.unhideGroup(kind, group)
         }
     }
+    val onCancelRefresh: () -> Unit = {
+        vm.cancelRefresh()
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(refreshCancelled)
+        }
+    }
 
     // On a TV the rail shows Tuned's mark, so Downloads' and the panes' title bars leave it out.
     CompositionLocalProvider(LocalTvBrandShown provides (tv && rail)) {
         Row(Modifier.fillMaxSize()) {
             // A kids profile has no way into Settings; switching profile (with a PIN) is the way out.
             val openSettings = onOpenSettings.takeUnless { settings.kidsProfile }
+            val openProfileMenu = { profileMenuOpen = true }
             if (rail) {
                 HomeRail(
                     selected = selected.takeUnless { downloads },
@@ -293,7 +314,8 @@ fun HomeScreen(
                             RailExtras(
                                 onOpenSearch = { onOpenSearch("") },
                                 profile = profile.takeIf { settings.profileCount > 1 },
-                                onOpenProfiles = onOpenProfiles,
+                                onOpenProfiles = openProfileMenu,
+                                incognito = incognito,
                             )
                         } else {
                             null
@@ -332,7 +354,8 @@ fun HomeScreen(
                             // Phones reach Downloads from For you's search row (always on screen), not a button under the shelves.
                             onOpenDownloads = openDownloads,
                             profile = profile.takeIf { settings.profileCount > 1 },
-                            onOpenProfiles = onOpenProfiles,
+                            onOpenProfiles = openProfileMenu,
+                            incognito = incognito,
                             onVoiceFailure = { res ->
                                 scope.launch {
                                     snackbar.currentSnackbarData?.dismiss()
@@ -353,7 +376,8 @@ fun HomeScreen(
                         timelineElse = tab.kind == ContentKind.LIVE && settings.phoneGuide == PhoneGuide.TIMELINE,
                         onOpenSearch = { onOpenSearch(text.trim()) },
                         profile = profile.takeIf { settings.profileCount > 1 },
-                        onOpenProfiles = onOpenProfiles,
+                        onOpenProfiles = openProfileMenu,
+                        incognito = incognito,
                         onVoiceFailure = { res ->
                             scope.launch {
                                 snackbar.currentSnackbarData?.dismiss()
@@ -402,19 +426,19 @@ fun HomeScreen(
                             }
                         when {
                             firstRun && progress != null -> {
-                                RefreshBar(checkNotNull(progress))
+                                RefreshBar(checkNotNull(progress), onCancel = onCancelRefresh)
                             }
 
                             firstRun -> {
-                                RefreshStarting()
+                                RefreshStarting(onCancel = onCancelRefresh)
                             }
 
                             requestedProgress != null -> {
-                                RefreshBar(checkNotNull(requestedProgress))
+                                RefreshBar(checkNotNull(requestedProgress), onCancel = onCancelRefresh)
                             }
 
                             pending -> {
-                                RefreshStarting()
+                                RefreshStarting(onCancel = onCancelRefresh)
                             }
 
                             quietProgress != null -> {
@@ -449,7 +473,7 @@ fun HomeScreen(
                             progress = progress,
                             error = syncErrorText(lastError).ifBlank { if (ended) stringResource(R.string.sync_stopped) else "" },
                             onRetry = vm::retryFirst,
-                            onChangeLogin = onOpenPlaylists,
+                            onChangeLogin = { showPlaylistSwitcher = true },
                         )
                         return@Column
                     }
@@ -475,11 +499,11 @@ fun HomeScreen(
                         }
 
                         requestedProgress != null -> {
-                            RefreshBar(checkNotNull(requestedProgress))
+                            RefreshBar(checkNotNull(requestedProgress), onCancel = onCancelRefresh)
                         }
 
                         pending -> {
-                            RefreshStarting()
+                            RefreshStarting(onCancel = onCancelRefresh)
                         }
 
                         quietProgress != null -> {
@@ -532,6 +556,8 @@ fun HomeScreen(
                                         onOpenEvents = onOpenEvents,
                                         onTune = onTune,
                                         homeRows = homeRows,
+                                        showHero = settings.showForYouHero,
+                                        heroAutoAdvance = settings.heroAutoAdvance,
                                         onCustomize = onCustomizeHomeRows.takeUnless { settings.kidsProfile },
                                     )
                                 }
@@ -620,6 +646,28 @@ fun HomeScreen(
                 }
             }
         }
+        if (profileMenuOpen) {
+            ProfileQuickMenu(
+                kidsProfile = settings.kidsProfile,
+                refreshing = requestedRefreshing || requestedPending == true,
+                onDismiss = { profileMenuOpen = false },
+                onSwitchProfile = onOpenProfiles,
+                onSwitchPlaylist = {
+                    profileMenuOpen = false
+                    showPlaylistSwitcher = true
+                },
+                onRefreshNow = { vm.refresh() },
+                onOpenSettings = onOpenSettings,
+            )
+        }
+    }
+    if (showPlaylistSwitcher) {
+        PlaylistSwitcherSheet(
+            onDismiss = { showPlaylistSwitcher = false },
+            onAdd = onAddPlaylist,
+            onManage = onManagePlaylists,
+            onSwitched = { showPlaylistSwitcher = false },
+        )
     }
 }
 
@@ -636,9 +684,11 @@ internal fun SearchBarRow(
     onOpenSearch: (() -> Unit)?,
     /** For you on a phone: Downloads sits here so it stays reachable without scrolling past every shelf. */
     onOpenDownloads: (() -> Unit)? = null,
-    /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens Who's watching. */
+    /** The profile now watching, or null with one profile or on a TV (whose rail has it). Its badge opens the quick menu. */
     profile: ProfileEntity?,
     onOpenProfiles: () -> Unit,
+    /** Quiet Incognito ring on the badge while the session flag is on. */
+    incognito: Boolean = false,
     onVoiceFailure: ((Int) -> Unit)? = null,
 ) {
     Surface(color = MaterialTheme.colorScheme.surface) {
@@ -683,8 +733,8 @@ internal fun SearchBarRow(
             SearchBoxButtonsBeside(text, onChange)
             // Quiet VPN key when a system VPN is up (docs/decisions/vpn.md); hidden otherwise.
             VpnBadge()
-            // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening Who's
-            // watching. Settings is in the bottom bar on phones and on the rail elsewhere.
+            // Each button does one thing, in one press: the guide grid on Live TV, and the profile badge opening the
+            // quick menu. Settings is in the bottom bar on phones and on the rail elsewhere.
             if (grid != null) GridToggleButton(grid, onToggleGrid, timelineElse = timelineElse)
             if (onOpenDownloads != null) {
                 val downloadsLabel = stringResource(R.string.downloads)
@@ -696,7 +746,12 @@ internal fun SearchBarRow(
                 }
             }
             if (profile != null) {
-                val switchLabel = stringResource(R.string.profile_switch)
+                val menuLabel =
+                    if (incognito) {
+                        stringResource(R.string.profile_menu_incognito)
+                    } else {
+                        stringResource(R.string.profile_menu)
+                    }
                 // As tall as the search box beside it (Melvin, 2026-11-19: "make the user button bigger"). The ring
                 // shows on the outer edge while a TV remote is on it, clear of the picture inside.
                 Box(
@@ -706,10 +761,10 @@ internal fun SearchBarRow(
                         .clip(CircleShape)
                         .focusRing(CircleShape, MaterialTheme.colorScheme.primary)
                         .clickable(role = Role.Button, onClick = onOpenProfiles)
-                        .semantics { contentDescription = switchLabel },
+                        .semantics { contentDescription = menuLabel },
                     contentAlignment = Alignment.Center,
                 ) {
-                    ProfileBadge(profile, size = PROFILE_BADGE)
+                    ProfileBadge(profile, size = PROFILE_BADGE, incognito = incognito)
                 }
             }
         }

@@ -227,12 +227,23 @@ private fun TidyRow(
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(
+            stringResource(R.string.tidy_channels_before),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
             row.current,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textDecoration = TextDecoration.LineThrough,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            stringResource(R.string.tidy_channels_after),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

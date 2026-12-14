@@ -91,6 +91,10 @@ internal fun ForYouHome(
     onTune: (String) -> Unit,
     /** Visible Home rows in order; shelves that map onto [HomeRows] follow this. Null skips that filter. */
     homeRows: List<HomeRows.Id> = HomeRows.visible(null),
+    /** Featured hero at the top; off starts at the shelves (docs/decisions/home.md › Home density). */
+    showHero: Boolean = true,
+    /** When [showHero] is on, advance Featured slides every few seconds. */
+    heroAutoAdvance: Boolean = true,
     /** Opens Home rows (or a fuller editor later). Null hides Customize (kids profile). */
     onCustomize: (() -> Unit)? = null,
     vm: ForYouViewModel = viewModel(),
@@ -108,6 +112,7 @@ internal fun ForYouHome(
     val watchlist by vm.watchlist.collectAsStateWithLifecycle()
     val becauseYouWatched by vm.becauseYouWatched.collectAsStateWithLifecycle()
     val becauseYouSeed by vm.becauseYouSeed.collectAsStateWithLifecycle()
+    val favouriteGenreShelves by vm.favouriteGenreShelves.collectAsStateWithLifecycle()
     val moreWith by vm.moreWith.collectAsStateWithLifecycle()
     val moreWithPerson by vm.moreWithPerson.collectAsStateWithLifecycle()
     val trendingMovies by vm.trendingMovies.collectAsStateWithLifecycle()
@@ -124,8 +129,9 @@ internal fun ForYouHome(
             popularMovies != null &&
             popularShows != null &&
             events != null
+    val showFeatured = showHero && hero.isNotEmpty()
     val any =
-        hero.isNotEmpty() ||
+        showFeatured ||
             !continueRows.isNullOrEmpty() ||
             !channels.isNullOrEmpty() ||
             !films.isNullOrEmpty() ||
@@ -135,6 +141,7 @@ internal fun ForYouHome(
             !popularShows.isNullOrEmpty() ||
             !events.isNullOrEmpty() ||
             watchlist.isNotEmpty() ||
+            favouriteGenreShelves.isNotEmpty() ||
             becauseYouWatched.isNotEmpty() ||
             moreWith.isNotEmpty() ||
             trendingMovies.isNotEmpty() ||
@@ -157,7 +164,7 @@ internal fun ForYouHome(
     // and focus on the row the remote was on instead of thrashing to a new index (docs/decisions/tv.md › Kinetic polish).
     val shelfKeys =
         remember(
-            hero,
+            showFeatured,
             homeRows,
             continueRows,
             channels,
@@ -166,6 +173,7 @@ internal fun ForYouHome(
             newForYou,
             events,
             watchlist,
+            favouriteGenreShelves,
             becauseYouWatched,
             becauseYouSeed,
             moreWith,
@@ -178,7 +186,7 @@ internal fun ForYouHome(
             onCustomize,
         ) {
             buildList {
-                if (hero.isNotEmpty()) add("hero")
+                if (showFeatured) add("hero")
                 for (id in homeRows) {
                     when (id) {
                         HomeRows.Id.CONTINUE_WATCHING -> {
@@ -208,6 +216,7 @@ internal fun ForYouHome(
                         }
                     }
                 }
+                for (shelf in favouriteGenreShelves) add("genre:${shelf.genre.name}")
                 if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
                 if (moreWith.isNotEmpty() && !moreWithPerson.isNullOrBlank()) add("more-with")
                 if (trendingMovies.isNotEmpty()) add(R.string.for_you_trending_movies)
@@ -232,10 +241,11 @@ internal fun ForYouHome(
             contentPadding = PaddingValues(bottom = 24.dp),
             flingBehavior = fling,
         ) {
-            if (hero.isNotEmpty()) {
+            if (showFeatured) {
                 item(key = "hero") {
                     HeroCarousel(
                         slides = hero,
+                        autoAdvance = heroAutoAdvance,
                         onPlay = { slide -> slide.itemId?.let(onPlay) },
                         onMoreInfo = { slide ->
                             val show = slide.showKey
@@ -275,7 +285,8 @@ internal fun ForYouHome(
                     }
                 }
             }
-            // For-you-only: recommendations and cast credits from Continue watching / favourites, after Home rows, before trending.
+            // For-you-only: favourite-genre shelves (Room, cache-first), then recommendations and cast credits.
+            favouriteGenreShelves(favouriteGenreShelves, openTitle, fling)
             becauseYouShelf(becauseYouWatched, becauseYouSeed, openTitle, fling)
             moreWithShelf(moreWith, moreWithPerson, openTitle, fling)
             titleShelf(R.string.for_you_trending_movies, trendingMovies, onOpenMovies, openTitle, fling)
@@ -392,6 +403,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
             ) {
                 items(rows, key = { it.key }) { row ->
                     FavouriteCardView(row.card()) { onOpen(row) }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.favouriteGenreShelves(
+    shelves: List<FavouriteGenreShelf>,
+    onOpen: (ShelfTitle) -> Unit,
+    fling: FlingBehavior,
+) {
+    for (shelf in shelves) {
+        if (shelf.titles.isEmpty()) continue
+        item(key = "genre:${shelf.genre.name}") {
+            val genreName = stringResource(genreLabel(shelf.genre))
+            Shelf(stringResource(R.string.for_you_because_you_like, genreName), onViewAll = null) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    flingBehavior = fling,
+                    modifier = Modifier.focusRestorer(),
+                ) {
+                    items(shelf.titles, key = { it.key }) { row ->
+                        FavouriteCardView(row.card()) { onOpen(row) }
+                    }
                 }
             }
         }

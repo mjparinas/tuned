@@ -214,7 +214,7 @@ private fun LiveList(
                 },
                 onAddToList = {
                     if (selected.isEmpty()) {
-                        Toast.makeText(context, context.getString(R.string.live_select_none), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.live_select_none, Toast.LENGTH_SHORT).show()
                     } else {
                         multiPicker.open(selected)
                     }

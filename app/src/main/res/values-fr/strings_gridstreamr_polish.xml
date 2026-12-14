@@ -25,10 +25,12 @@
     <string name="a11y_channel_topic">Chaîne %1$s</string>
     <plurals name="tidy_channels_count">
         <item quantity="one">%d suggestion</item>
+        <item quantity="many">%d suggestions</item>
         <item quantity="other">%d suggestions</item>
     </plurals>
     <plurals name="live_select_count">
         <item quantity="one">%d sélectionné</item>
+        <item quantity="many">%d sélectionnés</item>
         <item quantity="other">%d sélectionnés</item>
     </plurals>
 </resources>

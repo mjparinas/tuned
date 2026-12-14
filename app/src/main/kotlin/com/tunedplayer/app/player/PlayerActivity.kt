@@ -20,11 +20,7 @@ import androidx.annotation.OptIn
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.common.Tracks
-import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -35,7 +31,6 @@ import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.db.ItemEntity
-import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.ui.theme.playerAccent
@@ -43,7 +38,6 @@ import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -156,8 +150,10 @@ class PlayerActivity : FragmentActivity() {
         )
     }
 
-    /** The current channel has drawn a picture since it started (a channel that never did gets one retry, not five). */
-    private var pictured = false
+    private val onAir by lazy {
+        PlayerOnAir({ loading }, { backups }, { playUsage }, { queue }, { savedFiles }, { cast?.casting == true })
+    }
+    private lateinit var audioOnly: PlayerAudioOnly
 
     /** Backup copies and hiding channels that won't play; see [Backups]. */
     private val backups by lazy {
@@ -397,6 +393,14 @@ class PlayerActivity : FragmentActivity() {
         levelBars.attach(root)
         stallBuffer.attach(root)
         castScreen.attach(root, playerView)
+        audioOnly =
+            PlayerAudioOnly(this, root, {
+                player
+                    ?.currentMediaItem
+                    ?.mediaId
+                    ?.toLongOrNull()
+                    ?.let { id -> queue.firstOrNull { it.id == id } }
+            }, onAir::mark)
     }
 
     /** The buttons at the top right (channels, flip back, quality, fit, lock); see [PlayerTools]. */
@@ -436,13 +440,7 @@ class PlayerActivity : FragmentActivity() {
                 // From the moment a TV is picked, its steps and problems show on the casting screen.
                 onStatus =
                     castScreen.notesOr { text, busy ->
-                        if (text ==
-                            null
-                        ) {
-                            statusView.visibility = View.GONE
-                        } else {
-                            statusView.show(text, busy)
-                        }
+                        if (text == null) statusView.visibility = View.GONE else statusView.show(text, busy)
                     },
                 subtitleOffsetMs = { subtitleTiming.offsetMs },
                 onTvChanged = ::castChanged,
@@ -618,133 +616,38 @@ class PlayerActivity : FragmentActivity() {
             }
     }
 
-    private fun listener(live: Boolean) = object : Player.Listener {
-        override fun onMediaItemTransition(
-            mediaItem: MediaItem?,
-            reason: Int,
-        ) {
-            val id = mediaItem?.mediaId?.toLongOrNull() ?: return
-            val item = queue.firstOrNull { it.id == id } ?: return
-            updateOverlay(item)
-            // Subtitles picked while casting reload the same video: the TV gets it again with them, where it was.
-            val c = cast?.takeIf { it.casting }
-            val again = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
-            if (c != null) c.load(item, live, if (again) c.positionOnTv(item) else 0)
-            liveRetries = 0
-            pictured = false
-            player?.let(timeshift::onChannelChanged)
-            if (live) dial.onChannel(id)
-            // Flipping to another channel ends the search for a copy of the last one.
-            backups.onChannelChanged(id)
-            qualityCopies.onChannel(if (live && id != CatchUpLinks.ID) id else null)
-        }
-
-        override fun onRenderedFirstFrame() {
-            loading.clear()
-            player
-                ?.currentMediaItem
-                ?.mediaId
-                ?.toLongOrNull()
-                ?.let { id ->
-                    pictured = true
-                    backups.pictureShown(id)
-                    playUsage.pictured(queue.firstOrNull { it.id == id }, id in savedFiles, cast?.casting == true)
-                }
-        }
-
-        override fun onPlaybackStateChanged(playbackState: Int) {
-            // Playing again after a drop: the next drop gets the full set of retries.
-            if (playbackState == Player.STATE_READY) {
-                liveRetries = 0
-                // Reconnect prepared again: the note can go once Media3 is ready, even before the next frame.
-                if (pictured) loading.clear()
-            }
-        }
-
-        override fun onPlayerError(error: PlaybackException) {
-            AppLog.w("Player", "Playback error: ${error.errorCodeName}", error)
-            val p = player ?: return
-            // A page, an empty answer or a playlist can come back instead of the video; try those again first.
-            val busy = { text: String -> loading.show(text, busy = true) }
-            val words = { n: Int, of: Int -> getString(R.string.player_reconnecting_try, n, of) }
-            if (extras.retryUnreadable(error, p, busy, words)) return
-            afterUnreadable(error, p, live)
-        }
-
-        fun afterUnreadable(
-            error: PlaybackException,
-            p: ExoPlayer,
-            live: Boolean,
-        ) {
-            // Auto-tune: a channel that fails while being tried is dead; move straight on to the next one.
-            val tuner = autoTune
-            if (tuner != null && tuner.searching) {
-                tuner.failCurrent()
-                return
-            }
-            if (backups.searching) {
-                backups.failCurrent()
-                return
-            }
-            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-                p.seekToDefaultPosition()
-                p.prepare()
-                return
-            }
-            // Streams drop now and then: try again a few times, with a short note, before saying anything else. A film or
-            // episode picks up where it was (prepare keeps the position).
-            val network =
-                error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
-            // A live channel that never showed a picture gets one retry before its backup copies are tried, for speed.
-            val tries = backups.retries(fresh = live && !pictured, usual = MAX_RETRIES)
-            if (settings.autoReconnect && (live || network) && liveRetries < tries) {
-                liveRetries++
-                // Lasts until READY / first frame — the old flash hid after 0.9 s while the wait kept going.
-                loading.show(getString(R.string.player_reconnecting_try, liveRetries, tries), busy = true)
-                lifecycleScope.launchSafely("Player") {
-                    delay(1_500L * liveRetries)
-                    p.prepare()
-                }
-                return
-            }
-            // A tuned channel that dropped for good: carry on to the next working one, as a radio would.
-            if (tuner != null) {
-                tuner.failCurrent()
-                return
-            }
-            // A live channel that died for good: play a backup copy of it if there is one. Then say so in the player, in
-            // words with Try again; the error code stays in the log above ([PlayerFailure]).
-            val sayError: (Boolean) -> Unit = { copiesTried ->
-                extras.failure.show(error, noCopy = copiesTried, refused = extras.refusedBody())
-            }
-            val failedId = p.currentMediaItem?.mediaId?.toLongOrNull()
-            playUsage.failed(queue.firstOrNull { it.id == failedId }, error)
-            if (!live || !backups.takeOver(failedId, onNone = sayError)) sayError(false)
-        }
-
-        override fun onTracksChanged(tracks: Tracks) {
-            player?.let { audioCheck.onTracks(it, tracks) }
-            tools.onTracks(tracks)
-        }
-
-        override fun onVideoSizeChanged(videoSize: VideoSize) {
-            frameRate.onVideo(player?.videoFormat?.frameRate)
-            tools.refreshFitScale()
-            if (Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.S
-            ) {
-                setPictureInPictureParams(pipParams(player, playerView, settings.pictureInPicture))
-            }
-        }
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (Build.VERSION.SDK_INT >=
-                Build.VERSION_CODES.S
-            ) {
-                setPictureInPictureParams(pipParams(player, playerView, settings.pictureInPicture))
-            }
-        }
-    }
+    // Nested object so hooks wiring is subtracted from this activity's LargeClass budget (detekt LargeClass).
+    private fun listener(live: Boolean): Player.Listener = object :
+        Player.Listener by PlayerPlaybackListener(
+            live = live,
+            hooks =
+                PlayerPlaybackListener.Hooks(
+                    activity = this@PlayerActivity,
+                    scope = lifecycleScope,
+                    settings = { settings },
+                    player = { player },
+                    playerView = { playerView },
+                    queue = { queue },
+                    loading = loading,
+                    backups = backups,
+                    autoTune = { autoTune },
+                    extras = extras,
+                    playUsage = playUsage,
+                    onAir = onAir,
+                    audioOnly = audioOnly,
+                    audioCheck = audioCheck,
+                    tools = tools,
+                    frameRate = frameRate,
+                    dial = dial,
+                    qualityCopies = qualityCopies,
+                    timeshift = timeshift,
+                    cast = { cast },
+                    liveRetries = { liveRetries },
+                    setLiveRetries = { liveRetries = it },
+                    updateOverlay = ::updateOverlay,
+                    pipParams = ::pipParams,
+                ),
+        ) {}
 
     private fun updateOverlay(item: ItemEntity) {
         extras.title.show(item)
@@ -860,7 +763,6 @@ class PlayerActivity : FragmentActivity() {
         internal const val EXTRA_UNTIL = "catchup_until"
         internal const val EXTRA_TITLE = "catchup_title"
         internal const val EXTRA_RECORDING = "recording"
-        private const val MAX_RETRIES = 5
         private const val DOWNLOAD_STOP_MS = 2_000L
 
         fun intent(

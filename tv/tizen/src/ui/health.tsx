@@ -111,12 +111,19 @@ export function HealthScreen() {
                     <Spinner />
                 </p>
             ) : null}
+            {scanning && progress ? (
+                <p>
+                    {h.healthWorking(progress.working)} · {h.healthFailed(progress.failed)} · {h.healthScanHidden(progress.hidden)} ·{" "}
+                    {h.healthScanRestored(progress.restored)}
+                </p>
+            ) : null}
             {scanning ? <p class="muted small">{h.healthWhileScanning}</p> : null}
             {summary && !scanning ? (
                 <>
                     <p class="muted">{h.healthLastScan(ago(summary.finishedAt))}</p>
                     <p>
-                        {h.healthWorking(summary.working)} · {h.healthFailed(summary.failed)} · {h.healthUnsure(summary.unsure)}
+                        {h.healthWorking(summary.working)} · {h.healthFailed(summary.failed)} · {h.healthUnsure(summary.unsure)} ·{" "}
+                        {h.healthScanHidden(summary.hidden)} · {h.healthScanRestored(summary.restored)}
                     </p>
                     {summary.outcome === "NO_INTERNET" ? <p class="error">{h.healthStoppedInternet}</p> : null}
                     {summary.outcome === "SERVER_DOWN" ? <p class="error">{h.healthStoppedServer}</p> : null}

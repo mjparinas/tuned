@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Ulubione gatunki</string>
+    <string name="settings_favourite_genres_summary">Wybierz gatunki na półki Dla Ciebie w tym profilu</string>
+    <string name="settings_favourite_genres_hint">Dla Ciebie pokazuje półkę „Bo lubisz…” dla każdego wybranego gatunku z tytułów już na tym urządzeniu. Zostaw puste, jeśli nie chcesz półek gatunków. Zmiany synchronizują się z kontem Tuned.</string>
+    <string name="settings_favourite_genres_hint_kids">W profilu dziecięcym oferowane są tylko gatunki rodzinne. Dla Ciebie pokazuje półkę „Bo lubisz…” dla każdego wybranego. Zostaw puste, jeśli nie chcesz półek gatunków.</string>
+    <string name="settings_favourite_genres_clear">Wyczyść</string>
+    <string name="for_you_because_you_like">Bo lubisz %1$s</string>
+</resources>

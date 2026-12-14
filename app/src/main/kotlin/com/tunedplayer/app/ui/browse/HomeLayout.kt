@@ -73,6 +73,8 @@ internal class RailExtras(
     /** The profile now watching, or null with only one profile. */
     val profile: ProfileEntity?,
     val onOpenProfiles: () -> Unit,
+    /** Quiet Incognito ring on the rail badge while the session flag is on. */
+    val incognito: Boolean = false,
 )
 
 /** On tablets and unfolded foldables the tabs run down the left edge instead of along the bottom. */
@@ -153,7 +155,7 @@ internal fun HomeRail(
                 NavigationRailItem(
                     selected = false,
                     onClick = tvExtras.onOpenProfiles,
-                    icon = { ProfileBadge(profile, size = 32.dp) },
+                    icon = { ProfileBadge(profile, size = 32.dp, incognito = tvExtras.incognito) },
                     label = {
                         Text(
                             profile.name.ifBlank { stringResource(R.string.rail_profile) },

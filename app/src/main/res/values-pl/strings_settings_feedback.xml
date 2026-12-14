@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">Rozpoczynanie odświeżania…</string>
+    <string name="settings_refresh_cancelling">Anulowanie odświeżania…</string>
+    <string name="settings_refresh_cancelled">Odświeżanie anulowane</string>
     <string name="settings_history_cleared">Historia oglądania wyczyszczona</string>
 </resources>

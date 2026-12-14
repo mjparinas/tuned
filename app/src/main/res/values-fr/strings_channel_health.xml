@@ -23,6 +23,16 @@
         <item quantity="many">%1$d non évaluées</item>
         <item quantity="other">%1$d non évaluées</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d masquée</item>
+        <item quantity="many">%1$d masquées</item>
+        <item quantity="other">%1$d masquées</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d restaurée</item>
+        <item quantity="many">%1$d restaurées</item>
+        <item quantity="other">%1$d restaurées</item>
+    </plurals>
     <string name="health_stopped_internet">L\'analyse s\'est arrêtée car internet était coupé. Aucune chaîne n\'a été mise en cause.</string>
     <string name="health_stopped_server">L\'analyse s\'est arrêtée car le serveur n\'envoyait aucun flux. Aucune chaîne n\'a été mise en cause.</string>
     <string name="health_stopped_busy">L\'analyse s\'est arrêtée car votre compte utilisait toutes ses connexions, sans doute sur un autre appareil. Réessayez plus tard.</string>

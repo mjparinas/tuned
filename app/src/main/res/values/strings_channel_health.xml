@@ -8,8 +8,10 @@
     <string name="health_starting">Starting the scan…</string>
     <string name="health_while_scanning">The scan pauses while you watch something, so only one stream is ever open.</string>
     <string name="health_last_scan">Last scan %1$s</string>
-    <!-- %1$s, %2$s, %3$s: "120 working", "8 failed", "2 not judged". -->
-    <string name="health_counts" translatable="false">%1$s · %2$s · %3$s</string>
+    <!-- Joins the count fragments ("120 working", "8 failed", …). -->
+    <string name="health_counts_sep" translatable="false"> · </string>
+    <!-- %1$s…%4$s: "120 working", "8 failed", "3 hidden", "2 restored" (notification while scanning). -->
+    <string name="health_scan_counts" translatable="false">%1$s · %2$s · %3$s · %4$s</string>
     <plurals name="health_working">
         <item quantity="one">%1$d working</item>
         <item quantity="other">%1$d working</item>
@@ -21,6 +23,16 @@
     <plurals name="health_unsure">
         <item quantity="one">%1$d not judged</item>
         <item quantity="other">%1$d not judged</item>
+    </plurals>
+    <!-- Channels this scan newly hid (second separate failure). -->
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d hidden</item>
+        <item quantity="other">%1$d hidden</item>
+    </plurals>
+    <!-- Channels this scan brought back after finding them working. -->
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d restored</item>
+        <item quantity="other">%1$d restored</item>
     </plurals>
     <string name="health_stopped_internet">The scan stopped because the internet was down. No channels were blamed for it.</string>
     <string name="health_stopped_server">The scan stopped because the server wasn\'t sending any streams. No channels were blamed for it.</string>

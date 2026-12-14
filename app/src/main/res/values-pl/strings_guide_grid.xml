@@ -5,6 +5,9 @@
     <string name="grid_now">Teraz</string>
     <string name="grid_today">Dzisiaj</string>
     <string name="grid_no_guide">Brak programu</string>
+    <string name="guide_coverage_empty_time">Brak programu na tę godzinę</string>
+    <string name="guide_coverage_empty_day">Twój program nie obejmuje tego dnia</string>
+    <string name="guide_coverage_hint">Spróbuj %1$s albo dodaj dodatkowy link do programu w Ustawienia › %2$s.</string>
     <string name="timeline_show">Pokaż przewijany przewodnik</string>
     <string name="timeline_on_now">Teraz</string>
     <string name="timeline_next">Następnie</string>

@@ -4,6 +4,7 @@
     <string name="subtitle_search_searching">Buscando subtítulos…</string>
     <string name="subtitle_search_downloading">Descargando subtítulos…</string>
     <string name="subtitle_search_added">Subtítulos añadidos desde OpenSubtitles</string>
+    <string name="subtitle_search_from_last_episode">Subtítulos como en el episodio anterior</string>
     <string name="subtitle_search_none">No se encontraron subtítulos para este vídeo</string>
     <string name="subtitle_search_no_key">La búsqueda de subtítulos no está disponible en esta versión</string>
     <string name="subtitle_search_bad_key">OpenSubtitles rechazó la clave de esta app. Vuelve a intentarlo tras la próxima actualización.</string>
