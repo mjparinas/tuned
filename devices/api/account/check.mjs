@@ -5,22 +5,18 @@
 // Channels and guide can fill stream links for VLC even when the web_player flag is off; /check and /watch stay behind
 // that flag on their own pages.
 import { gunzipSync } from "node:zlib";
-import { guarded, json, webAccount } from "../../lib/auth.mjs";
-import { checkLogin, fromOurPage } from "../../lib/library.mjs";
-import { command } from "../../lib/redis.mjs";
+import { guarded, json, pageAccount } from "../../lib/auth.mjs";
+import { checkLogin } from "../../lib/library.mjs";
+import { hitLimit } from "../../lib/rate-limit.mjs";
 import { backup } from "../../lib/account-store.mjs";
 
 const READS_PER_HOUR = 60;
 
 export function GET(request) {
     return guarded(async () => {
-        if (!fromOurPage(request.headers)) return json({ status: "signed out" }, 401);
-        const account = await webAccount(request);
+        const account = await pageAccount(request);
         if (!account) return json({ status: "signed out" }, 401);
-        const key = `rl:check:${account}`;
-        const count = await command("INCR", key);
-        if (count === 1) await command("EXPIRE", key, 3600);
-        if (count > READS_PER_HOUR) return json({ status: "too many" }, 429);
+        if (await hitLimit(`rl:check:${account}`, READS_PER_HOUR)) return json({ status: "too many" }, 429);
         const id = new URL(request.url).searchParams.get("id") ?? "";
         if (!/^[0-9a-f]{16}$/.test(id)) return json({ status: "bad request" }, 400);
         const found = await backup(account, null);

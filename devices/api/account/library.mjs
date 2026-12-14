@@ -10,7 +10,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { MAX_BACKUP_BYTES } from "../../lib/accounts.mjs";
 import { body, caller, guarded, json } from "../../lib/auth.mjs";
 import { applyChange, libraryView } from "../../lib/library.mjs";
-import { command } from "../../lib/redis.mjs";
+import { hitLimit } from "../../lib/rate-limit.mjs";
 import { backup, saveBackup } from "../../lib/account-store.mjs";
 import { parseWhole, stringifyWhole } from "../../lib/whole-json.mjs";
 
@@ -42,10 +42,7 @@ export function POST(request) {
         if (!who) return json({ status: "signed out" }, 401);
         const change = await body(request);
         if (!change || typeof change !== "object") return json({ status: "bad request" }, 400);
-        const key = `rl:library:${who.account}`;
-        const count = await command("INCR", key);
-        if (count === 1) await command("EXPIRE", key, 3600);
-        if (count > CHANGES_PER_HOUR) return json({ status: "too many" }, 429);
+        if (await hitLimit(`rl:library:${who.account}`, CHANGES_PER_HOUR)) return json({ status: "too many" }, 429);
         for (let i = 0; i < TRIES; i++) {
             const { version, stored, damaged } = await newest(who.account);
             // A damaged backup is left for the next device to replace rather than built on.
