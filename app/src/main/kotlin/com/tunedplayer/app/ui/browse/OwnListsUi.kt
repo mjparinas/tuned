@@ -89,8 +89,8 @@ fun rememberFavouriteOrPick(
     val own by lists.all.collectAsStateWithLifecycle(emptyList())
     val unlocked by context.container.premium.unlocked
         .collectAsStateWithLifecycle()
-    val profileId by context.container.settings.settings
-        .map { it.profileId }
+    val settingsFlow = context.container.settings.settings
+    val profileId by remember(settingsFlow) { settingsFlow.map { it.profileId } }
         .collectAsStateWithLifecycle(initialValue = 1L)
     val scope = rememberCoroutineScope()
     val favouriteNow by rememberUpdatedState(favourite)
@@ -150,8 +150,8 @@ private fun AddToListDialog(
     val favourites by picks.favourites.value.collectAsStateWithLifecycle()
     val unlocked by context.container.premium.unlocked
         .collectAsStateWithLifecycle()
-    val profileId by context.container.settings.settings
-        .map { it.profileId }
+    val settingsFlow = context.container.settings.settings
+    val profileId by remember(settingsFlow) { settingsFlow.map { it.profileId } }
         .collectAsStateWithLifecycle(initialValue = 1L)
     val lastUsed by remember(profileId) { lastLists.flow(profileId) }.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()

@@ -373,11 +373,11 @@ private fun ChannelRow(
     onAddToList: () -> Unit,
     onRename: (() -> Unit)?,
     onChangeLogo: (() -> Unit)?,
+    /** On a TV, where the remote's focus comes back to ([tvFocusItem]). */
+    modifier: Modifier = Modifier,
     onStartSelect: (() -> Unit)? = null,
     onHide: (() -> Unit)? = null,
     onDoubleFavourite: (() -> Unit)? = null,
-    /** On a TV, where the remote's focus comes back to ([tvFocusItem]). */
-    modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
     val locks = LocalChannelLocks.current

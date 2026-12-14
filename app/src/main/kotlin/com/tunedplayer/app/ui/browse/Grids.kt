@@ -106,8 +106,8 @@ internal fun MovieGrid(
     val movies = vm.movies.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
-    val doubleTapFavourites by LocalContext.current.container.settings.settings
-        .map { it.doubleTapFavourites }
+    val settingsFlow = LocalContext.current.container.settings.settings
+    val doubleTapFavourites by remember(settingsFlow) { settingsFlow.map { it.doubleTapFavourites } }
         .collectAsStateWithLifecycle(initialValue = false)
     val doubleTap = doubleTapFavourites && !isTelevision()
     val library: LibraryViewModel = viewModel()
@@ -173,8 +173,8 @@ internal fun ShowGrid(
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
-    val doubleTapFavourites by LocalContext.current.container.settings.settings
-        .map { it.doubleTapFavourites }
+    val settingsFlow = LocalContext.current.container.settings.settings
+    val doubleTapFavourites by remember(settingsFlow) { settingsFlow.map { it.doubleTapFavourites } }
         .collectAsStateWithLifecycle(initialValue = false)
     val doubleTap = doubleTapFavourites && !isTelevision()
     val library: LibraryViewModel = viewModel()
