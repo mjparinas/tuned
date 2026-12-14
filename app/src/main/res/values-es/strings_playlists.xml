@@ -11,8 +11,10 @@
         <item quantity="many">%1$s · %2$d guardadas</item>
         <item quantity="other">%1$s · %2$d guardadas</item>
     </plurals>
+    <string name="playlists_manage">Gestionar</string>
     <string name="playlists_add">Añadir una lista</string>
-    <string name="playlists_help">Toca una lista para verla. Tuned guarda los canales de una lista a la vez, así que al cambiar se descarga la otra.</string>
+    <string name="playlists_help">Toca una lista para verla. Tuned guarda los canales de una lista a la vez: las listas no se mezclan. Con Cambio instantáneo de lista, una copia en este dispositivo vuelve al momento.</string>
+    <string name="playlists_switcher_help">Elige una lista para ver. Tuned mantiene un catálogo en uso: nunca una lista mezclada de «todas las listas».</string>
     <string name="playlists_active">En uso</string>
     <string name="playlists_rename">Renombrar</string>
     <string name="playlists_edit">Editar</string>

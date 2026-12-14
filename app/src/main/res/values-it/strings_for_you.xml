@@ -20,5 +20,7 @@
     <string name="for_you_popular_movies">Film popolari</string>
     <string name="for_you_popular_shows">Serie popolari</string>
     <string name="for_you_hero_page">Titolo %1$d di %2$d</string>
+    <string name="for_you_kind_movie">Film</string>
+    <string name="for_you_kind_show">Serie</string>
     <string name="for_you_customize">Personalizza</string>
 </resources>
