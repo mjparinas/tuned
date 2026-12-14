@@ -8,16 +8,29 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.SportsBaseball
+import androidx.compose.material.icons.filled.SportsBasketball
+import androidx.compose.material.icons.filled.SportsFootball
+import androidx.compose.material.icons.filled.SportsHockey
+import androidx.compose.material.icons.filled.SportsMma
+import androidx.compose.material.icons.filled.SportsMotorsports
+import androidx.compose.material.icons.filled.SportsSoccer
+import androidx.compose.material.icons.filled.SportsTennis
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,9 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,6 +67,7 @@ import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberShelfListState
+import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
 import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.library.FavouriteCardView
@@ -523,31 +539,81 @@ private fun Shelf(
     }
 }
 
+private val EventCardShape = RoundedCornerShape(20.dp)
+
 @Composable
 private fun EventCard(
     event: Events.Event,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val now = System.currentTimeMillis()
+    val live = event.liveAt(now)
+    val times = rememberTimeLabels()
+    val whenLabel =
+        when {
+            live -> stringResource(R.string.events_live)
+            !event.timeKnown -> stringResource(R.string.events_no_time)
+            times.isToday(event.start, now) -> times.time(event.start)
+            else -> times.dayTime(event.start)
+        }
     Column(
         Modifier
             .width(220.dp)
             .focusGrow()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .focusRing(shape, MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .clip(EventCardShape)
+            .focusRing(EventCardShape, MaterialTheme.colorScheme.primary)
+            .clickable(onClick = onClick),
     ) {
-        if (event.liveAt(System.currentTimeMillis())) {
-            Text(
-                stringResource(R.string.events_live),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium,
-            )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(EventCardShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            EventSportGlyph(Events.sportKind(event.title))
         }
-        Text(event.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(
+            whenLabel,
+            color = if (live) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
+        )
+        Text(
+            event.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
+        )
     }
+}
+
+/** Sport glyph on the event tile: closed gloves for boxing, open MMA gloves for other combat. */
+@Composable
+private fun EventSportGlyph(sport: Events.Sport) {
+    val tint = MaterialTheme.colorScheme.primary
+    val size = Modifier.size(44.dp)
+    if (sport == Events.Sport.BOXING) {
+        Icon(painterResource(R.drawable.ic_sport_boxing), contentDescription = null, tint = tint, modifier = size)
+    } else {
+        Icon(sport.materialIcon(), contentDescription = null, tint = tint, modifier = size)
+    }
+}
+
+private fun Events.Sport.materialIcon(): ImageVector = when (this) {
+    Events.Sport.SOCCER -> Icons.Filled.SportsSoccer
+    Events.Sport.BASKETBALL -> Icons.Filled.SportsBasketball
+    Events.Sport.HOCKEY -> Icons.Filled.SportsHockey
+    Events.Sport.AMERICAN_FOOTBALL -> Icons.Filled.SportsFootball
+    Events.Sport.BASEBALL -> Icons.Filled.SportsBaseball
+    Events.Sport.TENNIS -> Icons.Filled.SportsTennis
+    Events.Sport.COMBAT -> Icons.Filled.SportsMma
+    Events.Sport.MOTORSPORT -> Icons.Filled.SportsMotorsports
+    Events.Sport.BOXING, Events.Sport.OTHER -> Icons.Filled.EmojiEvents
 }
 
 @Composable

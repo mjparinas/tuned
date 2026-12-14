@@ -7,7 +7,8 @@ import { useTVEventHandler, type HWEvent } from "@amazon-devices/react-native-ke
 import { FOR_YOU_WORDS, type ForYouWords } from "@tuned/shared/for-you-strings";
 import { heroStep, type HeroBadge, type HeroPick } from "@tuned/shared/for-you";
 import { HERO_ADVANCE_MS } from "@tuned/shared/hero-picks";
-import { liveAt, type LiveEvent } from "@tuned/shared/events";
+import { liveAt, sportKind, type LiveEvent } from "@tuned/shared/events";
+import { sportIconDataUri } from "@tuned/shared/sport-icons";
 import * as React from "react";
 import { FlatList, Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import type { AppModel, State } from "../app/model";
@@ -486,6 +487,7 @@ function EventShelf({
                     const reminder = state.reminders.some((r) => r.channelId === e.channels[0] && r.start === e.start);
                     const when = live ? t.live : e.timeKnown ? clockOf(e.start) : t.noTime;
                     const action = canTune ? t.autoTune : reminder ? t.reminderSet : t.remindMe;
+                    const glyph = sportIconDataUri(sportKind(e.title), colours.primary);
                     return (
                         <Focusable
                             onPress={() => (canTune ? void model.tuneEvent(e.title, e.channels) : void model.toggleEventReminder(e))}
@@ -494,29 +496,52 @@ function EventShelf({
                             motion="scale"
                             style={{
                                 width: dp(220),
-                                height: dp(96),
+                                height: dp(168),
                                 marginRight: dp(8),
-                                padding: dp(12),
+                                paddingBottom: dp(10),
                                 gap: dp(4),
-                                justifyContent: "center",
+                                justifyContent: "flex-start",
                                 backgroundColor: colours.card,
+                                overflow: "hidden",
                             }}
                         >
                             {() => (
                                 <>
+                                    <View
+                                        style={{
+                                            height: dp(88),
+                                            alignItems: "center",
+                                            justifyContent: "center",
+                                            backgroundColor: colours.card2,
+                                        }}
+                                    >
+                                        <Image
+                                            source={{ uri: glyph }}
+                                            style={{ width: dp(44), height: dp(44) }}
+                                            accessibilityIgnoresInvertColors
+                                        />
+                                    </View>
                                     <Text
                                         style={{
                                             color: live ? colours.danger : colours.muted,
                                             fontSize: dp(12),
                                             fontWeight: live ? "700" : "500",
+                                            paddingHorizontal: dp(12),
+                                            marginTop: dp(6),
                                         }}
                                     >
                                         {when}
                                     </Text>
-                                    <Text numberOfLines={1} style={{ color: colours.text, fontSize: dp(14), fontWeight: "600" }}>
+                                    <Text
+                                        numberOfLines={2}
+                                        style={{ color: colours.text, fontSize: dp(14), fontWeight: "600", paddingHorizontal: dp(12) }}
+                                    >
                                         {e.title}
                                     </Text>
-                                    <Text numberOfLines={1} style={{ color: colours.primary, fontSize: dp(12), fontWeight: "600" }}>
+                                    <Text
+                                        numberOfLines={1}
+                                        style={{ color: colours.primary, fontSize: dp(12), fontWeight: "600", paddingHorizontal: dp(12) }}
+                                    >
                                         {canTune ? action : `🔔 ${action}`}
                                     </Text>
                                 </>
@@ -524,7 +549,7 @@ function EventShelf({
                         </Focusable>
                     );
                 }}
-                ListFooterComponent={<MoreCard w={w} onPress={() => void model.openEvents()} width={dp(170)} height={dp(96)} />}
+                ListFooterComponent={<MoreCard w={w} onPress={() => void model.openEvents()} width={dp(170)} height={dp(168)} />}
             />
         </View>
     );

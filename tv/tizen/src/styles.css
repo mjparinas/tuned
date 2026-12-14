@@ -860,6 +860,32 @@ p {
     padding: 20px 24px;
 }
 
+.shelf-card.wide.event-card {
+    height: 260px;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 0 0 16px;
+    overflow: hidden;
+}
+
+.event-card .event-glyph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 120px;
+    color: var(--violet-soft);
+    background: var(--card-high);
+    border-radius: 14px 14px 0 0;
+    flex: none;
+}
+
+.event-card .when,
+.event-card .card-name,
+.event-card .muted {
+    padding-inline: 24px;
+}
+
 .shelf-card.more {
     display: flex;
     align-items: center;
