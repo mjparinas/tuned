@@ -75,6 +75,21 @@ class EventsTest {
     }
 
     @Test
+    fun matchingFiltersCustomLiveEventsCarousels() {
+        val events =
+            Events.group(
+                listOf(
+                    Row(1, "ESPN", "Sports", "NHL: Canucks vs. Oilers", 0, hour),
+                    Row(2, "UFC", "PPV", "UFC 312: Main Card", 0, hour),
+                ),
+                now = 0,
+            )
+        assertEquals(listOf("NHL: Canucks vs. Oilers"), Events.matching(events, "NHL").map { it.title })
+        assertEquals(events, Events.matching(events, ""))
+        assertEquals(emptyList(), Events.matching(events, "Can"))
+    }
+
+    @Test
     fun unfollowingTakesAwayOnlyTheAlertsNothingElseCovers() {
         val events =
             Events.group(
