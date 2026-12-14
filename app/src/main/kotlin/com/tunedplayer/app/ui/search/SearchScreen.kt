@@ -851,13 +851,13 @@ private fun ResultRow(
     subtitle: String,
     image: String?,
     source: SearchSource,
+    modifier: Modifier = Modifier,
     playlistName: String? = null,
     /** Whose initials stand in for a missing or broken picture: the channel's name, or the title's when not given. */
     initialsOf: String = title,
     onClickLabel: String? = null,
     onLongClickLabel: String? = null,
     onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
     onClick: () -> Unit,
 ) {

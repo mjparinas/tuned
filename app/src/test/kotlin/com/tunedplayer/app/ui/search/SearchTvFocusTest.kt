@@ -85,7 +85,7 @@ class SearchTvFocusTest {
                             .focusRequester(keyFocus)
                             .focusable(),
                     )
-                    resultsBody(resultsFocus, Modifier.weight(1f).fillMaxSize())
+                    ResultsBody(resultsFocus, Modifier.weight(1f).fillMaxSize())
                 }
             }
         }
@@ -105,7 +105,7 @@ class SearchTvFocusTest {
                             .focusRequester(boxFocus)
                             .focusable(),
                     )
-                    resultsBody(resultsFocus, Modifier.fillMaxSize())
+                    ResultsBody(resultsFocus, Modifier.fillMaxSize())
                 }
             }
         }
@@ -113,7 +113,7 @@ class SearchTvFocusTest {
     }
 
     @androidx.compose.runtime.Composable
-    private fun resultsBody(
+    private fun ResultsBody(
         resultsFocus: FocusRequester,
         modifier: Modifier,
     ) {
