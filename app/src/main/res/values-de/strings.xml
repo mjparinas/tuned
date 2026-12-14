@@ -186,6 +186,12 @@
     <string name="profile_delete_confirm">%1$s löschen? Favoriten, Verlauf und Merkliste werden ebenfalls gelöscht.</string>
     <string name="profile_delete_button">Löschen</string>
     <string name="profile_switch">Profil wechseln</string>
+    <string name="profile_menu">Profilmenü</string>
+    <string name="profile_menu_incognito">Profilmenü, Inkognito an</string>
+    <string name="profile_menu_title">Profil</string>
+    <string name="profile_switch_playlist">Playlist wechseln</string>
+    <string name="profile_incognito">Inkognito</string>
+    <string name="profile_incognito_summary">Speichert Weitersehen, Verlauf und Scrobble nicht, solange dies an ist. Favoriten funktionieren weiter.</string>
     <string name="settings_profiles">Profile</string>
     <string name="settings_profiles_summary_one">Füge Personen und Kinderprofile hinzu, jeweils mit eigenen Favoriten und eigenem Verlauf</string>
     <string name="settings_guide_in_list">Laufende Sendung in der Senderliste anzeigen</string>

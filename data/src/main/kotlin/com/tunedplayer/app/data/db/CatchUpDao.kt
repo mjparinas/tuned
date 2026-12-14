@@ -41,6 +41,17 @@ interface CatchUpDao {
     @Query("SELECT days FROM catchup WHERE streamId = :streamId")
     fun days(streamId: String): Flow<Int?>
 
+    /**
+     * Live channels that keep recordings, playlist order, for the catch-up logo strip on a channel's guide page.
+     * Reads [catchup_items] so it stays one join, not a stream-id match against every live link.
+     */
+    @Query(
+        "SELECT i.id AS id, i.name AS name, i.logo AS logo FROM items i " +
+            "INNER JOIN catchup_items c ON c.itemId = i.id " +
+            "ORDER BY i.sortOrder, i.id",
+    )
+    fun catchUpChannels(): Flow<List<CatchUpChannel>>
+
     // What the Xtream API says about live channels, beside their catch-up days: both come from get_live_streams.
     @Query("SELECT id, url FROM items WHERE kind = 0")
     suspend fun liveUrls(): List<ItemUrl>

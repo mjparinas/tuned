@@ -133,6 +133,15 @@ class SyncScheduler(
             infos.firstOrNull { it.state == WorkInfo.State.RUNNING }?.let { SyncWorker.progressOf(it.progress) }
         }
 
+    /**
+     * Stops a refresh the person started (Refresh now, pull to refresh, a new or switched playlist). Leaves the
+     * scheduled playlist and guide periods in place — [cancelAll] is for sign-out, where those schedules go too.
+     */
+    fun cancelRequested() {
+        work.cancelUniqueWork(NOW)
+        AppLog.i(TAG) { "Refresh cancelled: name=$NOW" }
+    }
+
     fun cancelAll() {
         work.cancelUniqueWork(NOW)
         work.cancelUniqueWork(PLAYLIST)

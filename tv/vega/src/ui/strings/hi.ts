@@ -109,6 +109,8 @@ export const hi: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("hi")} काम कर रहे`,
     healthFailed: (n: number) => `${n.toLocaleString("hi")} विफल`,
     healthUnsure: (n: number) => `${n.toLocaleString("hi")} बिना निर्णय`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("hi")} छिपाए`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("hi")} बहाल`,
     healthStoppedInternet: "स्कैन रुक गया क्योंकि इंटरनेट बंद था। इसके लिए किसी चैनल को दोष नहीं दिया गया।",
     healthStoppedServer: "स्कैन रुक गया क्योंकि सर्वर कोई स्ट्रीम नहीं भेज रहा था। इसके लिए किसी चैनल को दोष नहीं दिया गया।",
     healthStoppedBusy: "स्कैन रुक गया क्योंकि आपका खाता अपने सभी कनेक्शन इस्तेमाल कर रहा था, शायद किसी दूसरे डिवाइस पर। बाद में फिर कोशिश करें।",

@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Показывать, скрывать и менять порядок «Продолжить просмотр», избранного и другого</string>
     <string name="settings_home_rows_hint">Изменения сразу видны в «Для вас», «Фильмах» и «Сериалах». «Настроить» в «Для вас» открывает этот список. «Прямые трансляции» — чип в Live TV. Список Trakt появляется, когда вы вошли в Trakt.</string>
     <string name="home_row_trakt_watchlist">Список Trakt</string>
+    <string name="settings_show_for_you_hero">Показывать Избранное</string>
+    <string name="settings_show_for_you_hero_summary">Карусель hero вверху экрана «Для вас»</string>
+    <string name="settings_hero_auto_advance">Автосмена Избранного</string>
+    <string name="settings_hero_auto_advance_summary">Переключает избранные названия каждые несколько секунд. Tuned не крутит строки главной бесконечно — только hero.</string>
 </resources>

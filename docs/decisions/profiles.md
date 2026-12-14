@@ -47,6 +47,29 @@ Lock individual Live TV channels or whole Live TV groups behind the **existing p
 - **At most six profiles** (Melvin, 2026-11-18: "there should be [a limit] otherwise the ui will be cluttered", then "change that to 6 so it's even"). "Add profile" disappears at six (`ProfileRules.MAX_PROFILES`). A device that somehow has more keeps them all.
 - With more than one profile, the app opens on "Who's watching?" (Settings: "Ask who's watching at start", on by default, as most households with profiles share a device). With one profile nothing changes: no picker and no profile button.
 - **A tap is never met with nothing** (Melvin, 2026-11-30: after an update, tapping a name did nothing and Settings was unreachable, so he couldn't tell a migration from a hang). Picking a profile shows a spinner at once ("Opening…", then after two seconds that an update can take a minute while Tuned updates the library). While Room hasn't listed the profiles yet (no `profiles_seen` copy, often the first open after an update), the screen says "Updating Tuned…" instead of staying blank. Logs sits on the brand bar at start and on the title bar from Home, so a stuck wait can still open Settings › Updates and advanced › Logs without finishing a pick; a failed open offers Logs too. The database open logs "Opening the database (may migrate after an update)" and "Database ready" ([speed](speed.md), [diagnostics](diagnostics.md)).
-- Home shows the profile's badge beside the search box while there is more than one profile; tapping it opens Home's menu, where it switches. It is as tall as the search box (a 56dp button around a 48dp picture) on Live TV, Movies and Shows (Melvin, 2026-11-19: "make the user button bigger"; at 28dp it looked lost beside the tall search box). On a TV it shows the accent outline around the picture when the remote is on it. Settings › Profiles adds and manages them.
+- Home shows the profile's badge beside the search box while there is more than one profile; tapping it opens a **quick menu** ([below](#profile-quick-menu-and-incognito-2026-12-13)). It is as tall as the search box (a 56dp button around a 48dp picture) on Live TV, Movies and Shows (Melvin, 2026-11-19: "make the user button bigger"; at 28dp it looked lost beside the tall search box). On a TV it shows the accent outline around the picture when the remote is on it, and the same quick menu opens from the rail. Settings › Profiles adds and manages them.
+
+## Profile quick menu and Incognito (2026-12-13)
+
+SWIPTV-inspired (Melvin likes Incognito). With more than one profile, the Home badge (phone search row; TV rail) opens a `TunedSheet` instead of jumping straight to Who's watching:
+
+1. **Switch profile** → Who's watching (PIN-gated as today).
+2. **Switch playlist** → Settings › Playlists.
+3. **Refresh now** → `scheduler.refreshNow()` with a spinner on the row.
+4. **Settings** → Settings.
+5. **Incognito** → session toggle (below).
+
+On a **kids profile** the menu shows only **Switch profile** — no Settings, playlists, refresh or Incognito (leaving kids still asks for the parental PIN via Who's watching).
+
+**Incognito** is a device-local **in-memory session flag** (`data/Incognito`), not a backed-up setting and not per-profile preference: it lasts until turned off or the process ends. A clearer mental model than a sticky preference, and turning it off never rewrites skipped history. While on:
+
+- No Continue watching / watch history writes (`PlaybackProgress`, mark watched).
+- No seen-episode marks when a show opens.
+- No Trakt or Simkl scrobble.
+- Favourites still work.
+- The avatar wears a quiet dimmed ring (and TalkBack says Incognito is on).
+
+A kids profile clears Incognito if it was somehow left on. One stream connection is unchanged; nothing previews a second stream.
+
 - **On Samsung TVs** (Melvin, 2026-11-27): the same profiles, read from the Tuned account's backup, with the same PINs, kids rules and "Who's watching?" at start; adding and changing stay on the phone or website, as on Android TV ([Samsung TVs](tizen.md)).
 - **On Fire TV sticks on Vega OS** (Melvin, 2026-11-27): the same, with the PIN picked on a pad on screen, each profile's own favourites and Continue watching, and a profile's first time on a playlist starting with the favourites the account keeps for it ([Vega OS](vega.md)).
