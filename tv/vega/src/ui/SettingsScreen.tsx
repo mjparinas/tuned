@@ -19,7 +19,7 @@ import { CAPTION_BOTTOMS, CAPTION_OPACITIES, CAPTION_SCALES, colourName, nextCol
 import { CAPTION_LANGUAGES, hasPremium, premiumText, TRACKERS, TUNE_WAITS, type AppModel, type State, type Tracker } from "../app/model";
 import { eta } from "../core/progress";
 import { BUNDLED_WHATS_NEW } from "../platform/releaseNotes";
-import { CaptionPreview, languageName } from "./Captions";
+import { CaptionPreview, languagePriorityName } from "./Captions";
 import { ProgressLines } from "./LoadingScreen";
 import { Button as ActionButton, Focusable, OneLineCode, Screen, Spinner } from "./parts";
 import { PlayerPrefsRows } from "./PlayerPrefsSection";
@@ -453,12 +453,12 @@ function CaptionsSection({ model, state }: { model: AppModel; state: State }) {
             <Toggle label={t.captionsReplay} hint={t.captionsReplayHint} on={style.replay} onChange={(replay) => set({ replay })} />
             <Choice
                 label={t.captionLanguage}
-                value={languageName(style.language)}
+                value={languagePriorityName(style.language)}
                 onPress={() => set({ language: nextLanguage(style.language) })}
             />
             <Choice
                 label={t.audioLanguage}
-                value={languageName(prefs.audioLanguage)}
+                value={languagePriorityName(prefs.audioLanguage)}
                 onPress={() => void model.setCaptions({ ...prefs, audioLanguage: nextLanguage(prefs.audioLanguage) })}
             />
             <CaptionPreview style={style} />

@@ -1,21 +1,12 @@
 package com.tunedplayer.app.ui.settings
 
 import android.app.Application
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
@@ -25,14 +16,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,13 +33,9 @@ import com.tunedplayer.app.core.OrderedGroups
 import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.data.db.GroupCount
 import com.tunedplayer.app.data.hiddenKeys
-import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
-import com.tunedplayer.app.ui.common.focusRing
-import com.tunedplayer.app.ui.common.rememberStartFocus
-import com.tunedplayer.app.ui.common.rememberTick
-import com.tunedplayer.app.ui.common.startFocus
+import com.tunedplayer.app.ui.common.ReorderableList
 import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -186,83 +168,39 @@ fun OrderGroupsScreen(
 
 /**
  * Up/down per unpinned group. Pinned rows stay first (pin order from the browse chips) with no arrows. After a move,
- * focus stays on the same arrow on the row's new place ([FavouriteOrderList]).
+ * focus stays on the same arrow on the row's new place ([ReorderableList]).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun OrderGroupsList(
     state: OrderGroupsState,
     onMove: (from: Int, by: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var moved by remember { mutableStateOf<OrderGroupMoved?>(null) }
-    val start = rememberStartFocus()
-    val ring = MaterialTheme.colorScheme.primary
-    val tick = rememberTick(HapticFeedbackType.SegmentTick)
-    val firstUnpinned = state.groups.indexOfFirst { !PinnedGroups.isPinned(state.pins, state.kind.code, it.groupName) }
-    LazyColumn(modifier) {
-        itemsIndexed(state.groups, key = { _, g -> "${state.kind.code}:${g.groupName}" }) { i, g ->
-            val up = remember { FocusRequester() }
-            val down = remember { FocusRequester() }
-            val pinned = PinnedGroups.isPinned(state.pins, state.kind.code, g.groupName)
-            val canUp = !pinned && i > 0 && (firstUnpinned < 0 || i > firstUnpinned)
-            val canDown = !pinned && i < state.groups.lastIndex
-            LaunchedEffect(i, moved) {
-                val m = moved ?: return@LaunchedEffect
-                if (m.name != g.groupName || m.to != i) return@LaunchedEffect
-                moved = null
-                val target = if ((m.by < 0 && canUp) || !canDown) up else down
-                attempt("OrderGroups", "Couldn't keep focus on the moved group") { target.requestFocus() }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            ) {
-                if (pinned) {
-                    Icon(
-                        Icons.Filled.PushPin,
-                        contentDescription = stringResource(R.string.group_pinned),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                }
-                Text(
-                    g.groupName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!pinned) {
-                    IconButton(
-                        onClick = {
-                            tick()
-                            moved = OrderGroupMoved(g.groupName, i - 1, -1)
-                            onMove(i, -1)
-                        },
-                        enabled = canUp,
-                        modifier = Modifier.focusRequester(up).focusRing(CircleShape, ring),
-                    ) {
-                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up, g.groupName))
-                    }
-                    IconButton(
-                        onClick = {
-                            tick()
-                            moved = OrderGroupMoved(g.groupName, i + 1, 1)
-                            onMove(i, 1)
-                        },
-                        enabled = canDown,
-                        modifier =
-                            Modifier
-                                .focusRequester(down)
-                                .then(if (i == firstUnpinned || (firstUnpinned < 0 && i == 0)) Modifier.startFocus(start) else Modifier)
-                                .focusRing(CircleShape, ring),
-                    ) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down, g.groupName))
-                    }
-                }
-            }
+    ReorderableList(
+        items = state.groups,
+        key = { "${state.kind.code}:${it.groupName}" },
+        label = { it.groupName },
+        onMove = onMove,
+        modifier = modifier,
+        canMove = { !PinnedGroups.isPinned(state.pins, state.kind.code, it.groupName) },
+        logTag = "OrderGroups",
+    ) { g, _ ->
+        val pinned = PinnedGroups.isPinned(state.pins, state.kind.code, g.groupName)
+        if (pinned) {
+            Icon(
+                Icons.Filled.PushPin,
+                contentDescription = stringResource(R.string.group_pinned),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 8.dp),
+            )
         }
+        Text(
+            g.groupName,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -271,9 +209,3 @@ private fun sectionName(kind: ContentKind): Int = when (kind) {
     ContentKind.MOVIE -> R.string.tab_movies
     ContentKind.SERIES -> R.string.tab_shows
 }
-
-private data class OrderGroupMoved(
-    val name: String,
-    val to: Int,
-    val by: Int,
-)

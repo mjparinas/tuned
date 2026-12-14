@@ -342,7 +342,9 @@ test("the smaller settings sync under Android's keys, and only a choice the TVs 
 test("every Android SETTING_FIELDS key is classified into exactly one sync category", () => {
     const kotlinPath = resolve(import.meta.dirname, "../../../data/src/main/kotlin/com/tunedplayer/app/data/SettingFields.kt");
     const source = readFileSync(kotlinPath, "utf8");
-    const androidKeys = [...source.matchAll(/\b(?:bool|int|long|float|string|stringSet|choice)\("([a-z0-9_]+)"/g)].map((m) => m[1]!);
+    const androidKeys = [...source.matchAll(/\b(?:bool|int|long|float|string|stringSet|choice|languageList)\("([a-z0-9_]+)"/g)].map(
+        (m) => m[1]!,
+    );
     assert.ok(androidKeys.length >= 90, `expected >= 90 Android SETTING_FIELDS keys, got ${androidKeys.length}`);
 
     const buckets = [

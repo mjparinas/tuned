@@ -3266,8 +3266,10 @@ export class AppModel {
         const offer = recap(this.learnedRecap, this.state.prefs.skipRecapMs, introEnd);
         const at = player.position?.().at ?? 0;
         if (!offer || !showRecapButton(at * 1000, offer)) return;
+        // Programmatic seekTo does not call noteSeek; only clear the flag when a seek listener would fire.
         this.skippingRecap = true;
         player.seekTo(offer.endMs / 1000);
+        this.skippingRecap = false;
     }
 
     /** A seek by hand near the start teaches intro; after the intro, mid-open seeks teach recap. */

@@ -1,40 +1,23 @@
 package com.tunedplayer.app.ui.browse
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
@@ -42,6 +25,7 @@ import androidx.paging.compose.LazyPagingItems
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.TitleGenre
+import com.tunedplayer.app.ui.common.EmptyActionState
 import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.rememberStartFocus
@@ -63,33 +47,13 @@ internal fun GenreChip(
     val flow = vm.genres[kind] ?: return
     val chosen by flow.collectAsStateWithLifecycle()
     var open by rememberSaveable { mutableStateOf(false) }
-    val clearLabel = stringResource(R.string.vod_filters_clear)
-    val clear = { flow.value = emptySet() }
-    FilterChip(
+    ClearableFilterChip(
         selected = chosen.isNotEmpty(),
+        label = genresLabel(chosen) ?: stringResource(R.string.vod_filters),
+        icon = Icons.Filled.Category,
+        clearLabel = stringResource(R.string.vod_filters_clear),
         onClick = { open = true },
-        leadingIcon = { Icon(Icons.Filled.Category, contentDescription = null, modifier = Modifier.size(16.dp)) },
-        label = { Text(genresLabel(chosen) ?: stringResource(R.string.vod_filters)) },
-        modifier =
-            if (chosen.isEmpty()) {
-                Modifier
-            } else {
-                Modifier.semantics {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(clearLabel) {
-                                clear()
-                                true
-                            },
-                        )
-                }
-            },
-        trailingIcon =
-            if (chosen.isEmpty()) {
-                null
-            } else {
-                { Icon(Icons.Filled.Close, contentDescription = clearLabel, modifier = Modifier.size(18.dp).clickable(onClick = clear)) }
-            },
+        onClear = { flow.value = emptySet() },
     )
     if (open) GenresSheet(chosen, set = { flow.value = it }) { open = false }
 }
@@ -143,15 +107,14 @@ private fun GenresSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "head") {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        stringResource(R.string.vod_filters_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
-                    if (chosen.isNotEmpty()) TextButton(onClick = { set(emptySet()) }) { Text(stringResource(R.string.vod_filters_clear)) }
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.vod_filters_done)) }
-                }
+                FilterSheetHeader(
+                    title = stringResource(R.string.vod_filters_title),
+                    canClear = chosen.isNotEmpty(),
+                    clearLabel = stringResource(R.string.vod_filters_clear),
+                    doneLabel = stringResource(R.string.vod_filters_done),
+                    onClear = { set(emptySet()) },
+                    onDone = onDismiss,
+                )
             }
             item(key = "genres") {
                 Column {
@@ -195,19 +158,11 @@ internal fun NoGenreMatches(
     val empty = items.itemCount == 0 && items.loadState.refresh is LoadState.NotLoading
     // While TMDB's genres are still arriving the bar above says so; an empty list then is only "not yet".
     if (!empty || chosen.isEmpty() || search.isNotBlank() || filling != null) return
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.vod_filters_none),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        FilledTonalButton(onClick = { flow.value = emptySet() }) { Text(stringResource(R.string.vod_filters_clear)) }
-    }
+    EmptyActionState(
+        message = stringResource(R.string.vod_filters_none),
+        actionLabel = stringResource(R.string.vod_filters_clear),
+        onAction = { flow.value = emptySet() },
+    )
 }
 
 /** The genre fill's progress above Movies or Shows while that tab has genres chosen, like Top rated's ([RatingProgressBar]). */

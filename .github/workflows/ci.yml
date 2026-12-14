@@ -187,7 +187,7 @@ jobs:
           fi
           grep -q 'mobile=true' <<< "$needs" || echo "::notice::The Android app didn't change, so its builds and tests are skipped."
           grep -q 'web=true' <<< "$needs" || echo "::notice::The website (devices/) didn't change, so its tests are skipped."
-          grep -q 'apple=true' <<< "$needs" || echo "::notice::The Apple TunedCore package didn't change, so its Swift tests are skipped."
+          grep -q 'apple=true' <<< "$needs" || echo "::notice::The Apple TunedCore package and :core didn't change, so its Swift tests are skipped."
 
   # Node only, so it needs no Java or Gradle and finishes in under a minute. ktlint runs in Checks, which has Gradle.
   # On a docs-only change only Prettier runs, and the website's tests run only when devices/ (or something shared) changed.
@@ -481,8 +481,9 @@ jobs:
       - uses: ./.github/actions/tv-core
 
   # TunedCore for iPhone, iPad and Apple TV (apple/TunedCore/, docs/decisions/apple.md): pure Swift rules, tested on
-  # Linux with the official Swift toolchain (about 3–5 minutes). No macOS runner yet — Xcode builds wait until there is
-  # an app target and Melvin's signing material (a macos-15 job would be ~15–25 minutes and much costlier).
+  # Linux with the official Swift toolchain (about 3–5 minutes). Also runs when core/ (including core/test-vectors/)
+  # changes so shared cross-platform vectors never drift. No macOS runner yet — Xcode builds wait until there is an app
+  # target and Melvin's signing material (a macos-15 job would be ~15–25 minutes and much costlier).
   apple:
     name: Apple TunedCore
     needs: changes
@@ -576,7 +577,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: desktop/mac/.build
-          key: swiftpm-${{ runner.os }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Package.resolved') }}
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('desktop/mac/Package.swift', 'desktop/mac/Package.resolved', 'apple/TunedCore/Package.swift') }}
       - name: Tests
         run: swift test
       - name: Unsigned .dmg

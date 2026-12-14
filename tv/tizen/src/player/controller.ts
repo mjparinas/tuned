@@ -24,11 +24,11 @@ import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, type Intro
 import { AFTER_INTRO_MS, getLearnedRecap, introEndMs, recap, RecapLesson, setLearnedRecap, showRecapButton } from "@tuned/shared/recap";
 import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
 import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
+import { firstLanguageMatch, primaryLanguage } from "@tuned/shared/language-priority";
 import {
     PlaybackTrackMemory,
     TRACK_TYPE_AUDIO,
     TRACK_TYPE_TEXT,
-    compatibleLanguage,
     matchSavedTrack,
     pickReplayTrack,
     savedFromOffered,
@@ -828,13 +828,13 @@ async function chooseStartTracks(item: Item, mine: number): Promise<void> {
     const audios = offered("AUDIO");
     const texts = offered("TEXT");
     const audio =
-        (savedAudio && matchSavedTrack(savedAudio, audios)) ??
-        (audioLanguage ? audios.find((t) => compatibleLanguage(audioLanguage, t.language ?? "")) : undefined) ??
-        null;
+        (savedAudio && matchSavedTrack(savedAudio, audios)) ?? firstLanguageMatch(audioLanguage, audios, (t) => t.language ?? "") ?? null;
     let text: OfferedTrack | null = null;
     if (savedText?.off) text = null;
     else if (savedText) text = matchSavedTrack(savedText, texts);
-    if (!text && !savedText?.off && captions.enabled) text = pickReplayTrack(texts, captions.language, audio?.language ?? audioLanguage);
+    if (!text && !savedText?.off && captions.enabled) {
+        text = pickReplayTrack(texts, captions.language, audio?.language ?? primaryLanguage(audioLanguage));
+    }
     let chosenAudio = audio?.index ?? -1;
     if (audio) player.selectTrack("AUDIO", audio.index);
     let noSound: string | null = null;
@@ -889,7 +889,7 @@ function startReplay(item: Item, from: number, length: number): void {
         textIndex: p.text,
         textTracks: offered("TEXT"),
         preferredTextLanguage: captions.language,
-        activeAudioLanguage: offered("AUDIO").find((t) => t.index === p.audio)?.language ?? audioLanguage,
+        activeAudioLanguage: offered("AUDIO").find((t) => t.index === p.audio)?.language ?? primaryLanguage(audioLanguage),
     });
     if (!state || !player) return;
     replay = state;

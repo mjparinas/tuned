@@ -47,6 +47,7 @@ import coil3.size.Size
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HomeRows
+import com.tunedplayer.app.core.TimeOfDayChannels
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.ui.common.TvShelfScroll
@@ -92,6 +93,8 @@ internal fun ForYouHome(
     val continueRows by vm.continueRows.collectAsStateWithLifecycle()
     val names by vm.continueNames.collectAsStateWithLifecycle()
     val channels by vm.favouriteChannels.collectAsStateWithLifecycle()
+    val timeOfDayChannels by vm.timeOfDayChannels.collectAsStateWithLifecycle()
+    val timeOfDayBucket by vm.timeOfDayBucket.collectAsStateWithLifecycle()
     val films by vm.favouriteFilms.collectAsStateWithLifecycle()
     val shows by vm.favouriteShows.collectAsStateWithLifecycle()
     val newForYou by vm.newForYou.collectAsStateWithLifecycle()
@@ -109,9 +112,11 @@ internal fun ForYouHome(
     val customShelves by vm.customShelves.collectAsStateWithLifecycle()
     val networkDone by vm.networkDone.collectAsStateWithLifecycle()
     val tv = isTelevision()
+    val liveEventsOn = HomeRows.Id.LIVE_EVENTS in homeRows
     val roomReady =
         continueRows != null &&
             channels != null &&
+            timeOfDayChannels != null &&
             films != null &&
             shows != null &&
             newForYou != null &&
@@ -123,6 +128,7 @@ internal fun ForYouHome(
         showFeatured ||
             !continueRows.isNullOrEmpty() ||
             !channels.isNullOrEmpty() ||
+            !timeOfDayChannels.isNullOrEmpty() ||
             !films.isNullOrEmpty() ||
             !shows.isNullOrEmpty() ||
             !newForYou.isNullOrEmpty() ||
@@ -157,6 +163,8 @@ internal fun ForYouHome(
             homeRows,
             continueRows,
             channels,
+            timeOfDayChannels,
+            timeOfDayBucket,
             films,
             shows,
             newForYou,
@@ -198,6 +206,7 @@ internal fun ForYouHome(
 
                         HomeRows.Id.LIVE_EVENTS -> {
                             if (!events.isNullOrEmpty()) add("events")
+                            if (!timeOfDayChannels.isNullOrEmpty()) add("time-of-day")
                         }
 
                         HomeRows.Id.TRAKT_WATCHLIST -> {
@@ -205,6 +214,7 @@ internal fun ForYouHome(
                         }
                     }
                 }
+                if (!liveEventsOn && !timeOfDayChannels.isNullOrEmpty()) add("time-of-day")
                 for (shelf in favouriteGenreShelves) add("genre:${shelf.genre.name}")
                 if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
                 if (moreWith.isNotEmpty() && !moreWithPerson.isNullOrBlank()) add("more-with")
@@ -267,12 +277,18 @@ internal fun ForYouHome(
                     // Movies/Shows only; For you has no recently-added shelf yet.
                     HomeRows.Id.LIVE_EVENTS -> {
                         eventShelf(events.orEmpty(), onOpenEvents, onTune, fling)
+                        // For-you-only: channels on now for this daypart, right after Live events.
+                        timeOfDayChannelShelf(timeOfDayChannels.orEmpty(), timeOfDayBucket, onPlay, onOpenLive, fling)
                     }
 
                     HomeRows.Id.TRAKT_WATCHLIST -> {
                         titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle, fling)
                     }
                 }
+            }
+            // When Live events is hidden, still offer the daypart shelf before favourite genres / Because you watched….
+            if (!liveEventsOn) {
+                timeOfDayChannelShelf(timeOfDayChannels.orEmpty(), timeOfDayBucket, onPlay, onOpenLive, fling)
             }
             // For-you-only: favourite-genre shelves (Room, cache-first), then recommendations and cast credits.
             favouriteGenreShelves(favouriteGenreShelves, openTitle, fling)
@@ -372,6 +388,38 @@ private fun androidx.compose.foundation.lazy.LazyListScope.channelShelf(
             }
         }
     }
+}
+
+/** Channels with a programme on now for this daypart; tap plays through the existing path (hangs up the mini player). */
+private fun androidx.compose.foundation.lazy.LazyListScope.timeOfDayChannelShelf(
+    rows: List<ChannelWithNow>,
+    bucket: TimeOfDayChannels.Bucket,
+    onPlay: (Long) -> Unit,
+    onOpenLive: () -> Unit,
+    fling: FlingBehavior,
+) {
+    if (rows.isEmpty()) return
+    item(key = "time-of-day") {
+        Shelf(stringResource(timeOfDayTitle(bucket)), onOpenLive) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
+                items(rows, key = { it.id }) { channel ->
+                    FavouriteChannelCard(channel, onClick = { onPlay(channel.id) })
+                }
+            }
+        }
+    }
+}
+
+private fun timeOfDayTitle(bucket: TimeOfDayChannels.Bucket): Int = when (bucket) {
+    TimeOfDayChannels.Bucket.MORNING -> R.string.for_you_on_now_morning
+    TimeOfDayChannels.Bucket.AFTERNOON -> R.string.for_you_on_now_afternoon
+    TimeOfDayChannels.Bucket.EVENING -> R.string.for_you_on_now_evening
+    TimeOfDayChannels.Bucket.LATE -> R.string.for_you_on_now_late
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(

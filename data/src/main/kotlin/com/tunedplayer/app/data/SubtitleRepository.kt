@@ -1,6 +1,7 @@
 package com.tunedplayer.app.data
 
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.LanguagePriority
 import com.tunedplayer.app.core.OpenSubtitles
 import com.tunedplayer.app.data.db.ItemEntity
 import kotlinx.coroutines.Dispatchers
@@ -58,9 +59,11 @@ class SubtitleRepository(
         val name = if (tv) item.showName ?: item.name else item.name
         val tmdbId = metadata.knownId(name, tv)
         val language =
-            settings.settings
-                .first()
-                .captions.language
+            LanguagePriority.primary(
+                settings.settings
+                    .first()
+                    .captions.languages,
+            )
         return OpenSubtitles.search(item.name, if (tv) item.showName else null, item.season, item.episode, tmdbId, language)
     }
 

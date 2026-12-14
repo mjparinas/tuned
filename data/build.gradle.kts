@@ -38,6 +38,10 @@ android {
         buildConfig = true
     }
 
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     lint {
         // As in the app: any warning fails CI. The app's lint reads this module too (checkDependencies).
         warningsAsErrors = true
@@ -76,4 +80,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     // Artwork saved for offline use goes through the app's one image loader.
     implementation(libs.coil.singleton)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

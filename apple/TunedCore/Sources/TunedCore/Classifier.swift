@@ -3,6 +3,15 @@ public enum ContentKind: String, Sendable, Codable {
     case live = "LIVE"
     case movie = "MOVIE"
     case series = "SERIES"
+
+    /// Stable integer code matching Android's `ContentKind.code` (used in `StableId.of`).
+    public var code: Int {
+        switch self {
+        case .live: 0
+        case .movie: 1
+        case .series: 2
+        }
+    }
 }
 
 /// Sorts a stream into Live TV, Movies or Shows, and spots adult categories. The patterns are the Android app's

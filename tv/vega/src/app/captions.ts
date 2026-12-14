@@ -8,8 +8,8 @@ import {
     parseCaptionPrefs,
     type CaptionPrefs,
 } from "@tuned/shared/captions";
+import { firstLanguageMatch } from "@tuned/shared/language-priority";
 import {
-    compatibleLanguage,
     matchSavedTrack,
     pickReplayTrack,
     savedFromOffered,
@@ -51,7 +51,9 @@ export function nextNear(list: readonly number[], value: number): number {
 }
 
 export function nextLanguage(current: string): string {
-    const at = (TRACK_LANGUAGES as readonly string[]).indexOf(current);
+    // A synced priority list ("en,fr") cycles from its first code so the TV row stays a single choice.
+    const primary = current.split(",")[0]?.trim() ?? "";
+    const at = (TRACK_LANGUAGES as readonly string[]).indexOf(primary);
     return TRACK_LANGUAGES[(at + 1) % TRACK_LANGUAGES.length]!;
 }
 
@@ -132,9 +134,7 @@ export async function restoreTracks(
     const audio = tracks.audio();
     if (audio.length > 1) {
         const saved = scope ? await memory.load(TRACK_TYPE_AUDIO, scope.profile, scope.show) : null;
-        const pick =
-            (saved && matchSavedTrack(saved, audio)) ||
-            (prefs.audioLanguage ? (audio.find((t) => !!t.language && compatibleLanguage(prefs.audioLanguage, t.language)) ?? null) : null);
+        const pick = (saved && matchSavedTrack(saved, audio)) || firstLanguageMatch(prefs.audioLanguage, audio, (t) => t.language);
         if (pick && !pick.selected) tracks.selectAudio(pick.index);
     }
     const text = tracks.text();
