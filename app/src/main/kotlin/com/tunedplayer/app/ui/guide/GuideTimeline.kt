@@ -1,9 +1,7 @@
 package com.tunedplayer.app.ui.guide
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +58,7 @@ import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.browse.rememberChannelEditPicker
+import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
 import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.common.ChannelRowSkeleton
 import com.tunedplayer.app.ui.common.FastScrollbar
@@ -67,6 +66,7 @@ import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LockBadge
 import com.tunedplayer.app.ui.common.LockMark
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
+import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.firstLoad
@@ -85,7 +85,6 @@ import kotlinx.coroutines.flow.emptyFlow
  * that channel's guide (reminders and catch-up). Heart or long-press favourites a channel, as on the channel list.
  * Never a live preview — one stream connection only.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GuideTimelineView(
     channels: LazyPagingItems<ChannelWithNow>,
@@ -95,7 +94,7 @@ fun GuideTimelineView(
     favourites: Set<Long>,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
-    onToggleFavourite: (Long, Boolean) -> Unit,
+    doubleTapFavourites: Boolean = false,
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -127,6 +126,7 @@ fun GuideTimelineView(
                         ChannelRowSkeleton()
                     } else {
                         val favourite = channel.id in favourites
+                        val favouriteOrPick = rememberFavouriteOrPick(channel.id, favourite, picker)
                         TimelineChannelCard(
                             channel = channel,
                             favourite = favourite,
@@ -135,10 +135,11 @@ fun GuideTimelineView(
                             now = now,
                             onPlay = { onPlay(channel.id) },
                             onOpenGuide = { onOpenGuide(channel.id) },
-                            onToggleFavourite = { onToggleFavourite(channel.id, favourite) },
+                            onToggleFavourite = favouriteOrPick,
                             onAddToList = { picker.open(channel.id) },
                             onRename = { editPicker.rename(channel.id) },
                             onChangeLogo = { editPicker.changeLogo(channel.id) },
+                            onDoubleFavourite = favouriteOrPick.takeIf { doubleTapFavourites },
                         )
                     }
                 }
@@ -150,7 +151,6 @@ fun GuideTimelineView(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TimelineChannelCard(
     channel: ChannelWithNow,
@@ -164,6 +164,7 @@ private fun TimelineChannelCard(
     onAddToList: () -> Unit,
     onRename: () -> Unit,
     onChangeLogo: () -> Unit,
+    onDoubleFavourite: (() -> Unit)? = null,
 ) {
     val locks = LocalChannelLocks.current
     val tick = rememberTick()
@@ -183,7 +184,7 @@ private fun TimelineChannelCard(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .combinedClickable(
+                    .browseClickable(
                         onClickLabel = stringResource(R.string.a11y_play),
                         onClick = {
                             tick()
@@ -192,6 +193,7 @@ private fun TimelineChannelCard(
                         hapticFeedbackEnabled = hapticsOn(),
                         onLongClickLabel = stringResource(R.string.a11y_more_options),
                         onLongClick = { menu = true },
+                        onDoubleClick = onDoubleFavourite,
                     ).padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

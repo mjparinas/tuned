@@ -120,6 +120,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         choice("movie_sort", { movieSort }) { copy(movieSort = it) },
         choice("show_sort", { showSort }) { copy(showSort = it) },
         bool("channel_numbers", { channelNumbers }) { copy(channelNumbers = it) },
+        // Phone/tablet: double-tap a poster or channel to favourite / open the list picker (docs/decisions/lists.md).
+        bool("double_tap_favourites", { doubleTapFavourites }) { copy(doubleTapFavourites = it) },
         bool("always_show_scrollbar", { alwaysShowScrollbar }) { copy(alwaysShowScrollbar = it) },
         bool("start_on_last_channel", { startOnLastChannel }) { copy(startOnLastChannel = it) },
         bool("pull_to_refresh", { pullToRefresh }) { copy(pullToRefresh = it) },

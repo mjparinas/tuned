@@ -219,6 +219,7 @@ private val KNOWN_KEYS =
         "movie_sort",
         "show_sort",
         "channel_numbers",
+        "double_tap_favourites",
         "always_show_scrollbar",
         "start_on_last_channel",
         "check_updates",

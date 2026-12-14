@@ -6,6 +6,7 @@
     <string name="list_name">Nazwa</string>
     <string name="list_save">Zapisz</string>
     <string name="list_done">Gotowe</string>
+    <string name="list_own_premium_hint">Twoje własne listy są Premium. Dotknij, aby odblokować.</string>
     <string name="lists_manage">Zarządzaj listami</string>
     <string name="lists_manage_summary">Zmieniaj nazwy lub usuwaj własne listy</string>
     <string name="lists_manage_empty">Nie masz jeszcze list. Dodaj listę z kanału lub filmu.</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">Usuń listę</string>
     <string name="list_delete_title">Usunąć „%s”?</string>
     <string name="list_delete_body">Lista zniknie, ale jej kanały i filmy zostaną tam, gdzie są.</string>
+    <string name="settings_double_tap_favourites">Podwójne stuknięcie do ulubionych</string>
+    <string name="settings_double_tap_favourites_summary">Stuknij dwukrotnie plakat lub kanał, aby dodać do Ulubionych lub listy. Domyślnie wyłączone, by drugi stuknięcie nie dodało przypadkiem.</string>
 </resources>

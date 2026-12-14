@@ -6,6 +6,7 @@
     <string name="list_name">Название</string>
     <string name="list_save">Сохранить</string>
     <string name="list_done">Готово</string>
+    <string name="list_own_premium_hint">Свои списки — это Premium. Нажмите, чтобы открыть.</string>
     <string name="lists_manage">Управление списками</string>
     <string name="lists_manage_summary">Переименовывайте или удаляйте свои списки</string>
     <string name="lists_manage_empty">У вас пока нет списков. Добавьте список из канала или фильма.</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">Удалить список</string>
     <string name="list_delete_title">Удалить «%s»?</string>
     <string name="list_delete_body">Список удалится, но каналы и фильмы из него останутся на своих местах.</string>
+    <string name="settings_double_tap_favourites">Двойное касание для избранного</string>
+    <string name="settings_double_tap_favourites_summary">Дважды коснитесь постера или канала, чтобы добавить в Избранное или список. По умолчанию выкл., чтобы второе касание не добавляло случайно.</string>
 </resources>

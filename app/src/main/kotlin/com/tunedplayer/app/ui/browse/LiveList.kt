@@ -1,8 +1,6 @@
 package com.tunedplayer.app.ui.browse
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +60,7 @@ import com.tunedplayer.app.ui.common.LockBadge
 import com.tunedplayer.app.ui.common.LockMark
 import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.SKELETON_ROWS
+import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.firstLoad
 import com.tunedplayer.app.ui.common.focusRing
@@ -119,7 +118,7 @@ internal fun LiveTab(
                     favourites = favourites,
                     onPlay = playFromList,
                     onOpenGuide = onOpenGuide,
-                    onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                    doubleTapFavourites = settings.doubleTapFavourites,
                 )
                 NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
                 NoPicks(channels, vm, ContentKind.LIVE)
@@ -139,7 +138,7 @@ internal fun LiveTab(
                     favourites = favourites,
                     onPlay = playFromList,
                     onOpenGuide = onOpenGuide,
-                    onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                    doubleTapFavourites = settings.doubleTapFavourites,
                 )
                 NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
                 NoPicks(channels, vm, ContentKind.LIVE)
@@ -154,6 +153,7 @@ internal fun LiveTab(
                 settings.channelNumbers,
                 settings.alwaysShowScrollbar,
                 settings.channelColours,
+                settings.doubleTapFavourites,
                 playFromList,
                 onOpenGuide,
                 onSearchEverything,
@@ -164,7 +164,6 @@ internal fun LiveTab(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LiveList(
     vm: BrowseViewModel,
@@ -172,6 +171,7 @@ private fun LiveList(
     showNumbers: Boolean,
     alwaysShowScrollbar: Boolean,
     channelColours: Boolean,
+    doubleTapFavourites: Boolean,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
     onSearchEverything: (String) -> Unit,
@@ -183,6 +183,7 @@ private fun LiveList(
     val picker = rememberListPicker()
     val editPicker = rememberChannelEditPicker()
     val canEditChannel = !isTelevision()
+    val doubleTap = doubleTapFavourites && canEditChannel
     val state = rememberLazyListState()
     val focus = rememberTvFocus(focusReturn)
     val fling = rememberTvFlingBehavior()
@@ -211,6 +212,7 @@ private fun LiveList(
                         ChannelRowSkeleton()
                     } else {
                         val favourite = channel.id in favourites
+                        val favouriteOrPick = rememberFavouriteOrPick(channel.id, favourite, picker)
                         ChannelRow(
                             modifier =
                                 Modifier.tvFocusItem(focus, channel.id, first = index == 0).then(
@@ -229,10 +231,11 @@ private fun LiveList(
                             channelColours = channelColours,
                             onPlay = { onPlay(channel.id) },
                             onGuide = { onOpenGuide(channel.id) },
-                            onToggleFavourite = { vm.toggleFavourite(channel.id, favourite) },
+                            onToggleFavourite = favouriteOrPick,
                             onAddToList = { picker.open(channel.id) },
                             onRename = if (canEditChannel) ({ editPicker.rename(channel.id) }) else null,
                             onChangeLogo = if (canEditChannel) ({ editPicker.changeLogo(channel.id) }) else null,
+                            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
                         )
                     }
                 }
@@ -271,7 +274,6 @@ internal fun FavouriteButton(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelRow(
     channel: ChannelWithNow,
@@ -285,6 +287,7 @@ private fun ChannelRow(
     onAddToList: () -> Unit,
     onRename: (() -> Unit)?,
     onChangeLogo: (() -> Unit)?,
+    onDoubleFavourite: (() -> Unit)? = null,
     /** On a TV, where the remote's focus comes back to ([tvFocusItem]). */
     modifier: Modifier = Modifier,
 ) {
@@ -302,12 +305,13 @@ private fun ChannelRow(
             modifier
                 .fillMaxWidth()
                 .focusRing(MaterialTheme.shapes.medium, MaterialTheme.colorScheme.primary)
-                .combinedClickable(
+                .browseClickable(
                     onClickLabel = stringResource(R.string.a11y_play),
                     onClick = onPlay,
                     hapticFeedbackEnabled = hapticsOn(),
                     onLongClickLabel = if (longPress) stringResource(R.string.a11y_more_options) else null,
                     onLongClick = if (longPress) ({ menu = true }) else null,
+                    onDoubleClick = onDoubleFavourite,
                 ).padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

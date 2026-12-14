@@ -1,9 +1,7 @@
 package com.tunedplayer.app.ui.browse
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -46,6 +44,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.common.ChannelInitials
+import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.hapticsOn
@@ -154,7 +153,6 @@ fun rememberTitleRating(
 
 private const val TAG = "Posters"
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Poster(
     title: String,
@@ -177,6 +175,8 @@ fun Poster(
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
     /** A show's card: a wide picture shows whole over its blurred backdrop, never cropped ([PosterArt.fit]). */
     show: Boolean = false,
+    /** Double-tap to favourite when Settings › Double-tap for favourites is on (phones only). */
+    onDoubleFavourite: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val tick = rememberTick()
@@ -188,11 +188,12 @@ fun Poster(
             .focusGrow()
             .clip(RoundedCornerShape(10.dp))
             .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
-            .combinedClickable(
+            .browseClickable(
                 onClick = onClick,
                 hapticFeedbackEnabled = hapticsOn(),
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,
+                onDoubleClick = onDoubleFavourite,
             ),
     ) {
         Box {

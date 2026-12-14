@@ -19,6 +19,7 @@ import com.tunedplayer.app.data.GuideFixRepository
 import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.IntroStore
+import com.tunedplayer.app.data.LastListStore
 import com.tunedplayer.app.data.MediaServerLinks
 import com.tunedplayer.app.data.MetadataRepository
 import com.tunedplayer.app.data.Offline
@@ -251,7 +252,7 @@ class AppContainer(
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
     val profiles by lazy {
-        ProfileRepository(db, settings, browseFilters, recentSearches, homeRows, homeCarousels, posterLayouts)
+        ProfileRepository(db, settings, browseFilters, recentSearches, homeRows, homeCarousels, posterLayouts, lastLists)
     }
 
     /** Each profile's chosen filters on the browse tabs, kept until changed ([BrowseFilterStore]). */
@@ -265,6 +266,9 @@ class AppContainer(
 
     /** Each profile's Movies/Shows poster density and chrome ([PosterLayoutStore]). */
     val posterLayouts by lazy { PosterLayoutStore(context) }
+
+    /** Each profile's last list used when adding a channel or film ([LastListStore]). */
+    val lastLists by lazy { LastListStore(context) }
     val recentSearches by lazy { RecentSearchStore(context) }
 
     val premium by lazy { Premium(context, appScope, DeviceSeatsClient.create(context, http)) { tunedAccount } }

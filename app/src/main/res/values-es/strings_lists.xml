@@ -6,6 +6,7 @@
     <string name="list_name">Nombre</string>
     <string name="list_save">Guardar</string>
     <string name="list_done">Listo</string>
+    <string name="list_own_premium_hint">Tus propias listas son Premium. Toca para desbloquear.</string>
     <string name="lists_manage">Gestionar listas</string>
     <string name="lists_manage_summary">Renombra o borra tus propias listas</string>
     <string name="lists_manage_empty">Aún no tienes listas. Añade una desde un canal o una película.</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">Borrar lista</string>
     <string name="list_delete_title">¿Borrar “%s”?</string>
     <string name="list_delete_body">La lista se borra, pero sus canales y películas siguen donde están.</string>
+    <string name="settings_double_tap_favourites">Doble toque para favoritos</string>
+    <string name="settings_double_tap_favourites_summary">Toca dos veces un póster o canal para añadirlo a Favoritos o a una lista. Desactivado por defecto para que un segundo toque no lo marque por accidente.</string>
 </resources>

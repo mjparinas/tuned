@@ -6,6 +6,7 @@
     <string name="list_name">الاسم</string>
     <string name="list_save">حفظ</string>
     <string name="list_done">تم</string>
+    <string name="list_own_premium_hint">قوائمك الخاصة ضمن Premium. اضغط لفتحها.</string>
     <string name="lists_manage">إدارة القوائم</string>
     <string name="lists_manage_summary">أعد تسمية قوائمك أو احذفها</string>
     <string name="lists_manage_empty">ليس لديك قوائم بعد. أضف واحدة من قناة أو فيلم.</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">حذف القائمة</string>
     <string name="list_delete_title">حذف “%s”؟</string>
     <string name="list_delete_body">تُحذف القائمة، لكن القنوات والأفلام التي فيها تبقى في مكانها.</string>
+    <string name="settings_double_tap_favourites">نقرة مزدوجة للمفضّلة</string>
+    <string name="settings_double_tap_favourites_summary">انقر مرتين على ملصق أو قناة لإضافتها إلى المفضّلة أو قائمة. معطّل افتراضياً حتى لا تُضاف للمفضّلة بالخطأ.</string>
 </resources>
