@@ -66,6 +66,13 @@ enum class BufferMode(
 }
 
 /**
+ * How Live TV starts against the buffer (Settings › Playback › Live start). [WAIT] holds until the buffer target
+ * before the picture (the usual safer start). [SLOW_DOWN] starts as soon as a small amount is buffered, then plays
+ * slightly under 1× until the reserve is healthy so channel changes feel fast without early stalls.
+ */
+enum class LiveBufferPace { WAIT, SLOW_DOWN }
+
+/**
  * Anonymous usage stats (docs/decisions/admin.md): [AUTO] is on outside the EU, EEA, UK and Switzerland and off inside
  * them ([com.tunedplayer.app.core.UsageRules.onByDefault]); [ON] and [OFF] are the person's own choice.
  */
@@ -215,6 +222,8 @@ data class AppSettings(
      */
     val skipHiddenAtImport: Boolean = true,
     val buffer: BufferMode = BufferMode.BALANCED,
+    /** Live TV only: wait for the buffer, or start sooner and slow down until healthy (Settings › Playback). */
+    val liveBufferPace: LiveBufferPace = LiveBufferPace.WAIT,
     /**
      * Preferred audio languages in order (first match wins). Empty means any / stream default. Synced as
      * `audio_language` via [com.tunedplayer.app.core.LanguagePriority].

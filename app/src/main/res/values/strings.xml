@@ -243,6 +243,9 @@
     <string name="buffer_fast">Fast start</string>
     <string name="buffer_balanced">Balanced</string>
     <string name="buffer_smooth">Smooth (fewer stalls)</string>
+    <string name="settings_live_buffer_pace">Live start</string>
+    <string name="live_buffer_wait">Wait (fill buffer first)</string>
+    <string name="live_buffer_slow_down">Slow down (start sooner)</string>
     <string name="settings_resume">Resume where I left off</string>
     <string name="settings_autoplay">Play next episode automatically</string>
     <string name="settings_pip">Picture-in-picture</string>

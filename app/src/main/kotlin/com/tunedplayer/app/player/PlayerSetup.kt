@@ -17,8 +17,6 @@ import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import com.tunedplayer.app.core.LanguagePriority
 import com.tunedplayer.app.data.AppSettings
-import com.tunedplayer.app.data.BufferMode
-import kotlin.math.min
 
 /**
  * The parts of the player that come straight from Settings: buffering, track choices and sound. Kept out of
@@ -51,15 +49,16 @@ internal object PlayerSetup {
     fun seekParameters(live: Boolean): SeekParameters = if (live) SeekParameters.DEFAULT else SeekParameters.PREVIOUS_SYNC
 
     /**
-     * [live] keeps the person's buffer start as chosen. Films and episodes (especially Continue watching) already wait
-     * on a mid-file seek, so they start once Fast start's amount is buffered and then fill up to the usual min/max.
+     * [live] with Wait keeps the person's buffer start; Slow down uses Fast start's amount so the picture arrives soon
+     * while [LiveSlowDown] plays slightly under 1× until the reserve is healthy. Films and episodes always cap at Fast
+     * start's start buffer, then fill to the usual min/max.
      */
     fun loadControl(
         settings: AppSettings,
         live: Boolean = true,
     ): LoadControl {
         val buffer = settings.buffer
-        val startMs = if (live) buffer.startMs else min(buffer.startMs, BufferMode.FAST_START.startMs)
+        val startMs = LiveSlowDown.Policy.startMs(buffer, settings.liveBufferPace, live)
         // After a mid-playback stall, wait for StallBuffer's refill target (Balanced/Smooth longer than Fast start)
         // so playback doesn't resume with a 1–2 s cushion and stutter again.
         val afterMs = StallBuffer.Policy.afterRebufferMs(buffer)

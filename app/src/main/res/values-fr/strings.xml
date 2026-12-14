@@ -232,6 +232,9 @@
     <string name="buffer_fast">Démarrage rapide</string>
     <string name="buffer_balanced">Équilibré</string>
     <string name="buffer_smooth">Fluide (moins de coupures)</string>
+    <string name="settings_live_buffer_pace">Démarrage en direct</string>
+    <string name="live_buffer_wait">Attendre (remplir le tampon d’abord)</string>
+    <string name="live_buffer_slow_down">Ralentir (démarrer plus tôt)</string>
     <string name="settings_resume">Reprendre là où je m\'étais arrêté</string>
     <string name="settings_autoplay">Lire l\'épisode suivant automatiquement</string>
     <string name="settings_pip">Picture-in-picture</string>

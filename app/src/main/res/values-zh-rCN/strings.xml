@@ -224,6 +224,9 @@
     <string name="buffer_fast">快速启动</string>
     <string name="buffer_balanced">均衡</string>
     <string name="buffer_smooth">流畅（更少卡顿）</string>
+    <string name="settings_live_buffer_pace">直播起步</string>
+    <string name="live_buffer_wait">等待（先填满缓冲）</string>
+    <string name="live_buffer_slow_down">减速（更快起播）</string>
     <string name="settings_resume">从上次停止处继续</string>
     <string name="settings_autoplay">自动播放下一集</string>
     <string name="settings_pip">画中画</string>

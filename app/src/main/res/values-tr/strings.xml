@@ -228,6 +228,9 @@
     <string name="buffer_fast">Hızlı başlangıç</string>
     <string name="buffer_balanced">Dengeli</string>
     <string name="buffer_smooth">Akıcı (daha az takılma)</string>
+    <string name="settings_live_buffer_pace">Canlı başlangıç</string>
+    <string name="live_buffer_wait">Bekle (önce arabelleği doldur)</string>
+    <string name="live_buffer_slow_down">Yavaşlat (daha erken başla)</string>
     <string name="settings_resume">Kaldığım yerden devam et</string>
     <string name="settings_autoplay">Sonraki bölümü otomatik oynat</string>
     <string name="settings_pip">Pencere içinde pencere</string>

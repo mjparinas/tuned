@@ -232,6 +232,9 @@
     <string name="buffer_fast">Início rápido</string>
     <string name="buffer_balanced">Equilibrado</string>
     <string name="buffer_smooth">Suave (menos travadas)</string>
+    <string name="settings_live_buffer_pace">Início ao vivo</string>
+    <string name="live_buffer_wait">Esperar (encher o buffer primeiro)</string>
+    <string name="live_buffer_slow_down">Abrandar (começar antes)</string>
     <string name="settings_resume">Continuar de onde parei</string>
     <string name="settings_autoplay">Reproduzir o próximo episódio automaticamente</string>
     <string name="settings_pip">Picture-in-picture</string>

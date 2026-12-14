@@ -244,6 +244,9 @@
     <string name="buffer_fast">بدء سريع</string>
     <string name="buffer_balanced">متوازن</string>
     <string name="buffer_smooth">سلس (توقفات أقل)</string>
+    <string name="settings_live_buffer_pace">بدء البث المباشر</string>
+    <string name="live_buffer_wait">انتظر (املأ المخزن أولاً)</string>
+    <string name="live_buffer_slow_down">أبطئ (ابدأ أسرع)</string>
     <string name="settings_resume">المتابعة من حيث توقفت</string>
     <string name="settings_autoplay">تشغيل الحلقة التالية تلقائيًا</string>
     <string name="settings_pip">صورة داخل صورة</string>

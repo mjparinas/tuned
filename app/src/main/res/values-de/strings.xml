@@ -228,6 +228,9 @@
     <string name="buffer_fast">Schneller Start</string>
     <string name="buffer_balanced">Ausgewogen</string>
     <string name="buffer_smooth">Flüssig (weniger Ruckler)</string>
+    <string name="settings_live_buffer_pace">Live-Start</string>
+    <string name="live_buffer_wait">Warten (Puffer zuerst füllen)</string>
+    <string name="live_buffer_slow_down">Verlangsamen (früher starten)</string>
     <string name="settings_resume">Dort fortsetzen, wo ich aufgehört habe</string>
     <string name="settings_autoplay">Nächste Folge automatisch abspielen</string>
     <string name="settings_pip">Bild-im-Bild</string>
