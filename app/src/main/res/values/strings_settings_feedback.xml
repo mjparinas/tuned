@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">Starting the refresh…</string>
+    <string name="settings_refresh_cancelling">Cancelling the refresh…</string>
+    <string name="settings_refresh_cancelled">Refresh cancelled</string>
     <string name="settings_history_cleared">Watch history cleared</string>
 </resources>

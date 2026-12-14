@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">正在开始刷新…</string>
+    <string name="settings_refresh_cancelling">正在取消刷新…</string>
+    <string name="settings_refresh_cancelled">刷新已取消</string>
     <string name="settings_history_cleared">观看记录已清除</string>
 </resources>

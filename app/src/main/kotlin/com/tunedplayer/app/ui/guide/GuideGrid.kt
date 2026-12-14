@@ -66,6 +66,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import com.tunedplayer.app.R
@@ -120,6 +121,15 @@ class GuideGridViewModel(
 
     /** The longest catch-up any channel keeps, in days, so the grid scrolls back to those recordings. */
     suspend fun catchUpDays(): Int = attempt(TAG, "catch-up days") { container.db.catchUp().maxDays() }.getOrNull() ?: 0
+
+    /**
+     * Whether the cached guide has any programme overlapping [from] to [to]. True on a read failure so we never
+     * flash a false "no coverage" over a working grid.
+     */
+    suspend fun hasCoverage(
+        from: Long,
+        to: Long,
+    ): Boolean = attempt(TAG, "guide coverage") { programmes.anyOverlapping(from, to) }.getOrNull() ?: true
 
     /** The blocks already read, joined, or null if any is missing. */
     fun cached(
@@ -301,6 +311,13 @@ fun GuideGridView(
                 }
             }
         val jumpToNow: () -> Unit = { scrollTo(GuideGrid.slotStart(now)) }
+        // Channels still listed, but the cached EPG has nothing for this window — not a filter-empty list.
+        val channelsReady = channels.itemCount > 0 && channels.loadState.refresh is LoadState.NotLoading
+        val hasCoverage by produceState(true, viewSlot, visible, generation) {
+            value = grid.hasCoverage(viewSlot, viewSlot + visible)
+        }
+        val times = rememberTimeLabels()
+        val coverageMissing = channelsReady && !hasCoverage
 
         Column(
             Modifier
@@ -359,6 +376,9 @@ fun GuideGridView(
                     }
                 }
                 NowLine(channelWidth, now, xOf)
+                if (coverageMissing) {
+                    GuideCoverageEmpty(differentDay = !times.isToday(viewSlot, now))
+                }
             }
         }
     }

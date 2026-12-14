@@ -20,6 +20,14 @@
         <item quantity="one">%1$d nicht bewertet</item>
         <item quantity="other">%1$d nicht bewertet</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d ausgeblendet</item>
+        <item quantity="other">%1$d ausgeblendet</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d wiederhergestellt</item>
+        <item quantity="other">%1$d wiederhergestellt</item>
+    </plurals>
     <string name="health_stopped_internet">Der Scan wurde gestoppt, weil das Internet weg war. Kein Sender wurde dafür verantwortlich gemacht.</string>
     <string name="health_stopped_server">Der Scan wurde gestoppt, weil der Server keine Streams gesendet hat. Kein Sender wurde dafür verantwortlich gemacht.</string>
     <string name="health_stopped_busy">Der Scan wurde gestoppt, weil dein Konto alle Verbindungen nutzte, wahrscheinlich auf einem anderen Gerät. Versuche es später erneut.</string>

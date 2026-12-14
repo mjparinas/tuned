@@ -23,6 +23,16 @@
         <item quantity="many">%1$d non valutati</item>
         <item quantity="other">%1$d non valutati</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d nascosto</item>
+        <item quantity="many">%1$d nascosti</item>
+        <item quantity="other">%1$d nascosti</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d ripristinato</item>
+        <item quantity="many">%1$d ripristinati</item>
+        <item quantity="other">%1$d ripristinati</item>
+    </plurals>
     <string name="health_stopped_internet">La scansione si è fermata perché internet non funzionava. Nessun canale è stato incolpato.</string>
     <string name="health_stopped_server">La scansione si è fermata perché il server non inviava stream. Nessun canale è stato incolpato.</string>
     <string name="health_stopped_busy">La scansione si è fermata perché il tuo account usava tutte le connessioni, probabilmente su un altro dispositivo. Riprova più tardi.</string>

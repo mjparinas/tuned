@@ -719,13 +719,13 @@ One stream connection is unchanged: launcher cards only open play intents; nothi
 
 Ported Android's Settings › Channel health and TV-style Logs › Send to Tuned ([channel-scan](channel-scan.md), [diagnostics](diagnostics.md)).
 
-| Piece                                                                       | Android        | Tizen                              | Vega |
-| --------------------------------------------------------------------------- | -------------- | ---------------------------------- | ---- |
-| Scan every live channel, one at a time, with real progress / ETA            | Yes            | Yes (`@tuned/shared/channel-scan`) | Yes  |
-| Blame rules (internet / server / other channels; two scans six hours apart) | Yes            | Yes                                | Yes  |
-| Hide dead / won't-play / empty event slots; Show again; sports never hidden | Yes            | Yes                                | Yes  |
-| Pauses while watching (one connection)                                      | Yes            | Yes                                | Yes  |
-| App log › Send to Tuned (no typing; scrubbed log + device details)          | Yes on TV Logs | Yes                                | Yes  |
+| Piece                                                                                                             | Android        | Tizen                              | Vega |
+| ----------------------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------- | ---- |
+| Scan every live channel, one at a time, with real progress / ETA                                                  | Yes            | Yes (`@tuned/shared/channel-scan`) | Yes  |
+| Blame rules (internet / server / other channels; two scans six hours apart)                                       | Yes            | Yes                                | Yes  |
+| Hide dead / won't-play / empty event slots; Show again; sports + radio never hidden; live hidden/restored tallies | Yes            | Yes                                | Yes  |
+| Pauses while watching (one connection)                                                                            | Yes            | Yes                                | Yes  |
+| App log › Send to Tuned (no typing; scrubbed log + device details)                                                | Yes on TV Logs | Yes                                | Yes  |
 
 Neither TV has ConnectivityManager: internet checks use a short account or site fetch. Report a problem with a typed message stays phone-only.
 

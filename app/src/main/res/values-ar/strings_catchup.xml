@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="catchup_watch">المشاهدة من البداية</string>
+    <string name="catchup_channels">قنوات إعادة المشاهدة</string>
+    <string name="a11y_catchup_channel">إعادة مشاهدة %1$s</string>
 </resources>
