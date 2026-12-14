@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Pilot</string>
+    <string name="settings_page_remote_summary">Podwójne naciśnięcie Odtwórz/Pauza i skróty D-pada na żywo</string>
+    <string name="settings_remote_header_browse">Przeglądanie</string>
+    <string name="settings_remote_header_live">Podczas oglądania na żywo</string>
+    <string name="settings_remote_double_play">Podwójne naciśnięcie Odtwórz/Pauza</string>
+    <string name="settings_remote_double_play_summary">Otwiera ekran zamiast dwukrotnie wstrzymywać. Domyślnie zostawia Odtwórz/Pauza bez zmian.</string>
+    <string name="settings_remote_up">W górę</string>
+    <string name="settings_remote_down">W dół</string>
+    <string name="settings_remote_left">W lewo</string>
+    <string name="settings_remote_right">W prawo</string>
+    <string name="settings_remote_up_long">Długie naciśnięcie w górę</string>
+    <string name="settings_remote_down_long">Długie naciśnięcie w dół</string>
+    <string name="settings_remote_left_long">Długie naciśnięcie w lewo</string>
+    <string name="settings_remote_right_long">Długie naciśnięcie w prawo</string>
+    <string name="settings_remote_up_double">Podwójne naciśnięcie w górę</string>
+    <string name="settings_remote_down_double">Podwójne naciśnięcie w dół</string>
+    <string name="settings_remote_reset">Resetuj klawisze pilota</string>
+    <string name="settings_remote_reset_done">Zresetowano klawisze pilota</string>
+    <string name="remote_shortcut_default">Domyślne</string>
+    <string name="remote_shortcut_search">Szukaj</string>
+    <string name="remote_shortcut_settings">Ustawienia</string>
+    <string name="remote_shortcut_whos_watching">Kto ogląda?</string>
+    <string name="remote_shortcut_profiles">Profile</string>
+    <string name="remote_live_default">Domyślne</string>
+    <string name="remote_live_next_channel">Następny kanał</string>
+    <string name="remote_live_previous_channel">Poprzedni kanał</string>
+    <string name="remote_live_guide">Mini przewodnik</string>
+    <string name="remote_live_recent">Ostatnie kanały</string>
+    <string name="remote_live_last_channel">Ostatni kanał</string>
+    <string name="remote_live_info">Info o strumieniu / sterowanie</string>
+    <string name="remote_live_refresh">Odśwież odtwarzacz</string>
+    <string name="remote_live_none">Nic nie rób</string>
+    <string name="remote_player_refreshed">Odświeżanie…</string>
+    <string name="remote_player_no_recent">Brak ostatnich kanałów</string>
+</resources>

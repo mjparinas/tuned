@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings › Remote (Android TV / Fire only): customisable remote keys. -->
+    <string name="settings_page_remote">Remote</string>
+    <string name="settings_page_remote_summary">Double-press Play/Pause and live D-pad shortcuts</string>
+    <string name="settings_remote_header_browse">Browse</string>
+    <string name="settings_remote_header_live">While watching live</string>
+    <string name="settings_remote_double_play">Double-press Play/Pause</string>
+    <string name="settings_remote_double_play_summary">Opens a screen instead of pausing twice. Default leaves Play/Pause alone.</string>
+    <string name="settings_remote_up">Up</string>
+    <string name="settings_remote_down">Down</string>
+    <string name="settings_remote_left">Left</string>
+    <string name="settings_remote_right">Right</string>
+    <string name="settings_remote_up_long">Long-press Up</string>
+    <string name="settings_remote_down_long">Long-press Down</string>
+    <string name="settings_remote_left_long">Long-press Left</string>
+    <string name="settings_remote_right_long">Long-press Right</string>
+    <string name="settings_remote_up_double">Double-press Up</string>
+    <string name="settings_remote_down_double">Double-press Down</string>
+    <string name="settings_remote_reset">Reset remote keys</string>
+    <string name="settings_remote_reset_done">Remote keys reset</string>
+    <string name="remote_shortcut_default">Default</string>
+    <string name="remote_shortcut_search">Search</string>
+    <string name="remote_shortcut_settings">Settings</string>
+    <string name="remote_shortcut_whos_watching">Who\'s watching</string>
+    <string name="remote_shortcut_profiles">Profiles</string>
+    <string name="remote_live_default">Default</string>
+    <string name="remote_live_next_channel">Next channel</string>
+    <string name="remote_live_previous_channel">Previous channel</string>
+    <string name="remote_live_guide">Mini guide</string>
+    <string name="remote_live_recent">Recent channels</string>
+    <string name="remote_live_last_channel">Last channel</string>
+    <string name="remote_live_info">Stream info / controls</string>
+    <string name="remote_live_refresh">Refresh player</string>
+    <string name="remote_live_none">Do nothing</string>
+    <string name="remote_player_refreshed">Refreshing…</string>
+    <string name="remote_player_no_recent">No recent channels</string>
+</resources>

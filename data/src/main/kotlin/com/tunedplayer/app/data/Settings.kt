@@ -227,6 +227,11 @@ data class AppSettings(
     val channelZapHaptic: Boolean = true,
     /** Android TV: the TV's own video hardware keeps picture and sound together (Settings › Player). Off by default. */
     val tunneledPlayback: Boolean = false,
+    /**
+     * Android TV / Fire: custom remote key map (Settings › Remote). Encoded by [com.tunedplayer.app.core.RemoteRemap];
+     * device-local like sound delay, so each TV keeps its own buttons.
+     */
+    val remoteRemap: String = "",
     /** Minutes of a live channel kept on the device to pause and rewind; 0 turns it off (Settings › Player). */
     val liveRewindMinutes: Int = 30,
     /** Scheduled recordings start this many minutes early and end this many late, for guides that run off (Settings › Player). */

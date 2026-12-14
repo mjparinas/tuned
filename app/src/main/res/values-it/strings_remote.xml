@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Telecomando</string>
+    <string name="settings_page_remote_summary">Doppia pressione Play/Pausa e scorciatoie del D-pad in diretta</string>
+    <string name="settings_remote_header_browse">Sfoglia</string>
+    <string name="settings_remote_header_live">Durante la diretta</string>
+    <string name="settings_remote_double_play">Doppia pressione Play/Pausa</string>
+    <string name="settings_remote_double_play_summary">Apre una schermata invece di mettere in pausa due volte. L\'impostazione predefinita lascia Play/Pausa com\'è.</string>
+    <string name="settings_remote_up">Su</string>
+    <string name="settings_remote_down">Giù</string>
+    <string name="settings_remote_left">Sinistra</string>
+    <string name="settings_remote_right">Destra</string>
+    <string name="settings_remote_up_long">Pressione lunga su</string>
+    <string name="settings_remote_down_long">Pressione lunga giù</string>
+    <string name="settings_remote_left_long">Pressione lunga sinistra</string>
+    <string name="settings_remote_right_long">Pressione lunga destra</string>
+    <string name="settings_remote_up_double">Doppia pressione su</string>
+    <string name="settings_remote_down_double">Doppia pressione giù</string>
+    <string name="settings_remote_reset">Reimposta i tasti del telecomando</string>
+    <string name="settings_remote_reset_done">Tasti del telecomando reimpostati</string>
+    <string name="remote_shortcut_default">Predefinito</string>
+    <string name="remote_shortcut_search">Cerca</string>
+    <string name="remote_shortcut_settings">Impostazioni</string>
+    <string name="remote_shortcut_whos_watching">Chi sta guardando?</string>
+    <string name="remote_shortcut_profiles">Profili</string>
+    <string name="remote_live_default">Predefinito</string>
+    <string name="remote_live_next_channel">Canale successivo</string>
+    <string name="remote_live_previous_channel">Canale precedente</string>
+    <string name="remote_live_guide">Mini guida</string>
+    <string name="remote_live_recent">Canali recenti</string>
+    <string name="remote_live_last_channel">Ultimo canale</string>
+    <string name="remote_live_info">Info stream / controlli</string>
+    <string name="remote_live_refresh">Aggiorna il player</string>
+    <string name="remote_live_none">Non fare nulla</string>
+    <string name="remote_player_refreshed">Aggiornamento…</string>
+    <string name="remote_player_no_recent">Nessun canale recente</string>
+</resources>

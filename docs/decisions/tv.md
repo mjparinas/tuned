@@ -62,6 +62,13 @@
 
 Holding an arrow keeps skipping; holding a channel button changes channel once, so a long press can't flip through several channels and open several connections in a row.
 
+**Customisable remote keys** (2026-12-13, SWIPTV-inspired). Settings › **Remote** (Android TV and Fire `amazon` only — phones and tablets never list the page) remaps:
+
+- **Double-press Play/Pause** while browsing or watching: Default (unchanged play/pause), Search, Settings, Who's watching, or Profiles.
+- **While watching live**, short / long / double-press on the D-pad: Default (today's [RemoteKeys] behaviour), next or previous channel, mini guide, recent channels (cycles Live TV › Recent on the one connection), last channel (flip back), stream info / controls, refresh player, or do nothing.
+
+Defaults preserve today's behaviour. The map is device-local (`remote_remap`, `.notBackedUp()` like sound delay), so each TV keeps its own buttons; it is not synced in the Tuned account backup. Remaps never open a second stream.
+
 **Channel numbers and flip back** (2026-11-17, from the app audit). Live channels are numbered 1 up in playlist order (`items.number`). Each playlist refresh sets the numbers, and an older cache gets them once in the background (`ChannelNumbers`). The number shows beside each channel in Live TV (Settings › Channel numbers, on by default). In the player, typing a number on the remote changes to that channel 1.5 seconds after the last digit (`core/RemoteKeys`, `player/ChannelDial`). The last-channel button, or the flip-back button in the player's toolbar on phones, goes back to the channel watched before. Both change the stream the player already has, so they never open a second connection. Numbers follow the playlist rather than the provider's `tvg-chno`, which few playlists set and which can repeat.
 
 **Start on the last channel** (2026-11-17, from the app audit). Settings › Start on the last channel (off by default) makes a fresh launch from the home screen or the TV launcher open the player on the live channel watched last, as a cable box does. The lists load from the cache underneath, and back shows them. A search from the Assistant, a widget or a link opens what it asked for instead. When "Who's watching?" opens at start (more than one profile, asked at every start), the app waits for the pick instead (2026-11-18): the last channel belonged to whoever watched last, so a kids profile could start on a grown-up's channel past its PIN. **Samsung Tizen and Vega** match this setting and the wait for Who's watching (2026-12-02), with last-channel ids kept per playlist and profile in `@tuned/shared/last-channel` ([tv-parity](tv-parity.md)).

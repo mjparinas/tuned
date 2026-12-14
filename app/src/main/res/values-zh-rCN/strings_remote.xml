@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">遥控器</string>
+    <string name="settings_page_remote_summary">双击播放/暂停以及直播方向键快捷操作</string>
+    <string name="settings_remote_header_browse">浏览</string>
+    <string name="settings_remote_header_live">观看直播时</string>
+    <string name="settings_remote_double_play">双击播放/暂停</string>
+    <string name="settings_remote_double_play_summary">打开某个界面，而不是暂停两次。默认保持播放/暂停不变。</string>
+    <string name="settings_remote_up">上</string>
+    <string name="settings_remote_down">下</string>
+    <string name="settings_remote_left">左</string>
+    <string name="settings_remote_right">右</string>
+    <string name="settings_remote_up_long">长按上</string>
+    <string name="settings_remote_down_long">长按下</string>
+    <string name="settings_remote_left_long">长按左</string>
+    <string name="settings_remote_right_long">长按右</string>
+    <string name="settings_remote_up_double">双击上</string>
+    <string name="settings_remote_down_double">双击下</string>
+    <string name="settings_remote_reset">重置遥控器按键</string>
+    <string name="settings_remote_reset_done">已重置遥控器按键</string>
+    <string name="remote_shortcut_default">默认</string>
+    <string name="remote_shortcut_search">搜索</string>
+    <string name="remote_shortcut_settings">设置</string>
+    <string name="remote_shortcut_whos_watching">谁在观看？</string>
+    <string name="remote_shortcut_profiles">个人资料</string>
+    <string name="remote_live_default">默认</string>
+    <string name="remote_live_next_channel">下一个频道</string>
+    <string name="remote_live_previous_channel">上一个频道</string>
+    <string name="remote_live_guide">迷你节目指南</string>
+    <string name="remote_live_recent">最近频道</string>
+    <string name="remote_live_last_channel">上一频道</string>
+    <string name="remote_live_info">流信息 / 控件</string>
+    <string name="remote_live_refresh">刷新播放器</string>
+    <string name="remote_live_none">无操作</string>
+    <string name="remote_player_refreshed">正在刷新…</string>
+    <string name="remote_player_no_recent">没有最近频道</string>
+</resources>

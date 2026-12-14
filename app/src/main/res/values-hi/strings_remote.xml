@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">रिमोट</string>
+    <string name="settings_page_remote_summary">प्ले/पॉज़ दो बार दबाना और लाइव डी-पैड शॉर्टकट</string>
+    <string name="settings_remote_header_browse">ब्राउज़</string>
+    <string name="settings_remote_header_live">लाइव देखते समय</string>
+    <string name="settings_remote_double_play">प्ले/पॉज़ दो बार दबाएँ</string>
+    <string name="settings_remote_double_play_summary">दो बार पॉज़ करने की जगह कोई स्क्रीन खोलता है। डिफ़ॉल्ट प्ले/पॉज़ जैसा रखता है।</string>
+    <string name="settings_remote_up">ऊपर</string>
+    <string name="settings_remote_down">नीचे</string>
+    <string name="settings_remote_left">बाएँ</string>
+    <string name="settings_remote_right">दाएँ</string>
+    <string name="settings_remote_up_long">लंबा दबाएँ ऊपर</string>
+    <string name="settings_remote_down_long">लंबा दबाएँ नीचे</string>
+    <string name="settings_remote_left_long">लंबा दबाएँ बाएँ</string>
+    <string name="settings_remote_right_long">लंबा दबाएँ दाएँ</string>
+    <string name="settings_remote_up_double">दो बार दबाएँ ऊपर</string>
+    <string name="settings_remote_down_double">दो बार दबाएँ नीचे</string>
+    <string name="settings_remote_reset">रिमोट कुंजियाँ रीसेट करें</string>
+    <string name="settings_remote_reset_done">रिमोट कुंजियाँ रीसेट हो गईं</string>
+    <string name="remote_shortcut_default">डिफ़ॉल्ट</string>
+    <string name="remote_shortcut_search">खोज</string>
+    <string name="remote_shortcut_settings">सेटिंग्स</string>
+    <string name="remote_shortcut_whos_watching">कौन देख रहा है?</string>
+    <string name="remote_shortcut_profiles">प्रोफ़ाइल</string>
+    <string name="remote_live_default">डिफ़ॉल्ट</string>
+    <string name="remote_live_next_channel">अगला चैनल</string>
+    <string name="remote_live_previous_channel">पिछला चैनल</string>
+    <string name="remote_live_guide">मिनी गाइड</string>
+    <string name="remote_live_recent">हाल के चैनल</string>
+    <string name="remote_live_last_channel">पिछला चैनल</string>
+    <string name="remote_live_info">स्ट्रीम जानकारी / नियंत्रण</string>
+    <string name="remote_live_refresh">प्लेयर रिफ़्रेश करें</string>
+    <string name="remote_live_none">कुछ न करें</string>
+    <string name="remote_player_refreshed">रिफ़्रेश हो रहा है…</string>
+    <string name="remote_player_no_recent">कोई हाल का चैनल नहीं</string>
+</resources>

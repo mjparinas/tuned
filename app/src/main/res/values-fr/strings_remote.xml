@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Télécommande</string>
+    <string name="settings_page_remote_summary">Double pression Lecture/Pause et raccourcis du pavé directionnel en direct</string>
+    <string name="settings_remote_header_browse">Parcourir</string>
+    <string name="settings_remote_header_live">Pendant le direct</string>
+    <string name="settings_remote_double_play">Double pression Lecture/Pause</string>
+    <string name="settings_remote_double_play_summary">Ouvre un écran au lieu de mettre en pause deux fois. Par défaut, Lecture/Pause reste inchangé.</string>
+    <string name="settings_remote_up">Haut</string>
+    <string name="settings_remote_down">Bas</string>
+    <string name="settings_remote_left">Gauche</string>
+    <string name="settings_remote_right">Droite</string>
+    <string name="settings_remote_up_long">Appui long haut</string>
+    <string name="settings_remote_down_long">Appui long bas</string>
+    <string name="settings_remote_left_long">Appui long gauche</string>
+    <string name="settings_remote_right_long">Appui long droite</string>
+    <string name="settings_remote_up_double">Double pression haut</string>
+    <string name="settings_remote_down_double">Double pression bas</string>
+    <string name="settings_remote_reset">Réinitialiser les touches</string>
+    <string name="settings_remote_reset_done">Touches réinitialisées</string>
+    <string name="remote_shortcut_default">Par défaut</string>
+    <string name="remote_shortcut_search">Recherche</string>
+    <string name="remote_shortcut_settings">Réglages</string>
+    <string name="remote_shortcut_whos_watching">Qui regarde ?</string>
+    <string name="remote_shortcut_profiles">Profils</string>
+    <string name="remote_live_default">Par défaut</string>
+    <string name="remote_live_next_channel">Chaîne suivante</string>
+    <string name="remote_live_previous_channel">Chaîne précédente</string>
+    <string name="remote_live_guide">Mini guide</string>
+    <string name="remote_live_recent">Chaînes récentes</string>
+    <string name="remote_live_last_channel">Dernière chaîne</string>
+    <string name="remote_live_info">Infos du flux / commandes</string>
+    <string name="remote_live_refresh">Actualiser le lecteur</string>
+    <string name="remote_live_none">Ne rien faire</string>
+    <string name="remote_player_refreshed">Actualisation…</string>
+    <string name="remote_player_no_recent">Aucune chaîne récente</string>
+</resources>

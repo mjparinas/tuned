@@ -508,6 +508,8 @@ export const NOT_APPLICABLE_SETTING_KEYS = [
     "server_timezone",
     "audio_delay_ms",
     "tunneled_playback",
+    // Android TV remote remap; each panel keeps its own map (like sound delay).
+    "remote_remap",
     "usage_stats",
     "auto_report",
     "profile_id",

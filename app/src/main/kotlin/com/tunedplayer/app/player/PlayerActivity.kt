@@ -32,6 +32,7 @@ import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.RemoteRemap
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.db.ItemEntity
@@ -416,6 +417,13 @@ class PlayerActivity : FragmentActivity() {
                         casting = { cast?.casting == true },
                         dial = dial,
                         tv = TvHome.isTv(this),
+                        remap = { RemoteRemap.decode(settings.remoteRemap) },
+                        nextRecent = { id ->
+                            PlayerRemote.nextRecent(settings, { container.db.items().recentLiveChannels() }, id)
+                        },
+                        jump = dial::jumpTo,
+                        currentId = { player?.let { queue.getOrNull(it.currentMediaItemIndex)?.id } },
+                        refreshStream = { PlayerRemote.refresh(player) },
                     ),
                 copies = qualityCopies,
             )
@@ -568,7 +576,7 @@ class PlayerActivity : FragmentActivity() {
         val castNow = cast?.takeIf { it.casting }
         // Every connection on the account is in use on another device: opening one more could go over the limit, so
         // wait for the person to press play. A saved file opens no connection, so it never waits.
-        val full = if (castNow == null && !playsFromDevice(queue[index], local)) container.account.fullElsewhere() else null
+        val full = if (castNow == null && !PlayerRemote.playsFromDevice(queue[index], local)) container.account.fullElsewhere() else null
         loading.openStream(
             resumeAt = resumeAt,
             castLoad = castNow?.let { c -> { c.load(queue[index], live, resumeAt) } },
@@ -596,12 +604,6 @@ class PlayerActivity : FragmentActivity() {
             }
         siblingsJob = launchDeferredQueue(deferSiblings, lifecycleScope, container, settings, item, target)
     }
-
-    /** A saved download or a recording, which play from the device and open no connection. */
-    private fun playsFromDevice(
-        item: ItemEntity,
-        saved: Map<Long, *>,
-    ): Boolean = item.id in saved || item.url.startsWith("file:")
 
     private fun buildPlayer(live: Boolean): ExoPlayer {
         // Streams over OkHttp (through the live rewind copy on live TV), with the headers the playlist asks for;
