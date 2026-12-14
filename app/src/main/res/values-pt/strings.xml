@@ -221,8 +221,13 @@
     <string name="settings_captions">Legendas</string>
     <string name="captions_on">Ativadas</string>
     <string name="captions_off">Desativadas</string>
-    <string name="settings_audio_language">Idioma de áudio preferido</string>
+    <string name="settings_audio_language">Idiomas de áudio preferidos</string>
     <string name="language_default">Padrão da transmissão</string>
+    <string name="language_priority_hint">A primeira correspondência vence quando a transmissão tem várias faixas.</string>
+    <string name="language_priority_add">Adicionar um idioma</string>
+    <string name="language_priority_remove">Remover</string>
+    <string name="language_priority_up">Mover para cima</string>
+    <string name="language_priority_down">Mover para baixo</string>
     <string name="settings_buffer">Buffer</string>
     <string name="buffer_fast">Início rápido</string>
     <string name="buffer_balanced">Equilibrado</string>
@@ -307,7 +312,7 @@
     <string name="captions_show">Mostrar legendas</string>
     <string name="captions_show_summary">Use o botão CC para alterar as legendas durante a reprodução. As faixas de imagem do stream (PGS, VobSub, DVB) também aparecem aí; o estilo de texto vale só para legendas de texto.</string>
     <string name="player_captions">Legendas</string>
-    <string name="captions_language">Idioma da legenda</string>
+    <string name="captions_language">Idiomas de legenda preferidos</string>
     <string name="captions_text">Texto</string>
     <string name="captions_size">Tamanho</string>
     <string name="captions_font">Fonte</string>

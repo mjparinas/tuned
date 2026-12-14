@@ -2,6 +2,7 @@
 // (docs/decisions/player.md): search and download with the app's OPENSUBTITLES_API_KEY at build time, never typed in.
 // A build without the key hides the feature. Downloaded SRT is kept in the app's store by item so the same film needs
 // no second download. `@tuned/shared/opensubtitles`, with no tv/core.
+import { primaryLanguage } from "./language-priority.ts";
 import { tmdbQuery } from "./tmdb.ts";
 import type { Fetch, KeyValueStore, Log } from "./platform.ts";
 
@@ -260,11 +261,13 @@ export function subtitlePrefsFromBackup(text: string | null): {
         const copy = obj(whole?.copy) ?? whole;
         const settings = obj(copy?.settings);
         if (!settings) return empty;
-        const captionLanguage = str(obj(settings.cc_language)?.s) ?? (obj(settings.cc_language)?.s === "" ? "" : null);
+        const raw = str(obj(settings.cc_language)?.s) ?? (obj(settings.cc_language)?.s === "" ? "" : null);
+        // Priority lists stay comma-separated on the wire; OpenSubtitles uses the first preferred code.
+        const captionLanguage = raw !== null ? primaryLanguage(raw) : null;
         const auto = obj(settings.auto_subtitles)?.b;
         const enabled = obj(settings.cc_enabled)?.b;
         return {
-            captionLanguage: captionLanguage !== null ? captionLanguage : null,
+            captionLanguage,
             autoSubtitles: typeof auto === "boolean" ? auto : null,
             captionsEnabled: typeof enabled === "boolean" ? enabled : null,
         };

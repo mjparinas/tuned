@@ -9,6 +9,7 @@ import androidx.media3.common.C
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.tunedplayer.app.core.LanguagePriority
 import com.tunedplayer.app.data.CaptionStyle
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -133,7 +134,16 @@ internal class PlaybackTrackMemory(
         builder.clearOverridesOfType(type).setTrackTypeDisabled(type, false)
         if (type == C.TRACK_TYPE_TEXT) {
             val captions = captionsDefault()
-            builder.setTrackTypeDisabled(type, !captions.enabled).setPreferredTextLanguage(captions.language.ifBlank { null })
+            val preferred = LanguagePriority.preferredCodes(captions.languages)
+            builder.setTrackTypeDisabled(type, !captions.enabled)
+            when (preferred.size) {
+                0 -> builder.setPreferredTextLanguage(null)
+                1 -> builder.setPreferredTextLanguage(preferred[0])
+                2 -> builder.setPreferredTextLanguages(preferred[0], preferred[1])
+                3 -> builder.setPreferredTextLanguages(preferred[0], preferred[1], preferred[2])
+                4 -> builder.setPreferredTextLanguages(preferred[0], preferred[1], preferred[2], preferred[3])
+                else -> builder.setPreferredTextLanguages(preferred[0], preferred[1], preferred[2], preferred[3], preferred[4])
+            }
         }
     }
 
