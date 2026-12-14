@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">الأنواع المفضلة</string>
+    <string name="settings_favourite_genres_summary">اختر أنواعاً لأرفف لك في هذا الملف الشخصي</string>
+    <string name="settings_favourite_genres_hint">يعرض «لك» رف «لأنك تحب…» لكل نوع تختاره من العناوين الموجودة على هذا الجهاز. اتركها فارغة إن لم ترد أرفف أنواع. تُزامَن التغييرات مع حساب Tuned.</string>
+    <string name="settings_favourite_genres_hint_kids">في ملف أطفال تُعرض فقط الأنواع الآمنة للعائلة. يعرض «لك» رف «لأنك تحب…» لكل نوع تختاره. اتركها فارغة إن لم ترد أرفف أنواع.</string>
+    <string name="settings_favourite_genres_clear">مسح</string>
+    <string name="for_you_because_you_like">لأنك تحب %1$s</string>
+</resources>

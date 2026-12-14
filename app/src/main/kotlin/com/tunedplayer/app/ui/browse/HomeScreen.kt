@@ -130,6 +130,7 @@ import com.tunedplayer.app.ui.common.searchBoxTrailing
 import com.tunedplayer.app.ui.common.windowWidthDp
 import com.tunedplayer.app.ui.offline.DownloadsScreen
 import com.tunedplayer.app.ui.offline.DownloadsViewModel
+import com.tunedplayer.app.ui.settings.PlaylistSwitcherSheet
 import com.tunedplayer.app.ui.settings.ProfileBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -148,7 +149,10 @@ fun HomeScreen(
     onOpenSearch: (String) -> Unit,
     onOpenEvents: () -> Unit,
     onTune: (String, List<Long>) -> Unit,
-    onOpenPlaylists: () -> Unit,
+    /** First-run Change playlist and the home switcher: Add a playlist (Premium-gated upstream). */
+    onAddPlaylist: () -> Unit,
+    /** Full Settings › Playlists for rename, edit, remove and export. */
+    onManagePlaylists: () -> Unit,
     /** For you › Customize: the shared Home rows editor (hook for a fuller editor later). */
     onCustomizeHomeRows: () -> Unit = {},
     vm: BrowseViewModel = viewModel(),
@@ -157,6 +161,7 @@ fun HomeScreen(
     val visibleCounts by vm.visibleLibraryCountsFlow.collectAsStateWithLifecycle()
     val start = startTabIndex(settings.startTab, settings.lastTab, empty, visibleCounts)
     var selected by rememberSaveable { mutableIntStateOf(start) }
+    var showPlaylistSwitcher by rememberSaveable { mutableStateOf(false) }
     val tab = tabs[selected]
     // Each tab keeps its place: its scroll position and, on a TV, the item the remote was on, so switching to Movies
     // and back to Live TV lands where it was left (Melvin, 2026-11-28: "Even if things take long to load there are
@@ -468,7 +473,7 @@ fun HomeScreen(
                             progress = progress,
                             error = syncErrorText(lastError).ifBlank { if (ended) stringResource(R.string.sync_stopped) else "" },
                             onRetry = vm::retryFirst,
-                            onChangeLogin = onOpenPlaylists,
+                            onChangeLogin = { showPlaylistSwitcher = true },
                         )
                         return@Column
                     }
@@ -647,11 +652,22 @@ fun HomeScreen(
                 refreshing = requestedRefreshing || requestedPending == true,
                 onDismiss = { profileMenuOpen = false },
                 onSwitchProfile = onOpenProfiles,
-                onSwitchPlaylist = onOpenPlaylists,
+                onSwitchPlaylist = {
+                    profileMenuOpen = false
+                    showPlaylistSwitcher = true
+                },
                 onRefreshNow = { vm.refresh() },
                 onOpenSettings = onOpenSettings,
             )
         }
+    }
+    if (showPlaylistSwitcher) {
+        PlaylistSwitcherSheet(
+            onDismiss = { showPlaylistSwitcher = false },
+            onAdd = onAddPlaylist,
+            onManage = onManagePlaylists,
+            onSwitched = { showPlaylistSwitcher = false },
+        )
     }
 }
 

@@ -7,6 +7,7 @@ import com.tunedplayer.app.ui.ExportPlaylistRoute
 import com.tunedplayer.app.ui.SendToTvRoute
 import com.tunedplayer.app.ui.TvSignInRoute
 import com.tunedplayer.app.ui.WelcomeRoute
+import com.tunedplayer.app.ui.settings.PlaylistSwitcherSheetContent
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -20,6 +21,24 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class PlaylistScreenshots : Screenshots() {
     @Test fun welcome() = shot("playlist-welcome", WelcomeRoute, wait = text(R.string.welcome_title))
+
+    /** Frosted home playlist switcher: named lists, check on the one in use, Add and Manage (no mixed catalogue). */
+    @Test
+    fun playlistSwitcher() {
+        val living = Credentials("http://example.com:8080", "demo", "x", name = "Living room")
+        val sports = Credentials("", "", "", "https://example.com/sports.m3u8", name = "Sports")
+        part("playlist-switcher", wait = text(R.string.playlists_switcher_help)) {
+            PlaylistSwitcherSheetContent(
+                saved = listOf(living, sports),
+                current = living,
+                switching = false,
+                onDismiss = {},
+                onAdd = {},
+                onManage = {},
+                onSwitch = {},
+            )
+        }
+    }
 
     /** Settings › Playlists › Export as M3U: the login warning sits above the save button (phones and tablets). */
     @Test fun exportAsM3u() = shot("playlist-export-m3u", ExportPlaylistRoute, wait = text(R.string.export_warning_title))

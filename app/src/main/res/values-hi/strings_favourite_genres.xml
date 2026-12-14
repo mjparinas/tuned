@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">पसंदीदा विधाएँ</string>
+    <string name="settings_favourite_genres_summary">इस प्रोफ़ाइल के आपके लिए शेल्फ़ के लिए विधाएँ चुनें</string>
+    <string name="settings_favourite_genres_hint">आपके लिए हर चुनी विधा के लिए «क्योंकि आपको … पसंद है» शेल्फ़ दिखाता है, इस डिवाइस पर पहले से मौजूद शीर्षकों से। विधा शेल्फ़ नहीं चाहिए तो खाली छोड़ें। बदलाव आपके Tuned खाते से सिंक होते हैं।</string>
+    <string name="settings_favourite_genres_hint_kids">बच्चों की प्रोफ़ाइल में केवल परिवार-सुरक्षित विधाएँ मिलती हैं। आपके लिए हर चुनी विधा के लिए «क्योंकि आपको … पसंद है» शेल्फ़ दिखाता है। विधा शेल्फ़ नहीं चाहिए तो खाली छोड़ें।</string>
+    <string name="settings_favourite_genres_clear">साफ़ करें</string>
+    <string name="for_you_because_you_like">क्योंकि आपको %1$s पसंद है</string>
+</resources>
