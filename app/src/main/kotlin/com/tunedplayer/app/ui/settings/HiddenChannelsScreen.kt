@@ -35,6 +35,7 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,6 +79,7 @@ fun HiddenChannelsScreen(
     vm: HiddenChannelsViewModel = viewModel(),
 ) {
     val channels by vm.channels.collectAsStateWithLifecycle()
+    val start = rememberStartFocus()
     Scaffold(
         topBar = {
             BackTopBar(stringResource(R.string.settings_hidden_channels), onBack) {
@@ -110,7 +112,7 @@ fun HiddenChannelsScreen(
                     HiddenChannelItem(
                         row = row,
                         onShow = { vm.show(row.itemId) },
-                        modifier = if (index == 0) Modifier.startFocus() else Modifier,
+                        modifier = if (index == 0) Modifier.startFocus(start) else Modifier,
                     )
                 }
             }
