@@ -9,8 +9,9 @@ import kotlin.random.Random
 
 /**
  * The person's own lists of channels and films beside Favourites, like playlists in a music app (Melvin, 2026-11-19).
- * The heart still adds to Favourites in one tap; "Add to list" in a channel's or film's menu adds to these. Premium in
- * the store build (docs/decisions/premium.md); each profile keeps its own, and sync carries them.
+ * "Add to list" and the heart (when own lists exist) open a picker with Favourites and these lists, last-used on top
+ * (docs/decisions/lists.md). Premium in the store build (docs/decisions/premium.md); each profile keeps its own, and
+ * sync carries them.
  */
 class OwnLists(
     private val db: TunedDatabase,

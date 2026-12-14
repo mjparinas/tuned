@@ -2,10 +2,8 @@ package com.tunedplayer.app.ui.guide
 
 import android.app.Application
 import android.util.LruCache
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -78,7 +76,9 @@ import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
 import com.tunedplayer.app.ui.browse.rememberListPicker
+import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.composeTitle
 import com.tunedplayer.app.ui.common.focusRing
@@ -242,7 +242,7 @@ fun GuideGridView(
     favourites: Set<Long>,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
-    onToggleFavourite: (Long, Boolean) -> Unit,
+    doubleTapFavourites: Boolean = false,
     onHideChannel: ((ChannelWithNow) -> Unit)? = null,
     grid: GuideGridViewModel = viewModel(),
 ) {
@@ -345,6 +345,7 @@ fun GuideGridView(
                             Spacer(Modifier.fillMaxWidth().height(guideRowHeight()))
                         } else {
                             val favourite = channel.id in favourites
+                            val favouriteOrPick = rememberFavouriteOrPick(channel.id, favourite, picker)
                             GuideGridChannelRow {
                                 val swatch = rememberChannelSwatch(channel.logo, channel.name, channelColours)
                                 ChannelCell(
@@ -354,8 +355,9 @@ fun GuideGridView(
                                     favourite = favourite,
                                     onPlay = { onPlay(channel.id) },
                                     onOpenGuide = { onOpenGuide(channel.id) },
-                                    onToggleFavourite = { onToggleFavourite(channel.id, favourite) },
+                                    onToggleFavourite = favouriteOrPick,
                                     onAddToList = { picker.open(channel.id) },
+                                    onDoubleFavourite = favouriteOrPick.takeIf { doubleTapFavourites && !tv },
                                     onHide = onHideChannel?.let { hide -> { hide(channel) } },
                                 )
                                 ProgrammeRow(
@@ -442,7 +444,6 @@ private fun TimeHeader(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChannelCell(
     channel: ChannelWithNow,
@@ -453,7 +454,8 @@ private fun ChannelCell(
     onOpenGuide: () -> Unit,
     onToggleFavourite: () -> Unit,
     onAddToList: () -> Unit,
-    onHide: (() -> Unit)?,
+    onHide: (() -> Unit)? = null,
+    onDoubleFavourite: (() -> Unit)? = null,
 ) {
     val colours = MaterialTheme.colorScheme
     val dark = colours.background.luminance() < 0.5f
@@ -475,12 +477,13 @@ private fun ChannelCell(
                 .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
                 .then(
                     if (longPress) {
-                        Modifier.combinedClickable(
+                        Modifier.browseClickable(
                             onClickLabel = stringResource(R.string.a11y_play),
                             onClick = onPlay,
                             hapticFeedbackEnabled = hapticsOn(),
                             onLongClickLabel = stringResource(R.string.a11y_more_options),
                             onLongClick = { menu = true },
+                            onDoubleClick = onDoubleFavourite,
                         )
                     } else {
                         Modifier.clickable(onClick = onPlay)

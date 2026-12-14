@@ -80,6 +80,8 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.player.PlayerActivity
 import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.premium.premiumUnlocked
+import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
+import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.PopIcon
@@ -402,6 +404,8 @@ fun GuideScreen(
 
     var fixing by remember { mutableStateOf(false) }
     channel?.takeIf { fixing }?.let { c -> GuideFixDialog(c, onDismiss = { fixing = false }, onSaved = vm::reload) }
+    val listPicker = rememberListPicker()
+    val favouriteOrPick = rememberFavouriteOrPick(itemId, favourite, listPicker)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
@@ -412,7 +416,7 @@ fun GuideScreen(
                 }
                 IconButton(onClick = {
                     tick()
-                    vm.toggleFavourite()
+                    favouriteOrPick()
                 }) {
                     PopIcon(
                         on = favourite,

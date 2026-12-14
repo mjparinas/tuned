@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.ui.browse.FavouriteButton
+import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
 import com.tunedplayer.app.ui.browse.rememberListPicker
 
 /**
@@ -24,8 +25,9 @@ internal fun FilmPicks(itemId: Long) {
     val picks = LocalContext.current.container.picks
     val favourites by picks.favourites.value.collectAsStateWithLifecycle()
     val favourite = itemId in favourites
-    FavouriteButton(favourite) { picks.setFavourite(itemId, !favourite) }
     val lists = rememberListPicker()
+    val favouriteOrPick = rememberFavouriteOrPick(itemId, favourite, lists)
+    FavouriteButton(favourite, favouriteOrPick)
     IconButton(onClick = { lists.open(itemId) }) {
         Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = stringResource(R.string.list_add))
     }

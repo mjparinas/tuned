@@ -29,6 +29,7 @@ class ProfileRepository(
     private val homeCarousels: HomeCarouselStore,
     private val favouriteGenres: FavouriteGenreStore,
     private val posterLayouts: PosterLayoutStore,
+    private val lastLists: LastListStore,
 ) {
     private val dao get() = db.profiles()
 
@@ -122,6 +123,7 @@ class ProfileRepository(
             favouriteGenres.forget(id)
         }
         attempt("ProfileRepository", "Couldn't forget the removed profile's poster layout") { posterLayouts.forget(id) }
+        attempt("ProfileRepository", "Couldn't forget the removed profile's last list") { lastLists.forget(id) }
         mirror()
     }
 

@@ -78,6 +78,8 @@ import com.tunedplayer.app.player.FlipContext
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.ui.browse.FavouriteButton
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
+import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.browse.rememberShowArt
 import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
@@ -563,7 +565,6 @@ fun SearchScreen(
                 onQuery = onQuery,
                 onForget = vm::forgetSearch,
                 onClear = vm::clearSearches,
-                onToggleFavourite = vm::toggleFavourite,
                 onOpenFrom = vm::openFrom,
                 onPlay = onPlay,
                 onOpenShow = onOpenShow,
@@ -603,7 +604,6 @@ internal fun SearchBody(
     onQuery: (String) -> Unit,
     onForget: (String) -> Unit,
     onClear: () -> Unit,
-    onToggleFavourite: (Long, Boolean) -> Unit,
     onOpenFrom: (Credentials?, () -> Unit) -> Unit,
     onPlay: (Long) -> Unit,
     onOpenShow: (String, String) -> Unit,
@@ -611,6 +611,7 @@ internal fun SearchBody(
     onOpenGuide: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val listPicker = rememberListPicker()
     // One root so a TV Row never sees the progress bar and the list as sibling children.
     Box(modifier.fillMaxSize()) {
         // Nothing typed yet: the last few searches to tap again, or what can be searched.
@@ -685,7 +686,7 @@ internal fun SearchBody(
                     modifier = rowMod,
                     trailing = {
                         if (hit.login == null) {
-                            FavouriteButton(favourite) { onToggleFavourite(c.id, favourite) }
+                            FavouriteButton(favourite, rememberFavouriteOrPick(c.id, favourite, listPicker))
                         }
                     },
                 ) {

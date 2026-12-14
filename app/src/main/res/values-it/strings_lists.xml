@@ -6,6 +6,7 @@
     <string name="list_name">Nome</string>
     <string name="list_save">Salva</string>
     <string name="list_done">Fine</string>
+    <string name="list_own_premium_hint">Le tue liste sono Premium. Tocca per sbloccare.</string>
     <string name="lists_manage">Gestisci liste</string>
     <string name="lists_manage_summary">Rinomina o elimina le tue liste</string>
     <string name="lists_manage_empty">Non hai ancora liste. Aggiungine una da un canale o un film.</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">Elimina elenco</string>
     <string name="list_delete_title">Eliminare “%s”?</string>
     <string name="list_delete_body">L\'elenco viene eliminato, ma i canali e i film che contiene restano dove sono.</string>
+    <string name="settings_double_tap_favourites">Doppio tocco per i preferiti</string>
+    <string name="settings_double_tap_favourites_summary">Tocca due volte un poster o un canale per aggiungerlo ai Preferiti o a una lista. Disattivato di default così un secondo tocco non lo preferisce per sbaglio.</string>
 </resources>

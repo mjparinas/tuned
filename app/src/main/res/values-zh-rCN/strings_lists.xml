@@ -6,6 +6,7 @@
     <string name="list_name">名称</string>
     <string name="list_save">保存</string>
     <string name="list_done">完成</string>
+    <string name="list_own_premium_hint">您自己的列表属于 Premium。点按即可解锁。</string>
     <string name="lists_manage">管理列表</string>
     <string name="lists_manage_summary">重命名或删除你的列表</string>
     <string name="lists_manage_empty">你还没有列表。可从频道或电影中添加。</string>
@@ -14,4 +15,6 @@
     <string name="list_delete">删除列表</string>
     <string name="list_delete_title">删除“%s”？</string>
     <string name="list_delete_body">列表会被删除，但其中的频道和电影仍保留在原处。</string>
+    <string name="settings_double_tap_favourites">双击添加收藏</string>
+    <string name="settings_double_tap_favourites_summary">双击海报或频道即可加入收藏或列表。默认关闭，以免第二次轻触误加收藏。</string>
 </resources>

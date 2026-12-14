@@ -63,6 +63,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import coil3.size.Size
 import com.tunedplayer.app.R
+import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.HomeRows
@@ -90,6 +91,7 @@ import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.library.FavouriteCardView
 import com.tunedplayer.app.ui.library.LibraryViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 
 @Composable
 internal fun MovieGrid(
@@ -104,6 +106,10 @@ internal fun MovieGrid(
     val movies = vm.movies.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
+    val settingsFlow = LocalContext.current.container.settings.settings
+    val doubleTapFavourites by remember(settingsFlow) { settingsFlow.map { it.doubleTapFavourites } }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val doubleTap = doubleTapFavourites && !isTelevision()
     val library: LibraryViewModel = viewModel()
     val watched by library.watched.collectAsStateWithLifecycle()
     PosterBrowseGrid(
@@ -120,6 +126,7 @@ internal fun MovieGrid(
         groupName = { it.groupName },
     ) { movie: ItemEntity, focusModifier, layout ->
         val favourite = movie.id in favourites
+        val favouriteOrPick = rememberFavouriteOrPick(movie.id, favourite, picker)
         // TMDB's poster from the device first (same as Shows), then the provider's cover; the lookup
         // also supplies the star when the badge is on.
         val art = rememberShowArt(movie.name, movie.logo, tv = false)
@@ -139,8 +146,9 @@ internal fun MovieGrid(
             showWatched = layout.showWatched,
             titleMaxLines = PosterLayout.titleMaxLines(layout.density),
             onClick = { onOpenMovie(movie.id) },
-            onToggleFavourite = { vm.toggleFavourite(movie.id, favourite) },
+            onToggleFavourite = favouriteOrPick,
             onPlayNow = { onPlay(movie.id) },
+            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
             extraMenu =
                 listOf(
                     stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched) to {
@@ -164,6 +172,11 @@ internal fun ShowGrid(
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
+    val picker = rememberListPicker()
+    val settingsFlow = LocalContext.current.container.settings.settings
+    val doubleTapFavourites by remember(settingsFlow) { settingsFlow.map { it.doubleTapFavourites } }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val doubleTap = doubleTapFavourites && !isTelevision()
     val library: LibraryViewModel = viewModel()
     val watchedShows by library.watchedShows.collectAsStateWithLifecycle()
     PosterBrowseGrid(
@@ -183,6 +196,8 @@ internal fun ShowGrid(
         val art = rememberShowArt(show.showName, show.logo)
         // The show itself as a favourite, not one of its episodes (Melvin, 2026-11-27).
         val favourite = FavouriteShows.id(show.showKey) in favourites
+        val favouriteOrPick =
+            rememberFavouriteOrPick(FavouriteShows.id(show.showKey), favourite, picker)
         val done = show.showKey in watchedShows
         Poster(
             modifier =
@@ -209,7 +224,8 @@ internal fun ShowGrid(
             showWatched = layout.showWatched,
             titleMaxLines = PosterLayout.titleMaxLines(layout.density),
             onClick = { onOpenShow(show.showKey, show.showName) },
-            onToggleFavourite = { vm.toggleShowFavourite(show.showKey, favourite) },
+            onToggleFavourite = favouriteOrPick,
+            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
             extraMenu =
                 listOf(
                     stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched) to {
