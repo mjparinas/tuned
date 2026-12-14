@@ -1,4 +1,5 @@
 import Foundation
+import TunedCore
 
 /// A channel's link and the headers its playlist asked for. Tuned keeps those in Kodi's form after a `|`
 /// (`link|User-Agent=…&Referer=…`, core `StreamLink`), and the page may also send them alongside.
@@ -6,23 +7,19 @@ public struct StreamLink: Equatable {
     public var url: URL
     public var headers: [String: String]
 
-    static let allowedHeaders = ["user-agent": "User-Agent", "referer": "Referer"]
+    static let allowedHeaders = [
+        "user-agent": TunedCore.StreamLink.userAgent,
+        "referer": TunedCore.StreamLink.referer,
+        "referrer": TunedCore.StreamLink.referer,
+    ]
 
     public static func parse(_ text: String, extra: [String: String] = [:]) -> StreamLink? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        var link = trimmed
+        let parts = TunedCore.StreamLink.split(trimmed)
         var headers: [String: String] = [:]
-        if let bar = trimmed.firstIndex(of: "|") {
-            link = String(trimmed[..<bar])
-            for pair in trimmed[trimmed.index(after: bar)...].split(separator: "&") {
-                let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
-                guard parts.count == 2 else { continue }
-                let value = parts[1].removingPercentEncoding ?? parts[1]
-                add(parts[0], value, to: &headers)
-            }
-        }
+        for header in parts.headers.list { add(header.name, header.value, to: &headers) }
         for (name, value) in extra { add(name, value, to: &headers) }
-        guard let url = URL(string: link), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+        guard let url = URL(string: parts.url), let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
               url.host != nil
         else { return nil }
         return StreamLink(url: url, headers: headers)

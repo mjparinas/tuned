@@ -99,7 +99,15 @@ test("each TV app runs alone; what they share, and :core, runs both", () => {
         web: false,
         tizen: true,
         vega: true,
-        apple: false,
+        apple: true,
+        mac: false,
+    });
+    assert.deepEqual(needs(["core/test-vectors/search.json"]), {
+        mobile: true,
+        web: false,
+        tizen: true,
+        vega: true,
+        apple: true,
         mac: false,
     });
     assert.deepEqual(needs(["app/src/main/kotlin/X.kt"]), {
@@ -113,16 +121,24 @@ test("each TV app runs alone; what they share, and :core, runs both", () => {
     assert.deepEqual(needs(["tv/tizen/README.md"]), { mobile: false, web: false, tizen: false, vega: false, apple: false, mac: false });
 });
 
-test("the Apple TunedCore package runs alone; its Markdown is docs-only", () => {
+test("the Apple TunedCore package also triggers desktop/mac; its Markdown is docs-only", () => {
     assert.deepEqual(needs(["apple/TunedCore/Sources/TunedCore/M3uLines.swift"]), {
         mobile: false,
         web: false,
         tizen: false,
         vega: false,
         apple: true,
-        mac: false,
+        mac: true,
     });
     assert.deepEqual(needs(["apple/README.md"]), { mobile: false, web: false, tizen: false, vega: false, apple: false, mac: false });
+    assert.deepEqual(needs(["apple/TunedCore/README.md"]), {
+        mobile: false,
+        web: false,
+        tizen: false,
+        vega: false,
+        apple: false,
+        mac: false,
+    });
     assert.equal(area("apple/TunedCore/Package.swift"), "apple");
 });
 

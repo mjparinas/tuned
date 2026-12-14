@@ -8,7 +8,6 @@ import { log } from "./log.ts";
 import { language, rightToLeft } from "./strings.ts";
 import { AvPlayPlayer } from "./player/avplay.ts";
 import { connections, onWatch, playback, playerEvents, usePlayer } from "./player/controller.ts";
-import { scrobble } from "./services.ts";
 import { attachTune } from "./tune.ts";
 import { VideoPlayer } from "./player/html5.ts";
 import { exitApp, onTv, registerKeys } from "./tizen.ts";
@@ -39,7 +38,8 @@ registerKeys();
 void import("./voice.ts").then((voice) => voice.startVoiceInteraction());
 
 // What plays goes to Trakt and Simkl when they're connected (docs/decisions/trakt.md).
-onWatch((event, item, at, length) => void scrobble(event, item, at, length));
+// Lazy-loaded so Trakt/Simkl stay out of the first-paint chunk (Chromium 69 budget).
+onWatch((event, item, at, length) => void import("./services.ts").then((m) => m.scrobble(event, item, at, length)));
 attachTune();
 
 document.addEventListener("keydown", (event) => {

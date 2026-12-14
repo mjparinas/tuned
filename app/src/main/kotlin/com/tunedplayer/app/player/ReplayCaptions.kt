@@ -77,9 +77,9 @@ internal class ReplayCaptions(
 
     private fun findTrack(): PlayableTrack? {
         val preferred =
-            player.trackSelectionParameters.preferredTextLanguages
-                .firstOrNull()
-                ?.substringBefore('-')
+            player.trackSelectionParameters.preferredTextLanguages.map {
+                it.substringBefore('-').lowercase()
+            }
         val audio =
             player.currentTracks
                 .playable(
@@ -88,10 +88,17 @@ internal class ReplayCaptions(
                 ?.format
                 ?.languageCode()
                 ?.substringBefore('-')
+                ?.lowercase()
         return player.currentTracks.playable(C.TRACK_TYPE_TEXT).maxByOrNull { track ->
-            val language = track.format.languageCode()?.substringBefore('-')
+            val language =
+                track.format
+                    .languageCode()
+                    ?.substringBefore('-')
+                    ?.lowercase()
+            val prefScore =
+                language?.let { lang -> preferred.indexOf(lang).takeIf { it >= 0 }?.let { preferred.size - it + 3 } } ?: 0
             when {
-                preferred != null && language == preferred -> 3
+                prefScore > 0 -> prefScore
                 audio != null && language == audio -> 2
                 track.format.selectionFlags and C.SELECTION_FLAG_FORCED == 0 -> 1
                 else -> 0

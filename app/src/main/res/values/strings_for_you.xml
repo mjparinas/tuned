@@ -8,6 +8,10 @@
     <string name="for_you_hero_favourite">Favourite</string>
     <string name="for_you_hero_popular">Popular</string>
     <string name="for_you_live_events">Live events today</string>
+    <string name="for_you_on_now_morning">On now this morning</string>
+    <string name="for_you_on_now_afternoon">On now this afternoon</string>
+    <string name="for_you_on_now_evening">On now this evening</string>
+    <string name="for_you_on_now_late">On now late night</string>
     <string name="for_you_favourite_channels">Favourite channels</string>
     <string name="for_you_favourite_movies">Favourite movies</string>
     <string name="for_you_favourite_shows">Favourite shows</string>

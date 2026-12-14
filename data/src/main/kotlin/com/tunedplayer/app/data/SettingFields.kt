@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.tunedplayer.app.core.LanguagePriority
 
 /**
  * One stored setting: its key, and how it reads from and writes to [AppSettings]. A new setting is one field in
@@ -79,6 +80,16 @@ private fun stringSet(
     get: AppSettings.() -> Set<String>,
     set: AppSettings.(Set<String>) -> AppSettings,
 ) = plain(stringSetPreferencesKey(name), get, set)
+
+/**
+ * Ordered language priority list under a stable string key (`audio_language`, `cc_language`). A single old value
+ * ("fr") reads as a one-item list; the wire type stays `{s:…}` for sync.
+ */
+private fun languageList(
+    name: String,
+    get: AppSettings.() -> List<String>,
+    set: AppSettings.(List<String>) -> AppSettings,
+) = SettingField(stringPreferencesKey(name), get, set, LanguagePriority::encode, LanguagePriority::decode)
 
 /** Stored by name; a name this version doesn't know (from a newer one) reads as the default. */
 private inline fun <reified E : Enum<E>> choice(
@@ -170,7 +181,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         string("server_timezone", { serverTimezone }) { copy(serverTimezone = it) }.notBackedUp(),
         // Player
         choice("buffer", { buffer }) { copy(buffer = it) },
-        string("audio_language", { audioLanguage }) { copy(audioLanguage = it) },
+        languageList("audio_language", { audioLanguages }) { copy(audioLanguages = it) },
         bool("resume_playback", { resumePlayback }) { copy(resumePlayback = it) },
         bool("auto_play_next", { autoPlayNext }) { copy(autoPlayNext = it) },
         bool("backup_copies", { backupCopies }) { copy(backupCopies = it) },
@@ -202,7 +213,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("tune_min_height", { tuneMinHeight }) { copy(tuneMinHeight = it) },
         // Captions
         bool("cc_enabled", { captions.enabled }) { cc { copy(enabled = it) } },
-        string("cc_language", { captions.language }) { cc { copy(language = it) } },
+        languageList("cc_language", { captions.languages }) { cc { copy(languages = it) } },
         bool("cc_replay", { captions.replay }) { cc { copy(replay = it) } },
         float("cc_scale", { captions.textScale }) { cc { copy(textScale = it) } },
         int("cc_text", { captions.textColor }) { cc { copy(textColor = it) } },

@@ -117,7 +117,7 @@ export interface TvSettings {
     /** Settings › Appearance › Pure black, for OLED. */
     readonly pureBlack: boolean;
 
-    // ---- Captions & preferred audio language (`cc_*`, `audio_language`) ----
+    // ---- Captions & preferred audio languages (`cc_*`, `audio_language`; comma-separated priority lists) ----
     readonly audioLanguage?: string;
     readonly ccEnabled?: boolean;
     readonly ccLanguage?: string;

@@ -11,18 +11,12 @@ import { hashRecovery, newRecoveryCodes, newSecret, otpauth, useRecovery, verify
 import { sameOrigin } from "./session.mjs";
 import { AUTOMATIONS } from "./automations.mjs";
 import { tunedMail } from "../emails.mjs";
+import { json, readJsonBody } from "../http.mjs";
+import { hitLimit } from "../rate-limit.mjs";
 import { reportError } from "../sentry.mjs";
 
-const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers: { "Cache-Control": "no-store", ...headers } });
 const TWO_FACTOR_TRIES = 5;
-
-async function body(request) {
-    try {
-        return (await request.json()) ?? {};
-    } catch {
-        return {};
-    }
-}
+const body = (request) => readJsonBody(request, {});
 
 export function adminApi(deps) {
     const { data, sessions, redis, env } = deps;
@@ -49,12 +43,7 @@ export function adminApi(deps) {
         return { email: me.session.email, role: me.role, twoFactor: step, optional: !twoFactorRequired() };
     }
 
-    async function tooManyTries(email) {
-        const k = `admin2fa:${email}`;
-        const count = await redis.command("INCR", k);
-        if (count === 1) await redis.command("EXPIRE", k, 900);
-        return count > TWO_FACTOR_TRIES;
-    }
+    const tooManyTries = (email) => hitLimit(`admin2fa:${email}`, TWO_FACTOR_TRIES, { windowSeconds: 900, redis });
 
     async function failed(email, why) {
         await data.audit(email, "2fa.failed", { why });

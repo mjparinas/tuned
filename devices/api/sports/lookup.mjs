@@ -4,7 +4,7 @@
 import { body, deviceCaller, guarded, json } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";
 import { flagsFor } from "../../lib/admin/flags.mjs";
-import { command } from "../../lib/redis.mjs";
+import { hitLimit } from "../../lib/rate-limit.mjs";
 import { reportError } from "../../lib/sentry.mjs";
 import { readLookup } from "../../lib/sportsdb-cache.mjs";
 import { contributeRows, lookupRows } from "../../lib/sportsdb-cache-store.mjs";
@@ -12,12 +12,6 @@ import { fetchForKey, keysToFill, MAX_FILL_PER_LOOKUP, UPSTREAM_PER_HOUR } from 
 import { sportsDbKey } from "../../lib/sportsdb-query.mjs";
 
 const READS_PER_HOUR = 600;
-
-async function limited(key, max) {
-    const count = await command("INCR", key);
-    if (count === 1) await command("EXPIRE", key, 3600);
-    return count > max;
-}
 
 async function cacheOn() {
     return flagsFor(await flagRows(), null).sportsdb_cache !== false;
@@ -28,7 +22,7 @@ export function POST(request) {
         const device = await deviceCaller(request);
         if (!device) return json({ status: "signed out" }, 401);
         if (!(await cacheOn())) return json({ status: "off" }, 404);
-        if (await limited(`rl:sports-lookup:${device.account}`, READS_PER_HOUR)) return json({ status: "too many" }, 429);
+        if (await hitLimit(`rl:sports-lookup:${device.account}`, READS_PER_HOUR)) return json({ status: "too many" }, 429);
         const read = readLookup(await body(request));
         if (read.error) return json({ status: read.error }, read.error === "too many" ? 429 : 400);
         const known = await lookupRows(read.keys);
@@ -36,7 +30,7 @@ export function POST(request) {
         const apiKey = sportsDbKey();
         if (apiKey) {
             const todo = keysToFill(read.keys, byKey, { limit: MAX_FILL_PER_LOOKUP });
-            if (todo.length && !(await limited("rl:sports-upstream", UPSTREAM_PER_HOUR))) {
+            if (todo.length && !(await hitLimit("rl:sports-upstream", UPSTREAM_PER_HOUR))) {
                 const filled = [];
                 for (const key of todo) {
                     try {

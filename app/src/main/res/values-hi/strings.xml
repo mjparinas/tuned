@@ -217,8 +217,13 @@
     <string name="settings_captions">कैप्शन</string>
     <string name="captions_on">चालू</string>
     <string name="captions_off">बंद</string>
-    <string name="settings_audio_language">पसंदीदा ऑडियो भाषा</string>
+    <string name="settings_audio_language">पसंदीदा ऑडियो भाषाएँ</string>
     <string name="language_default">स्ट्रीम डिफ़ॉल्ट</string>
+    <string name="language_priority_hint">स्ट्रीम में कई ट्रैक होने पर पहली मैच जीतती है।</string>
+    <string name="language_priority_add">एक भाषा जोड़ें</string>
+    <string name="language_priority_remove">हटाएँ</string>
+    <string name="language_priority_up">ऊपर ले जाएँ</string>
+    <string name="language_priority_down">नीचे ले जाएँ</string>
     <string name="settings_buffer">बफ़रिंग</string>
     <string name="buffer_fast">तेज़ शुरुआत</string>
     <string name="buffer_balanced">संतुलित</string>
@@ -302,7 +307,7 @@
     <string name="captions_show">कैप्शन दिखाएं</string>
     <string name="captions_show_summary">देखते समय कैप्शन बदलने के लिए CC बटन का उपयोग करें। स्ट्रीम की छवि ट्रैक (PGS, VobSub, DVB) भी वहीं दिखती हैं; टेक्स्ट स्टाइल केवल टेक्स्ट कैप्शन पर लागू होता है।</string>
     <string name="player_captions">कैप्शन</string>
-    <string name="captions_language">कैप्शन की भाषा</string>
+    <string name="captions_language">पसंदीदा कैप्शन भाषाएँ</string>
     <string name="captions_text">टेक्स्ट</string>
     <string name="captions_size">आकार</string>
     <string name="captions_font">फ़ॉन्ट</string>

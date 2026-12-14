@@ -8,6 +8,10 @@
     <string name="for_you_hero_favourite">पसंदीदा</string>
     <string name="for_you_hero_popular">लोकप्रिय</string>
     <string name="for_you_live_events">आज के लाइव इवेंट</string>
+    <string name="for_you_on_now_morning">इस सुबह अभी चल रहा है</string>
+    <string name="for_you_on_now_afternoon">इस दोपहर अभी चल रहा है</string>
+    <string name="for_you_on_now_evening">इस शाम अभी चल रहा है</string>
+    <string name="for_you_on_now_late">देर रात अभी चल रहा है</string>
     <string name="for_you_favourite_channels">पसंदीदा चैनल</string>
     <string name="for_you_favourite_movies">पसंदीदा फ़िल्में</string>
     <string name="for_you_favourite_shows">पसंदीदा शो</string>

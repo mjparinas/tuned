@@ -1,19 +1,14 @@
 package com.tunedplayer.app.data
 
 import android.content.Context
-import androidx.core.content.edit
 import com.tunedplayer.app.core.Simkl
 import com.tunedplayer.app.core.Trakt
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -29,7 +24,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
 
 /**
  * The person's Simkl account, signed in with Simkl's OAuth 2 device code: Settings shows a short code and
@@ -39,16 +33,8 @@ import java.io.IOException
  */
 class SimklAccount(
     context: Context,
-    private val http: OkHttpClient,
+    http: OkHttpClient,
 ) : WatchedHistoryImport.Source {
-    @Serializable
-    data class Session(
-        val access: String,
-        val refresh: String,
-        val expiresAt: Long,
-        val username: String? = null,
-    )
-
     @Serializable
     data class DeviceCode(
         @SerialName("device_code") val deviceCode: String,
@@ -74,39 +60,29 @@ class SimklAccount(
         val error: String? = null,
     )
 
-    private val prefs = context.getSharedPreferences("tuned.simkl", Context.MODE_PRIVATE)
-    private val box = KeystoreBox("tuned.simkl")
     private val json = Json { ignoreUnknownKeys = true }
+    private val tokens = OAuthTokenStore(context, PREFS_NAME, TAG, "Simkl", http, json)
     private val refreshing = Mutex()
     private val userAgent = "Tuned/${BuildConfig.VERSION_NAME}"
 
     /** Whether Simkl can be used: the build has the key and the admin's `simkl` switch is on (docs/decisions/admin.md). */
     val available: Boolean get() = BuildConfig.SIMKL_CLIENT_ID.isNotBlank() && ServerFlags.now.value.simkl
 
-    private val sessionFlow = MutableStateFlow(load())
-    val session: StateFlow<Session?> = sessionFlow.asStateFlow()
+    val session: StateFlow<OAuthTokenStore.Session?> get() = tokens.session
 
-    override val signedIn: Boolean get() = sessionFlow.value != null
-
-    private val scrobbleFlow = MutableStateFlow(prefs.getBoolean(KEY_SCROBBLE, true))
+    override val signedIn: Boolean get() = tokens.signedIn
 
     /** Settings › Simkl › Scrobble what you watch: on by default once signed in. */
-    val scrobbleOn: StateFlow<Boolean> = scrobbleFlow.asStateFlow()
+    val scrobbleOn: StateFlow<Boolean> get() = tokens.scrobbleOn
 
     /**
      * Takes the session another device synced ([SyncCopyRepository]) when it is newer than this one's, so signing in
      * to Simkl once covers every device. A device whose session is missing from the copy keeps its own: signing out on
      * one device, or one device's refresh failing, never signs the others out.
      */
-    fun adopt(synced: Session) {
-        val mine = sessionFlow.value
-        if (mine == null || synced.expiresAt > mine.expiresAt) store(synced)
-    }
+    fun adopt(synced: OAuthTokenStore.Session) = tokens.adopt(synced)
 
-    fun setScrobble(on: Boolean) {
-        prefs.edit { putBoolean(KEY_SCROBBLE, on) }
-        scrobbleFlow.value = on
-    }
+    fun setScrobble(on: Boolean) = tokens.setScrobble(on)
 
     /** Step one of signing in: the code to show and where to enter it. */
     suspend fun requestCode(): DeviceCode? {
@@ -149,16 +125,12 @@ class SimklAccount(
      * Signing out of Tuned: forgets the account and its settings on this device. Simkl isn't asked to drop the token,
      * since sync shares the same sign-in with the person's other devices, and revoking it would sign them out too.
      */
-    fun disconnect() {
-        prefs.edit(commit = true) { clear() }
-        sessionFlow.value = null
-        scrobbleFlow.value = true
-    }
+    fun disconnect() = tokens.disconnect()
 
     /** Forgets the account here and tells Simkl to drop the token. */
     suspend fun signOut() {
-        val s = sessionFlow.value ?: return
-        clear()
+        val s = tokens.session.value ?: return
+        tokens.clear()
         form("/oauth2/revoke", Simkl.revokeBody(BuildConfig.SIMKL_CLIENT_ID, s.refresh))
     }
 
@@ -217,7 +189,7 @@ class SimklAccount(
         target: Simkl.Target,
         progress: Double,
     ) {
-        if (!available || !scrobbleFlow.value || !Incognito.allowsHistoryWrites()) return
+        if (!available || !tokens.scrobbleOn.value || !Incognito.allowsHistoryWrites()) return
         val token = token() ?: return
         val body =
             buildJsonObject {
@@ -250,16 +222,16 @@ class SimklAccount(
 
     /** A token that is good for at least a day, renewed first if it isn't. */
     private suspend fun token(): String? = refreshing.withLock {
-        val s = sessionFlow.value ?: return@withLock null
+        val s = tokens.session.value ?: return@withLock null
         if (!Simkl.needsRefresh(s.expiresAt, System.currentTimeMillis())) return@withLock s.access
         val answer = form("/oauth2/token", Simkl.refreshBody(BuildConfig.SIMKL_CLIENT_ID, s.refresh)) ?: return@withLock null
         when {
             answer.first == HTTP_OK && saveTokens(answer.second, s.username, s.refresh) -> {
-                sessionFlow.value?.access
+                tokens.session.value?.access
             }
 
             answer.first == HTTP_UNAUTHORIZED || answer.first == HTTP_BAD_REQUEST -> {
-                clear()
+                tokens.clear()
                 null
             }
 
@@ -278,9 +250,9 @@ class SimklAccount(
             attempt(TAG, "Couldn't read Simkl's tokens") { json.decodeFromString(TokenAnswer.serializer(), text) }.getOrNull()
                 ?: return false
         val refresh = t.refresh?.takeIf { it.isNotBlank() } ?: previousRefresh ?: return false
-        val session = Session(t.access, refresh, System.currentTimeMillis() + t.expiresIn * MS, username)
-        store(session)
-        if (username == null) store(session.copy(username = fetchUsername(session.access)))
+        val session = OAuthTokenStore.Session(t.access, refresh, System.currentTimeMillis() + t.expiresIn * MS, username)
+        tokens.store(session)
+        if (username == null) tokens.store(session.copy(username = fetchUsername(session.access)))
         return true
     }
 
@@ -298,43 +270,26 @@ class SimklAccount(
         }.getOrNull()
     }
 
-    private fun store(s: Session) {
-        prefs.edit { putString(KEY_SESSION, box.seal(json.encodeToString(Session.serializer(), s))) }
-        sessionFlow.value = s
-    }
-
-    private fun clear() {
-        prefs.edit { remove(KEY_SESSION) }
-        sessionFlow.value = null
-    }
-
-    private fun load(): Session? {
-        val blob = prefs.getString(KEY_SESSION, null) ?: return null
-        return attempt(TAG, "Couldn't read the saved Simkl account") {
-            json.decodeFromString(Session.serializer(), box.open(blob))
-        }.getOrNull()
-    }
-
     private suspend fun form(
         path: String,
         fields: Map<String, String>,
     ): Pair<Int, String>? {
         val body = FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
-        return send(request(path, token = null).post(body).build())
+        return tokens.send(request(path, token = null).post(body).build())
     }
 
     private suspend fun postJson(
         path: String,
         body: JsonObject,
         token: String,
-    ): Pair<Int, String>? = send(
+    ): Pair<Int, String>? = tokens.send(
         request(path, token).post(body.toString().toRequestBody(JSON_TYPE)).build(),
     )
 
     private suspend fun get(
         path: String,
         token: String,
-    ): Pair<Int, String>? = send(request(path, token).get().build())
+    ): Pair<Int, String>? = tokens.send(request(path, token).get().build())
 
     private fun request(
         path: String,
@@ -357,21 +312,10 @@ class SimklAccount(
         return builder
     }
 
-    /** The answer's status and body, or null when the network failed. Tokens and codes are never logged. */
-    private suspend fun send(request: Request): Pair<Int, String>? = withContext(Dispatchers.IO) {
-        try {
-            http.newCall(request).execute().use { r -> r.code to r.body.string() }
-        } catch (e: IOException) {
-            AppLog.w(TAG, "Couldn't reach Simkl", e)
-            null
-        }
-    }
-
     private companion object {
         const val TAG = "Simkl"
+        const val PREFS_NAME = "tuned.simkl"
         const val MAX_ERROR = 300
-        const val KEY_SESSION = "session"
-        const val KEY_SCROBBLE = "scrobble"
         const val MS = 1_000L
         const val SLOW_DOWN_MS = 5_000L
         const val EPISODE_PARAMS = "episode_watched_at=yes&include_all_episodes=yes"
