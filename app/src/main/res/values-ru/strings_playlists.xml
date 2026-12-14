@@ -13,8 +13,10 @@
         <item quantity="many">%1$s · сохранено %2$d</item>
         <item quantity="other">%1$s · сохранено %2$d</item>
     </plurals>
+    <string name="playlists_manage">Управлять</string>
     <string name="playlists_add">Добавить плейлист</string>
-    <string name="playlists_help">Нажмите на плейлист, чтобы смотреть его. Tuned хранит каналы только одного плейлиста, поэтому при переключении загружается другой.</string>
+    <string name="playlists_help">Нажмите на плейлист, чтобы смотреть его. Tuned хранит каналы только одного плейлиста — списки никогда не смешиваются. При мгновенном переключении копия на этом устройстве возвращается сразу.</string>
+    <string name="playlists_switcher_help">Выберите плейлист для просмотра. Tuned держит один каталог в работе — никогда смешанный список «все плейлисты».</string>
     <string name="playlists_active">Используется</string>
     <string name="playlists_rename">Переименовать</string>
     <string name="playlists_edit">Изменить</string>
