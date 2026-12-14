@@ -66,7 +66,7 @@ export function hasAskedScores(row) {
     return row?.scoresFetchedAt != null;
 }
 
-export function emptyScores() {
+function emptyScores() {
     return { tomatoMeter: null, popcornMeter: null, imdbRating: null, imdbVotes: null };
 }
 

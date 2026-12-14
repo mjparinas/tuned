@@ -104,6 +104,13 @@ class SettingsViewModel(
             .map { it.size }
             .stateIn(viewModelScope, SharingStarted.Eagerly, 1)
 
+    /** How many live channels are hidden by hand, for the Hidden channels row. */
+    val hiddenChannelsCount =
+        container.db
+            .hiddenChannels()
+            .countFlow()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), 0)
+
     override suspend fun setPin(pin: String) = container.settings.setAdultPin(pin)
 
     override suspend fun unlock(pin: String): PinResult {

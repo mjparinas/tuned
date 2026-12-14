@@ -12,7 +12,7 @@ Melvin, 2026-11-18: "is there a quick way to get screenshots in this app without
 ## Running them
 
 - **Locally:** `./gradlew :app:testGithubDebugUnitTest -Pscreenshots`. The PNGs are in `app/build/outputs/roborazzi`. Ordinary test runs compile the screenshot tests, so a broken one fails CI, but don't run them.
-- **On GitHub:** the Screenshots workflow (`.github/workflows/screenshots.yml`). It is not part of CI and never a required check (Melvin, 2026-11-17: "remove the screenshots from the pipeline"). It runs when a pull request has the `screenshots` label (again on each push while the label stays), or from Actions › Screenshots › Run workflow once the workflow is on `main`. It force-pushes the pictures, with a `README.md` that shows them all, to the branch `screenshots/<branch>`, and deletes that branch when the pull request closes. The run also keeps them as an artifact for 14 days and says how long the drawing took.
+- **On GitHub:** the Screenshots workflow (`.github/workflows/screenshots.yml`). It is not part of CI and never a required check (Melvin, 2026-11-17: "remove the screenshots from the pipeline"). It runs when a pull request has the `screenshots` label (again on each push while the label stays), or from Actions › Screenshots › Run workflow once the workflow is on `main`. The draw step retries once via `scripts/retry-once.sh` when Maven Central rate-limits or a cold resolve flakes. It force-pushes the pictures, with a `README.md` that shows them all, to the branch `screenshots/<branch>`, and deletes that branch when the pull request closes. The run also keeps them as an artifact for 14 days and says how long the drawing took.
 
 ## What a run costs
 

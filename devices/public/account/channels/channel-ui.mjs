@@ -2,6 +2,7 @@
 // initial behind it, the favourite star, the favourites call into the account backup, and the keyboard shortcuts
 // (docs/decisions/web.md › Logos, favourites and keys on both pages). The pure parts are tested in
 // devices/lib/channel-ui.test.mjs; the DOM parts only touch `document` when they're called.
+import { callLibrary, LIBRARY_REFUSALS } from "../client.mjs";
 import { logoSrc } from "./core.mjs";
 
 /** The letter or digit shown while a logo loads, or when it has none: the name's first, uppercased. */
@@ -53,16 +54,9 @@ export function withFavourite(profiles, profileId, itemId, on) {
     });
 }
 
-const refusals = {
-    unavailable: "Couldn't reach Tuned. Check your connection and try again.",
-    "too many": "Too many changes this hour. Try again later.",
-    busy: "Another device was saving. Try again.",
-    "signed out": "You're signed out. Sign in again on your account page.",
-};
-
 /** Words for a favourite that didn't save. */
 export function favouriteRefusal(status) {
-    return refusals[status] ?? "Couldn't save that favourite. Try again.";
+    return LIBRARY_REFUSALS[status] ?? "Couldn't save that favourite. Try again.";
 }
 
 /**
@@ -70,18 +64,7 @@ export function favouriteRefusal(status) {
  * so it syncs to the app. Answers `{ ok: true, library }` or `{ ok: false, text }`.
  */
 export async function saveFavourite({ profileId, itemId, on }) {
-    let answer;
-    try {
-        const res = await fetch("/api/account/library", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
-            body: JSON.stringify({ op: "favourite", profileId, itemId: String(itemId), on }),
-        });
-        answer = await res.json().catch(() => ({ status: "unavailable" }));
-    } catch {
-        answer = { status: "unavailable" };
-    }
+    const answer = await callLibrary({ op: "favourite", profileId, itemId: String(itemId), on });
     if (answer.status && answer.status !== "ok" && !answer.profiles) return { ok: false, text: favouriteRefusal(answer.status) };
     return { ok: true, library: answer };
 }

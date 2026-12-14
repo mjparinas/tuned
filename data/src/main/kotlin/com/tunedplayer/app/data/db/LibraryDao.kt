@@ -141,8 +141,7 @@ interface LibraryDao {
         """
         SELECT showKey FROM items
         WHERE kind = 2 AND showKey IS NOT NULL
-            AND url NOT LIKE 'm3u-show:%' AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
-            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
+            $NOT_STAND_IN
         GROUP BY showKey
         HAVING COUNT(*) > 0
             AND SUM(CASE WHEN id IN (

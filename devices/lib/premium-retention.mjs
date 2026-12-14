@@ -2,10 +2,11 @@
 // yearly trial ends; Math Makers-style soft hope and a COMEBACK redeem after Premium lapses. No in-app nags; store
 // trials on Play aren't visible to the server yet (premium.md). Transactional like the thank-you: they go out even
 // when Daily tips is off, with tunedMail's footer.
-import { createHash } from "node:crypto";
 import { PREMIUM_YEARLY } from "./accounts.mjs";
 import { PREMIUM_PRICE } from "./email-series.mjs";
-import { SITE, mailReady, sendBatch, tunedMail, unsubscribeUrl } from "./emails.mjs";
+import { SITE, entitlementMailKey, mailReady, sendOnce, tunedMail, unsubscribeUrl } from "./emails.mjs";
+
+export { mailReady };
 
 /** Redeem under Have a code? on the account page (`lib/comeback-code.mjs`, `seed-comeback-code.sql`). */
 export const COMEBACK_CODE = "COMEBACK";
@@ -89,22 +90,8 @@ export function cancelComebackMail({ who }, footer) {
     });
 }
 
-const refKey = (kind, source, ref) => `premium-${kind}:${source}:${createHash("sha256").update(String(ref)).digest("hex").slice(0, 24)}`;
-
-async function sendOne({ account, to, key, mail, env, store, fetcher }) {
-    if (!mailReady(env)) return "not set up";
-    if (!to) return "skipped";
-    if (!(await store.claim(account, key))) return "skipped";
-    const unsubscribe = unsubscribeUrl(account, env.EMAIL_SECRET);
-    let ok = false;
-    try {
-        ok = await sendBatch([{ account, to, key, mail, unsubscribe }], env, fetcher, "tuned-retention");
-    } finally {
-        if (!ok) await store.release(account, key);
-    }
-    if (!ok) throw new Error(`Resend refused the Premium ${key.includes("trial") ? "trial-ending" : "comeback"} email`);
-    return "sent";
-}
+const sendRetention = ({ account, to, key, mail, env, store, fetcher, errorLabel }) =>
+    sendOnce({ account, to, key, mail, env, store, fetcher, batchPrefix: "tuned-retention", errorLabel });
 
 /** After an entitlement row changed: trial-ending and comeback sends, at most once each per purchase. */
 export async function afterEntitlementSaved(entitlement, was, { store, env = process.env, fetcher = fetch, now = Date.now() }) {
@@ -118,25 +105,27 @@ export async function afterEntitlementSaved(entitlement, was, { store, env = pro
 
     if (trialEndingDue({ product, status, trialEndsAt }, now)) {
         const daysLeft = daysUntilTrialEnd(trialEndsAt, now) ?? TRIAL_NOTICE_DAYS;
-        out.trial = await sendOne({
+        out.trial = await sendRetention({
             account,
             to,
-            key: refKey("trial-ending", source, ref),
+            key: entitlementMailKey("trial-ending", source, ref),
             mail: trialEndingMail({ who, daysLeft }, footer),
             env,
             store,
             fetcher,
+            errorLabel: "Premium trial-ending email",
         });
     }
     if (comebackDue(entitlement, was, hasOther, now)) {
-        out.comeback = await sendOne({
+        out.comeback = await sendRetention({
             account,
             to,
-            key: refKey("comeback", source, ref),
+            key: entitlementMailKey("comeback", source, ref),
             mail: cancelComebackMail({ who }, footer),
             env,
             store,
             fetcher,
+            errorLabel: "Premium comeback email",
         });
     }
     return out;

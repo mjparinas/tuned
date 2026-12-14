@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">已隐藏的频道</string>
+    <string name="settings_hidden_channels_none">没有隐藏频道</string>
+    <plurals name="channels_hidden">
+        <item quantity="other">已隐藏 %1$d 个频道</item>
+    </plurals>
+    <string name="hidden_channels_help">你隐藏的频道不会出现在列表、搜索、节目表、换台和自动选台中。在手机上长按频道，或在电视上打开频道页面，即可将其隐藏。</string>
+    <string name="channel_hide">隐藏频道</string>
+    <string name="channel_show">显示频道</string>
+    <string name="channel_hidden_toast">已隐藏 %1$s</string>
+    <string name="channel_shown_toast">已重新显示 %1$s</string>
+</resources>

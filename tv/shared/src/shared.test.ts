@@ -309,7 +309,7 @@ test("reads a guide in pieces", () => {
     assert.equal(parseTime("nope"), null);
 });
 
-test("never has two stream connections open, however fast the channel changes", async () => {
+test("never has two stream connections open, however fast the channel changes, and newest wins", async () => {
     const events: string[] = [];
     const guard = new OneConnection({
         open: async (url) => {
@@ -321,10 +321,13 @@ test("never has two stream connections open, however fast the channel changes", 
             await new Promise((r) => setTimeout(r, 5));
         },
     });
-    await Promise.all(["a", "b", "c"].map((u) => guard.play(u)));
+    assert.equal(await guard.play("a"), true);
+    const results = await Promise.all([guard.play("b"), guard.play("c")]);
     await guard.stop();
     assert.equal(guard.highest, 1);
-    assert.deepEqual(events, ["open a", "close", "open b", "close", "open c", "close"]);
+    assert.equal(guard.open, 0);
+    assert.deepEqual(results, [false, true]);
+    assert.deepEqual(events, ["open a", "close", "open c", "close"]);
 });
 
 test("signs the TV in to the account, takes a Premium seat, locks only when the seats are full, keeps it offline", async () => {

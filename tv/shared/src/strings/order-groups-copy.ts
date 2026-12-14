@@ -1,6 +1,6 @@
 // Settings › Order groups copy, imported only by that screen and Settings (lazy chunks), so the first-paint
 // strings pack stays under the Chromium 69 budget (scripts/check-build.mjs).
-import { pickLanguage, type Language } from "@tuned/shared/i18n";
+import type { Language } from "../i18n.ts";
 
 const en = {
     orderGroups: "Order groups",
@@ -85,11 +85,3 @@ export const ORDER_GROUPS_COPY: Record<Language, OrderGroupsCopy> = {
         orderGroupsEmpty: "此部分尚无分组。",
     },
 };
-
-function deviceLanguages(): string[] {
-    if (typeof navigator === "undefined") return [];
-    return navigator.languages?.length ? [...navigator.languages] : [navigator.language];
-}
-
-/** The TV's language, same pick as `strings.ts`. */
-export const og: OrderGroupsCopy = ORDER_GROUPS_COPY[pickLanguage(deviceLanguages())];

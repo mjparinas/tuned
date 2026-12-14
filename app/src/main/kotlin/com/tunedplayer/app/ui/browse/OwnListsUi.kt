@@ -72,6 +72,32 @@ fun rememberListPicker(): ListPicker {
     return picker
 }
 
+/** Opens "Add to list" for several channels at once (Live TV multi-select). */
+@Stable
+class MultiListPicker internal constructor(
+    private val unlocked: () -> Boolean,
+    private val locked: () -> Unit,
+) {
+    internal var itemIds by mutableStateOf<Set<Long>?>(null)
+
+    fun open(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        if (unlocked()) itemIds = ids else locked()
+    }
+}
+
+/** A [MultiListPicker], and its dialog while a selection is open. */
+@Composable
+fun rememberMultiListPicker(): MultiListPicker {
+    val context = LocalContext.current
+    val unlocked by context.container.premium.unlocked
+        .collectAsStateWithLifecycle()
+    val isUnlocked by rememberUpdatedState(unlocked)
+    val picker = remember { MultiListPicker({ isUnlocked }, { Premium.open(context) }) }
+    picker.itemIds?.let { ids -> MultiAddToListDialog(ids) { picker.itemIds = null } }
+    return picker
+}
+
 /** Ticks for each of the person's lists, and a new one, for one channel or film. A tick saves at once. */
 @Composable
 private fun AddToListDialog(
@@ -121,6 +147,71 @@ private fun AddToListDialog(
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 } else {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
+                            .clickable { naming = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.padding(horizontal = 2.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(stringResource(R.string.list_new), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.list_done)) } },
+    )
+}
+
+/** Adds every selected channel to one list (ticks save at once for the whole set). */
+@Composable
+private fun MultiAddToListDialog(
+    itemIds: Set<Long>,
+    onDismiss: () -> Unit,
+) {
+    val lists = LocalContext.current.container.lists
+    val all by lists.all.collectAsStateWithLifecycle(emptyList())
+    val scope = rememberCoroutineScope()
+    val tv = isTelevision()
+    var naming by remember { mutableStateOf(false) }
+    if (naming && !tv) {
+        ListNameDialog(R.string.list_new, "", onDismiss = { naming = false }) { name ->
+            naming = false
+            scope.launchSafely(TAG) {
+                val id = lists.create(name, itemIds.firstOrNull())
+                itemIds.drop(1).forEach { lists.set(id, it, true) }
+                onDismiss()
+            }
+        }
+        return
+    }
+    TunedDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.list_add_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                all.forEach { list ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
+                            .clickable {
+                                scope.launchSafely(TAG) {
+                                    itemIds.forEach { lists.set(list.id, it, true) }
+                                    onDismiss()
+                                }
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.width(12.dp))
+                        Text(list.name, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                if (!tv) {
                     Row(
                         Modifier
                             .fillMaxWidth()

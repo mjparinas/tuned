@@ -1,11 +1,12 @@
 // The provider check (docs/decisions/web.md): Phase 0 of the web player. Everything runs in this browser; the
 // address and login stay in memory and are never sent to Tuned. One stream at a time, closed before the next opens.
 // Signed in, it keeps the account side menu (Melvin, 2026-11-23).
-import { drawNav, finishLoading } from "/account/nav.js";
+import { drawNav, finishLoading, flagOn } from "/account/nav.js";
+import { insecureAllowed as checkInsecureAllowed, probe as probeUrl, timed as timedFetch } from "/account/client.mjs";
+import { tryStream } from "/watch/player.mjs";
 import { enhanceSelect } from "/select.js";
 import { copyText, toast } from "/toast.js";
 import {
-    access,
     anywayTries,
     apiUrl,
     canTryAnyway,
@@ -20,7 +21,6 @@ import {
     parseM3u,
     parseServer,
     playlistUrl,
-    isPreviewHost,
     redact,
     streamKind,
     verdict,
@@ -50,15 +50,7 @@ let stopCurrent = () => {};
 // ---------- the flag ----------
 
 /** Production follows the admin's web_player flag; preview deployments (signed in to Vercel) and localhost always show it. */
-async function enabled() {
-    if (isPreviewHost(location.hostname)) return true;
-    try {
-        const res = await fetch("/api/flags", { cache: "no-store" });
-        return (await res.json())?.flags?.web_player === true;
-    } catch {
-        return false;
-    }
-}
+const enabled = () => flagOn("web_player");
 
 // ---------- small helpers ----------
 
@@ -71,43 +63,13 @@ function step(list, kind, text) {
     updateSummary();
 }
 
-async function timed(url, init = {}) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-    try {
-        return await fetch(url, { ...init, signal: ctrl.signal, cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer" });
-    } finally {
-        clearTimeout(timer);
-    }
-}
+const timed = (url, init = {}) => timedFetch(url, init, { ms: TIMEOUT_MS });
 
 /** A normal request, and when it fails an opaque one, to tell a missing CORS answer from a server that isn't there. */
-async function probe(url) {
-    try {
-        const res = await timed(url);
-        return { how: "ok", res };
-    } catch {
-        let opaque = false;
-        try {
-            await timed(url, { mode: "no-cors" });
-            opaque = true;
-        } catch {
-            opaque = false;
-        }
-        return { how: access({ cors: false, opaque, mixed: isMixed(url, location.protocol), insecureAllowed: facts.insecureAllowed }) };
-    }
-}
+const probe = (url) => probeUrl(url, { ms: TIMEOUT_MS, opaqueMs: TIMEOUT_MS, insecure: facts.insecureAllowed });
 
 /** Whether this browser lets this https page load http: an opaque request to our own http address, which redirects to https. */
-async function insecureAllowed() {
-    if (location.protocol !== "https:") return true;
-    try {
-        await timed(`http://${location.host}/check/ping.txt`, { mode: "no-cors" });
-        return true;
-    } catch {
-        return false;
-    }
-}
+const insecureAllowed = () => checkInsecureAllowed({ ms: TIMEOUT_MS });
 
 function why(how) {
     return {
@@ -575,57 +537,10 @@ function showAnyway(key, box) {
 }
 
 /** One way of playing one link, in the card's video. "playing", or why it didn't: "error", "timeout" or "skip". */
-function tryOne({ url, how }) {
-    const video = $("anyway-video");
-    return new Promise((resolve) => {
-        let settled = false;
-        let cleanup = () => {};
-        const finish = (result) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            video.removeEventListener("playing", onPlaying);
-            if (result !== "playing") {
-                cleanup();
-                cleanup = () => {};
-            }
-            resolve(result);
-        };
-        const onPlaying = () => finish("playing");
-        const timer = setTimeout(() => finish("timeout"), TRY_MS);
-        video.addEventListener("playing", onPlaying);
-        if (how === "native") {
-            video.onerror = () => finish("error");
-            video.src = url;
-            cleanup = () => {
-                video.onerror = null;
-                video.removeAttribute("src");
-                video.load();
-            };
-        } else if (how === "hls") {
-            const Hls = window.Hls;
-            if (!Hls?.isSupported()) return finish("skip");
-            const hls = new Hls({ enableWorker: true, startFragPrefetch: false, maxBufferLength: 10, backBufferLength: 0 });
-            hls.on(Hls.Events.ERROR, (_e, d) => d.fatal && finish("error"));
-            hls.loadSource(url);
-            hls.attachMedia(video);
-            cleanup = () => hls.destroy();
-        } else {
-            const mpegts = window.mpegts;
-            if (!mpegts?.isSupported()) return finish("skip");
-            const player = mpegts.createPlayer({ type: "mpegts", isLive: true, url }, { enableWorker: false, lazyLoad: false });
-            player.on(mpegts.Events.ERROR, () => finish("error"));
-            player.attachMediaElement(video);
-            player.load();
-            Promise.resolve(player.play()).catch(() => {});
-            cleanup = () => player.destroy();
-        }
-        video.play().catch(() => {});
-        stopCurrent = () => {
-            finish("stopped");
-            cleanup();
-        };
-    });
+function tryOne(target) {
+    const attempt = tryStream($("anyway-video"), target, { timeoutMs: TRY_MS });
+    stopCurrent = attempt.stop;
+    return attempt.promise;
 }
 
 const HOW = { native: "the browser's own player", hls: "hls.js (.m3u8)", ts: "mpegts.js (.ts)" };

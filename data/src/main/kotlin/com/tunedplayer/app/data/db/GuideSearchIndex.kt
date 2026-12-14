@@ -196,6 +196,7 @@ object GuideSearchIndex {
         val before =
             "i.kind = 0 AND COALESCE(i.region, 'none') NOT IN ($marks) AND ('g:' || i.kind || ':' || i.groupName) NOT IN ($marks) " +
                 "AND NOT ('scan:dead' IN ($marks) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+                "$HIDDEN_CHANNEL_I " +
                 TAGGED_HIDDEN_I.replace("(:hidden)", "($marks)") +
                 " AND (? OR i.adult = 0) "
         val kids = KIDS_ONLY_I.replace("(:hidden)", "($marks)")

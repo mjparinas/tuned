@@ -48,6 +48,7 @@ import com.tunedplayer.app.player.placeBesideCaptions
 import com.tunedplayer.app.player.placePlaybackAction
 import com.tunedplayer.app.player.playerClock
 import com.tunedplayer.app.player.sampleAudioTracks
+import com.tunedplayer.app.player.setSkipVisible
 import com.tunedplayer.app.player.skipButton
 import com.tunedplayer.app.player.subtitleText
 import com.tunedplayer.app.player.tintScrubber
@@ -491,12 +492,30 @@ class PlayerScreenshots {
     fun skipCredits() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
-        val button = skipButton(activity, R.string.skip_credits) {}
+        val button = skipButton(activity, R.string.skip_credits, { Color.rgb(124, 77, 255) }) {}
         root.addSkipButton(button)
-        button.visibility = View.VISIBLE
+        // Auto-selected: the remote lands on it when it appears (accent ring).
+        button.setSkipVisible(true)
         activity.setContentView(root)
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("player-skip-credits.png")
+    }
+
+    /**
+     * Skip recap (Melvin, 2026-12-13): the button at the bottom right after the intro window, over the picture with the
+     * controls hidden, where Skip intro and Skip credits also sit.
+     */
+    @Test
+    fun skipRecap() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
+        val button = skipButton(activity, R.string.skip_recap, { Color.rgb(124, 77, 255) }) {}
+        root.addSkipButton(button)
+        // Auto-selected: the remote lands on it when it appears (accent ring).
+        button.setSkipVisible(true)
+        activity.setContentView(root)
+        shadowOf(Looper.getMainLooper()).idle()
+        root.captureRoboImage("player-skip-recap.png")
     }
 
     /** The sleep timer picker with a running timer: shows time left, +15 min, Turn off, End of programme and presets. */

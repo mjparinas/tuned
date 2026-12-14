@@ -5,6 +5,7 @@
     <string name="details_resume">Resume</string>
     <string name="details_play_source">Play from</string>
     <string name="details_cast">Cast</string>
+    <string name="details_similar">Similar titles</string>
     <string name="play_now">Play now</string>
     <string name="details_rating" translatable="false">%1$s/10</string>
     <string name="details_age_rating">Age rating %1$s</string>

@@ -5,6 +5,7 @@
     <string name="details_resume">जारी रखें</string>
     <string name="details_play_source">यहाँ से चलाएँ</string>
     <string name="details_cast">कलाकार</string>
+    <string name="details_similar">समान शीर्षक</string>
     <string name="play_now">अभी चलाएं</string>
     <string name="details_age_rating">आयु रेटिंग %1$s</string>
     <string name="details_no_key">इस बिल्ड में रेटिंग, सारांश और ट्रेलर उपलब्ध नहीं हैं।</string>

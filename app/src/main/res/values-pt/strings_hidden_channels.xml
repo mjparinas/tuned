@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Canais ocultos</string>
+    <string name="settings_hidden_channels_none">Nenhum canal oculto</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">%1$d canal oculto</item>
+        <item quantity="many">%1$d canais ocultos</item>
+        <item quantity="other">%1$d canais ocultos</item>
+    </plurals>
+    <string name="hidden_channels_help">Os canais ocultados ficam fora das listas, da busca, do guia, da troca de canais e da sintonia automática. Mantenha um canal pressionado no celular ou abra a página dele na TV para ocultá-lo.</string>
+    <string name="channel_hide">Ocultar canal</string>
+    <string name="channel_show">Mostrar canal</string>
+    <string name="channel_hidden_toast">%1$s oculto</string>
+    <string name="channel_shown_toast">%1$s mostrado novamente</string>
+</resources>

@@ -1,0 +1,65 @@
+{
+  "parse": [
+    {
+      "input": "http://tv.example.com:8080/get.php?username=me&password=p%26w&type=m3u_plus&output=ts",
+      "kind": "xtream",
+      "server": "http://tv.example.com:8080",
+      "username": "me",
+      "password": "p&w"
+    },
+    {
+      "input": " https://example.com/iptv/player_api.php?password=b&username=a ",
+      "kind": "xtream",
+      "server": "https://example.com/iptv",
+      "username": "a",
+      "password": "b"
+    },
+    {
+      "input": "http://example.com/xmltv.php?username=u1&password=p1",
+      "kind": "xtream",
+      "server": "http://example.com",
+      "username": "u1",
+      "password": "p1"
+    },
+    {
+      "input": "http://h.com/get.php?username=me",
+      "kind": "m3u",
+      "url": "http://h.com/get.php?username=me"
+    },
+    {
+      "input": "https://iptv-org.github.io/iptv/index.m3u",
+      "kind": "m3u",
+      "url": "https://iptv-org.github.io/iptv/index.m3u"
+    },
+    {
+      "input": "example.com/list.m3u8",
+      "kind": "m3u",
+      "url": "http://example.com/list.m3u8"
+    },
+    {
+      "input": "http://localhost:8080/list.m3u",
+      "kind": "m3u",
+      "url": "http://localhost:8080/list.m3u"
+    },
+    { "input": "", "kind": "null" },
+    { "input": "my playlist", "kind": "null" },
+    { "input": "ftp://example.com/a.m3u", "kind": "null" },
+    { "input": "notalink", "kind": "null" }
+  ],
+  "headerGuide": [
+    {
+      "line": "#EXTM3U x-tvg-url=\"https://epg.example.com/a.xml.gz,https://b.xml\"",
+      "expected": "https://epg.example.com/a.xml.gz"
+    },
+    {
+      "line": "#EXTM3U url-tvg='http://g.example.com/guide.xml' refresh=\"3600\"",
+      "expected": "http://g.example.com/guide.xml"
+    },
+    {
+      "line": "  #extm3u tvg-url=\"not-http, https://epg.example.com/second.xml\"",
+      "expected": "https://epg.example.com/second.xml"
+    },
+    { "line": "#EXTM3U", "expected": null },
+    { "line": "#EXTINF:-1 tvg-url=\"http://x.com/g.xml\",Channel", "expected": null }
+  ]
+}

@@ -1,6 +1,7 @@
-// The app's log (diagnostics.md): the last few hundred lines in memory, shown in Settings › About. Callers pass
-// text that already went through `redact`; anything that looks like a login in a link is scrubbed again here.
+// The app's log (diagnostics.md): backed by `@tuned/shared/log`'s AppLogger, keeping the last 300 scrubbed lines in
+// memory for Settings › About.
 import type { ReportOptions } from "@tuned/shared/errors";
+import { AppLogger } from "@tuned/shared/log";
 
 // The Sentry reporter loads only when something fails, so it stays out of the first-paint chunk (docs/decisions/diagnostics.md).
 let reporter: Promise<typeof import("./errors.ts")> | null = null;
@@ -12,22 +13,16 @@ function reportError(error: unknown, options: ReportOptions): void {
     );
 }
 
-const MAX = 300;
-const lines: string[] = [];
-
-const scrub = (text: string) =>
-    text
-        .replace(/(username|password|token|mac)=[^&\s]*/gi, "$1=•••")
-        .replace(/(\/(?:live|movie|series|timeshift))\/[^/\s]+\/[^/\s]+\//gi, "$1/•••/•••/");
+const logger = new AppLogger({
+    formatLine: (_level, tag, scrubbed, now) => `${now.toISOString().slice(11, 19)} ${tag}: ${scrubbed}`,
+    onLine: (_level, line) => console.info(line),
+});
 
 export function log(tag: string, message: string): void {
-    const line = `${new Date().toISOString().slice(11, 19)} ${tag}: ${scrub(message)}`;
-    lines.push(line);
-    if (lines.length > MAX) lines.shift();
-    console.info(line);
+    logger.info(tag, message);
 }
 
-export const logLines = (): readonly string[] => lines;
+export const logLines = (): readonly string[] => logger.lines();
 
 /** Runs `work`, logging and swallowing any failure, so a background job can never take the app down. */
 export async function safely<T>(tag: string, work: () => Promise<T>, fallback: T): Promise<T> {

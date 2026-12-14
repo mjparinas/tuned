@@ -20,17 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.SportsBaseball
-import androidx.compose.material.icons.filled.SportsBasketball
-import androidx.compose.material.icons.filled.SportsFootball
-import androidx.compose.material.icons.filled.SportsHockey
-import androidx.compose.material.icons.filled.SportsMma
-import androidx.compose.material.icons.filled.SportsMotorsports
-import androidx.compose.material.icons.filled.SportsSoccer
-import androidx.compose.material.icons.filled.SportsTennis
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,11 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +47,7 @@ import coil3.size.Size
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.HomeRows
+import com.tunedplayer.app.core.TimeOfDayChannels
 import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.ContinueRow
 import com.tunedplayer.app.ui.common.TvShelfScroll
@@ -69,6 +57,8 @@ import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberShelfListState
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.rememberTvFlingBehavior
+import com.tunedplayer.app.ui.events.EventSportGlyph
+import com.tunedplayer.app.ui.events.palette
 import com.tunedplayer.app.ui.library.FavouriteCard
 import com.tunedplayer.app.ui.library.FavouriteCardView
 
@@ -88,7 +78,7 @@ internal fun ForYouHome(
     onOpenMovies: () -> Unit,
     onOpenShows: () -> Unit,
     onOpenEvents: () -> Unit,
-    onTune: (String) -> Unit,
+    onTune: (String, List<Long>) -> Unit,
     /** Visible Home rows in order; shelves that map onto [HomeRows] follow this. Null skips that filter. */
     homeRows: List<HomeRows.Id> = HomeRows.visible(null),
     /** Featured hero at the top; off starts at the shelves (docs/decisions/home.md › Home density). */
@@ -103,6 +93,8 @@ internal fun ForYouHome(
     val continueRows by vm.continueRows.collectAsStateWithLifecycle()
     val names by vm.continueNames.collectAsStateWithLifecycle()
     val channels by vm.favouriteChannels.collectAsStateWithLifecycle()
+    val timeOfDayChannels by vm.timeOfDayChannels.collectAsStateWithLifecycle()
+    val timeOfDayBucket by vm.timeOfDayBucket.collectAsStateWithLifecycle()
     val films by vm.favouriteFilms.collectAsStateWithLifecycle()
     val shows by vm.favouriteShows.collectAsStateWithLifecycle()
     val newForYou by vm.newForYou.collectAsStateWithLifecycle()
@@ -120,9 +112,11 @@ internal fun ForYouHome(
     val customShelves by vm.customShelves.collectAsStateWithLifecycle()
     val networkDone by vm.networkDone.collectAsStateWithLifecycle()
     val tv = isTelevision()
+    val liveEventsOn = HomeRows.Id.LIVE_EVENTS in homeRows
     val roomReady =
         continueRows != null &&
             channels != null &&
+            timeOfDayChannels != null &&
             films != null &&
             shows != null &&
             newForYou != null &&
@@ -134,6 +128,7 @@ internal fun ForYouHome(
         showFeatured ||
             !continueRows.isNullOrEmpty() ||
             !channels.isNullOrEmpty() ||
+            !timeOfDayChannels.isNullOrEmpty() ||
             !films.isNullOrEmpty() ||
             !shows.isNullOrEmpty() ||
             !newForYou.isNullOrEmpty() ||
@@ -168,6 +163,8 @@ internal fun ForYouHome(
             homeRows,
             continueRows,
             channels,
+            timeOfDayChannels,
+            timeOfDayBucket,
             films,
             shows,
             newForYou,
@@ -209,6 +206,7 @@ internal fun ForYouHome(
 
                         HomeRows.Id.LIVE_EVENTS -> {
                             if (!events.isNullOrEmpty()) add("events")
+                            if (!timeOfDayChannels.isNullOrEmpty()) add("time-of-day")
                         }
 
                         HomeRows.Id.TRAKT_WATCHLIST -> {
@@ -216,6 +214,7 @@ internal fun ForYouHome(
                         }
                     }
                 }
+                if (!liveEventsOn && !timeOfDayChannels.isNullOrEmpty()) add("time-of-day")
                 for (shelf in favouriteGenreShelves) add("genre:${shelf.genre.name}")
                 if (becauseYouWatched.isNotEmpty() && !becauseYouSeed.isNullOrBlank()) add("because-you")
                 if (moreWith.isNotEmpty() && !moreWithPerson.isNullOrBlank()) add("more-with")
@@ -278,12 +277,18 @@ internal fun ForYouHome(
                     // Movies/Shows only; For you has no recently-added shelf yet.
                     HomeRows.Id.LIVE_EVENTS -> {
                         eventShelf(events.orEmpty(), onOpenEvents, onTune, fling)
+                        // For-you-only: channels on now for this daypart, right after Live events.
+                        timeOfDayChannelShelf(timeOfDayChannels.orEmpty(), timeOfDayBucket, onPlay, onOpenLive, fling)
                     }
 
                     HomeRows.Id.TRAKT_WATCHLIST -> {
                         titleShelf(R.string.for_you_watchlist, watchlist, null, openTitle, fling)
                     }
                 }
+            }
+            // When Live events is hidden, still offer the daypart shelf before favourite genres / Because you watched….
+            if (!liveEventsOn) {
+                timeOfDayChannelShelf(timeOfDayChannels.orEmpty(), timeOfDayBucket, onPlay, onOpenLive, fling)
             }
             // For-you-only: favourite-genre shelves (Room, cache-first), then recommendations and cast credits.
             favouriteGenreShelves(favouriteGenreShelves, openTitle, fling)
@@ -342,7 +347,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.continueShelf(
 private fun androidx.compose.foundation.lazy.LazyListScope.eventShelf(
     rows: List<Events.Event>,
     onOpenEvents: () -> Unit,
-    onTune: (String) -> Unit,
+    onTune: (String, List<Long>) -> Unit,
     fling: FlingBehavior,
 ) {
     if (rows.isEmpty()) return
@@ -355,7 +360,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventShelf(
                 modifier = Modifier.focusRestorer(),
             ) {
                 items(rows, key = { it.key }) { event ->
-                    EventCard(event, onClick = { onTune(event.title) })
+                    EventCard(event, onClick = { onTune(event.title, event.channels) })
                 }
             }
         }
@@ -383,6 +388,38 @@ private fun androidx.compose.foundation.lazy.LazyListScope.channelShelf(
             }
         }
     }
+}
+
+/** Channels with a programme on now for this daypart; tap plays through the existing path (hangs up the mini player). */
+private fun androidx.compose.foundation.lazy.LazyListScope.timeOfDayChannelShelf(
+    rows: List<ChannelWithNow>,
+    bucket: TimeOfDayChannels.Bucket,
+    onPlay: (Long) -> Unit,
+    onOpenLive: () -> Unit,
+    fling: FlingBehavior,
+) {
+    if (rows.isEmpty()) return
+    item(key = "time-of-day") {
+        Shelf(stringResource(timeOfDayTitle(bucket)), onOpenLive) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                flingBehavior = fling,
+                modifier = Modifier.focusRestorer(),
+            ) {
+                items(rows, key = { it.id }) { channel ->
+                    FavouriteChannelCard(channel, onClick = { onPlay(channel.id) })
+                }
+            }
+        }
+    }
+}
+
+private fun timeOfDayTitle(bucket: TimeOfDayChannels.Bucket): Int = when (bucket) {
+    TimeOfDayChannels.Bucket.MORNING -> R.string.for_you_on_now_morning
+    TimeOfDayChannels.Bucket.AFTERNOON -> R.string.for_you_on_now_afternoon
+    TimeOfDayChannels.Bucket.EVENING -> R.string.for_you_on_now_evening
+    TimeOfDayChannels.Bucket.LATE -> R.string.for_you_on_now_late
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.titleShelf(
@@ -484,7 +521,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.customShelf(
     shelf: CustomShelf,
     onOpen: (ShelfTitle) -> Unit,
     onOpenEvents: () -> Unit,
-    onTune: (String) -> Unit,
+    onTune: (String, List<Long>) -> Unit,
     fling: FlingBehavior,
 ) {
     if (shelf.titles.isEmpty() && shelf.events.isEmpty()) return
@@ -502,7 +539,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.customShelf(
                         modifier = Modifier.focusRestorer(),
                     ) {
                         items(shelf.events, key = { it.key }) { event ->
-                            EventCard(event, onClick = { onTune(event.title) })
+                            EventCard(event, onClick = { onTune(event.title, event.channels) })
                         }
                     }
                 } else {
@@ -592,6 +629,8 @@ private fun EventCard(
             times.isToday(event.start, now) -> times.time(event.start)
             else -> times.dayTime(event.start)
         }
+    val sport = Events.sportKind(event.title)
+    val palette = sport.palette()
     Column(
         Modifier
             .width(220.dp)
@@ -605,10 +644,10 @@ private fun EventCard(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .clip(EventCardShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(palette.tile),
             contentAlignment = Alignment.Center,
         ) {
-            EventSportGlyph(Events.sportKind(event.title))
+            EventSportGlyph(sport, tint = palette.glyph)
         }
         Text(
             whenLabel,
@@ -626,30 +665,6 @@ private fun EventCard(
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
         )
     }
-}
-
-/** Sport glyph on the event tile: closed gloves for boxing, open MMA gloves for other combat. */
-@Composable
-private fun EventSportGlyph(sport: Events.Sport) {
-    val tint = MaterialTheme.colorScheme.primary
-    val size = Modifier.size(44.dp)
-    if (sport == Events.Sport.BOXING) {
-        Icon(painterResource(R.drawable.ic_sport_boxing), contentDescription = null, tint = tint, modifier = size)
-    } else {
-        Icon(sport.materialIcon(), contentDescription = null, tint = tint, modifier = size)
-    }
-}
-
-private fun Events.Sport.materialIcon(): ImageVector = when (this) {
-    Events.Sport.SOCCER -> Icons.Filled.SportsSoccer
-    Events.Sport.BASKETBALL -> Icons.Filled.SportsBasketball
-    Events.Sport.HOCKEY -> Icons.Filled.SportsHockey
-    Events.Sport.AMERICAN_FOOTBALL -> Icons.Filled.SportsFootball
-    Events.Sport.BASEBALL -> Icons.Filled.SportsBaseball
-    Events.Sport.TENNIS -> Icons.Filled.SportsTennis
-    Events.Sport.COMBAT -> Icons.Filled.SportsMma
-    Events.Sport.MOTORSPORT -> Icons.Filled.SportsMotorsports
-    Events.Sport.BOXING, Events.Sport.OTHER -> Icons.Filled.EmojiEvents
 }
 
 @Composable

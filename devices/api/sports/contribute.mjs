@@ -1,0 +1,27 @@
+// POST /api/sports/contribute: a signed-in device shares TheSportsDB schedule + badge rows it already fetched
+// (docs/decisions/events.md) when Tuned was down or rate-limited. Body `{ rows: [...] }`; answer `{ status: "ok", saved: N }`.
+import { body, deviceCaller, guarded, json } from "../../lib/auth.mjs";
+import { flagRows } from "../../lib/admin/data.mjs";
+import { flagsFor } from "../../lib/admin/flags.mjs";
+import { hitLimit } from "../../lib/rate-limit.mjs";
+import { readContribute } from "../../lib/sportsdb-cache.mjs";
+import { contributeRows } from "../../lib/sportsdb-cache-store.mjs";
+
+const UPLOADS_PER_HOUR = 120;
+
+async function cacheOn() {
+    return flagsFor(await flagRows(), null).sportsdb_cache !== false;
+}
+
+export function POST(request) {
+    return guarded(async () => {
+        const device = await deviceCaller(request);
+        if (!device) return json({ status: "signed out" }, 401);
+        if (!(await cacheOn())) return json({ status: "off" }, 404);
+        if (await hitLimit(`rl:sports-contrib:${device.account}`, UPLOADS_PER_HOUR)) return json({ status: "too many" }, 429);
+        const read = readContribute(await body(request));
+        if (read.error) return json({ status: read.error }, read.error === "too many" ? 429 : 400);
+        const saved = await contributeRows(read.rows);
+        return json({ status: "ok", saved });
+    });
+}

@@ -1,8 +1,11 @@
 package com.tunedplayer.app.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.tunedplayer.app.container
 import com.tunedplayer.app.ui.browse.HomeScreen
 import com.tunedplayer.app.ui.details.MovieScreen
 import com.tunedplayer.app.ui.details.PersonScreen
@@ -12,7 +15,6 @@ import com.tunedplayer.app.ui.offline.DownloadsScreen
 import com.tunedplayer.app.ui.search.SearchScreen
 import com.tunedplayer.app.ui.settings.ProfilesScreen
 import com.tunedplayer.app.ui.shows.ShowScreen
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 
 /** "Who's watching?": the first screen when [atStart], else opened from Home or Settings to switch or manage. */
@@ -54,6 +56,8 @@ import kotlinx.serialization.Serializable
 
 /** Home, search, details, the guide, events, downloads and profiles. */
 fun NavGraphBuilder.browseScreens(app: AppNav) {
+    val openMovie: (Long) -> Unit = { app.nav.navigate(MovieRoute(it)) }
+    val openShow: (String, String) -> Unit = { key, title -> app.nav.navigate(ShowRoute(key, title)) }
     composable<ProfilesRoute> { entry ->
         val atStart = entry.toRoute<ProfilesRoute>().atStart
         ProfilesScreen(
@@ -67,34 +71,57 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
             onOpenLogs = { app.nav.navigate(DeveloperLogRoute) },
         )
     }
-    composable<HomeRoute> {
-        HomeScreen(
-            settings = app.settings,
-            onPlay = app.play,
-            onOpenShow = { key, title -> app.nav.navigate(ShowRoute(key, title)) },
-            onOpenGuide = { id -> app.nav.navigate(GuideRoute(id)) },
-            onOpenMovie = { id -> app.nav.navigate(MovieRoute(id)) },
-            onOpenPerson = app.openPerson,
-            onOpenSettings = { app.nav.navigate(SettingsRoute) },
-            onOpenProfiles = { app.nav.navigate(ProfilesRoute()) },
-            onOpenSearch = { app.nav.navigate(SearchRoute(it)) },
-            onOpenEvents = { app.nav.navigate(EventsRoute) },
-            onTune = app.tune,
-            onOpenPlaylists = { app.nav.navigate(PlaylistsRoute) },
-            onCustomizeHomeRows = { app.nav.navigate(HomeRowsRoute) },
-        )
-    }
+    composable<HomeRoute> { HomeRouteScreen(app, openMovie, openShow) }
     composable<SearchRoute> { entry ->
         SearchScreen(
             initialQuery = entry.toRoute<SearchRoute>().query,
             onBack = { app.nav.popBackStack() },
             onPlay = app.play,
-            onOpenShow = { key, title -> app.nav.navigate(ShowRoute(key, title)) },
-            onOpenMovie = { id -> app.nav.navigate(MovieRoute(id)) },
+            onOpenShow = openShow,
+            onOpenMovie = openMovie,
             onOpenGuide = { id -> app.nav.navigate(GuideRoute(id)) },
             onTune = app.tune,
         )
     }
+    titleDetailScreens(app, openMovie, openShow)
+    composable<EventsRoute> { EventsScreen(onTune = app.tune, onPlay = app.play, onBack = { app.nav.popBackStack() }) }
+    composable<GuideRoute> { entry ->
+        GuideScreen(itemId = entry.toRoute<GuideRoute>().itemId, onPlay = app.play, onBack = { app.nav.popBackStack() })
+    }
+    composable<DownloadsRoute> { DownloadsScreen(onPlay = app.play, onBack = { app.nav.popBackStack() }) }
+}
+
+/** Home with the frosted playlist switcher: Add is Premium-gated; Manage opens Settings › Playlists. */
+@Composable
+private fun HomeRouteScreen(
+    app: AppNav,
+    openMovie: (Long) -> Unit,
+    openShow: (String, String) -> Unit,
+) {
+    val context = LocalContext.current
+    HomeScreen(
+        settings = app.settings,
+        onPlay = app.play,
+        onOpenShow = openShow,
+        onOpenGuide = { id -> app.nav.navigate(GuideRoute(id)) },
+        onOpenMovie = openMovie,
+        onOpenSettings = { app.nav.navigate(SettingsRoute) },
+        onOpenProfiles = { app.nav.navigate(ProfilesRoute()) },
+        onOpenSearch = { app.nav.navigate(SearchRoute(it)) },
+        onOpenEvents = { app.nav.navigate(EventsRoute) },
+        onTune = app.tune,
+        onAddPlaylist = { if (context.container.premium.allow(context)) app.nav.navigate(ChoosePlaylistRoute) },
+        onManagePlaylists = { app.nav.navigate(PlaylistsRoute) },
+        onCustomizeHomeRows = { app.nav.navigate(HomeRowsRoute) },
+    )
+}
+
+/** Film, show and person pages — similar titles and cast open these from each other. */
+private fun NavGraphBuilder.titleDetailScreens(
+    app: AppNav,
+    openMovie: (Long) -> Unit,
+    openShow: (String, String) -> Unit,
+) {
     composable<ShowRoute> { entry ->
         val route = entry.toRoute<ShowRoute>()
         ShowScreen(
@@ -103,6 +130,8 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
             onPlay = app.play,
             onBack = { app.nav.popBackStack() },
             onOpenPerson = app.openPerson,
+            onOpenMovie = openMovie,
+            onOpenShow = openShow,
         )
     }
     composable<MovieRoute> { entry ->
@@ -111,6 +140,8 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
             onPlay = app.play,
             onBack = { app.nav.popBackStack() },
             onOpenPerson = app.openPerson,
+            onOpenMovie = openMovie,
+            onOpenShow = openShow,
         )
     }
     composable<PersonRoute> { entry ->
@@ -118,16 +149,9 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
         PersonScreen(
             personId = route.personId,
             name = route.name,
-            onOpenMovie = { id -> app.nav.navigate(MovieRoute(id)) },
-            onOpenShow = { key, title -> app.nav.navigate(ShowRoute(key, title)) },
+            onOpenMovie = openMovie,
+            onOpenShow = openShow,
             onBack = { app.nav.popBackStack() },
         )
-    }
-    composable<EventsRoute> { EventsScreen(onTune = app.tune, onBack = { app.nav.popBackStack() }) }
-    composable<GuideRoute> { entry ->
-        GuideScreen(itemId = entry.toRoute<GuideRoute>().itemId, onPlay = app.play, onBack = { app.nav.popBackStack() })
-    }
-    composable<DownloadsRoute> {
-        DownloadsScreen(onPlay = app.play, onBack = { app.nav.popBackStack() })
     }
 }

@@ -148,8 +148,8 @@ class MainActivity : ComponentActivity() {
     ) {
         val nav = rememberNavController()
         val play: (Long) -> Unit = { id -> playIfReachable(id) }
-        val tune: (String) -> Unit = { query ->
-            if (offline()) offlineNotice() else PlayerActivity.tune(this@MainActivity, query)
+        val tune: (String, List<Long>) -> Unit = { query, prefer ->
+            if (offline()) offlineNotice() else PlayerActivity.tune(this@MainActivity, query, prefer)
         }
         val online by container.connectivity.online.collectAsStateWithLifecycle()
         val entry by nav.currentBackStackEntryAsState()
@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
         current: AppSettings,
         signedIn: Boolean,
         play: (Long) -> Unit,
-        tune: (String) -> Unit,
+        tune: (String, List<Long>) -> Unit,
     ) {
         val pending by incomingSearch.collectAsStateWithLifecycle()
         LaunchedEffect(pending) {

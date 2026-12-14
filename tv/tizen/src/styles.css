@@ -874,6 +874,7 @@ p {
     justify-content: center;
     width: 100%;
     height: 120px;
+    /* colour + background set per sport inline (SPORT_COLOURS); these are fallbacks */
     color: var(--violet-soft);
     background: var(--card-high);
     border-radius: 14px 14px 0 0;

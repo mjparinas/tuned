@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -51,10 +53,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,6 +81,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.Eta
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.EpisodeInfo
@@ -236,18 +242,40 @@ fun DownloadButton(
             }
         }
 
-        else -> {
-            IconButton(onClick = { model.remove(item.id) }) {
-                Box(contentAlignment = Alignment.Center) {
-                    val fraction = row.fraction()
-                    if (fraction == null) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    } else {
-                        CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                    }
-                }
+        DownloadEntity.PAUSED -> {
+            IconButton(onClick = { model.retry(item.id) }) {
+                DownloadRing(row, paused = true, contentDescription = stringResource(R.string.download_resume))
             }
         }
+
+        else -> {
+            IconButton(onClick = { model.hold(item.id) }) {
+                DownloadRing(row, paused = false, contentDescription = stringResource(R.string.download_pause))
+            }
+        }
+    }
+}
+
+/** Progress ring with pause or play in the centre, so the film/episode button matches the poster overlay. */
+@Composable
+private fun DownloadRing(
+    row: DownloadEntity,
+    paused: Boolean,
+    contentDescription: String,
+) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(28.dp)) {
+        val fraction = row.fraction()
+        if (fraction == null) {
+            CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.dp)
+        } else {
+            CircularProgressIndicator(progress = { fraction }, modifier = Modifier.size(26.dp), strokeWidth = 2.dp)
+        }
+        Icon(
+            if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -394,8 +422,8 @@ private fun DownloadGrid(
 }
 
 /**
- * A downloaded film: plays on a tap, removed with the button under it (or the long-press menu); one on its way shows
- * progress, pause and cancel.
+ * A downloaded film: plays on a tap, removed with the button under it (or the long-press menu); one on its way shows a
+ * progress ring over the poster with pause or resume in the centre, live speed under it, and cancel beside the actions.
  */
 @Composable
 private fun MoviePoster(
@@ -405,14 +433,27 @@ private fun MoviePoster(
 ) {
     val d = row.download
     val done = d.state == DownloadEntity.DONE
+    val paused = d.state == DownloadEntity.PAUSED
     Column {
         Poster(
             title = Titles.display(d.name),
             image = row.logo,
             subtitle = status(d),
-            onClick = { if (done) onPlay(d.itemId) },
+            onClick = {
+                when {
+                    done -> onPlay(d.itemId)
+                    paused -> vm.retry(d.itemId)
+                    else -> vm.hold(d.itemId)
+                }
+            },
             onPlayNow = if (done) ({ onPlay(d.itemId) }) else null,
             extraMenu = listOf(stringResource(if (done) R.string.download_remove else R.string.download_cancel) to { vm.remove(d.itemId) }),
+            imageOverlay =
+                if (done) {
+                    null
+                } else {
+                    { DownloadPosterOverlay(d) }
+                },
         )
         if (done) {
             // Removing is a button under the poster, not only in its long-press menu, so a remote reaches it in one press.
@@ -422,15 +463,43 @@ private fun MoviePoster(
                 }
             }
         } else {
-            val bar = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp)
-            val fraction = d.fraction()
-            when {
-                fraction != null -> LinearProgressIndicator(progress = { fraction }, modifier = bar)
-                d.state == DownloadEntity.QUEUED && d.bytes > 0 -> LinearProgressIndicator(bar)
-                else -> LinearProgressIndicator(progress = { 0f }, modifier = bar)
-            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { ActiveActions(d, vm) }
         }
+    }
+}
+
+/** Dark ring over the poster with pause or play, so hold/resume is obvious without hunting under the card. */
+@Composable
+private fun BoxScope.DownloadPosterOverlay(d: DownloadEntity) {
+    val fraction = d.fraction()
+    val paused = d.state == DownloadEntity.PAUSED
+    Box(
+        Modifier
+            .matchParentSize()
+            .background(Color.Black.copy(alpha = 0.45f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (fraction == null) {
+            CircularProgressIndicator(Modifier.size(56.dp), strokeWidth = 3.dp, color = Color.White)
+        } else {
+            CircularProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.size(56.dp),
+                strokeWidth = 3.dp,
+                color = Color.White,
+                trackColor = Color.White.copy(alpha = 0.25f),
+            )
+        }
+        Icon(
+            if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+            contentDescription = stringResource(if (paused) R.string.download_resume else R.string.download_pause),
+            modifier =
+                Modifier
+                    .size(28.dp)
+                    .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                    .padding(4.dp),
+            tint = Color.White,
+        )
     }
 }
 
@@ -630,28 +699,88 @@ private fun status(d: DownloadEntity): String {
     val context = LocalContext.current
     // Clock starts when this row first shows as downloading; it resets if the row leaves and comes back.
     val startedAt = remember(d.itemId) { System.currentTimeMillis() }
+    val active = d.state != DownloadEntity.DONE && d.state != DownloadEntity.PAUSED && d.state != DownloadEntity.FAILED
+    val speedBps = rememberDownloadSpeed(d.itemId, d.bytes, active, startedAt)
+    val speed = speedBps?.let { ProgressEta.formatSpeed(context, it) }
+    val fraction = d.fraction()
+    val percent = fraction?.let { ProgressEta.formatPercent(context, it) }
     val sizes =
         if (d.total > 0) {
-            val amount =
-                stringResource(
-                    R.string.download_progress,
-                    Formatter.formatShortFileSize(context, d.bytes),
-                    Formatter.formatShortFileSize(context, d.total),
-                )
-            if (d.state != DownloadEntity.DONE && d.state != DownloadEntity.PAUSED && d.state != DownloadEntity.FAILED) {
-                ProgressEta.withEta(context, amount, d.bytes, d.total, startedAt)
-            } else {
-                amount
-            }
+            stringResource(
+                R.string.download_progress,
+                Formatter.formatShortFileSize(context, d.bytes),
+                Formatter.formatShortFileSize(context, d.total),
+            )
+        } else if (d.bytes > 0) {
+            Formatter.formatShortFileSize(context, d.bytes)
+        } else {
+            null
+        }
+    val eta =
+        if (active && d.total > 0) {
+            ProgressEta.format(context, Eta.remainingMs(d.bytes, d.total, startedAt, System.currentTimeMillis()))
         } else {
             null
         }
     return when (d.state) {
-        DownloadEntity.DONE -> Formatter.formatShortFileSize(context, d.bytes)
-        DownloadEntity.FAILED -> stringResource(R.string.download_failed)
-        DownloadEntity.PAUSED -> listOfNotNull(stringResource(R.string.download_paused), sizes).joinToString(" · ")
-        else -> sizes ?: stringResource(R.string.download_waiting)
+        DownloadEntity.DONE -> {
+            Formatter.formatShortFileSize(context, d.bytes)
+        }
+
+        DownloadEntity.FAILED -> {
+            stringResource(R.string.download_failed)
+        }
+
+        DownloadEntity.PAUSED -> {
+            listOfNotNull(stringResource(R.string.download_paused), percent ?: sizes).joinToString(" · ")
+        }
+
+        else -> {
+            ProgressEta.downloadLine(speed, percent, sizes, eta).ifEmpty {
+                stringResource(R.string.download_waiting)
+            }
+        }
     }
+}
+
+/**
+ * Live bytes/sec from consecutive Room progress ticks, falling back to the average since [startedAt] once the warm-up
+ * has passed (same clock [status] and ETA use).
+ */
+@Composable
+private fun rememberDownloadSpeed(
+    itemId: Long,
+    bytes: Long,
+    active: Boolean,
+    startedAt: Long,
+): Long? {
+    var speed by remember(itemId) { mutableStateOf<Long?>(null) }
+    var previousBytes by remember(itemId) { mutableLongStateOf(-1L) }
+    var previousAt by remember(itemId) { mutableLongStateOf(0L) }
+    val bytesState = rememberUpdatedState(bytes)
+    LaunchedEffect(itemId, active, startedAt) {
+        if (!active) {
+            speed = null
+            previousBytes = -1L
+            previousAt = 0L
+            return@LaunchedEffect
+        }
+        snapshotFlow { bytesState.value }.collect { current ->
+            val now = System.currentTimeMillis()
+            val sample =
+                if (previousBytes >= 0L) {
+                    Eta.bytesPerSecond(previousBytes, current, previousAt, now)
+                } else {
+                    null
+                }
+            speed = sample ?: Eta.bytesPerSecond(current, startedAt, now)
+            if (previousBytes < 0L || now - previousAt >= Eta.SAMPLE_WINDOW_MS) {
+                previousBytes = current
+                previousAt = now
+            }
+        }
+    }
+    return speed
 }
 
 /** Pause or resume (try again when it failed), and cancel. */

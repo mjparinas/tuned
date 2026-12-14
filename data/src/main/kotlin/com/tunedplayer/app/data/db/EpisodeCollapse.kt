@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.M3uShow
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.StandIns
 import com.tunedplayer.app.diagnostics.AppLog
 import kotlinx.coroutines.CancellationException
 
@@ -108,7 +109,7 @@ object EpisodeCollapse {
                 continue
             }
             val key = row.showKey
-            if (key == null || key in keepExpanded || M3uShow.standInKey(row.url) != null || isOtherStandIn(row.url)) {
+            if (key == null || key in keepExpanded || StandIns.isStandIn(row.url)) {
                 items += row
                 continue
             }
@@ -131,10 +132,4 @@ object EpisodeCollapse {
         }
         return items to deferred
     }
-
-    private fun isOtherStandIn(url: String): Boolean = url.startsWith("xtream-series:") ||
-        url.startsWith("stalker-show:") ||
-        url.startsWith("plex-show:") ||
-        url.startsWith("jellyfin-show:") ||
-        url.startsWith("emby-show:")
 }
