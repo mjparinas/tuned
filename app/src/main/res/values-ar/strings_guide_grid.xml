@@ -5,6 +5,9 @@
     <string name="grid_now">الآن</string>
     <string name="grid_today">اليوم</string>
     <string name="grid_no_guide">لا يوجد دليل</string>
+    <string name="guide_coverage_empty_time">لا يوجد دليل لهذا الوقت</string>
+    <string name="guide_coverage_empty_day">دليلك لا يغطي هذا اليوم</string>
+    <string name="guide_coverage_hint">جرّب «%1$s»، أو أضف رابط دليل إضافي في الإعدادات › %2$s.</string>
     <string name="timeline_show">إظهار الدليل القابل للتمرير</string>
     <string name="timeline_on_now">الآن</string>
     <string name="timeline_next">التالي</string>

@@ -75,15 +75,31 @@ fun ProfileBadge(
     size: Dp,
     shape: Shape = CircleShape,
     animate: Boolean = false,
+    /** Quiet dimmed ring while Incognito is on (docs/decisions/profiles.md). */
+    incognito: Boolean = false,
 ) {
-    AvatarPicture(
-        avatar = Avatars.find(profile.avatar),
-        colour = profile.colour,
-        letter = displayName(profile).take(1).uppercase(),
-        size = size,
-        shape = shape,
-        animate = animate,
-    )
+    Box(contentAlignment = Alignment.Center) {
+        AvatarPicture(
+            avatar = Avatars.find(profile.avatar),
+            colour = profile.colour,
+            letter = displayName(profile).take(1).uppercase(),
+            size = size,
+            shape = shape,
+            animate = animate,
+            modifier = if (incognito) Modifier.alpha(0.72f) else Modifier,
+        )
+        if (incognito) {
+            Box(
+                Modifier
+                    .size(size)
+                    .border(
+                        width = 2.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f),
+                        shape = shape,
+                    ),
+            )
+        }
+    }
 }
 
 /**
@@ -106,7 +122,8 @@ fun AvatarPicture(
     val glyphSize = with(LocalDensity.current) { (size * if (avatar != null) GLYPH else LETTER).toSp() }
     val style = TextStyle(fontSize = glyphSize, lineHeight = glyphSize)
     Box(
-        modifier
+        Modifier
+            .then(modifier)
             .size(size)
             .clip(shape)
             .background(Brush.linearGradient(listOf(light, dark)))

@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">देखना जारी रखें, पसंदीदा और अन्य दिखाएँ, छिपाएँ और क्रम बदलें</string>
     <string name="settings_home_rows_hint">बदलाव आपके लिए, फ़िल्मों और शो पर तुरंत लागू होते हैं। आपके लिए पर कस्टमाइज़ करें यह सूची खोलता है। लाइव इवेंट्स लाइव टीवी पर चिप है। Trakt वॉचलिस्ट तब दिखती है जब आप Trakt में साइन इन हों।</string>
     <string name="home_row_trakt_watchlist">Trakt वॉचलिस्ट</string>
+    <string name="settings_show_for_you_hero">फ़ीचर्ड दिखाएँ</string>
+    <string name="settings_show_for_you_hero_summary">आपके लिए के ऊपर हीरो स्लाइड शो</string>
+    <string name="settings_hero_auto_advance">फ़ीचर्ड अपने आप आगे बढ़ाएँ</string>
+    <string name="settings_hero_auto_advance_summary">हर कुछ सेकंड में फ़ीचर्ड शीर्षक बदलता है। Tuned होम पंक्तियों को अंतहीन स्क्रॉल नहीं करता; केवल हीरो आगे बढ़ता है।</string>
 </resources>

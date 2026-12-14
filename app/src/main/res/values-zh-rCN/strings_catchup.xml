@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="catchup_watch">从头观看</string>
+    <string name="catchup_channels">回看频道</string>
+    <string name="a11y_catchup_channel">%1$s 回看</string>
 </resources>
