@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">喜爱的类型</string>
+    <string name="settings_favourite_genres_summary">为本资料的“为你推荐”选择类型</string>
+    <string name="settings_favourite_genres_hint">“为你推荐”会为你选的每个类型显示一行“因为你喜欢…”，来自本机已有的片名。不选则不显示类型行。更改会与你的 Tuned 账户同步。</string>
+    <string name="settings_favourite_genres_hint_kids">儿童资料只提供适合全家的类型。“为你推荐”会为你选的每个类型显示一行“因为你喜欢…”。不选则不显示类型行。</string>
+    <string name="settings_favourite_genres_clear">清除</string>
+    <string name="for_you_because_you_like">因为你喜欢%1$s</string>
+</resources>

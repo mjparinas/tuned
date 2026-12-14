@@ -39,7 +39,17 @@ import { showFavouritesOnTv } from "@tuned/shared/favourites";
 import { hiddenRegionSet, regionKey, withoutHiddenRegions } from "@tuned/shared/regions";
 import { NO_PROFILES, favouritesOnTv, profilesFromBackup, webPbkdf2, type AccountProfiles, type Profile } from "@tuned/shared/profiles";
 import { DEFAULT_TV_CALIBRATION, isAccent, normalizeCalibration, type Accent } from "@tuned/shared/tv-calibrate";
-import { isHomeTab, isStartTab, openingTab, type HomeTab, type StartTab } from "@tuned/shared/settings-sync";
+import {
+    changedCaptionKeys,
+    changedSettingKeys,
+    isHomeTab,
+    isStartTab,
+    openingTab,
+    startTabFromBackup,
+    tvSettingsFromBackup,
+    type HomeTab,
+    type StartTab,
+} from "@tuned/shared/settings-sync";
 import { applyAppearance, calibrationOf } from "./appearance.ts";
 import { routes, type Tab } from "./ui/nav.ts";
 import {
@@ -55,7 +65,6 @@ import {
 } from "@tuned/shared/lists";
 import { parseKeepingIds } from "@tuned/shared/lists";
 import { syncCopyOf } from "@tuned/shared/backup-sync";
-import { changedCaptionKeys, changedSettingKeys, tvSettingsFromBackup } from "@tuned/shared/settings-sync";
 import { refreshDue } from "@tuned/shared/small-settings";
 import { applyTvToSettings, fillItemsFromAccount, forgetBackupSync, syncAccountBackup } from "./backup.ts";
 import { KIND, withoutHiddenGroups } from "@tuned/shared/pinned-groups";
@@ -108,7 +117,7 @@ export interface Settings extends BrowsePrefs, CaptionPrefs, PlayerPrefs {
     readonly guideGrid: boolean;
     /** Fresh launch opens the player on the last live channel (tv.md); off by default, as on Android. */
     readonly startOnLastChannel: boolean;
-    /** Settings › Open on (Android `start_tab`, synced): For you unless changed (home.md). */
+    /** Settings › Open on (Android `start_tab`, device-local): For you unless changed (home.md). */
     readonly startTab: StartTab;
     /** The Home tab last open, for Open on › Where I left off; kept on the TV only, as Android's `last_tab`. */
     readonly lastTab: HomeTab;
@@ -211,6 +220,8 @@ const KEYS = {
     playlists: "playlists",
     current: "playlist.current",
     settings: "settings",
+    /** Set once Open on has been seeded from a legacy synced backup (or confirmed local). */
+    startTabSeeded: "start_tab_device_seeded",
     profiles: "profiles",
     profile: "profile.current",
     lists: "lists.account",
@@ -601,7 +612,7 @@ export async function restoreAccountOnWelcome(): Promise<"restored" | "nothing s
         log,
     });
     if (!result.ok) return result.problem;
-    await adoptBackupSettings(result.settings);
+    await adoptBackupSettings(result.settings, result.legacyStartTab);
     const { replaceIntros } = await import("@tuned/shared/intro");
     const { saveSeriesRules } = await import("@tuned/shared/series-rules");
     await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
@@ -643,7 +654,7 @@ export async function runBackupSync(): Promise<boolean> {
         log,
     });
     if (!result.ok) return false;
-    const savingSettings = adoptBackupSettings(result.settings);
+    const savingSettings = adoptBackupSettings(result.settings, result.legacyStartTab);
     settingsChanged.clear();
     await savingSettings;
     await safely("Backup", () => replaceIntros(kv, result.intros), undefined);
@@ -656,9 +667,16 @@ export async function runBackupSync(): Promise<boolean> {
     return true;
 }
 
-async function adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>): Promise<void> {
+async function adoptBackupSettings(fromBackup: ReturnType<typeof tvSettingsFromBackup>, legacyStartTab?: StartTab): Promise<void> {
     const before = settings.get();
-    const next = applyTvToSettings(before, fromBackup, settingsChanged);
+    let next = applyTvToSettings(before, fromBackup, settingsChanged);
+    // Open on is device-local; seed once from a legacy synced backup when this TV has no settings yet.
+    if ((await kv.get(KEYS.startTabSeeded)) !== "1") {
+        if (!(await kv.get(KEYS.settings)) && legacyStartTab) {
+            next = { ...next, startTab: legacyStartTab };
+        }
+        await kv.set(KEYS.startTabSeeded, "1");
+    }
     if (JSON.stringify(next) !== JSON.stringify(before)) {
         settings.set(next);
         applyAppearance({ accent: next.accent, pureBlack: next.pureBlack, calibration: calibrationOf(next) });
@@ -1112,7 +1130,7 @@ export async function takeBackup(text: string, { settingsAlreadyApplied = false 
     try {
         const copy = syncCopyOf(parseKeepingIds(text));
         if (!settingsAlreadyApplied) {
-            await adoptBackupSettings(tvSettingsFromBackup(copy?.settings));
+            await adoptBackupSettings(tvSettingsFromBackup(copy?.settings), startTabFromBackup(copy?.settings));
             const { introsFromCopy } = await import("@tuned/shared/backup-sync");
             const { replaceIntros } = await import("@tuned/shared/intro");
             const { saveSeriesRules, seriesRulesFromCopy } = await import("@tuned/shared/series-rules");

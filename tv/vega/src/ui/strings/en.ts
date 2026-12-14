@@ -111,6 +111,8 @@ export const en = {
     healthWorking: (n: number) => `${n.toLocaleString("en-CA")} working`,
     healthFailed: (n: number) => `${n.toLocaleString("en-CA")} failed`,
     healthUnsure: (n: number) => `${n.toLocaleString("en-CA")} not judged`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("en-CA")} hidden`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("en-CA")} restored`,
     healthStoppedInternet: "The scan stopped because the internet was down. No channels were blamed for it.",
     healthStoppedServer: "The scan stopped because the server wasn't sending any streams. No channels were blamed for it.",
     healthStoppedBusy: "The scan stopped because your account was using all its connections, probably on another device. Try again later.",

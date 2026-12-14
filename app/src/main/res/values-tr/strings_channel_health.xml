@@ -20,6 +20,14 @@
         <item quantity="one">%1$d değerlendirilmedi</item>
         <item quantity="other">%1$d değerlendirilmedi</item>
     </plurals>
+    <plurals name="health_scan_hidden">
+        <item quantity="one">%1$d gizlendi</item>
+        <item quantity="other">%1$d gizlendi</item>
+    </plurals>
+    <plurals name="health_scan_restored">
+        <item quantity="one">%1$d geri geldi</item>
+        <item quantity="other">%1$d geri geldi</item>
+    </plurals>
     <string name="health_stopped_internet">İnternet kesildiği için tarama durdu. Bunun için hiçbir kanal suçlanmadı.</string>
     <string name="health_stopped_server">Sunucu hiç yayın göndermediği için tarama durdu. Bunun için hiçbir kanal suçlanmadı.</string>
     <string name="health_stopped_busy">Hesabın tüm bağlantılarını kullandığı için tarama durdu, büyük olasılıkla başka bir cihazda. Daha sonra tekrar dene.</string>

@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Show, hide and reorder Continue watching, Favourites and more</string>
     <string name="settings_home_rows_hint">Changes apply on For you, Movies and Shows right away. Customize on For you opens this list. Live events is the chip on Live TV. Trakt\'s watchlist appears when you are signed in to Trakt.</string>
     <string name="home_row_trakt_watchlist">Trakt watchlist</string>
+    <string name="settings_show_for_you_hero">Show Featured</string>
+    <string name="settings_show_for_you_hero_summary">Hero carousel at the top of For you</string>
+    <string name="settings_hero_auto_advance">Auto-advance Featured</string>
+    <string name="settings_hero_auto_advance_summary">Move through Featured titles every few seconds. Tuned does not loop Home shelves; this only advances the hero.</string>
 </resources>

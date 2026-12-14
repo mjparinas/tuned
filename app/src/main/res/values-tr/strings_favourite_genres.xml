@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Favori türler</string>
+    <string name="settings_favourite_genres_summary">Bu profilin Sizin için rafları için tür seçin</string>
+    <string name="settings_favourite_genres_hint">Sizin için, seçtiğiniz her tür için bu cihazda zaten olan başlıklardan bir “Sevdiğiniz için…” rafı gösterir. Tür rafı istemiyorsanız boş bırakın. Değişiklikler Tuned hesabınızla senkronize olur.</string>
+    <string name="settings_favourite_genres_hint_kids">Çocuk profilinde yalnızca aileye uygun türler sunulur. Sizin için, seçtiğiniz her biri için bir “Sevdiğiniz için…” rafı gösterir. Tür rafı istemiyorsanız boş bırakın.</string>
+    <string name="settings_favourite_genres_clear">Temizle</string>
+    <string name="for_you_because_you_like">Sevdiğiniz için %1$s</string>
+</resources>

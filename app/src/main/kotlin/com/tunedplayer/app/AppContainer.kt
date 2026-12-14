@@ -14,6 +14,7 @@ import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.data.Connectivity
 import com.tunedplayer.app.data.CredentialStore
 import com.tunedplayer.app.data.EventsRepository
+import com.tunedplayer.app.data.FavouriteGenreStore
 import com.tunedplayer.app.data.GroupMerger
 import com.tunedplayer.app.data.GuideFixRepository
 import com.tunedplayer.app.data.HomeCarouselStore
@@ -194,6 +195,7 @@ class AppContainer(
             seriesRules,
             homeRows,
             homeCarousels,
+            favouriteGenres,
         )
     }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }
@@ -251,7 +253,16 @@ class AppContainer(
     val simklImport by lazy { WatchedHistoryImport(simkl, db, "SimklImport") }
     val people by lazy { PeopleRepository(http, BuildConfig.TMDB_API_KEY, db.metadata(), ::tmdbReachable) }
     val profiles by lazy {
-        ProfileRepository(db, settings, browseFilters, recentSearches, homeRows, homeCarousels, posterLayouts)
+        ProfileRepository(
+            db,
+            settings,
+            browseFilters,
+            recentSearches,
+            homeRows,
+            homeCarousels,
+            favouriteGenres,
+            posterLayouts,
+        )
     }
 
     /** Each profile's chosen filters on the browse tabs, kept until changed ([BrowseFilterStore]). */
@@ -262,6 +273,9 @@ class AppContainer(
 
     /** Each profile's custom Home carousels (Trakt lists and TMDB Discover) ([HomeCarouselStore]). */
     val homeCarousels by lazy { HomeCarouselStore(context) }
+
+    /** Each profile's preferred genres for For you ([FavouriteGenreStore]). */
+    val favouriteGenres by lazy { FavouriteGenreStore(context) }
 
     /** Each profile's Movies/Shows poster density and chrome ([PosterLayoutStore]). */
     val posterLayouts by lazy { PosterLayoutStore(context) }

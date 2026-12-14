@@ -149,6 +149,17 @@ data class AppSettings(
      * them into Room. Off by default so single-playlist search stays the clear default (docs/decisions/playlist.md).
      */
     val searchAllPlaylists: Boolean = false,
+    /**
+     * Featured hero at the top of For you. On by default; off starts For you at the shelves (Continue watching and so
+     * on). Synced with the Tuned account like other Home choices, not device-local like poster density
+     * (docs/decisions/home.md › Home density).
+     */
+    val showForYouHero: Boolean = true,
+    /**
+     * When For you shows Featured, advance its slides every few seconds. Tuned does not endless-scroll Home shelves;
+     * this is the "Endless Home" mapping (docs/decisions/home.md › Home density). On by default.
+     */
+    val heroAutoAdvance: Boolean = true,
     /** Search, Live events and the last channel on the app icon's long-press menu. */
     val appShortcuts: Boolean = true,
     /** Teams, leagues and fighters followed on Live Events ("Canucks", "UFC"), as typed. */
@@ -464,6 +475,15 @@ class SettingsRepository(
     ) {
         context.dataStore.edit { prefs ->
             val now = prefs.asMap().mapKeys { it.key.name }
+            // Open on used to sync; seed once from a backup that still carries it when this device has no local choice.
+            if (prefs[K.startTabSeeded] != true) {
+                val local = prefs[stringPreferencesKey("start_tab")]
+                val fromBackup = values["start_tab"] as? String
+                if (local == null && fromBackup != null && StartTab.entries.any { it.name == fromBackup }) {
+                    prefs[stringPreferencesKey("start_tab")] = fromBackup
+                }
+                prefs[K.startTabSeeded] = true
+            }
             for ((name, value) in values.filterKeys { it !in DEVICE_ONLY }) {
                 if (since != null && now[name] != since[name]) continue
                 when (value) {
@@ -508,6 +528,9 @@ class SettingsRepository(
 
         /** Set once For you's tab index has been applied to [AppSettings.lastTab]. Not a synced setting. */
         val forYouTabShift = booleanPreferencesKey("for_you_tab_shifted")
+
+        /** Set once Open on has been seeded from a legacy synced backup (or confirmed local). Not synced. */
+        val startTabSeeded = booleanPreferencesKey("start_tab_device_seeded")
     }
 
     private companion object {

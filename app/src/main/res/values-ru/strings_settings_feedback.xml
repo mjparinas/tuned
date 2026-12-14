@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_refresh_starting">Запуск обновления…</string>
+    <string name="settings_refresh_cancelling">Отмена обновления…</string>
+    <string name="settings_refresh_cancelled">Обновление отменено</string>
     <string name="settings_history_cleared">История просмотра очищена</string>
 </resources>

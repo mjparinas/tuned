@@ -5,6 +5,9 @@
     <string name="grid_now">Şimdi</string>
     <string name="grid_today">Bugün</string>
     <string name="grid_no_guide">Rehber yok</string>
+    <string name="guide_coverage_empty_time">Bu saat için rehber yok</string>
+    <string name="guide_coverage_empty_day">Rehberiniz bu günü kapsamıyor</string>
+    <string name="guide_coverage_hint">%1$s’yi deneyin veya Ayarlar › %2$s’de ek bir rehber bağlantısı ekleyin.</string>
     <string name="timeline_show">Kaydırılabilir rehberi göster</string>
     <string name="timeline_on_now">Şimdi</string>
     <string name="timeline_next">Sıradaki</string>

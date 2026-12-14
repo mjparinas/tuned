@@ -17,8 +17,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.OpenSubtitlePick
 import com.tunedplayer.app.core.OpenSubtitles
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.data.SubtitlePickStore
 import com.tunedplayer.app.data.SubtitleRepository
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.attempt
@@ -30,7 +33,8 @@ import java.util.Locale
  * Subtitle search (Melvin, 2026-11-17): for films and episodes whose stream has no subtitles, the player's subtitle
  * search button lists matching files from OpenSubtitles.com and adds the one picked. With captions on, a video that
  * has none fetches the best match by itself (Settings › Playback › Subtitles). The button shows only in builds with the key.
- * Downloaded files are kept by item, so the same film shows them again with no download.
+ * Downloaded files are kept by item, so the same film shows them again with no download. A manual pick on an episode is
+ * remembered per profile and show so the next episode fetches a matching OpenSubtitles file (SWIPTV borrow, 2026-12-13).
  */
 @OptIn(UnstableApi::class)
 class SubtitleSearch(
@@ -43,6 +47,8 @@ class SubtitleSearch(
     private val say: (String) -> Unit,
     private val selected: (String) -> Unit = {},
 ) {
+    private val picks = SubtitlePickStore(activity.applicationContext)
+
     /** The film or episode playing now. */
     private fun current(): ItemEntity? = player()
         ?.currentMediaItem
@@ -142,6 +148,7 @@ class SubtitleSearch(
         search: OpenSubtitles.Search,
         result: OpenSubtitles.Result,
         quiet: Boolean,
+        fromMemory: Boolean = false,
     ) {
         if (!quiet) say(activity.getString(R.string.subtitle_search_downloading))
         activity.lifecycleScope.launchSafely(TAG) {
@@ -156,10 +163,27 @@ class SubtitleSearch(
             if (current()?.id != item.id) return@launchSafely // moved on to another episode meanwhile
             if (quiet && C.TRACK_TYPE_TEXT in p.trackSelectionParameters.disabledTrackTypes) return@launchSafely
             val language = OpenSubtitles.trackLanguage(search.language)
-            if (!quiet) selected(language)
+            if (!quiet) {
+                selected(language)
+                rememberPick(item, result)
+            }
             add(p, file, language)
-            say(activity.getString(R.string.subtitle_search_added))
+            say(
+                activity.getString(
+                    if (fromMemory) R.string.subtitle_search_from_last_episode else R.string.subtitle_search_added,
+                ),
+            )
         }
+    }
+
+    /** Saves a manual pick for this show so the next episode can match it. */
+    private suspend fun rememberPick(
+        item: ItemEntity,
+        result: OpenSubtitles.Result,
+    ) {
+        if (ContentKind.fromCode(item.kind) != ContentKind.SERIES) return
+        val showKey = item.showName?.let(Episodes::showKey)?.takeIf { it.isNotEmpty() } ?: return
+        picks.set(settings().profileId, showKey, OpenSubtitlePick.of(result))
     }
 
     /** Watches each video's tracks: with captions on and none in the stream, the best match is fetched by itself. */
@@ -170,16 +194,24 @@ class SubtitleSearch(
                 if (tracks.groups.isEmpty()) return
                 val item = current()?.takeIf(::onDemand) ?: return
                 val s = settings()
-                if (!hasKey || !s.autoSubtitles || !s.captions.enabled || casting() || item.id in tried) return
+                if (!hasKey || !s.captions.enabled || casting() || item.id in tried) return
                 if (player()?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) == true) return
                 if (tracks.groups.any { it.type == C.TRACK_TYPE_TEXT }) return
                 tried += item.id
                 activity.lifecycleScope.launchSafely(TAG) {
                     val search = repository.searchFor(item)
-                    val best =
-                        attempt(TAG, "Subtitle search failed") { repository.search(search).firstOrNull() }.getOrNull()
-                            ?: return@launchSafely
-                    fetch(item, search, best, quiet = true)
+                    val results = attempt(TAG, "Subtitle search failed") { repository.search(search) }.getOrNull().orEmpty()
+                    if (results.isEmpty()) return@launchSafely
+                    val showKey =
+                        item.showName
+                            ?.takeIf { ContentKind.fromCode(item.kind) == ContentKind.SERIES }
+                            ?.let(Episodes::showKey)
+                    val remembered = showKey?.let { picks.get(s.profileId, it) }
+                    val match = remembered?.let { OpenSubtitlePick.pick(results, it) }
+                    when {
+                        match != null -> fetch(item, search, match, quiet = true, fromMemory = true)
+                        s.autoSubtitles -> fetch(item, search, results.first(), quiet = true)
+                    }
                 }
             }
         }

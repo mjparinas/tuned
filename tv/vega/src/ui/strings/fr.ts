@@ -114,6 +114,8 @@ export const fr: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("fr")} fonctionnent`,
     healthFailed: (n: number) => `${n.toLocaleString("fr")} en échec`,
     healthUnsure: (n: number) => `${n.toLocaleString("fr")} non jugées`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("fr")} masquées`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("fr")} restaurées`,
     healthStoppedInternet: "L'analyse s'est arrêtée parce qu'internet était coupé. Aucune chaîne n'a été accusée.",
     healthStoppedServer: "L'analyse s'est arrêtée parce que le serveur n'envoyait aucun flux. Aucune chaîne n'a été accusée.",
     healthStoppedBusy:
