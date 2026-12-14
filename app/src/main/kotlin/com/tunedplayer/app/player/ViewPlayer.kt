@@ -14,6 +14,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ScrubbingModeParameters
 
 /**
  * What the on-screen controls drive: the phone's player, or the TV while casting. While casting, the phone's own
@@ -98,6 +99,26 @@ class ViewPlayer(
         }
         return commands.build()
     }
+
+    /**
+     * Media3's [PlayerView.setTimeBarScrubbingEnabled] finds these by reflection on the shown player. Forward them to
+     * the real [ExoPlayer] so VOD scrubbing previews use scrubbing mode on the one stream (not a ForwardingPlayer no-op).
+     */
+    @Suppress("Unused") // called by Media3 PlayerControlView reflection
+    fun setScrubbingModeEnabled(enabled: Boolean) {
+        if (casting == null) exo.setScrubbingModeEnabled(enabled)
+    }
+
+    @Suppress("Unused")
+    fun isScrubbingModeEnabled(): Boolean = casting == null && exo.isScrubbingModeEnabled
+
+    @Suppress("Unused")
+    fun setScrubbingModeParameters(parameters: ScrubbingModeParameters) {
+        exo.scrubbingModeParameters = parameters
+    }
+
+    @Suppress("Unused")
+    fun getScrubbingModeParameters(): ScrubbingModeParameters = exo.scrubbingModeParameters
 
     override fun setPlaybackSpeed(speed: Float) {
         if (speedAllowed) super.setPlaybackSpeed(speed)

@@ -9,8 +9,10 @@
         <item quantity="one">%1$s · %2$d सहेजी गई</item>
         <item quantity="other">%1$s · %2$d सहेजी गईं</item>
     </plurals>
+    <string name="playlists_manage">प्रबंधित करें</string>
     <string name="playlists_add">प्लेलिस्ट जोड़ें</string>
-    <string name="playlists_help">देखने के लिए किसी प्लेलिस्ट पर टैप करें। Tuned एक समय में एक प्लेलिस्ट के चैनल रखता है, इसलिए बदलने पर दूसरी डाउनलोड होती है।</string>
+    <string name="playlists_help">देखने के लिए किसी प्लेलिस्ट पर टैप करें। Tuned एक समय में एक प्लेलिस्ट के चैनल रखता है — सूचियाँ कभी नहीं मिलतीं। तुरंत प्लेलिस्ट बदलने से इस डिवाइस पर एक कॉपी तुरंत वापस आती है।</string>
+    <string name="playlists_switcher_help">देखने के लिए एक प्लेलिस्ट चुनें। Tuned एक कैटलॉग उपयोग में रखता है — कभी भी मिश्रित «सभी प्लेलिस्ट» सूची नहीं।</string>
     <string name="playlists_active">इस्तेमाल में</string>
     <string name="playlists_rename">नाम बदलें</string>
     <string name="playlists_edit">संपादित करें</string>

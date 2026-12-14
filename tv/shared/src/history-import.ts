@@ -407,14 +407,6 @@ async function resolveMissingEpisodes(
     return { matches: extra, pending };
 }
 
-/** Summary line for a finished import, for Settings (Canadian English plurals). */
-export function importDoneLine(films: number, episodes: number): { films: string; episodes: string } {
-    return {
-        films: films === 1 ? "1 film" : `${films} films`,
-        episodes: episodes === 1 ? "1 episode" : `${episodes} episodes`,
-    };
-}
-
 /** Reads pending import rows for a playlist (empty when none). */
 export async function loadPendingImports(store: KeyValueStore, playlistId: string): Promise<PendingImport[]> {
     try {

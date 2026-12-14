@@ -111,7 +111,9 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("tv_offset_y", { tvOffsetY }) { copy(tvOffsetY = it) },
         float("tv_zoom", { tvZoom }) { copy(tvZoom = it) },
         // Start and lists
-        choice("start_tab", { startTab }) { copy(startTab = it) },
+        // Open on stays on this device (phone vs TV often want different tabs); a backup that still carries the old
+        // synced value seeds once in SettingsRepository.restore (docs/decisions/home.md).
+        choice("start_tab", { startTab }) { copy(startTab = it) }.notBackedUp(),
         int("last_tab", { lastTab }) { copy(lastTab = it) }.notBackedUp(),
         bool("show_guide_in_list", { showGuideInList }) { copy(showGuideInList = it) },
         bool("live_grid", { liveGrid }) { copy(liveGrid = it) },
@@ -187,6 +189,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("background_play", { backgroundPlay }) { copy(backgroundPlay = it) },
         bool("media_buttons", { mediaButtons }) { copy(mediaButtons = it) },
         bool("player_gestures", { playerGestures }) { copy(playerGestures = it) },
+        bool("vod_scrub_preview", { vodScrubPreview }) { copy(vodScrubPreview = it) },
         bool("auto_reconnect", { autoReconnect }) { copy(autoReconnect = it) },
         bool("landscape_playback", { landscapePlayback }) { copy(landscapePlayback = it) },
         choice("video_fit", { videoFit }) { copy(videoFit = it) },
@@ -213,6 +216,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("cc_bold", { captions.bold }) { cc { copy(bold = it) } },
         bool("cc_override", { captions.overrideStreamStyle }) { cc { copy(overrideStreamStyle = it) } },
         float("cc_bottom", { captions.bottomPadding }) { cc { copy(bottomPadding = it) } },
+        // Snapshot for the My style preset; picking a preset still only writes the cc_* style keys above.
+        string("cc_my_style", { captionsMyStyle }) { copy(captionsMyStyle = it) },
         bool("auto_subtitles", { autoSubtitles }) { copy(autoSubtitles = it) },
         // Ratings, network and updates
         string("user_agent", { userAgent }) { copy(userAgent = it) },

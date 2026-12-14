@@ -198,6 +198,7 @@ interface ItemDao {
         WHERE i.kind = 0
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $HIDDEN_CHANNEL_I
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
@@ -238,17 +239,23 @@ interface ItemDao {
         limit: Int,
     ): List<ItemEntity>
 
-    /** Highest rated films For you already has a TMDB score for, hidden countries and groups left out. */
+    /**
+     * Highest rated films For you already has a TMDB score for, hidden countries and groups left out. [genreMask] 0
+     * keeps every film; a non-zero mask keeps films in every chosen genre ([GENRES_I]) — a single favourite-genre bit
+     * is enough for "Because you like Comedy".
+     */
     @Query(
         "SELECT * FROM items i WHERE i.kind = 1 AND i.topRating IS NOT NULL " +
             "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
             "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
-            "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+            "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I $GENRES_I " +
             "ORDER BY i.topRating DESC, i.sortOrder LIMIT $HOME_SHELF",
     )
     fun homeTopMovies(
         hidden: List<String>,
         adult: Boolean,
+        /** The genres chosen ([GENRES_I]); 0 for any. */
+        genreMask: Int,
     ): Flow<List<ItemEntity>>
 
     @Query(
@@ -297,7 +304,8 @@ interface ItemDao {
         """
         SELECT * FROM items
         WHERE kind = 0 AND groupName = :group AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden)
-            AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) AND (:adult OR adult = 0)
+            AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $HIDDEN_CHANNEL AND (:adult OR adult = 0)
             $KIDS_ONLY_TAGS
             $TAGGED_HIDDEN
         ORDER BY sortOrder
@@ -340,6 +348,7 @@ interface ItemDao {
         LEFT JOIN channel_health h ON h.itemId = i.id
         WHERE i.kind = 0
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
+            $HIDDEN_CHANNEL_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
             AND (nameMatch OR guideMatch)
@@ -371,6 +380,7 @@ interface ItemDao {
             AND i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match)
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $HIDDEN_CHANNEL_I
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I

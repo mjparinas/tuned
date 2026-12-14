@@ -40,4 +40,23 @@ class EtaTest {
         assertEquals(Eta.Round.Hours(1), Eta.round(2 * 3_600_000L - 1))
         assertEquals(Eta.Round.Hours(2), Eta.round(2 * 3_600_000L))
     }
+
+    @Test
+    fun averageThroughputAfterTheWarmUp() {
+        // 1_400_000 bytes in 10s → 140_000 B/s.
+        assertNull(Eta.bytesPerSecond(done = 1_400_000, startedAt = 1_000, now = 3_999))
+        assertEquals(140_000, Eta.bytesPerSecond(done = 1_400_000, startedAt = 1_000, now = 11_000))
+        assertNull(Eta.bytesPerSecond(done = 0, startedAt = 1_000, now = 11_000))
+    }
+
+    @Test
+    fun liveThroughputFromAShortWindow() {
+        // 700_000 bytes in 500ms → 1_400_000 B/s.
+        assertEquals(
+            1_400_000,
+            Eta.bytesPerSecond(previousBytes = 100_000, bytes = 800_000, previousAt = 1_000, now = 1_500),
+        )
+        assertNull(Eta.bytesPerSecond(previousBytes = 100_000, bytes = 800_000, previousAt = 1_000, now = 1_200))
+        assertEquals(0, Eta.bytesPerSecond(previousBytes = 800_000, bytes = 800_000, previousAt = 1_000, now = 1_500))
+    }
 }

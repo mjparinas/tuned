@@ -43,11 +43,6 @@ export function trackMemoryKey(trackType: number, profileId: string, showKey: st
     return `${trackType}|${profileId}|${showKey}`;
 }
 
-export function showMemoryScope(profileId: string | null | undefined, showKey: string | null | undefined): string | null {
-    if (!profileId || !showKey) return null;
-    return `${profileId}|${showKey}`;
-}
-
 function trackLabel(raw: string | null | undefined): string | null {
     const value = raw?.trim().toLowerCase();
     return value ? value : null;

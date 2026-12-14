@@ -1,6 +1,5 @@
 package com.tunedplayer.app.player
 
-import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -23,7 +22,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
@@ -108,6 +106,13 @@ class PlayerActivity : FragmentActivity() {
         )
     }
 
+    /** VOD scrubbing thumbnails from the same player; see [ScrubPreview]. */
+    private val scrubPreview by lazy {
+        ScrubPreview(this, { playerView }, { player }, { settings.vodScrubPreview }, ::live, { cast?.casting == true }) {
+            playerAccent(this, settings.accent, settings.dynamicColour)
+        }
+    }
+
     /** Picture size, frame rate and sound under the title; see [InfoPills]. */
     private val pills by lazy { InfoPills(this, { player }, { cast?.casting == true }) }
     private lateinit var tools: PlayerTools
@@ -130,7 +135,10 @@ class PlayerActivity : FragmentActivity() {
         ReconnectWhenOnline(this) {
             lifecycleScope.launchSafely("Player") {
                 val p = player ?: return@launchSafely
+                // After a capped failure only Try again opens a stream (ban prevention).
+                if (extras.failure.shown) return@launchSafely
                 if (cast?.casting != true && (p.playerError != null || p.playbackState == Player.STATE_IDLE)) {
+                    PlaybackErrors.cancelReconnect()
                     liveRetries = 0
                     loading.show(getString(R.string.player_reconnecting), busy = true)
                     p.prepare()
@@ -145,6 +153,15 @@ class PlayerActivity : FragmentActivity() {
             hasNext = { autoTune != null && player?.hasNextMediaItem() == true },
             onNext = { player?.seekToNextMediaItem() },
         )
+    }
+    private val tuneSave by lazy {
+        TuneSave(this, container, { settings }) {
+            player
+                ?.currentMediaItem
+                ?.mediaId
+                ?.toLongOrNull()
+                ?.let { id -> queue.firstOrNull { it.id == id } }
+        }
     }
 
     private val onAir by lazy {
@@ -386,9 +403,11 @@ class PlayerActivity : FragmentActivity() {
         skipIntro.attach(root)
         extras.attach(root, tools::addButton, loading::flash)
         tuneNext.attach(root)
+        tuneSave.attach(root)
         zap.attach(root)
         levelBars.attach(root)
         stallBuffer.attach(root)
+        scrubPreview.attach(root)
         castScreen.attach(root, playerView)
         audioOnly =
             PlayerAudioOnly(this, root, {
@@ -446,13 +465,13 @@ class PlayerActivity : FragmentActivity() {
         tools.addButton(recorder.button)
     }
 
-    @SuppressLint("ClickableViewAccessibility") // PlayerGestures performs the click once a single tap is confirmed
     private fun setUpGestures() {
-        val g =
-            PlayerGestures(
-                activity = this,
-                playerView = playerView,
-                isLive = ::live,
+        gestures =
+            PlayerGestures.install(
+                this,
+                playerView,
+                ::live,
+                levelBars,
                 onSeek = { forward ->
                     playerView.player?.let { p ->
                         if (forward) p.seekForward() else p.seekBack()
@@ -461,10 +480,7 @@ class PlayerActivity : FragmentActivity() {
                     }
                 },
                 onChannel = { next -> playerView.player?.let { p -> if (next) p.seekToNextMediaItem() else p.seekToPreviousMediaItem() } },
-                bars = levelBars,
             )
-        gestures = g
-        playerView.setOnTouchListener(g)
     }
 
     /** A cast began or ended, or the TV changed: the controls show the TV, and what can't work there is greyed out. */
@@ -474,45 +490,35 @@ class PlayerActivity : FragmentActivity() {
         tools.onControls(View.VISIBLE)
         recorder.onControls(View.VISIBLE)
         pills.update()
+        scrubPreview.applyMode()
     }
 
     /** Auto-tune: queue the channels for an event, best first, and let [AutoTune] find one that plays. */
     private suspend fun startTune(query: String) {
-        val ids = container.tune.candidates(query)
-        val byId =
-            container.db
-                .items()
-                .getAll(ids)
-                .associateBy { it.id }
-        queue = ids.mapNotNull(byId::get)
-        if (queue.isEmpty()) {
-            Toast.makeText(this, getString(R.string.tune_nothing_found, query), Toast.LENGTH_LONG).show()
-            finish()
-            return
-        }
-        val tuner =
-            AutoTune(
-                scope = lifecycleScope,
-                tune = container.tune,
-                timeoutMs = settings.tuneTimeoutMs.toLong(),
-                minHeight = settings.tuneMinHeight,
-                onStatus = { position ->
-                    if (position == null) {
-                        loading.clear()
-                        tuneNext.flash()
-                    } else {
-                        loading.show(getString(R.string.tune_trying, position, queue.size), busy = true)
-                    }
-                },
-                onGiveUp = { Toast.makeText(this, getString(R.string.tune_none, query), Toast.LENGTH_LONG).show() },
-                onDead = backups::channelFailed,
-            )
-        autoTune = tuner
+        val prepared =
+            TuneStart.prepare(
+                this,
+                container.db,
+                container.tune,
+                TuneStart.Request(
+                    query,
+                    intent.getLongArrayExtra(EXTRA_TUNE_CHANNELS)?.toList().orEmpty(),
+                    settings.tuneTimeoutMs.toLong(),
+                    settings.tuneMinHeight,
+                ),
+                TuneStart.Hooks(
+                    queueSize = { queue.size },
+                    onStatusClear = loading::clear,
+                    onStatusTrying = { position, total -> loading.show(getString(R.string.tune_trying, position, total), busy = true) },
+                    onFlashNext = tuneNext::flash,
+                    onDead = backups::channelFailed,
+                    onFound = tuneSave::offerAfterTune,
+                ),
+            ) ?: return finish()
+        queue = prepared.queue
+        autoTune = prepared.tuner
         start(queue.first())
-        val exo = requireNotNull(player)
-        tuner.player = exo
-        exo.addListener(tuner)
-        tuner.begin()
+        TuneStart.attach(prepared.tuner, requireNotNull(player))
     }
 
     private suspend fun start(
@@ -542,6 +548,7 @@ class PlayerActivity : FragmentActivity() {
             ) { zap.flip(exo, it) }
         playerView.player = shown
         shown.addListener(extras.listener)
+        scrubPreview.bind(exo, live)
         tools.onTracks(shown.currentTracks)
         // Media buttons and the Assistant act through the same player as the on-screen controls.
         session.attach(shown)
@@ -596,12 +603,6 @@ class PlayerActivity : FragmentActivity() {
         siblingsJob = launchDeferredQueue(deferSiblings, lifecycleScope, container, settings, item, target)
     }
 
-    /** A saved download or a recording, which play from the device and open no connection. */
-    private fun playsFromDevice(
-        item: ItemEntity,
-        saved: Map<Long, *>,
-    ): Boolean = item.id in saved || item.url.startsWith("file:")
-
     private fun buildPlayer(live: Boolean): ExoPlayer {
         // Streams over OkHttp (through the live rewind copy on live TV), with the headers the playlist asks for;
         // saved downloads from the device.
@@ -620,9 +621,8 @@ class PlayerActivity : FragmentActivity() {
         val renderers = TunedRenderersFactory(this) { settings.audioDelayMs }
         return ExoPlayer
             .Builder(this, renderers)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(http, PlayerSetup.extractors()).setSubtitleParserFactory(subtitleTiming.parsers),
-            ).setLoadControl(PlayerSetup.loadControl(settings, live = live))
+            .setMediaSourceFactory(PlayerSetup.mediaSources(http, subtitleTiming.parsers))
+            .setLoadControl(PlayerSetup.loadControl(settings, live = live))
             .setTrackSelector(PlayerSetup.trackSelector(this, settings))
             .setSeekBackIncrementMs(settings.seekBackMs)
             .setSeekForwardIncrementMs(settings.seekForwardMs)
@@ -758,6 +758,7 @@ class PlayerActivity : FragmentActivity() {
         siblingsJob?.cancel()
         scrobblers.release()
         autoTune?.release()
+        tuneSave.release()
         backups.release()
         recorder.release()
         timeshift.release()
@@ -768,6 +769,7 @@ class PlayerActivity : FragmentActivity() {
         reconnect.stop()
         background.release()
         session.release()
+        scrubPreview.release()
         // The stream closes before downloads carry on, so the provider never sees two connections.
         player?.release()
         player = null
@@ -776,24 +778,19 @@ class PlayerActivity : FragmentActivity() {
         super.onDestroy()
     }
 
-    /** A download or scheduled recording stopped as the player opened hangs up first: never two connections. */
-    private suspend fun awaitHangUp() {
-        withTimeoutOrNull(DOWNLOAD_STOP_MS) {
-            combine(container.downloadOpen, container.recordingOpen) { down, rec -> down || rec }.first { !it }
-        }
-    }
-
     companion object {
         internal const val EXTRA_ID = "id"
 
         /** How far the status note sits above the centre: clear of the play button, below the title. */
         private const val STATUS_RAISE_DP = 72
         internal const val EXTRA_TUNE = "tune"
+
+        /** Optional long-array of channel ids to try before the title search (Live events match sheet). */
+        internal const val EXTRA_TUNE_CHANNELS = "tune_channels"
         internal const val EXTRA_FROM = "catchup_from"
         internal const val EXTRA_UNTIL = "catchup_until"
         internal const val EXTRA_TITLE = "catchup_title"
         internal const val EXTRA_RECORDING = "recording"
-        private const val DOWNLOAD_STOP_MS = 2_000L
 
         fun intent(
             context: Context,
@@ -834,14 +831,35 @@ class PlayerActivity : FragmentActivity() {
         fun tuneIntent(
             context: Context,
             query: String,
-        ): Intent = Intent(context, PlayerActivity::class.java).putExtra(EXTRA_TUNE, query)
+            preferChannels: List<Long> = emptyList(),
+        ): Intent {
+            val intent = Intent(context, PlayerActivity::class.java).putExtra(EXTRA_TUNE, query)
+            if (preferChannels.isNotEmpty()) intent.putExtra(EXTRA_TUNE_CHANNELS, preferChannels.toLongArray())
+            return intent
+        }
 
-        /** Auto-tune: find a working channel showing [query] (a channel name or an event in the guide) and play it. */
+        /** Auto-tune: find a working channel showing [query]; [preferChannels] are tried first when non-empty. */
         fun tune(
             context: Context,
             query: String,
+            preferChannels: List<Long> = emptyList(),
         ) {
-            MiniPlayer.open(context, tuneIntent(context, query))
+            MiniPlayer.open(context, tuneIntent(context, query, preferChannels))
         }
     }
 }
+
+/** A saved download or a recording, which play from the device and open no connection. */
+private fun playsFromDevice(
+    item: ItemEntity,
+    saved: Map<Long, *>,
+): Boolean = item.id in saved || item.url.startsWith("file:")
+
+/** A download or scheduled recording stopped as the player opened hangs up first: never two connections. */
+private suspend fun PlayerActivity.awaitHangUp() {
+    withTimeoutOrNull(DOWNLOAD_STOP_MS) {
+        combine(container.downloadOpen, container.recordingOpen) { down, rec -> down || rec }.first { !it }
+    }
+}
+
+private const val DOWNLOAD_STOP_MS = 2_000L

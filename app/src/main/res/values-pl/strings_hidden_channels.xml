@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Ukryte kanały</string>
+    <string name="settings_hidden_channels_none">Brak ukrytych kanałów</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">Ukryto %1$d kanał</item>
+        <item quantity="few">Ukryto %1$d kanały</item>
+        <item quantity="many">Ukryto %1$d kanałów</item>
+        <item quantity="other">Ukryto %1$d kanału</item>
+    </plurals>
+    <string name="hidden_channels_help">Ukryte kanały nie pojawiają się na listach, w wyszukiwaniu, w przewodniku, przy przełączaniu kanałów ani w automatycznym strojeniu. Przytrzymaj kanał na telefonie lub otwórz jego stronę na telewizorze, aby go ukryć.</string>
+    <string name="channel_hide">Ukryj kanał</string>
+    <string name="channel_show">Pokaż kanał</string>
+    <string name="channel_hidden_toast">Ukryto: %1$s</string>
+    <string name="channel_shown_toast">Przywrócono: %1$s</string>
+</resources>

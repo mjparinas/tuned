@@ -15,4 +15,24 @@
         <item quantity="other">在 %d 个频道播出</item>
     </plurals>
     <string name="reminder_event_text">即将开始。点按收看。</string>
+    <string name="events_hub_hint">选择一场比赛以查看播放列表中的匹配频道，然后 Tune 会逐个尝试。</string>
+    <string name="events_match_hint">匹配频道，较佳的在前。Tune 会逐个尝试。点按一行仅播放该频道。</string>
+    <string name="events_match_empty">此播放列表中尚无匹配频道。请刷新播放列表，或从列表尝试 Tune。</string>
+    <string name="events_match_guide">节目表中</string>
+    <string name="events_match_played">以前播放过</string>
+    <string name="events_sport_all">全部</string>
+    <string name="events_sport_soccer">足球</string>
+    <string name="events_sport_basketball">篮球</string>
+    <string name="events_sport_hockey">冰球</string>
+    <string name="events_sport_american_football">美式橄榄球</string>
+    <string name="events_sport_baseball">棒球</string>
+    <string name="events_sport_tennis">网球</string>
+    <string name="events_sport_boxing">拳击</string>
+    <string name="events_sport_combat">格斗运动</string>
+    <string name="events_sport_motorsport">赛车运动</string>
+    <string name="events_sport_other">其他</string>
+    <string name="events_sport_empty">未来一天半内没有该运动项目的赛事。</string>
+    <string name="tune_save_title">下次再保存？</string>
+    <string name="tune_save_body">%1$s 可用。加入收藏或列表，下一场比赛一键可达。</string>
+    <string name="tune_save_not_now">暂不</string>
 </resources>

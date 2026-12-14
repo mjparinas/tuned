@@ -263,6 +263,12 @@ data class AppSettings(
     /** Headphone, Bluetooth and remote media buttons and the Assistant control the player (Settings › Player). */
     val mediaButtons: Boolean = true,
     val playerGestures: Boolean = true,
+    /**
+     * Films and episodes: while scrubbing, show a thumbnail near the seek bar from the same Media3 player (never a
+     * second stream). On by default — Media3 scrubbing mode is cheap on the one connection; off if unbuffered seeks
+     * feel too heavy. Live TV never shows a scrub preview.
+     */
+    val vodScrubPreview: Boolean = true,
     val autoReconnect: Boolean = true,
     val landscapePlayback: Boolean = true,
     /** The player's aspect button; the last choice sticks. */
@@ -314,6 +320,11 @@ data class AppSettings(
      */
     val autoReport: Boolean = true,
     val captions: CaptionStyle = CaptionStyle(),
+    /**
+     * Encoded look for Settings › Captions › My style ([CaptionPresets.encode]); blank when never saved. Applying My
+     * style writes the ordinary `cc_*` fields, which sync; this snapshot is backed up so another device can offer it.
+     */
+    val captionsMyStyle: String = "",
     val lastPlaylistSync: Long = 0,
     val lastGuideSync: Long = 0,
     val lastSyncError: String = "",
@@ -482,6 +493,15 @@ class SettingsRepository(
     ) {
         context.dataStore.edit { prefs ->
             val now = prefs.asMap().mapKeys { it.key.name }
+            // Open on used to sync; seed once from a backup that still carries it when this device has no local choice.
+            if (prefs[K.startTabSeeded] != true) {
+                val local = prefs[stringPreferencesKey("start_tab")]
+                val fromBackup = values["start_tab"] as? String
+                if (local == null && fromBackup != null && StartTab.entries.any { it.name == fromBackup }) {
+                    prefs[stringPreferencesKey("start_tab")] = fromBackup
+                }
+                prefs[K.startTabSeeded] = true
+            }
             for ((name, value) in values.filterKeys { it !in DEVICE_ONLY }) {
                 if (since != null && now[name] != since[name]) continue
                 when (value) {
@@ -526,6 +546,9 @@ class SettingsRepository(
 
         /** Set once For you's tab index has been applied to [AppSettings.lastTab]. Not a synced setting. */
         val forYouTabShift = booleanPreferencesKey("for_you_tab_shifted")
+
+        /** Set once Open on has been seeded from a legacy synced backup (or confirmed local). Not synced. */
+        val startTabSeeded = booleanPreferencesKey("start_tab_device_seeded")
     }
 
     private companion object {

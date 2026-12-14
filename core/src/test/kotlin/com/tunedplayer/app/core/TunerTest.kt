@@ -69,6 +69,19 @@ class TunerTest {
     }
 
     @Test
+    fun preferFirstKeepsKnownChannelsAheadOfSearchHits() {
+        assertEquals(listOf(10L, 20L, 3L, 4L), Tuner.preferFirst(listOf(10L, 20L), listOf(3L, 10L, 4L, 20L)))
+        assertEquals(listOf(3L, 4L), Tuner.preferFirst(emptyList(), listOf(3L, 4L)))
+    }
+
+    @Test
+    fun qualityLabelFromHeightOrName() {
+        assertEquals("4K", Tuner.qualityLabel(c(1, "PPV", height = 2160)))
+        assertEquals("FHD", Tuner.qualityLabel(c(1, "PPV FHD")))
+        assertEquals(null, Tuner.qualityLabel(c(1, "PPV")))
+    }
+
+    @Test
     fun measuredHeightBeatsTheName() {
         assertEquals(0, Tuner.quality(c(1, "US| PPV FHD", height = 576)))
         assertEquals(3, Tuner.quality(c(1, "US| PPV SD", height = 1080)))

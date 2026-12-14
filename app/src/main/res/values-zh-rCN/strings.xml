@@ -316,6 +316,16 @@
     <string name="captions_override_summary">忽略直播流自带的颜色和字体</string>
     <string name="captions_reset">重置字幕样式</string>
     <string name="captions_preview">字幕看起来是这样的</string>
+    <string name="captions_preset">样式预设</string>
+    <string name="captions_preset_default">默认</string>
+    <string name="captions_preset_large_yellow">大号黄色</string>
+    <string name="captions_preset_outline_white">描边白色</string>
+    <string name="captions_preset_semi_box">半透明底框</string>
+    <string name="captions_preset_my_style">我的样式</string>
+    <string name="captions_preset_custom">自定义</string>
+    <string name="captions_save_my_style">保存为我的样式</string>
+    <string name="captions_save_my_style_summary">记住此外观以便稍后再次选择</string>
+    <string name="captions_save_my_style_replace">替换已保存的外观</string>
     <string name="font_default">默认</string>
     <string name="font_sans">无衬线</string>
     <string name="font_serif">衬线</string>
@@ -416,6 +426,9 @@
     <string name="settings_check_updates_summary">在打开 Tuned 时（最多每小时一次）以及后台刷新时，在 GitHub 上检查新版本</string>
     <string name="settings_gestures">手势</string>
     <string name="settings_gestures_summary">左侧拖动调节亮度，右侧拖动调节音量。双击两侧快进或后退。滑动切换频道。</string>
+    <string name="settings_vod_scrub_preview">拖动预览</string>
+    <string name="settings_vod_scrub_preview_summary">拖动电影或剧集进度时，在进度条旁显示同一流的缩略图。直播电视不会显示</string>
+    <string name="player_scrub_preview">预览 %1$s</string>
     <string name="settings_reconnect">自动重新连接</string>
     <string name="settings_reconnect_summary">直播流中断或网络恢复时，从中断处重新开始</string>
     <string name="gesture_brightness">亮度 %1$d%%</string>

@@ -321,6 +321,16 @@
     <string name="captions_override_summary">Yayının getirdiği renkleri ve yazı tiplerini yok say</string>
     <string name="captions_reset">Altyazı stilini sıfırla</string>
     <string name="captions_preview">Altyazılar böyle görünür</string>
+    <string name="captions_preset">Stil hazır ayarı</string>
+    <string name="captions_preset_default">Varsayılan</string>
+    <string name="captions_preset_large_yellow">Büyük sarı</string>
+    <string name="captions_preset_outline_white">Konturlu beyaz</string>
+    <string name="captions_preset_semi_box">Yarı saydam kutu</string>
+    <string name="captions_preset_my_style">Benim stilim</string>
+    <string name="captions_preset_custom">Özel</string>
+    <string name="captions_save_my_style">Benim stilim olarak kaydet</string>
+    <string name="captions_save_my_style_summary">Sonra tekrar seçmek için bu görünümü hatırla</string>
+    <string name="captions_save_my_style_replace">Kayıtlı görünümü değiştir</string>
     <string name="font_default">Varsayılan</string>
     <string name="font_sans">Sans serif</string>
     <string name="font_serif">Serif</string>
@@ -435,6 +445,9 @@
     <string name="settings_check_updates_summary">Tuned açıldığında (en fazla saatte bir) ve arka plan yenilemeleri sırasında GitHub\'da yeni sürümleri ara</string>
     <string name="settings_gestures">Hareketler</string>
     <string name="settings_gestures_summary">Parlaklık için solda, ses için sağda sürükle. Atlamak için kenarlara iki kez dokun. Kanal değiştirmek için kaydır.</string>
+    <string name="settings_vod_scrub_preview">Kaydırma önizlemeleri</string>
+    <string name="settings_vod_scrub_preview_summary">Film veya bölüm kaydırırken, aynı akıştan çubuğun yanında küçük resim göster. Canlı TV göstermez</string>
+    <string name="player_scrub_preview">%1$s önizlemesi</string>
     <string name="settings_reconnect">Otomatik yeniden bağlan</string>
     <string name="settings_reconnect_summary">Bir yayın koptuğunda veya bağlantı geri geldiğinde kaldığı yerden yeniden başlat</string>
     <string name="gesture_brightness">Parlaklık %%%1$d</string>

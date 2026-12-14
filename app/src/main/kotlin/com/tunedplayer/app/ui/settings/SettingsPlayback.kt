@@ -184,6 +184,11 @@ internal fun PlaybackPage(
             stringResource(R.string.settings_gestures_summary),
         ) { on -> vm.update { it.copy(playerGestures = on) } }
     }
+    SwitchRow(
+        stringResource(R.string.settings_vod_scrub_preview),
+        settings.vodScrubPreview,
+        stringResource(R.string.settings_vod_scrub_preview_summary),
+    ) { on -> vm.update { it.copy(vodScrubPreview = on) } }
     ChoiceRow(
         stringResource(R.string.settings_controls_timeout),
         listOf(2_000, 3_000, 5_000, 8_000),

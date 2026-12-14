@@ -8,7 +8,7 @@ import { FOR_YOU_WORDS, type ForYouWords } from "@tuned/shared/for-you-strings";
 import { heroStep, type HeroBadge, type HeroPick } from "@tuned/shared/for-you";
 import { HERO_ADVANCE_MS } from "@tuned/shared/hero-picks";
 import { liveAt, sportKind, type LiveEvent } from "@tuned/shared/events";
-import { sportIconDataUri } from "@tuned/shared/sport-icons";
+import { SPORT_COLOURS, sportIconDataUri } from "@tuned/shared/sport-icons";
 import * as React from "react";
 import { FlatList, Image, ScrollView, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import type { AppModel, State } from "../app/model";
@@ -487,7 +487,9 @@ function EventShelf({
                     const reminder = state.reminders.some((r) => r.channelId === e.channels[0] && r.start === e.start);
                     const when = live ? t.live : e.timeKnown ? clockOf(e.start) : t.noTime;
                     const action = canTune ? t.autoTune : reminder ? t.reminderSet : t.remindMe;
-                    const glyph = sportIconDataUri(sportKind(e.title), colours.primary);
+                    const sport = sportKind(e.title);
+                    const look = SPORT_COLOURS[sport];
+                    const glyph = sportIconDataUri(sport, look.glyph);
                     return (
                         <Focusable
                             onPress={() => (canTune ? void model.tuneEvent(e.title, e.channels) : void model.toggleEventReminder(e))}
@@ -512,7 +514,7 @@ function EventShelf({
                                             height: dp(88),
                                             alignItems: "center",
                                             justifyContent: "center",
-                                            backgroundColor: colours.card2,
+                                            backgroundColor: look.tile,
                                         }}
                                     >
                                         <Image

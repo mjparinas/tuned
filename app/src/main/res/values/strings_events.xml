@@ -12,10 +12,32 @@
     <string name="events_live">Live</string>
     <!-- An event read from a channel's name that gives no time. Short: it sits where a time would. -->
     <string name="events_no_time">No time</string>
+    <string name="tune_save_title">Save for next time?</string>
+    <!-- %1$s: the channel that just played after Tune. -->
+    <string name="tune_save_body">%1$s worked. Add it to favourites or a list so the next game is one tap away.</string>
+    <string name="tune_save_not_now">Not now</string>
     <string name="events_empty">No games, fights or pay-per-views in the guide for the next day and a half. Refresh the guide in Settings if this looks wrong.</string>
     <plurals name="events_channels">
         <item quantity="one">On %d channel</item>
         <item quantity="other">On %d channels</item>
     </plurals>
     <string name="reminder_event_text">Starting soon. Tap to tune in.</string>
+    <!-- Hub polish: pick a match, see matching channels, then Tune. Store-safe; no sports brand names. -->
+    <string name="events_hub_hint">Pick a match to see matching channels in your playlist, then Tune tries them one at a time.</string>
+    <string name="events_match_hint">Matching channels, best first. Tune tries them one at a time. Tap a row to play that channel only.</string>
+    <string name="events_match_empty">No matching channels in this playlist yet. Refresh the playlist or try Tune anyway from the list.</string>
+    <string name="events_match_guide">In the guide</string>
+    <string name="events_match_played">Played before</string>
+    <string name="events_sport_all">All</string>
+    <string name="events_sport_soccer">Soccer</string>
+    <string name="events_sport_basketball">Basketball</string>
+    <string name="events_sport_hockey">Hockey</string>
+    <string name="events_sport_american_football">American football</string>
+    <string name="events_sport_baseball">Baseball</string>
+    <string name="events_sport_tennis">Tennis</string>
+    <string name="events_sport_boxing">Boxing</string>
+    <string name="events_sport_combat">Combat sports</string>
+    <string name="events_sport_motorsport">Motorsport</string>
+    <string name="events_sport_other">Other</string>
+    <string name="events_sport_empty">No events for this sport in the next day and a half.</string>
 </resources>

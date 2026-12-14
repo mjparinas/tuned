@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.data.AppSettings
+import com.tunedplayer.app.ui.FavouriteGenresRoute
 import com.tunedplayer.app.ui.ProfilesRoute
 import com.tunedplayer.app.ui.common.LocalChannelLocks
 
@@ -31,6 +32,12 @@ internal fun ProfilesPage(
             stringResource(R.string.settings_profiles_summary_one)
         },
         onClick = { onOpen(ProfilesRoute()) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.settings_favourite_genres),
+        stringResource(R.string.settings_favourite_genres_summary),
+        onClick = { onOpen(FavouriteGenresRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     val hasPin by vm.hasPin.collectAsStateWithLifecycle()

@@ -242,6 +242,20 @@ class BrowseScreenshots : Screenshots() {
         },
     )
 
+    /**
+     * For you hero under-card: kind · genre · year · runtime and age badge from the device TMDB cache (SWIPTV-style).
+     * Stays on the hero — do not scroll to shelves. Inspection mode (see [Screenshots.shot]) keeps the carousel from
+     * advancing while device-cache blurbs fill the meta line.
+     */
+    @Test
+    fun forYouHero() = shot(
+        "browse-for-you-hero",
+        HomeRoute,
+        // Meta line from Harbour Town's cached show row (Show · Drama · 2024 · 45m) plus the TV-14 badge.
+        wait = "Show · Drama · 2024 · 45m",
+        settings = DARK.copy(startTab = StartTab.HOME),
+    )
+
     /** For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). */
     @Test
     fun forYouHeroHidden() = shot(
@@ -626,7 +640,7 @@ class BrowseScreenshots : Screenshots() {
     @Config(qualifiers = TV)
     fun searchOnTv() = shot("browse-search-tv", SearchRoute("northern lights"), wait = "Northern Lights")
 
-    @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
+    @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_hub_hint))
 
     /** Pay-per-view slots with no guide: the events come from their names, one with a time and one without. */
     @Test
