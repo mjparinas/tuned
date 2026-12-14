@@ -8,6 +8,10 @@
     <string name="for_you_hero_favourite">Ulubione</string>
     <string name="for_you_hero_popular">Popularne</string>
     <string name="for_you_live_events">Wydarzenia na dziś</string>
+    <string name="for_you_on_now_morning">Teraz rano</string>
+    <string name="for_you_on_now_afternoon">Teraz po południu</string>
+    <string name="for_you_on_now_evening">Teraz wieczorem</string>
+    <string name="for_you_on_now_late">Teraz w nocy</string>
     <string name="for_you_favourite_channels">Ulubione kanały</string>
     <string name="for_you_favourite_movies">Ulubione filmy</string>
     <string name="for_you_favourite_shows">Ulubione seriale</string>

@@ -8,6 +8,10 @@
     <string name="for_you_hero_favourite">Favori</string>
     <string name="for_you_hero_popular">Popüler</string>
     <string name="for_you_live_events">Bugünün canlı etkinlikleri</string>
+    <string name="for_you_on_now_morning">Şu an bu sabah</string>
+    <string name="for_you_on_now_afternoon">Şu an bu öğleden sonra</string>
+    <string name="for_you_on_now_evening">Şu an bu akşam</string>
+    <string name="for_you_on_now_late">Şu an gece</string>
     <string name="for_you_favourite_channels">Favori kanallar</string>
     <string name="for_you_favourite_movies">Favori filmler</string>
     <string name="for_you_favourite_shows">Favori diziler</string>
