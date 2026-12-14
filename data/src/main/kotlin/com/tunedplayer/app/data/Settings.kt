@@ -305,6 +305,11 @@ data class AppSettings(
      */
     val autoReport: Boolean = true,
     val captions: CaptionStyle = CaptionStyle(),
+    /**
+     * Encoded look for Settings › Captions › My style ([CaptionPresets.encode]); blank when never saved. Applying My
+     * style writes the ordinary `cc_*` fields, which sync; this snapshot is backed up so another device can offer it.
+     */
+    val captionsMyStyle: String = "",
     val lastPlaylistSync: Long = 0,
     val lastGuideSync: Long = 0,
     val lastSyncError: String = "",

@@ -313,6 +313,16 @@
     <string name="captions_override_summary">忽略直播流自带的颜色和字体</string>
     <string name="captions_reset">重置字幕样式</string>
     <string name="captions_preview">字幕看起来是这样的</string>
+    <string name="captions_preset">样式预设</string>
+    <string name="captions_preset_default">默认</string>
+    <string name="captions_preset_large_yellow">大号黄色</string>
+    <string name="captions_preset_outline_white">描边白色</string>
+    <string name="captions_preset_semi_box">半透明底框</string>
+    <string name="captions_preset_my_style">我的样式</string>
+    <string name="captions_preset_custom">自定义</string>
+    <string name="captions_save_my_style">保存为我的样式</string>
+    <string name="captions_save_my_style_summary">记住此外观以便稍后再次选择</string>
+    <string name="captions_save_my_style_replace">替换已保存的外观</string>
     <string name="font_default">默认</string>
     <string name="font_sans">无衬线</string>
     <string name="font_serif">衬线</string>

@@ -318,6 +318,16 @@
     <string name="captions_override_summary">Yayının getirdiği renkleri ve yazı tiplerini yok say</string>
     <string name="captions_reset">Altyazı stilini sıfırla</string>
     <string name="captions_preview">Altyazılar böyle görünür</string>
+    <string name="captions_preset">Stil hazır ayarı</string>
+    <string name="captions_preset_default">Varsayılan</string>
+    <string name="captions_preset_large_yellow">Büyük sarı</string>
+    <string name="captions_preset_outline_white">Konturlu beyaz</string>
+    <string name="captions_preset_semi_box">Yarı saydam kutu</string>
+    <string name="captions_preset_my_style">Benim stilim</string>
+    <string name="captions_preset_custom">Özel</string>
+    <string name="captions_save_my_style">Benim stilim olarak kaydet</string>
+    <string name="captions_save_my_style_summary">Sonra tekrar seçmek için bu görünümü hatırla</string>
+    <string name="captions_save_my_style_replace">Kayıtlı görünümü değiştir</string>
     <string name="font_default">Varsayılan</string>
     <string name="font_sans">Sans serif</string>
     <string name="font_serif">Serif</string>
