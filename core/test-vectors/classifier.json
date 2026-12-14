@@ -1,0 +1,31 @@
+{
+  "kind": [
+    { "url": "http://host:8080/live/user/pass/101.ts", "group": "Movies", "expected": "LIVE" },
+    { "url": "http://host:8080/movie/user/pass/202.mkv", "group": "News", "expected": "MOVIE" },
+    { "url": "http://host:8080/series/user/pass/303.mp4", "group": "News", "expected": "SERIES" },
+    { "url": "http://host:8080/user/pass/12345.ts", "group": "UK| Sky Cinema", "expected": "LIVE" },
+    { "url": "http://host:8080/user/pass/12345.m3u8?token=abc", "group": "VOD | Action", "expected": "LIVE" },
+    { "url": "http://host:8080/user/pass/12345", "group": "Movies", "expected": "LIVE" },
+    { "url": "https://cdn.example/film.mp4", "group": "Misc", "expected": "MOVIE" },
+    { "url": "https://cdn.example/ep1.mkv?sig=1", "group": "EN - Series", "expected": "SERIES" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "Movie Channels", "expected": "LIVE" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "24/7 Cartoons", "expected": "LIVE" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "VOD | Action", "expected": "MOVIE" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "Películas 2025", "expected": "MOVIE" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "TV Shows", "expected": "SERIES" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "Séries FR", "expected": "SERIES" },
+    { "url": "https://cdn.example/stream.m3u8", "group": "Sports", "expected": "LIVE" },
+    { "url": "https://cdn.example/film.mp4|User-Agent=VLC", "group": "Misc", "expected": "MOVIE" }
+  ],
+  "isAdult": [
+    { "group": "XXX | Adults", "name": "Channel 1", "expected": true },
+    { "group": "18+ Late Night", "name": "Channel 2", "expected": true },
+    { "group": "Entertainment", "name": "Hentai TV", "expected": true },
+    { "group": "FR | Érotique", "name": "Chaine", "expected": false },
+    { "group": "FR | Erotique", "name": "Chaine", "expected": true },
+    { "group": "Cartoons", "name": "Adult Swim", "expected": false },
+    { "group": "Books", "name": "Young Adult Drama", "expected": false },
+    { "group": "Movies", "name": "New Adult Romance", "expected": false },
+    { "group": "News", "name": "Evening News", "expected": false }
+  ]
+}

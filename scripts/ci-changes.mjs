@@ -33,6 +33,15 @@ export function area(file) {
 const buildsTvCore = (file) => /^(core|gradle)\//.test(file) || /^[^/]+\.gradle\.kts$/.test(file) || file === "gradle.properties";
 
 /**
+ * apple/TunedCore shares cross-platform test vectors in core/test-vectors/ and mirrors :core's rules, so changes under
+ * core/ run the Swift tests too.
+ */
+const buildsApple = (file) => file.startsWith("core/") && !file.endsWith(".md");
+
+/** desktop/mac depends on apple/TunedCore as a local Swift package. */
+const buildsMac = (file) => file.startsWith("apple/TunedCore/") && !file.endsWith(".md");
+
+/**
  * Whether staging should rebuild to refresh the Gradle cache. The Actions cache key comes from the Gradle scripts,
  * the version catalog and the wrapper. A source-only change misses those task outputs and still reuses the rest, so
  * it does not spend three runners rebuilding (2026-12-05).
@@ -61,8 +70,8 @@ export function needs(files) {
         web: areas.has("web") || areas.has("both") || list.includes("desktop/mac/VERSION"),
         tizen: tv || areas.has("tizen"),
         vega: tv || areas.has("vega"),
-        apple: areas.has("apple") || areas.has("both"),
-        mac: areas.has("mac") || areas.has("both"),
+        apple: areas.has("apple") || areas.has("both") || list.some(buildsApple),
+        mac: areas.has("mac") || areas.has("both") || list.some(buildsMac),
     };
 }
 

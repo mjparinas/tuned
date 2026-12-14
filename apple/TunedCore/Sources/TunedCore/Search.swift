@@ -16,6 +16,15 @@ public enum Search {
         return Text.trim(nonWord.replacing(in: marks.replacing(in: decomposed, with: ""), with: " ").lowercased())
     }
 
+    /// Live catalogue search waits until the normalised query has this many characters (Android TV Search everything;
+    /// Melvin, 2026-12-12), so one- and two-letter typing does not thrash huge playlists.
+    public static let minQuery = 3
+
+    /// True once `text` is long enough to run a live search (spaces do not count toward the floor).
+    public static func ready(_ text: String) -> Bool {
+        normalize(text).reduce(0) { $0 + ($1 == " " ? 0 : 1) } >= minQuery
+    }
+
     public static func indexText(_ text: String) -> String {
         let base = normalize(text)
         if base.isEmpty { return base }
