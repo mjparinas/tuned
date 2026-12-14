@@ -68,6 +68,20 @@ class HomeRowsViewModel(
 ) : AndroidViewModel(app) {
     private val container = app.container
 
+    val showForYouHero: StateFlow<Boolean> =
+        container.settings.settings
+            .filterNotNull()
+            .map { it.showForYouHero }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val heroAutoAdvance: StateFlow<Boolean> =
+        container.settings.settings
+            .filterNotNull()
+            .map { it.heroAutoAdvance }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val rows: StateFlow<List<HomeRows.Row>> =
         combine(
@@ -82,6 +96,20 @@ class HomeRowsViewModel(
                 row.id != HomeRows.Id.TRAKT_WATCHLIST || session != null
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeRows.DEFAULT.filter { it.id != HomeRows.Id.TRAKT_WATCHLIST })
+
+    fun setShowForYouHero(on: Boolean) {
+        viewModelScope.launchSafely("HomeRows") {
+            container.settings.update { it.copy(showForYouHero = on) }
+            CloudSyncWorker.schedule(getApplication())
+        }
+    }
+
+    fun setHeroAutoAdvance(on: Boolean) {
+        viewModelScope.launchSafely("HomeRows") {
+            container.settings.update { it.copy(heroAutoAdvance = on) }
+            CloudSyncWorker.schedule(getApplication())
+        }
+    }
 
     fun setVisible(
         id: HomeRows.Id,
@@ -130,6 +158,8 @@ fun HomeRowsScreen(
     vm: HomeRowsViewModel = viewModel(),
 ) {
     val rows by vm.rows.collectAsStateWithLifecycle()
+    val showHero by vm.showForYouHero.collectAsStateWithLifecycle()
+    val autoAdvance by vm.heroAutoAdvance.collectAsStateWithLifecycle()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.settings_home_rows), onBack) }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             Text(
@@ -138,6 +168,16 @@ fun HomeRowsScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
+            SwitchRow(
+                stringResource(R.string.settings_show_for_you_hero),
+                showHero,
+                stringResource(R.string.settings_show_for_you_hero_summary),
+            ) { on -> vm.setShowForYouHero(on) }
+            SwitchRow(
+                stringResource(R.string.settings_hero_auto_advance),
+                autoAdvance,
+                stringResource(R.string.settings_hero_auto_advance_summary),
+            ) { on -> vm.setHeroAutoAdvance(on) }
             if (onOpenCustom != null) {
                 TextButton(onClick = onOpenCustom, modifier = Modifier.padding(horizontal = 8.dp)) {
                     Text(stringResource(R.string.settings_home_carousels_from_rows))

@@ -111,6 +111,8 @@ export const tr: Strings = {
     healthWorking: (n: number) => `${n.toLocaleString("tr")} çalışıyor`,
     healthFailed: (n: number) => `${n.toLocaleString("tr")} başarısız`,
     healthUnsure: (n: number) => `${n.toLocaleString("tr")} değerlendirilmedi`,
+    healthScanHidden: (n: number) => `${n.toLocaleString("tr")} gizlendi`,
+    healthScanRestored: (n: number) => `${n.toLocaleString("tr")} geri geldi`,
     healthStoppedInternet: "İnternet kesildiği için tarama durdu. Bunun için hiçbir kanal suçlanmadı.",
     healthStoppedServer: "Sunucu hiç yayın göndermediği için tarama durdu. Bunun için hiçbir kanal suçlanmadı.",
     healthStoppedBusy:

@@ -190,6 +190,12 @@
     <string name="profile_delete_confirm">Apagar %1$s? Os favoritos, o histórico e a lista para assistir depois também vão embora.</string>
     <string name="profile_delete_button">Apagar</string>
     <string name="profile_switch">Trocar de perfil</string>
+    <string name="profile_menu">Menu do perfil</string>
+    <string name="profile_menu_incognito">Menu do perfil, Incógnito ligado</string>
+    <string name="profile_menu_title">Perfil</string>
+    <string name="profile_switch_playlist">Trocar de lista</string>
+    <string name="profile_incognito">Incógnito</string>
+    <string name="profile_incognito_summary">Não guardar Continuar a ver, o histórico nem o scrobble enquanto isto estiver ligado. Os favoritos continuam a funcionar.</string>
     <string name="settings_profiles">Perfis</string>
     <string name="settings_profiles_summary_one">Adicione pessoas e perfis infantis, cada um com seus favoritos e histórico</string>
     <string name="settings_guide_in_list">Mostrar o que está passando na lista de canais</string>

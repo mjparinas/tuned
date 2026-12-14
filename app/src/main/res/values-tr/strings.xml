@@ -186,6 +186,12 @@
     <string name="profile_delete_confirm">%1$s silinsin mi? Favorileri, geçmişi ve sonra izle listesi de silinir.</string>
     <string name="profile_delete_button">Sil</string>
     <string name="profile_switch">Profil değiştir</string>
+    <string name="profile_menu">Profil menüsü</string>
+    <string name="profile_menu_incognito">Profil menüsü, Gizli açık</string>
+    <string name="profile_menu_title">Profil</string>
+    <string name="profile_switch_playlist">Oynatma listesini değiştir</string>
+    <string name="profile_incognito">Gizli</string>
+    <string name="profile_incognito_summary">Açıkken İzlemeye devam et, geçmiş veya scrobble kaydedilmez. Favoriler çalışmaya devam eder.</string>
     <string name="settings_profiles">Profiller</string>
     <string name="settings_profiles_summary_one">Her birinin kendi favorileri ve geçmişi olan kişi ve çocuk profilleri ekle</string>
     <string name="settings_guide_in_list">Kanal listesinde ne oynadığını göster</string>

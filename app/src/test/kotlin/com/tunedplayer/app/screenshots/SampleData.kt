@@ -9,6 +9,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import coil3.Image
 import coil3.asImage
+import com.tunedplayer.app.core.CatchUp
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.ProgrammeGenre
@@ -16,6 +17,7 @@ import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.FavouriteShows
+import com.tunedplayer.app.data.db.CatchUpEntity
 import com.tunedplayer.app.data.db.CatchUpItemEntity
 import com.tunedplayer.app.data.db.CurrentProfileEntity
 import com.tunedplayer.app.data.db.DownloadEntity
@@ -105,24 +107,9 @@ object SampleData {
         ShowGroups.rebuild(db)
 
         val start = now - now % (HOUR / 2) - HOUR / 2
-        db.programmes().insertAll(
-            channels.indices.flatMap { i ->
-                schedule.indices.map { slot ->
-                    val (title, description) = schedule[(slot + i) % schedule.size]
-                    ProgrammeEntity(
-                        channelId = "ch$i",
-                        start = start + slot * HOUR,
-                        stop = start + (slot + 1) * HOUR,
-                        title = title,
-                        description = description,
-                        genre = scheduleGenres[(slot + i) % schedule.size]?.code ?: 0,
-                    )
-                }
-            },
-        )
+        db.programmes().insertAll(guideProgrammes(start))
         GuideSearchIndex.fillIfMissing(db)
-        // Two channels keep recordings and one was watched, so Live TV's filters have Catch-up and Recently watched.
-        db.catchUp().insertItems(listOf(CatchUpItemEntity(1), CatchUpItemEntity(8)))
+        seedCatchUp(db)
         db.library().saveProgress(HistoryEntity(4, positionMs = 0, durationMs = 0, watchedAt = now - 3))
         db.library().addFavourite(FavouriteEntity(1, now))
         db.library().addFavourite(FavouriteEntity(4, now))
@@ -143,6 +130,55 @@ object SampleData {
             harbour.dropLast(2).map { SeenEpisodeEntity(it.id, it.showKey!!, Profiles.FIRST) },
         )
         seedDownloads(db, items, now)
+    }
+
+    /** Near-term schedule for every channel, plus past days on catch-up channels for the day-grouped guide page. */
+    private fun guideProgrammes(start: Long): List<ProgrammeEntity> {
+        val day = 24 * HOUR
+        val programmes =
+            channels.indices
+                .flatMap { i ->
+                    schedule.indices.map { slot ->
+                        val (title, description) = schedule[(slot + i) % schedule.size]
+                        ProgrammeEntity(
+                            channelId = "ch$i",
+                            start = start + slot * HOUR,
+                            stop = start + (slot + 1) * HOUR,
+                            title = title,
+                            description = description,
+                            genre = scheduleGenres[(slot + i) % schedule.size]?.code ?: 0,
+                        )
+                    }
+                }.toMutableList()
+        listOf(0, 7).forEach { i ->
+            (1..2).forEach { daysAgo ->
+                schedule.indices.take(3).forEach { slot ->
+                    val (title, description) = schedule[(slot + i + 2) % schedule.size]
+                    val pastStart = start - daysAgo * day + slot * HOUR
+                    programmes +=
+                        ProgrammeEntity(
+                            channelId = "ch$i",
+                            start = pastStart,
+                            stop = pastStart + HOUR,
+                            title = title,
+                            description = description,
+                            genre = scheduleGenres[(slot + i + 2) % schedule.size]?.code ?: 0,
+                        )
+                }
+            }
+        }
+        return programmes
+    }
+
+    /** Two channels keep recordings, so Live TV's Catch-up filter and the guide logo strip have something to show. */
+    private suspend fun seedCatchUp(db: TunedDatabase) {
+        db.catchUp().insertItems(listOf(CatchUpItemEntity(1), CatchUpItemEntity(8)))
+        db.catchUp().insertAll(
+            listOf(
+                CatchUpEntity(CatchUp.key("http://example.invalid/1"), days = 7),
+                CatchUpEntity(CatchUp.key("http://example.invalid/8"), days = 7),
+            ),
+        )
     }
 
     /**
@@ -178,7 +214,7 @@ object SampleData {
         now: Long,
     ) {
         val age = listOf("TV-14", "TV-PG", "TV-MA", "TV-Y7")
-        shows.map { it.first }.filter { it != NO_POSTER }.forEachIndexed { i, show ->
+        shows.filter { it.first != NO_POSTER }.forEachIndexed { i, (show, genre, _) ->
             val featured = i == 0
             db.metadata().upsert(
                 MetadataEntity(
@@ -193,8 +229,9 @@ object SampleData {
                     poster = poster(show),
                     // A drawn banner so the TV show's cinematic hero has a backdrop like a film.
                     backdrop = still(show),
-                    genres = "",
-                    runtime = null,
+                    // Seeds the For you hero meta line (kind · genre · year · runtime · age badge).
+                    genres = genre,
+                    runtime = if (featured) "45m" else null,
                     cast = "",
                     trailer = null,
                     fetchedAt = now,

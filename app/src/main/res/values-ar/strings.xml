@@ -202,6 +202,12 @@
     <string name="profile_delete_confirm">حذف %1$s؟ تُحذف معه المفضّلة والسجل وقائمة المشاهدة لاحقًا.</string>
     <string name="profile_delete_button">حذف</string>
     <string name="profile_switch">تبديل الملف الشخصي</string>
+    <string name="profile_menu">قائمة الملف الشخصي</string>
+    <string name="profile_menu_incognito">قائمة الملف الشخصي، التصفح المتخفي قيد التشغيل</string>
+    <string name="profile_menu_title">الملف الشخصي</string>
+    <string name="profile_switch_playlist">تبديل قائمة التشغيل</string>
+    <string name="profile_incognito">التصفح المتخفي</string>
+    <string name="profile_incognito_summary">لا يحفظ متابعة المشاهدة أو السجل أو السكروبلة أثناء التفعيل. المفضلة ما زالت تعمل.</string>
     <string name="settings_profiles">الملفات الشخصية</string>
     <string name="settings_profiles_summary_one">أضف ملفات شخصية للأشخاص والأطفال، لكلٍّ منها مفضّلته وسجله</string>
     <string name="settings_guide_in_list">عرض ما يُبث في قائمة القنوات</string>

@@ -122,7 +122,9 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         int("tv_offset_y", { tvOffsetY }) { copy(tvOffsetY = it) },
         float("tv_zoom", { tvZoom }) { copy(tvZoom = it) },
         // Start and lists
-        choice("start_tab", { startTab }) { copy(startTab = it) },
+        // Open on stays on this device (phone vs TV often want different tabs); a backup that still carries the old
+        // synced value seeds once in SettingsRepository.restore (docs/decisions/home.md).
+        choice("start_tab", { startTab }) { copy(startTab = it) }.notBackedUp(),
         int("last_tab", { lastTab }) { copy(lastTab = it) }.notBackedUp(),
         bool("show_guide_in_list", { showGuideInList }) { copy(showGuideInList = it) },
         bool("live_grid", { liveGrid }) { copy(liveGrid = it) },
@@ -139,6 +141,9 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("app_shortcuts", { appShortcuts }) { copy(appShortcuts = it) },
         bool("recent_searches", { recentSearches }) { copy(recentSearches = it) },
         bool("search_all_playlists", { searchAllPlaylists }) { copy(searchAllPlaylists = it) },
+        // For you density: Featured hero and its auto-advance (docs/decisions/home.md › Home density). Synced.
+        bool("show_for_you_hero", { showForYouHero }) { copy(showForYouHero = it) },
+        bool("hero_auto_advance", { heroAutoAdvance }) { copy(heroAutoAdvance = it) },
         // What's hidden
         stringSet("hidden_regions", { hiddenRegions }) { copy(hiddenRegions = it) },
         stringSet("seen_regions", { seenRegions }) { copy(seenRegions = it) }.notBackedUp(),

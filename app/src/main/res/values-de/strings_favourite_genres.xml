@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Lieblingsgenres</string>
+    <string name="settings_favourite_genres_summary">Genres für Für-dich-Reihen in diesem Profil wählen</string>
+    <string name="settings_favourite_genres_hint">Für dich zeigt für jedes gewählte Genre eine Reihe „Weil du … magst“, aus Titeln, die schon auf diesem Gerät sind. Leer lassen für keine Genre-Reihen. Änderungen synchronisieren mit deinem Tuned-Konto.</string>
+    <string name="settings_favourite_genres_hint_kids">In einem Kinderprofil gibt es nur familienfreundliche Genres. Für dich zeigt für jedes gewählte Genre eine Reihe „Weil du … magst“. Leer lassen für keine Genre-Reihen.</string>
+    <string name="settings_favourite_genres_clear">Löschen</string>
+    <string name="for_you_because_you_like">Weil du %1$s magst</string>
+</resources>
