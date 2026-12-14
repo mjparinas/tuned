@@ -1,6 +1,44 @@
 {
   "releases": [
     {
+      "version": "2.48.0",
+      "date": "2026-12-13",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Sport glyphs on For you live events"
+        },
+        {
+          "kind": "new",
+          "text": "Add Custom Home Collections and Live events carousels"
+        },
+        {
+          "kind": "new",
+          "text": "Quiet new-episode notices after playlist refresh"
+        },
+        {
+          "kind": "new",
+          "text": "Add opt-in Settings Help with How to… and common snags"
+        },
+        {
+          "kind": "new",
+          "text": "Genres chip and For you shelves on Samsung and Vega"
+        },
+        {
+          "kind": "new",
+          "text": "Draw PGS, VobSub and DVB image captions in the player"
+        },
+        {
+          "kind": "new",
+          "text": "Add More with… cast discovery shelf on For you"
+        },
+        {
+          "kind": "fixed",
+          "text": "Origin/staging into bitmap subtitles"
+        }
+      ]
+    },
+    {
       "version": "2.47.0",
       "date": "2026-12-13",
       "changes": [
