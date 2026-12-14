@@ -18,8 +18,8 @@
     </plurals>
     <string name="reminder_event_text">Commence bientôt. Touchez pour regarder.</string>
     <string name="events_hub_hint">Choisissez un match pour voir les chaînes correspondantes dans votre liste, puis Tune les essaie une par une.</string>
-    <string name="events_match_hint">Chaînes correspondantes, les meilleures d'abord. Tune les essaie une par une. Touchez une ligne pour lire seulement cette chaîne.</string>
-    <string name="events_match_empty">Aucune chaîne correspondante dans cette liste pour l'instant. Actualisez la liste ou essayez Tune depuis la liste.</string>
+    <string name="events_match_hint">Chaînes correspondantes, les meilleures d\'abord. Tune les essaie une par une. Touchez une ligne pour lire seulement cette chaîne.</string>
+    <string name="events_match_empty">Aucune chaîne correspondante dans cette liste pour l\'instant. Actualisez la liste ou essayez Tune depuis la liste.</string>
     <string name="events_match_guide">Dans le guide</string>
     <string name="events_match_played">Déjà lue</string>
     <string name="events_sport_all">Tous</string>
