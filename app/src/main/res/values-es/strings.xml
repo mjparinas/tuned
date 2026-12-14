@@ -461,6 +461,9 @@
     <string name="settings_check_updates_summary">Busca versiones nuevas en GitHub al abrir Tuned (como mucho cada hora) y durante las actualizaciones en segundo plano</string>
     <string name="settings_gestures">Gestos</string>
     <string name="settings_gestures_summary">Desliza a la izquierda para el brillo y a la derecha para el volumen. Toca dos veces los lados para saltar. Desliza para cambiar de canal.</string>
+    <string name="settings_vod_scrub_preview">Vistas previas al desplazarse</string>
+    <string name="settings_vod_scrub_preview_summary">Al desplazarte por una película o episodio, muestra una miniatura junto a la barra desde el mismo stream. La TV en directo no muestra ninguna</string>
+    <string name="player_scrub_preview">Vista previa en %1$s</string>
     <string name="settings_reconnect">Reconectar automáticamente</string>
     <string name="settings_reconnect_summary">Cuando una emisión se corta o vuelve la conexión, la reanuda donde estaba</string>
     <string name="gesture_brightness">Brillo %1$d%%</string>

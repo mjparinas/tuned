@@ -480,6 +480,9 @@
     <string name="settings_check_updates_summary">Sprawdzaj nowe wersje na GitHubie przy otwarciu Tuned (najwyżej co godzinę) i podczas odświeżania w tle</string>
     <string name="settings_gestures">Gesty</string>
     <string name="settings_gestures_summary">Przeciągnij po lewej, aby zmienić jasność, po prawej, aby zmienić głośność. Stuknij dwukrotnie boki, aby przeskoczyć. Przesuń, aby zmienić kanał.</string>
+    <string name="settings_vod_scrub_preview">Podglądy podczas przewijania</string>
+    <string name="settings_vod_scrub_preview_summary">Podczas przewijania filmu lub odcinka pokaż miniaturę przy pasku z tego samego strumienia. Telewizja na żywo jej nie pokazuje</string>
+    <string name="player_scrub_preview">Podgląd o %1$s</string>
     <string name="settings_reconnect">Łącz ponownie automatycznie</string>
     <string name="settings_reconnect_summary">Gdy strumień się urwie lub wróci połączenie, wznów od miejsca, w którym był</string>
     <string name="gesture_brightness">Jasność %1$d%%</string>

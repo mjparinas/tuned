@@ -480,6 +480,9 @@
     <string name="settings_check_updates_summary">Искать новые версии на GitHub при открытии Tuned (не чаще раза в час) и во время фоновых обновлений</string>
     <string name="settings_gestures">Жесты</string>
     <string name="settings_gestures_summary">Проведите слева для яркости, справа для громкости. Дважды коснитесь краёв для перемотки. Смахните, чтобы сменить канал.</string>
+    <string name="settings_vod_scrub_preview">Превью при перемотке</string>
+    <string name="settings_vod_scrub_preview_summary">При перемотке фильма или серии показывать миниатюру у полосы из того же потока. В прямом эфире не показывается</string>
+    <string name="player_scrub_preview">Превью на %1$s</string>
     <string name="settings_reconnect">Переподключаться автоматически</string>
     <string name="settings_reconnect_summary">Когда поток обрывается или подключение возвращается, продолжать с того же места</string>
     <string name="gesture_brightness">Яркость %1$d %%</string>
