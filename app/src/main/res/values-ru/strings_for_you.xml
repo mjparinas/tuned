@@ -20,5 +20,7 @@
     <string name="for_you_popular_movies">Популярные фильмы</string>
     <string name="for_you_popular_shows">Популярные сериалы</string>
     <string name="for_you_hero_page">Название %1$d из %2$d</string>
+    <string name="for_you_kind_movie">Фильм</string>
+    <string name="for_you_kind_show">Сериал</string>
     <string name="for_you_customize">Настроить</string>
 </resources>

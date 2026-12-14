@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_favourite_genres">Favourite genres</string>
+    <string name="settings_favourite_genres_summary">Pick genres for For you shelves on this profile</string>
+    <string name="settings_favourite_genres_hint">For you shows a “Because you like…” shelf for each genre you pick, from titles already on this device. Leave them empty for no genre shelves. Changes sync with your Tuned account.</string>
+    <string name="settings_favourite_genres_hint_kids">Only family-safe genres are offered on a kids profile. For you shows a “Because you like…” shelf for each one you pick. Leave them empty for no genre shelves.</string>
+    <string name="settings_favourite_genres_clear">Clear</string>
+    <string name="for_you_because_you_like">Because you like %1$s</string>
+</resources>
