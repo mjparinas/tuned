@@ -9,8 +9,10 @@
         <item quantity="one">%1$s · %2$d kayıtlı</item>
         <item quantity="other">%1$s · %2$d kayıtlı</item>
     </plurals>
+    <string name="playlists_manage">Yönet</string>
     <string name="playlists_add">Liste ekle</string>
-    <string name="playlists_help">İzlemek için bir listeye dokun. Tuned aynı anda bir listenin kanallarını tutar, bu yüzden geçiş yapmak diğerini indirir.</string>
+    <string name="playlists_help">İzlemek için bir listeye dokun. Tuned aynı anda bir listenin kanallarını tutar — listeler asla karışmaz. Anında liste değiştirmeyle bu cihazdaki bir kopya hemen geri gelir.</string>
+    <string name="playlists_switcher_help">İzlemek için bir liste seç. Tuned kullanımda bir katalog tutar — asla karışık bir «tüm listeler» listesi değil.</string>
     <string name="playlists_active">Kullanımda</string>
     <string name="playlists_rename">Yeniden adlandır</string>
     <string name="playlists_edit">Düzenle</string>

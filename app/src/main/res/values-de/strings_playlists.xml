@@ -9,8 +9,10 @@
         <item quantity="one">%1$s · %2$d gespeichert</item>
         <item quantity="other">%1$s · %2$d gespeichert</item>
     </plurals>
+    <string name="playlists_manage">Verwalten</string>
     <string name="playlists_add">Playlist hinzufügen</string>
-    <string name="playlists_help">Tippe auf eine Playlist, um sie anzusehen. Tuned behält die Sender von jeweils einer Playlist, daher lädt ein Wechsel die andere herunter.</string>
+    <string name="playlists_help">Tippe auf eine Playlist, um sie anzusehen. Tuned behält die Sender von jeweils einer Playlist — Listen mischen sich nie. Mit Sofortigem Playlist-Wechsel kommt eine Kopie auf diesem Gerät sofort zurück.</string>
+    <string name="playlists_switcher_help">Wähle eine Playlist zum Ansehen. Tuned behält einen Katalog in Verwendung — nie eine gemischte „Alle Playlists“-Liste.</string>
     <string name="playlists_active">Aktiv</string>
     <string name="playlists_rename">Umbenennen</string>
     <string name="playlists_edit">Bearbeiten</string>
