@@ -5,10 +5,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Regions
@@ -19,6 +21,7 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.FavouriteGenresRoute
 import com.tunedplayer.app.ui.FavouriteOrderRoute
+import com.tunedplayer.app.ui.HiddenChannelsRoute
 import com.tunedplayer.app.ui.HiddenGroupsRoute
 import com.tunedplayer.app.ui.HomeCarouselsRoute
 import com.tunedplayer.app.ui.HomeRowsRoute
@@ -146,6 +149,7 @@ internal fun ChannelsPage(
         settings.skipHiddenAtImport,
         stringResource(R.string.settings_skip_hidden_at_import_summary),
     ) { on -> vm.setSkipHiddenAtImport(on) }
+    val hiddenChannelsCount by vm.hiddenChannelsCount.collectAsStateWithLifecycle()
     SettingRow(
         stringResource(R.string.settings_hidden_groups),
         if (settings.hiddenGroups.isEmpty()) {
@@ -154,6 +158,16 @@ internal fun ChannelsPage(
             pluralStringResource(R.plurals.groups_hidden, settings.hiddenGroups.size, settings.hiddenGroups.size)
         },
         onClick = { onOpen(HiddenGroupsRoute) },
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+    SettingRow(
+        stringResource(R.string.settings_hidden_channels),
+        if (hiddenChannelsCount == 0) {
+            stringResource(R.string.settings_hidden_channels_none)
+        } else {
+            pluralStringResource(R.plurals.channels_hidden, hiddenChannelsCount, hiddenChannelsCount)
+        },
+        onClick = { onOpen(HiddenChannelsRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
     SwitchRow(

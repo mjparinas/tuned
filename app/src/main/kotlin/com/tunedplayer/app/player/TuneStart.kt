@@ -5,87 +5,79 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.R
-import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.TuneRepository
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 
-internal class TuneSources(
-    val db: TunedDatabase,
-    val tune: TuneRepository,
-    val settings: () -> AppSettings,
-)
-
-internal class TuneUi(
-    val chrome: TuneChrome,
-    val loading: PlayerLoading,
-    val player: () -> ExoPlayer?,
-    val finishEmpty: () -> Unit,
-)
-
-internal class TuneMutations(
-    val onDead: (Long) -> Unit,
-    val setQueue: (List<ItemEntity>) -> Unit,
-    val setAutoTune: (AutoTune) -> Unit,
-    val startFirst: suspend (ItemEntity) -> Unit,
-)
-
 /**
- * Starts auto-tune from an event query: load ranked candidates, build [AutoTune], and flash [TuneChrome] when a channel
- * lands. Keeps the wiring out of [PlayerActivity] so that file stays under detekt's LargeClass limit.
+ * Builds the auto-tune queue and [AutoTune] listener so [PlayerActivity] stays under detekt's LargeClass limit.
+ * Prefers known Live-event channel ids when present, then title-search hits.
  */
 internal object TuneStart {
-    suspend fun begin(
+    data class Result(
+        val queue: List<ItemEntity>,
+        val tuner: AutoTune,
+    )
+
+    data class Request(
+        val query: String,
+        val preferChannels: List<Long>,
+        val timeoutMs: Long,
+        val minHeight: Int,
+    )
+
+    data class Hooks(
+        val queueSize: () -> Int,
+        val onStatusClear: () -> Unit,
+        val onStatusTrying: (position: Int, total: Int) -> Unit,
+        val onFlashNext: () -> Unit,
+        val onDead: (Long) -> Unit,
+        val onFound: () -> Unit,
+    )
+
+    suspend fun prepare(
         activity: ComponentActivity,
-        query: String,
-        sources: TuneSources,
-        ui: TuneUi,
-        mutations: TuneMutations,
-    ) {
-        val ids = sources.tune.candidates(query)
-        val byId =
-            sources.db
-                .items()
-                .getAll(ids)
-                .associateBy { it.id }
+        db: TunedDatabase,
+        tune: TuneRepository,
+        request: Request,
+        hooks: Hooks,
+    ): Result? {
+        val ids = tune.candidates(request.query, request.preferChannels)
+        val byId = db.items().getAll(ids).associateBy { it.id }
         val queue = ids.mapNotNull(byId::get)
         if (queue.isEmpty()) {
-            Toast.makeText(activity, activity.getString(R.string.tune_nothing_found, query), Toast.LENGTH_LONG).show()
-            ui.finishEmpty()
-            return
+            Toast.makeText(activity, activity.getString(R.string.tune_nothing_found, request.query), Toast.LENGTH_LONG).show()
+            return null
         }
-        mutations.setQueue(queue)
-        val settings = sources.settings()
         val tuner =
             AutoTune(
                 scope = activity.lifecycleScope,
-                tune = sources.tune,
-                timeoutMs = settings.tuneTimeoutMs.toLong(),
-                minHeight = settings.tuneMinHeight,
+                tune = tune,
+                timeoutMs = request.timeoutMs,
+                minHeight = request.minHeight,
                 onStatus = { position ->
                     if (position == null) {
-                        ui.loading.clear()
-                        ui.chrome.flashSettled(
-                            ui
-                                .player()
-                                ?.currentMediaItem
-                                ?.mediaId
-                                ?.toLongOrNull(),
-                        )
+                        hooks.onStatusClear()
+                        hooks.onFlashNext()
                     } else {
-                        ui.loading.show(activity.getString(R.string.tune_trying, position, queue.size), busy = true)
+                        hooks.onStatusTrying(position, hooks.queueSize())
                     }
                 },
                 onGiveUp = {
-                    Toast.makeText(activity, activity.getString(R.string.tune_none, query), Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, activity.getString(R.string.tune_none, request.query), Toast.LENGTH_LONG).show()
                 },
-                onDead = mutations.onDead,
+                onDead = hooks.onDead,
+                onFound = hooks.onFound,
             )
-        mutations.setAutoTune(tuner)
-        mutations.startFirst(queue.first())
-        val exo = requireNotNull(ui.player())
-        tuner.player = exo
-        exo.addListener(tuner)
+        return Result(queue, tuner)
+    }
+
+    fun attach(
+        tuner: AutoTune,
+        player: ExoPlayer,
+    ) {
+        tuner.player = player
+        player.addListener(tuner)
         tuner.begin()
     }
 }

@@ -1,5 +1,6 @@
 package com.tunedplayer.app.ui.browse
 
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,5 +31,11 @@ class HeroCarouselTest {
     fun metaLineSkipsBlankParts() {
         assertEquals("Show · 2024", heroMetaLine("Show", "  ", "2024", null))
         assertEquals("", heroMetaLine(null, null, null, null))
+    }
+
+    @Test
+    fun heroHeightIsAFixedShareOfTheWindow() {
+        assertEquals(268.8f, heroCarouselHeight(480.dp).value, 0.01f)
+        assertEquals(448f, heroCarouselHeight(800.dp).value, 0.01f)
     }
 }

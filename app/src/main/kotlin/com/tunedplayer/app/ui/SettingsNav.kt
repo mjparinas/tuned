@@ -10,6 +10,7 @@ import com.tunedplayer.app.ui.settings.DeveloperLogScreen
 import com.tunedplayer.app.ui.settings.FavouriteGenresScreen
 import com.tunedplayer.app.ui.settings.FavouriteOrderScreen
 import com.tunedplayer.app.ui.settings.HelpScreen
+import com.tunedplayer.app.ui.settings.HiddenChannelsScreen
 import com.tunedplayer.app.ui.settings.HiddenGroupsScreen
 import com.tunedplayer.app.ui.settings.HomeCarouselsScreen
 import com.tunedplayer.app.ui.settings.HomeRowsScreen
@@ -37,6 +38,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object RegionSettingsRoute
 
 @Serializable data object HiddenGroupsRoute
+
+@Serializable data object HiddenChannelsRoute
 
 @Serializable data object ChannelHealthRoute
 
@@ -92,6 +95,9 @@ fun NavGraphBuilder.settingsScreens(app: AppNav) {
     }
     composable<HiddenGroupsRoute> {
         HiddenGroupsScreen(settings = app.settings, onBack = { app.nav.popBackStack() })
+    }
+    composable<HiddenChannelsRoute> {
+        HiddenChannelsScreen(onBack = { app.nav.popBackStack() })
     }
     composable<ChannelHealthRoute> {
         ChannelHealthScreen(settings = app.settings, onBack = { app.nav.popBackStack() })

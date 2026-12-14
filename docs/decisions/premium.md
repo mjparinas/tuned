@@ -16,7 +16,7 @@ Tuned is free with no ads, and a Premium unlock covers the power features. Melvi
 Play's rules cover "any content your app displays or links to", and pay-TV companies file takedowns against players that ship no content. So a store build looks like a pure player:
 
 - No provider is filled in or named anywhere. That is why the server field is empty in `play`.
-- The listing, screenshots and feature graphic name no channel, network, provider, league, team, fight or film. Screenshots come from a made-up demo playlist, never a real one.
+- The listing, screenshots and feature graphic name no channel, network, provider, league, team, fight or film. Screenshots come from a made-up demo playlist, never a real one. Melvin, 2026-12-13: that ban is for store screenshots and listing copy only — the running app may show team badges and sports names from the person's guide and TheSportsDB ([events](events.md)).
 - The listing and sign-in say Tuned includes no content and needs the person's own playlist.
 
 **Play Console sign-in details** (Melvin, 2026-11-23: reviewers need a playlist without a real provider). Declare the app restricted (**Yes**), then point reviewers at the public review M3U at `https://www.tunedplayer.com/review/playlist.m3u` (`devices/api/review/playlist.mjs`, body in `devices/lib/review-playlist.mjs`): Welcome → Playlist link → that URL. It lists a few open demo clips only (Apple BipBop, Mux's test HLS, W3C's Sintel trailer, Tears of Steel), no login, not in the sitemap or robots, and never linked from the landing page. Premium still needs Play license testing (reviewers can't buy or use the trial).

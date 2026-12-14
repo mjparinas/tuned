@@ -98,6 +98,8 @@ internal fun LiveTab(
     focusReturn: Int = 0,
     /** On a TV, the channel the remote moves onto, for the details beside the list. */
     onFocusChannel: ((ChannelWithNow) -> Unit)? = null,
+    /** Phone long-press: hides a single channel with Undo (null on kids profiles). */
+    onHideChannel: ((ChannelWithNow) -> Unit)? = null,
 ) {
     val mode =
         LiveGuide.mode(
@@ -127,6 +129,7 @@ internal fun LiveTab(
                     onPlay = playFromList,
                     onOpenGuide = onOpenGuide,
                     onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                    onHideChannel = onHideChannel,
                 )
                 NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
                 NoPicks(channels, vm, ContentKind.LIVE)
@@ -147,6 +150,7 @@ internal fun LiveTab(
                     onPlay = playFromList,
                     onOpenGuide = onOpenGuide,
                     onToggleFavourite = { id, was -> vm.toggleFavourite(id, was) },
+                    onHideChannel = onHideChannel,
                 )
                 NoMatches(channels, vm, ContentKind.LIVE, onSearchEverything)
                 NoPicks(channels, vm, ContentKind.LIVE)
@@ -166,6 +170,7 @@ internal fun LiveTab(
                 onSearchEverything,
                 focusReturn,
                 onFocusChannel,
+                onHideChannel,
             )
         }
     }
@@ -184,6 +189,7 @@ private fun LiveList(
     onSearchEverything: (String) -> Unit,
     focusReturn: Int,
     onFocusChannel: ((ChannelWithNow) -> Unit)?,
+    onHideChannel: ((ChannelWithNow) -> Unit)?,
 ) {
     val channels = vm.channels.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
@@ -285,6 +291,7 @@ private fun LiveList(
                                     } else {
                                         null
                                     },
+                                onHide = onHideChannel?.let { hide -> { hide(channel) } },
                             )
                         }
                     }
@@ -365,6 +372,7 @@ private fun ChannelRow(
     onRename: (() -> Unit)?,
     onChangeLogo: (() -> Unit)?,
     onStartSelect: (() -> Unit)?,
+    onHide: (() -> Unit)?,
     /** On a TV, where the remote's focus comes back to ([tvFocusItem]). */
     modifier: Modifier = Modifier,
 ) {
@@ -474,6 +482,7 @@ private fun ChannelRow(
                 channelId = channel.id,
                 onRename = onRename,
                 onChangeLogo = onChangeLogo,
+                onHide = onHide,
             )
         }
     }

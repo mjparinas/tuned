@@ -23,6 +23,7 @@ internal fun ChannelLongPressMenu(
     channelId: Long,
     onRename: (() -> Unit)? = null,
     onChangeLogo: (() -> Unit)? = null,
+    onHide: (() -> Unit)? = null,
 ) {
     val locks = LocalChannelLocks.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
@@ -65,6 +66,15 @@ internal fun ChannelLongPressMenu(
                 onClick = {
                     onDismiss()
                     locks.setChannel(channelId, !locked)
+                },
+            )
+        }
+        if (onHide != null) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.channel_hide)) },
+                onClick = {
+                    onDismiss()
+                    onHide()
                 },
             )
         }

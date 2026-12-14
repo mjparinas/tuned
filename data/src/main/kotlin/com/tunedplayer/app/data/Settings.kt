@@ -254,6 +254,12 @@ data class AppSettings(
     /** Headphone, Bluetooth and remote media buttons and the Assistant control the player (Settings › Player). */
     val mediaButtons: Boolean = true,
     val playerGestures: Boolean = true,
+    /**
+     * Films and episodes: while scrubbing, show a thumbnail near the seek bar from the same Media3 player (never a
+     * second stream). On by default — Media3 scrubbing mode is cheap on the one connection; off if unbuffered seeks
+     * feel too heavy. Live TV never shows a scrub preview.
+     */
+    val vodScrubPreview: Boolean = true,
     val autoReconnect: Boolean = true,
     val landscapePlayback: Boolean = true,
     /** The player's aspect button; the last choice sticks. */
@@ -305,6 +311,11 @@ data class AppSettings(
      */
     val autoReport: Boolean = true,
     val captions: CaptionStyle = CaptionStyle(),
+    /**
+     * Encoded look for Settings › Captions › My style ([CaptionPresets.encode]); blank when never saved. Applying My
+     * style writes the ordinary `cc_*` fields, which sync; this snapshot is backed up so another device can offer it.
+     */
+    val captionsMyStyle: String = "",
     val lastPlaylistSync: Long = 0,
     val lastGuideSync: Long = 0,
     val lastSyncError: String = "",

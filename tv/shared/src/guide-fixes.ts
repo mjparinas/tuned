@@ -58,7 +58,7 @@ export function guideFixesFromBackup(text: string | null): GuideFixMap {
 }
 
 /** Per-channel fixes from an opened sync copy (`copy.guideFixes`). */
-export function guideFixesFromCopy(copy: Row | null | undefined): GuideFixMap {
+function guideFixesFromCopy(copy: Row | null | undefined): GuideFixMap {
     if (!copy) return NO_FIXES;
     const out: Record<string, GuideFix> = {};
     for (const row of rows(copy.guideFixes)) {

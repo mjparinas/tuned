@@ -1,6 +1,7 @@
 package com.tunedplayer.app.player
 
 import androidx.media3.common.PlaybackException
+import com.tunedplayer.app.R
 import com.tunedplayer.app.player.PlayerFailure.Trouble
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -27,5 +28,6 @@ class PlayerFailureTest {
         assertEquals(Trouble.Format, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
         assertEquals(Trouble.Other, PlayerFailure.troubleOf(PlaybackException.ERROR_CODE_UNSPECIFIED))
         assertEquals(Trouble.Other, PlayerFailure.troubleOf(null))
+        assertEquals(R.string.player_error_start, Trouble.StartFailed.words)
     }
 }

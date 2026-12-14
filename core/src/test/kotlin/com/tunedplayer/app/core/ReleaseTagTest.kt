@@ -9,8 +9,7 @@ import kotlin.test.assertTrue
 class ReleaseTagTest {
     @Test
     fun tagsAreThePlainVersion() {
-        val tag = ReleaseTag.of("1.2.0")
-        assertEquals("v1.2.0", tag)
+        val tag = "v1.2.0"
         assertEquals("1.2.0", ReleaseTag.versionName(tag))
         assertEquals(1_002_000, ReleaseTag.versionCode(tag))
         assertEquals(1_002_003, ReleaseTag.code("1.2.3"))

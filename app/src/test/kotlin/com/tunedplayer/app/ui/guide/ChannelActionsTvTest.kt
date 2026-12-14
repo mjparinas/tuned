@@ -23,12 +23,13 @@ class ChannelActionsTvTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test
-    fun channelPageLeavesOutRenameAndChangeLogoButKeepsAddToList() {
-        compose.setContent { MaterialTheme { ChannelActions(channelId = 1) } }
+    fun channelPageLeavesOutRenameAndChangeLogoButKeepsAddToListAndHide() {
+        compose.setContent { MaterialTheme { ChannelActions(channelId = 1, onToggleHidden = {}) } }
 
         compose.onNodeWithText(context.getString(R.string.channel_rename)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.channel_change_logo)).assertDoesNotExist()
         compose.onNodeWithText(context.getString(R.string.list_add)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.channel_hide)).assertIsDisplayed()
     }
 
     @Test
@@ -53,10 +54,11 @@ class ChannelActionsPhoneTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
 
     @Test
-    fun channelPageStillOffersRenameAndChangeLogo() {
-        compose.setContent { MaterialTheme { ChannelActions(channelId = 1) } }
+    fun channelPageStillOffersRenameAndChangeLogoAndHide() {
+        compose.setContent { MaterialTheme { ChannelActions(channelId = 1, hidden = true, onToggleHidden = {}) } }
 
         compose.onNodeWithText(context.getString(R.string.channel_rename)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.channel_change_logo)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.channel_show)).assertIsDisplayed()
     }
 }

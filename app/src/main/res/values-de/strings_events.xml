@@ -16,4 +16,24 @@
         <item quantity="other">Auf %d Sendern</item>
     </plurals>
     <string name="reminder_event_text">Beginnt bald. Tippe zum Einschalten.</string>
+    <string name="events_hub_hint">Wähle ein Spiel, um passende Sender in deiner Liste zu sehen; Tune versucht sie dann nacheinander.</string>
+    <string name="events_match_hint">Passende Sender, die besten zuerst. Tune versucht sie nacheinander. Tippe auf eine Zeile, um nur diesen Sender zu spielen.</string>
+    <string name="events_match_empty">Noch keine passenden Sender in dieser Liste. Aktualisiere die Liste oder versuche Tune von der Liste aus.</string>
+    <string name="events_match_guide">Im Guide</string>
+    <string name="events_match_played">Schon gespielt</string>
+    <string name="events_sport_all">Alle</string>
+    <string name="events_sport_soccer">Fußball</string>
+    <string name="events_sport_basketball">Basketball</string>
+    <string name="events_sport_hockey">Hockey</string>
+    <string name="events_sport_american_football">American Football</string>
+    <string name="events_sport_baseball">Baseball</string>
+    <string name="events_sport_tennis">Tennis</string>
+    <string name="events_sport_boxing">Boxen</string>
+    <string name="events_sport_combat">Kampfsport</string>
+    <string name="events_sport_motorsport">Motorsport</string>
+    <string name="events_sport_other">Andere</string>
+    <string name="events_sport_empty">Keine Events für diesen Sport im nächsten anderthalb Tagen.</string>
+    <string name="tune_save_title">Fürs nächste Mal speichern?</string>
+    <string name="tune_save_body">%1$s hat funktioniert. Zu Favoriten oder einer Liste hinzufügen, damit das nächste Spiel einen Tipp entfernt ist.</string>
+    <string name="tune_save_not_now">Nicht jetzt</string>
 </resources>
