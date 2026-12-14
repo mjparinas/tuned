@@ -2,6 +2,7 @@ package com.tunedplayer.app.ui.settings
 
 import android.app.Application
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,18 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -39,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -134,7 +127,7 @@ fun PlaylistsRow(
 
 /**
  * Every playlist saved on this device: tap one to switch to it; the buttons under it rename, edit or remove it. The app
- * holds one playlist's channels at a time, so switching downloads the other one (Settings › Playlists, 2026-11-17).
+ * holds one playlist's channels at a time (Settings › Playlists, 2026-11-17; frosted home switcher 2026-12-13).
  */
 @Composable
 fun PlaylistsScreen(
@@ -168,13 +161,17 @@ fun PlaylistsScreen(
         },
     ) { padding ->
         // Room under the last row for the Add button.
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(
+            Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             item {
                 Text(
                     stringResource(if (tv) R.string.tv_playlists_admin_hint else R.string.playlists_help),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             itemsIndexed(saved, key = { _, login -> login.kind.name + login.detail + login.playlistUrl }) { index, login ->
@@ -258,58 +255,14 @@ private fun PlaylistRow(
     // Rename, Edit and Remove are buttons under the playlist, in sight and one press away, rather than in a three-dot
     // menu (Melvin, 2026-11-19: "avoid 3 dot drop downs"). A TV leaves Rename and Edit out (typing stays on phone/web).
     Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .focusRing(RoundedCornerShape(8.dp), MaterialTheme.colorScheme.primary)
-                .clickable(enabled = !active, onClick = onSwitch)
-                .padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                when (login.kind) {
-                    Credentials.Kind.Xtream -> Icons.Filled.Dns
-                    Credentials.Kind.Link -> Icons.Filled.Link
-                    Credentials.Kind.File -> Icons.Filled.FolderOpen
-                    Credentials.Kind.Stalker -> Icons.Filled.Router
-                    Credentials.Kind.Plex, Credentials.Kind.Jellyfin, Credentials.Kind.Emby -> Icons.Filled.Storage
-                },
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-                Text(login.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val kind =
-                    stringResource(
-                        when (login.kind) {
-                            Credentials.Kind.Xtream -> R.string.kind_xtream
-                            Credentials.Kind.Link -> R.string.kind_link
-                            Credentials.Kind.File -> R.string.kind_file
-                            Credentials.Kind.Stalker -> R.string.kind_stalker
-                            Credentials.Kind.Plex -> R.string.kind_plex
-                            Credentials.Kind.Jellyfin -> R.string.kind_jellyfin
-                            Credentials.Kind.Emby -> R.string.kind_emby
-                        },
-                    )
-                Text(
-                    if (login.name.isBlank()) kind else "$kind · ${login.detail}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (active) {
-                Icon(
-                    Icons.Filled.CheckCircle,
-                    contentDescription = stringResource(R.string.playlists_active),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
+        PlaylistPickRow(
+            login = login,
+            active = active,
+            enabled = !active,
+            onClick = onSwitch,
+        )
         // A flow row: four buttons in a longer language wrap onto a second line instead of running off a narrow phone.
-        FlowRow(Modifier.padding(start = 56.dp, bottom = 4.dp)) {
+        FlowRow(Modifier.padding(start = 16.dp, bottom = 4.dp)) {
             onRename?.let { rename -> TextButton(onClick = rename) { Text(stringResource(R.string.playlists_rename)) } }
             onEdit?.let { edit -> TextButton(onClick = edit) { Text(stringResource(R.string.playlists_edit)) } }
             onExport?.let { export -> TextButton(onClick = export) { Text(stringResource(R.string.export_button)) } }

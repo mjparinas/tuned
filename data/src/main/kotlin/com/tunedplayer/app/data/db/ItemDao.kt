@@ -236,6 +236,7 @@ interface ItemDao {
         WHERE i.kind = 0
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $HIDDEN_CHANNEL_I
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
@@ -341,7 +342,8 @@ interface ItemDao {
         """
         SELECT * FROM items
         WHERE kind = 0 AND groupName = :group AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden)
-            AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) AND (:adult OR adult = 0)
+            AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $HIDDEN_CHANNEL AND (:adult OR adult = 0)
             $KIDS_ONLY_TAGS
             $TAGGED_HIDDEN
         ORDER BY sortOrder
@@ -384,6 +386,7 @@ interface ItemDao {
         LEFT JOIN channel_health h ON h.itemId = i.id
         WHERE i.kind = 0
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
+            $HIDDEN_CHANNEL_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
             AND (nameMatch OR guideMatch)
@@ -415,6 +418,7 @@ interface ItemDao {
             AND i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match)
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+            $HIDDEN_CHANNEL_I
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I

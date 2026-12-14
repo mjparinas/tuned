@@ -93,7 +93,8 @@ sealed interface LiveSource {
  * The tables Live TV reads (what's on now, the quick filters), so a change to one shows on screen. Favourites and
  * own lists only where the list reads them, so a heart tapped on Live TV never starts the list over.
  */
-private val LIVE_TABLES = arrayOf("items", "programmes", "channel_scan", "catchup_items", "history", "current_profile")
+private val LIVE_TABLES =
+    arrayOf("items", "programmes", "channel_scan", "hidden_channels", "catchup_items", "history", "current_profile")
 
 /** The tables Movies reads. */
 private val TITLE_TABLES = arrayOf("items", "channel_scan", "favourites", "list_items", "current_profile")

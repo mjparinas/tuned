@@ -24,6 +24,12 @@ internal const val TAGGED_HIDDEN =
     "AND NOT ('247' IN (:hidden) AND (tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
         "AND NOT ('placeholder' IN (:hidden) AND (tags & ${ItemTags.PLACEHOLDER}) != 0)"
 
+/** Channels the person hid by hand ([HiddenChannelEntity]): integer primary-key check with zero bind parameters. */
+internal const val HIDDEN_CHANNEL_I = "AND i.id NOT IN (SELECT itemId FROM hidden_channels)"
+
+/** [HIDDEN_CHANNEL_I] for queries that don't name the table. */
+internal const val HIDDEN_CHANNEL = "AND id NOT IN (SELECT itemId FROM hidden_channels)"
+
 /**
  * Live Events: sports and pay-per-view channels by name or category, a quick first cut that
  * [com.tunedplayer.app.core.EventChannels] then decides on.
@@ -114,14 +120,16 @@ internal const val NOW_JOIN =
 const val GROUP_COUNTS =
     "SELECT groupName, COUNT(*) AS count FROM items " +
         "WHERE kind = :kind AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden) " +
-        "AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) AND (:adult OR adult = 0) " +
+        "AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+        "$HIDDEN_CHANNEL AND (:adult OR adult = 0) " +
         "$KIDS_ONLY_TAGS $TAGGED_HIDDEN " +
         "GROUP BY groupName ORDER BY MIN(sortOrder)"
 
-/** Hidden countries, groups, dead channels and empty event slots stay out; the group chip and the search narrow. */
+/** Hidden countries, groups, dead channels, manually hidden channels and empty event slots stay out; the group chip and search narrow. */
 internal const val CHANNEL_FILTER =
     "i.kind = 0 AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:0:' || i.groupName) NOT IN (:hidden) " +
         "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+        "$HIDDEN_CHANNEL_I " +
         "$TAGGED_HIDDEN_I " +
         "AND (:adult OR i.adult = 0) $KIDS_ONLY_I AND (:group IS NULL OR i.groupName = :group) " +
         "AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match) OR i.tvgId IN (" +

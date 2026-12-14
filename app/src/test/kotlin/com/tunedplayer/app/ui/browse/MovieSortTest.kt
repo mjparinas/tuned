@@ -84,8 +84,9 @@ class MovieSortTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
-                onOpenPlaylists = {},
+                onTune = { _, _ -> },
+                onAddPlaylist = {},
+                onManagePlaylists = {},
             )
         }
         // The playlist's first film shows first, and A to Z puts the first title alphabetically there instead.

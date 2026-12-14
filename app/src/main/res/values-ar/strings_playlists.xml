@@ -17,8 +17,10 @@
         <item quantity="many">%1$s · %2$d محفوظة</item>
         <item quantity="other">%1$s · %2$d محفوظة</item>
     </plurals>
+    <string name="playlists_manage">إدارة</string>
     <string name="playlists_add">إضافة قائمة تشغيل</string>
-    <string name="playlists_help">انقر قائمة تشغيل لمشاهدتها. يحتفظ Tuned بقنوات قائمة تشغيل واحدة في كل مرة، لذا التبديل يُنزّل الأخرى.</string>
+    <string name="playlists_help">انقر قائمة تشغيل لمشاهدتها. يحتفظ Tuned بقنوات قائمة تشغيل واحدة في كل مرة — والقوائم لا تختلط أبدًا. مع التبديل الفوري، تعود نسخة على هذا الجهاز فورًا.</string>
+    <string name="playlists_switcher_help">اختر قائمة تشغيل للمشاهدة. يحتفظ Tuned بكتالوج واحد قيد الاستخدام — وليس قائمة مختلطة «كل قوائم التشغيل».</string>
     <string name="playlists_active">قيد الاستخدام</string>
     <string name="playlists_rename">إعادة التسمية</string>
     <string name="playlists_edit">تعديل</string>

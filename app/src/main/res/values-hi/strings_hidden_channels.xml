@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">छिपे चैनल</string>
+    <string name="settings_hidden_channels_none">कोई चैनल छिपा नहीं</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">%1$d चैनल छिपा है</item>
+        <item quantity="other">%1$d चैनल छिपे हैं</item>
+    </plurals>
+    <string name="hidden_channels_help">आपके छिपाए चैनल सूचियों, खोज, गाइड, चैनल बदलने और ऑटो-ट्यून से बाहर रहते हैं। किसी चैनल को छिपाने के लिए फ़ोन पर उसे दबाकर रखें या टीवी पर उसका पेज खोलें।</string>
+    <string name="channel_hide">चैनल छिपाएं</string>
+    <string name="channel_show">चैनल दिखाएं</string>
+    <string name="channel_hidden_toast">%1$s छिपाया गया</string>
+    <string name="channel_shown_toast">%1$s फिर से दिखाया गया</string>
+</resources>

@@ -44,6 +44,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +73,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.CatchUp
 import com.tunedplayer.app.data.db.CatchUpChannel
+import com.tunedplayer.app.data.db.HiddenChannelEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -87,6 +89,7 @@ import com.tunedplayer.app.ui.common.hapticsOn
 import com.tunedplayer.app.ui.common.orPlay
 import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTimeLabels
+import com.tunedplayer.app.work.CloudSyncWorker
 import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScheduledRecordings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -231,6 +234,39 @@ class GuideViewModel(
         val c = channel.value ?: return
         picks.setFavourite(c.id, !favourite.value)
     }
+
+    /** Whether this channel is hidden by hand (Settings › What's hidden › Hidden channels). */
+    val hidden: StateFlow<Boolean> =
+        channel
+            .filterNotNull()
+            .flatMapLatest { c -> db.hiddenChannels().isHidden(c.id) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Kids profiles cannot hide playlist-wide channels. */
+    val canHide: StateFlow<Boolean> =
+        app.container.settings.settings
+            .map { !it.kidsProfile }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setHidden(hide: Boolean) {
+        val c = channel.value ?: return
+        viewModelScope.launchSafely("Guide") {
+            if (hide) {
+                db.hiddenChannels().hide(
+                    HiddenChannelEntity(
+                        itemId = c.id,
+                        name = c.name,
+                        groupName = c.groupName,
+                        logo = c.logo,
+                        hiddenAt = System.currentTimeMillis(),
+                    ),
+                )
+            } else {
+                db.hiddenChannels().show(c.id)
+            }
+            CloudSyncWorker.schedule(app)
+        }
+    }
 }
 
 /** A channel's schedule from the downloaded guide: on now first, then what's next, grouped by day. */
@@ -245,6 +281,8 @@ fun GuideScreen(
     val channel by vm.channel.collectAsStateWithLifecycle()
     val programmes by vm.programmes.collectAsStateWithLifecycle()
     val favourite by vm.favourite.collectAsStateWithLifecycle()
+    val hidden by vm.hidden.collectAsStateWithLifecycle()
+    val canHide by vm.canHide.collectAsStateWithLifecycle()
     val catchUpDays by vm.catchUpDays.collectAsStateWithLifecycle()
     val catchUpChannels by vm.catchUpChannels.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -276,6 +314,35 @@ fun GuideScreen(
             snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
         }
     }
+    val toggleHidden: (() -> Unit)? =
+        if (canHide) {
+            {
+                val next = !hidden
+                vm.setHidden(next)
+                val name = channel?.name.orEmpty()
+                if (name.isNotEmpty()) {
+                    scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        if (next) {
+                            val result =
+                                snackbar.showSnackbar(
+                                    resources.getString(R.string.channel_hidden_toast, name),
+                                    actionLabel = resources.getString(R.string.group_hidden_undo),
+                                    duration = SnackbarDuration.Long,
+                                )
+                            if (result == SnackbarResult.ActionPerformed) vm.setHidden(false)
+                        } else {
+                            snackbar.showSnackbar(
+                                resources.getString(R.string.channel_shown_toast, name),
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            null
+        }
     var recordChoice by remember { mutableStateOf<ProgrammeEntity?>(null) }
     val recordOnce: (ProgrammeEntity) -> Unit = { p ->
         recordChoice = null
@@ -370,7 +437,7 @@ fun GuideScreen(
                 if (showCatchUpStrip) {
                     CatchUpChannelStrip(catchUpChannels, selectedId = channelId, onSelect = vm::selectChannel)
                 }
-                ChannelActions(channelId)
+                ChannelActions(channelId, hidden = hidden, onToggleHidden = toggleHidden)
                 Text(
                     stringResource(R.string.guide_empty),
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp),
@@ -416,7 +483,7 @@ fun GuideScreen(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
-                item(key = "actions") { ChannelActions(channelId) }
+                item(key = "actions") { ChannelActions(channelId, hidden = hidden, onToggleHidden = toggleHidden) }
                 items(rows, key = { it.first.rowId }) { (p, label, header) ->
                     val onNow = p.start <= now && p.stop > now
                     val replay = !onNow && CatchUp.available(p.start, now, catchUpDays)

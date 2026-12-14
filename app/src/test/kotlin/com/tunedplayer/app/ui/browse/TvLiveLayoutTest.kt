@@ -66,8 +66,9 @@ class TvLiveLayoutTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
-                onOpenPlaylists = {},
+                onTune = { _, _ -> },
+                onAddPlaylist = {},
+                onManagePlaylists = {},
             )
         }
         compose.waitUntil(WAIT_MS) {
