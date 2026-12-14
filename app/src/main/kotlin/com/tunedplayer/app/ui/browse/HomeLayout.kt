@@ -25,41 +25,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
-import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.ui.common.TvBrand
 import com.tunedplayer.app.ui.common.VpnBadge
-import com.tunedplayer.app.ui.details.MovieScreen
 import com.tunedplayer.app.ui.guide.GuideScreen
 import com.tunedplayer.app.ui.settings.ProfileBadge
-import com.tunedplayer.app.ui.shows.ShowScreen
 
-/** What the pane beside the list shows on a wide screen: a film's page, a show's episodes or a channel's guide. */
+/**
+ * What the pane beside the list shows on a wide screen: a channel's guide only.
+ * Films and shows always open full screen (Melvin, 2026-12-13).
+ */
 internal data class Detail(
     val kind: Kind,
     val id: Long = 0,
-    val showKey: String = "",
-    val title: String = "",
 ) {
-    enum class Kind { MOVIE, SHOW, GUIDE }
+    enum class Kind { GUIDE }
 
     companion object {
-        fun movie(id: Long) = Detail(Kind.MOVIE, id = id)
-
-        fun show(
-            showKey: String,
-            title: String,
-        ) = Detail(Kind.SHOW, showKey = showKey, title = title)
-
         fun guide(id: Long) = Detail(Kind.GUIDE, id = id)
 
-        /** Kept across rotation and process death, so the pane comes back as it was. */
+        /** Kept across rotation and process death, so the guide pane comes back as it was. */
         val saver: Saver<Detail?, String> =
             Saver(
-                save = { d -> d?.let { listOf(it.kind.name, it.id.toString(), it.showKey, it.title).joinToString(SEP) } ?: "" },
+                save = { d -> d?.let { listOf(it.kind.name, it.id.toString()).joinToString(SEP) } ?: "" },
                 restore = { saved ->
-                    saved.split(SEP).takeIf { it.size == 4 }?.let { Detail(Kind.valueOf(it[0]), it[1].toLong(), it[2], it[3]) }
+                    // Older saves could be MOVIE/SHOW panes; drop those so the next tap opens full screen.
+                    saved.split(SEP).takeIf { it.size >= 2 && it[0] == Kind.GUIDE.name }?.let {
+                        guide(it[1].toLongOrNull() ?: return@let null)
+                    }
                 },
             )
 
@@ -167,44 +161,14 @@ internal fun HomeRail(
     }
 }
 
-/**
- * The same pages a phone opens full screen, beside the list. Each gets its own view models, keyed by what it shows,
- * so switching from one film to the next never flashes the last one's details.
- */
+/** A channel's guide beside the Live TV list on a wide screen. Films and shows use full-screen pages instead. */
 @Composable
 internal fun DetailPane(
     detail: Detail,
     onPlay: (Long) -> Unit,
     onClose: () -> Unit,
-    onOpenPerson: (CastMember) -> Unit,
 ) {
     key(detail) {
-        when (detail.kind) {
-            Detail.Kind.MOVIE -> {
-                MovieScreen(
-                    itemId = detail.id,
-                    onPlay = onPlay,
-                    onBack = onClose,
-                    onOpenPerson = onOpenPerson,
-                    vm = viewModel(key = "pane:movie:${detail.id}"),
-                )
-            }
-
-            Detail.Kind.SHOW -> {
-                ShowScreen(
-                    showKey = detail.showKey,
-                    title = detail.title,
-                    onPlay = onPlay,
-                    onBack = onClose,
-                    onOpenPerson = onOpenPerson,
-                    vm = viewModel(key = "pane:show:${detail.showKey}"),
-                    details = viewModel(key = "pane:details:${detail.showKey}"),
-                )
-            }
-
-            Detail.Kind.GUIDE -> {
-                GuideScreen(itemId = detail.id, onPlay = onPlay, onBack = onClose, vm = viewModel(key = "pane:guide:${detail.id}"))
-            }
-        }
+        GuideScreen(itemId = detail.id, onPlay = onPlay, onBack = onClose, vm = viewModel(key = "pane:guide:${detail.id}"))
     }
 }

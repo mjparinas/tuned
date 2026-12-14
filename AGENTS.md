@@ -175,7 +175,7 @@ One file per topic in `docs/decisions/`, A to Z. Add a line when you add a topic
 - [Emails](docs/decisions/emails.md): the daily Getting to know Tuned emails after sign-up (free, Premium, tips, craft), their look, unsubscribe, and the admin alerts in the same look.
 - [For you](docs/decisions/home.md): the personal Home — hero, continue watching, live events, favourites and matched Trakt and TMDB shelves — with Live TV, Movies and Shows one tap away.
 - [Languages](docs/decisions/languages.md): the 11 translations, the device's language picks one, what stays untranslated, right to left.
-- [Large screens](docs/decisions/large-screens.md): navigation rail, list and detail panes, the guide beside the player on tablets.
+- [Large screens](docs/decisions/large-screens.md): navigation rail, guide beside Live TV on wide screens (films and shows always open full screen), the guide beside the player on tablets.
 - [Lists](docs/decisions/lists.md): Favourites and your own lists beside it, like a music app's playlists; renaming channels and changing logos.
 - [Live events](docs/decisions/events.md): today's games and fights from the guide, or from a pay-per-view slot's name when its guide is empty (`core/ChannelEvents`), Tune, following and alerts.
 - [Offline downloads](docs/decisions/offline.md): saving films and episodes, one connection at a time.

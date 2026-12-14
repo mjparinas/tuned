@@ -74,7 +74,6 @@ fun NavGraphBuilder.browseScreens(app: AppNav) {
             onOpenShow = { key, title -> app.nav.navigate(ShowRoute(key, title)) },
             onOpenGuide = { id -> app.nav.navigate(GuideRoute(id)) },
             onOpenMovie = { id -> app.nav.navigate(MovieRoute(id)) },
-            onOpenPerson = app.openPerson,
             onOpenSettings = { app.nav.navigate(SettingsRoute) },
             onOpenProfiles = { app.nav.navigate(ProfilesRoute()) },
             onOpenSearch = { app.nav.navigate(SearchRoute(it)) },
