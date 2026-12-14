@@ -211,8 +211,13 @@
     <string name="settings_captions">Altyazılar</string>
     <string name="captions_on">Açık</string>
     <string name="captions_off">Kapalı</string>
-    <string name="settings_audio_language">Tercih edilen ses dili</string>
+    <string name="settings_audio_language">Tercih edilen ses dilleri</string>
     <string name="language_default">Yayının varsayılanı</string>
+    <string name="language_priority_hint">Yayında birkaç iz olduğunda ilk eşleşme kazanır.</string>
+    <string name="language_priority_add">Dil ekle</string>
+    <string name="language_priority_remove">Kaldır</string>
+    <string name="language_priority_up">Yukarı taşı</string>
+    <string name="language_priority_down">Aşağı taşı</string>
     <string name="settings_buffer">Arabelleğe alma</string>
     <string name="buffer_fast">Hızlı başlangıç</string>
     <string name="buffer_balanced">Dengeli</string>
@@ -296,7 +301,7 @@
     <string name="captions_show">Altyazıları göster</string>
     <string name="captions_show_summary">İzlerken altyazıları değiştirmek için CC düğmesini kullanın. Yayındaki görüntü izleri (PGS, VobSub, DVB) de orada görünür; metin stili yalnızca metin altyazılara uygulanır.</string>
     <string name="player_captions">Altyazılar</string>
-    <string name="captions_language">Altyazı dili</string>
+    <string name="captions_language">Tercih edilen altyazı dilleri</string>
     <string name="captions_text">Metin</string>
     <string name="captions_size">Boyut</string>
     <string name="captions_font">Yazı tipi</string>

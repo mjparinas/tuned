@@ -40,7 +40,7 @@ class SettingFieldsTest {
             refreshRequestedAt = 7,
             keepPlaylistCopies = false,
             buffer = BufferMode.SMOOTH,
-            audioLanguage = "fr",
+            audioLanguages = listOf("fr"),
             resumePlayback = false,
             autoPlayNext = false,
             pullToRefresh = true,
@@ -85,7 +85,7 @@ class SettingFieldsTest {
             captions =
                 CaptionStyle(
                     enabled = true,
-                    language = "en",
+                    languages = listOf("en"),
                     replay = true,
                     textScale = 1.5f,
                     textColor = 1,
@@ -132,6 +132,28 @@ class SettingFieldsTest {
     fun `an unknown choice from a newer version reads as the default`() {
         val p = mutablePreferencesOf(stringPreferencesKey("theme") to "SEPIA")
         assertEquals(ThemeMode.SYSTEM, read(p).theme)
+    }
+
+    /** Old single-language values under `audio_language` / `cc_language` become one-item priority lists. */
+    @Test
+    fun `language priority lists migrate from a single stored code`() {
+        val p =
+            mutablePreferencesOf(
+                stringPreferencesKey("audio_language") to "fr",
+                stringPreferencesKey("cc_language") to "en",
+            )
+        val s = read(p)
+        assertEquals(listOf("fr"), s.audioLanguages)
+        assertEquals(listOf("en"), s.captions.languages)
+        val out = mutablePreferencesOf()
+        val next =
+            s.copy(
+                audioLanguages = listOf("en", "fr", ""),
+                captions = s.captions.copy(languages = listOf("de", "en")),
+            )
+        SETTING_FIELDS.forEach { it.write(out, next) }
+        assertEquals("en,fr,", out[stringPreferencesKey("audio_language")])
+        assertEquals("de,en", out[stringPreferencesKey("cc_language")])
     }
 
     /** These names are on people's phones and in their backups; renaming one silently resets that setting. */

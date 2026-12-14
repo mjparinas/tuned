@@ -1,5 +1,6 @@
 // Remembered audio/CC tracks per profile and show, matching Android's PlaybackTracks / PlaybackTrackMemory
 // (player.md › Remembered tracks). Device-local only — not in the Tuned account backup. Episodes only.
+import { preferredLanguages } from "./language-priority.ts";
 import type { KeyValueStore } from "./platform.ts";
 
 export const TRACK_TYPE_AUDIO = 1;
@@ -90,18 +91,23 @@ export function matchSavedTrack(saved: SavedPlaybackTrack, offered: readonly Off
     });
 }
 
-/** Prefers caption language, then active audio language, then a non-forced track (ReplayCaptions.findTrack). */
+/** Prefers caption languages in order, then active audio language, then a non-forced track (ReplayCaptions.findTrack). */
 export function pickReplayTrack(
     textTracks: readonly OfferedTrack[],
-    preferredTextLanguage: string | null | undefined,
+    preferredTextLanguage: string | readonly string[] | null | undefined,
     activeAudioLanguage: string | null | undefined,
 ): OfferedTrack | null {
     if (!textTracks.length) return null;
-    const preferred = languageCode(preferredTextLanguage)?.split("-")[0] ?? null;
+    const preferredList =
+        typeof preferredTextLanguage === "string" || preferredTextLanguage == null
+            ? preferredLanguages(preferredTextLanguage)
+            : preferredLanguages(preferredTextLanguage);
     const audio = languageCode(activeAudioLanguage)?.split("-")[0] ?? null;
     const scoreOf = (track: OfferedTrack): number => {
         const language = languageCode(track.language)?.split("-")[0] ?? null;
-        const base = preferred && language === preferred ? 3 : audio && language === audio ? 2 : !track.forced ? 1 : 0;
+        const prefIdx = language ? preferredList.indexOf(language) : -1;
+        const prefScore = prefIdx >= 0 ? preferredList.length - prefIdx + 3 : 0;
+        const base = prefScore > 0 ? prefScore : audio && language === audio ? 2 : !track.forced ? 1 : 0;
         // Prefer a non-forced track when the language score ties (Android maxBy keeps the first equal).
         return base * 2 + (!track.forced ? 1 : 0);
     };

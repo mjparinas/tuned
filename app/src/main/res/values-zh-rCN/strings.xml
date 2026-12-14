@@ -209,6 +209,11 @@
     <string name="captions_off">关闭</string>
     <string name="settings_audio_language">首选音频语言</string>
     <string name="language_default">直播流默认</string>
+    <string name="language_priority_hint">当流包含多条轨道时，按列表顺序取第一个匹配项。</string>
+    <string name="language_priority_add">添加语言</string>
+    <string name="language_priority_remove">移除</string>
+    <string name="language_priority_up">上移</string>
+    <string name="language_priority_down">下移</string>
     <string name="settings_buffer">缓冲</string>
     <string name="buffer_fast">快速启动</string>
     <string name="buffer_balanced">均衡</string>
@@ -291,7 +296,7 @@
     <string name="captions_show">显示字幕</string>
     <string name="captions_show_summary">观看时可使用 CC 按钮更改字幕。流中的图像字幕轨（PGS、VobSub、DVB）也会出现在那里；文字样式仅适用于文本字幕。</string>
     <string name="player_captions">字幕</string>
-    <string name="captions_language">字幕语言</string>
+    <string name="captions_language">首选字幕语言</string>
     <string name="captions_text">文字</string>
     <string name="captions_size">大小</string>
     <string name="captions_font">字体</string>

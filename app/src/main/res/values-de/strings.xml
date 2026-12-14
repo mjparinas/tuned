@@ -211,8 +211,13 @@
     <string name="settings_captions">Untertitel</string>
     <string name="captions_on">An</string>
     <string name="captions_off">Aus</string>
-    <string name="settings_audio_language">Bevorzugte Audiosprache</string>
+    <string name="settings_audio_language">Bevorzugte Audiosprachen</string>
     <string name="language_default">Wie im Stream</string>
+    <string name="language_priority_hint">Der erste Treffer gewinnt, wenn der Stream mehrere Spuren hat.</string>
+    <string name="language_priority_add">Sprache hinzufügen</string>
+    <string name="language_priority_remove">Entfernen</string>
+    <string name="language_priority_up">Nach oben</string>
+    <string name="language_priority_down">Nach unten</string>
     <string name="settings_buffer">Pufferung</string>
     <string name="buffer_fast">Schneller Start</string>
     <string name="buffer_balanced">Ausgewogen</string>
@@ -296,7 +301,7 @@
     <string name="captions_show">Untertitel anzeigen</string>
     <string name="captions_show_summary">Mit der CC-Taste kannst du die Untertitel während der Wiedergabe ändern. Bildspuren aus dem Stream (PGS, VobSub, DVB) erscheinen dort ebenfalls; der Textstil gilt nur für Text-Untertitel.</string>
     <string name="player_captions">Untertitel</string>
-    <string name="captions_language">Untertitelsprache</string>
+    <string name="captions_language">Bevorzugte Untertitelsprachen</string>
     <string name="captions_text">Text</string>
     <string name="captions_size">Größe</string>
     <string name="captions_font">Schriftart</string>

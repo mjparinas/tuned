@@ -219,8 +219,13 @@
     <string name="settings_captions">Субтитры</string>
     <string name="captions_on">Вкл.</string>
     <string name="captions_off">Выкл.</string>
-    <string name="settings_audio_language">Предпочитаемый язык аудио</string>
+    <string name="settings_audio_language">Предпочитаемые языки аудио</string>
     <string name="language_default">Как в потоке</string>
+    <string name="language_priority_hint">Первое совпадение побеждает, если в потоке несколько дорожек.</string>
+    <string name="language_priority_add">Добавить язык</string>
+    <string name="language_priority_remove">Удалить</string>
+    <string name="language_priority_up">Выше</string>
+    <string name="language_priority_down">Ниже</string>
     <string name="settings_buffer">Буферизация</string>
     <string name="buffer_fast">Быстрый старт</string>
     <string name="buffer_balanced">Сбалансированно</string>
@@ -306,7 +311,7 @@
     <string name="captions_show">Показывать субтитры</string>
     <string name="captions_show_summary">Используйте кнопку CC, чтобы менять субтитры во время просмотра. Графические дорожки из потока (PGS, VobSub, DVB) тоже там; стиль текста действует только на текстовые субтитры.</string>
     <string name="player_captions">Субтитры</string>
-    <string name="captions_language">Язык субтитров</string>
+    <string name="captions_language">Предпочитаемые языки субтитров</string>
     <string name="captions_text">Текст</string>
     <string name="captions_size">Размер</string>
     <string name="captions_font">Шрифт</string>

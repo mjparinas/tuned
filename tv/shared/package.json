@@ -74,6 +74,7 @@
     "./simkl": "./src/simkl.ts",
     "./trakt": "./src/trakt.ts",
     "./captions": "./src/captions.ts",
+    "./language-priority": "./src/language-priority.ts",
     "./subtitleOffset": "./src/subtitleOffset.ts",
     "./playbackTracks": "./src/playbackTracks.ts",
     "./player-prefs": "./src/player-prefs.ts",
