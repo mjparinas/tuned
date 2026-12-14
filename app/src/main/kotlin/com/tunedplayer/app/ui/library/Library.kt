@@ -46,6 +46,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.data.FavouriteShows
+import com.tunedplayer.app.data.Incognito
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.RatingBadge
@@ -116,6 +117,7 @@ class LibraryViewModel(
         watched: Boolean,
     ) {
         viewModelScope.launchSafely("Library") {
+            if (!Incognito.allowsHistoryWrites()) return@launchSafely
             if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
             CloudSyncWorker.syncSoon(getApplication())
             CloudSyncWorker.schedule(getApplication())
@@ -128,6 +130,7 @@ class LibraryViewModel(
         watched: Boolean,
     ) {
         viewModelScope.launchSafely("Library") {
+            if (!Incognito.allowsHistoryWrites()) return@launchSafely
             val ids = db.items().realEpisodesForShow(showKey).map { it.id }
             if (ids.isEmpty()) return@launchSafely
             if (watched) db.library().markWatched(ids) else db.library().markUnwatched(ids)
