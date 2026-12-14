@@ -30,6 +30,17 @@ class EventsTest {
     }
 
     @Test
+    fun sportKindSplitsBoxingFromOtherCombat() {
+        assertEquals(Events.Sport.COMBAT, Events.sportKind("UFC 312: Du Plessis vs. Strickland 2"))
+        assertEquals(Events.Sport.COMBAT, Events.sportKind("WWE Wrestlemania Main Card"))
+        assertEquals(Events.Sport.BOXING, Events.sportKind("Canelo vs Crawford Boxing Final"))
+        assertEquals(Events.Sport.BOXING, Events.sportKind("PPV 3: Boxing Final 12/25 9PM ET"))
+        assertEquals(Events.Sport.HOCKEY, Events.sportKind("NHL: Leafs vs. Canucks"))
+        assertEquals(Events.Sport.MOTORSPORT, Events.sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"))
+        assertEquals(Events.Sport.OTHER, Events.sportKind("Leafs vs. Canucks"))
+    }
+
+    @Test
     fun sportyChannelsAreFoundByNameOrCategory() {
         assertTrue(Events.sportyChannel("US| ESPN HD", "US| Entertainment"))
         assertTrue(Events.sportyChannel("PPV 7", "US| PPV"))
