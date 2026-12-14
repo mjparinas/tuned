@@ -10,7 +10,9 @@
         <item quantity="other">%1$s · %2$d saved</item>
     </plurals>
     <string name="playlists_add">Add a playlist</string>
-    <string name="playlists_help">Tap a playlist to watch it. Tuned keeps one playlist\'s channels at a time, so switching downloads the other one.</string>
+    <string name="playlists_manage">Manage</string>
+    <string name="playlists_help">Tap a playlist to watch it. Tuned keeps one playlist\'s channels at a time — lists never mix. With Instant playlist switching, a copy on this device comes back at once.</string>
+    <string name="playlists_switcher_help">Pick a playlist to watch. Tuned keeps one catalogue in use — never a mixed \"all playlists\" list.</string>
     <string name="playlists_active">In use</string>
     <string name="playlists_rename">Rename</string>
     <string name="playlists_edit">Edit</string>
