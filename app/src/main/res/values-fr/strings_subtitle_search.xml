@@ -4,7 +4,7 @@
     <string name="subtitle_search_searching">Recherche de sous-titres…</string>
     <string name="subtitle_search_downloading">Téléchargement des sous-titres…</string>
     <string name="subtitle_search_added">Sous-titres ajoutés depuis OpenSubtitles</string>
-    <string name="subtitle_search_from_last_episode">Sous-titres comme pour l'épisode précédent</string>
+    <string name="subtitle_search_from_last_episode">Sous-titres comme pour l\'épisode précédent</string>
     <string name="subtitle_search_none">Aucun sous-titre trouvé pour cette vidéo</string>
     <string name="subtitle_search_no_key">La recherche de sous-titres n\'est pas disponible dans cette version</string>
     <string name="subtitle_search_bad_key">OpenSubtitles a refusé la clé de cette appli. Réessayez après la prochaine mise à jour.</string>
