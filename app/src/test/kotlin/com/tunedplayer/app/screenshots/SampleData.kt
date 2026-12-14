@@ -214,7 +214,7 @@ object SampleData {
         now: Long,
     ) {
         val age = listOf("TV-14", "TV-PG", "TV-MA", "TV-Y7")
-        shows.map { it.first }.filter { it != NO_POSTER }.forEachIndexed { i, show ->
+        shows.filter { it.first != NO_POSTER }.forEachIndexed { i, (show, genre, _) ->
             val featured = i == 0
             db.metadata().upsert(
                 MetadataEntity(
@@ -229,8 +229,9 @@ object SampleData {
                     poster = poster(show),
                     // A drawn banner so the TV show's cinematic hero has a backdrop like a film.
                     backdrop = still(show),
-                    genres = "",
-                    runtime = null,
+                    // Seeds the For you hero meta line (kind · genre · year · runtime · age badge).
+                    genres = genre,
+                    runtime = if (featured) "45m" else null,
                     cast = "",
                     trailer = null,
                     fetchedAt = now,
