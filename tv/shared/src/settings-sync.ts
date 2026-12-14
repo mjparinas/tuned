@@ -466,6 +466,8 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "phone_guide",
     // Android Live TV logo colours; TV apps keep the preference in the backup until they draw the same tint.
     "channel_colours",
+    // Phone/tablet double-tap to favourite; TVs use the heart / OK on the remote and leave this in the backup.
+    "double_tap_favourites",
     "always_show_scrollbar",
     "pull_to_refresh",
     "app_shortcuts",

@@ -316,6 +316,11 @@ data class AppSettings(
     val showSort: TitleSort.Order = TitleSort.Order.PROVIDER,
     /** Numbers beside live channels, for typing one on the remote (Settings › Lists). */
     val channelNumbers: Boolean = true,
+    /**
+     * Double-tap a poster or channel row to add it through the list picker (or Favourites when there are no own lists).
+     * Off by default so a second tap never favourites by accident (docs/decisions/lists.md). Phones and tablets only.
+     */
+    val doubleTapFavourites: Boolean = false,
     /** Keep the scroll bar on Live TV, Movies and Shows on screen, instead of only while the list moves (Settings › Lists). */
     val alwaysShowScrollbar: Boolean = false,
     /** Open straight into the last live channel at launch, as a cable box does (Settings › Start on the last channel). */

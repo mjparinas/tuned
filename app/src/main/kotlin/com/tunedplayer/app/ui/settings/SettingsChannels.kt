@@ -30,6 +30,7 @@ import com.tunedplayer.app.ui.MergeGroupsRoute
 import com.tunedplayer.app.ui.OrderGroupsRoute
 import com.tunedplayer.app.ui.RegionSettingsRoute
 import com.tunedplayer.app.ui.TidyChannelsRoute
+import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Dispatchers
@@ -113,6 +114,13 @@ internal fun ChannelsPage(
         onClick = { onOpen(FavouriteOrderRoute) },
         trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
     )
+    if (!isTelevision()) {
+        SwitchRow(
+            stringResource(R.string.settings_double_tap_favourites),
+            settings.doubleTapFavourites,
+            stringResource(R.string.settings_double_tap_favourites_summary),
+        ) { on -> vm.update { it.copy(doubleTapFavourites = on) } }
+    }
     SettingRow(
         stringResource(R.string.lists_manage),
         stringResource(R.string.lists_manage_summary),

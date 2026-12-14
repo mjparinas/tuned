@@ -136,7 +136,6 @@ class SearchTvFocusTest {
             onQuery = {},
             onForget = {},
             onClear = {},
-            onToggleFavourite = { _, _ -> },
             onOpenFrom = { _, open -> open() },
             onPlay = {},
             onOpenShow = { _, _ -> },

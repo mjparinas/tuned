@@ -21,6 +21,7 @@ import com.tunedplayer.app.data.GuideFixRepository
 import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.HomeRowStore
 import com.tunedplayer.app.data.IntroStore
+import com.tunedplayer.app.data.LastListStore
 import com.tunedplayer.app.data.MediaServerLinks
 import com.tunedplayer.app.data.MetadataRepository
 import com.tunedplayer.app.data.Offline
@@ -272,6 +273,7 @@ class AppContainer(
             homeCarousels,
             favouriteGenres,
             posterLayouts,
+            lastLists,
         )
     }
 
@@ -289,6 +291,9 @@ class AppContainer(
 
     /** Each profile's Movies/Shows poster density and chrome ([PosterLayoutStore]). */
     val posterLayouts by lazy { PosterLayoutStore(context) }
+
+    /** Each profile's last list used when adding a channel or film ([LastListStore]). */
+    val lastLists by lazy { LastListStore(context) }
     val recentSearches by lazy { RecentSearchStore(context) }
 
     val premium by lazy { Premium(context, appScope, DeviceSeatsClient.create(context, http)) { tunedAccount } }
