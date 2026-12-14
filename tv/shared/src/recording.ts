@@ -437,3 +437,368 @@ export const VEGA_RECORDING_CAPABILITIES: readonly RecordingCapability[] = [
 ];
 
 export const DEFAULT_RECORDING_PADDING_MINUTES = 2;
+
+export const MIN_RECORDING_BYTES = 16_384;
+
+export type RecordingBusy = { readonly kind: "instant" | "scheduled"; readonly title: string } | null;
+export type RecordingMessage = "premium" | "unavailable" | "unsupported" | "saved" | "failed";
+export type ScheduleToggleResult = "premium" | "unavailable" | "unsupported" | "clash" | "set" | "cleared";
+
+export interface RecordingChannel {
+    readonly id: string;
+    readonly name: string;
+    readonly url: string;
+    readonly logo?: string | null;
+}
+
+export interface RecordingProgramme {
+    readonly title: string | null;
+    readonly start: number;
+    readonly stop: number;
+}
+
+export interface RecordingCaptureJob {
+    readonly id: number;
+    readonly kind: "instant" | "scheduled";
+    readonly url: string;
+    readonly headers: Record<string, string>;
+    readonly until: number;
+    readonly signal: AbortSignalLike;
+    readonly keepGoing: () => boolean;
+}
+
+export interface RecordingCaptureResult {
+    readonly bytes: number;
+    readonly uri: string;
+    readonly unsupported?: boolean;
+}
+
+export interface RecordingHost {
+    store: KeyValueStore;
+    premium: () => boolean;
+    watching: () => boolean;
+    /** Stops playback so the one connection is free for capture. */
+    stopPlayback: () => Promise<void>;
+    /** Performs the platform capture (file download, IndexedDB blob, or memory fallback). */
+    capture: (job: RecordingCaptureJob) => Promise<RecordingCaptureResult>;
+    /** Optional cleanup when a finished recording is deleted or discarded. */
+    deleteFile?: (id: number) => Promise<void> | void;
+    /** Optional OS wake hook (Tizen Alarm / Vega periodic task); returns the wake id to store. */
+    scheduleWake?: (entry: ScheduledRecording) => Promise<string | null> | string | null;
+    /** Optional OS wake cancellation when a scheduled recording is cancelled or finishes. */
+    cancelWake?: (wakeId: string) => Promise<void> | void;
+    /** Settings › Recordings › Start recordings early and end late (minutes each side). */
+    paddingMinutes?: () => number;
+    /** Optional max duration per scheduled capture wake (Vega headless cap: 5 min). */
+    maxScheduledChunkMs?: number;
+    /** Initial URI placeholder while writing (e.g. `file:///data/recordings/${id}.ts` on Vega, `""` on Tizen). */
+    initialUri?: (id: number) => string;
+    now?: () => number;
+    onChange?: () => void;
+    logWarn?: (message: string, error: unknown) => void;
+}
+
+type AbortLike = {
+    readonly signal: AbortSignalLike;
+    abort(): void;
+};
+
+function createAbort(): AbortLike {
+    const Ctor = (globalThis as { AbortController?: new () => AbortLike }).AbortController;
+    if (Ctor) return new Ctor();
+    const signal = { aborted: false };
+    return {
+        signal,
+        abort() {
+            signal.aborted = true;
+        },
+    };
+}
+
+function setTimer(fn: () => void, ms: number): unknown {
+    const set = (globalThis as { setTimeout?: (cb: () => void, delay: number) => unknown }).setTimeout;
+    return set ? set(fn, ms) : undefined;
+}
+
+function clearTimer(handle: unknown): void {
+    if (handle === undefined) return;
+    const clear = (globalThis as { clearTimeout?: (id: unknown) => void }).clearTimeout;
+    clear?.(handle);
+}
+
+const RECORDING_USER_AGENT = "Tuned";
+
+/**
+ * Shared instant and scheduled live recording controller for Samsung Tizen and Vega OS.
+ * Enforces the one-connection rule (stops playback before instant capture, defers scheduled starts while watching),
+ * clash checks, due timers, and the 16 KB minimum size threshold.
+ */
+export class RecordingController {
+    private readonly host: RecordingHost;
+    private schedule: ScheduledRecordings | null = null;
+    private readonly index: RecordingsIndex;
+    private boundPlaylistId: string | null = null;
+    private dueTimer: unknown;
+    private abort: AbortLike | null = null;
+    private activeId: number | null = null;
+    busy: RecordingBusy = null;
+    message: RecordingMessage | null = null;
+    list: readonly RecordingMeta[] = [];
+    scheduled: readonly ScheduledRecording[] = [];
+
+    constructor(host: RecordingHost) {
+        this.host = host;
+        this.index = new RecordingsIndex(host.store);
+    }
+
+    private now(): number {
+        return this.host.now ? this.host.now() : Date.now();
+    }
+
+    async bind(playlistId: string | null): Promise<void> {
+        clearTimer(this.dueTimer);
+        this.dueTimer = undefined;
+        this.list = [...(await this.index.load().catch(() => []))];
+        if (!playlistId) {
+            this.boundPlaylistId = null;
+            this.schedule = null;
+            this.scheduled = [];
+            this.host.onChange?.();
+            return;
+        }
+        if (playlistId === this.boundPlaylistId && this.schedule) {
+            this.armDue();
+            this.host.onChange?.();
+            return;
+        }
+        this.boundPlaylistId = playlistId;
+        this.schedule = new ScheduledRecordings(this.host.store, scheduledRecordingsKey(playlistId));
+        this.scheduled = [...(await this.schedule.load(this.now()).catch(() => []))];
+        this.schedule.onChange((list) => {
+            this.scheduled = list;
+            this.host.onChange?.();
+        });
+        this.index.onChange((list) => {
+            this.list = list;
+            this.host.onChange?.();
+        });
+        this.armDue();
+        this.host.onChange?.();
+    }
+
+    async clearSchedule(): Promise<void> {
+        const was = (await this.schedule?.cancelAll()) ?? [];
+        for (const entry of was) {
+            if (entry.wakeId) await Promise.resolve(this.host.cancelWake?.(entry.wakeId)).catch(() => undefined);
+        }
+        this.armDue();
+    }
+
+    async toggleInstant(channel: RecordingChannel | null): Promise<void> {
+        if (this.busy?.kind === "instant") {
+            this.abort?.abort();
+            return;
+        }
+        if (!this.host.premium()) {
+            this.message = "premium";
+            this.host.onChange?.();
+            return;
+        }
+        if (!channel?.url) {
+            this.message = "unavailable";
+            this.host.onChange?.();
+            return;
+        }
+        if (/\.m3u8?(?:\?|$)/i.test(channel.url)) {
+            this.message = "unsupported";
+            this.host.onChange?.();
+            return;
+        }
+        await this.host.stopPlayback();
+        void this.runCapture({
+            kind: "instant",
+            channelId: channel.id,
+            channel: channel.name,
+            title: null,
+            logo: channel.logo ?? null,
+            url: channel.url,
+            until: this.now() + MAX_LENGTH_MS,
+        });
+    }
+
+    async toggleScheduled(channel: RecordingChannel, programme: RecordingProgramme): Promise<ScheduleToggleResult> {
+        if (!this.host.premium()) return "premium";
+        if (!this.schedule || !channel.url) return "unavailable";
+        if (/\.m3u8?(?:\?|$)/i.test(channel.url)) return "unsupported";
+        if (this.schedule.has(channel.id, programme.start)) {
+            const was = await this.schedule.cancel(channel.id, programme.start);
+            if (was?.wakeId) await Promise.resolve(this.host.cancelWake?.(was.wakeId)).catch(() => undefined);
+            this.armDue();
+            return "cleared";
+        }
+        const entry: ScheduledRecording = {
+            channelId: channel.id,
+            channelName: channel.name,
+            channelUrl: channel.url,
+            title: programme.title || channel.name,
+            logo: channel.logo ?? null,
+            start: programme.start,
+            stop: programme.stop,
+            paddingMinutes: this.host.paddingMinutes?.() ?? DEFAULT_RECORDING_PADDING_MINUTES,
+        };
+        const clash = await this.schedule.set(entry, this.now());
+        if (clash) return "clash";
+        if (this.host.scheduleWake) {
+            try {
+                const wakeId = await this.host.scheduleWake(entry);
+                if (wakeId) await this.schedule.setWakeId(entry.channelId, entry.start, wakeId);
+            } catch (error) {
+                this.host.logWarn?.("wake schedule", error);
+            }
+        }
+        this.armDue();
+        return "set";
+    }
+
+    async delete(id: number): Promise<RecordingMeta | null> {
+        const removed = await this.index.remove(id);
+        if (removed) await Promise.resolve(this.host.deleteFile?.(id)).catch(() => undefined);
+        return removed;
+    }
+
+    /** Starts a scheduled entry by key (e.g. when launched by Tizen Alarm). */
+    async startScheduledByKey(channelId: string, start: number): Promise<void> {
+        const entry = this.schedule?.get(channelId, start);
+        if (entry) await this.startScheduled(entry);
+    }
+
+    /** Headless / while-open: start any due window if nothing is watching. */
+    async tick(): Promise<void> {
+        const entry = this.schedule?.due(this.now());
+        if (entry) await this.startScheduled(entry);
+        else this.armDue();
+    }
+
+    private armDue(): void {
+        clearTimer(this.dueTimer);
+        this.dueTimer = undefined;
+        if (!this.schedule) return;
+        const now = this.now();
+        const due = this.schedule.due(now);
+        if (due && !this.busy) {
+            void this.startScheduled(due);
+            return;
+        }
+        const next = this.schedule.nextFrom(now);
+        if (next == null) return;
+        this.dueTimer = setTimer(() => void this.tick(), Math.max(250, next - now));
+    }
+
+    private async startScheduled(entry: ScheduledRecording): Promise<void> {
+        if (this.busy) return;
+        if (this.host.watching()) {
+            this.dueTimer = setTimer(() => void this.startScheduled(entry), 5_000);
+            return;
+        }
+        const until = slotOf(entry).until;
+        const now = this.now();
+        if (now >= until) {
+            await this.schedule?.cancel(entry.channelId, entry.start);
+            if (entry.wakeId) await Promise.resolve(this.host.cancelWake?.(entry.wakeId)).catch(() => undefined);
+            this.armDue();
+            return;
+        }
+        const chunkUntil = this.host.maxScheduledChunkMs ? Math.min(until, now + this.host.maxScheduledChunkMs) : until;
+        await this.runCapture({
+            kind: "scheduled",
+            channelId: entry.channelId,
+            channel: entry.channelName,
+            title: entry.title,
+            logo: entry.logo ?? null,
+            url: entry.channelUrl,
+            until: chunkUntil,
+            appendId: this.host.maxScheduledChunkMs ? entry.start : undefined,
+            onDone: async () => {
+                if (!this.host.maxScheduledChunkMs || this.now() >= until) {
+                    await this.schedule?.cancel(entry.channelId, entry.start);
+                    if (entry.wakeId) await Promise.resolve(this.host.cancelWake?.(entry.wakeId)).catch(() => undefined);
+                }
+                this.armDue();
+            },
+        });
+    }
+
+    private async runCapture(job: {
+        kind: "instant" | "scheduled";
+        channelId: string;
+        channel: string;
+        title: string | null;
+        logo: string | null;
+        url: string;
+        until: number;
+        appendId?: number;
+        onDone?: () => Promise<void>;
+    }): Promise<void> {
+        const existing = job.appendId
+            ? this.list.find((r) => r.channelId === job.channelId && r.title === job.title && r.writing)
+            : undefined;
+        const id = existing ? existing.id : this.now();
+        this.activeId = id;
+        const abort = createAbort();
+        this.abort = abort;
+        this.busy = { kind: job.kind, title: job.title ?? job.channel };
+        this.message = null;
+        this.host.onChange?.();
+        const meta: RecordingMeta = {
+            id,
+            channelId: job.channelId,
+            channel: job.channel,
+            title: job.title,
+            logo: job.logo,
+            uri: this.host.initialUri ? this.host.initialUri(id) : "",
+            durationMs: 0,
+            bytes: 0,
+            writing: true,
+        };
+        await this.index.upsert(meta);
+        try {
+            const result = await this.host.capture({
+                id,
+                kind: job.kind,
+                url: job.url,
+                headers: { "User-Agent": RECORDING_USER_AGENT },
+                until: job.until,
+                signal: abort.signal,
+                keepGoing: () => this.activeId === id && !abort.signal.aborted,
+            });
+            if (result.unsupported) {
+                this.message = "unsupported";
+            }
+            if (result.bytes < MIN_RECORDING_BYTES) {
+                await this.index.remove(id);
+                await Promise.resolve(this.host.deleteFile?.(id)).catch(() => undefined);
+                if (!result.unsupported) this.message = "failed";
+            } else {
+                await this.index.upsert({
+                    ...meta,
+                    uri: result.uri,
+                    durationMs: Math.max(0, this.now() - id),
+                    bytes: result.bytes,
+                    writing: !!this.host.maxScheduledChunkMs && this.now() < job.until && job.kind === "scheduled",
+                });
+                this.message = "saved";
+            }
+        } catch (error) {
+            this.host.logWarn?.("capture", error);
+            this.message = "failed";
+        } finally {
+            if (this.activeId === id) {
+                this.activeId = null;
+                this.abort = null;
+                this.busy = null;
+            }
+            this.host.onChange?.();
+            await job.onDone?.();
+        }
+    }
+}

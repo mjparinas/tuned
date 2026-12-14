@@ -1,7 +1,7 @@
-// One stream connection, ever (AGENTS.md; Melvin, 2026-11-17: "i dont want to get banned"). Every stream goes through
-// this guard: the old one is closed, and its close has finished, before the next one opens, and a newer request
-// cancels an older one that is still waiting. The interface is the one agreed for @tuned/shared, which each TV app
-// backs with its own player (AVPlay on Samsung, Amazon's VideoPlayer here).
+// One stream connection, ever (AGENTS.md; Melvin, 2026-11-17: "i dont want to get banned").
+// Thin adapter over `@tuned/shared/player`'s OneConnection: adapts Vega's StreamPlayer signature and logs open/close
+// failures while keeping the strict 1-connection + latest-wins invariant in `@tuned/shared/player`.
+import { OneConnection } from "@tuned/shared/player";
 import { log } from "./log";
 import type { PlayerTracks } from "./tracks";
 
@@ -20,58 +20,41 @@ export interface StreamPlayer {
 }
 
 export class OneStream {
-    private chain: Promise<void> = Promise.resolve();
-    private generation = 0;
-    private openUrl: string | null = null;
-    /** How many streams are open: never more than one (the tests check it). */
-    open = 0;
+    private readonly guard: OneConnection;
 
-    constructor(private readonly player: StreamPlayer) {}
+    constructor(player: StreamPlayer) {
+        this.guard = new OneConnection({
+            open: (url, options) => player.open(url, options.startAt > 0 ? options.startAt : undefined),
+            close: async () => {
+                try {
+                    await player.close();
+                } catch (error) {
+                    log.error("OneStream", "close failed", error);
+                }
+            },
+        });
+    }
+
+    /** How many streams are open: never more than one (the tests check it). */
+    get open(): number {
+        return this.guard.open;
+    }
 
     get current(): string | null {
-        return this.openUrl;
+        return this.guard.playing;
     }
 
     /** Plays `url`, closing whatever played before. A later `play` or `stop` wins over this one. */
-    play(url: string, startAt?: number): Promise<boolean> {
-        const mine = ++this.generation;
-        const step = this.chain.then(async () => {
-            await this.closeCurrent();
-            if (mine !== this.generation) return false;
-            this.open++;
-            this.openUrl = url;
-            try {
-                await this.player.open(url, startAt);
-                return true;
-            } catch (error) {
-                log.error("OneStream", "open failed", error);
-                await this.closeCurrent();
-                return false;
-            }
-        });
-        this.chain = step.then(
-            () => undefined,
-            () => undefined,
-        );
-        return step;
+    async play(url: string, startAt?: number): Promise<boolean> {
+        try {
+            return await this.guard.play(url, { startAt: startAt ?? 0 });
+        } catch (error) {
+            log.error("OneStream", "open failed", error);
+            return false;
+        }
     }
 
     stop(): Promise<void> {
-        this.generation++;
-        const step = this.chain.then(() => this.closeCurrent());
-        this.chain = step.catch(() => undefined);
-        return step;
-    }
-
-    private async closeCurrent(): Promise<void> {
-        if (this.openUrl === null) return;
-        this.openUrl = null;
-        try {
-            await this.player.close();
-        } catch (error) {
-            log.error("OneStream", "close failed", error);
-        } finally {
-            this.open = Math.max(0, this.open - 1);
-        }
+        return this.guard.stop();
     }
 }

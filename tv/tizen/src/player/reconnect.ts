@@ -1,7 +1,7 @@
-// Live reconnect and backup copies on the Samsung player (docs/decisions/player.md), driven by
-// `@tuned/shared/failover` the same way Android's PlayerActivity uses Backups / Failover.
+// Live reconnect and backup copies on the Samsung player (docs/decisions/player.md), backed by
+// `@tuned/shared/failover`'s LiveReconnectController.
 import type { Item } from "@tuned/shared";
-import { BackupSearch, afterRetries, findCopies, reconnectDelayMs, retryLimit } from "@tuned/shared/failover";
+import { LiveReconnectController } from "@tuned/shared/failover";
 import { kindItems, settings, visibleItems } from "../app.ts";
 import { log } from "../log.ts";
 import { notice } from "../my-lists.ts";
@@ -25,10 +25,9 @@ export interface ReconnectHooks {
 }
 
 let hooks: ReconnectHooks | null = null;
-let liveRetries = 0;
-let pictured = false;
-let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
-let search: BackupSearch | null = null;
+let controller: LiveReconnectController | null = null;
+let lastList: readonly Item[] = [];
+let lastItem: Item | null = null;
 let healthOf: ((id: string) => { okAt: number; deadAt: number }) | null = null;
 let markFailed: ((id: string) => void) | null = null;
 let markPlayed: ((id: string) => void) | null = null;
@@ -49,9 +48,19 @@ export function useChannelHealth(h: {
     markPlayed = h.played;
 }
 
-function ensureSearch(): BackupSearch {
-    if (search) return search;
-    search = new BackupSearch({
+function ensureController(): LiveReconnectController {
+    if (controller) return controller;
+    controller = new LiveReconnectController({
+        autoReconnect: () => settings.get().autoReconnect !== false,
+        backupCopies: () => settings.get().backupCopies !== false,
+        timeoutMs: () => Math.max(5, settings.get().tuneWaitS) * 1000,
+        currentChannelId: () => hooks?.get().item?.id ?? null,
+        liveChannels: async () =>
+            visibleItems(await kindItems("live")).map((c) => ({ id: c.id, name: c.name, group: c.group, region: c.region })),
+        replay: async () => {
+            if (!hooks || !lastItem) return;
+            await hooks.play(lastItem, lastList);
+        },
         swapTo: async (id) => {
             const h = hooks;
             if (!h) return;
@@ -62,33 +71,46 @@ function ensureSearch(): BackupSearch {
             const list = p.list.some((i) => i.id === copy.id) ? p.list : p.list.map((i) => (i.id === p.item?.id ? copy : i));
             await h.play(copy, list.length ? list : [copy]);
         },
-        onStatus: (at) => {
+        onReconnecting: (attempt, of) => {
+            hooks?.set((p) => ({
+                ...p,
+                state: "opening",
+                note: t.reconnectingTry(attempt, of),
+                buffering: false,
+            }));
+        },
+        onBackupStatus: (at) => {
             hooks?.set((p) => ({
                 ...p,
                 note: at ? t.tryingCopy(at.at, at.of) : null,
                 state: at ? "opening" : p.state,
             }));
         },
-        onFound: (id) => {
+        onBackupFound: (id) => {
             void (async () => {
-                markPlayed?.(id);
                 const channels = visibleItems(await kindItems("live"));
                 const copy = channels.find((c) => c.id === id);
                 if (copy) notice.set(t.copyPlaying(copy.name));
             })();
         },
-        onGiveUp: () => {
+        onBackupGiveUp: () => {
             notice.set(t.noCopyWorks);
             hooks?.set((p) => ({ ...p, state: "failed", note: null, buffering: false }));
         },
-        onDead: (id) => markFailed?.(id),
-        timeoutMs: () => Math.max(5, settings.get().tuneWaitS) * 1000,
-        schedule: (ms, fn) => {
-            const t = setTimeout(fn, ms);
-            return () => clearTimeout(t);
+        onExhausted: () => {
+            const item = lastItem;
+            if (item) void health().then((m) => m.maybeHideAfterPlayFailure(item));
         },
+        healthOf: (id) => healthOf?.(id) ?? { okAt: 0, deadAt: 0 },
+        onMarkFailed: (id) => markFailed?.(id),
+        onMarkPlayed: (id) => markPlayed?.(id),
+        schedule: (ms, fn) => {
+            const timer = setTimeout(fn, ms);
+            return () => clearTimeout(timer);
+        },
+        logReconnect: (attempt, of) => log("Player", `Reconnecting live stream (${attempt} of ${of})`),
     });
-    return search;
+    return controller;
 }
 
 /**
@@ -96,82 +118,33 @@ function ensureSearch(): BackupSearch {
  * keeps the count, as Android's PlayerActivity does.
  */
 export function resetReconnect(item: Item, previousId: string | null = null): void {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = undefined;
-    if (previousId !== item.id) {
-        liveRetries = 0;
-        pictured = false;
-    }
-    ensureSearch().onChannelChanged(item.id);
+    ensureController().reset(item.id, { previousId });
 }
 
 /** First picture (or a successful open): reset the retry count and keep a backup that just worked. */
 export function pictureShown(item: Item): void {
-    pictured = true;
-    liveRetries = 0;
     void health().then((m) => m.notePicture());
-    if (ensureSearch().searching) ensureSearch().pictured();
-    else markPlayed?.(item.id);
+    ensureController().pictureShown(item.id);
     hooks?.set((p) => (p.note ? { ...p, note: null } : p));
 }
 
 /** True while a backup copy is being tried, so auto-tune and the UI leave the failure alone. */
-export const backupSearching = (): boolean => ensureSearch().searching;
+export const backupSearching = (): boolean => ensureController().searching;
 
 /**
  * A live stream ended or failed. Auto-tune may take it first. Otherwise retries with backoff, then backup copies.
  * Returns true when this module handled it (so the controller should not show the error yet).
  */
 export async function handleLiveDrop(item: Item, list: readonly Item[]): Promise<boolean> {
-    const h = hooks;
-    if (!h || item.kind !== "live") return false;
-    const s = ensureSearch();
-    if (s.searching) {
-        s.failCurrent();
-        return true;
-    }
-    const prefs = settings.get();
-    const tries = retryLimit(!pictured, prefs.backupCopies !== false);
-    if (prefs.autoReconnect !== false && liveRetries < tries) {
-        liveRetries++;
-        const attempt = liveRetries;
-        const of = tries;
-        h.set((p) => ({
-            ...p,
-            state: "opening",
-            note: t.reconnectingTry(attempt, of),
-            buffering: false,
-        }));
-        log("Player", `Reconnecting live stream (${attempt} of ${of})`);
-        clearTimeout(reconnectTimer);
-        await new Promise<void>((resolve) => {
-            reconnectTimer = setTimeout(resolve, reconnectDelayMs(attempt));
-        });
-        const now = h.get();
-        if (now.item?.id !== item.id) return true;
-        await h.play(item, list);
-        return true;
-    }
-    if (afterRetries(true, prefs.backupCopies !== false) === "backups") {
-        markFailed?.(item.id);
-        const channels = visibleItems(await kindItems("live"));
-        const ids = findCopies(
-            { id: item.id, name: item.name, group: item.group, region: item.region },
-            channels.map((c) => ({ id: c.id, name: c.name, group: c.group, region: c.region })),
-            {
-                backupCopies: true,
-                health: healthOf ?? undefined,
-            },
-        );
-        if (s.begin(ids)) return true;
-    }
-    void health().then((m) => m.maybeHideAfterPlayFailure(item));
-    return false;
+    if (!hooks || item.kind !== "live") return false;
+    lastItem = item;
+    lastList = list;
+    return ensureController().handleDrop({ id: item.id, name: item.name, group: item.group, region: item.region });
 }
 
 export function releaseReconnect(): void {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = undefined;
-    search?.release();
-    search = null;
+    controller?.release();
+    controller = null;
+    lastItem = null;
+    lastList = [];
 }
