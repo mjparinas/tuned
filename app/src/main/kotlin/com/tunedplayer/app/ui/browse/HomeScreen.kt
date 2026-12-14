@@ -103,7 +103,6 @@ import com.tunedplayer.app.core.PinnedGroups
 import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.AppSettings
-import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.Incognito
 import com.tunedplayer.app.data.PhoneGuide
 import com.tunedplayer.app.data.QuietUpdating
@@ -142,7 +141,6 @@ fun HomeScreen(
     onOpenShow: (String, String) -> Unit,
     onOpenGuide: (Long) -> Unit,
     onOpenMovie: (Long) -> Unit,
-    onOpenPerson: (CastMember) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenProfiles: () -> Unit,
     /** Search everything, starting from the words typed on the tab (empty for none). */
@@ -213,8 +211,8 @@ fun HomeScreen(
     // A TV always has the rail: everything is on screen there, one press away, with no menu (Melvin, 2026-11-19).
     val rail = tv || ScreenLayout.rail(widthDp)
     val panes = ScreenLayout.panes(widthDp)
-    // On a wide screen a film, show or guide opens beside the list; on anything narrower it opens full screen.
-    // A TV show is the exception: its cinematic page needs the whole width for seasons and episode thumbnails.
+    // On a wide screen a channel's guide opens beside the list; films and shows always open full screen
+    // (Melvin, 2026-12-13: never the right-hand detail pane — docs/decisions/large-screens.md).
     var detail by rememberSaveable(stateSaver = Detail.saver) { mutableStateOf<Detail?>(null) }
     // Home is up: background work may start a moment later (docs/decisions/speed.md › Quiet start).
     LaunchedEffect(Unit) { vm.homeShown() }
@@ -228,15 +226,11 @@ fun HomeScreen(
         }
     }
     LaunchedEffect(panes) {
-        // Folded, rotated or put in split screen with a pane open: carry on with that page full screen.
+        // Folded, rotated or put in split screen with a guide pane open: carry on full screen.
         val open = detail
         if (!panes && open != null) {
             detail = null
-            when (open.kind) {
-                Detail.Kind.MOVIE -> onOpenMovie(open.id)
-                Detail.Kind.SHOW -> onOpenShow(open.showKey, open.title)
-                Detail.Kind.GUIDE -> onOpenGuide(open.id)
-            }
+            onOpenGuide(open.id)
         }
     }
     // The channel under the remote's focus on a TV, for the details beside the Live TV list.
@@ -249,10 +243,9 @@ fun HomeScreen(
         focusReturn += 1
     }
     BackHandler(enabled = detail != null, onBack = closeDetail)
-    // Melvin, 2026-11-22: no right-hand slide-out for a TV show; open full screen like a film's cinematic page.
-    val openShow: (String, String) -> Unit =
-        if (panes && !tv) { key, title -> detail = Detail.show(key, title) } else onOpenShow
-    val openMovie: (Long) -> Unit = if (panes) { id -> detail = Detail.movie(id) } else onOpenMovie
+    // Melvin, 2026-12-13: films and shows always open the full cinematic page on every platform — never the pane.
+    val openShow = onOpenShow
+    val openMovie = onOpenMovie
     val openGuide: (Long) -> Unit = if (panes) { id -> detail = Detail.guide(id) } else onOpenGuide
     // Downloads is a section of Home like the three tabs, so the bar stays under it; back returns to the tab before.
     var downloadsRequested by rememberSaveable { mutableStateOf(false) }
@@ -657,7 +650,7 @@ fun HomeScreen(
             if (panes && open != null) {
                 VerticalDivider()
                 Box(Modifier.weight(ScreenLayout.DETAIL_FRACTION).fillMaxHeight()) {
-                    DetailPane(open, onPlay = onPlay, onClose = closeDetail, onOpenPerson = onOpenPerson)
+                    DetailPane(open, onPlay = onPlay, onClose = closeDetail)
                 }
             }
         }
