@@ -5,6 +5,9 @@
     <string name="grid_now">Сейчас</string>
     <string name="grid_today">Сегодня</string>
     <string name="grid_no_guide">Нет телегида</string>
+    <string name="guide_coverage_empty_time">Нет телегида на это время</string>
+    <string name="guide_coverage_empty_day">Телегид не охватывает этот день</string>
+    <string name="guide_coverage_hint">Попробуйте «%1$s» или добавьте дополнительную ссылку на телегид в Настройки › %2$s.</string>
     <string name="timeline_show">Показать прокручиваемый гид</string>
     <string name="timeline_on_now">Сейчас</string>
     <string name="timeline_next">Далее</string>

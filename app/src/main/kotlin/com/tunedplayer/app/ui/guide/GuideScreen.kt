@@ -357,7 +357,17 @@ fun GuideScreen(
                 ChannelActions(itemId)
                 Text(
                     stringResource(R.string.guide_empty),
-                    modifier = Modifier.padding(24.dp),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    stringResource(
+                        R.string.guide_coverage_hint,
+                        stringResource(R.string.settings_refresh_now),
+                        stringResource(R.string.settings_page_guide),
+                    ),
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
