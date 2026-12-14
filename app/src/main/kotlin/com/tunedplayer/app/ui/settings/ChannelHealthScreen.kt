@@ -168,6 +168,10 @@ private fun ScanCard(
             Text(line, style = MaterialTheme.typography.titleSmall)
             if (total > 0) {
                 LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+                Text(
+                    scanCounts(progress.working, progress.failed, progress.hidden, progress.restored),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             } else {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -185,16 +189,30 @@ private fun ScanCard(
 }
 
 @Composable
+private fun scanCounts(
+    working: Int,
+    failed: Int,
+    hidden: Int,
+    restored: Int,
+    unsure: Int? = null,
+): String {
+    val parts =
+        buildList {
+            add(pluralStringResource(R.plurals.health_working, working, working))
+            add(pluralStringResource(R.plurals.health_failed, failed, failed))
+            if (unsure != null) add(pluralStringResource(R.plurals.health_unsure, unsure, unsure))
+            add(pluralStringResource(R.plurals.health_scan_hidden, hidden, hidden))
+            add(pluralStringResource(R.plurals.health_scan_restored, restored, restored))
+        }
+    return parts.joinToString(stringResource(R.string.health_counts_sep))
+}
+
+@Composable
 private fun LastScan(s: ChannelScanner.Summary) {
     val ago = DateUtils.getRelativeTimeSpanString(s.finishedAt).toString()
     Text(stringResource(R.string.health_last_scan, ago), style = MaterialTheme.typography.titleSmall)
     Text(
-        stringResource(
-            R.string.health_counts,
-            pluralStringResource(R.plurals.health_working, s.working, s.working),
-            pluralStringResource(R.plurals.health_failed, s.failed, s.failed),
-            pluralStringResource(R.plurals.health_unsure, s.unsure, s.unsure),
-        ),
+        scanCounts(s.working, s.failed, s.hidden, s.restored, unsure = s.unsure),
         style = MaterialTheme.typography.bodyMedium,
     )
     val stopped =

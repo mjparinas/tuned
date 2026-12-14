@@ -7,12 +7,14 @@ import {
     blameOnPlay,
     classify,
     firstUri,
+    hideChange,
     HIDE_AFTER,
     isPlaceholder,
     isPlaylist,
     isText,
     keep,
     MIN_APART_MS,
+    recordHidden,
     ScanEngine,
     type ScanFailure,
     type ScanIo,
@@ -82,6 +84,17 @@ test("playing again brings a channel back", () => {
     const back = afterOk(hidden, 10);
     assert.equal(back.failures, 0);
     assert.equal(back.lastOkAt, 10);
+    assert.equal(hideChange(hidden, back), "RESTORED");
+});
+
+test("hideChange tracks newly hidden and restored", () => {
+    const once = afterFailure(null, "HTTP", 0);
+    assert.equal(hideChange(null, once), "NONE");
+    assert.equal(recordHidden(once), false);
+    const twice = afterFailure(once, "HTTP", MIN_APART_MS);
+    assert.equal(recordHidden(twice), true);
+    assert.equal(hideChange(once, twice), "HIDDEN");
+    assert.equal(hideChange(twice, twice), "NONE");
 });
 
 test("a channel shown again by hand is never hidden by a scan", () => {
