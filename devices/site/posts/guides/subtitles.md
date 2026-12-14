@@ -3,6 +3,7 @@ title: How to use subtitles and captions in Tuned
 seoTitle: "How to use IPTV subtitles and captions in Tuned"
 description: Turn captions on, style them, fix their timing, and find subtitles for films and episodes that don't have any.
 date: 2026-11-19
+updated: 2026-12-14
 kind: guide
 ---
 
@@ -18,6 +19,8 @@ Tap the screen while something plays and tap **CC**. It changes captions for tha
 
 ## Find subtitles for a film or episode
 
+Some streams carry **PGS**, **VobSub** or **DVB** captions as pictures. Tuned's Android player can display those tracks, and the CC list labels their format. Font and colour controls apply to text captions; they cannot recolour letters baked into an image. Image captions can still use subtitle timing adjustments when the stream format supports them.
+
 Many streams come without subtitles. The **subtitle search** button, just before CC in the player, finds them on OpenSubtitles.com:
 
 - Matches are in your caption language, best first: ones written by a person before machine translations, then the most downloaded.
@@ -30,7 +33,7 @@ Subtitle search works for films and episodes, not live TV.
 
 ## Fix subtitles that don't match the voices
 
-Tap the **subtitle timing** button beside CC to move captions earlier or later, in steps of 0.1 or 1 second, up to 30 seconds either way. The change lasts until you close the player, since a bad match belongs to one file. It works on SRT, WebVTT, SSA and TTML captions, including those inside MKV, MP4 and HLS; captions carried inside a live TV stream can't be moved.
+Tap the **subtitle timing** button beside CC to move captions earlier or later, in steps of 0.1 or 1 second, up to 30 seconds either way. The change lasts until you close the player, since a bad match belongs to one file. It works on SRT, WebVTT, SSA, TTML and image PGS, VobSub and DVB captions, including supported tracks inside MKV, MP4 and HLS. CEA-608 captions carried inside a live TS stream cannot be moved.
 
 <img src="/blog/img/guides/player-controls.webp" alt="Tuned's player controls, with subtitle search, subtitle timing, CC and settings at the bottom right" width="640" height="295" loading="lazy">
 
@@ -39,6 +42,8 @@ Tap the **subtitle timing** button beside CC to move captions earlier or later, 
 Subtitles found with subtitle search go to a Chromecast with the video. See [casting](/blog/guides/casting/).
 
 ## Audio language
+
+Manual audio and caption choices are remembered for each profile and show, so the next episode uses a compatible track when one exists. **Settings › Captions › Replay with captions** can briefly show available subtitles after you skip back, then restore the previous choice when playback catches up.
 
 Not subtitles, but close: **Settings › Playback › Preferred audio language** picks a matching sound track when a stream has one, and the player's settings button switches tracks while you watch.
 
