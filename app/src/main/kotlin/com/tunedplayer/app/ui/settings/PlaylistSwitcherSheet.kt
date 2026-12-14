@@ -102,10 +102,10 @@ fun PlaylistSwitcherSheetContent(
                 stringResource(R.string.playlists_switcher_help),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 24.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
             )
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, bottom = 8.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 itemsIndexed(saved, key = { _, login -> login.kind.name + login.detail + login.playlistUrl }) { index, login ->

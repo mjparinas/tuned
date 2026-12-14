@@ -652,7 +652,10 @@ fun HomeScreen(
                 refreshing = requestedRefreshing || requestedPending == true,
                 onDismiss = { profileMenuOpen = false },
                 onSwitchProfile = onOpenProfiles,
-                onSwitchPlaylist = onOpenPlaylists,
+                onSwitchPlaylist = {
+                    profileMenuOpen = false
+                    showPlaylistSwitcher = true
+                },
                 onRefreshNow = { vm.refresh() },
                 onOpenSettings = onOpenSettings,
             )
