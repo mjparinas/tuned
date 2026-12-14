@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.TitleSort
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +22,12 @@ import kotlin.test.assertEquals
 class SettingsRestoreTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val settings = SettingsRepository(context)
+
+    @Before
+    fun clearSettings() = runBlocking {
+        // Shared Application DataStore otherwise keeps start_tab / seed flags from earlier tests in this class.
+        settings.reset()
+    }
 
     @Test
     fun aSortPickedWhileTheBackupJoinsIsKept() = runBlocking {
