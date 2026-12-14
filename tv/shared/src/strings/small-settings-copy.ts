@@ -1,7 +1,7 @@
 // Copy for the smaller settings (recording padding, reminder lead, guide days, refresh interval) and Settings search.
 // Imported only by Settings (a lazy chunk), so the first-paint strings pack stays under the Chromium 69 budget.
 // Wording follows the Android app's translations in app/src/main/res/values*/.
-import { pickLanguage, plural, type Language } from "@tuned/shared/i18n";
+import { plural, type Language } from "../i18n.ts";
 
 const en = {
     recordPadding: "Start recordings early and end late",
@@ -283,10 +283,3 @@ export const SMALL_SETTINGS_COPY: Record<Language, SmallSettingsCopy> = {
         searchSettingsNothing: (query: string) => `未找到“${query}”`,
     },
 };
-
-function detectLanguage(): Language {
-    if (typeof navigator === "undefined") return "en";
-    return pickLanguage(navigator.languages?.length ? [...navigator.languages] : [navigator.language]);
-}
-
-export const sc: SmallSettingsCopy = SMALL_SETTINGS_COPY[detectLanguage()];

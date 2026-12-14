@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LANGUAGES, missingKeys } from "@tuned/shared/i18n";
-import { GUIDE_FIX_COPY } from "./ui/guide-fix-copy.ts";
+import { GUIDE_FIX_COPY } from "@tuned/shared/strings/guide-fix-copy";
 
 test("Guide fix copy reads in every language", () => {
     for (const language of LANGUAGES) {

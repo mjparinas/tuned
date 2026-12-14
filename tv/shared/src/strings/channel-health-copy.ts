@@ -1,6 +1,6 @@
 // Channel health and Send to Tuned copy: imported only by Settings › Channel health / App log (lazy chunks) so the
 // first-paint strings pack stays under the Chromium 69 budget (scripts/check-build.mjs).
-import { pickLanguage, type Language } from "@tuned/shared/i18n";
+import type { Language } from "../i18n.ts";
 
 const en = {
     logSend: "Send to Tuned",
@@ -86,7 +86,7 @@ export type ChannelHealthCopy = {
     readonly healthReasonPlayback: string;
 };
 
-const packs: Record<Language, ChannelHealthCopy> = {
+export const CHANNEL_HEALTH_COPY: Record<Language, ChannelHealthCopy> = {
     en,
     es: {
         logSend: "Enviar a Tuned",
@@ -563,11 +563,3 @@ const packs: Record<Language, ChannelHealthCopy> = {
         healthReasonPlayback: "无法播放",
     },
 };
-
-function deviceLanguages(): string[] {
-    if (typeof navigator === "undefined") return [];
-    return navigator.languages?.length ? [...navigator.languages] : [navigator.language];
-}
-
-/** The TV's language, same pick as `strings.ts`. */
-export const h: ChannelHealthCopy = packs[pickLanguage(deviceLanguages())];
