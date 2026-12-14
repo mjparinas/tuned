@@ -221,8 +221,13 @@
     <string name="settings_captions">Subtítulos</string>
     <string name="captions_on">Activados</string>
     <string name="captions_off">Desactivados</string>
-    <string name="settings_audio_language">Idioma de audio preferido</string>
+    <string name="settings_audio_language">Idiomas de audio preferidos</string>
     <string name="language_default">El de la emisión</string>
+    <string name="language_priority_hint">La primera coincidencia gana cuando la emisión tiene varias pistas.</string>
+    <string name="language_priority_add">Añadir un idioma</string>
+    <string name="language_priority_remove">Quitar</string>
+    <string name="language_priority_up">Subir</string>
+    <string name="language_priority_down">Bajar</string>
     <string name="settings_buffer">Búfer</string>
     <string name="buffer_fast">Inicio rápido</string>
     <string name="buffer_balanced">Equilibrado</string>
@@ -310,7 +315,7 @@
     <string name="captions_show">Mostrar subtítulos</string>
     <string name="captions_show_summary">Usa el botón CC para cambiar los subtítulos mientras ves el vídeo. Las pistas de imagen del stream (PGS, VobSub, DVB) también aparecen ahí; el estilo de texto solo afecta a los subtítulos de texto.</string>
     <string name="player_captions">Subtítulos</string>
-    <string name="captions_language">Idioma de los subtítulos</string>
+    <string name="captions_language">Idiomas de subtítulos preferidos</string>
     <string name="captions_text">Texto</string>
     <string name="captions_size">Tamaño</string>
     <string name="captions_font">Fuente</string>

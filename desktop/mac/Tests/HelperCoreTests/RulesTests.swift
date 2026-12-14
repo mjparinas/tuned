@@ -104,9 +104,18 @@ final class ContentTests: XCTestCase {
 
 final class StreamLinkTests: XCTestCase {
     func testKodiHeadersAreKeptAndOthersDropped() throws {
-        let link = try XCTUnwrap(StreamLink.parse("http://p.example/live/u/p/1.ts|User-Agent=VLC%2F3.0&Referer=http://p.example/&Cookie=x"))
+        let link = try XCTUnwrap(
+            StreamLink.parse("http://p.example/live/u/p/1.ts|User-Agent=VLC%2F3.0&Referer=http://p.example/&Cookie=x&Origin=http://p.example")
+        )
         XCTAssertEqual(link.url.absoluteString, "http://p.example/live/u/p/1.ts")
         XCTAssertEqual(link.headers, ["User-Agent": "VLC/3.0", "Referer": "http://p.example/"])
+    }
+
+    func testReferrerAliasIsAccepted() throws {
+        let fromKodi = try XCTUnwrap(StreamLink.parse("http://p.example/live/1.ts|referrer=https%3A%2F%2Fsite.example%2F"))
+        XCTAssertEqual(fromKodi.headers, ["Referer": "https://site.example/"])
+        let fromExtra = try XCTUnwrap(StreamLink.parse("https://p.example/1.m3u8", extra: ["referrer": "https://site.example/"]))
+        XCTAssertEqual(fromExtra.headers, ["Referer": "https://site.example/"])
     }
 
     func testPageHeadersAreFilteredToo() throws {

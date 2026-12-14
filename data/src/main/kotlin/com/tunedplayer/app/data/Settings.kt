@@ -88,7 +88,11 @@ enum class CaptionFont { DEFAULT, SANS, SERIF, MONO, CASUAL }
 /** Caption look. Colours are ARGB. */
 data class CaptionStyle(
     val enabled: Boolean = false,
-    val language: String = "",
+    /**
+     * Preferred caption languages in order (first match wins). Empty means any / stream default. Synced as
+     * `cc_language` via [com.tunedplayer.app.core.LanguagePriority].
+     */
+    val languages: List<String> = emptyList(),
     val replay: Boolean = false,
     val textScale: Float = 1f,
     val textColor: Int = 0xFFFFFFFF.toInt(),
@@ -220,7 +224,11 @@ data class AppSettings(
     val buffer: BufferMode = BufferMode.BALANCED,
     /** Live TV only: wait for the buffer, or start sooner and slow down until healthy (Settings › Playback). */
     val liveBufferPace: LiveBufferPace = LiveBufferPace.WAIT,
-    val audioLanguage: String = "",
+    /**
+     * Preferred audio languages in order (first match wins). Empty means any / stream default. Synced as
+     * `audio_language` via [com.tunedplayer.app.core.LanguagePriority].
+     */
+    val audioLanguages: List<String> = emptyList(),
     val resumePlayback: Boolean = true,
     val autoPlayNext: Boolean = true,
     /** Pull down on a list to refresh the playlist (Melvin, 2026-11-17: off, so a scroll never starts a download). */

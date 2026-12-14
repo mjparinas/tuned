@@ -250,7 +250,7 @@ The table covers all 92 keys in `data/src/main/kotlin/com/tunedplayer/app/data/S
 | `last_sync_error`        | `s`   | Not applicable   | Android `.notBackedUp()`; per-device sync bookkeeping.                                                                                                                                                                    |
 | `server_timezone`        | `s`   | Not applicable   | Android `.notBackedUp()`; per-device server metadata.                                                                                                                                                                     |
 | `buffer`                 | `s`   | Pass through     | Media3 ExoPlayer LoadControl buffer preset.                                                                                                                                                                               |
-| `audio_language`         | `s`   | Sync             | Preferred audio track language on both TVs.                                                                                                                                                                               |
+| `audio_language`         | `s`   | Sync             | Preferred audio languages (comma-separated priority list; first match wins; one code stays a one-item list).                                                                                                              |
 | `resume_playback`        | `b`   | Sync             | Supported by both TVs' player preferences.                                                                                                                                                                                |
 | `auto_play_next`         | `b`   | Sync             | Play next episode automatically on both TVs.                                                                                                                                                                              |
 | `backup_copies`          | `b`   | Sync             | Try backup copies when a live channel fails on both TVs.                                                                                                                                                                  |
@@ -275,7 +275,7 @@ The table covers all 92 keys in `data/src/main/kotlin/com/tunedplayer/app/data/S
 | `tune_timeout_ms`        | `i`   | Sync             | Auto-tune wait before trying next stream on both TVs.                                                                                                                                                                     |
 | `tune_min_height`        | `i`   | Pass through     | Auto-tune minimum video height; TV URL-mode players don't reliably report height.                                                                                                                                         |
 | `cc_enabled`             | `b`   | Sync             | Settings › Captions › Show captions on both TVs.                                                                                                                                                                          |
-| `cc_language`            | `s`   | Sync             | Settings › Captions › Language (and OpenSubtitles language) on both TVs.                                                                                                                                                  |
+| `cc_language`            | `s`   | Sync             | Preferred caption languages (comma-separated priority list; OpenSubtitles uses the first).                                                                                                                                |
 | `cc_replay`              | `b`   | Sync             | Settings › Captions › Replay with captions on both TVs.                                                                                                                                                                   |
 | `cc_scale`               | `f`   | Sync             | Settings › Captions › Text size on both TVs.                                                                                                                                                                              |
 | `cc_text`                | `i`   | Sync             | Settings › Captions › Text colour on both TVs (signed 32-bit ARGB int on wire).                                                                                                                                           |
@@ -538,14 +538,15 @@ Shared logic lives in `@tuned/shared/progress` (finished entries kept for the ch
 
 ## Episode queue, Skip intro and playback speed
 
-| Behaviour                                               | Android TV                       | Samsung                                      | Vega                 |
-| ------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
-| Sibling episode queue; Next episode in last 10% (≤90 s) | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
-| Auto-play next episode (Settings)                       | Yes                              | Yes                                          | Yes                  |
-| Skip intro (Settings length + learned per show)         | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`)                  | Yes                  |
-| Skip credits (Settings length + learned per show)       | Yes (`CreditsSkip`)              | Yes (`@tuned/shared/credits`)                | Yes                  |
-| VOD playback speed 0.25×–2×; not live                   | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
-| Learned intros sync with the Tuned account              | Yes (`IntroStore` in sync copy)  | Yes (`copy.intros` via backup-sync)          | Yes                  |
+| Behaviour                                                | Android TV                       | Samsung                                      | Vega                 |
+| -------------------------------------------------------- | -------------------------------- | -------------------------------------------- | -------------------- |
+| Sibling episode queue; Next episode in last 10% (≤90 s)  | Yes (Media3 playlist)            | Yes (`@tuned/shared/episode-queue`)          | Yes                  |
+| Auto-play next episode (Settings)                        | Yes                              | Yes                                          | Yes                  |
+| Skip intro (Settings length + learned per show)          | Yes (`IntroSkip` / `IntroStore`) | Yes (`@tuned/shared/intro`)                  | Yes                  |
+| Skip intro / credits auto-selected when shown (OK skips) | Yes (`setSkipVisible`)           | Yes (`SkipOffer` / `data-start`)             | Yes (`start`)        |
+| Skip credits (Settings length + learned per show)        | Yes (`CreditsSkip`)              | Yes (`@tuned/shared/credits`)                | Yes                  |
+| VOD playback speed 0.25×–2×; not live                    | Yes (Media3)                     | Yes (UI); AVPlay may refuse fractional rates | Yes (`playbackRate`) |
+| Learned intros sync with the Tuned account               | Yes (`IntroStore` in sync copy)  | Yes (`copy.intros` via backup-sync)          | Yes                  |
 
 **Gap:** Samsung's AVPlay `setSpeed` is integer-oriented; fractional Android rates may not stick on a real TV (the harness uses full `playbackRate`). Learned intros use Android's showKey map (`startMs:endMs`) in `copy.intros` on both TVs. **Skip credits** (Melvin, 2026-12-05; [player](player.md)) is the same on all four: the button for the last part of an episode with a next one, Settings' length or the show's learned one, kept in that same map as `credits|<showKey>` → `0:<lengthMs>`. On the TVs the Next episode button on the controls is the only press that teaches, since a remote has no other way to the next episode.
 

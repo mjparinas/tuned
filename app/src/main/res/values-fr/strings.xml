@@ -221,8 +221,13 @@
     <string name="settings_captions">Sous-titres</string>
     <string name="captions_on">Activés</string>
     <string name="captions_off">Désactivés</string>
-    <string name="settings_audio_language">Langue audio préférée</string>
+    <string name="settings_audio_language">Langues audio préférées</string>
     <string name="language_default">Celle du flux</string>
+    <string name="language_priority_hint">La première correspondance l\'emporte lorsque le flux a plusieurs pistes.</string>
+    <string name="language_priority_add">Ajouter une langue</string>
+    <string name="language_priority_remove">Retirer</string>
+    <string name="language_priority_up">Monter</string>
+    <string name="language_priority_down">Descendre</string>
     <string name="settings_buffer">Mise en mémoire tampon</string>
     <string name="buffer_fast">Démarrage rapide</string>
     <string name="buffer_balanced">Équilibré</string>
@@ -310,7 +315,7 @@
     <string name="captions_show">Afficher les sous-titres</string>
     <string name="captions_show_summary">Utilisez le bouton CC pour changer les sous-titres pendant le visionnement. Les pistes image du flux (PGS, VobSub, DVB) y apparaissent aussi; le style de texte ne s\'applique qu\'aux sous-titres texte.</string>
     <string name="player_captions">Sous-titres</string>
-    <string name="captions_language">Langue des sous-titres</string>
+    <string name="captions_language">Langues de sous-titres préférées</string>
     <string name="captions_text">Texte</string>
     <string name="captions_size">Taille</string>
     <string name="captions_font">Police</string>

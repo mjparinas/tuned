@@ -1,21 +1,16 @@
-// Settings › Trakt / Simkl › Import watched history: match the service's films and episodes to this playlist and mark
-// them watched in the local progress store (and the account when signed in), as Android's WatchedHistoryImport does.
-// Deferred M3U episodes and unresolved Xtream/portal/media stand-ins are resolved (metadata only) or kept pending
-// until the show opens.
+// Settings › Trakt / Simkl › Import watched history: thin adapter over `@tuned/shared/services`'s HistoryImportRunner
+// and syncImportedHistoryToBackup.
 import { core, loadEpisodes, m3uShowKey } from "@tuned/shared";
 import {
-    applyPendingImports,
-    importWatchedHistory,
     localEpisode,
     localFilm,
     localShow,
-    savePendingImports,
     type ImportMatch,
     type ImportProgress,
     type ImportSource,
     type LocalEpisode,
 } from "@tuned/shared/history-import";
-import { changeBackup, type ListChange } from "@tuned/shared/lists";
+import { HistoryImportRunner, syncImportedHistoryToBackup } from "@tuned/shared/history-import-runner";
 import { accountProfile, current, kindItems, takeBackup, tunedAccount } from "./app.ts";
 import { showTitleId } from "./browse.ts";
 import { kv, readAllDeferred } from "./db.ts";
@@ -27,8 +22,6 @@ import { markFromImport, progressBox } from "./watching.ts";
 /** Each service's import progress for the Settings row. */
 export const importProgress = store<Readonly<Record<string, ImportProgress | null>>>({});
 
-let running: Promise<unknown> = Promise.resolve();
-
 /** Clears a finished or failed result so the row goes back to its idle summary. */
 export function clearImportResult(name: string): void {
     const currentProgress = importProgress.get()[name];
@@ -37,44 +30,28 @@ export function clearImportResult(name: string): void {
     }
 }
 
+const runner = new HistoryImportRunner({
+    store: kv,
+    playlistId: () => current()?.id ?? null,
+    films: playlistFilms,
+    episodes: playlistEpisodes,
+    unresolvedShows,
+    resolveEpisodes: resolveShowEpisodes,
+    mark: markMatches,
+    onProgress: (name, progress) => importProgress.set({ ...importProgress.get(), [name]: progress }),
+    log: (name, message) => log(name, message),
+});
+
 /**
  * Runs an import for Trakt or Simkl once on a tap. A second tap while one is running does nothing until it ends.
  */
 export function runHistoryImport(name: string, source: ImportSource): Promise<void> {
-    const next = running.then(async () => {
-        if (!source.signedIn) {
-            importProgress.set({ ...importProgress.get(), [name]: { kind: "failed" } });
-            return;
-        }
-        if (!progressBox()) {
-            importProgress.set({ ...importProgress.get(), [name]: { kind: "failed" } });
-            return;
-        }
-        const playlist = current();
-        await importWatchedHistory(source, {
-            films: playlistFilms,
-            episodes: playlistEpisodes,
-            unresolvedShows: unresolvedShows,
-            resolveEpisodes: resolveShowEpisodes,
-            savePending: async (pending) => {
-                if (!playlist) return;
-                await savePendingImports(kv, playlist.id, pending);
-            },
-            mark: markMatches,
-            onProgress: (progress) => importProgress.set({ ...importProgress.get(), [name]: progress }),
-            log: (message) => log(name, message),
-        });
-    });
-    running = next.catch(() => undefined);
-    return next.catch(() => undefined);
+    return runner.run(name, source, () => !!progressBox());
 }
 
 /** Applies pending history-import marks once a show's episodes are on the device. */
 export async function applyPendingForEpisodes(episodes: LocalEpisode[]): Promise<void> {
-    const playlist = current();
-    if (!playlist || !episodes.length) return;
-    const matches = await applyPendingImports(kv, playlist.id, episodes);
-    if (matches.length) await markMatches(matches);
+    await runner.applyPending(episodes);
 }
 
 async function playlistFilms() {
@@ -155,34 +132,14 @@ async function resolveShowEpisodes(show: { id: string; title: string; year: numb
 
 async function markMatches(matches: readonly ImportMatch[]): Promise<void> {
     await markFromImport(matches);
-    const profile = accountProfile();
-    if (!profile) return;
-    const changes: ListChange[] = [];
-    for (const match of matches) {
-        if (!match.androidId) continue;
-        const length = Math.max(1, Math.round((progressBox()?.all.find((w) => w.id === match.id)?.length ?? 1) * 1000));
-        changes.push({
-            op: "history",
-            profileId: profile.id,
-            itemId: match.androidId,
-            positionMs: length,
-            durationMs: length,
-            watchedAt: match.watchedAt,
-        });
-    }
-    if (!changes.length) return;
-    await safely(
-        "Import",
-        async () => {
-            const done = await changeBackup(tunedAccount, changes, {
-                random: (b) => crypto.getRandomValues(b as Uint8Array<ArrayBuffer>),
-            });
-            if ("problem" in done) {
-                log("Import", `Account sync of imported history didn't stick: ${done.problem}`);
-                return;
-            }
-            await takeBackup(done.text);
-        },
-        undefined,
-    );
+    await syncImportedHistoryToBackup({
+        account: tunedAccount,
+        matches,
+        profileId: accountProfile()?.id,
+        lengthSecOf: (id) => progressBox()?.all.find((w) => w.id === id)?.length,
+        random: (b) => crypto.getRandomValues(b as Uint8Array<ArrayBuffer>),
+        onBackupText: (text) => takeBackup(text),
+        onProblem: (problem) => log("Import", `Account sync of imported history didn't stick: ${problem}`),
+        onError: (error) => log("Import", `Failed: ${String((error as Error)?.message ?? error)}`),
+    });
 }

@@ -6,10 +6,12 @@ import { account, kindItems, playlists } from "../app.ts";
 import { logLines } from "../log.ts";
 import { tvFetch } from "../net.ts";
 import { useStore } from "../state.ts";
+import { CHANNEL_HEALTH_COPY } from "@tuned/shared/strings/channel-health-copy";
 import { language, t } from "../strings.ts";
-import { h } from "./channel-health-copy.ts";
 import { useKeys } from "./nav.ts";
 import { Brand, Button, Screen, Spinner } from "./parts.tsx";
+
+const h = CHANNEL_HEALTH_COPY[language];
 
 declare const __VERSION__: string;
 

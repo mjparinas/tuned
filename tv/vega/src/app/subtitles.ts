@@ -1,28 +1,46 @@
-// OpenSubtitles helpers for Vega (docs/decisions/player.md). The client lives on AppModel; this file is the pure
-// search-shape and cue helpers the player uses.
+// OpenSubtitles helpers for Vega (docs/decisions/player.md). The SubtitleController lives on AppModel; this file
+// adapts Playable to SubtitleTarget and formats UI labels.
 import {
     buildSearch,
+    CAPTION_LANGUAGES,
     cueAt,
     MAX_RESULTS,
     parseSrt,
     type Cue,
+    type ExternalSubs,
     type Result,
     type Search,
     type SubtitleProblem,
+    type SubtitleTarget,
 } from "@tuned/shared/opensubtitles";
 import type { Playable } from "../core/models";
 import { t } from "../ui/strings";
 
-export type { Cue, Result, Search, SubtitleProblem };
-
-export interface ExternalSubs {
-    readonly itemId: string;
-    readonly language: string;
-    readonly cues: readonly Cue[];
-}
+export { CAPTION_LANGUAGES };
+export type { Cue, ExternalSubs, Result, Search, SubtitleProblem };
 
 export function onDemand(vod: Playable | null | undefined): boolean {
     return !!vod && !vod.replay;
+}
+
+export function targetOf(vod: Playable, tmdbId: () => Promise<number | null>): SubtitleTarget {
+    const scrobble = vod.scrobble;
+    if (scrobble?.type === "episode") {
+        return {
+            itemId: vod.id,
+            name: vod.title,
+            showName: scrobble.show,
+            season: scrobble.season,
+            episode: scrobble.episode,
+            tmdbId,
+        };
+    }
+    return {
+        itemId: vod.id,
+        name: vod.title,
+        year: scrobble?.type === "movie" ? (scrobble.year ?? null) : null,
+        tmdbId,
+    };
 }
 
 export function searchInput(vod: Playable, captionLanguage: string, tmdbId: number | null): Search {

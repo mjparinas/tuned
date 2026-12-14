@@ -232,8 +232,13 @@
     <string name="settings_captions">Captions</string>
     <string name="captions_on">On</string>
     <string name="captions_off">Off</string>
-    <string name="settings_audio_language">Preferred audio language</string>
+    <string name="settings_audio_language">Preferred audio languages</string>
     <string name="language_default">Stream default</string>
+    <string name="language_priority_hint">First match wins when the stream has several tracks.</string>
+    <string name="language_priority_add">Add a language</string>
+    <string name="language_priority_remove">Remove</string>
+    <string name="language_priority_up">Move up</string>
+    <string name="language_priority_down">Move down</string>
     <string name="settings_buffer">Buffering</string>
     <string name="buffer_fast">Fast start</string>
     <string name="buffer_balanced">Balanced</string>
@@ -359,7 +364,7 @@
     <string name="captions_show_summary">Use the CC button to change captions while watching. Image tracks from the stream (PGS, VobSub, DVB) appear there too; text style applies only to text captions.</string>
     <string name="player_captions">Captions</string>
     <string name="caption_track_with_format" translatable="false">%1$s · %2$s</string>
-    <string name="captions_language">Caption language</string>
+    <string name="captions_language">Preferred caption languages</string>
     <string name="captions_text">Text</string>
     <string name="captions_size">Size</string>
     <string name="captions_font">Font</string>

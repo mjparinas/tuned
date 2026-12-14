@@ -1,0 +1,81 @@
+{
+  "playlists": [
+    {
+      "name": "xtream m3u_plus sections",
+      "m3u": "#EXTM3U\n#EXTINF:-1 tvg-id=\"news.us\" tvg-name=\"US: News HD\" tvg-logo=\"http://x/news.png\" group-title=\"US| NEWS\",US: News HD\nhttp://host:8080/live/user/pass/101.ts\n#EXTINF:-1 tvg-id=\"\" tvg-name=\"Dune: Part Two (2024)\" group-title=\"EN - MOVIES 2024\",Dune: Part Two (2024)\nhttp://host:8080/movie/user/pass/202.mkv\n#EXTINF:-1 tvg-name=\"The Bear S02 E03\" group-title=\"EN - SERIES\",The Bear S02 E03\nhttp://host:8080/series/user/pass/303.mp4\n",
+      "entries": [
+        {
+          "name": "US: News HD",
+          "url": "http://host:8080/live/user/pass/101.ts",
+          "kind": "LIVE",
+          "group": "US| NEWS",
+          "tvgId": "news.us",
+          "logo": "http://x/news.png",
+          "adult": false,
+          "order": 0
+        },
+        {
+          "name": "Dune: Part Two (2024)",
+          "url": "http://host:8080/movie/user/pass/202.mkv",
+          "kind": "MOVIE",
+          "group": "EN - MOVIES 2024",
+          "tvgId": null,
+          "logo": null,
+          "adult": false,
+          "order": 1
+        },
+        {
+          "name": "The Bear S02 E03",
+          "url": "http://host:8080/series/user/pass/303.mp4",
+          "kind": "SERIES",
+          "group": "EN - SERIES",
+          "tvgId": null,
+          "logo": null,
+          "adult": false,
+          "order": 2
+        }
+      ]
+    },
+    {
+      "name": "commas, extgrp, vlcopt, kodi headers, and plain urls",
+      "m3u": "#EXTM3U\n#EXTINF:-1 tvg-name=\"Love, Actually\" group-title=\"Movies, Romance\",Love, Actually\n#EXTVLCOPT:http-user-agent=Mozilla/5.0\n#EXTVLCOPT:http-referrer=https://site.example/\nhttps://cdn.example/film.mp4\n#EXTINF:0 tvg-id=abc,Channel A\n#EXTGRP:Sports\nhttp://a.example/1.m3u8|User-Agent=Foo\nhttp://a.example/raw-stream.ts\n",
+      "entries": [
+        {
+          "name": "Love, Actually",
+          "url": "https://cdn.example/film.mp4|User-Agent=Mozilla%2F5.0&Referer=https%3A%2F%2Fsite.example%2F",
+          "kind": "MOVIE",
+          "group": "Movies, Romance",
+          "tvgId": null,
+          "logo": null,
+          "adult": false,
+          "order": 0
+        },
+        {
+          "name": "Channel A",
+          "url": "http://a.example/1.m3u8|User-Agent=Foo",
+          "kind": "LIVE",
+          "group": "Sports",
+          "tvgId": "abc",
+          "logo": null,
+          "adult": false,
+          "order": 1
+        },
+        {
+          "name": "raw-stream.ts",
+          "url": "http://a.example/raw-stream.ts",
+          "kind": "LIVE",
+          "group": "Uncategorized",
+          "tvgId": null,
+          "logo": null,
+          "adult": false,
+          "order": 2
+        }
+      ]
+    },
+    {
+      "name": "html error page yields no entries",
+      "m3u": "<!DOCTYPE html>\n<html><head><title>403 Forbidden</title></head>\n<body>Access denied</body></html>\n",
+      "entries": []
+    }
+  ]
+}

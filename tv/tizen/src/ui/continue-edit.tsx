@@ -8,7 +8,7 @@ import type { Item } from "@tuned/shared";
 import { focus, focusStart } from "../focus.ts";
 import { notice } from "../my-lists.ts";
 import { useStore } from "../state.ts";
-import { CONTINUE_EDIT } from "../strings/continue-edit.ts";
+import { CONTINUE_EDIT } from "@tuned/shared/strings/continue-edit";
 import { language, t } from "../strings.ts";
 import { clearContinue, removeFromContinue } from "../continue-edits.ts";
 import { watchingList } from "../watching.ts";

@@ -23,13 +23,8 @@ internal fun PlaybackPage(
     settings: AppSettings,
     vm: SettingsViewModel,
 ) {
-    ChoiceRow(
-        stringResource(R.string.settings_audio_language),
-        languageCodes,
-        settings.audioLanguage,
-        label = { languageName(it) },
-    ) { l ->
-        vm.update { it.copy(audioLanguage = l) }
+    LanguagePriorityRow(stringResource(R.string.settings_audio_language), settings.audioLanguages) { next ->
+        vm.update { it.copy(audioLanguages = next) }
     }
     SwitchRow(
         stringResource(R.string.settings_resume),

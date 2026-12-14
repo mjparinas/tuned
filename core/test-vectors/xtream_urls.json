@@ -1,0 +1,47 @@
+{
+  "normalizeServer": [
+    { "input": "iptv.example.net/", "expected": "http://iptv.example.net" },
+    { "input": "  https://h:8080///  ", "expected": "https://h:8080" },
+    { "input": "HTTP://Example.Net/", "expected": "HTTP://Example.Net" }
+  ],
+  "urls": [
+    {
+      "server": "iptv.example.net/",
+      "username": "a b",
+      "password": "p&w",
+      "playlist": "http://iptv.example.net/get.php?username=a+b&password=p%26w&type=m3u_plus&output=ts",
+      "guide": "http://iptv.example.net/xmltv.php?username=a+b&password=p%26w",
+      "account": "http://iptv.example.net/player_api.php?username=a+b&password=p%26w",
+      "liveStreams": "http://iptv.example.net/player_api.php?username=a+b&password=p%26w&action=get_live_streams"
+    },
+    {
+      "server": "https://h:8080",
+      "username": "u",
+      "password": "p",
+      "playlist": "https://h:8080/get.php?username=u&password=p&type=m3u_plus&output=ts",
+      "guide": "https://h:8080/xmltv.php?username=u&password=p",
+      "account": "https://h:8080/player_api.php?username=u&password=p",
+      "liveStreams": "https://h:8080/player_api.php?username=u&password=p&action=get_live_streams"
+    }
+  ],
+  "redact": [
+    {
+      "text": "http://h/live/myuser/secret99/1.ts?password=secret99",
+      "username": "myuser",
+      "password": "secret99",
+      "expected": "http://h/live/•••/•••/1.ts?password=•••"
+    },
+    {
+      "text": "http://h/get.php?username=a+b&password=p%26w",
+      "username": "a b",
+      "password": "p&w",
+      "expected": "http://h/get.php?username=•••&password=•••"
+    },
+    {
+      "text": "http://h/live/a/b/1.ts",
+      "username": "a",
+      "password": "b",
+      "expected": "http://h/live/a/b/1.ts"
+    }
+  ]
+}

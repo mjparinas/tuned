@@ -1,5 +1,6 @@
 // Local M3U playlist files on a TV: validate like Android's AddPlaylistViewModel.copyIn, keep a stable copy under a
 // storage id so refreshes never need the USB stick or picker path (onboarding.md › Files are copied into the app).
+import type { KeyValueStore } from "./platform.ts";
 
 /** Bytes of the head Android peeks before deciding the file looks like an M3U. */
 export const M3U_PEEK = 4096;
@@ -42,4 +43,43 @@ export function fileBaseName(name: string): string {
         .replace(/\.(m3u8?|txt)$/i, "")
         .trim();
     return base || "Playlist";
+}
+
+export class BadPlaylistFile extends Error {
+    constructor() {
+        super("bad playlist file");
+        this.name = "BadPlaylistFile";
+    }
+}
+
+export const defaultPlaylistFileKey = (id: string) => `playlist.file.${id}`;
+
+/** Validates the text and stores a copy; returns the storage id used in the file login. */
+export async function storePlaylistFile(
+    store: KeyValueStore,
+    text: string,
+    keyOf: (id: string) => string = defaultPlaylistFileKey,
+): Promise<string> {
+    if (!looksLikeM3u(text)) throw new BadPlaylistFile();
+    const id = newPlaylistFileId();
+    await store.set(keyOf(id), text);
+    return id;
+}
+
+export async function readPlaylistFile(
+    store: KeyValueStore,
+    id: string,
+    keyOf: (id: string) => string = defaultPlaylistFileKey,
+): Promise<string> {
+    const text = await store.get(keyOf(id));
+    if (!text) throw new Error("The playlist file is missing from this TV");
+    return text;
+}
+
+export async function removePlaylistFile(
+    store: KeyValueStore,
+    id: string,
+    keyOf: (id: string) => string = defaultPlaylistFileKey,
+): Promise<void> {
+    await store.remove(keyOf(id));
 }

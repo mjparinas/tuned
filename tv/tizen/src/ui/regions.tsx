@@ -7,10 +7,12 @@ import { languageDisplayName, regionDisplayName, regionRows } from "@tuned/share
 import { regionCounts, setLanguageShown, setRegionShown } from "@tuned/shared/regions";
 import { kindItems, libraryVersion, saveSettings, settings } from "../app.ts";
 import { useStore } from "../state.ts";
-import { t } from "../strings.ts";
+import { REGIONS_COPY } from "@tuned/shared/strings/regions-copy";
+import { language, t } from "../strings.ts";
 import { back } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
-import { rc } from "./regions-copy.ts";
+
+const rc = REGIONS_COPY[language];
 
 const locale = typeof navigator === "undefined" ? "en" : navigator.language || "en";
 
