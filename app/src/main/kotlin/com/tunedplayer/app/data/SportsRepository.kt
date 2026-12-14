@@ -118,10 +118,10 @@ class SportsRepository(
                     .build(),
             ).execute()
             .use { response ->
-            if (!response.isSuccessful) {
-                AppLog.w(TAG, "TheSportsDB answered ${response.code}")
-                return emptyList()
-            }
+                if (!response.isSuccessful) {
+                    AppLog.w(TAG, "TheSportsDB answered ${response.code}")
+                    return emptyList()
+                }
                 val text = response.body?.string().orEmpty()
                 val root = json.parseToJsonElement(text).jsonObject
                 val list = root["events"] ?: root["event"]
