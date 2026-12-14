@@ -45,6 +45,88 @@
       ]
     },
     {
+      "version": "2.45.0",
+      "date": "2026-12-12",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Unify film/show cards with a quiet Play source picker"
+        },
+        {
+          "kind": "new",
+          "text": "Add Movies/Shows poster density and layout modes"
+        },
+        {
+          "kind": "new",
+          "text": "Quiet Updating cue and Last refreshed for background sync"
+        },
+        {
+          "kind": "new",
+          "text": "Surface New for you shelf after refresh"
+        },
+        {
+          "kind": "new",
+          "text": "Polish channel zap feel with delay, flip context and haptic"
+        },
+        {
+          "kind": "new",
+          "text": "Keep live Recent out of Continue watching"
+        },
+        {
+          "kind": "new",
+          "text": "Filter Movies and Shows by multiple genres"
+        },
+        {
+          "kind": "new",
+          "text": "Open on Favourites and hide empty Movies/Shows tabs"
+        },
+        {
+          "kind": "new",
+          "text": "Polish Android TV focus motion and For you scroll feel"
+        },
+        {
+          "kind": "new",
+          "text": "Add language chip filter on Movies and Shows"
+        },
+        {
+          "kind": "new",
+          "text": "Calm cast steps with honest recovery"
+        },
+        {
+          "kind": "new",
+          "text": "Show age ratings on film and show pages"
+        },
+        {
+          "kind": "new",
+          "text": "Add Because you watched recommendations on For you"
+        },
+        {
+          "kind": "new",
+          "text": "Make Tuned account progress sync feel instant"
+        },
+        {
+          "kind": "new",
+          "text": "Make Play the one-tap default on high-traffic paths"
+        },
+        {
+          "kind": "new",
+          "text": "Show Tomatometer, Popcornmeter and IMDb on film and show pages"
+        },
+        {
+          "kind": "new",
+          "text": "Add custom Trakt and TMDB Home carousels"
+        },
+        {
+          "kind": "new",
+          "text": "Add show-level watched marks for Movies and Shows"
+        },
+        {
+          "kind": "fixed",
+          "text": "Shrink the Android TV search keyboard so results stay visible"
+        }
+      ]
+    },
+    {
       "version": "2.44.0",
       "date": "2026-12-12",
       "changes": [
