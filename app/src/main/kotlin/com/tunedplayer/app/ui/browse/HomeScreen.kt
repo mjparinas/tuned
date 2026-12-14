@@ -616,7 +616,14 @@ fun HomeScreen(
             if (panes && open != null) {
                 VerticalDivider()
                 Box(Modifier.weight(ScreenLayout.DETAIL_FRACTION).fillMaxHeight()) {
-                    DetailPane(open, onPlay = onPlay, onClose = closeDetail, onOpenPerson = onOpenPerson)
+                    DetailPane(
+                        open,
+                        onPlay = onPlay,
+                        onClose = closeDetail,
+                        onOpenPerson = onOpenPerson,
+                        onOpenMovie = openMovie,
+                        onOpenShow = openShow,
+                    )
                 }
             }
         }

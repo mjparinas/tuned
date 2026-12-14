@@ -72,11 +72,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.SimilarTitles
+import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.LibrarySources
 import com.tunedplayer.app.data.Metadata
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
 import com.tunedplayer.app.player.MiniPlayer
@@ -88,6 +92,7 @@ import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.library.WatchedButton
 import com.tunedplayer.app.ui.offline.DownloadButton
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
 /** The TMDB details for one film or show: what the device has at once, then anything newer. */
 class DetailsViewModel(
@@ -109,7 +114,11 @@ class DetailsViewModel(
     /** Playlist name while switching to play a copy from another on-device catalogue. */
     val switchingTo = MutableStateFlow<String?>(null)
 
+    /** Playlist hits from TMDB recommendations for the open title; empty until loaded or when none match. */
+    val similar = MutableStateFlow<List<SimilarTitle>>(emptyList())
+
     private var loaded: String? = null
+    private var similarFor: Long? = null
 
     fun loadItem(id: Long) {
         viewModelScope.launchSafely("Details") {
@@ -127,11 +136,61 @@ class DetailsViewModel(
     ) {
         if (loaded == name) return
         loaded = name
+        similar.value = emptyList()
+        similarFor = null
         viewModelScope.launchSafely("Details") {
             details.value = container.metadata.cached(name, tv)
             hasKey.value = container.metadata.hasKey()
             container.metadata.details(name, tv)?.let { details.value = it }
+            val tmdbId = details.value?.tmdbId?.takeIf { it > 0 } ?: return@launchSafely
+            fillSimilar(tmdbId, tv, name)
         }
+    }
+
+    /**
+     * TMDB recommendations for [tmdbId], matched into the playlist (same path as For you's Because you watched…).
+     * Unmatched titles are omitted; the open title is dropped.
+     */
+    private suspend fun fillSimilar(
+        tmdbId: Long,
+        tv: Boolean,
+        excludeName: String,
+    ) {
+        if (similarFor == tmdbId) return
+        similarFor = tmdbId
+        val wanted = SimilarTitles.wanted(container.metadata.recommendationsWanted(tmdbId, tv), excludeName)
+        if (wanted.isEmpty()) {
+            similar.value = emptyList()
+            return
+        }
+        val settings = container.settings.settings.first()
+        val hidden = settings.hiddenKeys()
+        val adult = settings.showAdult
+        val items = container.db.items()
+        similar.value =
+            if (tv) {
+                TitleMatch
+                    .pick(
+                        wanted,
+                        SimilarTitles.LIMIT,
+                        { it.showKey },
+                        { it.showName },
+                        { TitleMatch.year(it.showName, null) },
+                    ) { title ->
+                        val match = Search.match(title.title)
+                        if (match.isEmpty()) emptyList() else items.searchShows(match, hidden, adult, LOOKUP)
+                    }.map {
+                        SimilarTitle("s:${it.showKey}", it.showName, it.logo, itemId = null, showKey = it.showKey)
+                    }
+            } else {
+                TitleMatch
+                    .pick(wanted, SimilarTitles.LIMIT, { it.id }, { it.name }, { it.year }) { title ->
+                        val match = Search.match(title.title)
+                        if (match.isEmpty()) emptyList() else items.searchMovies(match, hidden, adult, LOOKUP)
+                    }.map {
+                        SimilarTitle("m:${it.id}", it.name, it.logo, itemId = it.id, showKey = null)
+                    }
+            }
     }
 
     /**
@@ -191,12 +250,14 @@ class DetailsViewModel(
     private companion object {
         const val RESUME_FROM_MS = 30_000L
         const val DONE = 0.95
+        const val LOOKUP = 8
     }
 }
 
 /**
  * A film's page, opened by tapping its poster: the backdrop across the top, poster and title over its lower edge,
- * then the rating, genres, Play and Trailer, the summary and the cast. Everything comes from the device once seen.
+ * then the rating, genres, Play and Trailer, the summary, the cast and similar titles in the playlist. Everything
+ * comes from the device once seen.
  */
 @Composable
 fun MovieScreen(
@@ -204,6 +265,8 @@ fun MovieScreen(
     onPlay: (Long) -> Unit,
     onBack: () -> Unit,
     onOpenPerson: (CastMember) -> Unit = {},
+    onOpenMovie: (Long) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = {},
     vm: DetailsViewModel = viewModel(),
 ) {
     val start = rememberStartFocus()
@@ -215,6 +278,7 @@ fun MovieScreen(
     val resumable by vm.resumable.collectAsStateWithLifecycle()
     val playSources by vm.playSources.collectAsStateWithLifecycle()
     val switchingTo by vm.switchingTo.collectAsStateWithLifecycle()
+    val similar by vm.similar.collectAsStateWithLifecycle()
     // A Surface, not just a background colour: it also sets the text and icon colour for the theme. Without it the
     // title and the icon buttons fell back to black, unreadable in dark mode.
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
@@ -274,7 +338,14 @@ fun MovieScreen(
                             FilmPicks(it.id)
                         }
                     }
-                    DetailsBody(details, hasKey, onOpenPerson = onOpenPerson)
+                    DetailsBody(
+                        details,
+                        hasKey,
+                        similar = similar,
+                        onOpenSimilarMovie = onOpenMovie,
+                        onOpenSimilarShow = onOpenShow,
+                        onOpenPerson = onOpenPerson,
+                    )
                 }
             }
             if (playSources != null && playSources!!.size > 1) {
@@ -413,14 +484,17 @@ private fun RatingChip(text: String) {
 }
 
 /**
- * Genres, summary and cast; in a build without a ratings key, one line saying so. Tapping someone in the cast opens
- * their films and shows.
+ * Genres, summary, cast and similar titles in the playlist; in a build without a ratings key, one line saying so.
+ * Tapping someone in the cast opens their films and shows; a similar poster opens that title's page.
  */
 @Composable
 fun DetailsBody(
     details: Metadata?,
     hasKey: Boolean,
     modifier: Modifier = Modifier,
+    similar: List<SimilarTitle> = emptyList(),
+    onOpenSimilarMovie: (Long) -> Unit = {},
+    onOpenSimilarShow: (String, String) -> Unit = {},
     onOpenPerson: (CastMember) -> Unit = {},
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -448,6 +522,7 @@ fun DetailsBody(
             Text(stringResource(R.string.details_cast), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             CastRow(details.cast, onOpenPerson)
         }
+        SimilarTitlesRow(similar, onOpenSimilarMovie, onOpenSimilarShow)
     }
 }
 

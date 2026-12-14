@@ -177,6 +177,8 @@ internal fun DetailPane(
     onPlay: (Long) -> Unit,
     onClose: () -> Unit,
     onOpenPerson: (CastMember) -> Unit,
+    onOpenMovie: (Long) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = {},
 ) {
     key(detail) {
         when (detail.kind) {
@@ -186,6 +188,8 @@ internal fun DetailPane(
                     onPlay = onPlay,
                     onBack = onClose,
                     onOpenPerson = onOpenPerson,
+                    onOpenMovie = onOpenMovie,
+                    onOpenShow = onOpenShow,
                     vm = viewModel(key = "pane:movie:${detail.id}"),
                 )
             }
@@ -197,6 +201,8 @@ internal fun DetailPane(
                     onPlay = onPlay,
                     onBack = onClose,
                     onOpenPerson = onOpenPerson,
+                    onOpenMovie = onOpenMovie,
+                    onOpenShow = onOpenShow,
                     vm = viewModel(key = "pane:show:${detail.showKey}"),
                     details = viewModel(key = "pane:details:${detail.showKey}"),
                 )
