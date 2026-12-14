@@ -1,6 +1,21 @@
 package com.tunedplayer.app.data.db
 
+import com.tunedplayer.app.core.StandIns
+
 // SQL pieces the DAOs share: the profile in use and the filters every list applies.
+
+/**
+ * Excludes stand-in show rows (unexpanded M3U, Xtream, Stalker, Plex, Jellyfin, Emby, and account-catalog stand-ins)
+ * so only real playable episodes match. Keep in step with [StandIns.PREFIXES].
+ */
+internal const val NOT_STAND_IN =
+    "AND url NOT LIKE '${StandIns.M3U_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.XTREAM_SERIES}%' " +
+        "AND url NOT LIKE '${StandIns.STALKER_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.PLEX_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.JELLYFIN_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
+        "AND url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
 
 /** The profile in use; 1 (the first profile) when none is set, as in a fresh test database. */
 internal const val ME = "COALESCE((SELECT profileId FROM current_profile), 1)"

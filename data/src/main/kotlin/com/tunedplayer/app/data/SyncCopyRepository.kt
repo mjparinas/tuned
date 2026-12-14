@@ -93,10 +93,10 @@ class SyncCopyRepository(
         /** Each show's learned intro, by show key; null in an older copy. */
         val intros: Map<String, String>? = null,
         /** The Trakt sign-in, taken when newer than a device's own ([TraktAccount.adopt]). */
-        val trakt: TraktAccount.Session? = null,
+        val trakt: OAuthTokenStore.Session? = null,
         val traktScrobble: Boolean? = null,
         /** The Simkl sign-in, taken when newer than a device's own ([SimklAccount.adopt]). */
-        val simkl: SimklAccount.Session? = null,
+        val simkl: OAuthTokenStore.Session? = null,
         val simklScrobble: Boolean? = null,
         /** The OpenSubtitles account, for downloading subtitles. */
         val subtitles: SubtitleLogin? = null,

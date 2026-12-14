@@ -186,11 +186,7 @@ interface ShowDao {
      * expanded from deferred M3U rows (`core/M3uShow`): every episode with a real link.
      * A refresh keeps them in place of the show's stand-in row, so an opened show doesn't fold back to one row.
      */
-    @Query(
-        "SELECT * FROM items WHERE kind = 2 AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%' " +
-            "AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%' " +
-            "AND url NOT LIKE 'm3u-show:%'",
-    )
+    @Query("SELECT * FROM items WHERE kind = 2 $NOT_STAND_IN")
     suspend fun fetchedEpisodes(): List<ItemEntity>
 
     /**
@@ -201,9 +197,7 @@ interface ShowDao {
         """
         SELECT showKey FROM items
         WHERE kind = 2 AND showKey IS NOT NULL
-            AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
-            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
-            AND url NOT LIKE 'm3u-show:%'
+            $NOT_STAND_IN
         GROUP BY showKey HAVING COUNT(*) >= 2
         """,
     )
