@@ -509,9 +509,10 @@ class PlayerScreenshots {
     fun skipRecap() {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val root = FrameLayout(activity).apply { setBackgroundColor(Color.rgb(24, 32, 44)) }
-        val button = skipButton(activity, R.string.skip_recap) {}
+        val button = skipButton(activity, R.string.skip_recap, { Color.rgb(124, 77, 255) }) {}
         root.addSkipButton(button)
-        button.visibility = View.VISIBLE
+        // Auto-selected: the remote lands on it when it appears (accent ring).
+        button.setSkipVisible(true)
         activity.setContentView(root)
         shadowOf(Looper.getMainLooper()).idle()
         root.captureRoboImage("player-skip-recap.png")

@@ -146,32 +146,31 @@ internal fun skipButton(
     label: Int,
     focusColour: () -> Int,
     onClick: () -> Unit,
-): TextView =
-    TextView(activity).apply {
-        val density = activity.resources.displayMetrics.density
-        text = activity.getString(label)
-        setTextColor(Color.WHITE)
-        textSize = 15f
-        val padH = (20 * density).toInt()
-        val padV = (10 * density).toInt()
-        setPadding(padH, padV, padH, padV)
+): TextView = TextView(activity).apply {
+    val density = activity.resources.displayMetrics.density
+    text = activity.getString(label)
+    setTextColor(Color.WHITE)
+    textSize = 15f
+    val padH = (20 * density).toInt()
+    val padV = (10 * density).toInt()
+    setPadding(padH, padV, padH, padV)
 
-        fun shape(
-            width: Int,
-            colour: Int,
-        ) = GradientDrawable().apply {
-            cornerRadius = 6 * density
-            setColor(SKIP_BACKGROUND)
-            setStroke((width * density).toInt(), colour)
-        }
-        background = shape(1, Color.WHITE)
-        // Accent ring when the remote is on it, so auto-select is visible (as Next episode).
-        setOnFocusChangeListener { _, focused -> background = if (focused) shape(3, focusColour()) else shape(1, Color.WHITE) }
-        isFocusable = true
-        isClickable = true
-        visibility = View.GONE
-        setOnClickListener { onClick() }
+    fun shape(
+        width: Int,
+        colour: Int,
+    ) = GradientDrawable().apply {
+        cornerRadius = 6 * density
+        setColor(SKIP_BACKGROUND)
+        setStroke((width * density).toInt(), colour)
     }
+    background = shape(1, Color.WHITE)
+    // Accent ring when the remote is on it, so auto-select is visible (as Next episode).
+    setOnFocusChangeListener { _, focused -> background = if (focused) shape(3, focusColour()) else shape(1, Color.WHITE) }
+    isFocusable = true
+    isClickable = true
+    visibility = View.GONE
+    setOnClickListener { onClick() }
+}
 
 /**
  * Shows or hides a skip offer. When it appears, the remote lands on it so OK alone skips (on a phone in touch mode
