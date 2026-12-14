@@ -1,6 +1,6 @@
 // Guide fix dialog and Settings › Guide offset copy (playlist.md › Guide fixes). Kept beside the lazy dialog so the
 // first-paint strings pack stays under the Chromium 69 budget. Extra guide links stay on the phone/website (tv.md).
-import { pickLanguage, type Language } from "@tuned/shared/i18n";
+import type { Language } from "../i18n.ts";
 
 export const en = {
     guideFixTitle: "Fix guide",
@@ -295,11 +295,3 @@ export const GUIDE_FIX_COPY: Record<Language, GuideFixCopy> = {
         settingsExtraGuidesPhone: "额外指南链接请在手机或 tunedplayer.com 上添加。",
     },
 };
-
-function deviceLanguages(): string[] {
-    if (typeof navigator === "undefined") return [];
-    return navigator.languages?.length ? [...navigator.languages] : [navigator.language];
-}
-
-/** The TV's language, same pick as `strings.ts`. */
-export const gfc: GuideFixCopy = GUIDE_FIX_COPY[pickLanguage(deviceLanguages())];

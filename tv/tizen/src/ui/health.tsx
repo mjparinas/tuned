@@ -5,10 +5,12 @@ import { scanEta, type ScanFailure, type ScanReportRow } from "@tuned/shared/cha
 import { kindItems, saveSettings, settings } from "../app.ts";
 import { loadScanSummary, scanProgress, scanStore, scanSummary, showAgain, startScan, stopScan } from "../channel-health.ts";
 import { useStore } from "../state.ts";
-import { ago, t } from "../strings.ts";
-import { h } from "./channel-health-copy.ts";
+import { CHANNEL_HEALTH_COPY } from "@tuned/shared/strings/channel-health-copy";
+import { ago, language, t } from "../strings.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { Brand } from "./parts.tsx";
+
+const h = CHANNEL_HEALTH_COPY[language];
 
 function reasonText(reason: ScanFailure | null): string {
     switch (reason) {

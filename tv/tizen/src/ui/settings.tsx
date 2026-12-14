@@ -50,7 +50,10 @@ import { useStore } from "../state.ts";
 import { ago, language, t } from "../strings.ts";
 import { GuideOffsetRow } from "./guide-offset-row.tsx";
 import { CAPTION_LANGUAGES, opensubtitles, subtitleSearchOn } from "../subtitles.ts";
-import { h as healthCopy } from "./channel-health-copy.ts";
+import { CHANNEL_HEALTH_COPY } from "@tuned/shared/strings/channel-health-copy";
+import { ORDER_GROUPS_COPY } from "@tuned/shared/strings/order-groups-copy";
+import { REGIONS_COPY } from "@tuned/shared/strings/regions-copy";
+import { SMALL_SETTINGS_COPY } from "@tuned/shared/strings/small-settings-copy";
 import { open, useKeys } from "./nav.ts";
 import { Button, Screen, Spinner } from "./parts.tsx";
 import { StepLine } from "./loading.tsx";
@@ -59,9 +62,11 @@ import { deleteRecording, playRecording, recordings } from "../recording.ts";
 import { ManageLists } from "./add-to-list.tsx";
 import { Services } from "./services.tsx";
 import { PlayerSettings } from "./player-settings.tsx";
-import { og } from "./order-groups-copy.ts";
-import { rc } from "./regions-copy.ts";
-import { sc } from "./small-settings-copy.ts";
+
+const healthCopy = CHANNEL_HEALTH_COPY[language];
+const og = ORDER_GROUPS_COPY[language];
+const rc = REGIONS_COPY[language];
+const sc = SMALL_SETTINGS_COPY[language];
 
 /** What Settings › Countries and languages hides, in a few words, as Android's row says it. */
 function regionsSummary(hidden: readonly string[]): string {

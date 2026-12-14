@@ -1,6 +1,6 @@
 // Settings › Countries and languages copy, imported only by that screen and Settings (lazy chunks), so the first-paint
 // strings pack stays under the Chromium 69 budget (scripts/check-build.mjs). Wording follows the Android app's.
-import { pickLanguage, plural, type Language } from "@tuned/shared/i18n";
+import { plural, type Language } from "../i18n.ts";
 
 const en = {
     regionsTitle: "Countries and languages",
@@ -311,11 +311,3 @@ export const REGIONS_COPY: Record<Language, RegionsCopy> = {
         regionsNothing: (query: string) => `未找到“${query}”`,
     },
 };
-
-function deviceLanguages(): string[] {
-    if (typeof navigator === "undefined") return [];
-    return navigator.languages?.length ? [...navigator.languages] : [navigator.language];
-}
-
-/** The TV's language, same pick as `strings.ts`. */
-export const rc: RegionsCopy = REGIONS_COPY[pickLanguage(deviceLanguages())];
