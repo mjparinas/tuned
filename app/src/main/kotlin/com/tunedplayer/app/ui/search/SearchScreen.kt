@@ -303,6 +303,11 @@ class SearchViewModel(
         val movies = mutableListOf<SearchHit<ItemEntity>>()
         val shows = mutableListOf<SearchHit<ShowSummary>>()
         val guide = mutableListOf<SearchHit<GuideHit>>()
+        val hiddenChannels =
+            container.db
+                .hiddenChannels()
+                .ids()
+                .toSet()
         var missing = 0
         for (login in container.credentials.saved()) {
             if (active != null && login.samePlaylist(active)) continue
@@ -327,10 +332,10 @@ class SearchViewModel(
                         sections.guide,
                     )
                 val label = login.label
-                channels += found.channels.map { SearchHit(it, login, label) }
+                channels += found.channels.filter { it.id !in hiddenChannels }.map { SearchHit(it, login, label) }
                 movies += found.movies.map { SearchHit(it, login, label) }
                 shows += found.shows.map { SearchHit(it, login, label) }
-                guide += found.guide.map { SearchHit(it, login, label) }
+                guide += found.guide.filter { it.itemId !in hiddenChannels }.map { SearchHit(it, login, label) }
             }
         }
         OtherPlaylists(channels, movies, shows, guide, missing)

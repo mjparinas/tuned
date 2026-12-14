@@ -7,6 +7,7 @@ import androidx.room.Query
 private const val VISIBLE_ITEM =
     "COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden) " +
         "AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+        "$HIDDEN_CHANNEL " +
         "AND (:adult OR adult = 0) $KIDS_ONLY_TAGS $TAGGED_HIDDEN"
 
 private const val VISIBLE_COUNTS =
