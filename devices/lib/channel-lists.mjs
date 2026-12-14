@@ -6,31 +6,18 @@
 // 2026-11-22, so older apps send shorter rows), links with `{login}`, `{user}` and `{pass}` in place of the login. Only the
 // list reaches Tuned: a channel opens in VLC on the person's device, which connects to the provider itself.
 // Plain functions, so they are tested without a server.
-import { gunzipSync } from "node:zlib";
+import { isText, KEEP_PLAYLISTS, MAX_GZIPPED_BYTES, MAX_JSON_BYTES, unpackGzippedUpload } from "./shared-lists.mjs";
 
-/** Gzipped, the most the app sends (a Vercel function takes at most 4.5 MB). */
-export const MAX_GZIPPED_BYTES = 4_000_000;
-/** Unzipped, the most read, so a small upload can't unpack into something huge. */
-export const MAX_JSON_BYTES = 64 * 1024 * 1024;
-/** Playlists kept per account: the newest few. */
-export const KEEP_PLAYLISTS = 10;
-
-const isText = (v) => typeof v === "string";
+export { KEEP_PLAYLISTS, MAX_GZIPPED_BYTES, MAX_JSON_BYTES };
 
 /**
  * Reads an upload: `{ playlist, channels }` (the playlist's id and how many channels it has), or `{ error }` when it
  * isn't a channel list the website can read.
  */
 export function readUpload(gzipped) {
-    if (!gzipped?.length) return { error: "bad request" };
-    if (gzipped.length > MAX_GZIPPED_BYTES) return { error: "too large" };
-    let copy;
-    try {
-        copy = JSON.parse(gunzipSync(gzipped, { maxOutputLength: MAX_JSON_BYTES }).toString("utf8"));
-    } catch (e) {
-        return { error: e?.code === "ERR_BUFFER_TOO_LARGE" ? "too large" : "bad request" };
-    }
-    if (copy?.v !== 1 || !/^[0-9a-f]{16}$/.test(copy.playlist ?? "")) return { error: "bad request" };
+    const unpacked = unpackGzippedUpload(gzipped);
+    if (unpacked.error) return unpacked;
+    const { copy } = unpacked;
     if (!Array.isArray(copy.channels) || !copy.guide || typeof copy.guide !== "object" || Array.isArray(copy.guide))
         return { error: "bad request" };
     const fine = copy.channels.every(

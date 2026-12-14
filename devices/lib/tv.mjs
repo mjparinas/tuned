@@ -2,8 +2,10 @@
 // key and gets a short code; the phone posts a box sealed with that key; the TV takes it once. Only the key, a hash
 // of the TV's poll secret and the sealed box are kept, under a hash of the code, and only for ten minutes. Nothing
 // here can open a box.
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { reportError } from "./sentry.mjs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { sha } from "./accounts.mjs";
+import { guarded as httpGuarded, json, readJsonBody as body } from "./http.mjs";
+import { overIpLimit } from "./rate-limit.mjs";
 
 export const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 export const CODE_LENGTH = 8;
@@ -11,9 +13,6 @@ export const CODE_SECONDS = 600;
 /** A sealed box of 512 KB, in base64. */
 export const MAX_BOX = Math.ceil((512 * 1024 * 4) / 3);
 const LIMITS = { code: 30, key: 20, send: 20 };
-
-const sha = (value) => createHash("sha256").update(value).digest("hex");
-const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 /** A new code from ALPHABET, without bias: bytes past the last whole run of the alphabet are thrown away. */
 export function newCode(random = randomBytes) {
@@ -45,38 +44,17 @@ const boxKey = (code) => `tvbox:${sha(code)}`;
 const linkKey = (code) => `tvlink:${sha(code)}`;
 export { entryKey as tvEntryKey, linkKey as tvLinkKey };
 
-async function body(request) {
-    try {
-        return await request.json();
-    } catch {
-        return null;
-    }
-}
-
 /** The four endpoints, over `redis` (`command(...args)`), so tests can hand in a stand-in. */
 export function tvRelay(redis) {
     /** A visitor's uses of one endpoint this hour; the address is kept only hashed, and only for the hour. */
-    async function overLimit(request, what) {
-        const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-        const key = `tvlimit:${what}:${sha(ip)}`;
-        const count = await redis.command("INCR", key);
-        if (count === 1) await redis.command("EXPIRE", key, 3600);
-        return count > LIMITS[what];
-    }
+    const overLimit = (request, what) => overIpLimit(request, `tvlimit:${what}`, LIMITS[what], { redis });
 
     async function entry(code) {
         const raw = await redis.command("GET", entryKey(code));
         return raw ? JSON.parse(raw) : null;
     }
 
-    async function guarded(work) {
-        try {
-            return await work();
-        } catch (error) {
-            await reportError(error, "tv");
-            return json({ status: "unavailable" }, 503);
-        }
-    }
+    const guarded = (work) => httpGuarded(work, { scope: "tv" });
 
     return {
         /** POST { key } from the TV: a code and the secret the TV polls with. */

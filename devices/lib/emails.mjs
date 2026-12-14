@@ -230,6 +230,41 @@ export async function sendBatch(emails, env = process.env, fetcher = fetch, batc
     return response.ok;
 }
 
+/** Deterministic send-once key for an entitlement reference (`premium-<kind>:<source>:<hash24>`). */
+export const entitlementMailKey = (kind, source, ref) =>
+    `premium-${kind}:${source}:${createHash("sha256").update(String(ref)).digest("hex").slice(0, 24)}`;
+
+/**
+ * Claims `key`, sends one transactional email via Resend, and releases the claim if sending fails so a retry can try
+ * again. Pass either `mail` or `buildMail(footer)`. Returns "sent", "skipped" or "not set up".
+ */
+export async function sendOnce({
+    account,
+    to,
+    key,
+    mail,
+    buildMail,
+    store,
+    env = process.env,
+    fetcher = fetch,
+    batchPrefix,
+    errorLabel = "email",
+}) {
+    if (!mailReady(env)) return "not set up";
+    if (!to) return "skipped";
+    if (!(await store.claim(account, key))) return "skipped";
+    const unsubscribe = unsubscribeUrl(account, env.EMAIL_SECRET);
+    const built = mail ?? buildMail({ unsubscribeUrl: unsubscribe, postalAddress: env.MAIL_POSTAL_ADDRESS });
+    let ok = false;
+    try {
+        ok = await sendBatch([{ account, to, key, mail: built, unsubscribe }], env, fetcher, batchPrefix);
+    } finally {
+        if (!ok) await store.release(account, key);
+    }
+    if (!ok) throw new Error(`Resend refused the ${errorLabel}`);
+    return "sent";
+}
+
 /** The page an unsubscribe link opens: one POST button, so mail scanners that open links can't unsubscribe anyone. */
 export function unsubscribePage({ title, body, form }) {
     const c = COLOURS;
