@@ -324,6 +324,39 @@ describe("Movies and Shows on Vega", () => {
         expect(model.state.vod).toBeNull();
     });
 
+    it("offers Skip recap after the intro and never fights Skip intro", async () => {
+        let at = 5;
+        const length = 600;
+        const player = {
+            open: async () => {},
+            close: async () => {},
+            position: () => ({ at, length }),
+            seekTo: (seconds: number) => {
+                at = seconds;
+            },
+        };
+        const model = new AppModel({ ...services(xtream()), player });
+        await model.useLogin(login);
+        await until(() => !!model.state.library);
+        const show = model.visibleTitles("shows")[0];
+        await model.openTitle(show);
+        const first = model.episodesOf(show)![0];
+        await model.playVod({ id: first.id, titleId: show.id, title: show.name, url: first.url, queue: [] });
+        // Default intro ends at 85 s; recap starts at 100 s (intro + 15 s).
+        expect(model.skipIntroVisible(5, 600, false)).toBe(true);
+        expect(model.skipRecapVisible(5, 600, false)).toBe(false);
+        expect(model.skipRecapVisible(110, 600, false)).toBe(true);
+        expect(model.skipIntroVisible(110, 600, false)).toBe(false);
+        model.skipRecap();
+        expect(at).toBe(175);
+        // A mid-open seek by hand ends the button for this episode (lesson.skipped).
+        at = 100;
+        model.noteSeek(100, 160);
+        expect(model.skipRecapVisible(110, 600, false)).toBe(false);
+        await model.setPrefs({ skipRecapMs: 0 });
+        expect(model.state.prefs.skipRecapMs).toBe(0);
+    });
+
     it("offers Skip credits for Settings' length, then the length learned from Next by hand", async () => {
         let at = 10;
         const length = 600;

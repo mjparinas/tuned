@@ -32,6 +32,8 @@ import {
     skipCreditsVisible,
     skipIntro,
     skipIntroVisible,
+    skipRecap,
+    skipRecapVisible,
     step,
     stop,
     streamInfo,
@@ -459,6 +461,11 @@ export function Player() {
             {skipIntroVisible() && !timingOpen.current ? (
                 <div class="skip-intro">
                     <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
+                </div>
+            ) : null}
+            {skipRecapVisible() && !timingOpen.current ? (
+                <div class="skip-intro">
+                    <Button kind="primary" label={t.skipRecap} onClick={() => skipRecap()} />
                 </div>
             ) : null}
             {skipCreditsVisible(shown) && !timingOpen.current ? (

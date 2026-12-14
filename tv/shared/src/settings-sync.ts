@@ -16,6 +16,7 @@ import {
 import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "./credits.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { DEFAULT_SKIP_RECAP_MS, isSkipRecapMs } from "./recap.ts";
 import { locksFromWire } from "./locks.ts";
 import {
     CONTROLS_TIMEOUT_CHOICES,
@@ -104,6 +105,8 @@ export interface TvSettings {
     readonly backupCopies: boolean;
     readonly autoPlayNext: boolean;
     readonly skipIntroMs: number;
+    /** Settings › Skip recap button length in ms (0 = Off). */
+    readonly skipRecapMs: number;
     /** Settings › Skip credits button length in ms (0 = Off). */
     readonly skipCreditsMs: number;
     /** Settings › Channel zapping delay in ms (0 = Off); pause between close and open. */
@@ -166,6 +169,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     backupCopies: true,
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipRecapMs: DEFAULT_SKIP_RECAP_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     channelZapDelayMs: 0,
     autoSubtitles: true,
@@ -382,6 +386,12 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         key: "skip_intro_ms",
         prop: "skipIntroMs",
         fromWire: (v) => (typeof v === "number" && isSkipIntroMs(v) ? v : undefined),
+        toWire: (l) => ({ l }),
+    }),
+    field({
+        key: "skip_recap_ms",
+        prop: "skipRecapMs",
+        fromWire: (v) => (typeof v === "number" && isSkipRecapMs(v) ? v : undefined),
         toWire: (l) => ({ l }),
     }),
     field({

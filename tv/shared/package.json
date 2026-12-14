@@ -58,6 +58,7 @@
     "./seen": "./src/seen.ts",
     "./history-import": "./src/history-import.ts",
     "./intro": "./src/intro.ts",
+    "./recap": "./src/recap.ts",
     "./credits": "./src/credits.ts",
     "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",

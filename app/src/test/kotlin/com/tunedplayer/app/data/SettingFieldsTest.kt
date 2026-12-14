@@ -210,6 +210,7 @@ private val KNOWN_KEYS =
         "seek_back_ms",
         "seek_forward_ms",
         "skip_intro_ms",
+        "skip_recap_ms",
         "skip_credits_ms",
         "user_agent",
         "show_guide_in_list",

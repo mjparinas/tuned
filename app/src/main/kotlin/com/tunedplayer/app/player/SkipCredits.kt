@@ -62,7 +62,7 @@ internal class SkipCredits(
     }
 
     @OptIn(UnstableApi::class)
-    suspend fun update() {
+    suspend fun update(otherShowing: Boolean = false) {
         val item = current()?.takeIf { ContentKind.fromCode(it.kind) == ContentKind.SERIES }
         val key = item?.showKey
         if (item?.id != itemId) {
@@ -85,7 +85,7 @@ internal class SkipCredits(
         val counting = p != null && !p.pauseAtEndOfMediaItems && p.inNextCountdown()
         val nextShown = counting || (playerView?.isControllerFullyVisible == true && p?.nearEpisodeEnd() == true)
         val show =
-            key != null && p != null && p.isPlaying && p.hasNextMediaItem() && !nextShown &&
+            !otherShowing && key != null && p != null && p.isPlaying && p.hasNextMediaItem() && !nextShown &&
                 CreditsSkip.showButton(p.currentPosition, durationMs, length)
         button.visibility = if (show) View.VISIBLE else View.GONE
     }

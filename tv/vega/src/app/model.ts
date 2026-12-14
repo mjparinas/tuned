@@ -141,6 +141,17 @@ import {
     setLearnedCredits,
     showCreditsButton,
 } from "@tuned/shared/credits";
+import {
+    AFTER_INTRO_MS,
+    DEFAULT_SKIP_RECAP_MS,
+    getLearnedRecap,
+    introEndMs,
+    isSkipRecapMs,
+    recap,
+    RecapLesson,
+    setLearnedRecap,
+    showRecapButton,
+} from "@tuned/shared/recap";
 import { ChannelTrail, LastChannels, resolveStartChannel, startsOnLastChannel } from "@tuned/shared/last-channel";
 import { accountSnapshotKey, dropRemovedElsewhere } from "@tuned/shared/continue-edit";
 import { progressKey, WatchProgress, type Watched } from "@tuned/shared/progress";
@@ -341,6 +352,8 @@ export interface Prefs extends Hiding, PlayerPrefs {
     playlistRefreshHours: RefreshHours;
     /** Settings › Skip intro button length in ms (0 = Off). */
     skipIntroMs: number;
+    /** Settings › Skip recap button length in ms (0 = Off). */
+    skipRecapMs: number;
     /** Settings › Skip credits button length in ms (0 = Off). */
     skipCreditsMs: number;
     /** Settings › Play next episode automatically. */
@@ -401,6 +414,7 @@ export const DEFAULT_PREFS: Prefs = {
     autoSubtitles: true,
     playlistRefreshHours: DEFAULT_PLAYLIST_REFRESH_HOURS,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipRecapMs: DEFAULT_SKIP_RECAP_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
@@ -863,9 +877,13 @@ export class AppModel {
     /** Skip-intro learning for the episode playing (Android's IntroSkip.Lesson). */
     private introLesson = new Lesson();
     private learnedIntro: Intro | null = null;
+    /** Skip-recap learning for the episode playing (Android's RecapSkip.Lesson). */
+    private recapLesson = new RecapLesson();
+    private learnedRecap: Intro | null = null;
     /** How long this show's credits run, learned from going to the next episode by hand. */
     private learnedCredits: number | null = null;
     private skippingIntro = false;
+    private skippingRecap = false;
     /** Android/core showKey for the episode playing (backup map key). */
     private introShowKey: string | null = null;
     readonly account: TunedAccount;
@@ -1722,6 +1740,7 @@ export class AppModel {
                         ? saved.playlistRefreshHours
                         : DEFAULT_PREFS.playlistRefreshHours,
                     skipIntroMs: isSkipIntroMs(saved.skipIntroMs) ? saved.skipIntroMs : DEFAULT_PREFS.skipIntroMs,
+                    skipRecapMs: isSkipRecapMs(saved.skipRecapMs) ? saved.skipRecapMs : DEFAULT_PREFS.skipRecapMs,
                     skipCreditsMs: isSkipCreditsMs(saved.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_PREFS.skipCreditsMs,
                     autoPlayNext: saved.autoPlayNext !== false,
                     pinnedGroups: typeof saved.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_PREFS.pinnedGroups,
@@ -3021,9 +3040,12 @@ export class AppModel {
         this.scrobbleEnd();
         this.endTune();
         this.introLesson = new Lesson();
+        this.recapLesson = new RecapLesson();
         this.skippingIntro = false;
+        this.skippingRecap = false;
         this.introShowKey = this.introKeyFor(item);
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
+        this.learnedRecap = this.introShowKey ? await getLearnedRecap(this.shared, this.introShowKey).catch(() => null) : null;
         this.learnedCredits = this.introShowKey ? await getLearnedCredits(this.shared, this.introShowKey).catch(() => null) : null;
         this.clearUpNext();
         this.set({ vod: item, vodSpeed: 1, route: "player", externalSubs: null, upNext: null });
@@ -3166,6 +3188,7 @@ export class AppModel {
      */
     skipCreditsVisible(atSec: number, lengthSec: number, paused: boolean, controlsUp: boolean): boolean {
         if (paused || !this.nextEpisodePlayable()) return false;
+        if (this.skipIntroVisible(atSec, lengthSec, paused) || this.skipRecapVisible(atSec, lengthSec, paused)) return false;
         if (controlsUp && this.nextEpisodeVisible(atSec, lengthSec)) return false;
         const length = creditsLength(this.learnedCredits, this.state.prefs.skipCreditsMs, lengthSec * 1000);
         return showCreditsButton(atSec * 1000, lengthSec * 1000, length);
@@ -3195,7 +3218,27 @@ export class AppModel {
         player.seekTo(offer.endMs / 1000);
     }
 
-    /** A seek by hand near the start teaches this show's intro for later episodes. */
+    skipRecapVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay || paused || this.recapLesson.skipped) return false;
+        if (this.skipIntroVisible(atSec, lengthSec, paused) || this.nextEpisodeVisible(atSec, lengthSec)) return false;
+        const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
+        return showRecapButton(atSec * 1000, recap(this.learnedRecap, this.state.prefs.skipRecapMs, introEnd));
+    }
+
+    skipRecap(): void {
+        const vod = this.state.vod;
+        const player = this.services.player;
+        if (!vod?.titleId || !player.seekTo) return;
+        const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const offer = recap(this.learnedRecap, this.state.prefs.skipRecapMs, introEnd);
+        const at = player.position?.().at ?? 0;
+        if (!offer || !showRecapButton(at * 1000, offer)) return;
+        this.skippingRecap = true;
+        player.seekTo(offer.endMs / 1000);
+    }
+
+    /** A seek by hand near the start teaches intro; after the intro, mid-open seeks teach recap. */
     noteSeek(fromSec: number, toSec: number): void {
         const vod = this.state.vod;
         if (!vod?.titleId || vod.replay) return;
@@ -3203,8 +3246,26 @@ export class AppModel {
             this.skippingIntro = false;
             return;
         }
-        if (this.introLesson.seek(fromSec * 1000, toSec * 1000)) {
-            const key = this.introShowKey;
+        if (this.skippingRecap) {
+            this.skippingRecap = false;
+            return;
+        }
+        const fromMs = fromSec * 1000;
+        const toMs = toSec * 1000;
+        const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const key = this.introShowKey;
+        // Mid-open (after the intro we know, or past the 15 s gap when none) teaches recap, not intro.
+        const afterIntro = fromMs >= introEnd + (introEnd === 0 ? AFTER_INTRO_MS : 0);
+        if (afterIntro) {
+            if (!this.recapLesson.seek(fromMs, toMs, introEnd) || !key) return;
+            void setLearnedRecap(this.shared, key, this.recapLesson.spoiled ? null : this.recapLesson.recap)
+                .then(() => {
+                    if (this.state.account) launchSafely("recap.backup", () => this.runBackupSync());
+                })
+                .catch(() => undefined);
+            return;
+        }
+        if (this.introLesson.seek(fromMs, toMs)) {
             if (!key) return;
             void setLearnedIntro(this.shared, key, this.introLesson.spoiled ? null : this.introLesson.intro)
                 .then(() => {
