@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Kumanda</string>
+    <string name="settings_page_remote_summary">Çift basış Play/Pause ve canlı D-pad kısayolları</string>
+    <string name="settings_remote_header_browse">Göz at</string>
+    <string name="settings_remote_header_live">Canlı izlerken</string>
+    <string name="settings_remote_double_play">Çift basış Play/Pause</string>
+    <string name="settings_remote_up">Yukarı</string>
+    <string name="settings_remote_down">Aşağı</string>
+    <string name="settings_remote_left">Sol</string>
+    <string name="settings_remote_right">Sağ</string>
+    <string name="settings_remote_up_long">Uzun basış yukarı</string>
+    <string name="settings_remote_down_long">Uzun basış aşağı</string>
+    <string name="settings_remote_left_long">Uzun basış sol</string>
+    <string name="settings_remote_right_long">Uzun basış sağ</string>
+    <string name="settings_remote_up_double">Çift basış yukarı</string>
+    <string name="settings_remote_down_double">Çift basış aşağı</string>
+    <string name="settings_remote_reset">Kumanda tuşlarını sıfırla</string>
+    <string name="settings_remote_reset_done">Kumanda tuşları sıfırlandı</string>
+    <string name="remote_shortcut_default">Varsayılan</string>
+    <string name="remote_shortcut_search">Ara</string>
+    <string name="remote_shortcut_settings">Ayarlar</string>
+    <string name="remote_shortcut_whos_watching">Kim izliyor?</string>
+    <string name="remote_shortcut_profiles">Profiller</string>
+    <string name="remote_live_default">Varsayılan</string>
+    <string name="remote_live_next_channel">Sonraki kanal</string>
+    <string name="remote_live_previous_channel">Önceki kanal</string>
+    <string name="remote_live_guide">Mini rehber</string>
+    <string name="remote_live_recent">Son kanallar</string>
+    <string name="remote_live_last_channel">Son kanal</string>
+    <string name="remote_live_info">Yayın bilgisi / denetimler</string>
+    <string name="remote_live_refresh">Oynatıcıyı yenile</string>
+    <string name="remote_live_none">Hiçbir şey yapma</string>
+    <string name="remote_player_refreshed">Yenileniyor…</string>
+    <string name="remote_player_no_recent">Son kanal yok</string>
+</resources>

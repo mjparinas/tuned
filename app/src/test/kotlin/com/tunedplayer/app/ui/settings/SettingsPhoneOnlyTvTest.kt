@@ -65,6 +65,18 @@ class SettingsPhoneOnlyTvTest {
     }
 
     @Test
+    fun remotePageIsListedOnTv() {
+        val vm = SettingsViewModel(app)
+        compose.setContent {
+            TunedTheme(mode = ThemeMode.DARK) {
+                SettingsScreen(AppSettings(), onBack = {}, onOpen = {}, onSignedOut = {}, vm = vm)
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.settings_page_remote)).assertExists()
+    }
+
+    @Test
     fun settingsSearchBoxIsAbsentOnTv() {
         val vm = SettingsViewModel(app)
         compose.setContent {
@@ -74,6 +86,33 @@ class SettingsPhoneOnlyTvTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText(app.getString(R.string.settings_search)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.settings_page_playlists)).assertExists()
+    }
+}
+
+/** Settings › Remote is TV-only; phones never list it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SettingsRemotePhoneTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val app: TunedApp = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+    }
+
+    @Test
+    fun remotePageIsHiddenOnPhone() {
+        val vm = SettingsViewModel(app)
+        compose.setContent {
+            TunedTheme(mode = ThemeMode.DARK) {
+                SettingsScreen(AppSettings(), onBack = {}, onOpen = {}, onSignedOut = {}, vm = vm)
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.settings_page_remote)).assertDoesNotExist()
         compose.onNodeWithText(app.getString(R.string.settings_page_playlists)).assertExists()
     }
 }

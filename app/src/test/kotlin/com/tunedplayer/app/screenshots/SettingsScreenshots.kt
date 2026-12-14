@@ -116,6 +116,15 @@ class SettingsScreenshots : Screenshots() {
         wait = text(R.string.settings_tv_calibrate_hint),
     )
 
+    /** Settings › Remote on a TV: double-press Play/Pause and live D-pad remaps (2026-12-13). */
+    @Test
+    @Config(qualifiers = TV)
+    fun tvRemote() = shot(
+        "settings-tv-remote",
+        SettingsPageRoute(SettingsPage.REMOTE.name),
+        wait = text(R.string.settings_remote_double_play),
+    )
+
     /** Mini player on Back, beside Picture-in-picture in Settings › Player (Melvin, 2026-11-21). */
     @Test
     fun miniPlayer() = shot(

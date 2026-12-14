@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Пульт</string>
+    <string name="settings_page_remote_summary">Двойное нажатие Play/Pause и ярлыки D-pad в прямом эфире</string>
+    <string name="settings_remote_header_browse">Обзор</string>
+    <string name="settings_remote_header_live">Во время прямого эфира</string>
+    <string name="settings_remote_double_play">Двойное нажатие Play/Pause</string>
+    <string name="settings_remote_up">Вверх</string>
+    <string name="settings_remote_down">Вниз</string>
+    <string name="settings_remote_left">Влево</string>
+    <string name="settings_remote_right">Вправо</string>
+    <string name="settings_remote_up_long">Долгое нажатие вверх</string>
+    <string name="settings_remote_down_long">Долгое нажатие вниз</string>
+    <string name="settings_remote_left_long">Долгое нажатие влево</string>
+    <string name="settings_remote_right_long">Долгое нажатие вправо</string>
+    <string name="settings_remote_up_double">Двойное нажатие вверх</string>
+    <string name="settings_remote_down_double">Двойное нажатие вниз</string>
+    <string name="settings_remote_reset">Сбросить кнопки пульта</string>
+    <string name="settings_remote_reset_done">Кнопки пульта сброшены</string>
+    <string name="remote_shortcut_default">По умолчанию</string>
+    <string name="remote_shortcut_search">Поиск</string>
+    <string name="remote_shortcut_settings">Настройки</string>
+    <string name="remote_shortcut_whos_watching">Кто смотрит?</string>
+    <string name="remote_shortcut_profiles">Профили</string>
+    <string name="remote_live_default">По умолчанию</string>
+    <string name="remote_live_next_channel">Следующий канал</string>
+    <string name="remote_live_previous_channel">Предыдущий канал</string>
+    <string name="remote_live_guide">Мини-гид</string>
+    <string name="remote_live_recent">Недавние каналы</string>
+    <string name="remote_live_last_channel">Последний канал</string>
+    <string name="remote_live_info">Сведения о потоке / управление</string>
+    <string name="remote_live_refresh">Обновить плеер</string>
+    <string name="remote_live_none">Ничего не делать</string>
+    <string name="remote_player_refreshed">Обновление…</string>
+    <string name="remote_player_no_recent">Нет недавних каналов</string>
+</resources>

@@ -59,6 +59,9 @@ class ChannelDial(
         scope.launchSafely("ChannelDial") { hooks.get(id)?.let { hooks.jump(it) } }
     }
 
+    /** Plays [item] on the one connection (Recent remap and the same path as typing a number). */
+    suspend fun jumpTo(item: ItemEntity) = hooks.jump(item)
+
     /** The player moved to live channel [id], by any means. */
     fun onChannel(id: Long) {
         if (id == current) return

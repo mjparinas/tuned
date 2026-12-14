@@ -27,6 +27,7 @@ import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.FitScale
 import com.tunedplayer.app.core.RemoteKeys
+import com.tunedplayer.app.core.RemoteRemap
 import com.tunedplayer.app.data.VideoFit
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -62,6 +63,12 @@ class PlayerTools(
         val dial: ChannelDial,
         /** Android TV: no screen lock there, since a remote has no touches to ignore. */
         val tv: Boolean = false,
+        /** Settings › Remote map; read when used so a change applies on the next key. */
+        val remap: () -> RemoteRemap = { RemoteRemap.DEFAULT },
+        val nextRecent: suspend (Long) -> ItemEntity? = { null },
+        val jump: suspend (ItemEntity) -> Unit = {},
+        val currentId: () -> Long? = { null },
+        val refreshStream: () -> Unit = {},
     )
 
     private val density = activity.resources.displayMetrics.density
@@ -81,6 +88,7 @@ class PlayerTools(
     private val fitButton = button(R.drawable.ic_player_fit, R.string.player_fit) { nextFit() }.apply { describeFit(this) }
     private val lockButton =
         button(R.drawable.ic_player_lock, R.string.player_lock) { lock() }.apply { if (hooks.tv) visibility = View.GONE }
+    private var remote: PlayerRemote? = null
 
     var locked = false
         private set
@@ -112,6 +120,29 @@ class PlayerTools(
         // Rotation, picture-in-picture or the guide docking beside the video change the screen's shape.
         playerView.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) refreshFitScale()
+        }
+        if (hooks.tv) {
+            remote =
+                PlayerRemote(
+                    activity,
+                    playerView,
+                    PlayerRemote.Hooks(
+                        remap = hooks.remap,
+                        isLive = hooks.isLive,
+                        say = hooks.say,
+                        live =
+                            PlayerRemote.Live(
+                                dial = hooks.dial,
+                                queue = hooks.queue,
+                                nextRecent = hooks.nextRecent,
+                                jump = hooks.jump,
+                                currentId = hooks.currentId,
+                                refreshStream = hooks.refreshStream,
+                            ),
+                        performDefault = ::perform,
+                        toggleGuide = ::toggleGuide,
+                    ),
+                )
         }
     }
 
@@ -262,15 +293,16 @@ class PlayerTools(
     }
 
     /**
-     * TV remotes ([RemoteKeys]): channel up and down, the guide and info buttons (info shows the controls, with the
-     * stream's pills), and the arrows while the controls are
-     * hidden. True when the key was used here; both the press and the release are taken, so Media3 doesn't also show
-     * its controls for it. Nothing changes while the screen is locked, and while the guide is open only the guide
-     * and menu buttons (which close it) are taken; the arrows move through its list.
+     * TV remotes ([RemoteKeys] and Settings › Remote remaps): channel up and down, the guide and info buttons (info
+     * shows the controls, with the stream's pills), and the arrows while the controls are hidden. True when the key
+     * was used here; both the press and the release are taken, so Media3 doesn't also show its controls for it.
+     * Nothing changes while the screen is locked, and while the guide is open only the guide and menu buttons (which
+     * close it) are taken; the arrows move through its list.
      */
     fun onKey(event: KeyEvent): Boolean {
         val guideKey = event.keyCode == RemoteKeys.GUIDE || event.keyCode == RemoteKeys.MENU
         if (locked || (guide.isOpen && !guideKey)) return false
+        if (remote?.onKey(event) == true) return true
         val digit = RemoteKeys.digit(event.keyCode)
         if (digit != null && hooks.isLive()) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) hooks.dial.type(digit)
@@ -328,6 +360,7 @@ class PlayerTools(
 
     fun release() {
         unlockJob?.cancel()
+        remote?.release()
     }
 
     private fun nextFit() {

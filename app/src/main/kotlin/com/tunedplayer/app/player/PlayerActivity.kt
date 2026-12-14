@@ -26,6 +26,7 @@ import androidx.media3.ui.PlayerView
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.RemoteRemap
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.db.ItemEntity
@@ -426,21 +427,7 @@ class PlayerActivity : FragmentActivity() {
                 activity = this,
                 playerView = playerView,
                 overlay = overlay,
-                hooks =
-                    PlayerTools.Hooks(
-                        player = { player },
-                        queue = { queue },
-                        isLive = ::live,
-                        touch = { gestures },
-                        say = loading::flash,
-                        onFitChanged = { fit ->
-                            lifecycleScope.launchSafely("Player") { container.settings.update { it.copy(videoFit = fit) } }
-                        },
-                        subtitles = subtitleTiming,
-                        casting = { cast?.casting == true },
-                        dial = dial,
-                        tv = TvHome.isTv(this),
-                    ),
+                hooks = ToolsHooks.build(this),
                 copies = qualityCopies,
             )
         overlay.addView(tools.toolbar)
@@ -574,7 +561,7 @@ class PlayerActivity : FragmentActivity() {
         val castNow = cast?.takeIf { it.casting }
         // Every connection on the account is in use on another device: opening one more could go over the limit, so
         // wait for the person to press play. A saved file opens no connection, so it never waits.
-        val full = if (castNow == null && !playsFromDevice(queue[index], local)) container.account.fullElsewhere() else null
+        val full = if (castNow == null && !PlayerRemote.playsFromDevice(queue[index], local)) container.account.fullElsewhere() else null
         loading.openStream(
             resumeAt = resumeAt,
             castLoad = castNow?.let { c -> { c.load(queue[index], live, resumeAt) } },
@@ -644,6 +631,38 @@ class PlayerActivity : FragmentActivity() {
                     cast?.casting == true
                 }
             }
+    }
+
+    /**
+     * Tools and remote-remap hooks live here so their wiring is subtracted from this activity's LargeClass budget
+     * (detekt LargeClass).
+     */
+    private object ToolsHooks {
+        fun build(a: PlayerActivity): PlayerTools.Hooks = PlayerTools.Hooks(
+            player = { a.player },
+            queue = { a.queue },
+            isLive = a::live,
+            touch = { a.gestures },
+            say = a.loading::flash,
+            onFitChanged = { fit ->
+                a.lifecycleScope.launchSafely("Player") { a.container.settings.update { it.copy(videoFit = fit) } }
+            },
+            subtitles = a.subtitleTiming,
+            casting = { a.cast?.casting == true },
+            dial = a.dial,
+            tv = TvHome.isTv(a),
+            remap = { RemoteRemap.decode(a.settings.remoteRemap) },
+            nextRecent = { id ->
+                PlayerRemote.nextRecent(a.settings, {
+                    a.container.db
+                        .items()
+                        .recentLiveChannels()
+                }, id)
+            },
+            jump = a.dial::jumpTo,
+            currentId = { a.player?.let { a.queue.getOrNull(it.currentMediaItemIndex)?.id } },
+            refreshStream = { PlayerRemote.refresh(a.player) },
+        )
     }
 
     // Nested object so hooks wiring is subtracted from this activity's LargeClass budget (detekt LargeClass).

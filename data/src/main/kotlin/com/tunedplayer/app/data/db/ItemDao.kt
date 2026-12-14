@@ -48,6 +48,13 @@ interface ItemDao {
     )
     suspend fun lastWatchedChannel(): ItemEntity?
 
+    /** Live channels watched lately, latest first — for the TV remote's Recent remap in the player. */
+    @Query(
+        "SELECT i.* FROM history h JOIN items i ON i.id = h.itemId WHERE h.profileId = $ME AND i.kind = 0 " +
+            "ORDER BY h.watchedAt DESC LIMIT 20",
+    )
+    suspend fun recentLiveChannels(): List<ItemEntity>
+
     @Query("SELECT * FROM items WHERE id IN (:ids)")
     suspend fun getAll(ids: List<Long>): List<ItemEntity>
 

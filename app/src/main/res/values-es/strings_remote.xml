@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_page_remote">Mando</string>
+    <string name="settings_page_remote_summary">Doble pulsación de Play/Pausa y atajos del D-pad en directo</string>
+    <string name="settings_remote_header_browse">Explorar</string>
+    <string name="settings_remote_header_live">Mientras ves en directo</string>
+    <string name="settings_remote_double_play">Doble pulsación de Play/Pausa</string>
+    <string name="settings_remote_up">Arriba</string>
+    <string name="settings_remote_down">Abajo</string>
+    <string name="settings_remote_left">Izquierda</string>
+    <string name="settings_remote_right">Derecha</string>
+    <string name="settings_remote_up_long">Pulsación larga arriba</string>
+    <string name="settings_remote_down_long">Pulsación larga abajo</string>
+    <string name="settings_remote_left_long">Pulsación larga izquierda</string>
+    <string name="settings_remote_right_long">Pulsación larga derecha</string>
+    <string name="settings_remote_up_double">Doble pulsación arriba</string>
+    <string name="settings_remote_down_double">Doble pulsación abajo</string>
+    <string name="settings_remote_reset">Restablecer teclas del mando</string>
+    <string name="settings_remote_reset_done">Teclas del mando restablecidas</string>
+    <string name="remote_shortcut_default">Predeterminado</string>
+    <string name="remote_shortcut_search">Buscar</string>
+    <string name="remote_shortcut_settings">Ajustes</string>
+    <string name="remote_shortcut_whos_watching">¿Quién está viendo?</string>
+    <string name="remote_shortcut_profiles">Perfiles</string>
+    <string name="remote_live_default">Predeterminado</string>
+    <string name="remote_live_next_channel">Siguiente canal</string>
+    <string name="remote_live_previous_channel">Canal anterior</string>
+    <string name="remote_live_guide">Mini guía</string>
+    <string name="remote_live_recent">Canales recientes</string>
+    <string name="remote_live_last_channel">Último canal</string>
+    <string name="remote_live_info">Info del stream / controles</string>
+    <string name="remote_live_refresh">Actualizar el reproductor</string>
+    <string name="remote_live_none">No hacer nada</string>
+    <string name="remote_player_refreshed">Actualizando…</string>
+    <string name="remote_player_no_recent">No hay canales recientes</string>
+</resources>

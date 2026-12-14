@@ -195,6 +195,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("channel_zap_haptic", { channelZapHaptic }) { copy(channelZapHaptic = it) },
         // Whether a TV's hardware handles it well is the TV's own business, so this stays on the device.
         bool("tunneled_playback", { tunneledPlayback }) { copy(tunneledPlayback = it) }.notBackedUp(),
+        // Each TV's remote layout is its own; remaps stay on the device (docs/decisions/tv.md).
+        string("remote_remap", { remoteRemap }) { copy(remoteRemap = it) }.notBackedUp(),
         int("live_rewind_minutes", { liveRewindMinutes }) { copy(liveRewindMinutes = it) },
         int("record_padding_minutes", { recordPaddingMinutes }) { copy(recordPaddingMinutes = it) },
         bool("picture_in_picture", { pictureInPicture }) { copy(pictureInPicture = it) },

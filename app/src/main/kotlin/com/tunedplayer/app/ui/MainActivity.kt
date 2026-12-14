@@ -1,8 +1,10 @@
 package com.tunedplayer.app.ui
 
+import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,6 +24,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.core.RemoteRemap
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.core.TvHandoff
 import com.tunedplayer.app.data.AppSettings
@@ -45,6 +48,7 @@ import com.tunedplayer.app.updates.UpdateNotice
 import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.NewEpisodesNotice
+import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,6 +67,17 @@ class MainActivity : ComponentActivity() {
 
     /** A TV's sign-in QR code, opened on this phone, waiting to be answered (docs/decisions/onboarding.md). */
     private val incomingTv = MutableStateFlow<String?>(null)
+
+    /** Settings › Remote › Double-press Play/Pause; updated as settings load. */
+    private val remoteShortcut = MutableStateFlow(RemoteRemap.Shortcut.DEFAULT)
+
+    private val shortcutKeys by lazy {
+        RemoteShortcutKeys(
+            scope = lifecycleScope,
+            shortcut = { remoteShortcut.value },
+            open = { target -> RemoteShortcutKeys.openFromActivity(this, target) },
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -103,6 +118,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val s by settings.collectAsStateWithLifecycle()
             val current = s ?: return@setContent
+            LaunchedEffect(current.remoteRemap) {
+                remoteShortcut.value = RemoteRemap.decode(current.remoteRemap).doublePlayPause
+            }
             TunedTheme(
                 mode = current.theme,
                 dynamicColour = current.dynamicColour,
@@ -117,6 +135,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Lint flags ComponentActivity.dispatchKeyEvent as library-group restricted; overriding it is the
+    // supported way to intercept remote keys before Compose (same false positive pattern as TvHome).
+    @SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (TvHome.isTv(this) && shortcutKeys.onKey(event)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     @Composable
@@ -165,8 +191,12 @@ class MainActivity : ComponentActivity() {
             val name = screen ?: return@LaunchedEffect
             if (container.credentials.load() != null) {
                 when (name) {
-                    AppShortcuts.SEARCH -> {
-                        nav.navigate(SearchRoute()) { launchSingleTop = true }
+                    AppShortcuts.SEARCH,
+                    RemoteShortcutKeys.SETTINGS,
+                    RemoteShortcutKeys.WHOS_WATCHING,
+                    RemoteShortcutKeys.PROFILES,
+                    -> {
+                        RemoteShortcutKeys.navigate(nav, name)
                     }
 
                     AppShortcuts.EVENTS -> {
@@ -299,6 +329,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        shortcutKeys.release()
         updates.stop()
         super.onDestroy()
     }
