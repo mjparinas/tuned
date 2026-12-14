@@ -293,8 +293,7 @@ interface ItemDao {
     @Query(
         """
         SELECT * FROM items WHERE kind = 2 AND showKey = :showKey
-            AND url NOT LIKE 'm3u-show:%' AND url NOT LIKE 'xtream-series:%' AND url NOT LIKE 'stalker-show:%'
-            AND url NOT LIKE 'plex-show:%' AND url NOT LIKE 'jellyfin-show:%' AND url NOT LIKE 'emby-show:%'
+            $NOT_STAND_IN
         ORDER BY sortOrder, season, episode
         """,
     )

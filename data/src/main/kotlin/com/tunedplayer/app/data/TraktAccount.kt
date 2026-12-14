@@ -1,19 +1,14 @@
 package com.tunedplayer.app.data
 
 import android.content.Context
-import androidx.core.content.edit
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Trakt
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -29,7 +24,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
 
 /**
  * The person's Trakt account (from the app audit, item 14), signed in with Trakt's device code: Settings shows a short
@@ -39,16 +33,8 @@ import java.io.IOException
  */
 class TraktAccount(
     context: Context,
-    private val http: OkHttpClient,
+    http: OkHttpClient,
 ) : WatchedHistoryImport.Source {
-    @Serializable
-    data class Session(
-        val access: String,
-        val refresh: String,
-        val expiresAt: Long,
-        val username: String? = null,
-    )
-
     @Serializable
     data class DeviceCode(
         @SerialName("device_code") val deviceCode: String,
@@ -126,38 +112,28 @@ class TraktAccount(
         @SerialName("last_watched_at") val lastWatchedAt: String? = null,
     )
 
-    private val prefs = context.getSharedPreferences("tuned.trakt", Context.MODE_PRIVATE)
-    private val box = KeystoreBox("tuned.trakt")
     private val json = Json { ignoreUnknownKeys = true }
+    private val tokens = OAuthTokenStore(context, PREFS_NAME, TAG, "Trakt", http, json)
     private val refreshing = Mutex()
 
     /** Whether Trakt can be used: the build has the key and the admin's `trakt` switch is on (docs/decisions/admin.md). */
     val available: Boolean get() = BuildConfig.TRAKT_CLIENT_ID.isNotBlank() && ServerFlags.now.value.trakt
 
-    private val sessionFlow = MutableStateFlow(load())
-    val session: StateFlow<Session?> = sessionFlow.asStateFlow()
+    val session: StateFlow<OAuthTokenStore.Session?> get() = tokens.session
 
-    override val signedIn: Boolean get() = sessionFlow.value != null
-
-    private val scrobbleFlow = MutableStateFlow(prefs.getBoolean(KEY_SCROBBLE, true))
+    override val signedIn: Boolean get() = tokens.signedIn
 
     /** Settings › Trakt › Scrobble what you watch: on by default once signed in. */
-    val scrobbleOn: StateFlow<Boolean> = scrobbleFlow.asStateFlow()
+    val scrobbleOn: StateFlow<Boolean> get() = tokens.scrobbleOn
 
     /**
      * Takes the session another device synced ([SyncCopyRepository]) when it is newer than this one's, so signing in
      * to Trakt once covers every device. A device whose session is missing from the copy keeps its own: signing out on
      * one device, or one device's refresh failing, never signs the others out.
      */
-    fun adopt(synced: Session) {
-        val mine = sessionFlow.value
-        if (mine == null || synced.expiresAt > mine.expiresAt) store(synced)
-    }
+    fun adopt(synced: OAuthTokenStore.Session) = tokens.adopt(synced)
 
-    fun setScrobble(on: Boolean) {
-        prefs.edit { putBoolean(KEY_SCROBBLE, on) }
-        scrobbleFlow.value = on
-    }
+    fun setScrobble(on: Boolean) = tokens.setScrobble(on)
 
     /** Step one of signing in: the code to show and where to enter it. */
     suspend fun requestCode(): DeviceCode? {
@@ -194,16 +170,12 @@ class TraktAccount(
      * Signing out of Tuned: forgets the account and its settings on this device. Trakt isn't asked to drop the token,
      * since sync shares the same sign-in with the person's other devices, and revoking it would sign them out too.
      */
-    fun disconnect() {
-        prefs.edit(commit = true) { clear() }
-        sessionFlow.value = null
-        scrobbleFlow.value = true
-    }
+    fun disconnect() = tokens.disconnect()
 
     /** Forgets the account here and tells Trakt to drop the token. */
     suspend fun signOut() {
-        val s = sessionFlow.value ?: return
-        clear()
+        val s = tokens.session.value ?: return
+        tokens.clear()
         post("/oauth/revoke", jsonBody(Trakt.revokeBody(BuildConfig.TRAKT_CLIENT_ID, s.access)), token = null)
     }
 
@@ -402,7 +374,7 @@ class TraktAccount(
         target: Trakt.Target,
         progress: Double,
     ) {
-        if (!available || !scrobbleFlow.value || !Incognito.allowsHistoryWrites()) return
+        if (!available || !tokens.scrobbleOn.value || !Incognito.allowsHistoryWrites()) return
         val token = token() ?: return
         val body =
             buildJsonObject {
@@ -436,18 +408,18 @@ class TraktAccount(
 
     /** A token that is good for at least a day, renewed first if it isn't. */
     private suspend fun token(): String? = refreshing.withLock {
-        val s = sessionFlow.value ?: return@withLock null
+        val s = tokens.session.value ?: return@withLock null
         if (!Trakt.needsRefresh(s.expiresAt, System.currentTimeMillis())) return@withLock s.access
         val body = jsonBody(Trakt.refreshBody(BuildConfig.TRAKT_CLIENT_ID, s.refresh))
         val answer = post("/oauth/token", body, token = null) ?: return@withLock null
         when {
             answer.first == HTTP_OK && saveTokens(answer.second, s.username) -> {
-                sessionFlow.value?.access
+                tokens.session.value?.access
             }
 
             answer.first == HTTP_UNAUTHORIZED || answer.first == HTTP_BAD_REQUEST -> {
                 // Trakt no longer accepts the account (revoked on trakt.tv): sign out here too.
-                clear()
+                tokens.clear()
                 null
             }
 
@@ -464,9 +436,9 @@ class TraktAccount(
         val t =
             attempt(TAG, "Couldn't read Trakt's tokens") { json.decodeFromString(TokenAnswer.serializer(), text) }.getOrNull()
                 ?: return false
-        val session = Session(t.access, t.refresh, (t.createdAt + t.expiresIn) * MS, username)
-        store(session)
-        if (username == null) store(session.copy(username = fetchUsername(session.access)))
+        val session = OAuthTokenStore.Session(t.access, t.refresh, (t.createdAt + t.expiresIn) * MS, username)
+        tokens.store(session)
+        if (username == null) tokens.store(session.copy(username = fetchUsername(session.access)))
         return true
     }
 
@@ -484,37 +456,20 @@ class TraktAccount(
         }.getOrNull()
     }
 
-    private fun store(s: Session) {
-        prefs.edit { putString(KEY_SESSION, box.seal(json.encodeToString(Session.serializer(), s))) }
-        sessionFlow.value = s
-    }
-
-    private fun clear() {
-        prefs.edit { remove(KEY_SESSION) }
-        sessionFlow.value = null
-    }
-
-    private fun load(): Session? {
-        val blob = prefs.getString(KEY_SESSION, null) ?: return null
-        return attempt(TAG, "Couldn't read the saved Trakt account") {
-            json.decodeFromString(Session.serializer(), box.open(blob))
-        }.getOrNull()
-    }
-
     private fun jsonBody(fields: Map<String, String>): JsonObject = JsonObject(fields.mapValues { JsonPrimitive(it.value) })
 
     private suspend fun post(
         path: String,
         body: JsonObject,
         token: String?,
-    ): Pair<Int, String>? = send(
+    ): Pair<Int, String>? = tokens.send(
         request(path, token).post(body.toString().toRequestBody(JSON_TYPE)).build(),
     )
 
     private suspend fun get(
         path: String,
         token: String,
-    ): Pair<Int, String>? = send(request(path, token).get().build())
+    ): Pair<Int, String>? = tokens.send(request(path, token).get().build())
 
     private fun request(
         path: String,
@@ -530,21 +485,10 @@ class TraktAccount(
         return builder
     }
 
-    /** The answer's status and body, or null when the network failed. Tokens and codes are never logged. */
-    private suspend fun send(request: Request): Pair<Int, String>? = withContext(Dispatchers.IO) {
-        try {
-            http.newCall(request).execute().use { r -> r.code to r.body.string() }
-        } catch (e: IOException) {
-            AppLog.w(TAG, "Couldn't reach Trakt", e)
-            null
-        }
-    }
-
     private companion object {
         const val TAG = "Trakt"
+        const val PREFS_NAME = "tuned.trakt"
         const val MAX_ERROR = 300
-        const val KEY_SESSION = "session"
-        const val KEY_SCROBBLE = "scrobble"
         const val MS = 1_000L
         const val HTTP_OK = 200
         const val HTTP_LAST_OK = 299
