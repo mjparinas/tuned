@@ -49,6 +49,7 @@ Each of these has a full side-by-side comparison with Tuned, including features 
 - [XCIPTV](/blog/vs/xciptv/): an Xtream Codes player often supplied by providers.
 - [IPTV Pro](/blog/vs/iptv-pro/): a long-running Android player.
 - [iMPlayer](/blog/vs/implayer/): a player for Android TV and other platforms.
+- [IPTVX](/blog/vs/iptvx/) and [GridStreamr](/blog/vs/gridstreamr/): comparisons covering their library, guide and recording approaches.
 - [GSE Smart IPTV](/blog/vs/gse-smart-iptv/): a multi-platform player with broad format support.
 - [OttPlayer](/blog/vs/ottplayer/): a multi-platform player.
 
@@ -61,5 +62,6 @@ Each of these has a full side-by-side comparison with Tuned, including features 
 
 - [Smart IPTV](/blog/vs/smart-iptv/), [SET IPTV](/blog/vs/set-iptv/), [Flix IPTV](/blog/vs/flix-iptv/), [IBO Player](/blog/vs/ibo-player/), [Duplecast](/blog/vs/duplecast/) and [Purple IPTV players](/blog/vs/purple-player/)
 - [UHF](/blog/vs/uhf/), for Apple devices
+- [Swiptv](/blog/vs/swiptv/) and [TiviMax](/blog/vs/tivimax/), for households considering an Apple player
 
 Every comparison is in [Tuned vs other IPTV players](/blog/vs/). Looking specifically to replace one app? See [TiviMate alternatives](/blog/roundups/tivimate-alternatives/).

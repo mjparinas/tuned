@@ -37,6 +37,14 @@ test("the committed website matches its sources (run node devices/build-site.mjs
     assert.deepEqual(check(), []);
 });
 
+test("the site CLI runs its check when invoked by filesystem path", async () => {
+    const { execFileSync } = await import("node:child_process");
+    const output = execFileSync(process.execPath, [fileURLToPath(new URL("../build-site.mjs", import.meta.url)), "--check"], {
+        encoding: "utf8",
+    });
+    assert.match(output, /The website is up to date\./);
+});
+
 test("frontmatter", () => {
     const { data, body } = parseFrontmatter('---\ntitle: "A: b"\ndate: 2026-11-19\n---\n\nHello');
     assert.equal(data.title, "A: b");
@@ -263,9 +271,11 @@ test("every hand-written page has the shared header and footer", async () => {
 test("no committed page outside /blog/vs/ names GitHub or says everything is unlocked (Melvin, 2026-11-20)", async () => {
     const { readdir, readFile } = await import("node:fs/promises");
     const root = new URL("../public/", import.meta.url);
-    const pages = (await readdir(root, { recursive: true })).filter(
-        (f) => /\.(html|js|json)$/.test(f) && !f.startsWith("blog/vs/") && !f.startsWith("admin/") && !f.startsWith("check/vendor/"),
-    );
+    const pages = (await readdir(root, { recursive: true }))
+        .map((f) => f.replaceAll("\\", "/"))
+        .filter(
+            (f) => /\.(html|js|json)$/.test(f) && !f.startsWith("blog/vs/") && !f.startsWith("admin/") && !f.startsWith("check/vendor/"),
+        );
     for (const page of pages) {
         const text = (await readFile(new URL(page, root), "utf8")).replace(/https:\/\/github\.com\/[^"'\s)]*/g, "");
         assert.ok(!/\bGitHub\b/.test(text), `${page} names GitHub`);
