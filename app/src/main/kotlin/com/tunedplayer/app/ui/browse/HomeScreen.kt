@@ -146,7 +146,7 @@ fun HomeScreen(
     /** Search everything, starting from the words typed on the tab (empty for none). */
     onOpenSearch: (String) -> Unit,
     onOpenEvents: () -> Unit,
-    onTune: (String) -> Unit,
+    onTune: (String, List<Long>) -> Unit,
     onOpenPlaylists: () -> Unit,
     /** For you › Customize: the shared Home rows editor (hook for a fuller editor later). */
     onCustomizeHomeRows: () -> Unit = {},
@@ -307,7 +307,7 @@ fun HomeScreen(
                     // Auto-tune on a phone while Live TV's tab search has words; on a TV Tune lives on Search everything.
                     if (!tv && !downloads && tab.kind == ContentKind.LIVE && liveSearch.isNotBlank()) {
                         ExtendedFloatingActionButton(
-                            onClick = { onTune(liveSearch.trim()) },
+                            onClick = { onTune(liveSearch.trim(), emptyList()) },
                             icon = { Icon(Icons.Filled.Radar, contentDescription = null) },
                             text = { Text(stringResource(R.string.tune_button)) },
                         )

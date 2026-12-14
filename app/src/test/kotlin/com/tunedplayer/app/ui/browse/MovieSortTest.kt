@@ -84,7 +84,7 @@ class MovieSortTest {
                 onOpenProfiles = {},
                 onOpenSearch = {},
                 onOpenEvents = {},
-                onTune = {},
+                onTune = { _, _ -> },
                 onOpenPlaylists = {},
             )
         }

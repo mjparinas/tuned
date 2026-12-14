@@ -17,4 +17,24 @@
         <item quantity="other">Sur %d chaînes</item>
     </plurals>
     <string name="reminder_event_text">Commence bientôt. Touchez pour regarder.</string>
+    <string name="events_hub_hint">Choisissez un match pour voir les chaînes correspondantes dans votre liste, puis Tune les essaie une par une.</string>
+    <string name="events_match_hint">Chaînes correspondantes, les meilleures d'abord. Tune les essaie une par une. Touchez une ligne pour lire seulement cette chaîne.</string>
+    <string name="events_match_empty">Aucune chaîne correspondante dans cette liste pour l'instant. Actualisez la liste ou essayez Tune depuis la liste.</string>
+    <string name="events_match_guide">Dans le guide</string>
+    <string name="events_match_played">Déjà lue</string>
+    <string name="events_sport_all">Tous</string>
+    <string name="events_sport_soccer">Football</string>
+    <string name="events_sport_basketball">Basket-ball</string>
+    <string name="events_sport_hockey">Hockey</string>
+    <string name="events_sport_american_football">Football américain</string>
+    <string name="events_sport_baseball">Baseball</string>
+    <string name="events_sport_tennis">Tennis</string>
+    <string name="events_sport_boxing">Boxe</string>
+    <string name="events_sport_combat">Sports de combat</string>
+    <string name="events_sport_motorsport">Sports mécaniques</string>
+    <string name="events_sport_other">Autre</string>
+    <string name="events_sport_empty">Aucun événement pour ce sport dans le jour et demi à venir.</string>
+    <string name="tune_save_title">Enregistrer pour la prochaine fois ?</string>
+    <string name="tune_save_body">%1$s a fonctionné. Ajoutez-la aux favoris ou à une liste pour le prochain match.</string>
+    <string name="tune_save_not_now">Pas maintenant</string>
 </resources>

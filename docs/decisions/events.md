@@ -44,6 +44,17 @@ Live events on For you (Android, Samsung, Vega) show a soft tonal tile with a sp
 
 Sell the combination, not uniqueness of name parsing alone: Live events from the guide **and** empty pay-per-view slot names, then **Tune** tries streams one at a time until one plays. OTT Navigator's Sports Center (from 1.7.6.1) also reads event-channel names when the guide is a placeholder and lists channels for the user to pick — that is discovery, not Tuned's Tune loop ([website](website.md)). Sports hubs that jump from a fixture to a mapped channel are the same kind of near-miss. Store and website copy stay behavioural and name no sports brand.
 
+## Sports Hub polish (2026-12-13)
+
+Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the match → see matching broadcasts → watch), without MultiView, live previews, third-party scores, or branded league/team art — those stay ruled out ([scope](scope.md), [auto-tune](auto-tune.md)).
+
+- The screen keeps the store-safe title **Live events** (not "Sports Hub"), with a short hub hint: pick a match, see matching channels, Tune tries them one at a time.
+- Sport filter chips (All + kinds present on screen) use `Events.sportKind` labels only — Soccer, Boxing, Combat sports, and so on; no league names.
+- Tapping a tunable row opens a **match sheet**: ranked playlist channels (guide hits and health first, quality labels when known). **Tune** still walks the full ranked list one connection at a time; tapping a row plays that channel alone. The radar button on the row still starts Tune immediately with the event's known channel ids preferred (same seed as the TV apps' `tuneEvent(title, channels)`).
+- After Tune lands on a working channel, the player offers **Save for next time?** — Add to favourites or Add to list — opt-in only, never auto-star.
+- No external sports-score feed. TV shared parity for the match sheet / post-Tune save can follow; Android ships first. Samsung/Vega already seed Tune with known channels.
+
 ## Not done
 
 - Scores and results. They would need an outside sports data service.
+- Match sheet and post-Tune save on Samsung/Vega (shared ranking helpers already exist; UI polish is Android-first this cut).
