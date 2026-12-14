@@ -4,4 +4,8 @@
     <string name="settings_home_rows_summary">Weiterschauen, Favoriten und mehr einblenden, ausblenden und sortieren</string>
     <string name="settings_home_rows_hint">Änderungen gelten sofort bei Für dich, Filme und Serien. Anpassen auf Für dich öffnet diese Liste. Live-Events ist der Chip bei Live-TV. Die Trakt-Watchlist erscheint, wenn du bei Trakt angemeldet bist.</string>
     <string name="home_row_trakt_watchlist">Trakt-Watchlist</string>
+    <string name="settings_show_for_you_hero">Empfohlen anzeigen</string>
+    <string name="settings_show_for_you_hero_summary">Hero-Karussell oben bei Für dich</string>
+    <string name="settings_hero_auto_advance">Empfohlen automatisch weiterschalten</string>
+    <string name="settings_hero_auto_advance_summary">Wechselt alle paar Sekunden durch Empfohlen-Titel. Tuned scrollt Startzeilen nicht endlos; das betrifft nur den Hero.</string>
 </resources>

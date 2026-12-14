@@ -288,7 +288,7 @@ class SettingsScreenshots : Screenshots() {
 
     /** Settings › Home rows: show, hide and reorder browse carousels (docs/decisions/playlist.md). */
     @Test
-    fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_home_rows_hint))
+    fun homeRows() = shot("settings-home-rows", HomeRowsRoute, wait = text(R.string.settings_show_for_you_hero))
 
     /** Settings › Custom Home: Collections, Live events, Trakt / TMDB (docs/decisions/home.md). */
     @Test

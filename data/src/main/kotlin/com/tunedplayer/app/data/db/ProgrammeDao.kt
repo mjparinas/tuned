@@ -39,6 +39,16 @@ interface ProgrammeDao {
         to: Long,
     ): List<ProgrammeEntity>
 
+    /**
+     * Whether any programme in the cached guide overlaps [from] to [to]. Used to tell "no coverage for this time"
+     * apart from filters that hid every channel ([GuideCoverageEmpty]).
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM programmes WHERE start < :to AND stop > :from LIMIT 1)")
+    suspend fun anyOverlapping(
+        from: Long,
+        to: Long,
+    ): Boolean
+
     /** What's on now on each of [channelIds], for the player's mini guide. */
     @Query("SELECT * FROM programmes WHERE channelId IN (:channelIds) AND start <= :now AND stop > :now")
     suspend fun onNow(

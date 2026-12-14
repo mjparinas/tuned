@@ -52,6 +52,7 @@ import com.tunedplayer.app.ui.ShowRoute
 import com.tunedplayer.app.ui.browse.FirstDownload
 import com.tunedplayer.app.ui.browse.FirstRun
 import com.tunedplayer.app.ui.browse.HomeRail
+import com.tunedplayer.app.ui.browse.ProfileQuickMenu
 import com.tunedplayer.app.ui.browse.RefreshBar
 import com.tunedplayer.app.ui.browse.UpdatingBar
 import kotlinx.coroutines.Dispatchers
@@ -239,6 +240,15 @@ class BrowseScreenshots : Screenshots() {
         then = {
             compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
         },
+    )
+
+    /** For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). */
+    @Test
+    fun forYouHeroHidden() = shot(
+        "browse-for-you-hero-hidden",
+        HomeRoute,
+        wait = "Harbour Town",
+        settings = DARK.copy(startTab = StartTab.HOME, showForYouHero = false),
     )
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
@@ -509,6 +519,46 @@ class BrowseScreenshots : Screenshots() {
     @Test
     fun showsWithProfiles() =
         shot("browse-shows-profiles", HomeRoute, wait = "Snowline", settings = DARK.copy(startTab = StartTab.SHOWS, profileCount = 2))
+
+    /** Profile badge quick menu: Switch profile / playlist, Refresh, Settings, Incognito (docs/decisions/profiles.md). */
+    @Test
+    fun profileQuickMenu() = shot(
+        "browse-profile-quick-menu",
+        HomeRoute,
+        wait = text(R.string.profile_incognito),
+        settings = DARK.copy(profileCount = 2),
+        overlay = {
+            ProfileQuickMenu(
+                kidsProfile = false,
+                refreshing = false,
+                onDismiss = {},
+                onSwitchProfile = {},
+                onSwitchPlaylist = {},
+                onRefreshNow = {},
+                onOpenSettings = {},
+            )
+        },
+    )
+
+    /** Kids profile: quick menu only offers Switch profile. */
+    @Test
+    fun profileQuickMenuKids() = shot(
+        "browse-profile-quick-menu-kids",
+        HomeRoute,
+        wait = text(R.string.profile_switch),
+        settings = DARK.copy(profileCount = 2, kidsProfile = true),
+        overlay = {
+            ProfileQuickMenu(
+                kidsProfile = true,
+                refreshing = false,
+                onDismiss = {},
+                onSwitchProfile = {},
+                onSwitchPlaylist = {},
+                onRefreshNow = {},
+                onOpenSettings = {},
+            )
+        },
+    )
 
     @Test
     @Config(qualifiers = TV)

@@ -639,6 +639,9 @@ class BrowseViewModel(
 
     fun refresh() = container.scheduler.refreshNow()
 
+    /** Stops a person-started refresh (loud bar / pull to refresh); scheduled Updating stays alone. */
+    fun cancelRefresh() = container.scheduler.cancelRequested()
+
     /** How many channels, films and shows the first download brought in, for its "All set" moment. */
     suspend fun libraryCounts(): LibraryCounts = container.db.libraryCounts().counts()
 
