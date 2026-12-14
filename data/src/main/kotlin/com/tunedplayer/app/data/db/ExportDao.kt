@@ -27,6 +27,7 @@ private const val EXPORT_FILTER =
     "AND i.url LIKE '%://%' " +
         "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden) " +
         "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+        "$HIDDEN_CHANNEL_I " +
         "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I"
 
 /** [ExportDao.page]'s SQL, kept by name for the test that checks it reads down the index. */

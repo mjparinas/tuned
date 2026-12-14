@@ -39,6 +39,7 @@ object CopyMerge {
                         "playlists" -> keyed(b, l, r, remoteWins, ::playlistKey)
                         "profiles" -> keyed(b, l, r, remoteWins, ::idKey) { bi, li, ri -> mergeProfile(bi, li, ri, remoteWins) }
                         "settings", "intros" -> fields(b as? JsonObject, l as? JsonObject, r as? JsonObject, remoteWins)
+                        "hiddenChannels" -> keyedArrays(b, l, r, remoteWins, ::itemIdKey)
                         "seriesRules" -> keyed(b, l, r, remoteWins, ::idKey) { _, li, ri -> newerRule(li, ri, remoteWins) }
                         else -> if (remoteWins) r else l
                     }

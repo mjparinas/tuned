@@ -1,6 +1,5 @@
 package com.tunedplayer.app.player
 
-import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -23,6 +22,7 @@ internal class SkipRecap(
     private val activity: ComponentActivity,
     private val player: () -> ExoPlayer?,
     private val current: () -> ItemEntity?,
+    private val focusColour: () -> Int,
     private val lengthMs: () -> Long,
     private val introEndMs: () -> Long,
 ) {
@@ -36,7 +36,7 @@ internal class SkipRecap(
     /** This episode's mid-open skips by hand, so taps of skip-forward in a row add up. */
     private var lesson = RecapSkip.Lesson()
     private var skipping = false
-    private val button = skipButton(activity, R.string.skip_recap, ::skip)
+    private val button = skipButton(activity, R.string.skip_recap, focusColour, ::skip)
 
     fun attach(root: FrameLayout) {
         root.addSkipButton(button)
@@ -85,7 +85,7 @@ internal class SkipRecap(
         val show =
             !introShowing && key != null && !lesson.skipped && p != null && p.isPlaying &&
                 !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && RecapSkip.showButton(p.currentPosition, offer)
-        button.visibility = if (show) View.VISIBLE else View.GONE
+        button.setSkipVisible(show)
         return show
     }
 
@@ -94,6 +94,6 @@ internal class SkipRecap(
         val offer = RecapSkip.recap(learned, lengthMs(), introEndMs()) ?: return
         skipping = true
         p.seekTo(offer.endMs)
-        button.visibility = View.GONE
+        button.setSkipVisible(false)
     }
 }

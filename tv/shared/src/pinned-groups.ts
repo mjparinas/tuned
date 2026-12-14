@@ -13,10 +13,6 @@ export function groupKey(kind: KindCode | number, group: string): string {
     return `${PREFIX}${kind}:${group}`;
 }
 
-export function isGroupKey(key: string): boolean {
-    return key.startsWith(PREFIX);
-}
-
 /** At most five pins per tab; pinning a sixth lets go of that tab's oldest. */
 export const PINNED_MAX = 5;
 

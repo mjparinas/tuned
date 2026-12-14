@@ -7,8 +7,10 @@
     <plurals name="playlists_in_use">
         <item quantity="other">%1$s · 已保存 %2$d 个</item>
     </plurals>
+    <string name="playlists_manage">管理</string>
     <string name="playlists_add">添加播放列表</string>
-    <string name="playlists_help">点按播放列表即可观看。Tuned 每次只保留一个播放列表的频道，因此切换时会下载另一个。</string>
+    <string name="playlists_help">点按播放列表即可观看。Tuned 每次只保留一个播放列表的频道——列表不会混在一起。开启即时切换后，本机上的副本会马上恢复。</string>
+    <string name="playlists_switcher_help">选择要观看的播放列表。Tuned 一次只使用一个目录——绝不会混成「全部播放列表」。</string>
     <string name="playlists_active">使用中</string>
     <string name="playlists_rename">重命名</string>
     <string name="playlists_edit">编辑</string>

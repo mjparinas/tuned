@@ -347,6 +347,7 @@ describe("Movies and Shows on Vega", () => {
         expect(model.skipRecapVisible(5, 600, false)).toBe(false);
         expect(model.skipRecapVisible(110, 600, false)).toBe(true);
         expect(model.skipIntroVisible(110, 600, false)).toBe(false);
+        at = 110;
         model.skipRecap();
         expect(at).toBe(175);
         // A mid-open seek by hand ends the button for this episode (lesson.skipped).

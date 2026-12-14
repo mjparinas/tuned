@@ -47,10 +47,10 @@ export interface MediaGuideProgramme {
     readonly categories: string[];
 }
 
-const PRODUCTS: Record<MediaProduct, { marker: string; scheme: string; showPrefix: string; label: string }> = {
-    plex: { marker: "plex:", scheme: "plex://", showPrefix: "plex-show:", label: "Plex" },
-    jellyfin: { marker: "jellyfin:", scheme: "jellyfin://", showPrefix: "jellyfin-show:", label: "Jellyfin" },
-    emby: { marker: "emby:", scheme: "emby://", showPrefix: "emby-show:", label: "Emby" },
+const PRODUCTS: Record<MediaProduct, { marker: string; scheme: string; showPrefix: string }> = {
+    plex: { marker: "plex:", scheme: "plex://", showPrefix: "plex-show:" },
+    jellyfin: { marker: "jellyfin:", scheme: "jellyfin://", showPrefix: "jellyfin-show:" },
+    emby: { marker: "emby:", scheme: "emby://", showPrefix: "emby-show:" },
 };
 
 const DEVICE_ID = "tuned-emby";
@@ -61,11 +61,6 @@ export function normalizeServer(text: string): string {
     const trimmed = text.trim().replace(/\/+$/, "");
     if (!trimmed) return "";
     return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
-}
-
-export function productOfMarker(playlistUrl: string): MediaProduct | null {
-    const hit = (Object.keys(PRODUCTS) as MediaProduct[]).find((p) => PRODUCTS[p].marker === playlistUrl);
-    return hit ?? null;
 }
 
 export function isMediaLink(url: string): boolean {
@@ -112,10 +107,6 @@ export function redactMedia(text: string, login: MediaServerLogin): string {
     if (login.password) out = out.split(login.password).join("[password]");
     if (login.username) out = out.split(login.username).join("[user]");
     return out.split(login.server).join("[server]");
-}
-
-export function mediaLabel(product: MediaProduct): string {
-    return PRODUCTS[product].label;
 }
 
 type Json = Record<string, unknown>;

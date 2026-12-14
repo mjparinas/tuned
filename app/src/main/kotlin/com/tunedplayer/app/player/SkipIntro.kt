@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -19,6 +20,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.theme.playerAccent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -46,12 +48,12 @@ class SkipIntro(
     private var lesson = IntroSkip.Lesson()
     private var skipping = false
 
-    private val button = skipButton(activity, R.string.skip_intro, ::skip)
+    private val button = skipButton(activity, R.string.skip_intro, ::focusColour, ::skip)
     private val recap =
-        SkipRecap(activity, player, current, { settings().skipRecapMs }) {
+        SkipRecap(activity, player, current, ::focusColour, { settings().skipRecapMs }) {
             RecapSkip.introEndMs(intro, settings().skipIntroMs)
         }
-    private val credits = SkipCredits(activity, player, current) { settings().skipCreditsMs }
+    private val credits = SkipCredits(activity, player, current, ::focusColour) { settings().skipCreditsMs }
 
     /** Learns from seeks the person makes; the button's own jump doesn't count. Mid-open seeks go to [SkipRecap]. */
     val listener =
@@ -114,7 +116,7 @@ class SkipIntro(
         val introShow =
             key != null && !lesson.skipped && p != null && p.isPlaying &&
                 !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(p.currentPosition, offer)
-        button.visibility = if (introShow) View.VISIBLE else View.GONE
+        button.setSkipVisible(introShow)
         val recapShow = recap.update(introShow)
         // Credits steps aside while intro or recap is up (they don't overlap in time, but the guard keeps one corner).
         credits.update(introShow || recapShow)
@@ -125,8 +127,10 @@ class SkipIntro(
         val offer = IntroSkip.intro(intro, settings().skipIntroMs) ?: return
         skipping = true
         p.seekTo(offer.endMs)
-        button.visibility = View.GONE
+        button.setSkipVisible(false)
     }
+
+    private fun focusColour() = settings().let { playerAccent(activity, it.accent, it.dynamicColour) }
 
     private companion object {
         const val CHECK_MS = 500L
@@ -140,25 +144,43 @@ private const val SKIP_BACKGROUND = 0x99000000.toInt()
 internal fun skipButton(
     activity: ComponentActivity,
     label: Int,
+    focusColour: () -> Int,
     onClick: () -> Unit,
-): TextView = TextView(activity).apply {
-    val density = activity.resources.displayMetrics.density
-    text = activity.getString(label)
-    setTextColor(Color.WHITE)
-    textSize = 15f
-    val padH = (20 * density).toInt()
-    val padV = (10 * density).toInt()
-    setPadding(padH, padV, padH, padV)
-    background =
-        GradientDrawable().apply {
+): TextView =
+    TextView(activity).apply {
+        val density = activity.resources.displayMetrics.density
+        text = activity.getString(label)
+        setTextColor(Color.WHITE)
+        textSize = 15f
+        val padH = (20 * density).toInt()
+        val padV = (10 * density).toInt()
+        setPadding(padH, padV, padH, padV)
+
+        fun shape(
+            width: Int,
+            colour: Int,
+        ) = GradientDrawable().apply {
             cornerRadius = 6 * density
             setColor(SKIP_BACKGROUND)
-            setStroke((1 * density).toInt(), Color.WHITE)
+            setStroke((width * density).toInt(), colour)
         }
-    isFocusable = true
-    isClickable = true
-    visibility = View.GONE
-    setOnClickListener { onClick() }
+        background = shape(1, Color.WHITE)
+        // Accent ring when the remote is on it, so auto-select is visible (as Next episode).
+        setOnFocusChangeListener { _, focused -> background = if (focused) shape(3, focusColour()) else shape(1, Color.WHITE) }
+        isFocusable = true
+        isClickable = true
+        visibility = View.GONE
+        setOnClickListener { onClick() }
+    }
+
+/**
+ * Shows or hides a skip offer. When it appears, the remote lands on it so OK alone skips (on a phone in touch mode
+ * [View.requestFocus] does nothing).
+ */
+internal fun View.setSkipVisible(show: Boolean) {
+    val appearing = show && !isVisible
+    visibility = if (show) View.VISIBLE else View.GONE
+    if (appearing) requestFocus()
 }
 
 /** Bottom right, clear of the seek bar. */

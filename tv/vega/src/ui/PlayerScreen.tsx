@@ -775,7 +775,7 @@ export const PlayerScreen = React.forwardRef<
                         bottom: dp(SAFE.top + 112),
                     }}
                 >
-                    <Button label={t.skipIntro} filled onPress={() => model.skipIntro()} />
+                    <Button label={t.skipIntro} filled start onPress={() => model.skipIntro()} />
                 </View>
             ) : null}
             {vod && !timing && model.skipRecapVisible(position.at, position.length, paused) ? (
@@ -786,7 +786,7 @@ export const PlayerScreen = React.forwardRef<
                         bottom: dp(SAFE.top + 112),
                     }}
                 >
-                    <Button label={t.skipRecap} filled onPress={() => model.skipRecap()} />
+                    <Button label={t.skipRecap} filled start onPress={() => model.skipRecap()} />
                 </View>
             ) : null}
             {vod && !timing && model.skipCreditsVisible(position.at, position.length, paused, controls) ? (
@@ -797,7 +797,7 @@ export const PlayerScreen = React.forwardRef<
                         bottom: dp(SAFE.top + 112),
                     }}
                 >
-                    <Button label={t.skipCredits} filled onPress={() => model.skipCredits()} />
+                    <Button label={t.skipCredits} filled start onPress={() => model.skipCredits()} />
                 </View>
             ) : null}
             {channel ? (

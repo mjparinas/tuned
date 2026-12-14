@@ -27,6 +27,7 @@ internal class SkipCredits(
     private val activity: ComponentActivity,
     private val player: () -> ExoPlayer?,
     private val current: () -> ItemEntity?,
+    private val focusColour: () -> Int,
     private val lengthMs: () -> Long,
 ) {
     private val store = IntroStore(activity.applicationContext)
@@ -40,7 +41,7 @@ internal class SkipCredits(
     /** The length of the episode playing, kept so a press of Next can be read after the player has moved on. */
     private var durationMs = 0L
     private var skipping = false
-    private val button = skipButton(activity, R.string.skip_credits, ::skip)
+    private val button = skipButton(activity, R.string.skip_credits, focusColour, ::skip)
 
     fun attach(root: FrameLayout) {
         playerView = root.find()
@@ -87,13 +88,13 @@ internal class SkipCredits(
         val show =
             !otherShowing && key != null && p != null && p.isPlaying && p.hasNextMediaItem() && !nextShown &&
                 CreditsSkip.showButton(p.currentPosition, durationMs, length)
-        button.visibility = if (show) View.VISIBLE else View.GONE
+        button.setSkipVisible(show)
     }
 
     private fun skip() {
         val p = player()?.takeIf { it.hasNextMediaItem() } ?: return
         skipping = true
-        button.visibility = View.GONE
+        button.setSkipVisible(false)
         p.seekToNextMediaItem()
         p.play()
     }

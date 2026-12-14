@@ -16,9 +16,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.AppLog
-import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 
 /**
  * Playback listener for live reconnect, channel flips, audio-only radio and picture-in-picture refresh. Lives outside
@@ -66,6 +64,7 @@ internal class PlayerPlaybackListener(
         val c = hooks.cast()?.takeIf { it.casting }
         val again = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
         if (c != null) c.load(item, live, if (again) c.positionOnTv(item) else 0)
+        PlaybackErrors.cancelReconnect()
         hooks.setLiveRetries(0)
         hooks.onAir.reset()
         hooks.audioOnly.onChannelChanged()
@@ -118,18 +117,17 @@ internal class PlayerPlaybackListener(
             player.prepare()
             return
         }
-        val network =
-            error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
-        val tries = hooks.backups.retries(fresh = live && !hooks.onAir.pictured, usual = MAX_RETRIES)
+        // Refused / format: do not reconnect in a loop (ban prevention). Network/timeout: capped set.
+        val mayRetry = PlaybackRetry.worthAutoReconnect(error.errorCode)
+        val network = PlaybackRetry.isNetworkIo(error.errorCode)
+        val triedPicture = hooks.onAir.pictured
+        val tries = hooks.backups.retries(fresh = live && !triedPicture, usual = PlaybackRetry.MAX)
         val retries = hooks.liveRetries()
-        if (hooks.settings().autoReconnect && (live || network) && retries < tries) {
+        if (hooks.settings().autoReconnect && mayRetry && (live || network) && retries < tries) {
             val at = retries + 1
             hooks.setLiveRetries(at)
             hooks.loading.show(hooks.activity.getString(R.string.player_reconnecting_try, at, tries), busy = true)
-            hooks.scope.launchSafely("Player") {
-                delay(1_500L * at)
-                player.prepare()
-            }
+            PlaybackErrors.scheduleReconnect(hooks.scope, at, player)
             return
         }
         if (tuner != null) {
@@ -137,7 +135,14 @@ internal class PlayerPlaybackListener(
             return
         }
         val sayError: (Boolean) -> Unit = { copiesTried ->
-            hooks.extras.failure.show(error, noCopy = copiesTried, refused = hooks.extras.refusedBody())
+            hooks.setLiveRetries(0)
+            PlaybackErrors.giveUp(
+                hooks.loading,
+                player,
+                hooks.extras.failure,
+                error,
+                PlaybackErrors.GiveUp(copiesTried, hooks.extras.refusedBody(), !triedPicture),
+            )
         }
         val failedId = player.currentMediaItem?.mediaId?.toLongOrNull()
         hooks.playUsage.failed(hooks.queue().firstOrNull { it.id == failedId }, error)
@@ -164,9 +169,5 @@ internal class PlayerPlaybackListener(
                 hooks.pipParams(hooks.player(), hooks.playerView(), hooks.settings().pictureInPicture),
             )
         }
-    }
-
-    private companion object {
-        const val MAX_RETRIES = 5
     }
 }

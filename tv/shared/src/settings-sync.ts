@@ -486,13 +486,18 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "keep_playlist_copies",
     // Player: phone chrome or Media3 / OS-blocked options.
     "buffer",
+    // Android caption "My style" snapshot; TVs keep the wire string until they offer the same presets.
+    "cc_my_style",
     "match_frame_rate",
     "live_rewind_minutes",
+
     "picture_in_picture",
     "mini_player",
     "background_play",
     "media_buttons",
     "player_gestures",
+    // Android Media3 VOD scrub thumbnails; TVs keep the preference until their players draw the same preview.
+    "vod_scrub_preview",
     "landscape_playback",
     // Phone-only haptic on channel change (Android View tick); TVs have nothing to vibrate.
     "channel_zap_haptic",

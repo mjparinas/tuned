@@ -19,9 +19,10 @@ import com.tunedplayer.app.R
 
 /**
  * A stream that won't play says so in the player itself, in words a person can act on, with Try again and Back, as
- * the Samsung app does (delight audit, 2026-12-05). It used to be a long Toast naming Media3's error code
- * (`ERROR_CODE_IO_BAD_HTTP_STATUS`) with no way to try again. The code still goes to the log
- * ([PlayerActivity]'s `onPlayerError`), never to the screen. A new channel, or the stream coming back, hides it.
+ * the Samsung app does (delight audit, 2026-12-05; SWIPTV polish 2026-12-13: never an endless spinner after Tuned
+ * has stopped asking). It used to be a long Toast naming Media3's error code (`ERROR_CODE_IO_BAD_HTTP_STATUS`) with
+ * no way to try again. The code still goes to the log ([PlayerActivity]'s `onPlayerError`), never to the screen. A
+ * new channel, or the stream coming back, hides it.
  */
 internal class PlayerFailure(
     private val activity: ComponentActivity,
@@ -37,6 +38,9 @@ internal class PlayerFailure(
         Refused(R.string.player_error_refused),
         Format(R.string.player_error_format),
         Other(R.string.player_error_other),
+
+        /** Opened but never drew a picture; Tuned stopped asking on its own ([PlaybackRetry]). */
+        StartFailed(R.string.player_error_start),
 
         /** A live channel and every backup copy of it failed ([Backups]). */
         NoCopy(R.string.player_no_copy_works),
@@ -103,17 +107,23 @@ internal class PlayerFailure(
         root.addView(view, FrameLayout.LayoutParams(width, WRAP, Gravity.CENTER))
     }
 
-    /** Says why the stream stopped; [noCopy] when a live channel's backup copies were all tried too. */
+    /**
+     * Says why the stream stopped; [noCopy] when a live channel's backup copies were all tried too.
+     * [neverStarted] when no picture ever arrived (provider start failure): clearer copy, then Try again only.
+     */
     fun show(
         error: PlaybackException?,
         noCopy: Boolean = false,
         refused: Boolean = false,
+        neverStarted: Boolean = false,
     ) {
+        val kind = troubleOf(error?.errorCode)
         val trouble =
             when {
                 noCopy -> Trouble.NoCopy
                 refused -> Trouble.Refused
-                else -> troubleOf(error?.errorCode)
+                neverStarted && kind != Trouble.Format && kind != Trouble.Refused -> Trouble.StartFailed
+                else -> kind
             }
         message.setText(trouble.words)
         view.visibility = View.VISIBLE

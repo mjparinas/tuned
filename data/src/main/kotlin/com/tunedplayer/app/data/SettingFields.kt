@@ -188,6 +188,7 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("background_play", { backgroundPlay }) { copy(backgroundPlay = it) },
         bool("media_buttons", { mediaButtons }) { copy(mediaButtons = it) },
         bool("player_gestures", { playerGestures }) { copy(playerGestures = it) },
+        bool("vod_scrub_preview", { vodScrubPreview }) { copy(vodScrubPreview = it) },
         bool("auto_reconnect", { autoReconnect }) { copy(autoReconnect = it) },
         bool("landscape_playback", { landscapePlayback }) { copy(landscapePlayback = it) },
         choice("video_fit", { videoFit }) { copy(videoFit = it) },
@@ -215,6 +216,8 @@ val SETTING_FIELDS: List<SettingField<*, *>> =
         bool("cc_bold", { captions.bold }) { cc { copy(bold = it) } },
         bool("cc_override", { captions.overrideStreamStyle }) { cc { copy(overrideStreamStyle = it) } },
         float("cc_bottom", { captions.bottomPadding }) { cc { copy(bottomPadding = it) } },
+        // Snapshot for the My style preset; picking a preset still only writes the cc_* style keys above.
+        string("cc_my_style", { captionsMyStyle }) { copy(captionsMyStyle = it) },
         bool("auto_subtitles", { autoSubtitles }) { copy(autoSubtitles = it) },
         // Ratings, network and updates
         string("user_agent", { userAgent }) { copy(userAgent = it) },

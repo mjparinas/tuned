@@ -38,7 +38,10 @@ internal fun playerClock(context: Context): TextClock = TextClock(context).apply
     setShadowLayer(4f, 0f, 1f, 0x99000000.toInt())
 }
 
-/** Colours Media3's seek bar: the played part and its thumb in [accent], what has loaded a paler shade of it. */
+/**
+ * Colours Media3's seek bar: the played part and its thumb in [accent], what has loaded a clearer paler shade of it,
+ * and the rest a quiet dark so buffered ranges read at a glance (VOD scrubbing previews sit above this bar).
+ */
 @OptIn(UnstableApi::class)
 internal fun tintScrubber(
     playerView: PlayerView,
@@ -48,9 +51,14 @@ internal fun tintScrubber(
     bar.setPlayedColor(accent)
     bar.setScrubberColor(accent)
     bar.setBufferedColor(ColorUtils.setAlphaComponent(accent, BUFFERED_ALPHA))
+    bar.setUnplayedColor(UNPLAYED)
 }
 
-private const val BUFFERED_ALPHA = 0x66
+/** Paler accent for the loaded range — strong enough to read against the dark unplayed track. */
+private const val BUFFERED_ALPHA = 0x99
+
+/** Quiet dark for what is not yet buffered, so the loaded range stands out. */
+private const val UNPLAYED = 0x33FFFFFF
 
 /** Puts the pills under the title in [titles] and the VPN key plus clock at the end of the top bar, after the tools. */
 internal fun addGlance(
