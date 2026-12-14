@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -177,6 +178,8 @@ fun Poster(
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
     /** A show's card: a wide picture shows whole over its blurred backdrop, never cropped ([PosterArt.fit]). */
     show: Boolean = false,
+    /** Drawn over the poster tile (Downloads' progress ring and pause/resume). */
+    imageOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val tick = rememberTick()
@@ -249,6 +252,7 @@ fun Poster(
                     tint = Color.White,
                 )
             }
+            imageOverlay?.invoke(this)
             if (hasMenu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     onPlayNow?.let { play ->
