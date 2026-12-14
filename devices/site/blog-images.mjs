@@ -10,6 +10,16 @@ const arrow = `<span class="arrow">→</span>`;
 
 export function blogImages({ phone, tv, browser, player, event, stack, tiles, mark }) {
     return {
+        "for-you": {
+            chip: "Make For you your own",
+            note: true,
+            body: stack(phone("browse-for-you-hero.png", -3), phone("browse-for-you-custom-home.png", 3)),
+        },
+        "find-movies": {
+            chip: "Find your next film",
+            note: true,
+            body: stack(phone("browse-movies.png", -4), phone("browse-movie.png", 0), phone("browse-shows.png", 4)),
+        },
         "android-phone": {
             chip: "IPTV player for Android phones",
             body: stack(phone("browse-live-tv.png", -4), phone("browse-guide.png", 0), phone("browse-movie.png", 4)),
@@ -282,10 +292,12 @@ const VERSUS = [
     ["duplecast", "Duplecast", "live-guide"],
     ["flix-iptv", "Flix IPTV", "movies"],
     ["gse-smart-iptv", "GSE Smart IPTV", "phones"],
+    ["gridstreamr", "GridStreamr", "tv-guide"],
     ["ibo-player", "IBO Player", "tv-guide"],
     ["implayer", "iMPlayer", "movies-tv"],
     ["iptv-pro", "IPTV Pro", "phones"],
     ["iptv-smarters-pro", "IPTV Smarters Pro", "live-guide"],
+    ["iptvx", "IPTVX", "movies-tv"],
     ["kodi", "Kodi", "shows-tv"],
     ["ott-navigator", "OTT Navigator", "tv-guide"],
     ["ottplayer", "OttPlayer", "settings"],
@@ -294,8 +306,10 @@ const VERSUS = [
     ["set-iptv", "SET IPTV", "tv-live"],
     ["smart-iptv", "Smart IPTV", "casting"],
     ["sparkle-tv", "Sparkle TV", "tv-guide"],
+    ["swiptv", "Swiptv", "movies"],
     ["televizo", "Televizo", "live-guide"],
     ["tivimate", "TiviMate", "tv-guide"],
+    ["tivimax", "TiviMax", "live-guide"],
     ["uhf", "UHF", "movies"],
     ["vlc", "VLC", "player"],
     ["xciptv", "XCIPTV", "shows-tv"],

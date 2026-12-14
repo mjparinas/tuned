@@ -3,6 +3,7 @@ title: "Taming a 50,000-channel playlist: how to organize IPTV so you can find t
 seoTitle: "How to organize a huge IPTV playlist: hide countries, filter, favourites and lists"
 description: Big IPTV playlists come with tens of thousands of channels from dozens of countries. Hide what you never watch, filter the rest, and build favourites and lists, step by step.
 date: 2026-11-27
+updated: 2026-12-14
 kind: guide
 ---
 
@@ -49,6 +50,10 @@ A pinned group jumps to the front of the chips on Live TV, right after Favourite
 
 ## 4. Filters that stay chosen
 
+For categories beyond your pins, **Settings › Channels and lists › Order groups** reorders Live TV, Movies and Shows groups with up and down buttons. Pinned groups stay first; new groups from a refresh join the end in provider order. Ordering is free.
+
+If the provider has near-identical Live TV groups, **Merge groups** on a phone or tablet can combine them under one name. This is Premium, applies within one playlist and survives refreshes. You can undo or unmerge later. It changes the grouping, not the number of stream connections.
+
 For everything else, there's **Filters**, the second chip on Live TV. It narrows the list by:
 
 - **Type**: sports, PPV and events, news, kids, movie channels, music, documentaries.
@@ -89,5 +94,11 @@ When favourites grow past twenty or so, split them up with your own **lists**, l
 Search reads channel names and the TV guide, so typing a team, a show or a film finds the channels showing it now and later, not only channels with that word in their name.
 
 ## It all survives refreshes and new devices
+
+With several playlists, **Settings › Channels and lists › Search all playlists** can search their saved instant-switch catalogues too. Results name their source. Picking one switches playlists before playback; a catalogue not yet downloaded is skipped rather than holding up search. Several playlists are Premium.
+
+Movies and Shows also have **Genres**, **Language** and **Layout** controls. Multiple genres must all match, language narrows the provider's tags, and Compact puts more posters on screen. See [finding movies and shows](/blog/guides/find-movies-and-shows/) for ratings, duplicate copies and the source picker.
+
+For a smaller everyday starting point, build [For you shelves and collections](/blog/guides/for-you-and-custom-home/), or choose **Favourites** under **Settings › Channels and lists › Open on**.
 
 Hidden countries and groups, pins, favourites, lists, renames and fixes are kept through every refresh. With a [Tuned account](/blog/guides/premium/) they're in your backup too, so a new TV starts as tidy as your phone. Moving devices: [move to a new phone or TV](/blog/guides/move-iptv-to-a-new-phone-or-tv/).
