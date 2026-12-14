@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tune_save">Guardar canal</string>
-    <string name="tune_saved">Adicionado aos favoritos</string>
-    <string name="tune_save_list">Adicionar à lista</string>
-    <string name="tune_save_list_default">Guardado a partir do Tune</string>
-    <string name="tune_save_list_done">Adicionado à lista</string>
     <string name="tidy_channels">Organizar nomes dos canais</string>
     <string name="tidy_channels_summary">Reveja nomes sugeridos a partir de etiquetas e marcas de qualidade</string>
     <string name="tidy_channels_help">O Tuned sugere nomes mais claros a partir das etiquetas e marcas de qualidade da sua lista — sem IA. Aprove cada um, ou todos os que estiverem certos. Premium, como renomear um canal.</string>

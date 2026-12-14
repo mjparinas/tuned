@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tune_save">حفظ القناة</string>
-    <string name="tune_saved">أُضيفت إلى المفضّلة</string>
-    <string name="tune_save_list">إضافة إلى القائمة</string>
-    <string name="tune_save_list_default">محفوظة من الضبط</string>
-    <string name="tune_save_list_done">أُضيفت إلى القائمة</string>
     <string name="tidy_channels">ترتيب أسماء القنوات</string>
     <string name="tidy_channels_summary">راجع الأسماء المقترحة من الوسوم وعلامات الجودة</string>
     <string name="tidy_channels_help">يقترح Tuned أسماء أوضح من الوسوم وعلامات الجودة في قائمتك — بلا ذكاء اصطناعي. وافق على كل واحد أو على كل ما يناسب. Premium، مثل إعادة تسمية قناة.</string>

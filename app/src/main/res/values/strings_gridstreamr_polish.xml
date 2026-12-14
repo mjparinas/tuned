@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- After auto-tune lands (GridStreamr “for the next game”). -->
-    <string name="tune_save">Save channel</string>
-    <string name="tune_saved">Added to favourites</string>
-    <string name="tune_save_list">Add to list</string>
-    <string name="tune_save_list_default">Saved from Tune</string>
-    <string name="tune_save_list_done">Added to list</string>
-
     <!-- Review-first channel tidy (rule-based, no AI). -->
     <string name="tidy_channels">Tidy channel names</string>
     <string name="tidy_channels_summary">Review suggested names from tags and quality marks in the playlist</string>

@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tune_save">保存频道</string>
-    <string name="tune_saved">已加入收藏</string>
-    <string name="tune_save_list">添加到列表</string>
-    <string name="tune_save_list_default">从调谐保存</string>
-    <string name="tune_save_list_done">已添加到列表</string>
     <string name="tidy_channels">整理频道名称</string>
     <string name="tidy_channels_summary">查看由标签和画质标记提出的名称建议</string>
     <string name="tidy_channels_help">Tuned 根据播放列表中的标签和画质标记提出更清晰的名称——不用 AI。逐条确认，或全部采用合适的。Premium，与重命名频道相同。</string>

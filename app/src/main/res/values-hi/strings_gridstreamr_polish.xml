@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="tune_save">चैनल सहेजें</string>
-    <string name="tune_saved">पसंदीदा में जोड़ा गया</string>
-    <string name="tune_save_list">सूची में जोड़ें</string>
-    <string name="tune_save_list_default">Tune से सहेजा गया</string>
-    <string name="tune_save_list_done">सूची में जोड़ा गया</string>
     <string name="tidy_channels">चैनल नाम साफ़ करें</string>
     <string name="tidy_channels_summary">टैग और गुणवत्ता चिह्नों से सुझाए नाम देखें</string>
     <string name="tidy_channels_help">Tuned आपकी प्लेलिस्ट के टैग और गुणवत्ता चिह्नों से साफ़ नाम सुझाता है — बिना AI। हर एक स्वीकार करें, या जो सही लगें सब। Premium, जैसे चैनल का नाम बदलना।</string>
