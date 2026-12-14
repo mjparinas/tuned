@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tidy_channels">चैनल नाम साफ़ करें</string>
+    <string name="tidy_channels_summary">टैग और गुणवत्ता चिह्नों से सुझाए नाम देखें</string>
+    <string name="tidy_channels_help">Tuned आपकी प्लेलिस्ट के टैग और गुणवत्ता चिह्नों से साफ़ नाम सुझाता है — बिना AI। हर एक स्वीकार करें, या जो सही लगें सब। Premium, जैसे चैनल का नाम बदलना।</string>
+    <string name="tidy_channels_empty">सभी नाम पहले से साफ़ हैं, या आपने पहले ही नाम बदले हैं।</string>
+    <string name="tidy_channels_tv_hint">नाम साफ़ करना फ़ोन या tunedplayer.com पर देखें। बदलाव बाद में यहाँ दिखेंगे।</string>
+    <string name="tidy_channels_apply">यह नाम इस्तेमाल करें</string>
+    <string name="tidy_channels_apply_all">सभी सुझाव अपनाएँ</string>
+    <string name="tidy_channels_skip">छोड़ें</string>
+    <string name="tidy_channels_done">नाम अपडेट हुए</string>
+    <string name="tidy_channels_before">प्रदाता</string>
+    <string name="tidy_channels_after">सुझाव</string>
+    <string name="live_select">चुनें</string>
+    <string name="live_select_done">हो गया</string>
+    <string name="live_select_add_list">सूची में जोड़ें</string>
+    <string name="live_select_favourite">पसंदीदा</string>
+    <string name="live_select_none">पहले चैनल चुनें</string>
+    <string name="a11y_channel_quality">चित्र गुणवत्ता %1$s</string>
+    <string name="a11y_channel_topic">%1$s चैनल</string>
+    <plurals name="tidy_channels_count">
+        <item quantity="one">%d सुझाव</item>
+        <item quantity="other">%d सुझाव</item>
+    </plurals>
+    <plurals name="live_select_count">
+        <item quantity="one">%d चुना</item>
+        <item quantity="other">%d चुने</item>
+    </plurals>
+</resources>

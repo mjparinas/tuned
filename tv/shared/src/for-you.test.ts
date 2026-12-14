@@ -18,10 +18,12 @@ import {
     openingTab,
     pickBecauseSeeds,
     pickMoreWithPeople,
+    pickTimeOfDayChannels,
     popularTitles,
     readRecommendations,
     readTrending,
     readWatchlist,
+    timeOfDayBucket,
     wantsNetwork,
     watchlistPath,
 } from "./for-you.ts";
@@ -101,7 +103,38 @@ test("For you's words are in every TV language", () => {
         assert.match(w.heroPage(2, 6), /2/);
         assert.match(w.becauseYouWatched("Harbour Town"), /Harbour Town/);
         assert.match(w.moreWith("Ada"), /Ada/);
+        assert.ok(w.onNowEvening.trim());
     }
+});
+
+test("time-of-day channels prefer favourites then recent and skip off-air", () => {
+    assert.equal(timeOfDayBucket(5), "morning");
+    assert.equal(timeOfDayBucket(12), "afternoon");
+    assert.equal(timeOfDayBucket(18), "evening");
+    assert.equal(timeOfDayBucket(23), "late");
+    const rows = pickTimeOfDayChannels(
+        [
+            { id: 1, on: true },
+            { id: 2, on: false },
+            { id: 3, on: true },
+        ],
+        [
+            { id: 3, on: true },
+            { id: 4, on: true },
+        ],
+        [
+            { id: 4, on: true },
+            { id: 5, on: true },
+            { id: 1, on: true },
+        ],
+        (c) => c.id,
+        (c) => c.on,
+        4,
+    );
+    assert.deepEqual(
+        rows.map((c) => c.id),
+        [1, 3, 4, 5],
+    );
 });
 
 test("Trakt's watchlist is read newest first as titles to match", async () => {

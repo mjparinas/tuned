@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
@@ -104,7 +105,6 @@ internal fun MovieGrid(
 ) {
     val movies = vm.movies.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
-    val layout by vm.posterLayout.collectAsStateWithLifecycle()
     val picker = rememberListPicker()
     val doubleTapFavourites by LocalContext.current.container.settings.settings
         .map { it.doubleTapFavourites }
@@ -112,78 +112,51 @@ internal fun MovieGrid(
     val doubleTap = doubleTapFavourites && !isTelevision()
     val library: LibraryViewModel = viewModel()
     val watched by library.watched.collectAsStateWithLifecycle()
-    val state = rememberLazyGridState()
-    val focus = rememberTvFocus(focusReturn)
-    val fling = rememberTvFlingBehavior()
-    WarmVisibleArt(movies, gridState = state) { it.logo }
-    Box(Modifier.fillMaxSize()) {
-        // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
-        if (movies.firstLoad) {
-            PosterSkeletons(layout.density)
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = PosterLayout.posterMinDp(windowWidthDp(), layout.density).dp),
-                state = state,
-                contentPadding = PaddingValues(PosterLayout.contentPaddingDp(layout.density).dp),
-                horizontalArrangement = Arrangement.spacedBy(PosterLayout.gapHorizontalDp(layout.density).dp),
-                verticalArrangement = Arrangement.spacedBy(PosterLayout.gapVerticalDp(layout.density).dp),
-                flingBehavior = fling,
-                modifier = Modifier.fillMaxSize().tvPagedGrid(focus, state),
-            ) {
-                browseRows(
-                    vm,
-                    ContentKind.MOVIE,
-                    onPlay = onPlay,
-                    onOpenMovie = onOpenMovie,
-                    onOpenShow = { _, _ -> },
-                )
-                items(count = movies.itemCount, key = movies.itemKey { it.id }) { index ->
-                    val movie: ItemEntity? = movies[index]
-                    if (movie == null) {
-                        PosterPlaceholder()
-                    } else {
-                        val favourite = movie.id in favourites
-                        val favouriteOrPick = rememberFavouriteOrPick(movie.id, favourite, picker)
-                        // TMDB's poster from the device first (same as Shows), then the provider's cover; the lookup
-                        // also supplies the star when the badge is on.
-                        val art = rememberShowArt(movie.name, movie.logo, tv = false)
-                        // A tap opens the film's page; Play now is in the long-press menu for a straight start.
-                        val done = movie.id in watched
-                        Poster(
-                            modifier =
-                                Modifier
-                                    .tvFocusItem(focus, movie.id, first = index == 0)
-                                    .prefetchOnPress(movie.name, tv = false)
-                                    .prefetchOnFocus(movie.name, tv = false),
-                            title = Titles.display(movie.name),
-                            image = art.image,
-                            favourite = favourite,
-                            rating = if (layout.showRating) art.rating else null,
-                            watched = done,
-                            showRating = layout.showRating,
-                            showWatched = layout.showWatched,
-                            titleMaxLines = PosterLayout.titleMaxLines(layout.density),
-                            onClick = { onOpenMovie(movie.id) },
-                            onToggleFavourite = favouriteOrPick,
-                            onPlayNow = { onPlay(movie.id) },
-                            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
-                            extraMenu =
-                                listOf(
-                                    stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched) to {
-                                        library.setWatched(listOf(movie.id), !done)
-                                    },
-                                    stringResource(R.string.list_add) to { picker.open(movie.id) },
-                                ),
-                        )
-                    }
-                }
-            }
-        }
-        GridScrollbar(state, movies.itemCount, alwaysShowScrollbar) { movies.peekOrNull(it)?.groupName }
-        NoMatches(movies, vm, ContentKind.MOVIE, onSearchEverything)
-        NoGenreMatches(movies, vm, ContentKind.MOVIE)
-        NoPicks(movies, vm, ContentKind.MOVIE)
-        NoLanguageMatches(movies, vm, ContentKind.MOVIE)
+    PosterBrowseGrid(
+        kind = ContentKind.MOVIE,
+        items = movies,
+        vm = vm,
+        alwaysShowScrollbar = alwaysShowScrollbar,
+        onSearchEverything = onSearchEverything,
+        onPlay = onPlay,
+        onOpenMovie = onOpenMovie,
+        focusReturn = focusReturn,
+        itemKey = { it.id },
+        logo = { it.logo },
+        groupName = { it.groupName },
+    ) { movie: ItemEntity, focusModifier, layout ->
+        val favourite = movie.id in favourites
+        val favouriteOrPick = rememberFavouriteOrPick(movie.id, favourite, picker)
+        // TMDB's poster from the device first (same as Shows), then the provider's cover; the lookup
+        // also supplies the star when the badge is on.
+        val art = rememberShowArt(movie.name, movie.logo, tv = false)
+        // A tap opens the film's page; Play now is in the long-press menu for a straight start.
+        val done = movie.id in watched
+        Poster(
+            modifier =
+                focusModifier
+                    .prefetchOnPress(movie.name, tv = false)
+                    .prefetchOnFocus(movie.name, tv = false),
+            title = Titles.display(movie.name),
+            image = art.image,
+            favourite = favourite,
+            rating = if (layout.showRating) art.rating else null,
+            watched = done,
+            showRating = layout.showRating,
+            showWatched = layout.showWatched,
+            titleMaxLines = PosterLayout.titleMaxLines(layout.density),
+            onClick = { onOpenMovie(movie.id) },
+            onToggleFavourite = favouriteOrPick,
+            onPlayNow = { onPlay(movie.id) },
+            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
+            extraMenu =
+                listOf(
+                    stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched) to {
+                        library.setWatched(listOf(movie.id), !done)
+                    },
+                    stringResource(R.string.list_add) to { picker.open(movie.id) },
+                ),
+        )
     }
 }
 
@@ -199,20 +172,95 @@ internal fun ShowGrid(
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
-    val layout by vm.posterLayout.collectAsStateWithLifecycle()
+    val picker = rememberListPicker()
     val doubleTapFavourites by LocalContext.current.container.settings.settings
         .map { it.doubleTapFavourites }
         .collectAsStateWithLifecycle(initialValue = false)
     val doubleTap = doubleTapFavourites && !isTelevision()
     val library: LibraryViewModel = viewModel()
     val watchedShows by library.watchedShows.collectAsStateWithLifecycle()
+    PosterBrowseGrid(
+        kind = ContentKind.SERIES,
+        items = shows,
+        vm = vm,
+        alwaysShowScrollbar = alwaysShowScrollbar,
+        onSearchEverything = onSearchEverything,
+        onPlay = onPlay,
+        onOpenShow = onOpenShow,
+        focusReturn = focusReturn,
+        itemKey = { it.showKey },
+        logo = { it.logo },
+        groupName = { it.groupName },
+    ) { show: ShowSummary, focusModifier, layout ->
+        // The show's own cover, TMDB's poster first, rather than an episode's still.
+        val art = rememberShowArt(show.showName, show.logo)
+        // The show itself as a favourite, not one of its episodes (Melvin, 2026-11-27).
+        val favourite = FavouriteShows.id(show.showKey) in favourites
+        val favouriteOrPick =
+            rememberFavouriteOrPick(FavouriteShows.id(show.showKey), favourite, picker)
+        val done = show.showKey in watchedShows
+        Poster(
+            modifier =
+                focusModifier
+                    .prefetchOnPress(show.showName, tv = true)
+                    .prefetchOnFocus(show.showName, tv = true),
+            title = Titles.display(show.showName),
+            image = art.image,
+            rating = if (layout.showRating) art.rating else null,
+            show = true,
+            subtitle =
+                if (show.newEpisodes > 0) {
+                    stringResource(
+                        R.string.episodes_with_new,
+                        pluralEpisodes(show.episodes),
+                        pluralStringResource(R.plurals.new_episodes, show.newEpisodes, show.newEpisodes),
+                    )
+                } else {
+                    pluralEpisodes(show.episodes)
+                },
+            favourite = favourite,
+            watched = done,
+            showRating = layout.showRating,
+            showWatched = layout.showWatched,
+            titleMaxLines = PosterLayout.titleMaxLines(layout.density),
+            onClick = { onOpenShow(show.showKey, show.showName) },
+            onToggleFavourite = favouriteOrPick,
+            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
+            extraMenu =
+                listOf(
+                    stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched) to {
+                        library.setShowWatched(show.showKey, !done)
+                    },
+                ),
+        )
+    }
+}
+
+/** Shared scaffold for Movies and Shows poster grids: skeletons, layout, TV focus, art warming, scrollbar and empty states. */
+@Composable
+private fun <T : Any> PosterBrowseGrid(
+    kind: ContentKind,
+    items: LazyPagingItems<T>,
+    vm: BrowseViewModel,
+    alwaysShowScrollbar: Boolean,
+    onSearchEverything: (String) -> Unit,
+    onPlay: (Long) -> Unit,
+    itemKey: (T) -> Any,
+    logo: (T) -> String?,
+    groupName: (T) -> String?,
+    onOpenMovie: (Long) -> Unit = {},
+    onOpenShow: (String, String) -> Unit = { _, _ -> },
+    focusReturn: Int = 0,
+    poster: @Composable (item: T, focusModifier: Modifier, layout: PosterLayout.Choice) -> Unit,
+) {
+    val layout by vm.posterLayout.collectAsStateWithLifecycle()
     val state = rememberLazyGridState()
     val focus = rememberTvFocus(focusReturn)
     val fling = rememberTvFlingBehavior()
-    WarmVisibleArt(shows, gridState = state) { it.logo }
+    WarmVisibleArt(items, gridState = state, logo = logo)
     Box(Modifier.fillMaxSize()) {
         // Grey posters in a grid of their own, so the grid's scroll state is never measured against them ([PosterSkeletons]).
-        if (shows.firstLoad) {
+        if (items.firstLoad) {
             PosterSkeletons(layout.density)
         } else {
             LazyVerticalGrid(
@@ -226,66 +274,26 @@ internal fun ShowGrid(
             ) {
                 browseRows(
                     vm,
-                    ContentKind.SERIES,
+                    kind,
                     onPlay = onPlay,
-                    onOpenMovie = {},
+                    onOpenMovie = onOpenMovie,
                     onOpenShow = onOpenShow,
                 )
-                items(count = shows.itemCount, key = shows.itemKey { it.showKey }) { index ->
-                    val show: ShowSummary? = shows[index]
-                    if (show == null) {
+                items(count = items.itemCount, key = items.itemKey(itemKey)) { index ->
+                    val item = items[index]
+                    if (item == null) {
                         PosterPlaceholder()
                     } else {
-                        // The show's own cover, TMDB's poster first, rather than an episode's still.
-                        val art = rememberShowArt(show.showName, show.logo)
-                        // The show itself as a favourite, not one of its episodes (Melvin, 2026-11-27).
-                        val favourite = FavouriteShows.id(show.showKey) in favourites
-                        val done = show.showKey in watchedShows
-                        Poster(
-                            modifier =
-                                Modifier
-                                    .tvFocusItem(focus, show.showKey, first = index == 0)
-                                    .prefetchOnPress(show.showName, tv = true)
-                                    .prefetchOnFocus(show.showName, tv = true),
-                            title = Titles.display(show.showName),
-                            image = art.image,
-                            rating = if (layout.showRating) art.rating else null,
-                            show = true,
-                            subtitle =
-                                if (show.newEpisodes > 0) {
-                                    stringResource(
-                                        R.string.episodes_with_new,
-                                        pluralEpisodes(show.episodes),
-                                        pluralStringResource(R.plurals.new_episodes, show.newEpisodes, show.newEpisodes),
-                                    )
-                                } else {
-                                    pluralEpisodes(show.episodes)
-                                },
-                            favourite = favourite,
-                            watched = done,
-                            showRating = layout.showRating,
-                            showWatched = layout.showWatched,
-                            titleMaxLines = PosterLayout.titleMaxLines(layout.density),
-                            onClick = { onOpenShow(show.showKey, show.showName) },
-                            onToggleFavourite = { vm.toggleShowFavourite(show.showKey, favourite) },
-                            onDoubleFavourite =
-                                { vm.toggleShowFavourite(show.showKey, favourite) }.takeIf { doubleTap },
-                            extraMenu =
-                                listOf(
-                                    stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched) to {
-                                        library.setShowWatched(show.showKey, !done)
-                                    },
-                                ),
-                        )
+                        poster(item, Modifier.tvFocusItem(focus, itemKey(item), first = index == 0), layout)
                     }
                 }
             }
         }
-        GridScrollbar(state, shows.itemCount, alwaysShowScrollbar) { shows.peekOrNull(it)?.groupName }
-        NoMatches(shows, vm, ContentKind.SERIES, onSearchEverything)
-        NoGenreMatches(shows, vm, ContentKind.SERIES)
-        NoPicks(shows, vm, ContentKind.SERIES)
-        NoLanguageMatches(shows, vm, ContentKind.SERIES)
+        GridScrollbar(state, items.itemCount, alwaysShowScrollbar) { items.peekOrNull(it)?.let(groupName) }
+        NoMatches(items, vm, kind, onSearchEverything)
+        NoGenreMatches(items, vm, kind)
+        NoPicks(items, vm, kind)
+        NoLanguageMatches(items, vm, kind)
     }
 }
 

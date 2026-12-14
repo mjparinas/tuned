@@ -16,6 +16,7 @@ import {
 import { isOffset } from "./guide-apply.ts";
 import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "./credits.ts";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "./intro.ts";
+import { DEFAULT_SKIP_RECAP_MS, isSkipRecapMs } from "./recap.ts";
 import { locksFromWire } from "./locks.ts";
 import {
     CONTROLS_TIMEOUT_CHOICES,
@@ -107,6 +108,8 @@ export interface TvSettings {
     readonly backupCopies: boolean;
     readonly autoPlayNext: boolean;
     readonly skipIntroMs: number;
+    /** Settings › Skip recap button length in ms (0 = Off). */
+    readonly skipRecapMs: number;
     /** Settings › Skip credits button length in ms (0 = Off). */
     readonly skipCreditsMs: number;
     /** Settings › Channel zapping delay in ms (0 = Off); pause between close and open. */
@@ -117,7 +120,7 @@ export interface TvSettings {
     /** Settings › Appearance › Pure black, for OLED. */
     readonly pureBlack: boolean;
 
-    // ---- Captions & preferred audio language (`cc_*`, `audio_language`) ----
+    // ---- Captions & preferred audio languages (`cc_*`, `audio_language`; comma-separated priority lists) ----
     readonly audioLanguage?: string;
     readonly ccEnabled?: boolean;
     readonly ccLanguage?: string;
@@ -169,6 +172,7 @@ export const DEFAULT_TV_SETTINGS: TvSettings = {
     backupCopies: true,
     autoPlayNext: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
+    skipRecapMs: DEFAULT_SKIP_RECAP_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     channelZapDelayMs: 0,
     autoSubtitles: true,
@@ -387,6 +391,12 @@ export const TV_SETTING_FIELDS: readonly TvSettingField[] = [
         toWire: (l) => ({ l }),
     }),
     field({
+        key: "skip_recap_ms",
+        prop: "skipRecapMs",
+        fromWire: (v) => (typeof v === "number" && isSkipRecapMs(v) ? v : undefined),
+        toWire: (l) => ({ l }),
+    }),
+    field({
         key: "skip_credits_ms",
         prop: "skipCreditsMs",
         fromWire: (v) => (typeof v === "number" && isSkipCreditsMs(v) ? v : undefined),
@@ -476,13 +486,20 @@ export const PASSTHROUGH_SETTING_KEYS = [
     "keep_playlist_copies",
     // Player: phone chrome or Media3 / OS-blocked options.
     "buffer",
+    // Android Media3 live slow-start; TVs keep the choice in the backup until they can pace the same way.
+    "live_buffer_pace",
+    // Android caption "My style" snapshot; TVs keep the wire string until they offer the same presets.
+    "cc_my_style",
     "match_frame_rate",
     "live_rewind_minutes",
+
     "picture_in_picture",
     "mini_player",
     "background_play",
     "media_buttons",
     "player_gestures",
+    // Android Media3 VOD scrub thumbnails; TVs keep the preference until their players draw the same preview.
+    "vod_scrub_preview",
     "landscape_playback",
     // Phone-only haptic on channel change (Android View tick); TVs have nothing to vibrate.
     "channel_zap_haptic",

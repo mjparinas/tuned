@@ -1,0 +1,169 @@
+package com.tunedplayer.app.ui.events
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.tunedplayer.app.R
+import com.tunedplayer.app.container
+import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.data.TuneRepository
+import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.ui.common.TunedSheet
+import com.tunedplayer.app.ui.common.focusRing
+
+/**
+ * Fixture → matching channels: ranked playlist hits for one Live event, then Tune tries them one at a time.
+ * No previews and no second stream — tapping a row plays that channel alone; Tune still walks the ranked list.
+ */
+@Composable
+fun EventMatchSheet(
+    event: Events.Event,
+    onTune: (String, List<Long>) -> Unit,
+    onPlayChannel: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var matches by remember(event.key, event.start) { mutableStateOf<List<TuneRepository.RankedMatch>?>(null) }
+    LaunchedEffect(event.key, event.start, event.channels, event.title) {
+        matches =
+            attempt("Events", "Couldn't rank matching channels") {
+                context.container.tune.rankedMatches(event.title, event.channels)
+            }.getOrDefault(emptyList())
+    }
+    TunedSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            Text(
+                event.title,
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            Text(
+                stringResource(R.string.events_match_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+            )
+            Button(
+                onClick = {
+                    onTune(event.title, event.channels)
+                    onDismiss()
+                },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .focusRing(RectangleShape, MaterialTheme.colorScheme.primary),
+            ) {
+                Icon(Icons.Filled.Radar, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.tune_button))
+            }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp),
+            ) {
+                Text(stringResource(R.string.cancel))
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            val rows = matches
+            when {
+                rows == null -> {
+                    Row(
+                        Modifier.fillMaxWidth().padding(32.dp),
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                }
+
+                rows.isEmpty() -> {
+                    Text(
+                        stringResource(R.string.events_match_empty),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                    )
+                }
+
+                else -> {
+                    LazyColumn(
+                        contentPadding = PaddingValues(bottom = 16.dp),
+                        modifier = Modifier.heightIn(max = 360.dp),
+                    ) {
+                        items(rows, key = { it.id }) { row ->
+                            MatchRow(row) {
+                                onPlayChannel(row.id)
+                                onDismiss()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchRow(
+    row: TuneRepository.RankedMatch,
+    onPlay: () -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
+                .clickable(onClick = onPlay)
+                .padding(horizontal = 24.dp, vertical = 10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(row.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val bits =
+                buildList {
+                    if (row.guideMatch) add(stringResource(R.string.events_match_guide))
+                    if (row.knownGood) add(stringResource(R.string.events_match_played))
+                    row.quality?.let { add(it) }
+                }
+            if (bits.isNotEmpty()) {
+                Text(
+                    bits.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

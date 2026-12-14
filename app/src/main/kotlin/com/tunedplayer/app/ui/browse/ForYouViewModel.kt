@@ -15,6 +15,7 @@ import com.tunedplayer.app.core.HiddenGroups
 import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.MoreWith
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.TimeOfDayChannels
 import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleMatch
 import com.tunedplayer.app.core.Titles
@@ -81,6 +82,35 @@ internal class ForYouViewModel(
             .flatMapLatest { (hidden, adult, at) ->
                 items.homeFavouriteChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * Live channels with a programme on now for this daypart (favourites, then recent, then other on-now live).
+     * Guide + Room only — never a stream preview (docs/decisions/home.md).
+     */
+    val timeOfDayChannels: StateFlow<List<ChannelWithNow>?> =
+        filters
+            .combine(now) { (hidden, adult), at -> Triple(hidden, adult, at) }
+            .flatMapLatest { (hidden, adult, at) ->
+                combine(
+                    items.homeFavouriteChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0),
+                    items.homeRecentChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0),
+                    items.homeOnNowChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0),
+                ) { favs, recent, popular ->
+                    TimeOfDayChannels.pick(
+                        favourites = favs,
+                        recent = recent,
+                        popular = popular,
+                        id = ChannelWithNow::id,
+                        onNow = { it.nowTitle != null },
+                    )
+                }
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Daypart for the time-of-day shelf title; ticks with [now]. */
+    val timeOfDayBucket: StateFlow<TimeOfDayChannels.Bucket> =
+        now
+            .map { TimeOfDayChannels.bucketAt(it) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, TimeOfDayChannels.bucketAt(System.currentTimeMillis()))
 
     val continueRows: StateFlow<List<ContinueRow>?> =
         filters

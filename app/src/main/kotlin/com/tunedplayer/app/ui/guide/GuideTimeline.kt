@@ -97,6 +97,7 @@ fun GuideTimelineView(
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
     doubleTapFavourites: Boolean = false,
+    onHideChannel: ((ChannelWithNow) -> Unit)? = null,
 ) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -152,6 +153,7 @@ fun GuideTimelineView(
                             onRename = { editPicker.rename(channel.id) },
                             onChangeLogo = { editPicker.changeLogo(channel.id) },
                             onDoubleFavourite = favouriteOrPick.takeIf { doubleTapFavourites },
+                            onHide = onHideChannel?.let { hide -> { hide(channel) } },
                         )
                     }
                 }
@@ -179,6 +181,7 @@ private fun TimelineChannelCard(
     onAddToList: () -> Unit,
     onRename: () -> Unit,
     onChangeLogo: () -> Unit,
+    onHide: (() -> Unit)? = null,
     onDoubleFavourite: (() -> Unit)? = null,
 ) {
     val locks = LocalChannelLocks.current
@@ -249,6 +252,7 @@ private fun TimelineChannelCard(
                 channelId = channel.id,
                 onRename = onRename,
                 onChangeLogo = onChangeLogo,
+                onHide = onHide,
             )
         }
         Spacer(Modifier.height(8.dp))

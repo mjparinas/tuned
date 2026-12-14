@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hidden_channels">Gizli kanallar</string>
+    <string name="settings_hidden_channels_none">Gizli kanal yok</string>
+    <plurals name="channels_hidden">
+        <item quantity="one">%1$d kanal gizlendi</item>
+        <item quantity="other">%1$d kanal gizlendi</item>
+    </plurals>
+    <string name="hidden_channels_help">Gizlediğin kanallar listelerde, aramada, rehberde, kanal geçişinde ve otomatik bulmada görünmez. Bir kanalı gizlemek için telefonda basılı tut veya TV\'de sayfasını aç.</string>
+    <string name="channel_hide">Kanalı gizle</string>
+    <string name="channel_show">Kanalı göster</string>
+    <string name="channel_hidden_toast">%1$s gizlendi</string>
+    <string name="channel_shown_toast">%1$s tekrar gösterildi</string>
+</resources>

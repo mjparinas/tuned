@@ -12,6 +12,13 @@ export const FLAGS = [
         type: "bool",
         default: true,
     },
+    {
+        key: "sportsdb_cache",
+        label: "Shared TheSportsDB schedules and team badges between accounts",
+        group: "Services",
+        type: "bool",
+        default: true,
+    },
     { key: "subtitle_search", label: "Subtitle search (OpenSubtitles)", group: "Services", type: "bool", default: true },
     { key: "trakt", label: "Trakt sign-in and scrobbling", group: "Services", type: "bool", default: true },
     { key: "simkl", label: "Simkl sign-in and scrobbling", group: "Services", type: "bool", default: true },

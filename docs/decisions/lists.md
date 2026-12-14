@@ -25,6 +25,14 @@ Melvin, 2026-11-19: "do the rename if people want it. yes it should be premium."
 - Edits belong to the playlist, not a profile (a channel is called the same whoever watches), and sync carries them.
 - Premium in the store build, like your own lists.
 
+## Tidy channel names (2026-12-13, GridStreamr polish — no AI)
+
+Settings › Channels and lists › **Tidy channel names** on phones and tablets lists rule-based rename suggestions from `ChannelTidy` / `ChannelNames.short` (strip known country tags and trailing quality marks; title-case ALL-CAPS leftovers). Each row shows the provider name struck through, the suggested name, and a quality chip when the name had one. Approve one, skip, or **Use all suggested**; applying writes through `ChannelEditor` like a manual rename. **Premium** in the store build, same gate as rename. Android TV shows a hint to tidy on the phone or website. Nothing calls a hosted model — suggestions are local and deterministic.
+
+## Multi-select into a list (2026-12-13, GridStreamr polish)
+
+On the phone Live TV **list**, a long-press starts selection mode: tick several channels, then **Favourite** or **Add to list** for the whole set (Premium for lists). Done clears the selection. TVs keep the existing one-at-a-time Add to list on the channel page — no multi-select on the remote.
+
 ## Merging Live TV groups
 
 2026-12-12 (UHF borrow: tidy duplicate categories). Beside renaming a channel, phones and tablets can **merge** two or more Live TV groups into one from Settings › Channels and lists › Merge groups ([playlist](playlist.md#merge-live-tv-groups-2026-12-12-uhf-style-content-management)). The same Premium gate as rename applies in the store build: tidy edits that rewrite the catalogue are paid extras, while pin/hide/favourites stay free. Android TV does not offer the merge action on the remote (typing); it can show merges synced from the phone. Rules travel in the Tuned account backup (`groupMerges`) with channel edits.

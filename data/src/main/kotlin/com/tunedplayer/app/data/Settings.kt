@@ -66,6 +66,13 @@ enum class BufferMode(
 }
 
 /**
+ * How Live TV starts against the buffer (Settings › Playback › Live start). [WAIT] holds until the buffer target
+ * before the picture (the usual safer start). [SLOW_DOWN] starts as soon as a small amount is buffered, then plays
+ * slightly under 1× until the reserve is healthy so channel changes feel fast without early stalls.
+ */
+enum class LiveBufferPace { WAIT, SLOW_DOWN }
+
+/**
  * Anonymous usage stats (docs/decisions/admin.md): [AUTO] is on outside the EU, EEA, UK and Switzerland and off inside
  * them ([com.tunedplayer.app.core.UsageRules.onByDefault]); [ON] and [OFF] are the person's own choice.
  */
@@ -81,7 +88,11 @@ enum class CaptionFont { DEFAULT, SANS, SERIF, MONO, CASUAL }
 /** Caption look. Colours are ARGB. */
 data class CaptionStyle(
     val enabled: Boolean = false,
-    val language: String = "",
+    /**
+     * Preferred caption languages in order (first match wins). Empty means any / stream default. Synced as
+     * `cc_language` via [com.tunedplayer.app.core.LanguagePriority].
+     */
+    val languages: List<String> = emptyList(),
     val replay: Boolean = false,
     val textScale: Float = 1f,
     val textColor: Int = 0xFFFFFFFF.toInt(),
@@ -211,7 +222,13 @@ data class AppSettings(
      */
     val skipHiddenAtImport: Boolean = true,
     val buffer: BufferMode = BufferMode.BALANCED,
-    val audioLanguage: String = "",
+    /** Live TV only: wait for the buffer, or start sooner and slow down until healthy (Settings › Playback). */
+    val liveBufferPace: LiveBufferPace = LiveBufferPace.WAIT,
+    /**
+     * Preferred audio languages in order (first match wins). Empty means any / stream default. Synced as
+     * `audio_language` via [com.tunedplayer.app.core.LanguagePriority].
+     */
+    val audioLanguages: List<String> = emptyList(),
     val resumePlayback: Boolean = true,
     val autoPlayNext: Boolean = true,
     /** Pull down on a list to refresh the playlist (Melvin, 2026-11-17: off, so a scroll never starts a download). */
@@ -254,6 +271,12 @@ data class AppSettings(
     /** Headphone, Bluetooth and remote media buttons and the Assistant control the player (Settings › Player). */
     val mediaButtons: Boolean = true,
     val playerGestures: Boolean = true,
+    /**
+     * Films and episodes: while scrubbing, show a thumbnail near the seek bar from the same Media3 player (never a
+     * second stream). On by default — Media3 scrubbing mode is cheap on the one connection; off if unbuffered seeks
+     * feel too heavy. Live TV never shows a scrub preview.
+     */
+    val vodScrubPreview: Boolean = true,
     val autoReconnect: Boolean = true,
     val landscapePlayback: Boolean = true,
     /** The player's aspect button; the last choice sticks. */
@@ -267,6 +290,8 @@ data class AppSettings(
     val seekForwardMs: Long = 30_000,
     /** How far "Skip intro" jumps on a show it hasn't learned yet; 0 hides the button. */
     val skipIntroMs: Long = 85_000,
+    /** How far "Skip recap" jumps on a show it hasn't learned yet; 0 hides the button. */
+    val skipRecapMs: Long = 75_000,
     /** How long before an episode's end "Skip credits" shows on a show it hasn't learned yet; 0 hides the button. */
     val skipCreditsMs: Long = 30_000,
     val userAgent: String = "",
@@ -310,6 +335,11 @@ data class AppSettings(
      */
     val autoReport: Boolean = true,
     val captions: CaptionStyle = CaptionStyle(),
+    /**
+     * Encoded look for Settings › Captions › My style ([CaptionPresets.encode]); blank when never saved. Applying My
+     * style writes the ordinary `cc_*` fields, which sync; this snapshot is backed up so another device can offer it.
+     */
+    val captionsMyStyle: String = "",
     val lastPlaylistSync: Long = 0,
     val lastGuideSync: Long = 0,
     val lastSyncError: String = "",

@@ -32,6 +32,8 @@ import {
     skipCreditsVisible,
     skipIntro,
     skipIntroVisible,
+    skipRecap,
+    skipRecapVisible,
     step,
     stop,
     streamInfo,
@@ -456,16 +458,9 @@ export function Player() {
                     </div>
                 </>
             </Controls>
-            {skipIntroVisible() && !timingOpen.current ? (
-                <div class="skip-intro">
-                    <Button kind="primary" label={t.skipIntro} onClick={() => skipIntro()} />
-                </div>
-            ) : null}
-            {skipCreditsVisible(shown) && !timingOpen.current ? (
-                <div class="skip-intro">
-                    <Button kind="primary" label={t.skipCredits} onClick={() => skipCredits()} />
-                </div>
-            ) : null}
+            {skipIntroVisible() && !timingOpen.current ? <SkipOffer label={t.skipIntro} onClick={() => skipIntro()} /> : null}
+            {skipRecapVisible() && !timingOpen.current ? <SkipOffer label={t.skipRecap} onClick={() => skipRecap()} /> : null}
+            {skipCreditsVisible(shown) && !timingOpen.current ? <SkipOffer label={t.skipCredits} onClick={() => skipCredits()} /> : null}
             {timingOpen.current && TimingPanel ? (
                 <TimingPanel
                     offsetMs={p.offsetMs}
@@ -499,6 +494,22 @@ export function Player() {
                     </div>
                 </div>
             ) : null}
+        </div>
+    );
+}
+
+/**
+ * Skip intro / Skip credits: when the offer appears, the remote lands on it so OK alone skips (as Android's
+ * setSkipVisible and the Up next countdown).
+ */
+function SkipOffer(props: { label: string; onClick: () => void }) {
+    const box = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        requestAnimationFrame(() => focus(box.current?.querySelector<HTMLElement>("[data-start]")));
+    }, []);
+    return (
+        <div ref={box} class="skip-intro">
+            <Button start kind="primary" label={props.label} onClick={props.onClick} />
         </div>
     );
 }

@@ -1,36 +1,17 @@
 package com.tunedplayer.app.ui.settings
 
 import android.app.Application
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -40,13 +21,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.HomeRows
-import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
-import com.tunedplayer.app.ui.common.focusRing
-import com.tunedplayer.app.ui.common.rememberStartFocus
-import com.tunedplayer.app.ui.common.rememberTick
-import com.tunedplayer.app.ui.common.startFocus
+import com.tunedplayer.app.ui.common.ReorderableList
 import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -189,10 +166,8 @@ fun HomeRowsScreen(
 }
 
 /**
- * Toggle plus up/down per row. After a move, focus stays on the same arrow on the row's new place (same pattern as
- * [FavouriteOrderList]).
+ * Toggle plus up/down per row. After a move, focus stays on the same arrow on the row's new place ([ReorderableList]).
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomeRowsList(
     rows: List<HomeRows.Row>,
@@ -200,68 +175,26 @@ internal fun HomeRowsList(
     onMove: (from: Int, by: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var moved by remember { mutableStateOf<HomeRowMoved?>(null) }
-    val start = rememberStartFocus()
-    val ring = MaterialTheme.colorScheme.primary
-    val tick = rememberTick(HapticFeedbackType.SegmentTick)
-    LazyColumn(modifier) {
-        itemsIndexed(rows, key = { _, row -> row.id.name }) { i, row ->
-            val up = remember { FocusRequester() }
-            val down = remember { FocusRequester() }
-            val canUp = i > 0
-            val canDown = i < rows.lastIndex
-            val title = stringResource(rowLabel(row.id))
-            LaunchedEffect(i, moved) {
-                val m = moved ?: return@LaunchedEffect
-                if (m.id != row.id || m.to != i) return@LaunchedEffect
-                moved = null
-                val target = if ((m.by < 0 && canUp) || !canDown) up else down
-                attempt("HomeRows", "Couldn't keep focus on the moved row") { target.requestFocus() }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.animateItem().fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = row.visible,
-                    onCheckedChange = {
-                        tick()
-                        onVisible(row.id, it)
-                    },
-                )
-                IconButton(
-                    onClick = {
-                        tick()
-                        moved = HomeRowMoved(row.id, i - 1, -1)
-                        onMove(i, -1)
-                    },
-                    enabled = canUp,
-                    modifier = Modifier.focusRequester(up).focusRing(CircleShape, ring),
-                ) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.move_up, title))
-                }
-                IconButton(
-                    onClick = {
-                        tick()
-                        moved = HomeRowMoved(row.id, i + 1, 1)
-                        onMove(i, 1)
-                    },
-                    enabled = canDown,
-                    modifier =
-                        Modifier
-                            .focusRequester(down)
-                            .then(if (i == 0) Modifier.startFocus(start) else Modifier)
-                            .focusRing(CircleShape, ring),
-                ) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.move_down, title))
-                }
-            }
-        }
+    ReorderableList(
+        items = rows,
+        key = { it.id.name },
+        label = { stringResource(rowLabel(it.id)) },
+        onMove = onMove,
+        modifier = modifier,
+        logTag = "HomeRows",
+    ) { row, tick ->
+        Text(
+            stringResource(rowLabel(row.id)),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            checked = row.visible,
+            onCheckedChange = {
+                tick()
+                onVisible(row.id, it)
+            },
+        )
     }
 }
 
@@ -273,9 +206,3 @@ internal fun rowLabel(id: HomeRows.Id): Int = when (id) {
     HomeRows.Id.LIVE_EVENTS -> R.string.events_title
     HomeRows.Id.TRAKT_WATCHLIST -> R.string.home_row_trakt_watchlist
 }
-
-private data class HomeRowMoved(
-    val id: HomeRows.Id,
-    val to: Int,
-    val by: Int,
-)

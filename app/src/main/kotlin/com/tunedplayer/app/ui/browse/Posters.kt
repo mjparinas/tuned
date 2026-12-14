@@ -3,6 +3,7 @@ package com.tunedplayer.app.ui.browse
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -177,6 +178,8 @@ fun Poster(
     show: Boolean = false,
     /** Double-tap to favourite when Settings › Double-tap for favourites is on (phones only). */
     onDoubleFavourite: (() -> Unit)? = null,
+    /** Drawn over the poster tile (Downloads' progress ring and pause/resume). */
+    imageOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val tick = rememberTick()
@@ -250,6 +253,7 @@ fun Poster(
                     tint = Color.White,
                 )
             }
+            imageOverlay?.invoke(this)
             if (hasMenu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     onPlayNow?.let { play ->

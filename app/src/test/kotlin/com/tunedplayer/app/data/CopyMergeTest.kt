@@ -141,4 +141,22 @@ class CopyMergeTest {
             CopyMerge.merge(base, local, remote, remoteWins = false),
         )
     }
+
+    @Test
+    fun `channels hidden on two devices both survive and an unhide removes on the other`() {
+        val a = """{"itemId":101,"name":"Promo 1","groupName":"News","hiddenAt":1000}"""
+        val b = """{"itemId":202,"name":"Promo 2","groupName":"Sports","hiddenAt":2000}"""
+        val local = copy("""{"hiddenChannels":[$a]}""")
+        val remote = copy("""{"hiddenChannels":[$b]}""")
+        assertEquals(
+            copy("""{"hiddenChannels":[$b,$a]}"""),
+            CopyMerge.merge(JsonObject(emptyMap()), local, remote, remoteWins = false),
+        )
+        // Unhiding a on local when remote did not touch it removes a from the merged copy.
+        val base = copy("""{"hiddenChannels":[$a,$b]}""")
+        assertEquals(
+            copy("""{"hiddenChannels":[$b]}"""),
+            CopyMerge.merge(base, copy("""{"hiddenChannels":[$b]}"""), base, remoteWins = true),
+        )
+    }
 }
