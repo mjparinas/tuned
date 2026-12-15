@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractPayload } from "./sportsdb-extract.mjs";
 import { fetchForKey, inferSport, keysToFill } from "./sportsdb-fill.mjs";
+import { expandSide, expandSides, sportFromTitle } from "./sportsdb-nicknames.mjs";
 import { FREE_KEY, matchScore, parseSides, sportParam, sportsDbKey } from "./sportsdb-query.mjs";
 
 test("sportsDbKey falls back to the public free key", () => {
@@ -23,7 +24,20 @@ test("inferSport reads guide titles", () => {
     assert.equal(inferSport("Liverpool vs. AFC Bournemouth"), "Soccer");
     assert.equal(inferSport("Washington Spirit vs. Vancouver Rise FC Academy"), "Soccer");
     assert.equal(inferSport("UFC 312"), "Fighting");
+    assert.equal(inferSport("Steelers vs. Jaguars"), "American_Football");
+    assert.equal(inferSport("BULLS VS MIA - HEAT"), "Basketball");
+    assert.equal(inferSport("Leafs vs Canucks"), "Ice_Hockey");
     assert.equal(inferSport("Random title"), null);
+});
+
+test("nicknames expand and resolve sport", () => {
+    assert.equal(expandSide("Steelers"), "Pittsburgh Steelers");
+    assert.equal(expandSide("MIA - HEAT"), "Miami Heat");
+    assert.equal(sportFromTitle("Steelers vs. Jaguars", parseSides("Steelers vs. Jaguars")), "AMERICAN_FOOTBALL");
+    assert.deepEqual(expandSides(parseSides("Steelers vs. Jaguars")), {
+        left: "Pittsburgh Steelers",
+        right: "Jacksonville Jaguars",
+    });
 });
 
 test("parseSides and matchScore prefer a clear match", () => {

@@ -64,6 +64,15 @@ Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule
 - Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. Process memory keeps recent answers so a minute refresh does not re-hit the API.
 - Scores / results stay out until a paid SportsDB (or other) tier is decided.
 
+## Nickname titles get badges too (2026-12-14)
+
+Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT") with no NFL/NBA word, so free-tier day queries skipped the sport and search against the nickname failed — the list fell back to the trophy glyph.
+
+- `TeamNicknames` (Android `:core`; mirrored in `devices/lib/sportsdb-nicknames.mjs` and `@tuned/shared/team-nicknames`) maps nicknames → sport + TheSportsDB-ish full name; `MIA - HEAT`-style sides strip the city abbrev first.
+- Android `Events.sportKind` and server `inferSport` use that map when league keywords are absent, so the day query gets `American_Football` / `Basketball` / …
+- Upstream search expands both sides to full names; match scoring also accepts nickname tokens against full SportsDB team names. Shared nicknames across leagues (Panthers, Jets, Giants, …) only resolve when the opponent locks the sport.
+- TV `sportKind` stays keyword-only so Tizen's first-paint `index-*` chunk keeps the Chromium 69 budget; `sportKindWithNicknames` is ready for lazy Live events / SportsDB enrichment on TV.
+
 ## Not done
 
 - Live scores and results (need a paid sports data tier).
