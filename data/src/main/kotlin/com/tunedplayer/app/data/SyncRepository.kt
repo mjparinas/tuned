@@ -26,13 +26,13 @@ import com.tunedplayer.app.data.db.DatabaseVacuum
 import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import com.tunedplayer.app.data.db.DeferredEpisodesWriter
 import com.tunedplayer.app.data.db.EpisodeCollapse
+import com.tunedplayer.app.data.db.ExpandedShows
 import com.tunedplayer.app.data.db.GuideWriter
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.PlaylistWriter
 import com.tunedplayer.app.data.db.ProgrammeEntity
 import com.tunedplayer.app.data.db.ShowCoverEntity
 import com.tunedplayer.app.data.db.ShowDetailsEntity
-import com.tunedplayer.app.data.db.ShowGroups
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.diagnostics.AppLog
@@ -100,7 +100,7 @@ class SyncRepository(
                 scope: String?,
                 read: SyncProgress.Step,
                 save: SyncProgress.Step,
-                block: suspend (suspend (PlaylistEntry) -> Unit) -> Unit,
+                block: suspend ExpandedShows.(suspend (PlaylistEntry) -> Unit) -> Unit,
             ): Int = this@SyncRepository.importPlaylist(progress, scope, read, save, block)
 
             override suspend fun guideFile(
@@ -474,7 +474,6 @@ class SyncRepository(
     private suspend fun refreshPortalLibrary(progress: (SyncProgress) -> Unit) {
         val login = currentLogin()?.takeIf { it.kind == Credentials.Kind.Stalker } ?: return
         val portal = stalker.portal(login)
-        val fetched = db.shows().fetchedEpisodes().groupBy { it.showKey }
         var order = db.items().count()
         var total = 0
 
@@ -503,8 +502,8 @@ class SyncRepository(
                 category: String,
                 item: Stalker.VodItem,
             ) {
-                val kept = fetched[Episodes.showKey(item.name)]
-                if (kept.isNullOrEmpty()) add(Stalker.showStandIn(type, item, category, order++)) else kept.forEach { add(it.toEntry()) }
+                val kept = replay(Episodes.showKey(item.name)) { add(it.toEntry()) }
+                if (!kept) add(Stalker.showStandIn(type, item, category, order++))
             }
             for ((category, items) in films) {
                 for (item in items) if (item.isSeries) show(Stalker.VOD, category, item) else add(Stalker.movie(item, category, order++))
@@ -756,22 +755,14 @@ class SyncRepository(
         /** The step reported while streams are read, and while they are saved into the cache. */
         read: SyncProgress.Step = SyncProgress.Step.ReadPlaylist,
         save: SyncProgress.Step = SyncProgress.Step.SavePlaylist,
-        fill: suspend (add: suspend (PlaylistEntry) -> Unit) -> Unit,
+        fill: suspend ExpandedShows.(add: suspend (PlaylistEntry) -> Unit) -> Unit,
     ): Int {
         val prefs = settings.settings.first()
         val lazyEpisodes = prefs.loadEpisodesOnOpen && scope != "kind = 0"
         val filters = ImportSkip.filters(prefs)
         // Shows already opened (real episode URLs in items) stay expanded across a lazy refresh.
-        val keepExpanded =
-            if (lazyEpisodes) {
-                db
-                    .shows()
-                    .fetchedEpisodes()
-                    .mapNotNull { it.showKey }
-                    .toSet()
-            } else {
-                emptySet()
-            }
+        val expanded = ExpandedShows(db.shows())
+        val keepExpanded = if (lazyEpisodes) expanded.keys() else emptySet()
         val writer = PlaylistWriter(db, scope)
         val deferredWriter = DeferredEpisodesWriter(db)
         writer.begin()
@@ -791,7 +782,7 @@ class SyncRepository(
                         }
                     }
                 try {
-                    readBatches(writer, fill, lazyEpisodes, keepExpanded, filters) { items, deferred ->
+                    readBatches(writer, { add -> expanded.fill(add) }, lazyEpisodes, keepExpanded, filters) { items, deferred ->
                         batches.send(items)
                         if (lazyEpisodes) deferredBatches.send(deferred)
                         progress(reads.at(read, writer.count))
@@ -897,22 +888,20 @@ class SyncRepository(
      * Shows from the Xtream API. A show whose episodes were fetched before (it was opened) keeps them; any other is one
      * stand-in row until it is opened ([loadShow]).
      */
-    private suspend fun addApiShows(
+    private suspend fun ExpandedShows.addApiShows(
         api: XtreamImport,
         first: Int,
         add: suspend (PlaylistEntry) -> Unit,
     ) {
-        val fetched = db.shows().fetchedEpisodes().groupBy { it.showKey }
         val covers = mutableListOf<ShowCoverEntity>()
         val details = ArrayList<ShowDetailsEntity>()
         api.shows(first) { show, order ->
             val key = Episodes.showKey(show.name)
             details += ShowDetailsEntity(key, show.added, show.year, show.rating)
-            val kept = fetched[key]
-            if (kept.isNullOrEmpty()) {
+            val kept = replay(key) { add(it.toEntry()) }
+            if (!kept) {
                 add(XtreamApi.seriesStandIn(show, order))
             } else {
-                kept.forEach { add(it.toEntry()) }
                 // An opened show's episodes carry their own screenshots, so its cover is kept beside them.
                 show.icon?.takeIf { it.isNotBlank() }?.let { covers += ShowCoverEntity(key, it) }
             }

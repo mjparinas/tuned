@@ -33,8 +33,9 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: write # blog post starts CI for its pull requests (a GITHUB_TOKEN pull request starts none)
   contents: write
-  pull-requests: write # blog post opens a PR when the ruleset blocks a direct push to main
+  pull-requests: write # blog post opens pull requests when the ruleset blocks a direct push
 
 jobs:
   version:
@@ -178,70 +179,6 @@ jobs:
             --generate-notes \
             --latest
           echo "::notice::Released $TAG: https://github.com/${{ github.repository }}/releases/tag/$TAG"
-      - name: Blog post for the release
-        # The website's "What's new" post for this release (docs/decisions/website.md), from the notes just published.
-        # main and staging require "CI passed" (ruleset), so GITHUB_TOKEN can't push straight to them. Prefer an admin
-        # PROMOTE_TOKEN for a direct push (no second Release); otherwise open a PR, auto-merge when CI is green, then
-        # bring main back into staging the same way. Only for releases from main.
-        if: ${{ !inputs.bundle_only && github.ref == 'refs/heads/main' }}
-        env:
-          # Admin PAT bypasses the ruleset; GITHUB_TOKEN falls back to a PR.
-          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
-          HAS_PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN != '' }}
-          TAG: v${{ needs.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          git fetch origin main --tags
-          BRANCH="docs/whats-new-${TAG#v}"
-          git checkout -B "$BRANCH" origin/main
-          node devices/release-post.mjs "$TAG" "$(TZ=America/Vancouver date +%F)" --from-git
-          node devices/build-site.mjs
-          git add devices/site devices/public
-          if git diff --cached --quiet; then echo "No new post."; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "docs: what's new in Tuned ${TAG#v}"
-          land_on_main() {
-            if [ "$HAS_PROMOTE_TOKEN" = true ] && git push origin "HEAD:main"; then
-              echo "Pushed the post to main with PROMOTE_TOKEN."
-              return 0
-            fi
-            git push -u origin "HEAD:$BRANCH"
-            PR=$(gh pr list --base main --head "$BRANCH" --json number -q '.[0].number // empty')
-            if [ -z "$PR" ]; then
-              PR=$(gh pr create --base main --head "$BRANCH" \
-                --title "docs: what's new in Tuned ${TAG#v}" \
-                --body "Release $TAG's What's new post (written by Release). Auto-merges when CI passed is green.")
-              PR=$(echo "$PR" | grep -oE '[0-9]+$')
-            fi
-            gh pr merge "$PR" --auto --squash || gh pr merge "$PR" --squash || true
-            for _ in $(seq 1 60); do
-              state=$(gh pr view "$PR" --json state -q .state)
-              [ "$state" = MERGED ] && { echo "Merged PR #$PR into main."; return 0; }
-              sleep 15
-            done
-            echo "::error::Timed out waiting for PR #$PR (the What's new post) to merge into main."
-            return 1
-          }
-          land_on_main
-          if ! gh api "repos/${{ github.repository }}/merges" -f base=staging -f head=main \
-            -f commit_message="Bring main back into staging"; then
-            git fetch origin staging main
-            git checkout -B "sync/main-into-staging-$TAG" origin/staging
-            git merge --no-edit origin/main
-            git push -u origin "HEAD:sync/main-into-staging-$TAG"
-            SPR=$(gh pr create --base staging --head "sync/main-into-staging-$TAG" \
-              --title "chore: bring main back into staging after $TAG" \
-              --body "Keeps the What's new post on staging after Release." || true)
-            SPR_NUM=$(echo "$SPR" | grep -oE '[0-9]+$' || true)
-            if [ -n "$SPR_NUM" ]; then
-              gh pr merge "$SPR_NUM" --auto --squash || gh pr merge "$SPR_NUM" --squash || \
-                echo "::warning::Opened PR #$SPR_NUM to bring main into staging; merge it when CI is green."
-            else
-              echo "::warning::Could not merge main back into staging; merge it by hand so the post isn't lost at the next promotion."
-            fi
-          fi
-          echo "::notice::Blog post: https://www.tunedplayer.com/blog/whats-new/tuned-$(echo "${TAG#v}" | tr . -)/"
       - uses: actions/upload-artifact@v7
         # The R8 mappings of both builds, also kept when no GitHub release is made (bundle_only).
         with:
@@ -278,3 +215,68 @@ jobs:
           inAppUpdatePriority: 5
       - if: env.HAS_PLAY != 'true'
         run: echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so the bundle was built (see artifacts) but not uploaded to Play."
+      - name: Blog post for the release
+        # The website's "What's new" post for this release (docs/decisions/website.md#the-blog-melvin-2026-11-19), from
+        # the commits since the last tag. Last in the job, and it never waits: the GitHub release, the artifacts and Play
+        # are done before it starts, and a post that can't land is a warning, not a failed release (2026-12-15: it used
+        # to wait 15 minutes for a pull request whose CI never started, and the job's time limit cancelled the steps
+        # after it).
+        #
+        # The one post commit lands on main and on staging, so both histories share it and a later promotion merges
+        # cleanly. staging gets it too, so a change to the site's header or footer there regenerates the post's page
+        # with every other page (2026-12-15: posts that were only on main kept the old header and failed the site check
+        # after a promotion). With an admin PROMOTE_TOKEN both are direct pushes. Without it, each is a pull request
+        # that auto-merges when "CI passed" is green, and this step starts that CI itself (workflow_dispatch), because a
+        # pull request opened with GITHUB_TOKEN starts none, as promote-staging.yml does. Only for releases from main.
+        if: ${{ !inputs.bundle_only && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          # Admin PAT bypasses the ruleset; GITHUB_TOKEN falls back to pull requests.
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
+          HAS_PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN != '' }}
+          TAG: v${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          V="${TAG#v}"
+          git fetch origin main staging --tags
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          POST="docs/whats-new-$V"
+          git checkout -B "$POST" origin/main
+          node devices/release-post.mjs "$TAG" "$(TZ=America/Vancouver date +%F)" --from-git
+          node devices/build-site.mjs
+          git add devices/site devices/public
+          if git diff --cached --quiet; then echo "No new post."; exit 0; fi
+          git commit -m "docs: what's new in Tuned $V"
+
+          # Lands the branch checked out now on $1 (main or staging): a direct push with PROMOTE_TOKEN, otherwise a
+          # pull request with auto-merge (a merge commit, so the post commit itself reaches the branch) and its CI.
+          land() {
+            local base=$1 branch=$2 title=$3
+            if [ "$HAS_PROMOTE_TOKEN" = true ] && git push origin "HEAD:$base"; then
+              echo "::notice::Pushed the What's new post to $base."
+              return 0
+            fi
+            git push -f origin "HEAD:refs/heads/$branch"
+            local pr
+            pr=$(gh pr list --base "$base" --head "$branch" --state open --json number -q '.[0].number // empty')
+            if [ -z "$pr" ]; then
+              pr=$(gh pr create --base "$base" --head "$branch" --title "$title" \
+                --body "Release $TAG's What's new post (written by Release). Merges itself when CI passed is green." | grep -oE '[0-9]+$')
+            fi
+            gh pr merge "$pr" --auto --merge || echo "::warning::Could not turn on auto-merge for #$pr; merge it when CI is green."
+            gh workflow run ci.yml --ref "$branch" || echo "::warning::Could not start CI for #$pr; push to its branch to start it."
+            echo "::notice::#$pr lands the What's new post on $base once CI passes."
+          }
+          land main "$POST" "docs: what's new in Tuned $V"
+
+          # staging: the same commit merged in, and every page rebuilt in case staging's header or footer has moved on.
+          SYNC="docs/whats-new-$V-staging"
+          git checkout -B "$SYNC" origin/staging
+          # Generated pages that differ keep staging's side; the rebuild below writes them all again anyway.
+          git merge --no-edit -X ours -m "Bring the What's new post for $V into staging" "$POST"
+          node devices/build-site.mjs
+          git add devices/site devices/public
+          git diff --cached --quiet || git commit -m "docs: rebuild the site with the $V post"
+          land staging "$SYNC" "docs: bring the What's new post for $V into staging"
+          echo "::notice::Blog post: https://www.tunedplayer.com/blog/whats-new/tuned-$(echo "$V" | tr . -)/ (live once main has it)"

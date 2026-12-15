@@ -1,6 +1,32 @@
 {
   "releases": [
     {
+      "version": "2.51.0",
+      "date": "2026-12-14",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Netflix-style TV search keyboard with Popular grid"
+        },
+        {
+          "kind": "new",
+          "text": "Add a Tuned simulator at /simulator"
+        },
+        {
+          "kind": "new",
+          "text": "Fit score pills in one row and raise the phone hero"
+        },
+        {
+          "kind": "fixed",
+          "text": "Cache TheSportsDB on device and stop 429 storms"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Android TV For you gallery on screen"
+        }
+      ]
+    },
+    {
       "version": "2.50.0",
       "date": "2026-12-14",
       "changes": [

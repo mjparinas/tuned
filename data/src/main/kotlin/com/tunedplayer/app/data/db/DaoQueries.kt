@@ -141,12 +141,15 @@ const val GROUP_COUNTS =
         "GROUP BY groupName ORDER BY MIN(sortOrder)"
 
 /** Hidden countries, groups, dead channels, manually hidden channels and empty event slots stay out; the group chip and search narrow. */
-internal const val CHANNEL_FILTER =
+internal const val CHANNEL_VISIBLE =
     "i.kind = 0 AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:0:' || i.groupName) NOT IN (:hidden) " +
         "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
         "$HIDDEN_CHANNEL_I " +
         "$TAGGED_HIDDEN_I " +
-        "AND (:adult OR i.adult = 0) $KIDS_ONLY_I AND (:group IS NULL OR i.groupName = :group) " +
+        "AND (:adult OR i.adult = 0) $KIDS_ONLY_I"
+
+internal const val CHANNEL_FILTER =
+    "$CHANNEL_VISIBLE AND (:group IS NULL OR i.groupName = :group) " +
         "AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match) OR i.tvgId IN (" +
         // An event search ("UFC") also finds the channels showing it now or within the hour.
         "SELECT channelId FROM programmes WHERE start > :now - 86400000 AND start < :now + 3600000 AND stop > :now " +
@@ -201,7 +204,11 @@ internal const val GENRES_S = "AND (:genreMask = 0 OR (s.genreMask & :genreMask)
  * Favourites, one of the person's own lists, the language chip and the search. Each sort adds its own ORDER BY
  * ([ItemDao.items]).
  */
-internal const val TITLE_FILTER = """
+internal const val TITLE_SEARCH = "i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match)"
+internal const val OPTIONAL_SEARCH = "(:query = '' OR $TITLE_SEARCH)"
+internal const val TITLE_GROUP = "(:group IS NULL OR i.groupName = :group)"
+
+internal const val TITLE_VISIBLE = """
         WHERE i.kind = :kind
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
@@ -209,13 +216,14 @@ internal const val TITLE_FILTER = """
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
             $TITLE_LANG
-            AND (:group IS NULL OR i.groupName = :group)
+            AND $TITLE_GROUP
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME))
             AND (:listId = 0 OR i.id IN (SELECT itemId FROM list_items WHERE listId = :listId))
-            AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match))
-            $LIBRARY_COPY_FILMS_HIDDEN
+            AND $OPTIONAL_SEARCH
             $GENRES_I
 """
+
+internal const val TITLE_FILTER = "$TITLE_VISIBLE $LIBRARY_COPY_FILMS_HIDDEN"
 
 /** One row per show, from its episodes, with how many the profile hasn't seen of a show it has started. */
 internal const val SHOW_SUMMARY = """
@@ -231,7 +239,7 @@ internal const val SHOW_SUMMARY = """
  * Favourites are the shows favourited whole (`:favouriteShows`, their keys from [com.tunedplayer.app.data.FavouriteShows])
  * and the shows with a favourite episode.
  */
-internal const val SHOW_FILTER = """
+internal const val SHOW_VISIBLE = """
         WHERE i.kind = 2 AND i.showKey IS NOT NULL
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
@@ -239,15 +247,15 @@ internal const val SHOW_FILTER = """
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
             $TITLE_LANG
-            AND (:group IS NULL OR i.groupName = :group)
+            AND $TITLE_GROUP
             AND (:favouritesOnly = 0 OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME)
                 OR i.showKey IN (:favouriteShows))
-            AND (:query = '' OR i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match))
-            $LIBRARY_COPY_SHOW_ITEMS_HIDDEN
+            AND $OPTIONAL_SEARCH
             AND (:genreMask = 0 OR i.showKey IN (
                 SELECT g.showKey FROM show_groups g WHERE (g.genreMask & :genreMask) = :genreMask))
-        GROUP BY showKey
 """
+
+internal const val SHOW_FILTER = "$SHOW_VISIBLE $LIBRARY_COPY_SHOW_ITEMS_HIDDEN GROUP BY showKey"
 
 /** A show's newest change, year and rating from [ShowGroupEntity], for sorting [SHOW_FILTER]'s rows. */
 internal const val SHOW_ADDED = "(SELECT MAX(g.added) FROM show_groups g WHERE g.showKey = i.showKey)"

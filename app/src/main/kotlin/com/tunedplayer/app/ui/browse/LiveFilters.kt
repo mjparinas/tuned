@@ -95,11 +95,10 @@ data class LiveQuick(
     /**
      * The keys [com.tunedplayer.app.data.db.LIVE_QUICK] reads: the [groups] (Live TV's categories) that match the topic, then the
      * country tags, or "any" for every country, then "adult" for the Adult filter and "guide", "catchup" and "watched"
-     * for those switches. At most [MAX_GROUPS] categories, so the query stays under SQLite's limit of 999 values on
-     * older phones.
+     * for those switches.
      */
     fun keys(groups: List<String>): List<String> {
-        val topicGroups = topic?.let { t -> groups.filter { t.matches(it) }.take(MAX_GROUPS).map { "g:$it" } }.orEmpty()
+        val topicGroups = topic?.let { t -> groups.filter { t.matches(it) }.map { "g:$it" } }.orEmpty()
         val flags =
             listOfNotNull(
                 ADULT.takeIf { topic?.isAdult == true },
@@ -116,7 +115,6 @@ data class LiveQuick(
         const val GUIDE = "guide"
         const val CATCH_UP = "catchup"
         const val WATCHED = "watched"
-        private const val MAX_GROUPS = 790
     }
 }
 
