@@ -13,8 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,7 +57,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
@@ -66,15 +72,20 @@ import coil3.compose.AsyncImage
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.Events
+import com.tunedplayer.app.core.ScreenLayout
 import com.tunedplayer.app.core.SharedSports
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.EventsRepository
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.StartFocus
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.rememberTimeLabels
+import com.tunedplayer.app.ui.common.startFocus
+import com.tunedplayer.app.ui.common.windowWidthDp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -196,6 +207,9 @@ private const val TUNE_BEFORE_MS = 60 * 60_000L
 /**
  * Live events: today's games, fights and pay-per-views from the guide — pick a match, see matching channels, then
  * Tune tries them one at a time. The screen keeps the store-safe "Live events" name (not a branded sports hub).
+ *
+ * Adapts by [ScreenLayout] width: phone stays full-bleed; tablet/TV cap the list so rows don't stretch, grow sport art,
+ * and give the remote a start-focus target (first fixture, or Follow when empty).
  */
 @Composable
 fun EventsScreen(
@@ -213,60 +227,81 @@ fun EventsScreen(
     var sportFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedSport = sportFilter?.let { runCatching { Events.Sport.valueOf(it) }.getOrNull() }
     var matchEvent by remember { mutableStateOf<Events.Event?>(null) }
+    val start = rememberStartFocus()
+    val metrics = rememberEventMetrics()
     Scaffold(topBar = { BackTopBar(stringResource(R.string.events_title), onBack) }) { padding ->
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item(key = "follow") { FollowRow(followed, vm::follow, vm::unfollow) }
-            item(key = "zone") { ZoneNote() }
-            item(key = "hub") {
-                Text(
-                    stringResource(R.string.events_hub_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
-            val s = sections
-            when {
-                s == null -> {
-                    item(key = "loading") { Loading() }
-                }
-
-                s.empty -> {
-                    item(key = "empty") { Empty() }
-                }
-
-                else -> {
-                    item(key = "sports") {
-                        SportFilterRow(
-                            available = s.all().map { Events.sportKind(it.title) }.toSet(),
-                            selected = selectedSport,
-                            onSelect = { sportFilter = it?.name },
-                        )
+        // Fixtures first (distill): zone is quiet metadata; Follow is progressive; hub hint only when empty.
+        Box(
+            Modifier
+                .padding(padding)
+                .fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            val listMod =
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .then(metrics.listMaxWidth?.let { Modifier.widthIn(max = it) } ?: Modifier)
+            LazyColumn(listMod, contentPadding = PaddingValues(bottom = 24.dp)) {
+                item(key = "zone") { ZoneNote() }
+                val s = sections
+                when {
+                    s == null -> {
+                        item(key = "loading") { Loading() }
                     }
-                    val filtered = s.filter(selectedSport)
-                    if (filtered.empty) {
-                        item(key = "sport-empty") {
-                            Text(
-                                stringResource(R.string.events_sport_empty),
-                                modifier = Modifier.padding(24.dp),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                    s.empty -> {
+                        item(key = "empty") { Empty() }
+                    }
+
+                    else -> {
+                        item(key = "sports") {
+                            SportFilterRow(
+                                available = s.all().map { Events.sportKind(it.title) }.toSet(),
+                                selected = selectedSport,
+                                onSelect = { sportFilter = it?.name },
                             )
                         }
-                    } else {
-                        val row =
-                            EventRowActions(
-                                now = now,
-                                alerts = alerts,
-                                sports = sportsRows,
-                                onOpenMatch = { matchEvent = it },
-                                onTune = onTune,
-                                toggleAlert = toggleAlert,
-                            )
-                        section(R.string.events_following, filtered.following, row)
-                        section(R.string.events_on_now, filtered.onNow, row)
-                        section(R.string.events_later, filtered.later, row)
-                        section(R.string.events_tomorrow, filtered.tomorrow, row)
+                        val filtered = s.filter(selectedSport)
+                        if (filtered.empty) {
+                            item(key = "sport-empty") {
+                                Text(
+                                    stringResource(R.string.events_sport_empty),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(24.dp),
+                                )
+                            }
+                        } else {
+                            val row =
+                                EventRowActions(
+                                    now = now,
+                                    alerts = alerts,
+                                    sports = sportsRows,
+                                    metrics = metrics,
+                                    onOpenMatch = { matchEvent = it },
+                                    onTune = onTune,
+                                    toggleAlert = toggleAlert,
+                                )
+                            // First actionable fixture (Following → On now → Later → Tomorrow) gets TV start focus.
+                            val focusKey =
+                                (filtered.following + filtered.onNow + filtered.later + filtered.tomorrow)
+                                    .firstOrNull()
+                                    ?.let { "${it.key}@${it.start}" }
+                            section(R.string.events_following, filtered.following, row, start, focusKey)
+                            section(R.string.events_on_now, filtered.onNow, row, start, focusKey)
+                            section(R.string.events_later, filtered.later, row, start, focusKey)
+                            section(R.string.events_tomorrow, filtered.tomorrow, row, start, focusKey)
+                        }
                     }
+                }
+                item(key = "follow") {
+                    FollowRow(
+                        followed = followed,
+                        onFollow = vm::follow,
+                        onUnfollow = vm::unfollow,
+                        startFocus = start.takeIf { s?.empty == true },
+                    )
                 }
             }
         }
@@ -280,6 +315,51 @@ fun EventsScreen(
         )
     }
 }
+
+/** Gap between home/away badges; art slot is always badge + gap + badge so titles share one left edge. */
+private val EVENT_BADGE_GAP = 4.dp
+
+/** Phone full-bleed; medium/expanded cap width and grow leading art (docs/decisions/large-screens.md). */
+@Composable
+private fun rememberEventMetrics(): EventMetrics {
+    val width = ScreenLayout.width(windowWidthDp())
+    val tv = isTelevision()
+    return remember(width, tv) {
+        fun metrics(
+            badge: Dp,
+            art: Dp,
+            pad: Dp,
+            listMax: Dp?,
+        ) = EventMetrics(
+            artSlot = badge + EVENT_BADGE_GAP + badge,
+            artSize = art,
+            badgeSize = badge,
+            rowPadVertical = pad,
+            listMaxWidth = listMax,
+        )
+        when (width) {
+            ScreenLayout.Width.COMPACT -> {
+                metrics(badge = 28.dp, art = 40.dp, pad = 10.dp, listMax = null)
+            }
+
+            ScreenLayout.Width.MEDIUM -> {
+                metrics(badge = 30.dp, art = 44.dp, pad = 10.dp, listMax = 720.dp)
+            }
+
+            ScreenLayout.Width.EXPANDED -> {
+                metrics(badge = 32.dp, art = 48.dp, pad = if (tv) 12.dp else 10.dp, listMax = 840.dp)
+            }
+        }
+    }
+}
+
+private data class EventMetrics(
+    val artSlot: Dp,
+    val artSize: Dp,
+    val badgeSize: Dp,
+    val rowPadVertical: Dp,
+    val listMaxWidth: Dp?,
+)
 
 /** On Android 13+, asks once for notifications the first time an alert is set; a "no" just leaves it unset. */
 @Composable
@@ -308,6 +388,7 @@ private class EventRowActions(
     val now: Long,
     val alerts: Set<String>,
     val sports: Map<String, SharedSports.Row>,
+    val metrics: EventMetrics,
     val onOpenMatch: (Events.Event) -> Unit,
     val onTune: (String, List<Long>) -> Unit,
     val toggleAlert: (Events.Event) -> Unit,
@@ -317,6 +398,8 @@ private fun LazyListScope.section(
     title: Int,
     events: List<Events.Event>,
     row: EventRowActions,
+    start: StartFocus,
+    focusKey: String?,
 ) {
     if (events.isEmpty()) return
     item(key = "h$title") {
@@ -324,16 +407,26 @@ private fun LazyListScope.section(
             stringResource(title),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+            // More space above a section than below it — section rhythm, not equal padding.
+            modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp),
         )
     }
-    items(events, key = { "$title:${it.key}@${it.start}" }) { EventRow(it, row) }
+    items(events, key = { "$title:${it.key}@${it.start}" }) { event ->
+        val key = "${event.key}@${event.start}"
+        EventRow(event, row, startFocus = start.takeIf { key == focusKey })
+    }
 }
 
+/**
+ * Fixture row layout: fixed sport art → time + title stack (primary) → radar/bell.
+ * Squint order: Live/time, title, art colour, action — meta stays secondary.
+ * Row opens matching channels; radar Tunes immediately (labeled).
+ */
 @Composable
 private fun EventRow(
     event: Events.Event,
     row: EventRowActions,
+    startFocus: StartFocus? = null,
 ) {
     val times = rememberTimeLabels()
     val live = event.liveAt(row.now)
@@ -350,41 +443,58 @@ private fun EventRow(
             times.dayTime(event.start)
         }
     val sports = row.sports[SharedSports.cacheKey(event.title, event.start)]
+    val detail =
+        listOfNotNull(
+            sports?.league?.takeIf { it.isNotBlank() },
+            pluralStringResource(R.plurals.events_channels, event.channels.size, event.channels.size),
+        ).joinToString(" · ")
+    val openLabel = stringResource(if (tunable) R.string.events_open_match else R.string.remind_me)
+    val rowDescription =
+        listOf(time, event.title, detail, openLabel)
+            .filter { it.isNotBlank() }
+            .joinToString(". ")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             Modifier
                 .fillMaxWidth()
+                .then(if (startFocus != null) Modifier.startFocus(startFocus) else Modifier)
                 .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
+                .semantics { contentDescription = rowDescription }
                 .clickable {
                     if (tunable) {
                         row.onOpenMatch(event)
                     } else {
                         row.toggleAlert(event)
                     }
-                }.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                }.padding(start = 16.dp, end = 4.dp, top = row.metrics.rowPadVertical, bottom = row.metrics.rowPadVertical),
     ) {
-        EventArt(Events.sportKind(event.title), sports)
-        Spacer(Modifier.width(10.dp))
-        Text(
-            time,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (live) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.widthIn(min = 72.dp),
-        )
+        EventArt(Events.sportKind(event.title), sports, row.metrics)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(event.title, style = MaterialTheme.typography.bodyLarge)
-            val detail =
-                listOfNotNull(
-                    sports?.league?.takeIf { it.isNotBlank() },
-                    pluralStringResource(R.plurals.events_channels, event.channels.size, event.channels.size),
-                ).joinToString(" · ")
+            // Status/time = label; fixture name = titleMedium (SemiBold) so the match leads the squint.
             Text(
-                detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                time,
+                style = if (live) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                color = if (live) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                event.title,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (detail.isNotEmpty()) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (tunable) {
             IconButton(
@@ -405,31 +515,53 @@ private fun EventRow(
     }
 }
 
-/** Team badges from TheSportsDB when known; otherwise the sport glyph. */
+/**
+ * Leading art for a Live events row. Slot width is always two badges + gap ([EventMetrics.artSlot]) so "Live" and
+ * titles share one left edge whether the row shows team badges or a sport tile (Melvin, 2026-12-14).
+ */
 @Composable
 private fun EventArt(
     sport: Events.Sport,
     sports: SharedSports.Row?,
+    metrics: EventMetrics,
 ) {
-    if (sports != null && sports.found && sports.hasBadges) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TeamBadge(sports.homeBadge)
-            TeamBadge(sports.awayBadge)
+    Box(
+        Modifier
+            .width(metrics.artSlot)
+            .height(metrics.artSize),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (sports != null && sports.found && sports.hasBadges) {
+            val artLabel =
+                listOfNotNull(sports.homeTeam, sports.awayTeam)
+                    .joinToString(" · ")
+                    .ifBlank { sport.label() }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EVENT_BADGE_GAP),
+            ) {
+                TeamBadge(sports.homeBadge, artLabel, metrics.badgeSize)
+                TeamBadge(sports.awayBadge, null, metrics.badgeSize)
+            }
+        } else {
+            EventSportTile(sport, size = metrics.artSize)
         }
-    } else {
-        EventSportGlyph(sport, size = 28.dp)
     }
 }
 
 @Composable
-private fun TeamBadge(url: String?) {
-    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+private fun TeamBadge(
+    url: String?,
+    contentDescription: String?,
+    size: Dp,
+) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         if (!url.isNullOrBlank()) {
             AsyncImage(
                 model = url,
-                contentDescription = null,
+                contentDescription = contentDescription,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(28.dp).clip(CircleShape),
+                modifier = Modifier.size(size).clip(CircleShape),
             )
         }
     }
@@ -471,44 +603,80 @@ private fun SportFilterRow(
     }
 }
 
-/** Which zone the times are in ("Times in PST"), changed in Settings › Guide. */
+/** Which zone the times are in ("Times in PST"), changed in Settings › Guide. Quiet metadata — not chrome. */
 @Composable
 private fun ZoneNote() {
     val times = rememberTimeLabels()
     Text(
         stringResource(R.string.events_zone, times.zoneName()),
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
     )
 }
 
-/** Follow a team, league or fighter: their events come first, with an alert before each. */
+/**
+ * Follow a team, league or fighter: their events come first, with an alert before each.
+ * Collapsed by default so fixtures keep the first viewport; expand to type (phone) or read the TV hint.
+ */
 @Composable
 private fun FollowRow(
     followed: Set<String>,
     onFollow: (String) -> Unit,
     onUnfollow: (String) -> Unit,
+    startFocus: StartFocus? = null,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val add = {
         onFollow(text)
         text = ""
     }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         val tv = isTelevision()
-        if (tv) {
-            // Typing a follow stays on the phone or website; chips already followed can still be removed here.
-            Text(
-                stringResource(R.string.tv_events_follow_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            val addButton: @Composable (Modifier) -> Unit = { modifier ->
-                IconButton(onClick = add, modifier = modifier) { Icon(Icons.Filled.Add, stringResource(R.string.events_follow)) }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            item(key = "follow-toggle") {
+                FilterChip(
+                    selected = expanded,
+                    onClick = { expanded = !expanded },
+                    label = { Text(stringResource(R.string.events_follow)) },
+                    leadingIcon = {
+                        Icon(
+                            if (expanded) Icons.Filled.Close else Icons.Filled.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    modifier = if (startFocus != null) Modifier.startFocus(startFocus) else Modifier,
+                )
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            items(followed.sorted(), key = { it }) { name ->
+                InputChip(
+                    selected = true,
+                    onClick = { onUnfollow(name) },
+                    label = { Text(name) },
+                    trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.events_unfollow, name)) },
+                )
+            }
+        }
+        if (expanded) {
+            if (tv) {
+                // Typing a follow stays on the phone or website; chips already followed can still be removed here.
+                Text(
+                    stringResource(R.string.tv_events_follow_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                val addButton: @Composable (Modifier) -> Unit = { modifier ->
+                    IconButton(onClick = add, modifier = modifier) {
+                        Icon(Icons.Filled.Add, stringResource(R.string.events_follow))
+                    }
+                }
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -517,20 +685,8 @@ private fun FollowRow(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { add() }),
                     trailingIcon = if (text.isNotBlank()) ({ addButton(Modifier) }) else null,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 )
-            }
-        }
-        if (followed.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                items(followed.sorted(), key = { it }) { name ->
-                    InputChip(
-                        selected = true,
-                        onClick = { onUnfollow(name) },
-                        label = { Text(name) },
-                        trailingIcon = { Icon(Icons.Filled.Close, stringResource(R.string.events_unfollow, name)) },
-                    )
-                }
             }
         }
     }
@@ -538,14 +694,36 @@ private fun FollowRow(
 
 @Composable
 private fun Loading() {
-    Row(Modifier.fillMaxWidth().padding(32.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+    val loading = stringResource(R.string.events_loading)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(32.dp)
+            .semantics { contentDescription = loading },
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator()
+    }
 }
 
 @Composable
 private fun Empty() {
-    Text(
-        stringResource(R.string.events_empty),
-        modifier = Modifier.padding(24.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+            .widthIn(max = 420.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.events_empty),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            stringResource(R.string.events_hub_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

@@ -12,7 +12,8 @@ import kotlinx.coroutines.Job
 
 /**
  * Tells Trakt what's playing ([TraktAccount.scrobble]): start when a film or episode plays, pause when the person
- * pauses, stop when it ends, another starts or the player closes. Trakt marks it watched from 80%. Live TV, catch-up
+ * pauses (a stop from 80%, where Trakt refuses a pause), stop when it ends, another starts or the player closes. Trakt
+ * marks it watched from 80%. Live TV, catch-up
  * and recordings aren't sent, and nothing is when no Trakt account is signed in. Buffering isn't a pause: only the
  * person's play and pause count. Messages go out one after another, in order, from the app's scope, so the last stop
  * still arrives after the player closes.
@@ -83,7 +84,12 @@ internal class TraktScrobbler(
         } else {
             val target = started ?: return
             val at = progress(p)
-            if (Trakt.sendsSpot(at)) send("pause", target, at)
+            // From 80% Trakt wants a stop, not a pause; that ends this play, so closing while paused sends no second one.
+            if (Trakt.pauseAction(at) == "stop") {
+                stop(at)
+            } else if (Trakt.sendsSpot(at)) {
+                send("pause", target, at)
+            }
         }
     }
 

@@ -49,7 +49,11 @@ Sell the combination, not uniqueness of name parsing alone: Live events from the
 
 Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the match → see matching broadcasts → watch), without MultiView or live previews ([scope](scope.md), [auto-tune](auto-tune.md)).
 
-- The screen keeps the title **Live events** (not "Sports Hub"), with a short hub hint: pick a match, see matching channels, Tune tries them one at a time.
+- The screen keeps the title **Live events** (not "Sports Hub"). A short hub hint (pick a match → matching channels → Tune one at a time) shows with the **empty** state; when fixtures are on screen, the list and match sheet carry that job so the first viewport stays fixtures.
+- **Chrome distilled (2026-12-14):** timezone line is quiet metadata at the top; sport chips and fixture sections follow; **Follow** is a chip that expands the type field (phone) or TV phone/website hint, with followed names as chips — never a full text field above the list.
+- **Fixture row layout (2026-12-14):** each row stacks Live/time above the title (For you hierarchy), with a fixed leading slot — TheSportsDB badge pair when matched, otherwise the same coloured soft sport tile + glyph as For you — so the list scans as a sports hub before Tune. Row opens matching channels (TalkBack: “See matching channels”); the radar still Tunes. On a TV, start focus lands on the first fixture (or Follow when the list is empty); the match sheet’s Tune button takes start focus and dismisses with Back (no Cancel after Tune). Type roles: fixture **titleMedium**, Live/time **label**, league·channels **bodySmall**, section **labelLarge** — Roboto/Material only.
+- **Width classes (2026-12-14):** `ScreenLayout` drives the list — compact phones stay full-bleed; medium caps at 720 dp and slightly larger badges; expanded (tablet/TV) caps at 840 dp with larger sport art and a touch more row padding on TV. Match sheet body caps at 560 dp on phone/tablet and stays full-bleed inside `TvSafeArea` on TV ([large screens](large-screens.md)).
+- **Copy clarify (2026-12-14):** helper text uses the same name as the button (`Auto-tune` / local `tune_button`), not a shorthand “Tune”; empty/match-empty states name the recovery; nameless start times read **Time unknown**; sport-filter empty points at All / another sport; loading spinners announce for TalkBack.
 - Sport filter chips (All + kinds present on screen) use `Events.sportKind` labels — Soccer, Boxing, Combat sports, and so on.
 - Tapping a tunable row opens a **match sheet**: ranked playlist channels (guide hits and health first, quality labels when known). **Tune** still walks the full ranked list one connection at a time; tapping a row plays that channel alone. The radar button on the row still starts Tune immediately with the event's known channel ids preferred (same seed as the TV apps' `tuneEvent(title, channels)`).
 - After Tune lands on a working channel, the player offers **Save for next time?** — Add to favourites or Add to list — opt-in only, never auto-star.
@@ -61,8 +65,17 @@ Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule
 
 - Devices ask Tuned's shared cache first (`POST /api/sports/lookup`, flag `sportsdb_cache`), keyed `event|<normalized title>|<yyyy-MM-dd>` — the same fill-on-miss + contribute pattern as TMDB / MDBList ([player](player.md)).
 - On a cache miss Tuned fills from TheSportsDB (public free key `123`, or `THESPORTSDB_API_KEY` when set), stores the row, and answers. Clients that fetched TheSportsDB themselves (Tuned down, overloaded, or signed out) contribute back via `POST /api/sports/contribute` when Tuned recovers.
-- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. Process memory keeps recent answers so a minute refresh does not re-hit the API.
+- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. The leading art slot is a fixed width (two badges), so "Live" and titles stay vertically aligned when some rows have logos and others don't (Melvin, 2026-12-14). Process memory keeps recent answers so a minute refresh does not re-hit the API.
 - Scores / results stay out until a paid SportsDB (or other) tier is decided.
+
+## Nickname titles get badges too (2026-12-14)
+
+Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT") with no NFL/NBA word, so free-tier day queries skipped the sport and search against the nickname failed — the list fell back to the trophy glyph.
+
+- `TeamNicknames` (Android `:core`; mirrored in `devices/lib/sportsdb-nicknames.mjs` and `@tuned/shared/team-nicknames`) maps nicknames → sport + TheSportsDB-ish full name; `MIA - HEAT`-style sides strip the city abbrev first.
+- Android `Events.sportKind` and server `inferSport` use that map when league keywords are absent, so the day query gets `American_Football` / `Basketball` / …
+- Upstream search expands both sides to full names; match scoring also accepts nickname tokens against full SportsDB team names. Shared nicknames across leagues (Panthers, Jets, Giants, …) only resolve when the opponent locks the sport.
+- TV `sportKind` stays keyword-only so Tizen's first-paint `index-*` chunk keeps the Chromium 69 budget; `sportKindWithNicknames` is ready for lazy Live events / SportsDB enrichment on TV.
 
 ## Not done
 

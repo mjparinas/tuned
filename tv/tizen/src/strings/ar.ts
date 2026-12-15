@@ -50,6 +50,8 @@ export const ar: Strings = {
     searchHint: "اكتب للبحث في القنوات والأفلام والمسلسلات",
     noResults: "لا توجد نتائج.",
     refreshNow: "التحديث الآن",
+    refreshPlaylist: "تحديث قائمة التشغيل",
+    refreshGuide: "تحديث الدليل",
     refreshing: "جارٍ التحديث…",
     upToDate: (when: string) => `محدّث، آخر تحديث ${when}`,
     refreshFailed: "لم يكتمل آخر تحديث.",

@@ -51,6 +51,15 @@ class TraktTest {
     }
 
     @Test
+    fun pauseFromTheWatchedMarkIsSentAsAStop() {
+        // Trakt answered "progress_too_high" (HTTP 422) to a pause at 92.8% (SHIELD report, 2026-12-13).
+        assertEquals("pause", Trakt.pauseAction(1.0))
+        assertEquals("pause", Trakt.pauseAction(79.99))
+        assertEquals("stop", Trakt.pauseAction(80.0))
+        assertEquals("stop", Trakt.pauseAction(92.8))
+    }
+
+    @Test
     fun pollAnswers() {
         assertEquals(Trakt.Poll.SIGNED_IN, Trakt.poll(200))
         assertEquals(Trakt.Poll.WAIT, Trakt.poll(400))

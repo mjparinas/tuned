@@ -9,16 +9,18 @@
     <string name="events_later">Bugün daha sonra</string>
     <string name="events_tomorrow">Yarın</string>
     <string name="events_live">Canlı</string>
-    <string name="events_no_time">Saat yok</string>
-    <string name="events_empty">Rehberde önümüzdeki bir buçuk gün için maç, dövüş veya pay-per-view yok. Bu yanlış görünüyorsa rehberi Ayarlar\'dan yenile.</string>
+    <string name="events_no_time">Saat bilinmiyor</string>
+    <string name="events_empty">Rehberde önümüzdeki bir gün civarı için maç, dövüş veya pay-per-view yok. Bu yanlış görünüyorsa rehberi Ayarlar\'dan yenile.</string>
+    <string name="events_loading">Canlı etkinlikler yükleniyor</string>
     <plurals name="events_channels">
         <item quantity="one">%d kanalda</item>
         <item quantity="other">%d kanalda</item>
     </plurals>
     <string name="reminder_event_text">Birazdan başlıyor. İzlemek için dokun.</string>
-    <string name="events_hub_hint">Oynatma listenizdeki eşleşen kanalları görmek için bir maç seçin; Tune bunları sırayla dener.</string>
-    <string name="events_match_hint">Eşleşen kanallar, en iyiler önce. Tune bunları sırayla dener. Yalnızca o kanalı oynatmak için bir satıra dokunun.</string>
-    <string name="events_match_empty">Bu listede henüz eşleşen kanal yok. Listeyi yenileyin veya listeden Tune deneyin.</string>
+    <string name="events_hub_hint">Oynatma listenizdeki eşleşen kanalları görmek için bir maç seçin; otomatik ayar bunları sırayla dener.</string>
+    <string name="events_open_match">Eşleşen kanalları göster</string>
+    <string name="events_match_hint">En iyi eşleşmeler önce. Otomatik ayar bunları sırayla dener. Yalnızca o kanalı oynatmak için bir satıra dokunun.</string>
+    <string name="events_match_empty">Bu listede henüz eşleşen kanal yok. Listeyi yenileyin veya yine de yukarıdaki otomatik ayarı deneyin.</string>
     <string name="events_match_guide">Rehberde</string>
     <string name="events_match_played">Daha önce oynatıldı</string>
     <string name="events_sport_all">Tümü</string>
@@ -32,7 +34,7 @@
     <string name="events_sport_combat">Dövüş sporları</string>
     <string name="events_sport_motorsport">Motor sporları</string>
     <string name="events_sport_other">Diğer</string>
-    <string name="events_sport_empty">Önümüzdeki bir buçuk günde bu spor için etkinlik yok.</string>
+    <string name="events_sport_empty">Önümüzdeki bir gün civarında bu spor için etkinlik yok. Tümü veya başka bir spor seçin.</string>
     <string name="tune_save_title">Bir sonraki için kaydedilsin mi?</string>
     <string name="tune_save_body">%1$s çalıştı. Sonraki maç için favorilere veya bir listeye ekleyin.</string>
     <string name="tune_save_not_now">Şimdi değil</string>

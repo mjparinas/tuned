@@ -74,12 +74,12 @@ export function tokens(name) {
 
 /**
  * How well [event] matches the guide sides. Higher is better; 0 means no match.
- * Tries both orientations (guide left may be away).
+ * Tries both orientations (guide left may be away). Callers may pass nickname-expanded sides.
  */
 export function matchScore(event, sides) {
     if (!sides) return 0;
-    const home = tokens(event.strHomeTeam);
-    const away = tokens(event.strAwayTeam);
+    const home = tokens(event.strHomeTeam ?? event.homeTeam);
+    const away = tokens(event.strAwayTeam ?? event.awayTeam);
     const left = tokens(sides.left);
     const right = tokens(sides.right);
     if (!home.length || !away.length || !left.length || !right.length) return 0;

@@ -58,6 +58,9 @@ export const pl: Strings = {
     accountSignOut: "Wyloguj z konta",
     playlistTitle: "Playlista",
     refreshNow: "Odśwież kanały, filmy i seriale",
+    refreshPlaylist: "Odśwież playlistę",
+    refreshGuide: "Odśwież program",
+    guideRefreshed: "Program TV jest aktualny.",
     refreshEveryValue: (hours: number) => (hours <= 0 ? "Wyłączone" : hours === 1 ? "1 godzina" : `${hours} godz.`),
     refreshEveryHint:
         "Gdy Tuned jest otwarty, oraz w tle na Vega OS 2.0, gdy Amazon na to pozwala. Oglądanie jest pierwsze: odświeżanie nigdy nie otwiera strumienia.",

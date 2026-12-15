@@ -9,8 +9,9 @@
     <string name="events_later">Позже сегодня</string>
     <string name="events_tomorrow">Завтра</string>
     <string name="events_live">В эфире</string>
-    <string name="events_no_time">Без времени</string>
-    <string name="events_empty">В телегиде нет матчей, боёв или pay-per-view на ближайшие полтора дня. Обновите телегид в настройках, если это похоже на ошибку.</string>
+    <string name="events_no_time">Время неизвестно</string>
+    <string name="events_empty">В телегиде нет матчей, боёв или pay-per-view примерно на ближайший день. Обновите телегид в настройках, если это похоже на ошибку.</string>
+    <string name="events_loading">Загрузка прямых событий</string>
     <plurals name="events_channels">
         <item quantity="one">На %d канале</item>
         <item quantity="few">На %d каналах</item>
@@ -18,9 +19,10 @@
         <item quantity="other">На %d каналах</item>
     </plurals>
     <string name="reminder_event_text">Скоро начнётся. Нажмите, чтобы включить.</string>
-    <string name="events_hub_hint">Выберите матч, чтобы увидеть подходящие каналы в вашем списке; затем Tune пробует их по одному.</string>
-    <string name="events_match_hint">Подходящие каналы, лучшие сверху. Tune пробует их по одному. Нажмите строку, чтобы смотреть только этот канал.</string>
-    <string name="events_match_empty">В этом списке пока нет подходящих каналов. Обновите список или попробуйте Tune из списка.</string>
+    <string name="events_hub_hint">Выберите матч, чтобы увидеть подходящие каналы в вашем списке; затем автонастройка пробует их по одному.</string>
+    <string name="events_open_match">Показать подходящие каналы</string>
+    <string name="events_match_hint">Лучшие совпадения сверху. Автонастройка пробует их по одному. Нажмите строку, чтобы смотреть только этот канал.</string>
+    <string name="events_match_empty">В этом списке пока нет подходящих каналов. Обновите список или всё равно попробуйте автонастройку выше.</string>
     <string name="events_match_guide">В программе</string>
     <string name="events_match_played">Уже воспроизводился</string>
     <string name="events_sport_all">Все</string>
@@ -34,7 +36,7 @@
     <string name="events_sport_combat">Единоборства</string>
     <string name="events_sport_motorsport">Автоспорт</string>
     <string name="events_sport_other">Другое</string>
-    <string name="events_sport_empty">Нет событий этого вида спорта на ближайшие полтора дня.</string>
+    <string name="events_sport_empty">Нет событий этого вида спорта примерно на ближайший день. Выберите Все или другой спорт.</string>
     <string name="tune_save_title">Сохранить на следующий раз?</string>
     <string name="tune_save_body">%1$s сработал. Добавьте в избранное или в список, чтобы следующий матч был в один тап.</string>
     <string name="tune_save_not_now">Не сейчас</string>

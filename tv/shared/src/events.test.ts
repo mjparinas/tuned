@@ -59,6 +59,7 @@ test("sportKind splits boxing from other combat", () => {
     assert.equal(sportKind("PPV 3: Boxing Final 12/25 9PM ET"), "boxing");
     assert.equal(sportKind("NHL: Leafs vs. Canucks"), "hockey");
     assert.equal(sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"), "motorsport");
+    // Nickname-only titles stay "other" here so Tizen's index chunk doesn't pull team-nicknames.ts.
     assert.equal(sportKind("Leafs vs. Canucks"), "other");
 });
 

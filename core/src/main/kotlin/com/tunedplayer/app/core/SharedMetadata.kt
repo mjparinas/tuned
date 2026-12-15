@@ -55,4 +55,22 @@ object SharedMetadata {
     ): String = "${if (tv) "tv" else "movie"}|$name"
 
     fun isKey(key: String): Boolean = key.startsWith("movie|") || key.startsWith("tv|")
+
+    /** Longest title Tuned's server takes after the `movie|` / `tv|` prefix (devices/lib/tmdb-cache.mjs). */
+    const val MAX_NAME = 500
+
+    /**
+     * Whether Tuned's server takes [key]: a known prefix, then 1 to [MAX_NAME] characters with no line break (the
+     * server's pattern is `^(movie|tv)\|.{1,500}$`, and JavaScript's `.` skips `\n`, `\r`, U+2028 and U+2029). The
+     * server turns a whole batch away over one bad key, so a provider title it can't take stays on the device.
+     */
+    fun isShareable(key: String): Boolean {
+        val name =
+            when {
+                key.startsWith("movie|") -> key.substring("movie|".length)
+                key.startsWith("tv|") -> key.substring("tv|".length)
+                else -> return false
+            }
+        return name.length in 1..MAX_NAME && name.none { it == '\n' || it == '\r' || it == '\u2028' || it == '\u2029' }
+    }
 }

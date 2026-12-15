@@ -51,6 +51,8 @@ export const pt: Strings = {
     searchHint: "Digite para buscar canais, filmes e séries",
     noResults: "Nada encontrado.",
     refreshNow: "Atualizar agora",
+    refreshPlaylist: "Atualizar lista",
+    refreshGuide: "Atualizar guia",
     refreshing: "Atualizando…",
     upToDate: (when: string) => `Em dia, atualizado ${when}`,
     refreshFailed: "A última atualização não terminou.",

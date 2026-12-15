@@ -56,6 +56,9 @@ export const tr: Strings = {
     accountSignOut: "Hesaptan çıkış yap",
     playlistTitle: "Liste",
     refreshNow: "Kanalları, filmleri ve dizileri yenile",
+    refreshPlaylist: "Listeyi yenile",
+    refreshGuide: "Rehberi yenile",
+    guideRefreshed: "TV rehberi güncel.",
     refreshEveryValue: (hours: number) => (hours <= 0 ? "Kapalı" : hours === 1 ? "1 saat" : `${hours} saat`),
     refreshEveryHint:
         "Tuned açıkken ve Amazon izin verdiğinde Vega OS 2.0'da arka planda. İzlemek önce gelir: yenileme asla bir yayın açmaz.",

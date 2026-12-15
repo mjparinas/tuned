@@ -639,7 +639,11 @@ class BrowseViewModel(
 
     val lastError = settings.map { it?.lastSyncError.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+    /** Full refresh (playlist + guide): profile menu, Settings › Refresh playlist with guide, first download. */
     fun refresh() = container.scheduler.refreshNow()
+
+    /** Pull to refresh on phones: guide only, so a swipe never re-downloads the whole playlist. */
+    fun refreshGuide() = container.scheduler.refreshNow(guideOnly = true)
 
     /** Stops a person-started refresh (loud bar / pull to refresh); scheduled Updating stays alone. */
     fun cancelRefresh() = container.scheduler.cancelRequested()

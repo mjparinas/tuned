@@ -82,10 +82,14 @@
     <string name="sync_step_now">En curso</string>
     <string name="sync_step_waiting">Sin empezar</string>
     <string name="settings_refresh_now">Actualizar ahora</string>
-    <string name="settings_refresh_now_summary">Volver a descargar la lista y la guía</string>
+    <string name="settings_refresh_playlist">Actualizar lista</string>
+    <string name="settings_refresh_playlist_summary">Volver a descargar canales, películas y series</string>
+    <string name="settings_refresh_guide">Actualizar guía</string>
+    <string name="settings_refresh_guide_summary">Volver a descargar la guía de TV</string>
     <string name="settings_pull_to_refresh">Desliza hacia abajo para actualizar</string>
-    <string name="settings_pull_to_refresh_summary">Deslizar hacia abajo en una lista vuelve a descargar la lista y la guía</string>
-    <string name="settings_last_refreshed">Última actualización</string>
+    <string name="settings_pull_to_refresh_summary">Deslizar hacia abajo en una lista vuelve a descargar la guía de TV</string>
+    <string name="settings_last_playlist_refreshed">Lista actualizada</string>
+    <string name="settings_last_guide_refreshed">Guía actualizada</string>
     <string name="settings_last_synced">Actualizado %1$s</string>
     <string name="settings_never_synced">Aún sin actualizar</string>
     <string name="settings_last_error">La última actualización falló: %1$s</string>

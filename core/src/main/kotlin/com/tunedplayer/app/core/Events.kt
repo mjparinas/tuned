@@ -117,7 +117,8 @@ object Events {
 
     /**
      * Which sport glyph an event title should wear. Combat (open gloves) is checked before boxing so "UFC" never
-     * picks closed gloves; a bare match with no sport words falls to [Sport.OTHER] (trophy).
+     * picks closed gloves; a bare match with no sport words uses known team nicknames ([TeamNicknames]), else
+     * [Sport.OTHER] (trophy).
      */
     fun sportKind(title: String): Sport {
         val t = clean(title)
@@ -131,7 +132,7 @@ object Events {
             soccer.containsMatchIn(t) -> Sport.SOCCER
             tennis.containsMatchIn(t) -> Sport.TENNIS
             baseball.containsMatchIn(t) -> Sport.BASEBALL
-            else -> Sport.OTHER
+            else -> TeamNicknames.sportFromTitle(t) ?: Sport.OTHER
         }
     }
 

@@ -55,6 +55,8 @@ export const ru: Strings = {
     searchHint: "Начните вводить, чтобы искать каналы, фильмы и сериалы",
     noResults: "Ничего не найдено.",
     refreshNow: "Обновить сейчас",
+    refreshPlaylist: "Обновить плейлист",
+    refreshGuide: "Обновить телегид",
     refreshing: "Обновление…",
     upToDate: (when: string) => `Всё актуально, обновлено ${when}`,
     refreshFailed: "Последнее обновление не завершилось.",

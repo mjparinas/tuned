@@ -92,7 +92,11 @@ const soccerRe =
 const tennisRe = /\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b/i;
 const baseballRe = /\b(mlb|baseball|world series)\b/i;
 
-/** Which sport glyph an event title should wear (trophy when nothing matches). */
+/**
+ * Which sport glyph an event title should wear (trophy when nothing matches). Nickname → sport maps live in
+ * `team-nicknames.ts` and stay out of this module so Tizen's first-paint `index-*` chunk keeps the Chromium 69
+ * budget; use [sportKindWithNicknames] from lazy Live events / SportsDB fill paths when badges land on TV.
+ */
 export function sportKind(title: string): EventSport {
     const t = cleanTitle(title);
     if (combatRe.test(t)) return "combat";

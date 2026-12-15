@@ -41,6 +41,8 @@ export function readLookup(body) {
 export function readRow(row) {
     if (!row || typeof row !== "object") return null;
     if (!isText(row.key) || row.key.length > MAX_KEY_LENGTH || !KEY.test(row.key)) return null;
+    // The Android app up to 2.49 left `found: false` out of the body (it matched the default): that row is a miss.
+    if (row.found === undefined) row = { ...row, found: false };
     if (typeof row.found !== "boolean") return null;
     if (!isNum(row.fetchedAt) || row.fetchedAt <= 0) return null;
     if (!row.found) {

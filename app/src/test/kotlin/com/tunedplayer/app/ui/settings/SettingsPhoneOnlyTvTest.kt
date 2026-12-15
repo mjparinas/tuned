@@ -61,7 +61,8 @@ class SettingsPhoneOnlyTvTest {
             compose.onNodeWithText(app.getString(id)).assertDoesNotExist()
         }
         compose.onNodeWithText(app.getString(R.string.settings_media_buttons)).assertExists()
-        compose.onNodeWithText(app.getString(R.string.settings_refresh_now)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.settings_refresh_playlist)).assertExists()
+        compose.onNodeWithText(app.getString(R.string.settings_refresh_guide)).assertExists()
     }
 
     @Test
