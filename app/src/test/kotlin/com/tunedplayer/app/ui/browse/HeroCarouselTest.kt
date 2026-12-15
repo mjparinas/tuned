@@ -37,5 +37,6 @@ class HeroCarouselTest {
     fun heroHeightIsAFixedShareOfTheWindow() {
         assertEquals(268.8f, heroCarouselHeight(480.dp).value, 0.01f)
         assertEquals(448f, heroCarouselHeight(800.dp).value, 0.01f)
+        assertEquals(336f, heroCarouselHeight(480.dp, television = true).value, 0.01f)
     }
 }
