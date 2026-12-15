@@ -405,31 +405,41 @@ private fun EventRow(
     }
 }
 
-/** Team badges from TheSportsDB when known; otherwise the sport glyph. */
+/** Two badges side by side: [BadgeSize] + [BadgeGap] + [BadgeSize]. Fixed so glyph rows match badge rows. */
+private val BadgeSize = 28.dp
+private val BadgeGap = 4.dp
+private val EventArtWidth = BadgeSize + BadgeGap + BadgeSize
+
+/**
+ * Leading art for a Live events row. Always [EventArtWidth] so "Live" and titles share one left edge whether the
+ * row shows two team badges or a single sport glyph (Melvin, 2026-12-14).
+ */
 @Composable
 private fun EventArt(
     sport: Events.Sport,
     sports: SharedSports.Row?,
 ) {
-    if (sports != null && sports.found && sports.hasBadges) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TeamBadge(sports.homeBadge)
-            TeamBadge(sports.awayBadge)
+    Box(Modifier.width(EventArtWidth), contentAlignment = Alignment.CenterStart) {
+        if (sports != null && sports.found && sports.hasBadges) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BadgeGap)) {
+                TeamBadge(sports.homeBadge)
+                TeamBadge(sports.awayBadge)
+            }
+        } else {
+            EventSportGlyph(sport, size = BadgeSize)
         }
-    } else {
-        EventSportGlyph(sport, size = 28.dp)
     }
 }
 
 @Composable
 private fun TeamBadge(url: String?) {
-    Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(BadgeSize), contentAlignment = Alignment.Center) {
         if (!url.isNullOrBlank()) {
             AsyncImage(
                 model = url,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(28.dp).clip(CircleShape),
+                modifier = Modifier.size(BadgeSize).clip(CircleShape),
             )
         }
     }
