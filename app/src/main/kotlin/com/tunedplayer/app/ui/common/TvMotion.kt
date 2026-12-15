@@ -91,7 +91,9 @@ fun rememberTvFlingBehavior(): FlingBehavior {
 
 /**
  * A [LazyListState] that keeps the same shelf under the top edge when keys insert or leave (For you after QuietStart),
- * instead of staying on an index that now points at a different row.
+ * instead of staying on an index that now points at a different row. While the list is still pinned at the true top
+ * (index 0, no offset), prepending shelves (Featured, Continue watching) does not chase the old first key down — that
+ * hid personal rows and the hero during cold open and screenshots (Melvin, 2026-12-14).
  */
 @Composable
 fun rememberShelfListState(keys: List<Any>): LazyListState {
@@ -101,7 +103,13 @@ fun rememberShelfListState(keys: List<Any>): LazyListState {
         val old = previous
         previous = keys
         if (old == keys) return@LaunchedEffect
-        val moveTo = ShelfScroll.indexAfterRebuild(old, keys, state.firstVisibleItemIndex) ?: return@LaunchedEffect
+        val moveTo =
+            ShelfScroll.indexAfterRebuild(
+                old,
+                keys,
+                firstVisible = state.firstVisibleItemIndex,
+                scrollOffset = state.firstVisibleItemScrollOffset,
+            ) ?: return@LaunchedEffect
         state.scrollToItem(moveTo, state.firstVisibleItemScrollOffset)
     }
     return state
@@ -113,7 +121,10 @@ internal object ShelfScroll {
         oldKeys: List<Any>,
         newKeys: List<Any>,
         firstVisible: Int,
+        scrollOffset: Int = 0,
     ): Int? {
+        // Still filling For you at the top: keep index 0 so prepended Featured / Continue watching stay on screen.
+        if (firstVisible == 0 && scrollOffset == 0) return null
         val key = oldKeys.getOrNull(firstVisible) ?: return null
         val at = newKeys.indexOf(key)
         return at.takeIf { it >= 0 && it != firstVisible }

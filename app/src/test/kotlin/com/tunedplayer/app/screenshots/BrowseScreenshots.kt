@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onFirst
@@ -244,25 +245,37 @@ class BrowseScreenshots : Screenshots() {
 
     /**
      * For you hero under-card: kind · genre · year · runtime and age badge from the device TMDB cache (SWIPTV-style).
-     * Stays on the hero — do not scroll to shelves. Inspection mode (see [Screenshots.shot]) keeps the carousel from
-     * advancing while device-cache blurbs fill the meta line.
+     * Inspection mode (see [Screenshots.shot]) keeps the carousel from advancing while device-cache blurbs fill the
+     * meta line. Wait for a Room shelf first, then scroll Featured into frame (it can prepend after Popular paints).
      */
     @Test
     fun forYouHero() = shot(
         "browse-for-you-hero",
         HomeRoute,
-        // Meta line from Harbour Town's cached show row (Show · Drama · 2024 · 45m) plus the TV-14 badge.
-        wait = "Show · Drama · 2024 · 45m",
+        wait = text(R.string.for_you_popular_movies),
         settings = DARK.copy(startTab = StartTab.HOME),
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasTestTag("for_you_hero"))
+            compose.waitUntil(15_000L) {
+                compose.onAllNodes(hasText("Show · Drama · 2024 · 45m", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+        },
     )
 
-    /** For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). */
+    /**
+     * For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). Wait for a Room shelf
+     * that always paints, then scroll Harbour Town into frame (LazyColumn may compose Popular before Continue / New
+     * for you).
+     */
     @Test
     fun forYouHeroHidden() = shot(
         "browse-for-you-hero-hidden",
         HomeRoute,
-        wait = "Harbour Town",
+        wait = text(R.string.for_you_popular_movies),
         settings = DARK.copy(startTab = StartTab.HOME, showForYouHero = false),
+        then = {
+            compose.onNodeWithTag("for_you").performScrollToNode(hasText("Harbour Town"))
+        },
     )
 
     /** Quiet Customize at the bottom opens the shared Home rows editor (UHF-inspired, 2026-12-12). */
