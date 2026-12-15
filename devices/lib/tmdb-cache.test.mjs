@@ -9,12 +9,28 @@ test("a lookup lists its keys once", () => {
     });
 });
 
-test("a lookup turns bad keys and empty lists away", () => {
+test("a lookup turns malformed bodies and empty lists away", () => {
     assert.equal(readLookup(null).error, "bad request");
     assert.equal(readLookup({ keys: [] }).error, "bad request");
-    assert.equal(readLookup({ keys: ["film|Dune"] }).error, "bad request");
-    assert.equal(readLookup({ keys: ["movie|"] }).error, "bad request");
+    assert.equal(readLookup({ keys: ["movie|Dune", 7] }).error, "bad request");
     assert.equal(readLookup({ keys: Array.from({ length: MAX_LOOKUP_KEYS + 1 }, (_, i) => `movie|${i}`) }).error, "too many");
+});
+
+test("a lookup leaves out keys it can't hold and answers the rest", () => {
+    // One odd provider title used to turn a whole batch of 200 away (crash report, 2026-12-14).
+    assert.deepEqual(
+        readLookup({
+            keys: [
+                "film|Dune",
+                "movie|",
+                "movie|Line\nbreak",
+                `tv|${"x".repeat(501)}`,
+                "tv|EN - Steel Ball Run: JoJo's Bizarre Adventure (2026) (JP)",
+            ],
+        }),
+        { keys: ["tv|EN - Steel Ball Run: JoJo's Bizarre Adventure (2026) (JP)"] },
+    );
+    assert.deepEqual(readLookup({ keys: ["movie|"] }), { keys: [] });
 });
 
 test("a found contribute row keeps its summary fields", () => {
@@ -65,10 +81,24 @@ test("a miss is stored without a tmdb id", () => {
     assert.deepEqual(row.payload, { found: false });
 });
 
-test("contribute turns bad rows away", () => {
+test("a miss from the app up to 2.49 has no found and is still a miss", () => {
+    // kotlinx.serialization left `found: false` out because it matched the default (crash report, 2026-12-14).
+    const read = readContribute({ rows: [{ key: "tv|EN - Clerks 4K (2000) JAY AND SILENT BOB", fetchedAt: 1_797_219_196_132 }] });
+    assert.deepEqual(read.rows, [
+        { key: "tv|EN - Clerks 4K (2000) JAY AND SILENT BOB", found: false, fetchedAt: 1_797_219_196_132, payload: { found: false } },
+    ]);
+    assert.equal(readRow({ key: "movie|X", found: "no", fetchedAt: 1 }), null);
+});
+
+test("contribute keeps the good rows when one is bad", () => {
+    const good = { key: "movie|Dune", found: false, fetchedAt: 1 };
+    assert.deepEqual(readContribute({ rows: [{ key: "movie|X", found: true, fetchedAt: 1 }, good] }).rows, [readRow(good)]);
+    assert.deepEqual(readContribute({ rows: [{ key: "movie|", found: false, fetchedAt: 1 }] }).rows, []);
+});
+
+test("contribute turns bad bodies and rows away", () => {
     assert.equal(readContribute(null).error, "bad request");
     assert.equal(readContribute({ rows: [] }).error, "bad request");
-    assert.equal(readContribute({ rows: [{ key: "movie|X", found: true, fetchedAt: 1 }] }).error, "bad request");
     assert.equal(readRow({ key: "movie|X", found: true, fetchedAt: 1, tmdbId: 0, title: "X" }), null);
     assert.equal(
         readRow({ key: "movie|X", found: true, fetchedAt: 1, tmdbId: 1, title: "X", poster: "http://insecure" }).payload.poster,

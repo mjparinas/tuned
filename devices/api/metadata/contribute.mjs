@@ -8,7 +8,9 @@ import { hitLimit } from "../../lib/rate-limit.mjs";
 import { readContribute } from "../../lib/tmdb-cache.mjs";
 import { contributeRows } from "../../lib/tmdb-cache-store.mjs";
 
-const UPLOADS_PER_HOUR = 120;
+// Devices send up to 200 rows at a time (AccountMetadataCache gathers them for 15 s), so a ~40k-film Top rated fill
+// is a few hundred uploads; 120 an hour, at one row each before 2.50, ran out within minutes (2026-12-14).
+const UPLOADS_PER_HOUR = 600;
 
 async function cacheOn() {
     return flagsFor(await flagRows(), null).tmdb_cache !== false;
