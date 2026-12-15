@@ -73,3 +73,13 @@ test("no page on the website names a broadcaster", () => {
     }
     assert.deepEqual(hits, []);
 });
+
+test("the simulator's practice channels, films and lessons name no broadcaster", () => {
+    const dir = join(ROOT, "public/simulator");
+    const hits = [];
+    for (const name of readdirSync(dir).filter((f) => f.endsWith(".js"))) {
+        const m = readFileSync(join(dir, name), "utf8").match(new RegExp(BRAND_RE.source, "g"));
+        if (m) hits.push(`public/simulator/${name}: ${[...new Set(m)].join(", ")}`);
+    }
+    assert.deepEqual(hits, []);
+});
