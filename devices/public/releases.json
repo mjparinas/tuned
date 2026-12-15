@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.51.1",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Stop the release's blog post step from stalling the release"
+        },
+        {
+          "kind": "fixed",
+          "text": "Speed up catalogue queries and stop filters hiding titles"
+        },
+        {
+          "kind": "fixed",
+          "text": "Harden For you screenshot waits under Featured hero"
+        }
+      ]
+    },
+    {
       "version": "2.51.0",
       "date": "2026-12-14",
       "changes": [
