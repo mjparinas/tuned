@@ -9,17 +9,19 @@
     <string name="events_later">Plus tard aujourd\'hui</string>
     <string name="events_tomorrow">Demain</string>
     <string name="events_live">En direct</string>
-    <string name="events_no_time">Sans heure</string>
-    <string name="events_empty">Aucun match, combat ou pay-per-view dans le guide pour le jour et demi à venir. Actualisez le guide dans les paramètres si cela semble faux.</string>
+    <string name="events_no_time">Heure inconnue</string>
+    <string name="events_empty">Aucun match, combat ou pay-per-view dans le guide pour environ le prochain jour. Actualisez le guide dans les paramètres si cela semble faux.</string>
+    <string name="events_loading">Chargement des événements en direct</string>
     <plurals name="events_channels">
         <item quantity="one">Sur %d chaîne</item>
         <item quantity="many">Sur %d chaînes</item>
         <item quantity="other">Sur %d chaînes</item>
     </plurals>
     <string name="reminder_event_text">Commence bientôt. Touchez pour regarder.</string>
-    <string name="events_hub_hint">Choisissez un match pour voir les chaînes correspondantes dans votre liste, puis Tune les essaie une par une.</string>
-    <string name="events_match_hint">Chaînes correspondantes, les meilleures d\'abord. Tune les essaie une par une. Touchez une ligne pour lire seulement cette chaîne.</string>
-    <string name="events_match_empty">Aucune chaîne correspondante dans cette liste pour l\'instant. Actualisez la liste ou essayez Tune depuis la liste.</string>
+    <string name="events_hub_hint">Choisissez un match pour voir les chaînes correspondantes dans votre liste, puis la syntonisation auto les essaie une par une.</string>
+    <string name="events_open_match">Voir les chaînes correspondantes</string>
+    <string name="events_match_hint">Meilleures correspondances d\'abord. La syntonisation auto les essaie une par une. Touchez une ligne pour lire seulement cette chaîne.</string>
+    <string name="events_match_empty">Aucune chaîne correspondante dans cette liste pour l\'instant. Actualisez la liste, ou essayez quand même la syntonisation auto ci-dessus.</string>
     <string name="events_match_guide">Dans le guide</string>
     <string name="events_match_played">Déjà lue</string>
     <string name="events_sport_all">Tous</string>
@@ -33,7 +35,7 @@
     <string name="events_sport_combat">Sports de combat</string>
     <string name="events_sport_motorsport">Sports mécaniques</string>
     <string name="events_sport_other">Autre</string>
-    <string name="events_sport_empty">Aucun événement pour ce sport dans le jour et demi à venir.</string>
+    <string name="events_sport_empty">Aucun événement pour ce sport pour environ le prochain jour. Choisissez Tous ou un autre sport.</string>
     <string name="tune_save_title">Enregistrer pour la prochaine fois ?</string>
     <string name="tune_save_body">%1$s a fonctionné. Ajoutez-la aux favoris ou à une liste pour le prochain match.</string>
     <string name="tune_save_not_now">Pas maintenant</string>
