@@ -14,7 +14,6 @@ import com.tunedplayer.app.core.HeroPicks
 import com.tunedplayer.app.core.HiddenGroups
 import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.MoreWith
-import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TimeOfDayChannels
 import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleMatch
@@ -603,27 +602,13 @@ internal class ForYouViewModel(
         wanted: List<TitleMatch.Wanted>,
         hidden: List<String>,
         adult: Boolean,
-    ): List<ShelfTitle> = TitleMatch
-        .pick(wanted, SHELF, { it.id }, { it.name }, { it.year }) { title ->
-            val match = Search.match(title.title)
-            if (match.isEmpty()) emptyList() else items.searchMovies(match, hidden, adult, LOOKUP)
-        }.map { it.toFilmShelf() }
+    ): List<ShelfTitle> = items.matchFilms(wanted, hidden, adult, SHELF).map { it.toFilmShelf() }
 
     private suspend fun matchShows(
         wanted: List<TitleMatch.Wanted>,
         hidden: List<String>,
         adult: Boolean,
-    ): List<ShelfTitle> = TitleMatch
-        .pick(
-            wanted,
-            SHELF,
-            { it.showKey },
-            { it.showName },
-            { TitleMatch.year(it.showName, null) },
-        ) { title ->
-            val match = Search.match(title.title)
-            if (match.isEmpty()) emptyList() else items.searchShows(match, hidden, adult, LOOKUP)
-        }.map { it.toShowShelf() }
+    ): List<ShelfTitle> = items.matchSeries(wanted, hidden, adult, SHELF).map { it.toShowShelf() }
 
     @Suppress("TooGenericExceptionCaught") // A bad favourite row costs the shelf, not the rest of For you.
     private suspend fun favouriteShowShelves(ids: List<Long>): List<ShelfTitle> = try {
@@ -640,7 +625,6 @@ internal class ForYouViewModel(
     private companion object {
         const val SHELF = 20
         const val MINUTE_MS = 60_000L
-        const val LOOKUP = 8
         const val ANY_COUNTRY = "any"
     }
 }

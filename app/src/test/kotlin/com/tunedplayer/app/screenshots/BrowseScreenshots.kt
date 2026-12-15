@@ -648,7 +648,7 @@ class BrowseScreenshots : Screenshots() {
     @Test fun searchGuide() = shot("browse-search-guide", SearchRoute("planet wild"), wait = text(R.string.search_in_guide))
 
     // On a TV the box's Clear and mic buttons sit beside it, where Right on the remote reaches them (2026-11-21).
-    // Groups are Live TV, Movies, Shows, then In the guide — a film query shows the Movies header on screen.
+    // A film query shows the movie source badge under the poster.
     @Test
     @Config(qualifiers = TV)
     fun searchOnTv() = shot("browse-search-tv", SearchRoute("northern lights"), wait = "Northern Lights")
@@ -656,7 +656,12 @@ class BrowseScreenshots : Screenshots() {
     /** Idle TV Search: alphabet pad on the left, Popular posters filling the right (Melvin, 2026-12-15). */
     @Test
     @Config(qualifiers = TV)
-    fun searchOnTvIdle() = shot("browse-search-tv-idle", SearchRoute(""), wait = text(R.string.search_popular))
+    fun searchOnTvIdle() = shot(
+        "browse-search-tv-idle",
+        SearchRoute(""),
+        // The Quiet Season's sample rating arrives with its poster, after the Popular heading.
+        wait = "8.2",
+    )
 
     @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
 

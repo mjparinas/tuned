@@ -30,6 +30,22 @@ class SearchDiscoverTest {
         assertEquals(emptyList<SearchPoster>(), interleaveDiscover(emptyList(), emptyList()))
     }
 
+    @Test
+    fun sameLabelAndIdFromDifferentCopiesHaveDistinctKeys() {
+        val movie = film(1, "Alpha")
+        val first = SearchPoster.Movie(SearchHit(movie, sourceName = "Cinema", sourceIndex = 1))
+        val second = SearchPoster.Movie(SearchHit(movie, sourceName = "Cinema", sourceIndex = 2))
+        assertEquals(2, setOf(first.key, second.key).size)
+    }
+
+    @Test
+    fun trendingPromotesMatchesAndKeepsLocalFillWithoutDuplicates() {
+        val local = interleaveDiscover(listOf(film(1, "Alpha"), film(2, "Beta")), emptyList())
+        val trending = listOf(local.last())
+        assertEquals(listOf(local.last(), local.first()), prioritizeTrending(trending, local))
+        assertEquals(local, prioritizeTrending(emptyList(), local))
+    }
+
     private fun film(
         id: Long,
         name: String,

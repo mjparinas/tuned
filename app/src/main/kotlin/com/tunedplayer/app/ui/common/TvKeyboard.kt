@@ -10,13 +10,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,7 +22,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -43,13 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
@@ -329,9 +323,7 @@ fun TvSearchKeyboard(
     text: String,
     onChange: (String) -> Unit,
     firstKey: FocusRequester,
-    recent: List<String>,
-    onRecent: (String) -> Unit,
-    onForgetRecent: (String) -> Unit,
+    history: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -351,42 +343,7 @@ fun TvSearchKeyboard(
                 firstKey = firstKey,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (recent.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.search_recent),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 2.dp, top = 12.dp, bottom = 4.dp),
-                )
-                LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                    items(recent, key = { it }) { words ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 40.dp)
-                                .focusRing(RectangleShape, MaterialTheme.colorScheme.primary)
-                                .clickable(onClickLabel = stringResource(R.string.search_recent_again)) {
-                                    onRecent(words)
-                                }.padding(start = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                words,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { onForgetRecent(words) }) {
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.search_recent_remove, words),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            history()
         }
     }
 }

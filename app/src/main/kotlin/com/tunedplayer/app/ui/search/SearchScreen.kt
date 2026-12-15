@@ -77,7 +77,10 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.player.FlipContext
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.ui.browse.FavouriteButton
+import com.tunedplayer.app.ui.browse.ListPicker
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.browse.matchFilms
+import com.tunedplayer.app.ui.browse.matchSeries
 import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
 import com.tunedplayer.app.ui.browse.rememberListPicker
 import com.tunedplayer.app.ui.browse.rememberShowArt
@@ -133,6 +136,8 @@ data class SearchHit<T>(
     val row: T,
     val login: Credentials? = null,
     val sourceName: String? = null,
+    /** Saved playlist position, independent of display names. Zero is the active copy. */
+    val sourceIndex: Int = 0,
 )
 
 /** One search across Live TV, Movies and Shows, typed or spoken (also what the Assistant and TV remote open). */
@@ -313,7 +318,7 @@ class SearchViewModel(
                 .ids()
                 .toSet()
         var missing = 0
-        for (login in container.credentials.saved()) {
+        for ((index, login) in container.credentials.saved().withIndex()) {
             if (active != null && login.samePlaylist(active)) continue
             val snap = container.playlistCopies.openForSearch(login)
             if (snap == null) {
@@ -336,10 +341,10 @@ class SearchViewModel(
                         sections.guide,
                     )
                 val label = login.label
-                channels += found.channels.filter { it.id !in hiddenChannels }.map { SearchHit(it, login, label) }
-                movies += found.movies.map { SearchHit(it, login, label) }
-                shows += found.shows.map { SearchHit(it, login, label) }
-                guide += found.guide.filter { it.itemId !in hiddenChannels }.map { SearchHit(it, login, label) }
+                channels += found.channels.filter { it.id !in hiddenChannels }.map { SearchHit(it, login, label, index + 1) }
+                movies += found.movies.map { SearchHit(it, login, label, index + 1) }
+                shows += found.shows.map { SearchHit(it, login, label, index + 1) }
+                guide += found.guide.filter { it.itemId !in hiddenChannels }.map { SearchHit(it, login, label, index + 1) }
             }
         }
         OtherPlaylists(channels, movies, shows, guide, missing)
@@ -361,10 +366,7 @@ class SearchViewModel(
                 emit(emptyList())
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /**
-     * Popular films and shows for Search everything's empty TV grid (Melvin, 2026-12-15): highest TMDB score first,
-     * unrated last, interleaved so the right panel fills on first open without waiting for a query.
-     */
+    /** Show local titles immediately, then put this week's available trending titles first. */
     val discover: StateFlow<List<SearchPoster>> =
         container.settings.settings
             .map { it.hiddenKeys() to it.showAdult }
@@ -386,7 +388,21 @@ class SearchViewModel(
                                 limit = DISCOVER_LIMIT,
                             )
                         }.getOrDefault(emptyList())
-                    emit(interleaveDiscover(movies, shows))
+                    val local = interleaveDiscover(movies, shows)
+                    emit(local)
+                    if (!container.metadata.hasKey()) return@flow
+                    container.quietStart.await()
+                    val items = container.db.items()
+                    val films =
+                        attempt("Search", "Couldn't match trending movies") {
+                            items.matchFilms(container.metadata.trendingWanted(tv = false), hidden, adult, DISCOVER_LIMIT)
+                        }.getOrDefault(emptyList())
+                    val series =
+                        attempt("Search", "Couldn't match trending shows") {
+                            items.matchSeries(container.metadata.trendingWanted(tv = true), hidden, adult, DISCOVER_LIMIT)
+                        }.getOrDefault(emptyList())
+                    val trending = interleaveDiscover(films, series)
+                    if (trending.isNotEmpty()) emit(prioritizeTrending(trending, local))
                 }
             }.catch { e ->
                 AppLog.w("Search", "Couldn't load popular titles", e)
@@ -473,6 +489,11 @@ class SearchViewModel(
     }
 }
 
+internal fun prioritizeTrending(
+    trending: List<SearchPoster>,
+    local: List<SearchPoster>,
+): List<SearchPoster> = (trending + local).distinctBy { it.key }
+
 /** Films and shows interleaved so Popular never looks like only one kind. */
 internal fun interleaveDiscover(
     movies: List<ItemEntity>,
@@ -526,7 +547,6 @@ fun SearchScreen(
     // Leaving for a result or going back keeps what was found as a recent search.
     DisposableEffect(vm) { onDispose { vm.keepSearch() } }
     val recent by vm.recent.collectAsStateWithLifecycle()
-    val discover by vm.discover.collectAsStateWithLifecycle()
     val switchingTo by vm.switchingTo.collectAsStateWithLifecycle()
     val ready = Search.ready(text)
     val shortQuery = text.isNotBlank() && !ready
@@ -610,22 +630,22 @@ fun SearchScreen(
                     text = text,
                     onChange = onQuery,
                     firstKey = keyboardFocus,
-                    recent = recent,
-                    onRecent = onQuery,
-                    onForgetRecent = vm::forgetSearch,
+                    history = {
+                        if (recent.isNotEmpty()) IdleSearch(recent, onQuery, vm::forgetSearch, vm::clearSearches)
+                    },
                 )
                 TvSearchPosterPanel(
                     text = text,
                     shortQuery = shortQuery,
                     results = results,
-                    discover = discover,
+                    discover = if (text.isBlank()) vm.discover.collectAsStateWithLifecycle().value else emptyList(),
+                    favourites = favourites,
                     times = times,
                     switchingTo = switchingTo,
                     resultsFocus = resultsFocus,
                     onOpenFrom = vm::openFrom,
                     onPlay = onPlay,
                     onOpenShow = onOpenShow,
-                    onOpenMovie = onOpenMovie,
                     onOpenGuide = onOpenGuide,
                     modifier = Modifier.weight(1f).fillMaxSize(),
                 )
@@ -737,30 +757,7 @@ internal fun SearchBody(
                 return firstResultFocus.also { firstResultFocus = null }
             }
             section(R.string.tab_live, r.channels, firstItemFocus = claimFirstResultFocus(r.channels)) { hit, rowMod ->
-                val c = hit.row
-                val favourite = hit.login == null && c.id in favourites
-                ResultRow(
-                    c.name,
-                    c.nowTitle ?: c.groupName,
-                    c.logo,
-                    source = SearchSource.LIVE,
-                    playlistName = hit.sourceName,
-                    onClickLabel = stringResource(R.string.a11y_play),
-                    modifier = rowMod,
-                    trailing = {
-                        if (hit.login == null) {
-                            FavouriteButton(favourite, rememberFavouriteOrPick(c.id, favourite, listPicker))
-                        }
-                    },
-                ) {
-                    onOpenFrom(hit.login) {
-                        // Keep Search's channel hits as next/previous ([FlipContext]), not the whole category.
-                        if (hit.login == null) {
-                            FlipContext.arm(r.channels.mapNotNull { h -> h.row.id.takeIf { h.login == null } })
-                        }
-                        onPlay(c.id)
-                    }
-                }
+                ChannelResult(hit, r, favourites, listPicker, rowMod, onOpenFrom, onPlay)
             }
             // Films play on tap/OK (UHF's extra Play step); details stay on a long press on the phone.
             section(R.string.tab_movies, r.movies, firstItemFocus = claimFirstResultFocus(r.movies)) { hit, rowMod ->
@@ -794,35 +791,11 @@ internal fun SearchBody(
             }
             // Programmes on now play their channel; later ones open the channel's guide, where a bell sets a reminder.
             section(R.string.search_in_guide, r.guide, firstItemFocus = claimFirstResultFocus(r.guide)) { hit, rowMod ->
-                val p = hit.row
-                val onNow = p.start <= r.now
-                ResultRow(
-                    Titles.display(p.title),
-                    guideWhenLabel(p, onNow, times),
-                    p.logo,
-                    source = SearchSource.GUIDE,
-                    playlistName = hit.sourceName,
-                    initialsOf = p.channelName,
-                    onClickLabel = stringResource(if (onNow) R.string.a11y_play else R.string.a11y_details),
-                    modifier = rowMod,
-                ) {
-                    onOpenFrom(hit.login) {
-                        if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
-                    }
-                }
+                GuideResult(hit, r.now, times, rowMod, onOpenFrom, onPlay, onOpenGuide)
             }
             if (r.done && r.notDownloaded > 0) {
                 item(key = "not-downloaded") {
-                    Text(
-                        pluralStringResource(
-                            R.plurals.search_playlists_not_downloaded,
-                            r.notDownloaded,
-                            r.notDownloaded,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, top = 16.dp, end = 4.dp),
-                    )
+                    MissingPlaylists(r.notDownloaded)
                 }
             }
         }
@@ -923,4 +896,82 @@ private fun ResultRow(
         }
         trailing()
     }
+}
+
+@Composable
+internal fun ChannelResult(
+    hit: SearchHit<ChannelWithNow>,
+    r: SearchViewModel.Results,
+    favourites: Set<Long>,
+    listPicker: ListPicker,
+    rowMod: Modifier,
+    onOpenFrom: (Credentials?, () -> Unit) -> Unit,
+    onPlay: (Long) -> Unit,
+) {
+    val c = hit.row
+    val favourite = hit.login == null && c.id in favourites
+    ResultRow(
+        c.name,
+        c.nowTitle ?: c.groupName,
+        c.logo,
+        source = SearchSource.LIVE,
+        playlistName = hit.sourceName,
+        onClickLabel = stringResource(R.string.a11y_play),
+        modifier = rowMod,
+        trailing = {
+            if (hit.login == null) {
+                FavouriteButton(favourite, rememberFavouriteOrPick(c.id, favourite, listPicker))
+            }
+        },
+    ) {
+        onOpenFrom(hit.login) {
+            // Keep Search's channel hits as next/previous ([FlipContext]), not the whole category.
+            if (hit.login == null) {
+                FlipContext.arm(r.channels.mapNotNull { h -> h.row.id.takeIf { h.login == null } })
+            }
+            onPlay(c.id)
+        }
+    }
+}
+
+@Composable
+internal fun GuideResult(
+    hit: SearchHit<GuideHit>,
+    now: Long,
+    times: TimeLabels,
+    rowMod: Modifier,
+    onOpenFrom: (Credentials?, () -> Unit) -> Unit,
+    onPlay: (Long) -> Unit,
+    onOpenGuide: (Long) -> Unit,
+) {
+    val p = hit.row
+    val onNow = p.start <= now
+    ResultRow(
+        Titles.display(p.title),
+        guideWhenLabel(p, onNow, times),
+        p.logo,
+        source = SearchSource.GUIDE,
+        playlistName = hit.sourceName,
+        initialsOf = p.channelName,
+        onClickLabel = stringResource(if (onNow) R.string.a11y_play else R.string.a11y_details),
+        modifier = rowMod,
+    ) {
+        onOpenFrom(hit.login) {
+            if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
+        }
+    }
+}
+
+@Composable
+internal fun MissingPlaylists(count: Int) {
+    Text(
+        pluralStringResource(
+            R.plurals.search_playlists_not_downloaded,
+            count,
+            count,
+        ),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 16.dp, end = 4.dp),
+    )
 }
