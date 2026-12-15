@@ -57,6 +57,20 @@ class TraktScrobblerTest {
         assertEquals("stop" to 95.0, sent.last())
     }
 
+    @Test
+    fun `a pause in the credits is a stop, so Trakt counts it watched rather than turning it down`() {
+        scrobbler.attach(player)
+        scrobbler.onPlaybackStateChanged(Player.STATE_READY)
+        position = 600_000L // 25%
+        scrobbler.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        position = 2_227_200L // 92.8%
+        scrobbler.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        // Closing while still paused: the play was already counted, so nothing more goes out.
+        scrobbler.release()
+
+        assertEquals(listOf("start" to 0.0, "pause" to 25.0, "stop" to 92.8), sent)
+    }
+
     private fun at(
         item: Int,
         positionMs: Long,

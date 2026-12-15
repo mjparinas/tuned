@@ -9,6 +9,7 @@ import {
     type SignInCode,
     Trakt,
     traktFromBackup,
+    traktAction,
     traktProgress,
     traktScrobbleFromBackup,
     WATCHED_PAGE,
@@ -125,6 +126,29 @@ test("scrobbles with the cleaned name, skips tiny spots, and renews a token near
     await trakt.setScrobble(false);
     assert.equal(await trakt.scrobble("start", { type: "movie", title: "Paper Boats" }, 0), "ok");
     assert.equal(sent.length, 3);
+});
+
+test("a pause from the watched mark goes to Trakt as a stop, which Trakt counts as watched", async () => {
+    const sent: string[] = [];
+    const { trakt } = setup({
+        "POST /scrobble/start": () => ({ status: 201, body: {} }),
+        "POST /scrobble/pause": (body) => (sent.push(`pause ${JSON.parse(body).progress}`), { status: 201, body: {} }),
+        "POST /scrobble/stop": (body) => (sent.push(`stop ${JSON.parse(body).progress}`), { status: 201, body: {} }),
+    });
+    await trakt.adopt({ access: "a1", refresh: "r1", expiresAt: 1_000_000 + 90 * DAY, username: "robin" });
+    // Trakt answers a pause at 80% or more with "progress_too_high" (HTTP 422; SHIELD report, 2026-12-13).
+    assert.equal(await trakt.scrobble("pause", { type: "movie", title: "Paper Boats" }, 25), "ok");
+    assert.equal(await trakt.scrobble("pause", { type: "movie", title: "Paper Boats" }, 92.8), "ok");
+    // Closing while still paused: that play was already counted, so nothing more goes out.
+    assert.equal(await trakt.scrobble("stop", { type: "movie", title: "Paper Boats" }, 92.8), "ok");
+    assert.deepEqual(sent, ["pause 25", "stop 92.8"]);
+    // Played on and closed: a new stop is sent as usual.
+    assert.equal(await trakt.scrobble("start", { type: "movie", title: "Paper Boats" }, 92.8), "ok");
+    assert.equal(await trakt.scrobble("stop", { type: "movie", title: "Paper Boats" }, 97), "ok");
+    assert.deepEqual(sent, ["pause 25", "stop 92.8", "stop 97"]);
+    assert.equal(traktAction("pause", 79.99), "pause");
+    assert.equal(traktAction("pause", 80), "stop");
+    assert.equal(traktAction("start", 92.8), "start");
 });
 
 test("a refresh Trakt refuses signs out; the network failing is offline and never throws", async () => {
