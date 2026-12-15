@@ -1,6 +1,44 @@
 {
   "releases": [
     {
+      "version": "2.50.0",
+      "date": "2026-12-14",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Polish Live events hub for phone and TV"
+        },
+        {
+          "kind": "new",
+          "text": "Separate playlist and guide refresh on Android and TV"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop retrying a title TMDB turns down in Top rated"
+        },
+        {
+          "kind": "fixed",
+          "text": "Share metadata misses and batch shared-cache uploads"
+        },
+        {
+          "kind": "fixed",
+          "text": "Send Trakt a stop, not a pause, from 80%"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Home's visible counts under SQLite's 999-variable limit"
+        },
+        {
+          "kind": "fixed",
+          "text": "Align Live events titles when team badges show"
+        },
+        {
+          "kind": "fixed",
+          "text": "Resolve Live events team badges from nicknames"
+        }
+      ]
+    },
+    {
       "version": "2.49.1",
       "date": "2026-12-14",
       "changes": [
