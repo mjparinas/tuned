@@ -50,6 +50,8 @@ export const zh: Strings = {
     searchHint: "输入以搜索频道、电影和剧集",
     noResults: "没有匹配的内容。",
     refreshNow: "立即刷新",
+    refreshPlaylist: "刷新播放列表",
+    refreshGuide: "刷新节目单",
     refreshing: "正在刷新…",
     upToDate: (when: string) => `已是最新，${when}刷新`,
     refreshFailed: "上次刷新没有完成。",

@@ -442,14 +442,17 @@ class MetadataRepository(
                 withContext(Dispatchers.IO) { download(cacheKey, Tmdb.query(name), tv, full, apiKey, old) }
             } catch (e: TooManyRequests) {
                 throw e
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                // Not silent: a report's "TMDB isn't answering" should say what TMDB (or the network) did.
+                AppLog.i(TAG) { "TMDB lookup failed (${e.javaClass.simpleName}: ${e.message})" }
                 null
-            } catch (_: SerializationException) {
+            } catch (e: SerializationException) {
+                AppLog.i(TAG) { "TMDB's answer couldn't be read (${e.javaClass.simpleName})" }
                 null
             } ?: return old?.takeIf { it.found }?.toMetadata() // offline: what the device had
         val row = downloaded.entity
         dao.upsert(row)
-        shareSummary(row, downloaded.genreIds)
+        if (downloaded.share) shareSummary(row, downloaded.genreIds)
         return row.takeIf { it.found }?.toMetadata()
     }
 
@@ -566,8 +569,20 @@ class MetadataRepository(
         old: MetadataEntity?,
     ): Downloaded {
         val now = System.currentTimeMillis()
+        // A provider's film with no name would search TMDB for nothing: there is nothing to find, so don't ask.
+        if (query.title.isBlank()) return notFoundDownload(cacheKey, query.title, now, share = false)
         val knownId = old?.takeIf { it.found && it.tmdbId > 0 }?.tmdbId
-        val hit = resolveDownloadHit(knownId, old, query, tv, key, full) ?: return notFoundDownload(cacheKey, query.title, now)
+        val hit =
+            try {
+                resolveDownloadHit(knownId, old, query, tv, key, full)
+            } catch (e: Refused) {
+                // TMDB answered, but turned this title's search down (a 4xx such as 422). That is TMDB's answer for this
+                // title, not TMDB being down: kept as "nothing found" so Top rated stops asking on every fill (a SHIELD
+                // report, 2026-12-13). A title the device already matched keeps its answer.
+                if (old?.found == true) throw e
+                AppLog.i(TAG) { "TMDB turned down a title's search (${e.message}); kept as nothing found" }
+                return notFoundDownload(cacheKey, query.title, now, share = false)
+            } ?: return notFoundDownload(cacheKey, query.title, now)
         val locale = Locale.getDefault()
         val language = locale.language
         // One details ask when the page needs it; skip search above when [old] already had the TMDB id for a full page.
@@ -626,8 +641,10 @@ class MetadataRepository(
         cacheKey: String,
         title: String,
         now: Long,
+        share: Boolean = true,
     ): Downloaded = Downloaded(
         MetadataEntity(cacheKey, false, false, 0, title, null, null, null, null, null, "", null, "", null, now),
+        share = share,
     )
 
     private fun buildDownloadedEntity(assembly: DownloadAssembly): MetadataEntity {
@@ -726,6 +743,8 @@ class MetadataRepository(
     private data class Downloaded(
         val entity: MetadataEntity,
         val genreIds: List<Int> = emptyList(),
+        /** False for a "nothing found" TMDB never searched for or turned down: kept on this device, not shared. */
+        val share: Boolean = true,
     )
 
     /** A season's episodes the device already has, by episode number, without asking the network. */
@@ -876,18 +895,28 @@ class MetadataRepository(
                 .build()
         http.newCall(request).execute().use { response ->
             val error =
-                when (response.code) {
-                    HTTP_NOT_FOUND -> NotFound()
-                    HTTP_TOO_MANY -> TooManyRequests()
-                    else -> if (!response.isSuccessful) IOException("TMDB answered ${response.code}") else null
+                when {
+                    response.code == HTTP_NOT_FOUND -> NotFound()
+                    response.code == HTTP_TOO_MANY -> TooManyRequests()
+                    response.isSuccessful -> null
+                    response.code in HTTP_CLIENT_ERRORS && response.code !in HTTP_NOT_THE_TITLE -> Refused(response.code)
+                    else -> IOException("TMDB answered ${response.code}")
                 }
             if (error != null) throw error
             return json.decodeFromString(response.body.string())
         }
     }
 
+    /**
+     * TMDB turned the request itself down (400, 404, 422 and the like): an answer about what was asked, not TMDB being
+     * down. The app's key (401, 403), a proxy (407), a timeout (408) and 429 are never this ([HTTP_NOT_THE_TITLE]).
+     */
+    private open class Refused(
+        code: Int,
+    ) : IOException("TMDB answered $code")
+
     /** TMDB has nothing at that link: an answer, not a failure. */
-    private class NotFound : IOException("TMDB answered 404")
+    private class NotFound : Refused(HTTP_NOT_FOUND)
 
     /** TMDB said to slow down: [TitleRatings] waits and resumes rather than giving up. */
     private class TooManyRequests : IOException("TMDB answered 429")
@@ -1025,6 +1054,10 @@ class MetadataRepository(
         const val KEEP_SCORES_MS = 7L * 24 * 3_600_000
         const val HTTP_NOT_FOUND = 404
         const val HTTP_TOO_MANY = 429
+        val HTTP_CLIENT_ERRORS = 400..499
+
+        /** Client errors about the app or the connection rather than the title asked about. */
+        val HTTP_NOT_THE_TITLE = setOf(401, 403, 407, 408, HTTP_TOO_MANY)
     }
 }
 
@@ -1043,12 +1076,12 @@ private fun MetadataEntity.withMdblistScores(
 
 /** How asking TMDB about one title for Top rated went ([MetadataRepository.ask]). */
 enum class RatingAsk {
-    /** An answer is on the device (found or not). */
+    /** An answer is on the device: found, nothing found, or a search TMDB turned down (a 4xx about the title). */
     ANSWERED,
 
     /** TMDB answered 429; wait and try again. */
     RATE_LIMITED,
 
-    /** Offline or another failure; nothing cached. */
+    /** Offline, a timeout, a 5xx, the app's key refused, or an unreadable answer; nothing cached. */
     FAILED,
 }

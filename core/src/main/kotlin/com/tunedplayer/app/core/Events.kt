@@ -67,7 +67,8 @@ object Events {
     private val americanFootball = Regex("""\b(nfl|super bowl|cfl|college football)\b""", RegexOption.IGNORE_CASE)
     private val soccer =
         Regex(
-            """\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league)\b""",
+            """\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league|""" +
+                """europa league|nwsl|afc|wfc|fc)\b""",
             RegexOption.IGNORE_CASE,
         )
     private val tennis = Regex("""\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b""", RegexOption.IGNORE_CASE)
@@ -116,7 +117,8 @@ object Events {
 
     /**
      * Which sport glyph an event title should wear. Combat (open gloves) is checked before boxing so "UFC" never
-     * picks closed gloves; a bare match with no sport words falls to [Sport.OTHER] (trophy).
+     * picks closed gloves; a bare match with no sport words uses known team nicknames ([TeamNicknames]), else
+     * [Sport.OTHER] (trophy).
      */
     fun sportKind(title: String): Sport {
         val t = clean(title)
@@ -130,7 +132,7 @@ object Events {
             soccer.containsMatchIn(t) -> Sport.SOCCER
             tennis.containsMatchIn(t) -> Sport.TENNIS
             baseball.containsMatchIn(t) -> Sport.BASEBALL
-            else -> Sport.OTHER
+            else -> TeamNicknames.sportFromTitle(t) ?: Sport.OTHER
         }
     }
 

@@ -140,27 +140,7 @@ class SyncRepository(
             plan.steps = SyncProgress.planFor(currentLogin(), headerGuide.exists())
             val programmes = attempt(TAG_SYNC, "Guide refresh failed") { refreshGuideLocked(plan::report) }.getOrElse { 0 } // not fatal
             if (programmes > 0) AppLog.i(TAG_SYNC) { "Guide saved: $programmes programmes" }
-            // A portal's or media server's films and shows come last: Live TV and the guide are ready first.
-            when (currentLogin()?.kind) {
-                Credentials.Kind.Stalker -> {
-                    attempt(TAG_SYNC, "The portal's films and shows failed") { refreshPortalLibrary(plan::report) }
-                }
-
-                Credentials.Kind.Plex, Credentials.Kind.Jellyfin, Credentials.Kind.Emby -> {
-                    attempt(TAG_SYNC, "The media server's films and shows failed") { mediaSync.refreshLibrary(plan::report) }
-                }
-
-                else -> {}
-            }
-            // Country skip / lazy episodes can leave hundreds of MB of free pages; compact here so Reclaim isn't needed.
-            // Small freelists stay for the next side-table write (docs/decisions/speed.md). Not fatal if it fails.
-            attempt(TAG_SYNC, "Database compact after refresh failed") {
-                val free = DatabaseVacuum.freeBytes(db)
-                if (free < DatabaseVacuum.AUTO_MIN_FREE_BYTES) return@attempt
-                plan.steps = plan.steps + SyncProgress.Step.Compact
-                plan.report(SyncProgress(SyncProgress.Step.Compact))
-                DatabaseVacuum.run(db)
-            }
+            finishPlaylistExtras(plan)
             val sizeAfter = DatabaseVacuum.onDiskBytes(db)
             val seconds = (System.currentTimeMillis() - startedAt) / 1_000
             AppLog.i(TAG_SYNC) {
@@ -171,12 +151,67 @@ class SyncRepository(
         }
     }
 
+    /**
+     * Channels, movies and shows only — skips the guide. Settings › Refresh playlist and the scheduled playlist
+     * period use this so a guide refresh stays its own download ([refreshGuide]).
+     */
+    suspend fun refreshPlaylist(progress: (SyncProgress) -> Unit = {}): Int = offMain {
+        lock.withLock {
+            val startedAt = System.currentTimeMillis()
+            val sizeBefore = DatabaseVacuum.onDiskBytes(db)
+            AppLog.i(TAG_SYNC) { "Playlist refresh started (database ${DatabaseVacuum.formatBytes(sizeBefore)})" }
+            val login = currentLogin()
+            val plan = Plan(progress)
+            plan.steps =
+                SyncProgress.plan(
+                    fromFile = login?.kind == Credentials.Kind.File,
+                    xtream = login?.kind == Credentials.Kind.Xtream,
+                    portal = login?.kind == Credentials.Kind.Stalker || login?.kind?.isMediaServer == true,
+                    guide = false,
+                )
+            plan.start()
+            val items = refreshPlaylistLocked(plan::report)
+            finishPlaylistExtras(plan)
+            val sizeAfter = DatabaseVacuum.onDiskBytes(db)
+            val seconds = (System.currentTimeMillis() - startedAt) / 1_000
+            AppLog.i(TAG_SYNC) {
+                "Playlist refresh completed in ${seconds}s: $items streams " +
+                    "(database ${DatabaseVacuum.formatBytes(sizeBefore)} → ${DatabaseVacuum.formatBytes(sizeAfter)})"
+            }
+            items
+        }
+    }
+
     suspend fun refreshGuide(progress: (SyncProgress) -> Unit = {}): Int = offMain {
         lock.withLock {
             val plan = Plan(progress)
             plan.steps = SyncProgress.GUIDE
             plan.start()
             refreshGuideLocked(plan::report)
+        }
+    }
+
+    /** Portal / media-server library and optional compact after the playlist (or full) import. */
+    private suspend fun finishPlaylistExtras(plan: Plan) {
+        when (currentLogin()?.kind) {
+            Credentials.Kind.Stalker -> {
+                attempt(TAG_SYNC, "The portal's films and shows failed") { refreshPortalLibrary(plan::report) }
+            }
+
+            Credentials.Kind.Plex, Credentials.Kind.Jellyfin, Credentials.Kind.Emby -> {
+                attempt(TAG_SYNC, "The media server's films and shows failed") { mediaSync.refreshLibrary(plan::report) }
+            }
+
+            else -> {}
+        }
+        // Country skip / lazy episodes can leave hundreds of MB of free pages; compact here so Reclaim isn't needed.
+        // Small freelists stay for the next side-table write (docs/decisions/speed.md). Not fatal if it fails.
+        attempt(TAG_SYNC, "Database compact after refresh failed") {
+            val free = DatabaseVacuum.freeBytes(db)
+            if (free < DatabaseVacuum.AUTO_MIN_FREE_BYTES) return@attempt
+            plan.steps = plan.steps + SyncProgress.Step.Compact
+            plan.report(SyncProgress(SyncProgress.Step.Compact))
+            DatabaseVacuum.run(db)
         }
     }
 

@@ -59,6 +59,8 @@ export const pl: Strings = {
     searchHint: "Pisz, aby szukać kanałów, filmów i seriali",
     noResults: "Brak wyników.",
     refreshNow: "Odśwież teraz",
+    refreshPlaylist: "Odśwież playlistę",
+    refreshGuide: "Odśwież program",
     refreshing: "Odświeżanie…",
     upToDate: (when: string) => `Aktualne, odświeżono ${when}`,
     refreshFailed: "Ostatnie odświeżanie się nie zakończyło.",

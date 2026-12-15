@@ -94,13 +94,18 @@ class SportsRepository(
                         val title = parts[1]
                         val date = parts[2]
                         val sport = SportsDb.sportParam(Events.sportKind(title))
-                        val sides = SportsDb.parseSides(title)
+                        val sides = SportsDb.parseSides(title)?.let { SportsDb.expandSides(it) }
                         var best: SportsDb.UpstreamEvent? = null
                         if (sport != null) {
                             best = SportsDb.bestMatch(title, date, loadList(SportsDb.eventsDayUrl(apiKey, date, sport)))
                         }
                         if (best == null && sides != null) {
-                            best = SportsDb.bestMatch(title, date, loadList(SportsDb.searchEventsUrl(apiKey, sides.left, sides.right)))
+                            best =
+                                SportsDb.bestMatch(
+                                    title,
+                                    date,
+                                    loadList(SportsDb.searchEventsUrl(apiKey, sides.left, sides.right)),
+                                )
                         }
                         SportsDb.toRow(key, best, now())
                     }

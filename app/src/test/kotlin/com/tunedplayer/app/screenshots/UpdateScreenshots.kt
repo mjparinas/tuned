@@ -111,10 +111,10 @@ private fun BusyRows() {
         SettingRow(stringResource(R.string.tuned_account_backup_now), stringResource(R.string.tuned_account_backed_up))
         SettingRow(stringResource(R.string.tuned_account_try_again), stringResource(R.string.tuned_account_backup_failed))
         SettingRow(
-            stringResource(R.string.settings_refresh_now),
+            stringResource(R.string.settings_refresh_playlist),
             SyncText.describe(context, SyncProgress(SyncProgress.Step.DownloadPlaylist, 6_200_000, 18_500_000)),
         ) { RowSpinner() }
-        SettingRow(stringResource(R.string.settings_refresh_now), stringResource(R.string.settings_refresh_cancelled))
+        SettingRow(stringResource(R.string.settings_refresh_guide), stringResource(R.string.settings_refresh_cancelled))
         SettingRow(stringResource(R.string.settings_clear_history), stringResource(R.string.settings_history_cleared))
         SettingRow(stringResource(R.string.trakt_import), stringResource(R.string.trakt_import_films)) { RowSpinner() }
         SettingRow(stringResource(R.string.trakt_import), stringResource(R.string.trakt_import_marking, 42, 318)) { RowSpinner() }

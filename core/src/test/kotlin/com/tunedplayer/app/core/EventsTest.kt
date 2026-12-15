@@ -37,7 +37,12 @@ class EventsTest {
         assertEquals(Events.Sport.BOXING, Events.sportKind("PPV 3: Boxing Final 12/25 9PM ET"))
         assertEquals(Events.Sport.HOCKEY, Events.sportKind("NHL: Leafs vs. Canucks"))
         assertEquals(Events.Sport.MOTORSPORT, Events.sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"))
-        assertEquals(Events.Sport.OTHER, Events.sportKind("Leafs vs. Canucks"))
+        assertEquals(Events.Sport.HOCKEY, Events.sportKind("Leafs vs. Canucks"))
+        assertEquals(Events.Sport.AMERICAN_FOOTBALL, Events.sportKind("Steelers vs. Jaguars"))
+        assertEquals(Events.Sport.BASKETBALL, Events.sportKind("BULLS VS MIA - HEAT"))
+        assertEquals(Events.Sport.SOCCER, Events.sportKind("Liverpool vs. AFC Bournemouth"))
+        assertEquals(Events.Sport.SOCCER, Events.sportKind("Washington Spirit vs. Vancouver Rise FC Academy"))
+        assertEquals(Events.Sport.OTHER, Events.sportKind("Bayern vs. Barcelona"))
     }
 
     @Test

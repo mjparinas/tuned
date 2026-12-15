@@ -53,6 +53,8 @@ export const en = {
     searchHint: "Type to search channels, movies, shows and what's on",
     noResults: "Nothing matches.",
     refreshNow: "Refresh now",
+    refreshPlaylist: "Refresh playlist",
+    refreshGuide: "Refresh guide",
     refreshing: "Refreshing…",
     upToDate: (when: string) => `Up to date, refreshed ${when}`,
     refreshFailed: "The last refresh didn't finish.",

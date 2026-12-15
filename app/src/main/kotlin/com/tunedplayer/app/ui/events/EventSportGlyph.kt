@@ -1,6 +1,9 @@
 package com.tunedplayer.app.ui.events
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.SportsBaseball
@@ -13,7 +16,9 @@ import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.SportsTennis
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -53,12 +58,40 @@ fun EventSportGlyph(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     tint: Color = sport.palette().glyph,
+    contentDescription: String? = null,
 ) {
     val iconMod = modifier.size(size)
     if (sport == Events.Sport.BOXING) {
-        Icon(painterResource(R.drawable.ic_sport_boxing), contentDescription = null, tint = tint, modifier = iconMod)
+        Icon(painterResource(R.drawable.ic_sport_boxing), contentDescription = contentDescription, tint = tint, modifier = iconMod)
     } else {
-        Icon(sport.materialIcon(), contentDescription = null, tint = tint, modifier = iconMod)
+        Icon(sport.materialIcon(), contentDescription = contentDescription, tint = tint, modifier = iconMod)
+    }
+}
+
+/**
+ * Soft coloured tile + glyph — same language as For you live-event cards, sized for a list leading slot so the hub
+ * scans as sports at a glance (not a bare icon).
+ */
+@Composable
+fun EventSportTile(
+    sport: Events.Sport,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+) {
+    val palette = sport.palette()
+    Box(
+        modifier
+            .size(size)
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.tile),
+        contentAlignment = Alignment.Center,
+    ) {
+        EventSportGlyph(
+            sport = sport,
+            size = size * 0.55f,
+            tint = palette.glyph,
+            contentDescription = sport.label(),
+        )
     }
 }
 

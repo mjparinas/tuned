@@ -62,4 +62,17 @@ class SyncSchedulerTest {
             work.getWorkInfos(WorkQuery.fromUniqueWorkNames("refresh-playlist", "refresh-guide")).get()
         assertTrue(periodic.all { it.state.isFinished || it.state == WorkInfo.State.CANCELLED })
     }
+
+    @Test
+    fun guideOnlyAndPlaylistOnlyEnqueueRequestedWork() = runBlocking {
+        scheduler.refreshNow(guideOnly = true)
+        assertTrue(scheduler.requestedPending.first())
+        scheduler.cancelRequested()
+        assertFalse(scheduler.requestedPending.first())
+
+        scheduler.refreshNow(playlistOnly = true)
+        assertTrue(scheduler.requestedPending.first())
+        scheduler.cancelRequested()
+        assertFalse(scheduler.requestedPending.first())
+    }
 }

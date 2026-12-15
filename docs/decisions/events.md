@@ -4,7 +4,7 @@ Melvin, 2026-11-17, from the app audit: a list of today's games, fights and pay-
 
 ## How it works
 
-- **Built from the guide** (`core/Events.kt`, with tests), and from channel names where the guide is empty (below). The guide covers now until 36 hours ahead. A programme counts as an event when:
+- **Built from the guide** (`core/Events.kt`, with tests), and from channel names where the guide is empty (below). The window is at least 36 hours ahead, and grows with Settings › Guide days (so ISO-dated slot names two days out still show). A programme counts as an event when:
   - its channel's name or category marks it as sport or pay-per-view (Sports, PPV, ESPN, TSN, DAZN, UFC and so on);
   - its title names a match ("Leafs vs. Canucks", "Arsenal v Chelsea", "Lakers @ Celtics") or an event ("UFC 312", "Grand Prix", "Final");
   - it isn't filler ("Highlights", "Countdown", "SportsCenter", "Paid Programming").
@@ -12,8 +12,9 @@ Melvin, 2026-11-17, from the app audit: a list of today's games, fights and pay-
 - **Tune** hands the title to [auto-tune](auto-tune.md). Auto-tune finds a working English stream for it, one connection at a time. Tune shows when the event is live or starts within the hour. Before that, the row has a bell instead.
 - **Follow** a team, league or fighter by typing it ("Canucks", "UFC", "Premier League"). It has to match a whole word, so "Can" doesn't match "Canucks". Events you follow come first. After each guide refresh, an alert is set before each followed event, using the guide's reminder lead time (Settings › Guide). Tapping the alert auto-tunes that event, even when another alert is on the same channel. Unfollowing takes away the alerts it set, except those another followed name still covers. Alerts are ordinary guide reminders (WorkManager jobs), so they survive restarts. On Android TV the type-to-follow box stays off (phone or website), and chips already followed can still be removed ([TV](tv.md)).
 - **From channel names when the guide lists nothing** (Melvin, 2026-11-25: "go ahead and build out the 2 small items"; `core/ChannelEvents.kt`, with tests). Providers rename event slots before each event ("PPV 7: UFC 312 10PM ET", "US| NHL 05: Leafs vs Canucks @ 7:00 PM EST", "DAZN 3 | Canelo vs Crawford Sat 9PM ET") in no one format, so for each sports or pay-per-view channel whose guide has no event in the next 36 hours, Tuned:
-  - takes the country ("US|") and slot label ("PPV 7:", "NHL 05 -") off the front, but keeps an event's own number ("UFC 312");
-  - reads the time from anywhere in the name ("10PM", "7:00 p.m.", "19:30", "19h30"), with a date ("11/26", "2026-11-26", "Nov 26"; month first, as North American providers write it, unless the first number can't be a month), a weekday ("Sat") and a zone (ET, PT, CT, MT, AT, GMT, UTC, UK, BST, CET, AEST) beside it. A time with no zone is in Settings › Guide › Time zone. A time with no date is the next one that hasn't ended, so "1AM" read at noon is tonight's; a second time for another coast ("10PM ET / 7PM PT") comes off too;
+  - takes the country ("US|"), a country-plus-tag ("US (Paramount 006)|", "US (P+) " with only a space), platform tags ("(Apple) (MLS) 002|", "(Victory+ 001)|", "(MX) (VIX 01)|"), status chips ("End|", "Next|", "Live|"), language sport labels ("Fotboll:", "Basket:"), and slot labels ("PPV 7:", "NHL 05 -") off the front, but keeps an event's own number ("UFC 312");
+  - when pipes remain after the time is removed ("Rockets vs. Nuggets | all | | 8K EXCLUSIVE | FR: …"), keeps the fixture segment and drops metadata tails;
+  - reads the time from anywhere in the name ("10PM", "7:00 p.m.", "19:30", "19h30", full ISO/SQL stamps with optional seconds/millis such as `(2026-12-16 15:00:00)` or `2026-11-21T11:50:00.000Z`, and European `21-11-2026 | 00:00 (GMT)`), with a date ("11/26", "2026-11-26", "21-11-2026", "Nov 26"; slash dates month-first as North American providers write them, unless the first number can't be a month; hyphenated four-digit years are day-first), a weekday ("Sat") and a zone (ET, PT, CT, MT, AT, GMT, UTC, UK, BST, CET, AEST) beside it. A time with no zone is in Settings › Guide › Time zone. A time with no date is the next one that hasn't ended, so "1AM" read at noon is tonight's; a second time for another coast ("10PM ET / 7PM PT") comes off too;
   - keeps what is left only if the same rules as the guide's titles call it an event, and the name was written as "slot: event", gives a time, or names a match ("Lakers @ Celtics"). So "PPV 7", "NFL 01 -- No Event --", "Sky Sports Main Event" and "Sky Sports Golf Open" are no event.
   - An event from a name lasts 3 hours, since the name only says when it starts. It joins the guide's event of the same title starting within 30 minutes (or any one, when the name gives no time), so the row counts both channels.
   - A name with no time is listed under Later today with "No time" where the time would be, and Tune instead of a bell, since it may be on now. It never sets an alert.
@@ -48,7 +49,11 @@ Sell the combination, not uniqueness of name parsing alone: Live events from the
 
 Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the match → see matching broadcasts → watch), without MultiView or live previews ([scope](scope.md), [auto-tune](auto-tune.md)).
 
-- The screen keeps the title **Live events** (not "Sports Hub"), with a short hub hint: pick a match, see matching channels, Tune tries them one at a time.
+- The screen keeps the title **Live events** (not "Sports Hub"). A short hub hint (pick a match → matching channels → Tune one at a time) shows with the **empty** state; when fixtures are on screen, the list and match sheet carry that job so the first viewport stays fixtures.
+- **Chrome distilled (2026-12-14):** timezone line is quiet metadata at the top; sport chips and fixture sections follow; **Follow** is a chip that expands the type field (phone) or TV phone/website hint, with followed names as chips — never a full text field above the list.
+- **Fixture row layout (2026-12-14):** each row stacks Live/time above the title (For you hierarchy), with a fixed leading slot — TheSportsDB badge pair when matched, otherwise the same coloured soft sport tile + glyph as For you — so the list scans as a sports hub before Tune. Row opens matching channels (TalkBack: “See matching channels”); the radar still Tunes. On a TV, start focus lands on the first fixture (or Follow when the list is empty); the match sheet’s Tune button takes start focus and dismisses with Back (no Cancel after Tune). Type roles: fixture **titleMedium**, Live/time **label**, league·channels **bodySmall**, section **labelLarge** — Roboto/Material only.
+- **Width classes (2026-12-14):** `ScreenLayout` drives the list — compact phones stay full-bleed; medium caps at 720 dp and slightly larger badges; expanded (tablet/TV) caps at 840 dp with larger sport art and a touch more row padding on TV. Match sheet body caps at 560 dp on phone/tablet and stays full-bleed inside `TvSafeArea` on TV ([large screens](large-screens.md)).
+- **Copy clarify (2026-12-14):** helper text uses the same name as the button (`Auto-tune` / local `tune_button`), not a shorthand “Tune”; empty/match-empty states name the recovery; nameless start times read **Time unknown**; sport-filter empty points at All / another sport; loading spinners announce for TalkBack.
 - Sport filter chips (All + kinds present on screen) use `Events.sportKind` labels — Soccer, Boxing, Combat sports, and so on.
 - Tapping a tunable row opens a **match sheet**: ranked playlist channels (guide hits and health first, quality labels when known). **Tune** still walks the full ranked list one connection at a time; tapping a row plays that channel alone. The radar button on the row still starts Tune immediately with the event's known channel ids preferred (same seed as the TV apps' `tuneEvent(title, channels)`).
 - After Tune lands on a working channel, the player offers **Save for next time?** — Add to favourites or Add to list — opt-in only, never auto-star.
@@ -60,8 +65,17 @@ Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule
 
 - Devices ask Tuned's shared cache first (`POST /api/sports/lookup`, flag `sportsdb_cache`), keyed `event|<normalized title>|<yyyy-MM-dd>` — the same fill-on-miss + contribute pattern as TMDB / MDBList ([player](player.md)).
 - On a cache miss Tuned fills from TheSportsDB (public free key `123`, or `THESPORTSDB_API_KEY` when set), stores the row, and answers. Clients that fetched TheSportsDB themselves (Tuned down, overloaded, or signed out) contribute back via `POST /api/sports/contribute` when Tuned recovers.
-- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. Process memory keeps recent answers so a minute refresh does not re-hit the API.
+- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. The leading art slot is a fixed width (two badges), so "Live" and titles stay vertically aligned when some rows have logos and others don't (Melvin, 2026-12-14). Process memory keeps recent answers so a minute refresh does not re-hit the API.
 - Scores / results stay out until a paid SportsDB (or other) tier is decided.
+
+## Nickname titles get badges too (2026-12-14)
+
+Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT") with no NFL/NBA word, so free-tier day queries skipped the sport and search against the nickname failed — the list fell back to the trophy glyph.
+
+- `TeamNicknames` (Android `:core`; mirrored in `devices/lib/sportsdb-nicknames.mjs` and `@tuned/shared/team-nicknames`) maps nicknames → sport + TheSportsDB-ish full name; `MIA - HEAT`-style sides strip the city abbrev first.
+- Android `Events.sportKind` and server `inferSport` use that map when league keywords are absent, so the day query gets `American_Football` / `Basketball` / …
+- Upstream search expands both sides to full names; match scoring also accepts nickname tokens against full SportsDB team names. Shared nicknames across leagues (Panthers, Jets, Giants, …) only resolve when the opponent locks the sport.
+- TV `sportKind` stays keyword-only so Tizen's first-paint `index-*` chunk keeps the Chromium 69 budget; `sportKindWithNicknames` is ready for lazy Live events / SportsDB enrichment on TV.
 
 ## Not done
 

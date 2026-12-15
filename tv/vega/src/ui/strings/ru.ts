@@ -59,6 +59,9 @@ export const ru: Strings = {
     accountSignOut: "Выйти из аккаунта",
     playlistTitle: "Плейлист",
     refreshNow: "Обновить каналы, фильмы и сериалы",
+    refreshPlaylist: "Обновить плейлист",
+    refreshGuide: "Обновить телегид",
+    guideRefreshed: "Телегид актуален.",
     refreshEveryValue: (hours: number) => (hours <= 0 ? "Выкл." : hours === 1 ? "1 час" : `${hours} ч`),
     refreshEveryHint:
         "Пока Tuned открыт, и в фоне на Vega OS 2.0, когда Amazon это разрешает. Просмотр важнее: обновление никогда не открывает поток.",

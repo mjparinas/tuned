@@ -35,6 +35,7 @@ import {
     profileId,
     profiles,
     refresh,
+    refreshGuideNow,
     refreshNow,
     removePlaylist,
     retryShare,
@@ -303,10 +304,11 @@ export function Settings(props: { height: number }) {
                     <Button
                         start
                         kind="primary"
-                        label={r.running ? t.refreshing : t.refreshNow}
+                        label={r.running ? t.refreshing : t.refreshPlaylist}
                         busy={r.running}
-                        onClick={() => void refreshNow()}
+                        onClick={() => void refreshNow({ playlistOnly: true })}
                     />
+                    <Button label={r.running ? t.refreshing : t.refreshGuide} busy={r.running} onClick={() => void refreshGuideNow()} />
                 </div>
                 {r.running && r.step ? <StepLine step={r.step} /> : null}
                 {!r.running && r.error ? (

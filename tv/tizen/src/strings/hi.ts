@@ -50,6 +50,8 @@ export const hi: Strings = {
     searchHint: "चैनल, फ़िल्में और शो खोजने के लिए टाइप करें",
     noResults: "कुछ नहीं मिला।",
     refreshNow: "अभी रीफ़्रेश करें",
+    refreshPlaylist: "प्लेलिस्ट रीफ़्रेश करें",
+    refreshGuide: "गाइड रीफ़्रेश करें",
     refreshing: "रीफ़्रेश हो रहा है…",
     upToDate: (when: string) => `अप टू डेट, ${when} रीफ़्रेश हुआ`,
     refreshFailed: "पिछला रीफ़्रेश पूरा नहीं हुआ।",

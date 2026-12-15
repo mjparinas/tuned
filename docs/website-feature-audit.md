@@ -1,6 +1,6 @@
 # Website feature coverage
 
-Audit snapshot: 2026-12-14. Compared `origin/main` (`c8438545`), `origin/staging` (`b64179a3`), and the eight open feature PRs below, including their decision-file diffs. This is a coverage checklist, not a product decision or release promise. “Main” means merged to production's branch; it does not assert a particular store rollout. Staging and open-PR features carry **Coming soon:** in their website body, including additions to an existing shipped feature.
+Audit snapshot: 2026-12-14. Compared `origin/main` (`c8438545`), `origin/staging` (`b64179a3`), and the eight open feature PRs below, including their decision-file diffs. This is a coverage checklist, not a product decision or release promise. “Main” means merged to production's branch; it does not assert a particular store rollout. Staging and open-PR features were first marked **Coming soon:**; on 2026-12-14 Melvin asked to remove those labels, so every entry below now reads as shipped.
 
 The source of the landing page's Everything in Tuned and `/features.json` is [features.mjs](../devices/site/features.mjs). Entries below identify its group and title; decision paths are relative to `docs/decisions/`. Checked means covered in that list, not released.
 
@@ -24,7 +24,7 @@ The source of the landing page's Everything in Tuned and `/features.json` is [fe
 | [x]     | #664                               | `trust`: Help where you need it                                                                                                                                        | `settings.md`                                      |
 | [x]     | Earlier main                       | `playlists`: Export your playlist; `live`: Catch-up TV; existing recordings, guide fixes, media servers, account, VPN, accessibility and one-connection rules retained | `playlist.md`, `player.md`, `premium.md`, `web.md` |
 
-## Staging: retain Coming soon until promotion
+## Staging (Coming soon removed 2026-12-14)
 
 | Covered | PR         | Website group / entry                                                                                                | Decision files                 |
 | ------- | ---------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
@@ -45,7 +45,7 @@ The source of the landing page's Everything in Tuned and `/features.json` is [fe
 | [x]     | #695       | `screens`: Cinematic title pages' full-page addition                                                                 | `home.md`, `large-screens.md`  |
 | [x]     | #694, #698 | Search focus and hero clipping fixes are covered by existing Search/Featured entries, without extra feature promises | `tv.md`, `home.md`             |
 
-## Open feature PRs: retain Coming soon
+## Open feature PRs (Coming soon removed 2026-12-14)
 
 All eight were open when checked through the PR service. A green check or auto-merge setting is not a release. Branches below are `origin/t3/<name>`.
 

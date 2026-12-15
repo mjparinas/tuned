@@ -18,6 +18,12 @@ export const NAMED_LENGTH_MS = 3 * HOUR;
 /** How far ahead events are listed, as on Android. */
 export const EVENTS_AHEAD_MS = 36 * HOUR;
 
+/** At least 36 hours; follow guide days (1–14) so ISO-dated channel names still appear. */
+export function eventsAheadMs(guideDays?: number): number {
+    const days = Math.min(14, Math.max(1, guideDays ?? 1));
+    return Math.max(EVENTS_AHEAD_MS, days * 24 * HOUR);
+}
+
 /** Letters, spelled out rather than \p{L}. */
 const L = "A-Za-z\\u00C0-\\u024F";
 
@@ -81,11 +87,16 @@ const motorsportRe = /\b(f1|formula(?:\s*1)?|motogp|nascar|indycar|grand prix|\b
 const hockeyRe = /\b(nhl|hockey|stanley cup)\b/i;
 const basketballRe = /\b(nba|basketball|wnba)\b/i;
 const americanFootballRe = /\b(nfl|super bowl|cfl|college football)\b/i;
-const soccerRe = /\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league)\b/i;
+const soccerRe =
+    /\b(soccer|epl|premier league|laliga|la liga|serie a|bundesliga|ligue 1|mls|fifa|uefa|champions league|europa league|nwsl|afc|wfc|fc)\b/i;
 const tennisRe = /\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b/i;
 const baseballRe = /\b(mlb|baseball|world series)\b/i;
 
-/** Which sport glyph an event title should wear (trophy when nothing matches). */
+/**
+ * Which sport glyph an event title should wear (trophy when nothing matches). Nickname → sport maps live in
+ * `team-nicknames.ts` and stay out of this module so Tizen's first-paint `index-*` chunk keeps the Chromium 69
+ * budget; use [sportKindWithNicknames] from lazy Live events / SportsDB fill paths when badges land on TV.
+ */
 export function sportKind(title: string): EventSport {
     const t = cleanTitle(title);
     if (combatRe.test(t)) return "combat";
@@ -234,13 +245,17 @@ const WEEKDAY = "(?:mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thu
 const MONTH =
     "(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|" +
     "nov|november|dec|december)\\.?";
-const DATE = `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?)`;
+const DATE = `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}-\\d{1,2}-\\d{4}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH}|${MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?)`;
 const ZONE = "(?:et|est|edt|ct|cst|cdt|mt|mst|mdt|pt|pst|pdt|at|ast|adt|gmt|utc|bst|uk|cet|cest|aest|aedt)";
 
-// A time: "10PM", "10:30 pm", "7p", "19:30", "19h30". Not a score or a number inside a word. Group 1 is what came
-// before it (the stand-in for a lookbehind).
+// Full ISO / SQL datetime with optional seconds ("2026-12-16 15:00:00", "2026-12-16T15:00:00Z").
+// Group 1 is the non-digit prefix (lookbehind stand-in for Chromium 69 / Hermes).
+const isoDateTimeRe = /(^|[^\d])(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?(?![\d])/;
+
+// A time: "10PM", "10:30 pm", "7p", "19:30", "19h30", "19:30:00". Not a score or a number inside a word. Group 1 is
+// what came before it (the stand-in for a lookbehind).
 const timeRe = new RegExp(
-    `(^|[^\\d:./])(?:(\\d{1,2})(?:[:.](\\d{2}))?\\s?(a\\.m\\.|p\\.m\\.|am|pm|a|p)(?![${L}\\d])|([01]?\\d|2[0-3])[:h]([0-5]\\d)(?![\\d:]))`,
+    `(^|[^\\d:./])(?:(\\d{1,2})(?:[:.](\\d{2}))?(?::(\\d{2}))?\\s?(a\\.m\\.|p\\.m\\.|am|pm|a|p)(?![${L}\\d])|([01]?\\d|2[0-3])[:h]([0-5]\\d)(?::([0-5]\\d))?(?![\\d]))`,
     "i",
 );
 // What sits right before a time: its weekday and date, and "@", "at", "on".
@@ -250,6 +265,7 @@ const afterRe = new RegExp(`^\\s*(?:\\(?${ZONE}\\)?(?![${L}]))?(?:[\\s,]*(?:${WE
 const zoneWord = new RegExp(`(^|[^${L}])(${ZONE})(?![${L}])`, "i");
 const weekdayWord = new RegExp(`(^|[^${L}])(${WEEKDAY})(?![${L}])`, "i");
 const isoDate = /(\d{4})-(\d{1,2})-(\d{1,2})/;
+const dmyDate = /(\d{1,2})-(\d{1,2})-(\d{4})/;
 const slashDate = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/;
 const dayMonth = new RegExp(`(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH})`, "i");
 const monthDay = new RegExp(`(${MONTH})\\s+(\\d{1,2})`, "i");
@@ -259,7 +275,20 @@ const separator = /\s*(?:[:|»▎┃•]|\s[-–—]+\s|^[-–—]+\s|\s[-–—
 // "PPV 7", "NHL 05", "ESPN+ 12": a slot, not an event. "UFC 312" is an event.
 const slotRe = new RegExp(`^(?!(?:ufc|bellator|pfl|one|rizin|wwe|aew|ksw|cage warriors)\\b)[${L}+&.' ]{1,24}?\\s*#?\\d{1,3}$`, "i");
 const countryRe = /^(?:[A-Z]{2,3}|USA|LATAM|VIP|4K)$/;
-const nameMatch = /\S\s(vs?\.?|@)\s\S/i;
+const countryTaggedRe =
+    /^(?:US|UK|CA|AU|FR|DE|ES|IT|NL|SE|NO|DK|BR|MX|AR|IN|IE|NZ|PT|CH|AT|BE|PL|TR|JP|KR|CN|USA|LATAM|EU|EN)\s*\(([^)]{1,48})\)$/;
+const countryTaggedLeadingRe =
+    /^(?:US|UK|CA|AU|FR|DE|ES|IT|NL|SE|NO|DK|BR|MX|AR|IN|IE|NZ|PT|CH|AT|BE|PL|TR|JP|KR|CN|USA|LATAM|EU|EN)\s*\(([^)]{1,48})\)\s+/;
+const platformSlotRe = /^(?:\([A-Za-z][^)]{0,39}\)\s*)+(?:\d{1,3})?$/;
+const statusLabelRe = /^(?:end(?:ed)?|next|live|now|upcoming)$/i;
+const sportLangRe =
+    /^(?:(?:ö?vrigt|ovrigt)\s*-\s*)?(?:fotboll|basket|bandy|ishockey|hockey|handboll|tennis|football|soccer|baseball|boxing|rugby|cricket)$/i;
+// Must end with a slot number so "Week 6: Home vs Away" is not eaten.
+const trailingNetworkRe = /\s*:\s*[A-Za-z][A-Za-z0-9 .+-]{0,24}\d{1,3}\s*$/;
+const trailingAtRe = /\s*@\s*$/;
+const metaSegmentRe =
+    /^(?:all|exclusive|\d+k(?:\s+exclusive)?|(?:fr|en|es|de|pt)\s*:.*|max\s+fr.*|expressen.*|spanish|english|em\s+portugu[eê]s|multiview|portugu[eê]s)$/i;
+const nameMatch = /\S\s(vs?\.?|@|at)\s\S/i;
 const edges = /^[\s|:,@\-–—»▎┃•/]+|[\s|:,@\-–—»▎┃•/(\[]+$/g;
 const emptyBrackets = /[(\[][\s|,/\-]*[)\]]/g;
 
@@ -287,13 +316,54 @@ function chunk(text: string, t: Found): [number, number] {
 
 const isSlot = (text: string) => slotRe.test(text) && !nameMatch.test(text);
 
+/** Widen a match to include wrapping parentheses so "(2026-12-16 15:00:00)" comes off cleanly. */
+function parenAround(text: string, index: number, length: number): [number, number] {
+    let from = index;
+    let to = index + length;
+    if (from > 0 && text[from - 1] === "(") from--;
+    if (to < text.length && text[to] === ")") to++;
+    return [from, to];
+}
+
+/** Epoch millis for an ISO datetime match; Z / ±offset when present, otherwise `localZone`. */
+function isoStart(match: RegExpExecArray, localZone: string | null): number {
+    const y = Number(match[2]);
+    const mo = Number(match[3]);
+    const d = Number(match[4]);
+    const h = Number(match[5]);
+    const mi = Number(match[6]);
+    const sec = match[7] ? Number(match[7]) : 0;
+    const offset = match[8] ?? "";
+    if (!offset || offset.toUpperCase() === "Z") {
+        // wallToEpoch is minute-resolution; add seconds so ":10" / ":20" slot offsets stay distinct.
+        if (!offset) return wallToEpoch({ y, m: mo, d }, h, mi, localZone) + sec * 1000;
+        return Date.UTC(y, mo - 1, d, h, mi, sec);
+    }
+    // ±HH:MM or ±HHMM → apply as a fixed offset from UTC.
+    const sign = offset.startsWith("-") ? -1 : 1;
+    const digits = offset.slice(1).replace(":", "");
+    const oh = Number(digits.slice(0, 2) || 0);
+    const om = Number(digits.slice(2, 4) || 0);
+    return Date.UTC(y, mo - 1, d, h, mi, sec) - sign * (oh * 3600_000 + om * 60_000);
+}
+
 /** Reads a channel's name. A time with no zone is in `zone` (null: the TV's own); one with no date is the next not over. */
 export function parseChannelName(name: string, now: number, zone: string | null = null): NamedEvent | null {
     let text = ` ${name.replace(quality, " ")} `;
     let start: number | null = null;
+    // Full ISO / SQL datetimes first — the clock regex alone rejects times with seconds.
+    for (let iso = isoDateTimeRe.exec(text); iso; iso = isoDateTimeRe.exec(text)) {
+        if (start === null) start = isoStart(iso, zone);
+        // Skip the non-digit prefix capture when removing the stamp.
+        const stampStart = iso.index + iso[1].length;
+        const stampLen = iso[0].length - iso[1].length;
+        const [from, to] = parenAround(text, stampStart, stampLen);
+        text = `${text.slice(0, from)} | ${text.slice(to)}`;
+        isoDateTimeRe.lastIndex = 0;
+    }
     const first = findTime(text);
     if (first) {
-        start = startOf(text, first, now, zone);
+        if (start === null) start = startOf(text, first, now, zone);
         // Every time comes off with its date, weekday and zone ("7PM ET / 4PM PT").
         for (let t = findTime(text); t; t = findTime(text)) {
             const [from, to] = chunk(text, t);
@@ -301,7 +371,14 @@ export function parseChannelName(name: string, now: number, zone: string | null 
         }
     }
     text = text.replace(trailingDate, " ");
-    const [title, split] = strip(text);
+    const [stripped, split] = strip(text);
+    let title = preferEventSegment(stripped)
+        .replace(trailingNetworkRe, " ")
+        .replace(trailingAtRe, " ")
+        .replace(emptyBrackets, " ")
+        .replace(edges, "")
+        .replace(/\s{2,}/g, " ")
+        .trim();
     if (title.length < 4 || isSlot(title) || !isEvent(title)) return null;
     // A plain channel name ("Sky Sports Golf Open") only counts with a time, a slot label or a match.
     if (start === null && !split && !nameMatch.test(title)) return null;
@@ -331,10 +408,66 @@ export function eventsInNames(
     return out;
 }
 
+const looksLikeStreamTag = (inside: string): boolean => {
+    const t = inside.trim();
+    if (!t || ![...t].some((c) => /[A-Za-z]/.test(c))) return false;
+    return [...t].some((c) => c === "+" || /\d/.test(c));
+};
+
+const isCountryTagged = (text: string): boolean => {
+    const m = countryTaggedRe.exec(text.trim());
+    return !!m && looksLikeStreamTag(m[1]);
+};
+
+const isPlatformSlot = (text: string): boolean => {
+    const t = text.trim();
+    if (!platformSlotRe.test(t)) return false;
+    return t.includes("+") || /\d/.test(t) || /\)\s*\(/.test(t);
+};
+
+function preferEventSegment(title: string): string {
+    let pipeBest = title;
+    if (title.includes("|")) {
+        const parts = title
+            .split("|")
+            .map((p) =>
+                p
+                    .trim()
+                    .replace(edges, "")
+                    .replace(/\s{2,}/g, " ")
+                    .trim(),
+            )
+            .filter((p) => p.length >= 4);
+        if (parts.length === 1) pipeBest = parts[0];
+        else if (parts.length > 1) {
+            pipeBest =
+                parts.find((p) => nameMatch.test(p) && isEvent(p)) ??
+                parts.find((p) => isEvent(p) && !metaSegmentRe.test(p)) ??
+                parts.find((p) => !metaSegmentRe.test(p)) ??
+                parts[0];
+        }
+    }
+    // "MLTT - Week 6: Home vs Away" → keep the match after the colon.
+    const colon = pipeBest.lastIndexOf(":");
+    if (colon > 0) {
+        const right = pipeBest.slice(colon + 1).trim();
+        if (right.length >= 4 && nameMatch.test(right) && isEvent(right)) return right;
+    }
+    return pipeBest;
+}
+
 function strip(input: string): [string, boolean] {
     let rest = input.trim().replace(edges, "");
     let split = false;
     for (;;) {
+        const leading = countryTaggedLeadingRe.exec(rest);
+        if (leading && looksLikeStreamTag(leading[1])) {
+            const right = rest.slice(leading[0].length).trim();
+            if (right.length >= 4) {
+                rest = right;
+                continue;
+            }
+        }
         const sep = separator.exec(rest);
         if (!sep) break;
         if (sep.index === 0) {
@@ -345,11 +478,24 @@ function strip(input: string): [string, boolean] {
         const left = rest.slice(0, sep.index).trim();
         const right = rest.slice(sep.index + sep[0].length).trim();
         const slot = isSlot(left);
-        const label = slot || countryRe.test(left) || (sportyChannel(left, "") && !isEvent(left));
-        if (!label || right.length < 4) break;
-        rest = right;
-        // A country or "Sky Sports" off the front says nothing; "PPV 7:" says an event follows.
-        split = split || slot;
+        const label =
+            slot ||
+            statusLabelRe.test(left) ||
+            sportLangRe.test(left) ||
+            isCountryTagged(left) ||
+            isPlatformSlot(left) ||
+            countryRe.test(left) ||
+            (sportyChannel(left, "") && !isEvent(left));
+        if (label && right.length >= 4) {
+            rest = right;
+            split = split || slot || isPlatformSlot(left);
+            continue;
+        }
+        if (sep[0].includes(":") && right.length >= 4 && !nameMatch.test(left) && nameMatch.test(right)) {
+            rest = right;
+            continue;
+        }
+        break;
     }
     return [
         rest
@@ -383,14 +529,14 @@ function startOf(text: string, t: Found, now: number, localZone: string | null):
     const g = t.groups;
     let hour: number;
     let minute: number;
-    if (g[4]) {
+    if (g[5]) {
         const h = Number(g[2]);
         if (h < 1 || h > 12) return null;
-        hour = (h % 12) + (g[4].toLowerCase().startsWith("p") ? 12 : 0);
+        hour = (h % 12) + (g[5].toLowerCase().startsWith("p") ? 12 : 0);
         minute = Number(g[3] || 0);
     } else {
-        hour = Number(g[5]);
-        minute = Number(g[6]);
+        hour = Number(g[6]);
+        minute = Number(g[7]);
     }
     if (minute > 59) return null;
     const [from, to] = chunk(text, t);
@@ -417,6 +563,9 @@ function startOf(text: string, t: Found, now: number, localZone: string | null):
 function dateIn(text: string, today: Day): Day | null {
     const iso = isoDate.exec(text);
     if (iso) return validDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+    // European dd-MM-yyyy on End/Next/Live rows ("21-11-2026").
+    const dmy = dmyDate.exec(text);
+    if (dmy) return validDay(Number(dmy[3]), Number(dmy[2]), Number(dmy[1]));
     let month: number;
     let day: number;
     let year: number | null = null;
