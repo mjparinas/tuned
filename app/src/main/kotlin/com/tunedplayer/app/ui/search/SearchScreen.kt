@@ -904,7 +904,7 @@ internal fun ChannelResult(
     r: SearchViewModel.Results,
     favourites: Set<Long>,
     listPicker: ListPicker,
-    rowMod: Modifier,
+    modifier: Modifier,
     onOpenFrom: (Credentials?, () -> Unit) -> Unit,
     onPlay: (Long) -> Unit,
 ) {
@@ -917,7 +917,7 @@ internal fun ChannelResult(
         source = SearchSource.LIVE,
         playlistName = hit.sourceName,
         onClickLabel = stringResource(R.string.a11y_play),
-        modifier = rowMod,
+        modifier = modifier,
         trailing = {
             if (hit.login == null) {
                 FavouriteButton(favourite, rememberFavouriteOrPick(c.id, favourite, listPicker))
@@ -939,7 +939,7 @@ internal fun GuideResult(
     hit: SearchHit<GuideHit>,
     now: Long,
     times: TimeLabels,
-    rowMod: Modifier,
+    modifier: Modifier,
     onOpenFrom: (Credentials?, () -> Unit) -> Unit,
     onPlay: (Long) -> Unit,
     onOpenGuide: (Long) -> Unit,
@@ -954,7 +954,7 @@ internal fun GuideResult(
         playlistName = hit.sourceName,
         initialsOf = p.channelName,
         onClickLabel = stringResource(if (onNow) R.string.a11y_play else R.string.a11y_details),
-        modifier = rowMod,
+        modifier = modifier,
     ) {
         onOpenFrom(hit.login) {
             if (onNow) onPlay(p.itemId) else onOpenGuide(p.itemId)
