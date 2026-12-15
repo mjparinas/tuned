@@ -59,7 +59,9 @@ test("sportKind splits boxing from other combat", () => {
     assert.equal(sportKind("PPV 3: Boxing Final 12/25 9PM ET"), "boxing");
     assert.equal(sportKind("NHL: Leafs vs. Canucks"), "hockey");
     assert.equal(sportKind("LIVE: Formula 1 Grand Prix of Las Vegas"), "motorsport");
-    assert.equal(sportKind("Leafs vs. Canucks"), "other");
+    assert.equal(sportKind("Leafs vs. Canucks"), "hockey");
+    assert.equal(sportKind("Steelers vs. Jaguars"), "americanFootball");
+    assert.equal(sportKind("BULLS VS MIA - HEAT"), "basketball");
 });
 
 test("the same event on several channels is one", () => {

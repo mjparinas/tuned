@@ -6,6 +6,7 @@
 // which Vega's Hermes doesn't have, so both TV apps take it. `@tuned/shared/events`.
 import type { KeyValueStore } from "./platform.ts";
 import { searchText } from "./search.ts";
+import { sportFromTitle } from "./team-nicknames.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -104,7 +105,7 @@ export function sportKind(title: string): EventSport {
     if (soccerRe.test(t)) return "soccer";
     if (tennisRe.test(t)) return "tennis";
     if (baseballRe.test(t)) return "baseball";
-    return "other";
+    return sportFromTitle(t) ?? "other";
 }
 
 /** What the same event's listings on different channels have in common. */

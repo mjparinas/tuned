@@ -53,7 +53,7 @@ object SportsDb {
         Events.Sport.OTHER -> null
     }
 
-    /** How well [event] matches [sides]; 0 means no match. Tries both orientations. */
+    /** How well [event] matches [sides]; 0 means no match. Tries both orientations and nickname expansions. */
     fun matchScore(
         event: UpstreamEvent,
         sides: Sides?,
@@ -61,12 +61,23 @@ object SportsDb {
         if (sides == null) return 0
         val home = tokens(event.homeTeam)
         val away = tokens(event.awayTeam)
-        val left = tokens(sides.left)
-        val right = tokens(sides.right)
-        if (home.isEmpty() || away.isEmpty() || left.isEmpty() || right.isEmpty()) return 0
+        if (home.isEmpty() || away.isEmpty()) return 0
+        val kind = TeamNicknames.sportFromSides(sides.left, sides.right)
+        val left = sideTokens(sides.left, kind)
+        val right = sideTokens(sides.right, kind)
+        if (left.isEmpty() || right.isEmpty()) return 0
         val a = overlap(left, home) + overlap(right, away)
         val b = overlap(left, away) + overlap(right, home)
         return maxOf(a, b)
+    }
+
+    /** Guide sides expanded to TheSportsDB-ish full names when nicknames are known. */
+    fun expandSides(sides: Sides): Sides {
+        val kind = TeamNicknames.sportFromSides(sides.left, sides.right)
+        return Sides(
+            TeamNicknames.expandSide(sides.left, kind),
+            TeamNicknames.expandSide(sides.right, kind),
+        )
     }
 
     fun eventsDayUrl(
@@ -133,6 +144,11 @@ object SportsDb {
             sport = event.sport,
         )
     }
+
+    private fun sideTokens(
+        side: String,
+        preferSport: Events.Sport?,
+    ): Set<String> = tokens(side) + tokens(TeamNicknames.expandSide(side, preferSport)) + tokens(TeamNicknames.cleanSide(side))
 
     private fun tokens(name: String): Set<String> = name
         .lowercase()
