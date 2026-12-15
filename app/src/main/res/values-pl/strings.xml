@@ -85,14 +85,12 @@
     <string name="sync_step_now">W toku</string>
     <string name="sync_step_waiting">Nie rozpoczęto</string>
     <string name="settings_refresh_now">Odśwież teraz</string>
-    <string name="settings_refresh_now_summary">Pobierz ponownie listę i przewodnik</string>
     <string name="settings_refresh_playlist">Odśwież playlistę</string>
     <string name="settings_refresh_playlist_summary">Pobierz ponownie kanały, filmy i seriale</string>
     <string name="settings_refresh_guide">Odśwież program</string>
     <string name="settings_refresh_guide_summary">Pobierz ponownie program TV</string>
     <string name="settings_pull_to_refresh">Przeciągnij w dół, aby odświeżyć</string>
     <string name="settings_pull_to_refresh_summary">Przeciągnięcie listy w dół ponownie pobiera program TV</string>
-    <string name="settings_last_refreshed">Ostatnie odświeżenie</string>
     <string name="settings_last_playlist_refreshed">Playlista odświeżona</string>
     <string name="settings_last_guide_refreshed">Program odświeżony</string>
     <string name="settings_last_synced">Zaktualizowano %1$s</string>

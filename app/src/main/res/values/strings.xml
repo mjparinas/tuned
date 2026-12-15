@@ -91,14 +91,12 @@
     <string name="sync_step_waiting">Not started</string>
 
     <string name="settings_refresh_now">Refresh now</string>
-    <string name="settings_refresh_now_summary">Download the playlist and guide again</string>
     <string name="settings_refresh_playlist">Refresh playlist</string>
     <string name="settings_refresh_playlist_summary">Download channels, movies and shows again</string>
     <string name="settings_refresh_guide">Refresh guide</string>
     <string name="settings_refresh_guide_summary">Download the TV guide again</string>
     <string name="settings_pull_to_refresh">Pull down to refresh</string>
     <string name="settings_pull_to_refresh_summary">Pulling down on a list downloads the TV guide again</string>
-    <string name="settings_last_refreshed">Last refreshed</string>
     <string name="settings_last_playlist_refreshed">Playlist refreshed</string>
     <string name="settings_last_guide_refreshed">Guide refreshed</string>
     <string name="settings_last_synced">Updated %1$s</string>

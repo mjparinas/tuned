@@ -85,14 +85,12 @@
     <string name="sync_step_now">Выполняется</string>
     <string name="sync_step_waiting">Не начато</string>
     <string name="settings_refresh_now">Обновить сейчас</string>
-    <string name="settings_refresh_now_summary">Скачать плейлист и программу снова</string>
     <string name="settings_refresh_playlist">Обновить плейлист</string>
     <string name="settings_refresh_playlist_summary">Скачать каналы, фильмы и сериалы снова</string>
     <string name="settings_refresh_guide">Обновить телегид</string>
     <string name="settings_refresh_guide_summary">Скачать телегид снова</string>
     <string name="settings_pull_to_refresh">Потяните вниз для обновления</string>
     <string name="settings_pull_to_refresh_summary">Если потянуть список вниз, телегид загрузится заново</string>
-    <string name="settings_last_refreshed">Последнее обновление</string>
     <string name="settings_last_playlist_refreshed">Плейлист обновлён</string>
     <string name="settings_last_guide_refreshed">Телегид обновлён</string>
     <string name="settings_last_synced">Обновлено %1$s</string>

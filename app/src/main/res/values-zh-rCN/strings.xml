@@ -76,14 +76,12 @@
     <string name="sync_step_now">进行中</string>
     <string name="sync_step_waiting">未开始</string>
     <string name="settings_refresh_now">立即刷新</string>
-    <string name="settings_refresh_now_summary">重新下载播放列表和节目指南</string>
     <string name="settings_refresh_playlist">刷新播放列表</string>
     <string name="settings_refresh_playlist_summary">重新下载频道、电影和剧集</string>
     <string name="settings_refresh_guide">刷新节目单</string>
     <string name="settings_refresh_guide_summary">重新下载电视节目单</string>
     <string name="settings_pull_to_refresh">下拉刷新</string>
     <string name="settings_pull_to_refresh_summary">在列表上下拉会重新下载电视节目单</string>
-    <string name="settings_last_refreshed">上次刷新</string>
     <string name="settings_last_playlist_refreshed">播放列表已刷新</string>
     <string name="settings_last_guide_refreshed">节目单已刷新</string>
     <string name="settings_last_synced">更新于 %1$s</string>
