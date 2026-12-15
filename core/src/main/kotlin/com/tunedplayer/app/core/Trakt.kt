@@ -231,6 +231,14 @@ object Trakt {
     /** Trakt counts a play as watched from 80%; under that, stopping only saves the spot. */
     const val WATCHED_PERCENT = 80.0
 
+    /**
+     * What a pause at [progress] goes to Trakt as. Trakt turns down a pause from the watched mark ("progress_too_high",
+     * HTTP 422; a SHIELD report at 92.8%, 2026-12-13) and wants a stop there, which counts the play as watched, as it
+     * would have been once the player closed. A stop at exactly 80% is safe either way: under the mark it only saves
+     * the spot.
+     */
+    fun pauseAction(progress: Double): String = if (progress >= WATCHED_PERCENT) "stop" else "pause"
+
     /** The answers while waiting for the person to enter the code at trakt.tv/activate. */
     enum class Poll { SIGNED_IN, WAIT, SLOW_DOWN, EXPIRED, DENIED, FAILED }
 

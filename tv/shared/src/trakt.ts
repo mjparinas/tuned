@@ -172,6 +172,16 @@ export function scrobbleBody(media: ScrobbleMedia, progress: number): Row {
         : { show: titled, episode: { season: media.season, number: media.episode }, progress };
 }
 
+/**
+ * The scrobble Trakt is sent for `kind` at `progress`. Trakt turns down a pause from the watched mark
+ * ("progress_too_high", HTTP 422; a SHIELD report at 92.8%, 2026-12-13) and wants a stop there, which counts the play
+ * as watched, as it would have been once the player closed. A stop at exactly 80% is safe either way: under the mark it
+ * only saves the spot. Android does the same (`core/Trakt.pauseAction`).
+ */
+export function traktAction(kind: "start" | "pause" | "stop", progress: number): "start" | "pause" | "stop" {
+    return kind === "pause" && progress >= WATCHED_PERCENT ? "stop" : kind;
+}
+
 type Answer = { status: number; text: string } | null;
 
 export class Trakt {
@@ -179,6 +189,8 @@ export class Trakt {
     private readonly now: () => number;
     private session: TraktSession | null | undefined;
     private refreshing: Promise<string | null> | null = null;
+    /** The play a pause past 80% already ended with a stop, until the next start; its closing stop isn't sent again. */
+    private counted: string | null = null;
 
     constructor(deps: TraktDeps) {
         this.deps = deps;
@@ -267,24 +279,33 @@ export class Trakt {
 
     /**
      * Tells Trakt a movie or episode started, paused or stopped at `progress` percent. Nothing is sent when scrobbling
-     * is off, or for a pause or stop under 1%. Never throws; a failure is logged and the next play or pause sends the
-     * state again.
+     * is off, or for a pause or stop under 1%. A pause from 80% goes as a stop ([traktAction]), and closing while still
+     * paused then sends nothing more. Never throws; a failure is logged and the next play or pause sends the state
+     * again.
      */
     async scrobble(kind: "start" | "pause" | "stop", media: ScrobbleMedia, progress: number): Promise<ScrobbleAnswer> {
         try {
             if (!this.available || !(await this.load())) return "signed out";
             if (!(await this.scrobbleOn())) return "ok";
             if (kind !== "start" && progress < MIN_SPOT_PERCENT) return "ok";
+            const action = traktAction(kind, progress);
+            const key = JSON.stringify(scrobbleBody(media, 0));
+            if (kind === "stop" && this.counted === key) {
+                this.counted = null;
+                return "ok";
+            }
+            if (kind === "start") this.counted = null;
             const token = await this.token();
             if (!token) return (await this.load()) ? "offline" : "signed out";
-            const answer = await this.post(`/scrobble/${kind}`, scrobbleBody(media, progress), token);
+            const answer = await this.post(`/scrobble/${action}`, scrobbleBody(media, progress), token);
             if (!answer) return "offline";
             if (answer.status === 401) return "signed out";
             // 409: the same scrobble twice in a row, already recorded.
             if ((answer.status < 200 || answer.status > 299) && answer.status !== 409) {
-                this.deps.log?.("Trakt", `Trakt didn't take the ${kind} at ${progress}% (HTTP ${answer.status})`);
+                this.deps.log?.("Trakt", `Trakt didn't take the ${action} at ${progress}% (HTTP ${answer.status})`);
                 return "offline";
             }
+            if (kind === "pause" && action === "stop") this.counted = key;
             return "ok";
         } catch (e) {
             this.deps.log?.("Trakt", `Scrobble failed: ${e instanceof Error ? e.message : String(e)}`);
