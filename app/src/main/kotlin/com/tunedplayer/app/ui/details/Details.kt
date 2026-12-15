@@ -379,9 +379,10 @@ fun DetailsBackdrop(
     onBack: () -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    // On a 16:9 TV, 16:10 is taller than the screen, so the title, poster and cast start below the fold. Cap the
-    // hero to a band of the window; phones keep the wide 16:10 frame. Use the window size, not Configuration's
-    // rounded screenHeightDp (Lint ConfigurationScreenWidthHeight).
+    // On a 16:9 TV, a phone-tall backdrop is taller than the screen, so the title, poster and cast start below the
+    // fold. Cap the hero to a band of the window; phones use a 4:3 frame (taller than 16:10) so the backdrop reads
+    // bigger on tall handsets (Melvin, 2026-12-14). Use the window size, not Configuration's rounded screenHeightDp
+    // (Lint ConfigurationScreenWidthHeight).
     val size =
         if (isTelevision()) {
             val screenHeight =
@@ -391,7 +392,7 @@ fun DetailsBackdrop(
                 }
             Modifier.fillMaxWidth().height(tvDetailsBackdropHeight(screenHeight))
         } else {
-            Modifier.fillMaxWidth().aspectRatio(16f / 10f)
+            Modifier.fillMaxWidth().aspectRatio(PHONE_DETAILS_BACKDROP_ASPECT)
         }
     Box(size) {
         AsyncImage(
@@ -422,6 +423,9 @@ fun DetailsBackdrop(
 fun tvDetailsBackdropHeight(screenHeight: Dp): Dp = screenHeight.coerceAtLeast(0.dp) * TV_BACKDROP_OF_SCREEN
 
 private const val TV_BACKDROP_OF_SCREEN = 0.42f
+
+/** Phone film/show hero width÷height. 4:3 is taller than the old 16:10 so more of the backdrop shows on tall phones. */
+internal const val PHONE_DETAILS_BACKDROP_ASPECT = 4f / 3f
 
 /** Age rating, year and runtime on one line; Tomatometer / Popcornmeter / IMDb when MDBList has them. */
 @Composable

@@ -23,14 +23,23 @@ import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
 /**
- * A 16:10 cinematic hero is taller than a 16:9 TV, so without a height cap the show's title, poster and cast start
- * below the fold. Melvin's Shield lays out at about 853 by 480 dp.
+ * A phone-tall cinematic hero (4:3) is taller than a 16:9 TV, so without a height cap the show's title, poster and
+ * cast start below the fold. Melvin's Shield lays out at about 853 by 480 dp.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w853dp-h480dp-land-television-xhdpi")
 class DetailsBackdropTvTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun phoneBackdropIsTallerThanSixteenByTen() {
+        assertEquals(4f / 3f, PHONE_DETAILS_BACKDROP_ASPECT, 0.001f)
+        assertTrue(
+            "phone hero ${PHONE_DETAILS_BACKDROP_ASPECT} should be taller than 16:10 (smaller width÷height)",
+            PHONE_DETAILS_BACKDROP_ASPECT < 16f / 10f,
+        )
+    }
 
     @Test
     fun backdropHeightStaysUnderHalfAShortTv() {
