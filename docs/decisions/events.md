@@ -61,7 +61,7 @@ Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule
 
 - Devices ask Tuned's shared cache first (`POST /api/sports/lookup`, flag `sportsdb_cache`), keyed `event|<normalized title>|<yyyy-MM-dd>` — the same fill-on-miss + contribute pattern as TMDB / MDBList ([player](player.md)).
 - On a cache miss Tuned fills from TheSportsDB (public free key `123`, or `THESPORTSDB_API_KEY` when set), stores the row, and answers. Clients that fetched TheSportsDB themselves (Tuned down, overloaded, or signed out) contribute back via `POST /api/sports/contribute` when Tuned recovers.
-- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. Process memory keeps recent answers so a minute refresh does not re-hit the API.
+- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. The leading art slot is a fixed width (two badges), so "Live" and titles stay vertically aligned when some rows have logos and others don't (Melvin, 2026-12-14). Process memory keeps recent answers so a minute refresh does not re-hit the API.
 - Scores / results stay out until a paid SportsDB (or other) tier is decided.
 
 ## Nickname titles get badges too (2026-12-14)
