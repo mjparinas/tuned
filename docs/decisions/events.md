@@ -68,6 +68,16 @@ Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule
 - Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. The leading art slot is a fixed width (two badges), so "Live" and titles stay vertically aligned when some rows have logos and others don't (Melvin, 2026-12-14). Process memory keeps recent answers so a minute refresh does not re-hit the API.
 - Scores / results stay out until a paid SportsDB (or other) tier is decided.
 
+## TheSportsDB caching and 429 pause on the device (2026-12-14)
+
+Device log 2026-12-14: Live events fell through to TheSportsDB (shared cache miss or paused) and a 429 was logged once per fixture ask — hundreds in about ten seconds — because the client treated rate limits like empty answers and kept going, and each fixture re-fetched the same sport/day list.
+
+- Lookup order: process memory → **on-device** `sportsdb-cache.json` → Tuned shared cache → TheSportsDB (free key `123`, or server `THESPORTSDB_API_KEY`).
+- One **eventsday** answer is reused for every fixture that shares that sport and date; search is only the fallback when the day list has no match.
+- Found rows stay on disk for six hours (misses thirty minutes), capped at 500 rows, so a restart does not re-hammer the free key.
+- On TheSportsDB **429**, Android pauses upstream asks for five minutes (same window as the shared sports-cache pause), stops the current enrich, and does **not** cache the failure as a miss.
+- Each enrich starts at most **12** upstream day/search asks (matching Tuned's server `MAX_FILL_PER_LOOKUP`).
+
 ## Nickname titles get badges too (2026-12-14)
 
 Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT") with no NFL/NBA word, so free-tier day queries skipped the sport and search against the nickname failed — the list fell back to the trophy glyph.

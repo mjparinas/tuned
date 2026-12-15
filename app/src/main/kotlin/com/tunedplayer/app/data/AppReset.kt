@@ -144,6 +144,7 @@ class AppReset(
         context.filesDir.resolve(SUBTITLES).deleteRecursively()
         context.noBackupFilesDir.resolve(SYNC).deleteRecursively()
         context.noBackupFilesDir.resolve(PlaylistCache.DIR).deleteRecursively()
+        context.noBackupFilesDir.resolve(SportsLocalCache.FILE).delete()
         SpeedTrace.clear(context)
         EpisodeCollapseJob.clear(context)
         HiddenPurgeJob.clear(context.noBackupFilesDir)

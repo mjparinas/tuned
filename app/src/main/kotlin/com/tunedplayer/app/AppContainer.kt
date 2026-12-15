@@ -44,6 +44,7 @@ import com.tunedplayer.app.data.SharedCatalog
 import com.tunedplayer.app.data.SharedChannels
 import com.tunedplayer.app.data.SimklAccount
 import com.tunedplayer.app.data.SortDetails
+import com.tunedplayer.app.data.SportsLocalCache
 import com.tunedplayer.app.data.SportsRepository
 import com.tunedplayer.app.data.StalkerLinks
 import com.tunedplayer.app.data.SubtitleRepository
@@ -230,6 +231,7 @@ class AppContainer(
             http,
             accountSports,
             online = { connectivity.onlineNow() },
+            local = SportsLocalCache(context.noBackupFilesDir.resolve(SportsLocalCache.FILE)),
         )
     }
     val offline by lazy { Offline(context, db, settings) { watching() || recordingOpen.value } }
