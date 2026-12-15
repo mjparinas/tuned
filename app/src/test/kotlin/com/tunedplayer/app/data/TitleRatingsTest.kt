@@ -151,6 +151,54 @@ class TitleRatingsTest {
     }
 
     @Test
+    fun aTitleTmdbTurnsDownIsRememberedInsteadOfAskedOnEveryFill() = runTest {
+        // A SHIELD report (2026-12-13): 6377 of 6378 films filled, then every launch said "Looking up 1 ratings" and
+        // "TMDB isn't answering" — TMDB answered that one title's search with a 4xx, nothing was kept, and a chunk of
+        // one failure looks exactly like TMDB being down.
+        db.items().insertAll(listOf(film(1, "Dune"), film(2, "Heat")))
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val query = request.url.queryParameter("query").orEmpty()
+                    if (query.contains("Heat")) return MockResponse.Builder().code(422).build()
+                    return MockResponse.Builder().body(hit(request.url.encodedPath)).build()
+                }
+            }
+
+        ratings.fill(tv = false)
+        val asked = server.requestCount
+        ratings.fill(tv = false)
+
+        assertTrue(metadata.answered("Heat", tv = false), "TMDB's refusal is kept as nothing found")
+        assertEquals(null, metadata.cached("Heat", tv = false))
+        assertTrue(metadata.answered("Dune", tv = false))
+        assertEquals(asked, server.requestCount, "the next fill has nothing left to ask")
+    }
+
+    @Test
+    fun aBlankTitleIsNeverSearched() = runTest {
+        // A provider's film with no name searches TMDB for nothing; it is kept as nothing found without asking.
+        db.items().insertAll(listOf(film(1, " ")))
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = MockResponse.Builder().code(422).build()
+            }
+
+        ratings.fill(tv = false)
+
+        assertTrue(metadata.answered(" ", tv = false))
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun aRefusedKeyIsAFailureNotNothingFound() = runTest {
+        // 401 is the app's key, not the title: never remembered as "nothing found" for every film.
+        server.enqueue(MockResponse.Builder().code(401).build())
+        assertEquals(RatingAsk.FAILED, metadata.ask("Dune", tv = false))
+        assertFalse(metadata.answered("Dune", tv = false))
+    }
+
+    @Test
     fun askReportsRateLimitedWithoutCaching() = runTest {
         server.enqueue(MockResponse.Builder().code(429).build())
         assertEquals(RatingAsk.RATE_LIMITED, metadata.ask("Dune", tv = false))
