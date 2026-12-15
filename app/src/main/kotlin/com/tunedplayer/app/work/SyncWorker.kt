@@ -55,10 +55,11 @@ class SyncWorker(
         // A refresh the person asked for opens this at once ([QuietStart.openNow]); a scheduled one waits for the first screen.
         container.quietStart.await()
         val first = inputData.getBoolean(KEY_FIRST, false)
-        val guideOnly = inputData.getString(KEY_MODE) == MODE_GUIDE
+        val mode = inputData.getString(KEY_MODE) ?: MODE_ALL
+        val guideOnly = mode == MODE_GUIDE
+        val playlistOnly = mode == MODE_PLAYLIST
         AppLog.i(TAG) {
-            "Refresh worker started: work=$id, mode=${if (guideOnly) MODE_GUIDE else MODE_ALL}, " +
-                "first=$first, attempt=${runAttemptCount + 1}"
+            "Refresh worker started: work=$id, mode=$mode, first=$first, attempt=${runAttemptCount + 1}"
         }
         if (container.credentials.load() == null) {
             // Restore may have scheduled this a beat before the login was committed; try again once.
@@ -90,10 +91,10 @@ class SyncWorker(
             // Watched only while nothing is cached: once channels are in (from the account copy or the URL), a slow
             // guide or details step is no hang.
             watchdog.watch(armed = { !container.db.items().any() }) {
-                if (guideOnly) {
-                    container.sync.refreshGuide(::report)
-                } else {
-                    container.sync.refreshAll(::report)
+                when {
+                    guideOnly -> container.sync.refreshGuide(::report)
+                    playlistOnly -> container.sync.refreshPlaylist(::report)
+                    else -> container.sync.refreshAll(::report)
                 }
             }
             // New guide data: alerts for followed teams' next games, series recording rules, and the widgets' "on now".
@@ -113,8 +114,8 @@ class SyncWorker(
             }
             Result.success().also {
                 AppLog.i(TAG) {
-                    "Refresh worker completed: work=$id, mode=${if (guideOnly) MODE_GUIDE else MODE_ALL}, " +
-                        "result=success, elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
+                    "Refresh worker completed: work=$id, mode=$mode, result=success, " +
+                        "elapsed=${(SystemClock.elapsedRealtime() - startedAt) / 1_000}s"
                 }
             }
         } catch (e: StallWatchdog.Stalled) {
@@ -210,6 +211,7 @@ class SyncWorker(
         const val KEY_MODE = "mode"
         const val KEY_FIRST = "first"
         const val MODE_ALL = "all"
+        const val MODE_PLAYLIST = "playlist"
         const val MODE_GUIDE = "guide"
         private const val TAG = "Sync"
         private const val KEY_STEP = "step"

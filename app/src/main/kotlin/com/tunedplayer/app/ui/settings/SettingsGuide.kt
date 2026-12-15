@@ -31,6 +31,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.QuietUpdating
+import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.Vpn
 import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.startActivitySafely
@@ -50,8 +51,8 @@ internal fun GuidePage(
     val hoursLabel: @Composable (Int) -> String = { h ->
         if (h == 0) stringResource(R.string.refresh_off) else pluralStringResource(R.plurals.refresh_every_hours, h, h)
     }
-    RefreshNowRow(settings, vm)
-    LastRefreshedRow(settings, vm)
+    RefreshRows(settings, vm)
+    LastRefreshedRows(settings, vm)
     ChoiceRow(stringResource(R.string.settings_playlist_refresh), hours, settings.playlistRefreshHours, hoursLabel) { h ->
         vm.update { it.copy(playlistRefreshHours = h) }
     }
@@ -172,12 +173,12 @@ private fun LoadAllEpisodesRow(vm: SettingsViewModel) {
 }
 
 /**
- * Refresh now: while the refresh it started waits or runs, says which step it is on (the same line as the bar above the
- * lists) with a spinner and Cancel beside it; a scheduled refresh shows the quieter Updating line; otherwise a short
- * hint (Last refreshed has its own row). Cancel stops only that person-started work (2026-12-13).
+ * Separate Refresh playlist and Refresh guide (Melvin, 2026-12-15). While the row that started work waits or runs, it
+ * shows the same step line as the bar above the lists, with Cancel; the other row stays disabled. A scheduled refresh
+ * shows the quieter Updating line. Cancel stops only that person-started work (2026-12-13).
  */
 @Composable
-private fun RefreshNowRow(
+private fun RefreshRows(
     settings: AppSettings,
     vm: SettingsViewModel,
 ) {
@@ -187,27 +188,12 @@ private fun RefreshNowRow(
     val anyProgress by vm.anyProgress.collectAsStateWithLifecycle()
     val cancelling by vm.refreshCancelling.collectAsStateWithLifecycle()
     val cancelled by vm.refreshCancelled.collectAsStateWithLifecycle()
+    val kind by vm.refreshKind.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val quiet = QuietUpdating.backgroundProgress(anyProgress, progress)
     val requestedBusy = pending || progress != null
-    val summary =
+    val sharedIdle =
         when {
-            cancelling -> {
-                stringResource(R.string.settings_refresh_cancelling)
-            }
-
-            progress != null -> {
-                SyncText.describe(context, checkNotNull(progress))
-            }
-
-            pending -> {
-                stringResource(R.string.settings_refresh_starting)
-            }
-
-            cancelled -> {
-                stringResource(R.string.settings_refresh_cancelled)
-            }
-
             quiet != null -> {
                 SyncText.updating(context, quiet)
             }
@@ -221,23 +207,72 @@ private fun RefreshNowRow(
             }
 
             else -> {
-                stringResource(R.string.settings_refresh_now_summary)
+                null
             }
         }
+    RefreshActionRow(
+        title = stringResource(R.string.settings_refresh_playlist),
+        idleSummary = sharedIdle ?: stringResource(R.string.settings_refresh_playlist_summary),
+        active = kind == SettingsViewModel.RefreshKind.Playlist || kind == SettingsViewModel.RefreshKind.All,
+        requestedBusy = requestedBusy,
+        cancelling = cancelling,
+        cancelled = cancelled,
+        progress = progress,
+        anyRefreshing = anyRefreshing,
+        onRefresh = vm::refreshPlaylist,
+        onCancel = vm::cancelRefresh,
+    )
+    RefreshActionRow(
+        title = stringResource(R.string.settings_refresh_guide),
+        idleSummary = sharedIdle ?: stringResource(R.string.settings_refresh_guide_summary),
+        active = kind == SettingsViewModel.RefreshKind.Guide || kind == SettingsViewModel.RefreshKind.All,
+        requestedBusy = requestedBusy,
+        cancelling = cancelling,
+        cancelled = cancelled,
+        progress = progress,
+        anyRefreshing = anyRefreshing,
+        onRefresh = vm::refreshGuide,
+        onCancel = vm::cancelRefresh,
+    )
+}
+
+@Composable
+private fun RefreshActionRow(
+    title: String,
+    idleSummary: String,
+    active: Boolean,
+    requestedBusy: Boolean,
+    cancelling: Boolean,
+    cancelled: Boolean,
+    progress: SyncProgress?,
+    anyRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    val showBusy = active && (requestedBusy || cancelling)
+    val summary =
+        when {
+            showBusy && cancelling -> stringResource(R.string.settings_refresh_cancelling)
+            showBusy && progress != null -> SyncText.describe(context, checkNotNull(progress))
+            showBusy && requestedBusy -> stringResource(R.string.settings_refresh_starting)
+            active && cancelled && !requestedBusy -> stringResource(R.string.settings_refresh_cancelled)
+            else -> idleSummary
+        }
     SettingRow(
-        stringResource(R.string.settings_refresh_now),
+        title,
         summary,
-        onClick = if (requestedBusy || cancelling) null else vm::refreshNow,
+        onClick = if (requestedBusy || cancelling) null else onRefresh,
         trailing =
             when {
-                requestedBusy || cancelling -> {
+                showBusy -> {
                     {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RowSpinner()
-                            if (requestedBusy) {
+                            if (requestedBusy && active) {
                                 Spacer(Modifier.width(4.dp))
                                 TextButton(
-                                    onClick = vm::cancelRefresh,
+                                    onClick = onCancel,
                                     enabled = !cancelling,
                                     modifier = Modifier.focusRing(ButtonDefaults.textShape, MaterialTheme.colorScheme.primary),
                                 ) {
@@ -260,11 +295,10 @@ private fun RefreshNowRow(
 }
 
 /**
- * Explicit "Last refreshed" so people trust the on-device cache instead of hammering Refresh. Shows Updating… while any
- * playlist or guide refresh runs.
+ * Separate last-synced times for playlist and guide so people trust the cache and can tell which is stale.
  */
 @Composable
-private fun LastRefreshedRow(
+private fun LastRefreshedRows(
     settings: AppSettings,
     vm: SettingsViewModel,
 ) {
@@ -272,20 +306,43 @@ private fun LastRefreshedRow(
     val progress by vm.refreshProgress.collectAsStateWithLifecycle()
     val anyRefreshing by vm.anyRefreshing.collectAsStateWithLifecycle()
     val anyProgress by vm.anyProgress.collectAsStateWithLifecycle()
+    val kind by vm.refreshKind.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val quiet = QuietUpdating.backgroundProgress(anyProgress, progress)
-    val summary =
+    val updating =
         when {
             progress != null -> SyncText.describe(context, checkNotNull(progress))
             pending -> stringResource(R.string.settings_refresh_starting)
             quiet != null -> SyncText.updating(context, quiet)
             anyRefreshing -> stringResource(R.string.sync_updating)
-            else -> lastSync(settings)
+            else -> null
         }
+    val busy = pending || progress != null || anyRefreshing
+    val playlistUpdating =
+        updating != null &&
+            (
+                kind == SettingsViewModel.RefreshKind.Playlist ||
+                    kind == SettingsViewModel.RefreshKind.All ||
+                    quiet != null ||
+                    anyRefreshing
+            )
+    val guideUpdating =
+        updating != null &&
+            (
+                kind == SettingsViewModel.RefreshKind.Guide ||
+                    kind == SettingsViewModel.RefreshKind.All ||
+                    quiet != null ||
+                    anyRefreshing
+            )
     SettingRow(
-        stringResource(R.string.settings_last_refreshed),
-        summary,
-        trailing = if (pending || progress != null || anyRefreshing) ({ RowSpinner() }) else null,
+        stringResource(R.string.settings_last_playlist_refreshed),
+        if (playlistUpdating) checkNotNull(updating) else relativeSync(settings.lastPlaylistSync, settings),
+        trailing = if (busy) ({ RowSpinner() }) else null,
+    )
+    SettingRow(
+        stringResource(R.string.settings_last_guide_refreshed),
+        if (guideUpdating) checkNotNull(updating) else relativeSync(settings.lastGuideSync, settings),
+        trailing = if (busy) ({ RowSpinner() }) else null,
     )
 }
 
@@ -338,24 +395,24 @@ private fun TimeZoneRow(
 }
 
 @Composable
-private fun lastSync(settings: AppSettings): String {
-    val at = QuietUpdating.lastRefreshedAt(settings.lastPlaylistSync, settings.lastGuideSync)
-    return when {
-        settings.lastSyncError.isNotBlank() -> {
-            DeviceClock.explain(LocalContext.current, stringResource(R.string.settings_last_error, syncErrorText(settings.lastSyncError)))
-        }
+private fun relativeSync(
+    at: Long,
+    settings: AppSettings,
+): String = when {
+    settings.lastSyncError.isNotBlank() && at == 0L -> {
+        DeviceClock.explain(LocalContext.current, stringResource(R.string.settings_last_error, syncErrorText(settings.lastSyncError)))
+    }
 
-        at == 0L -> {
-            stringResource(R.string.settings_never_synced)
-        }
+    at == 0L -> {
+        stringResource(R.string.settings_never_synced)
+    }
 
-        else -> {
-            stringResource(
-                R.string.settings_last_synced,
-                DateUtils
-                    .getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-                    .toString(),
-            )
-        }
+    else -> {
+        stringResource(
+            R.string.settings_last_synced,
+            DateUtils
+                .getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                .toString(),
+        )
     }
 }

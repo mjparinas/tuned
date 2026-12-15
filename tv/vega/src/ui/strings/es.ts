@@ -59,6 +59,9 @@ export const es: Strings = {
     accountSignOut: "Cerrar sesión en la cuenta",
     playlistTitle: "Lista",
     refreshNow: "Actualizar canales, películas y series",
+    refreshPlaylist: "Actualizar lista",
+    refreshGuide: "Actualizar guía",
+    guideRefreshed: "La guía de TV está al día.",
     refreshEveryValue: (hours: number) => (hours <= 0 ? "Desactivado" : hours === 1 ? "1 hora" : `${hours} horas`),
     refreshEveryHint:
         "Mientras Tuned está abierto, y en segundo plano en Vega OS 2.0 cuando Amazon lo permite. Ver sigue primero: la actualización nunca abre una emisión.",

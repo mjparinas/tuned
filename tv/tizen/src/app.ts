@@ -484,8 +484,11 @@ export async function signOutEverything(): Promise<void> {
     libraryVersion.set((v) => v + 1);
 }
 
-/** Reads the playlist in use into a new generation, then its guide. Always ends by saying how it went. */
-export async function refreshNow(): Promise<void> {
+/**
+ * Reads the playlist in use into a new generation, then its guide unless [playlistOnly]. Always ends by saying how it
+ * went. Settings › Refresh playlist uses [playlistOnly]; Refresh guide is [refreshGuideNow].
+ */
+export async function refreshNow(opts: { playlistOnly?: boolean } = {}): Promise<void> {
     const p = current();
     if (!p || refresh.get().running) return;
     const redact = redactor(p.login);
@@ -531,7 +534,7 @@ export async function refreshNow(): Promise<void> {
         await loadFavourites();
         libraryVersion.set((v) => v + 1);
         log("Refresh", `${result.live} channels, ${result.movies} movies, ${result.shows} shows`);
-        if (!portalGuide) await refreshGuide(updated);
+        if (!opts.playlistOnly && !portalGuide) await refreshGuide(updated);
         if (account.get().signedIn) {
             refresh.set((r) => ({ ...r, step: { id: "share", number: 1, count: 1, progress: null } }));
             // Live TV and Movies/Shows both go up after refresh, as Android SyncWorker does.
@@ -556,6 +559,21 @@ export async function refreshNow(): Promise<void> {
             refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
             return;
         }
+        refresh.set({ running: false, step: null, startedAt: 0, error: reason, finishedAt: 0 });
+    }
+}
+
+/** Settings › Refresh guide: downloads the TV guide only, leaving channels/movies/shows as they are. */
+export async function refreshGuideNow(): Promise<void> {
+    const p = current();
+    if (!p || refresh.get().running) return;
+    refresh.set({ running: true, step: null, startedAt: Date.now(), error: null, finishedAt: 0 });
+    try {
+        await refreshGuide(p);
+        refresh.set({ running: false, step: null, startedAt: 0, error: null, finishedAt: Date.now() });
+    } catch (error) {
+        const reason = error instanceof LoadError ? error.reason : "unreachable";
+        log("Guide", String((error as Error)?.message ?? error));
         refresh.set({ running: false, step: null, startedAt: 0, error: reason, finishedAt: 0 });
     }
 }

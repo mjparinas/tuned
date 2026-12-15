@@ -51,6 +51,8 @@ export const tr: Strings = {
     searchHint: "Kanal, film ve dizi aramak için yaz",
     noResults: "Eşleşen bir şey yok.",
     refreshNow: "Şimdi yenile",
+    refreshPlaylist: "Listeyi yenile",
+    refreshGuide: "Rehberi yenile",
     refreshing: "Yenileniyor…",
     upToDate: (when: string) => `Güncel, ${when} yenilendi`,
     refreshFailed: "Son yenileme tamamlanmadı.",

@@ -981,6 +981,10 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                         {!library.busy && library.result && (state.login?.kind === "xtream" || state.login?.kind === "stalker") ? (
                             <Line text={library.result.text} tone={library.result.ok ? "ok" : "bad"} />
                         ) : null}
+                        {state.gridLoad.busy ? <ProgressLines progress={state.gridLoad.progress ?? null} /> : null}
+                        {!state.gridLoad.busy && state.gridLoad.result ? (
+                            <Line text={state.gridLoad.result.text} tone={state.gridLoad.result.ok ? "ok" : "bad"} />
+                        ) : null}
                         <View style={{ flexDirection: "row", gap: dp(12), flexWrap: "wrap" }}>
                             <Button
                                 label={
@@ -990,10 +994,15 @@ export function SettingsScreen({ model, state }: { model: AppModel; state: State
                                                 ? t.sharing
                                                 : t.tryAgain
                                             : t.tryAgain
-                                        : t.refreshNow
+                                        : t.refreshPlaylist
                                 }
                                 busy={refresh.busy || library.busy || state.share.busy}
                                 onPress={() => void (refresh.result?.text === t.shareFailed ? model.retryShare() : model.refreshNow())}
+                            />
+                            <Button
+                                label={t.refreshGuide}
+                                busy={refresh.busy || state.gridLoad.busy}
+                                onPress={() => void model.refreshGuideNow()}
                             />
                             <Button label={t.signOut} onPress={() => void model.signOut()} />
                         </View>
