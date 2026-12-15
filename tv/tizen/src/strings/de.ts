@@ -51,6 +51,8 @@ export const de: Strings = {
     searchHint: "Tippe, um Sender, Filme und Serien zu suchen",
     noResults: "Keine Treffer.",
     refreshNow: "Jetzt aktualisieren",
+    refreshPlaylist: "Playlist aktualisieren",
+    refreshGuide: "Programm aktualisieren",
     refreshing: "Wird aktualisiert…",
     upToDate: (when: string) => `Aktuell, aktualisiert ${when}`,
     refreshFailed: "Die letzte Aktualisierung wurde nicht abgeschlossen.",

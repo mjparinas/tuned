@@ -231,7 +231,7 @@ data class AppSettings(
     val audioLanguages: List<String> = emptyList(),
     val resumePlayback: Boolean = true,
     val autoPlayNext: Boolean = true,
-    /** Pull down on a list to refresh the playlist (Melvin, 2026-11-17: off, so a scroll never starts a download). */
+    /** Pull down on a list to refresh the guide only (Melvin, 2026-11-17: off, so a scroll never starts a download). */
     val pullToRefresh: Boolean = false,
     /** Leave out live channels that failed in two channel scans (Settings › Channel health). */
     val hideDeadChannels: Boolean = true,

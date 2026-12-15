@@ -123,9 +123,23 @@ class SettingsViewModel(
 
     override fun matchesLogin(secret: String): Boolean = container.credentials.matches(secret)
 
+    /** Full refresh when a setting change needs channels back (lazy episodes off, un-hide, and so on). */
     fun refreshNow() {
         refreshCancelledFlow.value = false
+        refreshKindFlow.value = RefreshKind.All
         container.scheduler.refreshNow()
+    }
+
+    fun refreshPlaylist() {
+        refreshCancelledFlow.value = false
+        refreshKindFlow.value = RefreshKind.Playlist
+        container.scheduler.refreshNow(playlistOnly = true)
+    }
+
+    fun refreshGuide() {
+        refreshCancelledFlow.value = false
+        refreshKindFlow.value = RefreshKind.Guide
+        container.scheduler.refreshNow(guideOnly = true)
     }
 
     /**
@@ -144,12 +158,19 @@ class SettingsViewModel(
 
     private val refreshCancellingFlow = MutableStateFlow(false)
     private val refreshCancelledFlow = MutableStateFlow(false)
+    private val refreshKindFlow = MutableStateFlow(RefreshKind.All)
 
     /** True while Cancel has been tapped and the worker is still being stopped. */
     val refreshCancelling: StateFlow<Boolean> = refreshCancellingFlow.asStateFlow()
 
-    /** "Refresh cancelled" on the Refresh now row after a cancel, until the next Refresh now. */
+    /** "Refresh cancelled" on the active refresh row after a cancel, until the next refresh. */
     val refreshCancelled: StateFlow<Boolean> = refreshCancelledFlow.asStateFlow()
+
+    /** Which Settings refresh row started the current person-started work (for progress + Cancel). */
+    val refreshKind: StateFlow<RefreshKind> = refreshKindFlow.asStateFlow()
+
+    /** Playlist, guide, or both — for Settings › Guide and refresh rows. */
+    enum class RefreshKind { Playlist, Guide, All }
 
     /** A refresh the person started is waiting to start or running, for "Refresh now" to say so. */
     val refreshPending =

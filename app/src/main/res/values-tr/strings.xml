@@ -80,9 +80,15 @@
     <string name="sync_step_waiting">Başlamadı</string>
     <string name="settings_refresh_now">Şimdi yenile</string>
     <string name="settings_refresh_now_summary">Listeyi ve rehberi yeniden indir</string>
+    <string name="settings_refresh_playlist">Listeyi yenile</string>
+    <string name="settings_refresh_playlist_summary">Kanalları, filmleri ve dizileri yeniden indir</string>
+    <string name="settings_refresh_guide">Rehberi yenile</string>
+    <string name="settings_refresh_guide_summary">TV rehberini yeniden indir</string>
     <string name="settings_pull_to_refresh">Yenilemek için aşağı çek</string>
-    <string name="settings_pull_to_refresh_summary">Bir listeyi aşağı çekmek listeyi ve rehberi yeniden indirir</string>
+    <string name="settings_pull_to_refresh_summary">Bir listeyi aşağı çekmek TV rehberini yeniden indirir</string>
     <string name="settings_last_refreshed">Son yenileme</string>
+    <string name="settings_last_playlist_refreshed">Liste yenilendi</string>
+    <string name="settings_last_guide_refreshed">Rehber yenilendi</string>
     <string name="settings_last_synced">Güncellendi: %1$s</string>
     <string name="settings_never_synced">Henüz güncellenmedi</string>
     <string name="settings_last_error">Son yenileme başarısız oldu: %1$s</string>

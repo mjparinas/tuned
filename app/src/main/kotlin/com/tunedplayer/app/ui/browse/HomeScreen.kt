@@ -606,14 +606,14 @@ fun HomeScreen(
                             }
                         }
                     }
-                    // Pull to refresh is a setting, off by default; Settings › Refresh now always works.
+                    // Pull to refresh is a setting, off by default; guide only (playlist stays in Settings).
                     val body: @Composable () -> Unit = {
                         if (settings.pullToRefresh) {
                             PullToRefreshBox(
                                 isRefreshing = (requestedRefreshing || requestedPending == true) && requestedProgress == null,
                                 onRefresh = {
                                     pullTick()
-                                    vm.refresh()
+                                    vm.refreshGuide()
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             ) {

@@ -1639,7 +1639,35 @@ export class AppModel {
         }
     }
 
-    /** Settings › Refresh channels now, and the background refresh: progress while it runs, then how it ended. */
+    /**
+     * Settings › Refresh guide: re-downloads the XMLTV / media-server guide (or clears Xtream short-EPG so list rows
+     * fetch again). Leaves channels, movies and shows alone.
+     */
+    async refreshGuideNow(): Promise<void> {
+        const login = this.state.login;
+        if (!login || this.state.refresh.busy || this.state.gridLoad.busy) return;
+        if (login.kind === "link") {
+            await this.loadLinkGuide(true);
+            return;
+        }
+        if (login.kind === "media") {
+            await this.loadMediaServerGuide(true);
+            return;
+        }
+        if (login.kind === "xtream" || login.kind === "stalker") {
+            this.listAsked.clear();
+            this.linkGuideRead = false;
+            this.set({
+                guide: {},
+                grid: {},
+                gridLoad: { busy: false, result: { ok: true, text: t.guideRefreshed } },
+            });
+            return;
+        }
+        this.set({ gridLoad: { busy: false, result: { ok: false, text: t.guideFailed } } });
+    }
+
+    /** Settings › Refresh playlist, and the background refresh: progress while it runs, then how it ended. */
     async refreshNow(): Promise<void> {
         const login = this.state.login;
         if (!login || this.state.refresh.busy) return;

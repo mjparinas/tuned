@@ -42,7 +42,7 @@ class SyncScheduler(
                 .setRequiredNetworkType(if (unmeteredOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
                 .setRequiresBatteryNotLow(true)
                 .build()
-        plan(PLAYLIST, playlistHours, SyncWorker.MODE_ALL, constraints)
+        plan(PLAYLIST, playlistHours, SyncWorker.MODE_PLAYLIST, constraints)
         plan(GUIDE, guideHours, SyncWorker.MODE_GUIDE, constraints)
     }
 
@@ -69,29 +69,38 @@ class SyncScheduler(
     }
 
     /**
-     * Refresh now (pull to refresh, Settings, and the first download after sign-in). Expedited, so it starts at once,
-     * and the worker runs as a foreground service so a long download survives leaving the app. [first] replaces any
-     * refresh already queued (a new login) and reports a failure at once instead of retrying later.
+     * Refresh now (Settings, pull to refresh with [guideOnly], and the first download after sign-in). Expedited, so it
+     * starts at once, and the worker runs as a foreground service so a long download survives leaving the app. [first]
+     * replaces any refresh already queued (a new login) and reports a failure at once instead of retrying later.
+     * [playlistOnly] skips the guide; [guideOnly] skips channels/movies/shows. Pull to refresh on phones uses guide
+     * only so a swipe never re-downloads the playlist.
      */
     fun refreshNow(
         guideOnly: Boolean = false,
+        playlistOnly: Boolean = false,
         first: Boolean = false,
     ) {
+        require(!guideOnly || !playlistOnly) { "guideOnly and playlistOnly can't both be true" }
         onAsked()
+        val mode =
+            when {
+                guideOnly -> SyncWorker.MODE_GUIDE
+                playlistOnly -> SyncWorker.MODE_PLAYLIST
+                else -> SyncWorker.MODE_ALL
+            }
         val request =
             OneTimeWorkRequestBuilder<SyncWorker>()
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setInputData(
                     workDataOf(
-                        SyncWorker.KEY_MODE to if (guideOnly) SyncWorker.MODE_GUIDE else SyncWorker.MODE_ALL,
+                        SyncWorker.KEY_MODE to mode,
                         SyncWorker.KEY_FIRST to first,
                     ),
                 ).build()
         work.enqueueUniqueWork(NOW, if (first) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
         AppLog.i(TAG) {
-            "Refresh requested: mode=${if (guideOnly) SyncWorker.MODE_GUIDE else SyncWorker.MODE_ALL}, " +
-                "first=$first, policy=${if (first) "REPLACE" else "KEEP"}, work=${request.id}"
+            "Refresh requested: mode=$mode, first=$first, policy=${if (first) "REPLACE" else "KEEP"}, work=${request.id}"
         }
     }
 

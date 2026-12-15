@@ -92,9 +92,15 @@
     <string name="sync_step_waiting">لم يبدأ</string>
     <string name="settings_refresh_now">التحديث الآن</string>
     <string name="settings_refresh_now_summary">تنزيل قائمة التشغيل والدليل مرة أخرى</string>
+    <string name="settings_refresh_playlist">تحديث قائمة التشغيل</string>
+    <string name="settings_refresh_playlist_summary">تنزيل القنوات والأفلام والمسلسلات مرة أخرى</string>
+    <string name="settings_refresh_guide">تحديث الدليل</string>
+    <string name="settings_refresh_guide_summary">تنزيل دليل التلفزيون مرة أخرى</string>
     <string name="settings_pull_to_refresh">اسحب للأسفل للتحديث</string>
-    <string name="settings_pull_to_refresh_summary">سحب القائمة للأسفل يُنزّل قائمة التشغيل والدليل من جديد</string>
+    <string name="settings_pull_to_refresh_summary">سحب القائمة للأسفل يُنزّل دليل التلفزيون من جديد</string>
     <string name="settings_last_refreshed">آخر تحديث</string>
+    <string name="settings_last_playlist_refreshed">تم تحديث قائمة التشغيل</string>
+    <string name="settings_last_guide_refreshed">تم تحديث الدليل</string>
     <string name="settings_last_synced">آخر تحديث %1$s</string>
     <string name="settings_never_synced">لم يُحدَّث بعد</string>
     <string name="settings_last_error">فشل آخر تحديث: %1$s</string>

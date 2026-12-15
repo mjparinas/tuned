@@ -411,12 +411,12 @@ class SettingsScreenshots : Screenshots() {
         overlay = { WhatsNew(SAMPLE_CHANGES, onDismiss = {}) },
     )
 
-    /** Settings › Guide and refresh: Last refreshed so people trust the cache (quiet refresh confidence). */
+    /** Settings › Guide and refresh: separate playlist and guide last-synced times (quiet refresh confidence). */
     @Test
     fun lastRefreshed() = shot(
         "settings-last-refreshed",
         SettingsPageRoute(SettingsPage.GUIDE.name),
-        wait = text(R.string.settings_last_refreshed),
+        wait = text(R.string.settings_last_playlist_refreshed),
         settings =
             DARK.copy(
                 lastPlaylistSync = System.currentTimeMillis() - 2 * 60 * 60 * 1000L,

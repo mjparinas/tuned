@@ -83,9 +83,15 @@
     <string name="sync_step_waiting">Não iniciado</string>
     <string name="settings_refresh_now">Atualizar agora</string>
     <string name="settings_refresh_now_summary">Descarregar novamente a lista e o guia</string>
+    <string name="settings_refresh_playlist">Atualizar lista</string>
+    <string name="settings_refresh_playlist_summary">Descarregar novamente canais, filmes e séries</string>
+    <string name="settings_refresh_guide">Atualizar guia</string>
+    <string name="settings_refresh_guide_summary">Descarregar novamente o guia de TV</string>
     <string name="settings_pull_to_refresh">Puxe para baixo para atualizar</string>
-    <string name="settings_pull_to_refresh_summary">Puxar uma lista para baixo baixa a lista e o guia de novo</string>
+    <string name="settings_pull_to_refresh_summary">Puxar uma lista para baixo baixa o guia de TV de novo</string>
     <string name="settings_last_refreshed">Última atualização</string>
+    <string name="settings_last_playlist_refreshed">Lista atualizada</string>
+    <string name="settings_last_guide_refreshed">Guia atualizado</string>
     <string name="settings_last_synced">Atualizado %1$s</string>
     <string name="settings_never_synced">Ainda não atualizado</string>
     <string name="settings_last_error">A última atualização falhou: %1$s</string>
