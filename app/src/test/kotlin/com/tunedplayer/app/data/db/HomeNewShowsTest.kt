@@ -55,6 +55,16 @@ class HomeNewShowsTest {
             db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG), genreMask = 0).first()
         assertEquals(listOf("Harbour Town"), rows.map { it.showName })
         assertEquals(2, rows.single().newEpisodes)
+        val hidden = (1..1200).map { "group$it" }
+        assertEquals(rows, db.shows().homeNewShows(hidden, true, null, listOf(QuickLists.ANY_LANG), 0).first())
+        assertEquals(
+            harbour,
+            db
+                .shows()
+                .showArt(hidden + harbour)
+                .single()
+                .showKey,
+        )
     }
 
     @Test

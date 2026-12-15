@@ -125,3 +125,11 @@ A big M3U can hold over a million episode rows in `items` (Melvin's dump: ~1.2M 
 - **Playlist memo includes import settings** (2026-11-30; groups and 24/7 2026-12-01): the same-file cache shortcut also checks Don't store what's hidden, which countries/groups are hidden, Hide 24/7, and lazy episodes, so changing those forces a re-import rather than keeping a full catalogue; the refresh then Compacts when the freelist is large enough.
 - **Don't store what's hidden** (default on) is the size policy: hide → purge at once → Compact when the freelist is large enough; refresh only inserts what's still shown. Reclaim only vacuums leftover free pages; it does not choose what to keep (Melvin, 2026-11-30; purge-at-once 2026-12-01).
 - **`items.searchName` kept** for Room FTS content-entity triggers. Normalizing episode show fields onto `show_groups` is deferred while lazy M3U is the main size win.
+
+## Catalogue queries (Melvin, 2026-12-14)
+
+- Movie and show searches start with full-text matches and fetch the items by id. The explicit join order matters on a TV before SQLite has collected statistics. Without it, SQLite can walk the entire sort index for one match.
+- A filtered list keeps the best quality copy that passes its filters. Only a hidden copy needs a sibling lookup. The paging sources and their counts watch both quality tables through Room.
+- Long browse and guide filters share bound chunks of keys through a recursive SQLite query so older devices stay within 999 parameters. A large set of favourites or categories keeps its last entry.
+- Opening a show updates its summaries, genres, ratings and affected quality groups. The show quality index includes singletons so an episode that corrects a show's year can join an existing group. A playlist import shares one set of opened show keys and reads retained episodes in pages of 500.
+- Measured on a synthetic catalogue of 100,000 films and 20,000 shows (desktop SQLite, median of 13 runs): a search matching one film went from 4.48 ms (about 1.3 million SQLite steps) to 0.02 ms, and updating one show's summary instead of all of them went from 32.1 ms to under 0.01 ms, before the writes and quality grouping that also no longer cover the whole catalogue.

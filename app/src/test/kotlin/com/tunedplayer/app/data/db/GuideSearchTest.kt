@@ -81,6 +81,19 @@ class GuideSearchTest {
     }
 
     @Test
+    fun largeHiddenListsApplyBeforeAndAfterGuideIndexing() = runTest {
+        val hidden = (1..1200).map { "group$it" } + "g:0:Hidden"
+        db.items().insertAll(listOf(channel(1, "Sports", "a"), channel(2, "Backup", "b", group = "Hidden")))
+        db.programmes().insertAll(listOf(programme("a", NOW, "Curling"), programme("b", NOW, "Curling")))
+
+        suspend fun visible() = GuideSearchIndex.searchChannels(db, "curling", Search.match("curling"), NOW, hidden, false, 10)
+        assertEquals("Sports", visible().single().name)
+        GuideSearchIndex.fillIfMissing(db)
+        assertEquals("Sports", visible().single().name)
+        assertEquals("Sports", titles("curling", hidden).single().second)
+    }
+
+    @Test
     fun aNewGuideReplacesTheOldOnesTitles() = runTest {
         db.items().insertAll(listOf(channel(1, "TSN 1", "tsn")))
         writeGuide(programme("tsn", NOW + HOUR, "Old show"))

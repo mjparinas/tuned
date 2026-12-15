@@ -3,6 +3,7 @@ package com.tunedplayer.app.data.db
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteStatement
 import com.tunedplayer.app.core.Search
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -378,29 +379,53 @@ object ShowGroups {
     const val COLUMNS = "showKey, groupName, region, adult, showName, logo, episodes, sortOrder, added, year, rating, sortTitle"
 
     /** The provider's details for a show ([ShowDetailsEntity]) go ahead of what its episodes carry. */
-    const val SELECT =
+    private const val SUMMARY =
         "SELECT showKey, groupName, region, adult, COALESCE(MIN(showName), showKey), " +
             "COALESCE((SELECT c.cover FROM show_covers c WHERE c.showKey = items.showKey), MAX(logo)), COUNT(*), MIN(sortOrder), " +
             "MAX(COALESCE((SELECT d.added FROM show_details d WHERE d.showKey = items.showKey), 0), MAX(added)), " +
             "COALESCE((SELECT d.year FROM show_details d WHERE d.showKey = items.showKey), MIN(year)), " +
             "COALESCE((SELECT d.rating FROM show_details d WHERE d.showKey = items.showKey), MAX(rating)), " +
             "COALESCE(MIN(NULLIF(sortTitle, '')), '') " +
-            "FROM items WHERE kind = 2 AND showKey IS NOT NULL GROUP BY showKey, groupName, region, adult"
+            "FROM items WHERE kind = 2 AND showKey IS NOT NULL"
+
+    private const val GROUP = " GROUP BY showKey, groupName, region, adult"
+    const val SELECT = SUMMARY + GROUP
+    internal val lock = Mutex()
+
+    /** Refresh just the opened show's summaries and quality groups, including a possible change of year. */
+    suspend fun update(
+        db: TunedDatabase,
+        key: String,
+    ) = offMain {
+        lock.withLock {
+            db.withTransaction {
+                val sql = db.openHelper.writableDatabase
+                val args = arrayOf<Any>(key)
+                sql.execSQL("DELETE FROM show_groups WHERE showKey = ?", args)
+                sql.execSQL("INSERT INTO show_groups ($COLUMNS) $SUMMARY AND showKey = ? $GROUP", args)
+                sql.execSQL("${TitleRatingsSql.SHOWS} AND showKey = ?", args)
+                sql.execSQL("${TitleGenresSql.SHOWS} AND showKey = ?", args)
+                LibraryCopiesDb.updateShow(sql, key)
+            }
+        }
+    }
 
     /** Worked out beside the live table, then swapped in with one quick copy, so the Shows tab never waits long. */
     suspend fun rebuild(db: TunedDatabase) = offMain {
-        val sql = db.openHelper.writableDatabase
-        sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")
-        sql.execSQL("CREATE TEMP TABLE show_groups_next AS $SELECT")
-        db.withTransaction {
-            sql.execSQL("DELETE FROM show_groups")
-            sql.execSQL("INSERT INTO show_groups ($COLUMNS) SELECT * FROM temp.show_groups_next")
-            // Top rated is TMDB only; replace the provider ratings ShowGroups just wrote.
-            sql.execSQL(TitleRatingsSql.SHOWS)
-            // And the genres the filters read, which the rebuilt rows start without.
-            sql.execSQL(TitleGenresSql.SHOWS)
+        lock.withLock {
+            val sql = db.openHelper.writableDatabase
+            sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")
+            sql.execSQL("CREATE TEMP TABLE show_groups_next AS $SELECT")
+            db.withTransaction {
+                sql.execSQL("DELETE FROM show_groups")
+                sql.execSQL("INSERT INTO show_groups ($COLUMNS) SELECT * FROM temp.show_groups_next")
+                // Top rated is TMDB only; replace the provider ratings ShowGroups just wrote.
+                sql.execSQL(TitleRatingsSql.SHOWS)
+                // And the genres the filters read, which the rebuilt rows start without.
+                sql.execSQL(TitleGenresSql.SHOWS)
+            }
+            sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")
         }
-        sql.execSQL("DROP TABLE IF EXISTS temp.show_groups_next")
         // Quality copies of films and shows: one card each (docs/decisions/playlist.md › Unified library).
         LibraryCopiesDb.refill(db)
     }

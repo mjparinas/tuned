@@ -5,7 +5,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /** The Shows tab's per-show table ([ShowGroupEntity]). */
@@ -51,7 +53,6 @@ interface ShowDao {
     ): PagingSource<Int, ShowSummary>
 
     /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
-    @Query("$SHOWS_TAB HAVING MAX(s.rating) IS NOT NULL ORDER BY MAX(s.rating) DESC, MIN(s.sortOrder) LIMIT $HOME_SHELF")
     fun homeTopShows(
         hidden: List<String>,
         adult: Boolean,
@@ -60,20 +61,18 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): Flow<List<ShowSummary>>
-
-    /**
-     * Shows with new episodes for the profile in use (opened before, so [seen_episodes] has the show). For you / Home
-     * **New for you** — Room only, never opens a stream. Most new first, then newest addition.
-     */
-    @Query(
-        """
-        $SHOWS_TAB
-        HAVING $SHOWS_NEW_COUNT > 0
-        ORDER BY newEpisodes DESC, MAX(s.added) DESC, MIN(s.sortOrder)
-        LIMIT $HOME_SHELF
-        """,
+    ): Flow<List<ShowSummary>> = homeShows(
+        shelfQuery(
+            hidden,
+            adult,
+            group,
+            langs,
+            genreMask,
+            "HAVING MAX(s.rating) IS NOT NULL ORDER BY MAX(s.rating) DESC, MIN(s.sortOrder)",
+        ),
     )
+
+    /** Opened shows with new episodes, most new first and then newest addition. */
     fun homeNewShows(
         hidden: List<String>,
         adult: Boolean,
@@ -82,7 +81,23 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): Flow<List<ShowSummary>>
+    ): Flow<List<ShowSummary>> = homeShows(
+        shelfQuery(
+            hidden,
+            adult,
+            group,
+            langs,
+            genreMask,
+            "HAVING $SHOWS_NEW_COUNT > 0 ORDER BY newEpisodes DESC, MAX(s.added) DESC, MIN(s.sortOrder)",
+        ),
+    )
+
+    @RawQuery(
+        observedEntities = [
+            ShowGroupEntity::class, LibraryCopyShowEntity::class, ItemEntity::class, CurrentProfileEntity::class, SeenEpisodeEntity::class,
+        ],
+    )
+    fun homeShows(query: SupportSQLiteQuery): Flow<List<ShowSummary>>
 
     /**
      * [showsTab], highest rated first, shows without a rating last (Melvin, 2026-11-23: "without a rating need to go
@@ -124,7 +139,9 @@ interface ShowDao {
 
     /** The name and picture of each show in [keys], for the Favourites row on Shows. */
     @Query("SELECT showKey, MIN(showName) AS showName, MAX(logo) AS logo FROM show_groups WHERE showKey IN (:keys) GROUP BY showKey")
-    suspend fun showArt(keys: List<String>): List<WarmShowArtRow>
+    suspend fun showArtBatch(keys: List<String>): List<WarmShowArtRow>
+
+    suspend fun showArt(keys: List<String>): List<WarmShowArtRow> = keys.chunked(DETAILS_BATCH).flatMap { showArtBatch(it) }
 
     /** Opened Xtream shows' own covers ([ShowCoverEntity]). */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -186,8 +203,15 @@ interface ShowDao {
      * expanded from deferred M3U rows (`core/M3uShow`): every episode with a real link.
      * A refresh keeps them in place of the show's stand-in row, so an opened show doesn't fold back to one row.
      */
-    @Query("SELECT * FROM items WHERE kind = 2 $NOT_STAND_IN")
-    suspend fun fetchedEpisodes(): List<ItemEntity>
+    @Query("SELECT DISTINCT showKey FROM items WHERE kind = 2 AND showKey IS NOT NULL $NOT_STAND_IN")
+    suspend fun fetchedShowKeys(): List<String>
+
+    @Query("SELECT * FROM items WHERE kind = 2 AND showKey = :key $NOT_STAND_IN ORDER BY season, episode, id LIMIT :limit OFFSET :offset")
+    suspend fun fetchedPage(
+        key: String,
+        limit: Int,
+        offset: Int,
+    ): List<ItemEntity>
 
     /**
      * Show keys that still have two or more real episode rows in `items` (candidates for [EpisodeCollapse]).
@@ -236,16 +260,17 @@ internal const val SHOWS_NEW_COUNT =
 private const val SHOWS_TAB_NEW = "$SHOWS_NEW_COUNT AS newEpisodes"
 
 /** The rows of [ShowGroupEntity] the Shows tab keeps: hidden countries and groups out, language and group chips narrow. */
-internal const val SHOWS_TAB_WHERE = """
+internal const val SHOWS_TAB_VISIBLE = """
         WHERE COALESCE(s.region, 'none') NOT IN (:hidden) AND ('g:2:' || s.groupName) NOT IN (:hidden)
             AND (:adult OR s.adult = 0)
             $KIDS_ONLY_S
             $ROUND_THE_CLOCK_S
             $TITLE_LANG_S
             AND (:group IS NULL OR s.groupName = :group)
-            $LIBRARY_COPY_SHOWS_HIDDEN
             $GENRES_S
 """
+
+internal const val SHOWS_TAB_WHERE = "$SHOWS_TAB_VISIBLE $LIBRARY_COPY_SHOWS_HIDDEN"
 
 /**
  * The Shows tab when nothing narrows it: grouped from [ShowGroupEntity], a few rows per show, instead of from every
@@ -261,3 +286,16 @@ internal const val SHOWS_TAB =
  */
 internal const val SHOWS_TAB_FLAT =
     "SELECT s.showKey, s.showName, s.logo, s.groupName, s.episodes, $SHOWS_TAB_NEW FROM show_groups s $SHOWS_TAB_WHERE"
+
+/** Use the same binding as browse so each shelf can handle large hidden lists on older TVs. */
+private fun shelfQuery(
+    hidden: List<String>,
+    adult: Boolean,
+    group: String?,
+    langs: List<String>,
+    genreMask: Int,
+    order: String,
+): SupportSQLiteQuery {
+    val args = mapOf("hidden" to hidden, "adult" to adult, "group" to group, "langs" to langs, "genreMask" to genreMask)
+    return SqlArgs.query("$SHOWS_TAB $order LIMIT $HOME_SHELF", args)
+}

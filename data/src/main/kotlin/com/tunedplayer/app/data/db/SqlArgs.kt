@@ -1,12 +1,20 @@
 package com.tunedplayer.app.data.db
 
+import androidx.sqlite.db.SimpleSQLiteQuery
+
 /**
- * Binds named SQL parameters (`:name`) the way Room does, for the lists [QuickPagingSource] reads with a raw query:
- * each `:name` outside a quoted literal becomes `?`, a list becomes one `?` per value (an empty list, `IN ()`, matches
- * nothing, as with Room), and a Boolean becomes 1 or 0. The SQL is the same text the DAOs' `@Query` methods use, which
- * Room checks when it compiles, so a mistake in it fails the build rather than the screen.
+ * Bind named arguments for raw browse and search queries. Short lists expand to one parameter per key,
+ * long lists share a table expression, and empty lists match nothing, just as with Room.
  */
 object SqlArgs {
+    fun query(
+        text: String,
+        args: Map<String, Any?>,
+    ): SimpleSQLiteQuery {
+        val (sql, values) = bind(text, args)
+        return SimpleSQLiteQuery(sql, values)
+    }
+
     /** The SQL with `?` in place of each parameter, and the values in their order. */
     fun bind(
         sql: String,
@@ -14,6 +22,8 @@ object SqlArgs {
     ): Pair<String, Array<Any?>> {
         val out = StringBuilder(sql.length + 32)
         val values = ArrayList<Any?>()
+        val lists = largeLists(args, values)
+        if (lists.isNotEmpty()) out.append("WITH RECURSIVE ").append(lists.values.joinToString()).append(' ')
         var i = 0
         while (i < sql.length) {
             val c = sql[i]
@@ -29,10 +39,14 @@ object SqlArgs {
                     require(args.containsKey(name)) { "No value for :$name" }
                     when (val value = args[name]) {
                         is Collection<*> -> {
-                            value.forEachIndexed { n, v ->
-                                if (n > 0) out.append(',')
-                                out.append('?')
-                                values += plain(v)
+                            if (name in lists) {
+                                out.append("SELECT value FROM args_").append(name).append(" WHERE value IS NOT NULL")
+                            } else {
+                                value.forEachIndexed { n, v ->
+                                    if (n > 0) out.append(',')
+                                    out.append('?')
+                                    values += plain(v)
+                                }
                             }
                         }
 
@@ -51,6 +65,37 @@ object SqlArgs {
             }
         }
         return out.toString() to values.toTypedArray()
+    }
+
+    // Live TV uses the same quick keys seven times. Split long string lists once in SQL, in bounded chunks
+    // so the substring work stays linear and Android 8's 999-variable limit covers even very large catalogues.
+    private const val CHUNK = 32
+    private const val MAX_CHUNKS = 128
+
+    private fun largeLists(
+        args: Map<String, Any?>,
+        values: MutableList<Any?>,
+    ): Map<String, String> = buildMap {
+        for ((name, list) in args) {
+            // Only lists of text are split in SQL; ids and other values keep one parameter each.
+            if (list !is Collection<*> || list.size <= CHUNK || list.any { it !is String }) continue
+            require(name.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*")))
+            val keys = list.map { it as String }
+            // Escape the separator and the escape marker. Decode in the opposite order.
+            // Keep space for other lists and scalar parameters even with tens of thousands of keys.
+            val seeds =
+                keys.chunked(maxOf(CHUNK, keys.size / MAX_CHUNKS + 1)).joinToString { chunk ->
+                    values.add(chunk.joinToString("|", postfix = "|") { it.replace("%", "%25").replace("|", "%7C") })
+                    "(NULL, ?)"
+                }
+            val split = "instr(rest, '|')"
+            put(
+                name,
+                "args_$name(value, rest) AS (VALUES $seeds UNION ALL " +
+                    "SELECT replace(replace(substr(rest, 1, $split - 1), '%7C', '|'), '%25', '%'), " +
+                    "substr(rest, $split + 1) FROM args_$name WHERE rest != '')",
+            )
+        }
     }
 
     /** Copies a quoted literal ('it''s' included) as it is, so a colon inside one ('g:0:') is never a parameter. */

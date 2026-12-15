@@ -318,6 +318,30 @@ class QuickPagingTest {
     }
 
     @Test
+    fun groupingCopiesInvalidatesLoadedPagesAndCounts() = runBlocking {
+        db.items().insertAll(
+            listOf(
+                item(1, 1, "Dune (2021)"),
+                item(2, 1, "Dune (2021) 4K"),
+                item(3, 2, "Series", show = "Series"),
+                item(4, 2, "Series 4K", show = "Series 4K"),
+            ),
+        )
+        db.openHelper.writableDatabase.execSQL("INSERT INTO show_groups (${ShowGroups.COLUMNS}) ${ShowGroups.SELECT}")
+        val films = movies(TitleSort.Order.PROVIDER)
+        val shows = QuickLists.showsTab(TitleSort.Order.PROVIDER, emptyList(), false, null)
+        val first = QuickPagingSource(db, counts, films)
+        val second = QuickPagingSource(db, counts, shows)
+        assertEquals(2, first.all().size)
+        assertEquals(2, second.all().size)
+        LibraryCopiesDb.refill(db)
+        withTimeout(10_000) { while (!first.invalid || !second.invalid) delay(10) }
+        assertNull(counts.exact(films))
+        assertEquals(1, QuickPagingSource(db, counts, films).all().size)
+        assertNull(counts.exact(shows))
+    }
+
+    @Test
     fun namedArgumentsBindLikeRoom() {
         val (sql, values) =
             SqlArgs.bind(
