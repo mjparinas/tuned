@@ -72,6 +72,38 @@ interface ShowDao {
         ),
     )
 
+    /**
+     * Shows for Search everything's empty TV grid: highest score first, unrated last, so the panel fills before Top
+     * rated has scores. Same filters as [homeTopShows]; [group] null keeps every category. Bound like the shelves, so a
+     * long hidden list stays under older devices' parameter limit.
+     */
+    suspend fun discoverShows(
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
+        limit: Int,
+    ): List<ShowSummary> {
+        val args =
+            mapOf(
+                "hidden" to hidden,
+                "adult" to adult,
+                "group" to group,
+                "langs" to langs,
+                "genreMask" to genreMask,
+                "limit" to limit,
+            )
+        return discoverShowsRaw(
+            SqlArgs.query("$SHOWS_TAB ORDER BY (MAX(s.rating) IS NULL), MAX(s.rating) DESC, MIN(s.sortOrder) LIMIT :limit", args),
+        )
+    }
+
+    @RawQuery
+    suspend fun discoverShowsRaw(query: SupportSQLiteQuery): List<ShowSummary>
+
     /** Opened shows with new episodes, most new first and then newest addition. */
     fun homeNewShows(
         hidden: List<String>,

@@ -66,7 +66,7 @@ internal fun IdleSearch(
                 TextButton(onClick = onClear) { Text(stringResource(R.string.search_recent_clear)) }
             }
         }
-        items(recent, key = { it }) { words ->
+        items(recent, key = { "recent:$it" }) { words ->
             Row(
                 Modifier
                     .fillMaxWidth()
