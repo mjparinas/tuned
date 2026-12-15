@@ -624,32 +624,26 @@ fun SearchScreen(
         },
     ) { padding ->
         if (tv) {
-            // Alphabet pad + recent searches on the left; compact Popular / results grid on the right (2026-12-15).
-            Row(Modifier.padding(padding).fillMaxSize()) {
-                TvSearchKeyboard(
-                    text = text,
-                    onChange = onQuery,
-                    firstKey = keyboardFocus,
-                    history = {
-                        if (recent.isNotEmpty()) IdleSearch(recent, onQuery, vm::forgetSearch, vm::clearSearches)
-                    },
-                )
-                TvSearchPosterPanel(
-                    text = text,
-                    shortQuery = shortQuery,
-                    results = results,
-                    discover = if (text.isBlank()) vm.discover.collectAsStateWithLifecycle().value else emptyList(),
-                    favourites = favourites,
-                    times = times,
-                    switchingTo = switchingTo,
-                    resultsFocus = resultsFocus,
-                    onOpenFrom = vm::openFrom,
-                    onPlay = onPlay,
-                    onOpenShow = onOpenShow,
-                    onOpenGuide = onOpenGuide,
-                    modifier = Modifier.weight(1f).fillMaxSize(),
-                )
-            }
+            TvSearchLayout(
+                text = text,
+                shortQuery = shortQuery,
+                results = results,
+                recent = recent,
+                discover = vm.discover,
+                favourites = favourites,
+                times = times,
+                switchingTo = switchingTo,
+                keyboardFocus = keyboardFocus,
+                resultsFocus = resultsFocus,
+                onQuery = onQuery,
+                onForget = vm::forgetSearch,
+                onClear = vm::clearSearches,
+                onOpenFrom = vm::openFrom,
+                onPlay = onPlay,
+                onOpenShow = onOpenShow,
+                onOpenGuide = onOpenGuide,
+                modifier = Modifier.padding(padding).fillMaxSize(),
+            )
         } else {
             SearchBody(
                 text = text,
@@ -671,6 +665,56 @@ fun SearchScreen(
                 modifier = Modifier.padding(padding),
             )
         }
+    }
+}
+
+/** TV-only Search body so Popular titles are collected only when the alphabet pad is on screen. */
+@Composable
+private fun TvSearchLayout(
+    text: String,
+    shortQuery: Boolean,
+    results: SearchViewModel.Results?,
+    recent: List<String>,
+    discover: StateFlow<List<SearchPoster>>,
+    favourites: Set<Long>,
+    times: TimeLabels,
+    switchingTo: String?,
+    keyboardFocus: FocusRequester,
+    resultsFocus: FocusRequester,
+    onQuery: (String) -> Unit,
+    onForget: (String) -> Unit,
+    onClear: () -> Unit,
+    onOpenFrom: (Credentials?, () -> Unit) -> Unit,
+    onPlay: (Long) -> Unit,
+    onOpenShow: (String, String) -> Unit,
+    onOpenGuide: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val discoverTitles by discover.collectAsStateWithLifecycle()
+    Row(modifier) {
+        TvSearchKeyboard(
+            text = text,
+            onChange = onQuery,
+            firstKey = keyboardFocus,
+            history = {
+                if (recent.isNotEmpty()) IdleSearch(recent, onQuery, onForget, onClear)
+            },
+        )
+        TvSearchPosterPanel(
+            text = text,
+            shortQuery = shortQuery,
+            results = results,
+            discover = if (text.isBlank()) discoverTitles else emptyList(),
+            favourites = favourites,
+            times = times,
+            switchingTo = switchingTo,
+            resultsFocus = resultsFocus,
+            onOpenFrom = onOpenFrom,
+            onPlay = onPlay,
+            onOpenShow = onOpenShow,
+            onOpenGuide = onOpenGuide,
+            modifier = Modifier.weight(1f).fillMaxSize(),
+        )
     }
 }
 
