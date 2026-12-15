@@ -6,7 +6,6 @@
 // which Vega's Hermes doesn't have, so both TV apps take it. `@tuned/shared/events`.
 import type { KeyValueStore } from "./platform.ts";
 import { searchText } from "./search.ts";
-import { sportFromTitle } from "./team-nicknames.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -93,7 +92,11 @@ const soccerRe =
 const tennisRe = /\b(tennis|atp|wta|wimbledon|us open|french open|australian open)\b/i;
 const baseballRe = /\b(mlb|baseball|world series)\b/i;
 
-/** Which sport glyph an event title should wear (trophy when nothing matches). */
+/**
+ * Which sport glyph an event title should wear (trophy when nothing matches). Nickname → sport maps live in
+ * `team-nicknames.ts` and stay out of this module so Tizen's first-paint `index-*` chunk keeps the Chromium 69
+ * budget; use [sportKindWithNicknames] from lazy Live events / SportsDB fill paths when badges land on TV.
+ */
 export function sportKind(title: string): EventSport {
     const t = cleanTitle(title);
     if (combatRe.test(t)) return "combat";
@@ -105,7 +108,7 @@ export function sportKind(title: string): EventSport {
     if (soccerRe.test(t)) return "soccer";
     if (tennisRe.test(t)) return "tennis";
     if (baseballRe.test(t)) return "baseball";
-    return sportFromTitle(t) ?? "other";
+    return "other";
 }
 
 /** What the same event's listings on different channels have in common. */

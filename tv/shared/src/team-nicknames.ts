@@ -206,3 +206,13 @@ export function sportFromTitle(title: string): NickSport | null {
     if (!left || !right) return null;
     return sportFromSides(left, right);
 }
+
+/**
+ * Keyword [sportKind] first, then nickname maps. Kept out of `events.ts` so Tizen's first-paint index stays under
+ * the Chromium 69 budget; import this from lazy Live events / SportsDB paths when TV enrichment lands.
+ */
+export function sportKindWithNicknames(title: string, baseSportKind: (title: string) => string): string {
+    const kind = baseSportKind(title);
+    if (kind !== "other") return kind;
+    return sportFromTitle(title) ?? "other";
+}
