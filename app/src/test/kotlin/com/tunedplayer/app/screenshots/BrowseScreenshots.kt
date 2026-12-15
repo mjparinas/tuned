@@ -653,6 +653,11 @@ class BrowseScreenshots : Screenshots() {
     @Config(qualifiers = TV)
     fun searchOnTv() = shot("browse-search-tv", SearchRoute("northern lights"), wait = "Northern Lights")
 
+    /** Idle TV Search: alphabet pad on the left, Popular posters filling the right (Melvin, 2026-12-15). */
+    @Test
+    @Config(qualifiers = TV)
+    fun searchOnTvIdle() = shot("browse-search-tv-idle", SearchRoute(""), wait = text(R.string.search_popular))
+
     @Test fun events() = shot("browse-events", EventsRoute, wait = text(R.string.events_title))
 
     /** Pay-per-view slots with no guide: the events come from their names, one with a time and one without. */

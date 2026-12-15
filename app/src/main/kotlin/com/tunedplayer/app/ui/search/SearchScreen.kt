@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -68,6 +67,7 @@ import com.tunedplayer.app.data.db.ChannelWithNow
 import com.tunedplayer.app.data.db.GuideHit
 import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.QuickLists
 import com.tunedplayer.app.data.db.ShowSummary
 import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.data.hiddenKeys
@@ -107,6 +107,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -361,6 +362,38 @@ class SearchViewModel(
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /**
+     * Popular films and shows for Search everything's empty TV grid (Melvin, 2026-12-15): highest TMDB score first,
+     * unrated last, interleaved so the right panel fills on first open without waiting for a query.
+     */
+    val discover: StateFlow<List<SearchPoster>> =
+        container.settings.settings
+            .map { it.hiddenKeys() to it.showAdult }
+            .distinctUntilChanged()
+            .flatMapLatest { (hidden, adult) ->
+                flow {
+                    val movies =
+                        attempt("Search", "Couldn't load popular films") {
+                            container.db.items().discoverMovies(hidden, adult, DISCOVER_LIMIT)
+                        }.getOrDefault(emptyList())
+                    val shows =
+                        attempt("Search", "Couldn't load popular shows") {
+                            container.db.shows().discoverShows(
+                                hidden,
+                                adult,
+                                group = null,
+                                langs = listOf(QuickLists.ANY_LANG),
+                                genreMask = 0,
+                                limit = DISCOVER_LIMIT,
+                            )
+                        }.getOrDefault(emptyList())
+                    emit(interleaveDiscover(movies, shows))
+                }
+            }.catch { e ->
+                AppLog.w("Search", "Couldn't load popular titles", e)
+                emit(emptyList())
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
      * Keeps the last search that found something, when the person moves on (a result, or Back). On the app's scope,
      * since leaving Search also clears this view model.
      */
@@ -434,7 +467,25 @@ class SearchViewModel(
         const val GUIDE_LIMIT = 40
         const val OTHER_LIMIT = 15
         const val OTHER_GUIDE_LIMIT = 20
+
+        /** Enough posters to fill a 960 dp TV beside the alphabet pad in compact density. */
+        const val DISCOVER_LIMIT = 24
     }
+}
+
+/** Films and shows interleaved so Popular never looks like only one kind. */
+internal fun interleaveDiscover(
+    movies: List<ItemEntity>,
+    shows: List<ShowSummary>,
+): List<SearchPoster> {
+    val out = ArrayList<SearchPoster>(movies.size + shows.size)
+    var i = 0
+    while (i < movies.size || i < shows.size) {
+        if (i < movies.size) out.add(SearchPoster.Movie(SearchHit(movies[i])))
+        if (i < shows.size) out.add(SearchPoster.Show(SearchHit(shows[i])))
+        i++
+    }
+    return out
 }
 
 @Composable
@@ -475,6 +526,7 @@ fun SearchScreen(
     // Leaving for a result or going back keeps what was found as a recent search.
     DisposableEffect(vm) { onDispose { vm.keepSearch() } }
     val recent by vm.recent.collectAsStateWithLifecycle()
+    val discover by vm.discover.collectAsStateWithLifecycle()
     val switchingTo by vm.switchingTo.collectAsStateWithLifecycle()
     val ready = Search.ready(text)
     val shortQuery = text.isNotBlank() && !ready
@@ -551,8 +603,34 @@ fun SearchScreen(
             }
         },
     ) { padding ->
-        // On a TV the pad sits in a narrow left column so results keep the full height (Melvin, 2026-12-12).
-        val body: @Composable (Modifier) -> Unit = { bodyModifier ->
+        if (tv) {
+            // Alphabet pad + recent searches on the left; compact Popular / results grid on the right (2026-12-15).
+            Row(Modifier.padding(padding).fillMaxSize()) {
+                TvSearchKeyboard(
+                    text = text,
+                    onChange = onQuery,
+                    firstKey = keyboardFocus,
+                    recent = recent,
+                    onRecent = onQuery,
+                    onForgetRecent = vm::forgetSearch,
+                )
+                TvSearchPosterPanel(
+                    text = text,
+                    shortQuery = shortQuery,
+                    results = results,
+                    discover = discover,
+                    times = times,
+                    switchingTo = switchingTo,
+                    resultsFocus = resultsFocus,
+                    onOpenFrom = vm::openFrom,
+                    onPlay = onPlay,
+                    onOpenShow = onOpenShow,
+                    onOpenMovie = onOpenMovie,
+                    onOpenGuide = onOpenGuide,
+                    modifier = Modifier.weight(1f).fillMaxSize(),
+                )
+            }
+        } else {
             SearchBody(
                 text = text,
                 shortQuery = shortQuery,
@@ -570,23 +648,8 @@ fun SearchScreen(
                 onOpenShow = onOpenShow,
                 onOpenMovie = onOpenMovie,
                 onOpenGuide = onOpenGuide,
-                modifier = bodyModifier,
+                modifier = Modifier.padding(padding),
             )
-        }
-        if (tv) {
-            Row(Modifier.padding(padding).fillMaxSize()) {
-                TvSearchKeyboard(
-                    text = text,
-                    onChange = onQuery,
-                    onDone = {
-                        attempt("SearchFocus", "Couldn't focus results") { resultsFocus.requestFocus() }
-                    },
-                    firstKey = keyboardFocus,
-                )
-                body(Modifier.weight(1f).fillMaxSize())
-            }
-        } else {
-            body(Modifier.padding(padding))
         }
     }
 }
@@ -735,7 +798,7 @@ internal fun SearchBody(
                 val onNow = p.start <= r.now
                 ResultRow(
                     Titles.display(p.title),
-                    guideWhen(p, onNow, times),
+                    guideWhenLabel(p, onNow, times),
                     p.logo,
                     source = SearchSource.GUIDE,
                     playlistName = hit.sourceName,
@@ -763,27 +826,7 @@ internal fun SearchBody(
                 }
             }
         }
-        // Switching playlist before opening a hit from another copy: spinner and name until Room is ready.
-        switchingTo?.let { name ->
-            Surface(
-                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Column(
-                    Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.size(16.dp))
-                    Text(
-                        stringResource(R.string.search_switching_playlist, name),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-            }
-        }
+        switchingTo?.let { name -> SearchSwitchingOverlay(name) }
     }
 }
 
@@ -812,22 +855,6 @@ private fun SearchScopeChips(
             )
         }
     }
-}
-
-/** "On now · TSN 1", "9:00 p.m. · TSN 1" today, "Sat 9:00 p.m. · TSN 1" on another day. */
-@Composable
-private fun guideWhen(
-    p: GuideHit,
-    onNow: Boolean,
-    times: TimeLabels,
-): String {
-    val at =
-        when {
-            onNow -> stringResource(R.string.search_guide_on_now)
-            times.isToday(p.start) -> times.time(p.start)
-            else -> times.dayTime(p.start)
-        }
-    return stringResource(R.string.search_guide_when, at, p.channelName)
 }
 
 private fun <T> LazyListScope.section(

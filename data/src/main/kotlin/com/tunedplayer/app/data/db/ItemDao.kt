@@ -303,6 +303,23 @@ interface ItemDao {
         genreMask: Int,
     ): Flow<List<ItemEntity>>
 
+    /**
+     * Films for Search everything's empty TV grid: highest TMDB score first, unrated last, so the right panel fills
+     * even before Top rated has scores. Hidden countries, groups and adult rules match [homeTopMovies].
+     */
+    @Query(
+        "SELECT * FROM items i WHERE i.kind = 1 " +
+            "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
+            "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+            "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+            "ORDER BY (i.topRating IS NULL), i.topRating DESC, i.sortOrder LIMIT :limit",
+    )
+    suspend fun discoverMovies(
+        hidden: List<String>,
+        adult: Boolean,
+        limit: Int,
+    ): List<ItemEntity>
+
     @Query(
         """
         SELECT showKey, MIN(showName) AS showName, MAX(logo) AS logo, MIN(groupName) AS groupName, COUNT(*) AS episodes,
