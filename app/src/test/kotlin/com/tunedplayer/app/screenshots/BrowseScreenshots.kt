@@ -229,14 +229,14 @@ class BrowseScreenshots : Screenshots() {
     @Test fun liveTvLight() = shot("browse-live-tv-light", HomeRoute, wait = "Maple News 24", settings = LIGHT)
 
     /**
-     * For you with New for you in frame. Wait for a row that paints above the fold (Harbour Town on Continue /
-     * favourites), then scroll to the New for you heading — LazyColumn only composes visible shelves.
+     * For you with New for you in frame. Wait for a Room shelf that always paints, then scroll New for you into
+     * frame — Featured can fill most of the phone viewport so Harbour Town shelves are not composed yet.
      */
     @Test
     fun forYou() = shot(
         "browse-for-you",
         HomeRoute,
-        wait = "Harbour Town",
+        wait = text(R.string.for_you_popular_movies),
         settings = DARK.copy(startTab = StartTab.HOME),
         then = {
             compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
@@ -283,7 +283,7 @@ class BrowseScreenshots : Screenshots() {
     fun forYouCustomize() = shot(
         "browse-for-you-customize",
         HomeRoute,
-        wait = "Harbour Town",
+        wait = text(R.string.for_you_popular_movies),
         settings = DARK.copy(startTab = StartTab.HOME),
         // LazyColumn only composes visible rows; scroll the list to the node rather than looking it up first.
         then = {
@@ -335,7 +335,7 @@ class BrowseScreenshots : Screenshots() {
     fun forYouOnTv() = shot(
         "browse-for-you-tv",
         HomeRoute,
-        wait = "Harbour Town",
+        wait = text(R.string.for_you_popular_movies),
         settings = DARK.copy(startTab = StartTab.HOME),
         then = {
             compose.onNodeWithTag("for_you").performScrollToNode(hasText(text(R.string.for_you_new)))
