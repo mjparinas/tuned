@@ -22,7 +22,9 @@ const isText = (v) => typeof v === "string";
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 
 /**
- * Checks a lookup body: `{ keys: string[] }`. Returns `{ keys }` or `{ error }`.
+ * Checks a lookup body: `{ keys: string[] }`. Returns `{ keys }` or `{ error }`. A key this cache can't hold (a
+ * provider title with a line break, an empty or very long one) is left out rather than turning the whole batch of
+ * up to 200 away (2026-12-14), so `keys` may be empty.
  */
 export function readLookup(body) {
     if (!body || !Array.isArray(body.keys)) return { error: "bad request" };
@@ -31,20 +33,25 @@ export function readLookup(body) {
     const keys = [];
     const seen = new Set();
     for (const key of body.keys) {
-        if (!isText(key) || key.length > MAX_KEY_LENGTH || !KEY.test(key)) return { error: "bad request" };
-        if (seen.has(key)) continue;
+        if (!isText(key)) return { error: "bad request" };
+        if (!validKey(key) || seen.has(key)) continue;
         seen.add(key);
         keys.push(key);
     }
     return { keys };
 }
 
+const validKey = (key) => isText(key) && key.length <= MAX_KEY_LENGTH && KEY.test(key);
+
 /**
  * Checks one contribute row. Summary + details fields + MDBList scores. Returns the normalised row or null.
+ * A row without `found` is a miss: the Android app up to 2.49 left `found: false` out of the body (it matched the
+ * default), so every miss it shared was turned away (2026-12-14).
  */
 export function readRow(row) {
     if (!row || typeof row !== "object") return null;
-    if (!isText(row.key) || row.key.length > MAX_KEY_LENGTH || !KEY.test(row.key)) return null;
+    if (!validKey(row.key)) return null;
+    if (row.found === undefined) row = { ...row, found: false };
     if (typeof row.found !== "boolean") return null;
     if (!isNum(row.fetchedAt) || row.fetchedAt <= 0) return null;
     if (!row.found) {
@@ -112,7 +119,8 @@ export function readRow(row) {
 }
 
 /**
- * Checks a contribute body: `{ rows: [...] }`. Returns `{ rows }` or `{ error }`.
+ * Checks a contribute body: `{ rows: [...] }`. Returns `{ rows }` or `{ error }`. A row that doesn't check out is
+ * left out and the rest are kept (2026-12-14), so `rows` may be empty.
  */
 export function readContribute(body) {
     if (!body || !Array.isArray(body.rows)) return { error: "bad request" };
@@ -122,8 +130,7 @@ export function readContribute(body) {
     const seen = new Set();
     for (const raw of body.rows) {
         const row = readRow(raw);
-        if (!row) return { error: "bad request" };
-        if (seen.has(row.key)) continue;
+        if (!row || seen.has(row.key)) continue;
         seen.add(row.key);
         rows.push(row);
     }

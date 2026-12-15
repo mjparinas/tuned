@@ -186,47 +186,12 @@ class TunedAccount(
      */
     suspend fun lookupMetadata(keys: List<String>): List<SharedMetadata.Row> {
         if (keys.isEmpty()) return emptyList()
-        val body = json.encodeToString(MetaKeys.serializer(), MetaKeys(keys))
-        val request = signedIn(post("api/metadata/lookup", body))
+        val request = signedIn(post("api/metadata/lookup", SharedCacheWire.keysBody(keys)))
         val (status, text) = call(request)
         if (status == HTTP_NOT_FOUND) return emptyList()
         if (status == HTTP_TOO_MANY) throw SharedRateLimited()
         if (status != HTTP_OK) throw IOException("Metadata lookup answered $status")
-        val reply = json.decodeFromString(MetaLookupReply.serializer(), text)
-        return reply.rows.map {
-            SharedMetadata.Row(
-                key = it.key,
-                found = it.found,
-                fetchedAt = it.fetchedAt,
-                tmdbId = it.tmdbId,
-                title = it.title,
-                year = it.year,
-                overview = it.overview,
-                rating = it.rating,
-                poster = it.poster,
-                backdrop = it.backdrop,
-                genres = it.genres,
-                genreIds = it.genreIds,
-                tomatoMeter = it.tomatoMeter,
-                popcornMeter = it.popcornMeter,
-                imdbRating = it.imdbRating,
-                imdbVotes = it.imdbVotes,
-                scoresFetchedAt = it.scoresFetchedAt,
-                cast =
-                    it.cast.map { person ->
-                        SharedMetadata.Person(
-                            name = person.name,
-                            character = person.character,
-                            photo = person.photo,
-                            id = person.id,
-                        )
-                    },
-                runtime = it.runtime,
-                trailer = it.trailer,
-                logo = it.logo,
-                certification = it.certification,
-            )
-        }
+        return SharedCacheWire.metadataRows(text)
     }
 
     /**
@@ -235,62 +200,18 @@ class TunedAccount(
      */
     suspend fun lookupSports(keys: List<String>): List<SharedSports.Row> {
         if (keys.isEmpty()) return emptyList()
-        val body = json.encodeToString(MetaKeys.serializer(), MetaKeys(keys))
-        val request = signedIn(post("api/sports/lookup", body))
+        val request = signedIn(post("api/sports/lookup", SharedCacheWire.keysBody(keys)))
         val (status, text) = call(request)
         if (status == HTTP_NOT_FOUND) return emptyList()
         if (status == HTTP_TOO_MANY) throw SharedRateLimited()
         if (status != HTTP_OK) throw IOException("Sports lookup answered $status")
-        val reply = json.decodeFromString(SportsLookupReply.serializer(), text)
-        return reply.rows.map {
-            SharedSports.Row(
-                key = it.key,
-                found = it.found,
-                fetchedAt = it.fetchedAt,
-                sportsDbEventId = it.sportsDbEventId,
-                league = it.league,
-                season = it.season,
-                homeTeam = it.homeTeam,
-                awayTeam = it.awayTeam,
-                homeBadge = it.homeBadge,
-                awayBadge = it.awayBadge,
-                startTime = it.startTime,
-                startTimeUtc = it.startTimeUtc,
-                venue = it.venue,
-                thumb = it.thumb,
-                sport = it.sport,
-            )
-        }
+        return SharedCacheWire.sportsRows(text)
     }
 
     /** Shares TheSportsDB rows this device already fetched. Throws [IOException] when it wasn't saved. */
     suspend fun contributeSports(rows: List<SharedSports.Row>) {
         if (rows.isEmpty()) return
-        val body =
-            json.encodeToString(
-                SportsContribute.serializer(),
-                SportsContribute(
-                    rows.map {
-                        SportsRow(
-                            key = it.key,
-                            found = it.found,
-                            fetchedAt = it.fetchedAt,
-                            sportsDbEventId = it.sportsDbEventId,
-                            league = it.league,
-                            season = it.season,
-                            homeTeam = it.homeTeam,
-                            awayTeam = it.awayTeam,
-                            homeBadge = it.homeBadge,
-                            awayBadge = it.awayBadge,
-                            startTime = it.startTime,
-                            startTimeUtc = it.startTimeUtc,
-                            venue = it.venue,
-                            thumb = it.thumb,
-                            sport = it.sport,
-                        )
-                    },
-                ),
-            )
+        val body = SharedCacheWire.sportsContributeBody(rows)
         val request = signedIn(post("api/sports/contribute", body))
         val (status) = call(request)
         if (status == HTTP_NOT_FOUND) return
@@ -301,46 +222,7 @@ class TunedAccount(
     /** Shares summary TMDB rows this device already fetched. Throws [IOException] when it wasn't saved. */
     suspend fun contributeMetadata(rows: List<SharedMetadata.Row>) {
         if (rows.isEmpty()) return
-        val body =
-            json.encodeToString(
-                MetaContribute.serializer(),
-                MetaContribute(
-                    rows.map {
-                        MetaRow(
-                            key = it.key,
-                            found = it.found,
-                            fetchedAt = it.fetchedAt,
-                            tmdbId = it.tmdbId,
-                            title = it.title,
-                            year = it.year,
-                            overview = it.overview,
-                            rating = it.rating,
-                            poster = it.poster,
-                            backdrop = it.backdrop,
-                            genres = it.genres,
-                            genreIds = it.genreIds,
-                            tomatoMeter = it.tomatoMeter,
-                            popcornMeter = it.popcornMeter,
-                            imdbRating = it.imdbRating,
-                            imdbVotes = it.imdbVotes,
-                            scoresFetchedAt = it.scoresFetchedAt,
-                            cast =
-                                it.cast.map { person ->
-                                    MetaCast(
-                                        name = person.name,
-                                        character = person.character,
-                                        photo = person.photo,
-                                        id = person.id,
-                                    )
-                                },
-                            runtime = it.runtime,
-                            trailer = it.trailer,
-                            logo = it.logo,
-                            certification = it.certification,
-                        )
-                    },
-                ),
-            )
+        val body = SharedCacheWire.metadataContributeBody(rows)
         val request = signedIn(post("api/metadata/contribute", body))
         val answer = call(request)
         if (answer.status != HTTP_OK && answer.status != HTTP_NOT_FOUND && answer.status != HTTP_TOO_MANY) {
@@ -568,86 +450,6 @@ class TunedAccount(
         val fingerprint: String? = null,
         val changedAt: Long = 0,
         val copy: JsonElement,
-    )
-
-    @Serializable
-    private data class MetaKeys(
-        val keys: List<String>,
-    )
-
-    @Serializable
-    private data class MetaLookupReply(
-        val status: String = "",
-        val rows: List<MetaRow> = emptyList(),
-    )
-
-    @Serializable
-    private data class MetaContribute(
-        val rows: List<MetaRow>,
-    )
-
-    @Serializable
-    private data class MetaRow(
-        val key: String,
-        val found: Boolean = false,
-        val fetchedAt: Long = 0,
-        val tmdbId: Long = 0,
-        val title: String = "",
-        val year: String? = null,
-        val overview: String? = null,
-        val rating: Double? = null,
-        val poster: String? = null,
-        val backdrop: String? = null,
-        val genres: List<String> = emptyList(),
-        val genreIds: List<Int> = emptyList(),
-        val tomatoMeter: Int? = null,
-        val popcornMeter: Int? = null,
-        val imdbRating: Double? = null,
-        val imdbVotes: Int? = null,
-        val scoresFetchedAt: Long? = null,
-        val cast: List<MetaCast> = emptyList(),
-        val runtime: String? = null,
-        val trailer: String? = null,
-        val logo: String? = null,
-        val certification: String? = null,
-    )
-
-    @Serializable
-    private data class MetaCast(
-        val name: String = "",
-        val character: String? = null,
-        val photo: String? = null,
-        val id: Long? = null,
-    )
-
-    @Serializable
-    private data class SportsLookupReply(
-        val status: String = "",
-        val rows: List<SportsRow> = emptyList(),
-    )
-
-    @Serializable
-    private data class SportsContribute(
-        val rows: List<SportsRow>,
-    )
-
-    @Serializable
-    private data class SportsRow(
-        val key: String,
-        val found: Boolean = false,
-        val fetchedAt: Long = 0,
-        val sportsDbEventId: String? = null,
-        val league: String? = null,
-        val season: String? = null,
-        val homeTeam: String? = null,
-        val awayTeam: String? = null,
-        val homeBadge: String? = null,
-        val awayBadge: String? = null,
-        val startTime: String? = null,
-        val startTimeUtc: String? = null,
-        val venue: String? = null,
-        val thumb: String? = null,
-        val sport: String? = null,
     )
 
     @Serializable

@@ -68,6 +68,11 @@ test("contribute turns bad rows away", () => {
     );
 });
 
+test("a miss from the app up to 2.49 has no found and is still a miss", () => {
+    const row = readRow({ key: "event|no such|2026-12-13", fetchedAt: 1 });
+    assert.equal(row.found, false);
+});
+
 test("parseKey and publicRow round-trip", () => {
     assert.deepEqual(parseKey("event|leafs vs canucks|2026-12-13"), { title: "leafs vs canucks", date: "2026-12-13" });
     assert.equal(parseKey("movie|Dune"), null);
