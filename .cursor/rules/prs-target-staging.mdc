@@ -1,0 +1,14 @@
+---
+description: Pull requests and merges target staging, never main
+alwaysApply: true
+---
+
+# PRs target staging
+
+Tuned lands every change on **`staging` first**. `main` is production.
+
+1. Open pull requests with `--base staging` (or `base: "staging"`). Never `--base main` for ordinary work.
+2. Merge only into `staging` when "CI passed" is green.
+3. Do not merge into `main`, push to `main`, or promote staging→main unless Melvin explicitly asks — that path is `promote-staging.yml` with his go-ahead each time.
+
+Same rule in [AGENTS.md](../../AGENTS.md) under How work lands, and in [.cursor/skills/github/SKILL.md](../skills/github/SKILL.md).
