@@ -459,6 +459,7 @@ export const navIsCurrent = (href, path = "") => {
     // Guides has its own header link, so it isn't marked as Blog.
     if (href === "/blog/" || href === "/blog") return (path === "/blog/" || path.startsWith("/blog/")) && !path.startsWith("/blog/guides/");
     if (href === "/account") return path === "/account" || path.startsWith("/account/");
+    if (href === "/simulator/") return path === "/simulator/" || path === "/simulator";
     return false;
 };
 
@@ -470,6 +471,7 @@ export const siteHeader = (site, path = "") => {
 <a class="logo" href="/"><img src="/icon.svg" alt="" width="36" height="36" /><span>${site.name}</span></a>
 <div class="links">
 ${link("/#features", "Features")}
+${link("/simulator/", "Simulator")}
 ${link("/blog/guides/", "Guides")}
 ${link("/blog/", "Blog")}
 ${link("/account", "Account")}
@@ -478,6 +480,8 @@ ${link("/account", "Account")}
 <summary>Menu</summary>
 <div class="nav-menu-panel">
 ${link("/#features", "Features")}
+${link("/simulator/", "Simulator")}
+${link("/simulator/", "Simulator")}
 ${link("/blog/guides/", "Guides")}
 ${link("/blog/", "Blog")}
 ${link("/account", "Account")}
@@ -496,7 +500,7 @@ export const siteFooter = (site) => `<footer class="foot">
 <p>Your playlist, tuned in. Tuned doesn't sell or include any channels — bring one from your TV provider or a Plex, Jellyfin or Emby server.</p>
 ${storeBadges(site, "footer")}
 </div>
-<nav aria-label="Tuned"><h2>Tuned</h2><a href="/#features">Features</a><a href="/blog/whats-new/">What's new</a><a href="${site.stores.googlePlay}" rel="noopener" data-cta="google-play-footer-nav">Google Play</a></nav>
+<nav aria-label="Tuned"><h2>Tuned</h2><a href="/#features">Features</a><a href="/simulator/">Try it in your browser</a><a href="/blog/whats-new/">What's new</a><a href="${site.stores.googlePlay}" rel="noopener" data-cta="google-play-footer-nav">Google Play</a></nav>
 <nav aria-label="Help"><h2>Help</h2><a href="/blog/guides/">Guides</a><a href="/blog/vs/">Compare IPTV players</a><a href="/blog/">Blog</a><a href="/account">Your Tuned account</a><a href="/devices">Lost your devices?</a><a href="${site.privacy}" rel="noopener">Privacy</a></nav>
 </div>
 <p class="wrap copy">© 2026 ${site.name}. Android, Google Play and the Google Play logo are trademarks of Google LLC. Apple, the Apple logo and App Store are trademarks of Apple Inc. Amazon and Fire TV are trademarks of Amazon.com, Inc. Samsung is a trademark of Samsung Electronics.</p>
@@ -533,6 +537,9 @@ export function chromeScript(site) {
             a.setAttribute("aria-current", "page");
         }
         if (href === "/account" && (path === "/account" || path.startsWith("/account/"))) {
+            a.setAttribute("aria-current", "page");
+        }
+        if (href === "/simulator/" && (path === "/simulator/" || path === "/simulator")) {
             a.setAttribute("aria-current", "page");
         }
     }
@@ -577,6 +584,7 @@ export function layout(
         modified,
         noindex = false,
         modules = [],
+        styles = [],
     },
 ) {
     const url = `${site.url}${path}`;
@@ -619,7 +627,7 @@ ${article}<meta name="twitter:card" content="summary_large_image" />
 <link rel="alternate" type="application/rss+xml" title="${site.name} blog" href="/blog/feed.xml" />
 <link rel="stylesheet" href="/site.css" />
 <link rel="stylesheet" href="/web.css" />
-${ld}
+${styles.map((href) => `<link rel="stylesheet" href="${href}" />\n`).join("")}${ld}
 </head>
 <body class="web">
 <a class="skip" href="#main">Skip to the content</a>
@@ -969,12 +977,58 @@ ${markdown(rest)}
     });
 }
 
+/**
+ * /simulator/ (docs/decisions/website.md#the-simulator-2026-12-14): the app on a practice phone, tablet and TV, drawn by
+ * public/simulator/app.js. The lessons come from public/simulator/lessons.js and every feature on the website's list
+ * gets a Show me button that opens its place on the device (site/simulator.mjs maps a title to a place in go.js).
+ */
+export function simulatorPage(site, { template, groups, lessons, targets }) {
+    const pad = (n) => String(n).padStart(2, "0");
+    const lessonItems = lessons
+        .map(
+            (l, i) =>
+                `<li><button type="button" data-lesson="${esc(l.id)}"><span class="n">${pad(i + 1)}</span><b>${esc(l.title)}</b><small>${l.mins} min · ${l.steps.length} steps · ${{ phone: "Phone", tablet: "Tablet", tv: "TV" }[l.device]}</small></button></li>`,
+        )
+        .join("\n");
+    const features = groups
+        .map(
+            (g) => `<section aria-labelledby="sf-${g.id}">
+<h3 id="sf-${g.id}">${icon(g.icon)}${esc(g.title)}</h3>
+<ul>
+${g.items
+    .map(
+        (f) =>
+            `<li><span><b>${esc(f.title)}</b><small>${esc(f.body)}</small>${f.premium ? '<span class="premium-mark">Premium</span>' : ""}</span><button type="button" class="button small ghost" data-go="${esc(targets[f.title] ?? "foryou")}" data-title="${esc(f.title)}" data-body="${esc(f.body)}" aria-label="Show me ${esc(f.title)}">Show me</button></li>`,
+    )
+    .join("\n")}
+</ul>
+</section>`,
+        )
+        .join("\n");
+    const body = template
+        .replace(/<!--[\s\S]*?-->\n/, "")
+        .replaceAll("<!-- @sim-lessons -->", lessonItems)
+        .replaceAll("<!-- @sim-features -->", features)
+        .replaceAll("<!-- @cta -->", ctaCard(site, "simulator"));
+    return layout(site, {
+        title: "Try Tuned in your browser: the IPTV player simulator",
+        description:
+            "Tap through Tuned on a practice phone, tablet and TV: add a playlist, Live TV, the guide, live events, the player, movies, shows and Settings, with made-up channels.",
+        path: "/simulator/",
+        body,
+        styles: ["/simulator/sim.css"],
+        modules: ["/simulator/app.js"],
+        jsonLd: [breadcrumbs(site, [["Simulator", "/simulator/"]])],
+    });
+}
+
 /** sitemap.xml: the landing page, the blog's indexes and every post. */
-export function sitemap(site, { posts, folders }) {
+export function sitemap(site, { posts, folders, simulator = false }) {
     const newest = [...posts].sort(byDate)[0]?.date;
     const entry = (path, lastmod, priority) =>
         `  <url><loc>${site.url}${path}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<priority>${priority}</priority></url>`;
     const lines = [entry("/", newest, "1.0"), entry("/blog/", newest, "0.8"), entry("/privacy/", undefined, "0.3")];
+    if (simulator) lines.splice(1, 0, entry("/simulator/", undefined, "0.9"));
     for (const f of folders) lines.push(entry(`/blog/${f}/`, [...posts].filter((p) => p.folder === f).sort(byDate)[0]?.date, "0.6"));
     for (const p of [...posts].sort(byDate)) lines.push(entry(p.url, p.updated ?? p.date, p.kind === "release" ? "0.5" : "0.7"));
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join("\n")}\n</urlset>\n`;
@@ -1084,7 +1138,7 @@ ${NO_SIGNAL_ART}
  * Everything the site is built from, as { path under public/: contents }. `posts` is [{ path, text }] from site/posts,
  * `template` is site/home.html.
  */
-export function buildSite(site, { template, groups, posts: sources, privacy }) {
+export function buildSite(site, { template, groups, posts: sources, privacy, simulator }) {
     const posts = sources.map(({ path, text }) => readPost(path, text));
     const seen = new Set();
     for (const p of posts) {
@@ -1099,9 +1153,10 @@ export function buildSite(site, { template, groups, posts: sources, privacy }) {
     const files = {
         "index.html": homePage(site, { template, groups, posts, latestVersion }),
         ...(privacy ? { "privacy/index.html": privacyPage(site, privacy) } : {}),
+        ...(simulator ? { "simulator/index.html": simulatorPage(site, { groups, ...simulator }) } : {}),
         "blog/index.html": indexPage(site, { posts }),
         "blog/feed.xml": feed(site, posts),
-        "sitemap.xml": sitemap(site, { posts, folders }),
+        "sitemap.xml": sitemap(site, { posts, folders, simulator: !!simulator }),
         "features.json": `${JSON.stringify({ groups }, null, 2)}\n`,
         "releases.json": releasesJson(posts),
         "chrome.js": chromeScript(site),

@@ -1,0 +1,82 @@
+<!--
+    The simulator's page (docs/decisions/website.md#the-simulator-2026-12-14). devices/build-site.mjs puts it inside the
+    shared page at /simulator/ and fills in the markers: @sim-lessons (public/simulator/lessons.js), @sim-features
+    (site/features.mjs, each with its place from site/simulator.mjs), and @cta. public/simulator/app.js draws the app
+    inside the device frame from made-up practice data; nothing here plays a stream or talks to a provider.
+-->
+<section class="wrap sim-hero">
+    <p class="eyebrow">Tuned simulator</p>
+    <h1>Try Tuned in your browser.</h1>
+    <p class="lede">
+        The whole app on a practice phone, tablet and TV. Follow a short lesson, or tap around and find every feature. The channels, films
+        and accounts are made up: Tuned doesn't sell or include any channels, so to watch you bring your own playlist.
+    </p>
+    <div class="badges-row">
+        <span class="sim-tag">Phone, tablet and TV</span>
+        <span class="sim-tag">Made-up channels and accounts</span>
+        <span class="sim-tag">Mouse, touch and keyboard</span>
+    </div>
+</section>
+
+<section class="wrap" aria-labelledby="sim-title">
+    <h2 id="sim-title" class="visually-hidden">The practice device</h2>
+    <div class="sim-lab" id="simulator" data-sim>
+        <nav class="sim-lessons" aria-label="Lessons">
+            <p class="sim-lessons-head"><span>Your lessons</span><span data-sim-count></span></p>
+            <ol>
+                <!-- @sim-lessons -->
+            </ol>
+        </nav>
+        <div class="sim-stage">
+            <div class="sim-switch" role="group" aria-label="Device">
+                <button type="button" data-sim-device="phone" aria-pressed="true">Phone</button>
+                <button type="button" data-sim-device="tablet" aria-pressed="false">Tablet</button>
+                <button type="button" data-sim-device="tv" aria-pressed="false">TV</button>
+            </div>
+            <div class="sim-device" data-sim-device-frame data-kind="phone">
+                <div class="sim-viewport" data-sim-viewport>
+                    <div class="sim-screen" data-sim-screen role="region" aria-label="Tuned on the practice device">
+                        <noscript><p class="sim-noscript">The simulator needs JavaScript to draw the app.</p></noscript>
+                    </div>
+                </div>
+            </div>
+            <div class="sim-remote" data-sim-remote hidden>
+                <div class="pad" role="group" aria-label="Remote's direction pad">
+                    <button type="button" data-remote="up" data-t="remote-up" aria-label="Up">▲</button>
+                    <button type="button" data-remote="left" data-t="remote-left" aria-label="Left">◀</button>
+                    <button type="button" data-remote="ok" data-t="remote-ok">OK</button>
+                    <button type="button" data-remote="right" data-t="remote-right" aria-label="Right">▶</button>
+                    <button type="button" data-remote="down" data-t="remote-down" aria-label="Down">▼</button>
+                </div>
+                <div class="side">
+                    <button type="button" data-remote="back" data-t="remote-back">Back</button>
+                    <button type="button" data-remote="home" data-t="remote-home">Home</button>
+                </div>
+                <p>The remote, or your keyboard's arrow keys, Enter and Escape. Number keys change channel while one plays.</p>
+            </div>
+        </div>
+        <aside class="sim-coach" data-sim-coach aria-label="Lesson">
+            <p class="coach-kicker">Free explore</p>
+            <p class="coach-title">Tap anything</p>
+            <p class="coach-say">Pick a lesson for a guided walk, or a feature from the list below.</p>
+        </aside>
+        <p class="visually-hidden" data-sim-live aria-live="polite"></p>
+    </div>
+</section>
+
+<section class="section" aria-labelledby="every-feature">
+    <div class="wrap">
+        <p class="eyebrow">Every feature</p>
+        <h2 id="every-feature" class="section-title">Show me any feature.</h2>
+        <p class="lede">Everything Tuned does, each one a tap away on the practice device. Premium marks what Tuned Premium unlocks.</p>
+        <div class="sim-features">
+            <!-- @sim-features -->
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="wrap">
+        <!-- @cta -->
+    </div>
+</section>
