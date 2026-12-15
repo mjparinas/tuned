@@ -67,7 +67,7 @@ internal class ShowEpisodes(
         if (episodes.isEmpty()) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
         db.shows().replaceStandIn(standIn.id, episodes)
-        ShowGroups.rebuild(db)
+        ShowGroups.update(db, showKey)
     }
 
     private suspend fun loadDeferredShow(
@@ -77,7 +77,7 @@ internal class ShowEpisodes(
         val n = db.deferred().expandInto(showKey, standIn.id, db.shows())
         if (n == 0) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
-        ShowGroups.rebuild(db)
+        ShowGroups.update(db, showKey)
     }
 
     /** Expands every deferred show into `items` (Settings › Load all episodes). */
@@ -124,7 +124,7 @@ internal class ShowEpisodes(
         if (episodes.isEmpty()) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
         db.shows().replaceStandIn(standIn.id, episodes.map { it.toItemRow() })
-        ShowGroups.rebuild(db)
+        ShowGroups.update(db, showKey)
     }
 
     private suspend fun userAgent(): String? = settings.settings

@@ -97,10 +97,11 @@ private val LIVE_TABLES =
     arrayOf("items", "programmes", "channel_scan", "hidden_channels", "catchup_items", "history", "current_profile")
 
 /** The tables Movies reads. */
-private val TITLE_TABLES = arrayOf("items", "channel_scan", "favourites", "list_items", "current_profile")
+private val TITLE_TABLES = arrayOf(LibraryCopiesDb.FILMS, "items", "channel_scan", "favourites", "list_items", "current_profile")
 
 /** The tables Shows reads, from the episodes or the per-show table. */
-private val SHOW_TABLES = arrayOf("items", "channel_scan", "favourites", "current_profile", "show_groups", "seen_episodes")
+private val SHOW_TABLES =
+    arrayOf(LibraryCopiesDb.SHOWS, "items", "channel_scan", "favourites", "current_profile", "show_groups", "seen_episodes")
 
 /** Every table a browse list reads ([ListCounts] watches them all). */
 internal val QUICK_TABLES = (LIVE_TABLES + TITLE_TABLES + SHOW_TABLES).distinct().toTypedArray()
@@ -160,6 +161,27 @@ object QuickLists {
         ) { dao, q -> dao.channels(q) }
     }
 
+    // Without the optional OR, SQLite can drive a search from FTS rowids or seek straight to a group.
+    private fun narrow(
+        sql: String,
+        query: String,
+        group: String?,
+    ): String {
+        val searched =
+            if (query.isEmpty()) {
+                sql
+            } else {
+                // Without statistics Android can still prefer walking the sort index for an IN subquery.
+                // Drive the outer read from FTS even then. The sibling checks keep their own match predicate.
+                sql
+                    .replaceFirst("SELECT * FROM items i", "SELECT i.* FROM items i")
+                    .replaceFirst("FROM items i", "FROM items_fts CROSS JOIN items i ON i.id = items_fts.docid")
+                    .replaceFirst(OPTIONAL_SEARCH, "items_fts MATCH :match")
+                    .replace(OPTIONAL_SEARCH, TITLE_SEARCH)
+            }
+        return if (group == null) searched else searched.replace(TITLE_GROUP, "i.groupName = :group")
+    }
+
     fun titles(
         order: TitleSort.Order,
         kind: Int,
@@ -196,7 +218,13 @@ object QuickLists {
                 "langs" to langs,
                 "genreMask" to genreMask,
             )
-        return QuickQuery(name = "titles", sql = TITLES, orderBy = orderBy, args = args, tables = TITLE_TABLES) { dao, q -> dao.items(q) }
+        return QuickQuery(
+            name = "titles",
+            sql = narrow(TITLES, query, group),
+            orderBy = orderBy,
+            args = args,
+            tables = TITLE_TABLES,
+        ) { dao, q -> dao.items(q) }
     }
 
     fun shows(
@@ -232,7 +260,13 @@ object QuickLists {
                 "langs" to langs,
                 "genreMask" to genreMask,
             )
-        return QuickQuery(name = "shows", sql = SHOWS, orderBy = orderBy, args = args, tables = SHOW_TABLES) { dao, q -> dao.shows(q) }
+        return QuickQuery(
+            name = "shows",
+            sql = narrow(SHOWS, query, group),
+            orderBy = orderBy,
+            args = args,
+            tables = SHOW_TABLES,
+        ) { dao, q -> dao.shows(q) }
     }
 
     /** [oneRowEach]: every show has one row in show_groups ([ShowDao.oneRowEach]), so the list needs no grouping. */

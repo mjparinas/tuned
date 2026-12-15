@@ -1,8 +1,10 @@
 package com.tunedplayer.app.data.db
 
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tunedplayer.app.core.LibraryCopies
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Quality-copy siblings of films and shows in the active Room catalogue: one card each, the rest listed here so browse
@@ -38,7 +40,7 @@ object LibraryCopiesDb {
         ensure(db)
         attempt(TAG, "Couldn't group quality copies") {
             refillFilms(db)
-            refillShows(db)
+            ShowGroups.lock.withLock { refillShows(db) }
         }
     }
 
@@ -98,7 +100,7 @@ object LibraryCopiesDb {
                     while (c.moveToNext()) {
                         add(ShowSibling(c.getString(0), c.getString(1), c.getInt(2), c.getInt(3) != 0))
                     }
-                }
+                }.takeIf { it.size > 1 }.orEmpty()
             }
     }
 
@@ -136,8 +138,7 @@ object LibraryCopiesDb {
                     }
                 }
         val groups = LibraryCopies.qualityGroups(rows, Film::name, Film::year, Film::sortOrder, Film::id)
-        sql.beginTransaction()
-        try {
+        db.runInTransaction {
             sql.execSQL("DELETE FROM `$FILMS`")
             sql.compileStatement("INSERT INTO `$FILMS` (itemId, groupKey, picture, hidden) VALUES (?, ?, ?, ?)").use { insert ->
                 for (group in groups) {
@@ -152,9 +153,6 @@ object LibraryCopiesDb {
                     }
                 }
             }
-            sql.setTransactionSuccessful()
-        } finally {
-            sql.endTransaction()
         }
         AppLog.i(TAG) { "Grouped ${groups.size} film quality sets" }
     }
@@ -178,28 +176,60 @@ object LibraryCopiesDb {
                         }
                     }
                 }
-        val groups = LibraryCopies.qualityGroups(rows, Show::name, Show::year, Show::sortOrder, Show::showKey)
-        sql.beginTransaction()
-        try {
+        // Index singletons too, so a changed show can join a previously unique sibling without scanning every title.
+        val groups = rows.groupBy { LibraryCopies.key(it.name, it.year) }
+        db.runInTransaction {
             sql.execSQL("DELETE FROM `$SHOWS`")
             sql.compileStatement("INSERT INTO `$SHOWS` (showKey, groupKey, picture, hidden) VALUES (?, ?, ?, ?)").use { insert ->
-                for (group in groups) {
-                    val groupKey = LibraryCopies.key(group.first().name, group.first().year)
-                    for ((index, show) in group.withIndex()) {
+                for ((groupKey, group) in groups) {
+                    if (groupKey.isEmpty()) continue
+                    val winner = LibraryCopies.pickRep(group, Show::name, Show::sortOrder)
+                    for (show in group) {
                         insert.bindString(1, show.showKey)
                         insert.bindString(2, groupKey)
                         insert.bindLong(3, LibraryCopies.picture(show.name).toLong())
-                        insert.bindLong(4, if (index == 0) 0 else 1)
+                        insert.bindLong(4, if (show === winner) 0 else 1)
                         insert.executeInsert()
                         insert.clearBindings()
                     }
                 }
             }
-            sql.setTransactionSuccessful()
-        } finally {
-            sql.endTransaction()
         }
         AppLog.i(TAG) { "Grouped ${groups.size} show quality sets" }
+    }
+
+    /** Called inside the same Room transaction as the per-show summary update. */
+    internal fun updateShow(
+        sql: SupportSQLiteDatabase,
+        key: String,
+    ) {
+        val args = arrayOf<Any>(key)
+        val old =
+            sql.query("SELECT groupKey FROM $SHOWS WHERE showKey = ?", args).use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        sql.execSQL("DELETE FROM $SHOWS WHERE showKey = ?", args)
+        val next =
+            sql.query("SELECT MIN(showName), MIN(year) FROM show_groups WHERE showKey = ?", args).use { c ->
+                if (!c.moveToFirst() || c.isNull(0)) return@use null
+                val name = c.getString(0)
+                val group = LibraryCopies.key(name, if (c.isNull(1)) null else c.getInt(1))
+                if (group.isEmpty()) return@use null
+                sql.execSQL(
+                    "INSERT INTO $SHOWS (showKey, groupKey, picture, hidden) VALUES (?, ?, ?, 0)",
+                    arrayOf<Any>(key, group, LibraryCopies.picture(name)),
+                )
+                group
+            }
+        for (group in setOfNotNull(old, next)) {
+            sql.execSQL(
+                """UPDATE $SHOWS SET hidden = showKey != (
+                    SELECT f.showKey FROM $SHOWS f JOIN show_groups g ON g.showKey = f.showKey
+                    WHERE f.groupKey = ? ORDER BY f.picture DESC, g.sortOrder, f.showKey LIMIT 1
+                ) WHERE groupKey = ?""",
+                arrayOf(group, group),
+            )
+        }
     }
 
     private class Film(
@@ -219,20 +249,41 @@ object LibraryCopiesDb {
     private const val TAG = "LibraryCopies"
 }
 
-/**
- * Browse hides quality siblings unless the row is favourited or on a list the person opened
- * (docs/decisions/playlist.md › Unified library).
- */
-internal const val LIBRARY_COPY_FILMS_HIDDEN =
-    "AND (i.id NOT IN (SELECT itemId FROM ${LibraryCopiesDb.FILMS} WHERE hidden = 1) " +
-        "OR :favouritesOnly != 0 OR :listId != 0 " +
-        "OR i.id IN (SELECT itemId FROM favourites WHERE profileId = $ME))"
+// A global winner that passes the filters is always first. Only a hidden copy needs the indexed
+// sibling lookup. The inner i/s shadows the outer one so both use exactly the same visibility rules.
+internal const val LIBRARY_COPY_FILMS_HIDDEN = """
+    AND NOT EXISTS (
+        SELECT 1 FROM library_copy_films mine CROSS JOIN items original ON original.id = mine.itemId
+        WHERE mine.itemId = i.id AND mine.hidden = 1 AND :favouritesOnly = 0 AND :listId = 0
+        AND mine.itemId NOT IN (SELECT itemId FROM favourites WHERE profileId = $ME)
+        AND EXISTS (
+            SELECT 1 FROM library_copy_films f CROSS JOIN items i ON i.id = f.itemId
+            $TITLE_VISIBLE AND f.groupKey = mine.groupKey
+            AND (f.hidden = 0 OR f.picture > mine.picture OR (f.picture = mine.picture AND
+                (i.sortOrder < original.sortOrder OR (i.sortOrder = original.sortOrder AND f.itemId < mine.itemId))))
+        )
+    )
+"""
 
-/** Shows tab (All / a category): hide quality-variant show keys. */
-internal const val LIBRARY_COPY_SHOWS_HIDDEN =
-    "AND s.showKey NOT IN (SELECT showKey FROM ${LibraryCopiesDb.SHOWS} WHERE hidden = 1)"
+internal const val LIBRARY_COPY_SHOWS_HIDDEN = """
+    AND NOT EXISTS (
+        SELECT 1 FROM library_copy_shows mine WHERE mine.showKey = s.showKey AND mine.hidden = 1
+        AND mine.showKey != (
+            SELECT f.showKey FROM library_copy_shows f CROSS JOIN show_groups s ON s.showKey = f.showKey
+            $SHOWS_TAB_VISIBLE AND f.groupKey = mine.groupKey
+            ORDER BY f.hidden, f.picture DESC, s.sortOrder, f.showKey LIMIT 1
+        )
+    )
+"""
 
-/** Episode-based show lists: hide quality variants unless Favourites (or a whole-show favourite) is chosen. */
-internal const val LIBRARY_COPY_SHOW_ITEMS_HIDDEN =
-    "AND (i.showKey NOT IN (SELECT showKey FROM ${LibraryCopiesDb.SHOWS} WHERE hidden = 1) " +
-        "OR :favouritesOnly != 0 OR i.showKey IN (:favouriteShows))"
+internal const val LIBRARY_COPY_SHOW_ITEMS_HIDDEN = """
+    AND NOT EXISTS (
+        SELECT 1 FROM library_copy_shows mine WHERE mine.showKey = i.showKey AND mine.hidden = 1
+        AND :favouritesOnly = 0 AND mine.showKey NOT IN (:favouriteShows)
+        AND mine.showKey != (
+            SELECT f.showKey FROM library_copy_shows f CROSS JOIN items i ON i.showKey = f.showKey
+            $SHOW_VISIBLE AND f.groupKey = mine.groupKey
+            ORDER BY f.hidden, f.picture DESC, i.sortOrder, f.showKey LIMIT 1
+        )
+    )
+"""

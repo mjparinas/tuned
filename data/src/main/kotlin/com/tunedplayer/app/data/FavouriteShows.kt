@@ -11,9 +11,6 @@ import com.tunedplayer.app.data.db.TunedDatabase
  * store or migrate. The Shows tab's Favourites finds them by turning those ids back into show keys ([keys]).
  */
 object FavouriteShows {
-    /** SQLite on Android 8.0 takes at most 999 values in one query; nobody favourites anywhere near this many shows. */
-    private const val MAX = 900
-
     fun id(showKey: String): Long = StableId.show(showKey)
 
     /** The keys of the shows among [favourites] (favourite ids of any kind), for the Shows tab's Favourites. */
@@ -26,6 +23,5 @@ object FavouriteShows {
             .shows()
             .showKeys()
             .filter { id(it) in favourites }
-            .take(MAX)
     }
 }

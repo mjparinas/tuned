@@ -3,7 +3,6 @@ package com.tunedplayer.app.data.db
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import androidx.room.InvalidationTracker
-import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
@@ -47,17 +46,9 @@ class QuickQuery<T : Any>(
     fun rows(
         limit: Int,
         offset: Int,
-    ): SupportSQLiteQuery = raw("$sql $orderBy LIMIT :limit OFFSET :offset", args + mapOf("limit" to limit, "offset" to offset))
+    ): SupportSQLiteQuery = SqlArgs.query("$sql $orderBy LIMIT :limit OFFSET :offset", args + mapOf("limit" to limit, "offset" to offset))
 
-    fun count(): SupportSQLiteQuery = raw(countSql ?: "SELECT COUNT(*) FROM ($sql)", args)
-
-    private fun raw(
-        text: String,
-        values: Map<String, Any?>,
-    ): SupportSQLiteQuery {
-        val (bound, array) = SqlArgs.bind(text, values)
-        return SimpleSQLiteQuery(bound, array)
-    }
+    fun count(): SupportSQLiteQuery = SqlArgs.query(countSql ?: "SELECT COUNT(*) FROM ($sql)", args)
 }
 
 /**

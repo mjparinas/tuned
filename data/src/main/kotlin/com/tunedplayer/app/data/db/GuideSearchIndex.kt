@@ -1,7 +1,6 @@
 package com.tunedplayer.app.data.db
 
 import androidx.room.withTransaction
-import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tunedplayer.app.core.Search
 import kotlinx.coroutines.sync.Mutex
@@ -103,17 +102,7 @@ object GuideSearchIndex {
         // A read, not `ensure`: creating the table needs the writer, which a refresh can hold for seconds. Until
         // [fillIfMissing] has made it there's nothing to find.
         if (!offMain { exists(db) }) return emptyList()
-        val keys = hidden.ifEmpty { listOf(NOTHING) }
-        val marks = keys.joinToString { "?" }
-        // The channel filter is the same as Live TV's, written for positional arguments: each `IN (:hidden)` takes
-        // its own copy of the hidden keys.
-        val filter = channelFilter(marks)
-        // Positional arguments go in the order they appear: the channel filter (in the join) comes first.
-        val args = mutableListOf<Any>()
-        repeat(filter.uses) { args.addAll(keys) }
-        args.add(if (adult) 1 else 0)
-        repeat(filter.kidsUses) { args.addAll(keys) }
-        args.addAll(listOf(match, now, now + WEEK, limit))
+        val args = mapOf("hidden" to hidden, "adult" to adult, "match" to match, "now" to now, "end" to now + WEEK, "limit" to limit)
         val query =
             """
             SELECT p.rowId AS rowId, p.channelId AS channelId, p.start AS start, p.stop AS stop, p.title AS title,
@@ -122,15 +111,15 @@ object GuideSearchIndex {
             JOIN items c ON c.id = (
                 SELECT i.id FROM items i
                 LEFT JOIN favourites f ON f.itemId = i.id AND f.profileId = $ME
-                WHERE i.tvgId = p.channelId AND ${filter.sql}
+                WHERE i.tvgId = p.channelId AND $CHANNEL_VISIBLE
                 ORDER BY (f.itemId IS NULL), i.sortOrder
                 LIMIT 1
             )
-            WHERE p.rowId IN (SELECT docid FROM `$TABLE` WHERE `$TABLE` MATCH ?) AND p.stop > ? AND p.start < ?
+            WHERE p.rowId IN (SELECT docid FROM `$TABLE` WHERE `$TABLE` MATCH :match) AND p.stop > :now AND p.start < :end
             ORDER BY p.start, c.sortOrder
-            LIMIT ?
+            LIMIT :limit
             """.trimIndent()
-        return db.programmes().searchGuide(SimpleSQLiteQuery(query, args.toTypedArray()))
+        return db.programmes().searchGuide(SqlArgs.query(query, args))
     }
 
     /**
@@ -149,33 +138,32 @@ object GuideSearchIndex {
         adult: Boolean,
         limit: Int,
     ): List<ChannelWithNow> {
-        if (match.isEmpty() || !offMain { filled(db) }) return db.items().searchChannels(text, match, now, hidden, adult, limit)
-        val keys = hidden.ifEmpty { listOf(NOTHING) }
-        val filter = channelFilter(keys.joinToString { "?" })
-        val args = mutableListOf<Any>(now, now)
-        repeat(filter.uses) { args.addAll(keys) }
-        args.add(if (adult) 1 else 0)
-        repeat(filter.kidsUses) { args.addAll(keys) }
-        args.addAll(listOf(match, match, now, now, now, limit))
+        val programmeMatch =
+            if (match.isNotEmpty() && offMain { filled(db) }) {
+                "rowId IN (SELECT docid FROM `$TABLE` WHERE `$TABLE` MATCH :match)"
+            } else {
+                "title LIKE '%' || :text || '%'"
+            }
+        val args = mapOf("hidden" to hidden, "adult" to adult, "match" to match, "now" to now, "text" to text, "limit" to limit)
         val query =
             """
             SELECT i.id, i.name, i.logo, i.groupName, i.tvgId, i.number,
                 p.title AS nowTitle, p.start AS nowStart, p.stop AS nowStop, (f.itemId IS NOT NULL) AS favourite
             FROM items i
             LEFT JOIN programmes p ON p.rowId = (
-                SELECT rowId FROM programmes WHERE channelId = i.tvgId AND start <= ? AND stop > ? ORDER BY start DESC LIMIT 1
+                SELECT rowId FROM programmes WHERE channelId = i.tvgId AND start <= :now AND stop > :now ORDER BY start DESC LIMIT 1
             )
             LEFT JOIN favourites f ON f.itemId = i.id AND f.profileId = $ME
-            WHERE ${filter.sql}
-                AND (i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH ?) OR i.tvgId IN (
+            WHERE $CHANNEL_VISIBLE
+                AND (i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match) OR i.tvgId IN (
                     SELECT channelId FROM programmes
-                    WHERE rowId IN (SELECT docid FROM `$TABLE` WHERE `$TABLE` MATCH ?)
-                        AND start > ? - $DAY AND start < ? + $HOUR AND stop > ?
+                    WHERE $programmeMatch
+                        AND start > :now - $DAY AND start < :now + $HOUR AND stop > :now
                 ))
             ORDER BY (f.itemId IS NULL), i.sortOrder
-            LIMIT ?
+            LIMIT :limit
             """.trimIndent()
-        return db.quick().channels(SimpleSQLiteQuery(query, args.toTypedArray()))
+        return db.quick().channels(SqlArgs.query(query, args))
     }
 
     private fun exists(db: TunedDatabase): Boolean =
@@ -185,31 +173,11 @@ object GuideSearchIndex {
     private fun filled(db: TunedDatabase): Boolean =
         exists(db) && count(db.openHelper.readableDatabase, "SELECT EXISTS(SELECT 1 FROM `${TABLE}_docsize`)") > 0
 
-    private class Filter(
-        val sql: String,
-        val uses: Int,
-        val kidsUses: Int,
-    )
-
-    /** Live TV's channel filter (`searchChannels`), with `?` lists in place of Room's `:hidden`. */
-    private fun channelFilter(marks: String): Filter {
-        val before =
-            "i.kind = 0 AND COALESCE(i.region, 'none') NOT IN ($marks) AND ('g:' || i.kind || ':' || i.groupName) NOT IN ($marks) " +
-                "AND NOT ('scan:dead' IN ($marks) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
-                "$HIDDEN_CHANNEL_I " +
-                TAGGED_HIDDEN_I.replace("(:hidden)", "($marks)") +
-                " AND (? OR i.adult = 0) "
-        val kids = KIDS_ONLY_I.replace("(:hidden)", "($marks)")
-        return Filter(before + kids, uses = 5, kidsUses = KIDS_ONLY_I.split("(:hidden)").size - 1)
-    }
-
     private fun count(
         sql: SupportSQLiteDatabase,
         query: String,
     ): Long = sql.query(query).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 
-    /** A key no setting writes, so an empty hidden list still makes valid SQL (`IN ()` isn't). */
-    private const val NOTHING = "\u0000"
     private const val CHUNK = 5_000
     private const val WEEK = 7L * 24 * 60 * 60 * 1000
     private const val DAY = 24L * 60 * 60 * 1000

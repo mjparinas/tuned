@@ -4,6 +4,7 @@ import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.MediaServer
 import com.tunedplayer.app.core.PlaylistEntry
 import com.tunedplayer.app.core.Programme
+import com.tunedplayer.app.data.db.ExpandedShows
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ShowCoverEntity
 import com.tunedplayer.app.data.db.ShowGroups
@@ -27,7 +28,7 @@ internal interface MediaServerSyncHost {
         scope: String?,
         read: SyncProgress.Step,
         save: SyncProgress.Step,
-        block: suspend (suspend (PlaylistEntry) -> Unit) -> Unit,
+        block: suspend ExpandedShows.(suspend (PlaylistEntry) -> Unit) -> Unit,
     ): Int
 
     suspend fun guideFile(
@@ -74,7 +75,6 @@ internal class MediaServerSync(
     suspend fun refreshLibrary(progress: (SyncProgress) -> Unit) {
         val login = currentLogin()?.takeIf { it.kind.isMediaServer } ?: return
         val product = MediaServer.Product.ofMarker(login.playlistUrl) ?: return
-        val fetched = db.shows().fetchedEpisodes().groupBy { it.showKey }
         var order = db.items().count()
         val library = SyncProgress.Step.Library
         progress(SyncProgress(library))
@@ -82,12 +82,8 @@ internal class MediaServerSync(
         host.importPlaylist(progress, "kind != 0", library, library) { add ->
             for (item in films) add(MediaServer.movie(product, item, order++))
             for (item in shows) {
-                val kept = fetched[Episodes.showKey(item.name)]
-                if (kept.isNullOrEmpty()) {
-                    add(MediaServer.showStandIn(product, item, order++))
-                } else {
-                    kept.forEach { add(host.toEntry(it)) }
-                }
+                val kept = replay(Episodes.showKey(item.name)) { add(host.toEntry(it)) }
+                if (!kept) add(MediaServer.showStandIn(product, item, order++))
             }
         }
     }
@@ -140,7 +136,7 @@ internal class MediaServerSync(
         if (episodes.isEmpty()) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
         db.shows().replaceStandIn(standIn.id, episodes.map { host.toRow(it) })
-        ShowGroups.rebuild(db)
+        ShowGroups.update(db, showKey)
     }
 
     private fun liveChannels(
