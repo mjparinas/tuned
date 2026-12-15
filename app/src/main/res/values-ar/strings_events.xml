@@ -9,8 +9,9 @@
     <string name="events_later">لاحقًا اليوم</string>
     <string name="events_tomorrow">غدًا</string>
     <string name="events_live">مباشر</string>
-    <string name="events_no_time">بلا وقت</string>
-    <string name="events_empty">لا توجد مباريات أو نزالات أو عروض بالدفع في الدليل خلال اليوم ونصف القادمين. حدّث الدليل في الإعدادات إن بدا هذا خاطئًا.</string>
+    <string name="events_no_time">الوقت غير معروف</string>
+    <string name="events_empty">لا توجد مباريات أو نزالات أو عروض بالدفع في الدليل خلال اليوم القادم تقريبًا. حدّث الدليل في الإعدادات إن بدا هذا خاطئًا.</string>
+    <string name="events_loading">جارٍ تحميل الأحداث المباشرة</string>
     <plurals name="events_channels">
         <item quantity="zero">على %d قناة</item>
         <item quantity="one">على %d قناة</item>
@@ -20,9 +21,10 @@
         <item quantity="other">على %d قناة</item>
     </plurals>
     <string name="reminder_event_text">يبدأ قريبًا. انقر للمشاهدة.</string>
-    <string name="events_hub_hint">اختر مباراة لرؤية القنوات المطابقة في قائمتك، ثم يجرّبها Tune واحدةً تلو الآخر.</string>
-    <string name="events_match_hint">القنوات المطابقة، الأفضل أولاً. يجرّبها Tune واحداً تلو الآخر. المس صفاً لتشغيل تلك القناة فقط.</string>
-    <string name="events_match_empty">لا توجد قنوات مطابقة في هذه القائمة بعد. حدّث القائمة أو جرّب Tune من القائمة.</string>
+    <string name="events_hub_hint">اختر مباراة لرؤية القنوات المطابقة في قائمتك، ثم يجرّبها الضبط التلقائي واحدًا تلو الآخر.</string>
+    <string name="events_open_match">عرض القنوات المطابقة</string>
+    <string name="events_match_hint">أفضل التطابقات أولاً. يجرّبها الضبط التلقائي واحداً تلو الآخر. المس صفاً لتشغيل تلك القناة فقط.</string>
+    <string name="events_match_empty">لا توجد قنوات مطابقة في هذه القائمة بعد. حدّث القائمة، أو جرّب الضبط التلقائي أعلاه على أي حال.</string>
     <string name="events_match_guide">في الدليل</string>
     <string name="events_match_played">شُغّلت من قبل</string>
     <string name="events_sport_all">الكل</string>
@@ -36,7 +38,7 @@
     <string name="events_sport_combat">فنون القتال</string>
     <string name="events_sport_motorsport">سباقات السيارات</string>
     <string name="events_sport_other">أخرى</string>
-    <string name="events_sport_empty">لا أحداث لهذه الرياضة خلال اليوم ونصف القادمين.</string>
+    <string name="events_sport_empty">لا أحداث لهذه الرياضة خلال اليوم القادم تقريبًا. اختر الكل أو رياضة أخرى.</string>
     <string name="tune_save_title">حفظ للمرة القادمة؟</string>
     <string name="tune_save_body">عمل %1$s. أضفه إلى المفضلة أو قائمة ليكون المباراة التالية بنقرة واحدة.</string>
     <string name="tune_save_not_now">ليس الآن</string>

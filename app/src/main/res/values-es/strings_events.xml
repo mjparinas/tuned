@@ -9,17 +9,19 @@
     <string name="events_later">Más tarde hoy</string>
     <string name="events_tomorrow">Mañana</string>
     <string name="events_live">En directo</string>
-    <string name="events_no_time">Sin hora</string>
-    <string name="events_empty">No hay partidos, combates ni pay-per-view en la guía para el próximo día y medio. Actualiza la guía en Ajustes si esto parece un error.</string>
+    <string name="events_no_time">Hora desconocida</string>
+    <string name="events_empty">No hay partidos, combates ni pay-per-view en la guía para el próximo día más o menos. Actualiza la guía en Ajustes si esto parece un error.</string>
+    <string name="events_loading">Cargando eventos en directo</string>
     <plurals name="events_channels">
         <item quantity="one">En %d canal</item>
         <item quantity="many">En %d canales</item>
         <item quantity="other">En %d canales</item>
     </plurals>
     <string name="reminder_event_text">Empieza pronto. Toca para sintonizar.</string>
-    <string name="events_hub_hint">Elige un partido para ver los canales coincidentes de tu lista; luego Tune los prueba uno a uno.</string>
-    <string name="events_match_hint">Canales coincidentes, los mejores primero. Tune los prueba uno a uno. Toca una fila para reproducir solo ese canal.</string>
-    <string name="events_match_empty">Aún no hay canales coincidentes en esta lista. Actualiza la lista o prueba Tune desde la lista.</string>
+    <string name="events_hub_hint">Elige un partido para ver los canales coincidentes de tu lista; luego la sintonía automática los prueba uno a uno.</string>
+    <string name="events_open_match">Ver canales coincidentes</string>
+    <string name="events_match_hint">Los mejores coincidentes primero. La sintonía automática los prueba uno a uno. Toca una fila para reproducir solo ese canal.</string>
+    <string name="events_match_empty">Aún no hay canales coincidentes en esta lista. Actualiza la lista, o prueba la sintonía automática de arriba de todos modos.</string>
     <string name="events_match_guide">En la guía</string>
     <string name="events_match_played">Ya reproducido</string>
     <string name="events_sport_all">Todos</string>
@@ -33,7 +35,7 @@
     <string name="events_sport_combat">Deportes de combate</string>
     <string name="events_sport_motorsport">Motor</string>
     <string name="events_sport_other">Otros</string>
-    <string name="events_sport_empty">No hay eventos de este deporte en el día y medio siguiente.</string>
+    <string name="events_sport_empty">No hay eventos de este deporte para el próximo día más o menos. Elige Todos u otro deporte.</string>
     <string name="tune_save_title">¿Guardar para la próxima vez?</string>
     <string name="tune_save_body">%1$s funcionó. Añádelo a favoritos o a una lista para el próximo partido.</string>
     <string name="tune_save_not_now">Ahora no</string>

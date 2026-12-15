@@ -5,8 +5,14 @@
  */
 :root {
     color-scheme: light dark;
+    /* Brand mark tones (Theme.kt Brand + branding.md); Material roles below. */
+    --brand-violet: #6d4aff;
+    --brand-deep: #3b1fb8;
+    --brand-teal: #00c2a8;
+    --splash-ink: #1a1726;
+    --outline: #79757f;
     --bg: #fcfaff;
-    --glow: rgba(109, 74, 255, 0.1);
+    --glow: color-mix(in srgb, var(--brand-violet) 10%, transparent);
     --card: #ffffff;
     --card-2: #f0ecf6;
     --line: #e4e0eb;
@@ -25,11 +31,12 @@
 @media (prefers-color-scheme: dark) {
     :root {
         --bg: #121018;
-        --glow: rgba(109, 74, 255, 0.22);
+        --glow: color-mix(in srgb, var(--brand-violet) 22%, transparent);
         --card: #1e1c25;
         --card-2: #29262f;
         --line: #34313a;
         --field-line: #938f99;
+        --outline: #938f99;
         --text: #e6e1ea;
         --muted: #cac4d0;
         --primary: #c9beff;

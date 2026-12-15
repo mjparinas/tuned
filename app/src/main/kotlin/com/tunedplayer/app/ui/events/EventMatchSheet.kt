@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -21,7 +22,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
@@ -42,10 +44,14 @@ import com.tunedplayer.app.data.TuneRepository
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.common.TunedSheet
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.isTelevision
+import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.startFocus
 
 /**
  * Fixture → matching channels: ranked playlist hits for one Live event, then Tune tries them one at a time.
  * No previews and no second stream — tapping a row plays that channel alone; Tune still walks the ranked list.
+ * Dismiss with Back / sheet gesture — no redundant Cancel after Tune.
  */
 @Composable
 fun EventMatchSheet(
@@ -55,6 +61,7 @@ fun EventMatchSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val start = rememberStartFocus()
     var matches by remember(event.key, event.start) { mutableStateOf<List<TuneRepository.RankedMatch>?>(null) }
     LaunchedEffect(event.key, event.start, event.channels, event.title) {
         matches =
@@ -63,7 +70,18 @@ fun EventMatchSheet(
             }.getOrDefault(emptyList())
     }
     TunedSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        // Phone/tablet: cap sheet body so wide tablets don't stretch the match list; TV stays full-bleed in TvSafeArea.
+        val body =
+            if (isTelevision()) {
+                Modifier.fillMaxWidth().padding(bottom = 24.dp)
+            } else {
+                Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .align(Alignment.CenterHorizontally)
+                    .padding(bottom = 24.dp)
+            }
+        Column(body) {
             Text(
                 event.title,
                 style = MaterialTheme.typography.titleLarge,
@@ -71,7 +89,7 @@ fun EventMatchSheet(
             )
             Text(
                 stringResource(R.string.events_match_hint),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
             )
@@ -84,24 +102,23 @@ fun EventMatchSheet(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp)
+                        .startFocus(start)
                         .focusRing(RectangleShape, MaterialTheme.colorScheme.primary),
             ) {
                 Icon(Icons.Filled.Radar, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.tune_button))
             }
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.align(Alignment.End).padding(horizontal = 16.dp),
-            ) {
-                Text(stringResource(R.string.cancel))
-            }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
             val rows = matches
             when {
                 rows == null -> {
+                    val loading = stringResource(R.string.events_loading)
                     Row(
-                        Modifier.fillMaxWidth().padding(32.dp),
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp)
+                            .semantics { contentDescription = loading },
                         horizontalArrangement = Arrangement.Center,
                     ) {
                         CircularProgressIndicator()
@@ -150,7 +167,7 @@ private fun MatchRow(
                 .padding(horizontal = 24.dp, vertical = 10.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(row.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(row.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val bits =
                 buildList {
                     if (row.guideMatch) add(stringResource(R.string.events_match_guide))
@@ -160,8 +177,10 @@ private fun MatchRow(
             if (bits.isNotEmpty()) {
                 Text(
                     bits.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }

@@ -9,8 +9,9 @@
     <string name="events_later">Później dzisiaj</string>
     <string name="events_tomorrow">Jutro</string>
     <string name="events_live">Na żywo</string>
-    <string name="events_no_time">Bez godziny</string>
-    <string name="events_empty">W programie nie ma meczów, walk ani pay-per-view na najbliższe półtora dnia. Odśwież program w Ustawieniach, jeśli to wygląda na błąd.</string>
+    <string name="events_no_time">Godzina nieznana</string>
+    <string name="events_empty">W programie nie ma meczów, walk ani pay-per-view na mniej więcej najbliższy dzień. Odśwież program w Ustawieniach, jeśli to wygląda na błąd.</string>
+    <string name="events_loading">Ładowanie wydarzeń na żywo</string>
     <plurals name="events_channels">
         <item quantity="one">Na %d kanale</item>
         <item quantity="few">Na %d kanałach</item>
@@ -18,9 +19,10 @@
         <item quantity="other">Na %d kanałach</item>
     </plurals>
     <string name="reminder_event_text">Wkrótce się zacznie. Stuknij, aby włączyć.</string>
-    <string name="events_hub_hint">Wybierz mecz, aby zobaczyć pasujące kanały na liście; Tune próbuje ich po kolei.</string>
-    <string name="events_match_hint">Pasujące kanały, najlepsze na górze. Tune próbuje ich po kolei. Dotknij wiersza, aby odtworzyć tylko ten kanał.</string>
-    <string name="events_match_empty">Na tej liście nie ma jeszcze pasujących kanałów. Odśwież listę lub spróbuj Tune z listy.</string>
+    <string name="events_hub_hint">Wybierz mecz, aby zobaczyć pasujące kanały na liście; auto-strojenie próbuje ich po kolei.</string>
+    <string name="events_open_match">Zobacz pasujące kanały</string>
+    <string name="events_match_hint">Najlepsze dopasowania na górze. Auto-strojenie próbuje ich po kolei. Dotknij wiersza, aby odtworzyć tylko ten kanał.</string>
+    <string name="events_match_empty">Na tej liście nie ma jeszcze pasujących kanałów. Odśwież listę albo spróbuj auto-strojenia powyżej mimo to.</string>
     <string name="events_match_guide">W przewodniku</string>
     <string name="events_match_played">Już odtwarzany</string>
     <string name="events_sport_all">Wszystkie</string>
@@ -34,7 +36,7 @@
     <string name="events_sport_combat">Sporty walki</string>
     <string name="events_sport_motorsport">Sporty motorowe</string>
     <string name="events_sport_other">Inne</string>
-    <string name="events_sport_empty">Brak wydarzeń w tym sporcie w ciągu najbliższych półtora dnia.</string>
+    <string name="events_sport_empty">Brak wydarzeń w tym sporcie na mniej więcej najbliższy dzień. Wybierz Wszystkie lub inny sport.</string>
     <string name="tune_save_title">Zapisać na następnym razem?</string>
     <string name="tune_save_body">%1$s zadziałał. Dodaj do ulubionych lub listy, aby kolejny mecz był o jedno stuknięcie.</string>
     <string name="tune_save_not_now">Nie teraz</string>
