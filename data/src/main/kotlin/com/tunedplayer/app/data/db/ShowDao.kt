@@ -63,6 +63,24 @@ interface ShowDao {
     ): Flow<List<ShowSummary>>
 
     /**
+     * Shows for Search everything's empty TV grid: highest score first, unrated last, so the panel fills before Top
+     * rated has scores. Same filters as [homeTopShows]; [group] null keeps every category.
+     */
+    @Query(
+        "$SHOWS_TAB ORDER BY (MAX(s.rating) IS NULL), MAX(s.rating) DESC, MIN(s.sortOrder) LIMIT :limit",
+    )
+    suspend fun discoverShows(
+        hidden: List<String>,
+        adult: Boolean,
+        group: String?,
+        /** Language tags to keep, or `any` for every language ([TITLE_LANG_S]). */
+        langs: List<String>,
+        /** The genres chosen ([GENRES_S]); 0 for any. */
+        genreMask: Int,
+        limit: Int,
+    ): List<ShowSummary>
+
+    /**
      * Shows with new episodes for the profile in use (opened before, so [seen_episodes] has the show). For you / Home
      * **New for you** — Room only, never opens a stream. Most new first, then newest addition.
      */

@@ -4,7 +4,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,13 +20,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.data.ThemeMode
+import com.tunedplayer.app.data.db.ChannelWithNow
+import com.tunedplayer.app.data.db.GuideHit
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.player.FlipContext
+import com.tunedplayer.app.ui.common.TvSearchKeyboard
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.theme.TunedTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,15 +47,19 @@ import org.robolectric.annotation.Config
 class SearchTvFocusTest {
     @get:Rule val compose = createComposeRule()
 
+    private var played: Long? = null
+
     @Test
     fun rightFromKeyboardFocusesFirstResultWithoutOk() {
         setSearchBesideKey()
-        compose.onNodeWithTag("search_key").requestFocus()
+        compose.onNodeWithTag("tv_keyboard_key_f").requestFocus()
         compose.waitForIdle()
         press(Key.DirectionRight)
         compose.onNodeWithText("Alpha Film").assertIsFocused()
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithText("Beta Film").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(2L, played)
     }
 
     @Test
@@ -62,8 +69,24 @@ class SearchTvFocusTest {
         compose.waitForIdle()
         press(Key.DirectionDown)
         compose.onNodeWithText("Alpha Film").assertIsFocused()
-        press(Key.DirectionDown)
+        press(Key.DirectionRight)
         compose.onNodeWithText("Beta Film").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals(2L, played)
+    }
+
+    @Test
+    fun livePlaybackKeepsSearchChannelsForFlipping() {
+        val channels =
+            listOf(8L, 9L).map { id ->
+                SearchHit(ChannelWithNow(id, "Live $id", null, "News", null, null, null, null, false))
+            }
+        setSearchBesideKey(channels)
+        compose.onNodeWithText("Live 8").requestFocus()
+        press(Key.DirectionCenter)
+        val armed = FlipContext.takeArmed()
+        assertEquals(8L, played)
+        assertEquals(listOf(8L, 9L), armed)
     }
 
     private fun press(key: Key) {
@@ -71,21 +94,14 @@ class SearchTvFocusTest {
         compose.waitForIdle()
     }
 
-    private fun setSearchBesideKey() {
+    private fun setSearchBesideKey(channels: List<SearchHit<ChannelWithNow>> = emptyList()) {
         compose.setContent {
             TunedTheme(mode = ThemeMode.DARK) {
                 val keyFocus = remember { FocusRequester() }
                 val resultsFocus = remember { FocusRequester() }
                 Row(Modifier.fillMaxSize()) {
-                    Text(
-                        "q",
-                        Modifier
-                            .width(48.dp)
-                            .testTag("search_key")
-                            .focusRequester(keyFocus)
-                            .focusable(),
-                    )
-                    ResultsBody(resultsFocus, Modifier.weight(1f).fillMaxSize())
+                    TvSearchKeyboard("alp", {}, keyFocus, history = {})
+                    ResultsBody(resultsFocus, Modifier.weight(1f).fillMaxSize(), channels)
                 }
             }
         }
@@ -116,30 +132,29 @@ class SearchTvFocusTest {
     private fun ResultsBody(
         resultsFocus: FocusRequester,
         modifier: Modifier,
+        channels: List<SearchHit<ChannelWithNow>> = emptyList(),
     ) {
-        SearchBody(
+        TvSearchPosterPanel(
             text = "alp",
             shortQuery = false,
             results =
                 SearchViewModel.Results(
+                    channels = channels,
+                    guide = listOf(SearchHit(GuideHit(1, "guide", 1, 2, "Programme", 3, "News", null))),
                     movies =
                         listOf(
-                            SearchHit(film(1, "Alpha Film")),
-                            SearchHit(film(2, "Beta Film")),
+                            SearchHit(film(1, "Alpha Film"), sourceName = "Cinema"),
+                            SearchHit(film(2, "Beta Film"), sourceName = "Cinema"),
                         ),
                 ),
-            recent = emptyList(),
+            discover = emptyList(),
             favourites = emptySet(),
             times = rememberTimeLabels(),
             switchingTo = null,
             resultsFocus = resultsFocus,
-            onQuery = {},
-            onForget = {},
-            onClear = {},
             onOpenFrom = { _, open -> open() },
-            onPlay = {},
+            onPlay = { played = it },
             onOpenShow = { _, _ -> },
-            onOpenMovie = {},
             onOpenGuide = {},
             modifier = modifier,
         )

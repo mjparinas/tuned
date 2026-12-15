@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Backspace
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +42,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
@@ -176,6 +179,76 @@ fun TvKeyboardPad(
 }
 
 /**
+ * Netflix-style alphabet pad for Search everything: Space and Backspace on the first row, then a–z and 0–9 in a
+ * 6-column grid (2026-12-15). Lowercase labels match the reference; typing still appends the character as-is.
+ */
+@Composable
+private fun TvSearchKeyboardPad(
+    text: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    firstKey: FocusRequester? = null,
+) {
+    val gap = 2.dp
+    val keyHeight = SearchAlphabetKeyHeight
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            val spaceLabel = stringResource(R.string.keyboard_space)
+            TvKey(
+                onClick = { onChange("$text ") },
+                compact = true,
+                height = keyHeight,
+                filled = false,
+                modifier =
+                    Modifier
+                        .weight(4f)
+                        .semantics { contentDescription = spaceLabel }
+                        .testTag("${TV_KEYBOARD_KEY_TAG}space"),
+            ) {
+                Text("\u2423")
+            }
+            TvKey(
+                onClick = { onChange(text.dropLast(1)) },
+                compact = true,
+                height = keyHeight,
+                filled = false,
+                modifier = Modifier.weight(2f).testTag("${TV_KEYBOARD_KEY_TAG}backspace"),
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Backspace,
+                    stringResource(R.string.keyboard_backspace),
+                    Modifier.size(18.dp),
+                )
+            }
+        }
+        SEARCH_ALPHABET_ROWS.forEachIndexed { rowIndex, row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEachIndexed { index, character ->
+                    TvKey(
+                        onClick = { onChange(text + character) },
+                        compact = true,
+                        height = keyHeight,
+                        filled = false,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .then(
+                                    if (rowIndex == 0 && index == 0 && firstKey != null) {
+                                        Modifier.focusRequester(firstKey)
+                                    } else {
+                                        Modifier
+                                    },
+                                ).testTag("$TV_KEYBOARD_KEY_TAG$character"),
+                    ) {
+                        Text(character)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * One letter or action key. Compact keys are short Surfaces (not Material buttons) so four rows fit beside search
  * results; the dialog pad keeps OutlinedButton / Button for the roomier centred keyboard.
  */
@@ -242,15 +315,15 @@ private fun TvKey(
 }
 
 /**
- * Beside Search everything on a TV: a narrow column so results keep the rest of the height while each key updates the
- * query. [onDone] moves focus into the results rather than closing a dialog.
+ * Beside Search everything on a TV: a narrow column with the alphabet pad and recent searches under it, so the right
+ * side keeps the full height for a compact results grid (Melvin, 2026-12-15; Netflix-style layout).
  */
 @Composable
 fun TvSearchKeyboard(
     text: String,
     onChange: (String) -> Unit,
-    onDone: () -> Unit,
     firstKey: FocusRequester,
+    history: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -262,18 +335,15 @@ fun TvSearchKeyboard(
         Column(
             Modifier
                 .fillMaxHeight()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            TvKeyboardPad(
+            TvSearchKeyboardPad(
                 text = text,
                 onChange = onChange,
-                onDone = onDone,
                 firstKey = firstKey,
-                compact = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            history()
         }
     }
 }
@@ -297,10 +367,17 @@ internal const val TV_KEYBOARD_DONE_TAG = "tv_keyboard_done"
 internal const val TV_KEYBOARD_TITLE_TAG = "tv_keyboard_title"
 internal const val TV_KEYBOARD_KEY_TAG = "tv_keyboard_key_"
 
-/** Narrow enough that a 960 dp TV still shows several result rows beside it. */
-private val SearchKeyboardWidth = 300.dp
+/** Narrow enough that a 960 dp TV still shows several result columns beside it. */
+private val SearchKeyboardWidth = 280.dp
 private val CompactKeyHeight = 30.dp
+private val SearchAlphabetKeyHeight = 32.dp
 private val ComfortableKeyHeight = 40.dp
 private val CompactKeyShape = RoundedCornerShape(6.dp)
 
 private val KEY_ROWS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890").map { it.map(Char::toString) }
+
+/** a–z then 1–0, six columns — Netflix's search pad shape. */
+private val SEARCH_ALPHABET_ROWS =
+    "abcdefghijklmnopqrstuvwxyz1234567890"
+        .map(Char::toString)
+        .chunked(6)
