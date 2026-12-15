@@ -23,6 +23,16 @@ class TvMotionTest {
     }
 
     @Test
+    fun shelfScrollStaysAtTopWhenRowsPrependDuringInitialFill() {
+        val old = listOf("popular", "customize")
+        val rebuilt = listOf("continue", "new", "popular", "customize")
+        // Pinned to the top: do not chase Popular down — Continue watching must stay on screen.
+        assertNull(ShelfScroll.indexAfterRebuild(old, rebuilt, firstVisible = 0, scrollOffset = 0))
+        // Slightly scrolled within the first row: still preserve that row under the top edge.
+        assertEquals(2, ShelfScroll.indexAfterRebuild(old, rebuilt, firstVisible = 0, scrollOffset = 12))
+    }
+
+    @Test
     fun shelfScrollLeavesIndexAloneWhenTheKeyStaysPut() {
         val keys = listOf("hero", "continue", "popular")
         assertNull(ShelfScroll.indexAfterRebuild(keys, keys, firstVisible = 1))

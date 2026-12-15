@@ -3,8 +3,8 @@ package com.tunedplayer.app.ui.details
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tunedplayer.app.R
@@ -30,8 +31,9 @@ import com.tunedplayer.app.data.Metadata
 
 /**
  * Tomatometer, Popcornmeter and IMDb pills on a film or show page. Each badge is skipped when that score is missing.
- * Dark glass pills match the posters' rating badge. A full-width [FlowRow] wraps on a narrow phone instead of
- * clipping inside a scroll under the title (Melvin, 2026-12-13).
+ * Dark glass pills match the posters' rating badge. Present scores share one full-width row with equal weight and
+ * tight padding so three fit beside each other on a phone (Melvin, 2026-12-14); captions ellipsize rather than wrap
+ * onto a second line.
  */
 @Composable
 fun ScoreBadges(
@@ -43,10 +45,9 @@ fun ScoreBadges(
     val popcorn = details.popcornMeter
     val imdb = details.imdbRating
     if (tomato == null && popcorn == null && imdb == null) return
-    FlowRow(
-        modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         tomato?.let { score ->
             val label = stringResource(R.string.score_tomatometer)
@@ -57,13 +58,14 @@ fun ScoreBadges(
                             if (Mdblist.fresh(score)) R.drawable.ic_tomatometer else R.drawable.ic_tomatometer_rotten,
                         ),
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = Color.Unspecified,
                     )
                 },
                 value = "$score%",
                 caption = label,
                 description = stringResource(R.string.score_tomatometer_a11y, score),
+                modifier = Modifier.weight(1f),
             )
         }
         popcorn?.let { score ->
@@ -79,13 +81,14 @@ fun ScoreBadges(
                             },
                         ),
                         contentDescription = null,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = Color.Unspecified,
                     )
                 },
                 value = "$score%",
                 caption = label,
                 description = stringResource(R.string.score_popcornmeter_a11y, score),
+                modifier = Modifier.weight(1f),
             )
         }
         imdb?.let { rating ->
@@ -103,6 +106,7 @@ fun ScoreBadges(
                     } else {
                         stringResource(R.string.score_imdb_a11y, String.format(locale, "%.1f", rating))
                     },
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -114,27 +118,32 @@ private fun ScorePill(
     value: String,
     caption: String,
     description: String,
+    modifier: Modifier = Modifier,
 ) {
     Row(
-        Modifier
+        modifier
             .semantics { contentDescription = description }
             .clip(RoundedCornerShape(10.dp))
             .background(Color.Black.copy(alpha = 0.72f))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         icon()
-        Column {
+        Column(Modifier.weight(1f, fill = false)) {
             Text(
                 value,
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 caption,
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.72f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -149,11 +158,12 @@ private fun ImdbMark() {
             Modifier
                 .clip(RoundedCornerShape(3.dp))
                 .background(IMDB_YELLOW)
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = 3.dp, vertical = 1.dp),
         color = Color.Black,
         fontWeight = FontWeight.Black,
-        fontSize = 11.sp,
-        lineHeight = 12.sp,
+        fontSize = 10.sp,
+        lineHeight = 11.sp,
+        maxLines = 1,
     )
 }
 

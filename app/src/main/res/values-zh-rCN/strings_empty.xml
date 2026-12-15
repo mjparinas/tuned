@@ -11,6 +11,10 @@
     <string name="empty_list_titles">此列表为空。长按海报并选择“添加到列表”即可放到这里。</string>
     <string name="search_hint">搜索频道、电影和剧集，以及本周节目指南中的内容。</string>
     <string name="search_type_more">请至少输入 3 个字母再搜索</string>
+    <string name="search_popular">热门</string>
+    <string name="search_titles">电影和剧集</string>
+    <string name="keyboard_space">空格</string>
+    <string name="keyboard_backspace">退格</string>
     <string name="search_recent">最近搜索</string>
     <string name="search_recent_clear">全部清除</string>
     <string name="search_recent_remove">移除 %1$s</string>

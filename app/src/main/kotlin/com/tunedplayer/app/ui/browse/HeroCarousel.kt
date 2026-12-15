@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.relocation.bringIntoViewResponder
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -49,6 +52,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -123,14 +128,44 @@ internal fun HeroCarousel(
             LocalWindowInfo.current.containerSize.height
                 .toDp()
         }
-    val height = heroCarouselHeight(windowHeight)
+    val height = heroCarouselHeight(windowHeight, television = tv)
     val tint = rememberHeroTint(slide.image, slide.title)
+    // Play's start-focus asks the LazyColumn to bring only the button into view; on a short TV that scrolls the
+    // cinema band up and leaves just the controls. Expand the request to the whole gallery so the picture stays.
+    var heroCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    // BringIntoViewModifierNode is the replacement, but the public Modifier factory still routes through this
+    // responder API; suppress until Compose exposes a stable modifier helper for the same job.
+    @Suppress("DEPRECATION")
+    val heroBringIntoView =
+        remember(tv) {
+            if (!tv) {
+                null
+            } else {
+                object : BringIntoViewResponder {
+                    override fun calculateRectForParent(localRect: Rect): Rect {
+                        val coords = heroCoords ?: return localRect
+                        return Rect(0f, 0f, coords.size.width.toFloat(), coords.size.height.toFloat())
+                    }
+
+                    override suspend fun bringChildIntoView(localRect: () -> Rect?) = Unit
+                }
+            }
+        }
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .testTag("for_you_hero"),
+            .onGloballyPositioned { heroCoords = it }
+            .then(
+                if (heroBringIntoView != null) {
+                    @Suppress("DEPRECATION")
+                    Modifier.bringIntoViewResponder(heroBringIntoView)
+                } else {
+                    Modifier
+                },
+            ).testTag("for_you_hero"),
     ) {
         // Soft glow behind the rounded card — muted, pure-black friendly, never a purple AI wash.
         Box(
@@ -180,7 +215,9 @@ internal fun HeroCarousel(
                     AsyncImage(
                         model = picture,
                         contentDescription = null,
+                        // Top-biased on TV so the strip above the overlay is faces/title art, not the cropped middle.
                         contentScale = ContentScale.Crop,
+                        alignment = if (tv) Alignment.TopCenter else Alignment.Center,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {
@@ -205,7 +242,9 @@ internal fun HeroCarousel(
                 start = start,
                 page = page,
                 count = slides.size,
-                modifier = Modifier.align(Alignment.BottomStart),
+                // fillMaxSize + Bottom keeps the column inside the clipped card; a wrap-height bottom-align would
+                // measure taller than the band and clip the badge/title above Play (the Shield bug).
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -240,14 +279,14 @@ private fun HeroCopy(
     val resume = playable && slide.badge == R.string.for_you_hero_continue
     // On a short 16:9 TV the phone padding and denser copy make this column taller than the hero band, so the
     // clipped top (badge, title, picture) vanishes and only Play stays visible. Keep the copy tight on television.
-    val topPad = if (television) 12.dp else 48.dp
-    val bottomPad = if (television) 12.dp else 16.dp
-    val gap = if (television) 6.dp else 8.dp
-    val overviewLines = if (television) 1 else 2
-    val titleStyle = if (television) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium
+    val topPad = if (television) 8.dp else 48.dp
+    val bottomPad = if (television) 10.dp else 16.dp
+    val gap = if (television) 4.dp else 8.dp
+    val titleStyle = if (television) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium
+    val titleLines = if (television) 1 else 2
     Column(
         modifier.padding(start = 20.dp, end = 20.dp, bottom = bottomPad, top = topPad),
-        verticalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap, Alignment.Bottom),
     ) {
         Text(
             stringResource(slide.badge),
@@ -264,13 +303,16 @@ private fun HeroCopy(
             slide.title,
             color = ink,
             style = titleStyle,
-            maxLines = 2,
+            maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag("for_you_hero_title"),
         )
-        HeroMetaRow(slide, ink = ink, muted = muted)
-        slide.overview?.let {
-            Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = overviewLines, overflow = TextOverflow.Ellipsis)
+        HeroMetaRow(slide, ink = ink, muted = muted, compact = television)
+        // Overview is phone-only on short TVs: with kind/genre/runtime it pushed the gallery into the clip.
+        if (!television) {
+            slide.overview?.let {
+                Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -340,16 +382,29 @@ private fun HeroMetaRow(
     slide: HeroSlide,
     ink: Color,
     muted: Color,
+    compact: Boolean = false,
 ) {
     val kind = stringResource(if (slide.tv) R.string.for_you_kind_show else R.string.for_you_kind_movie)
-    val line = heroMetaLine(kind, slide.genre, slide.year, slide.runtime)
+    // On TV drop runtime so the meta line stays one short row beside the age badge.
+    val line =
+        if (compact) {
+            heroMetaLine(kind, slide.genre, slide.year, runtime = null)
+        } else {
+            heroMetaLine(kind, slide.genre, slide.year, slide.runtime)
+        }
     if (line.isEmpty() && slide.certification == null) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (line.isNotEmpty()) {
-            Text(line, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                line,
+                color = muted,
+                style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         slide.certification?.let { HeroAgeBadge(it, ink) }
     }
@@ -388,11 +443,28 @@ internal fun heroMetaLine(
 /**
  * How tall For you's cinema gallery is (share of the window). On a short 16:9 TV the phone's copy padding and denser
  * meta made the bottom-aligned text taller than this band, so the clipped top hid the badge and title above Play —
- * television uses a tighter [HeroCopy] so that copy still fits here (Melvin's Shield is about 480 dp).
+ * television uses a taller share (still under the safe chrome) and a tighter [HeroCopy] so the whole gallery stays on
+ * screen (Melvin's Shield is about 480 dp).
  */
-internal fun heroCarouselHeight(windowHeight: Dp): Dp = windowHeight.coerceAtLeast(0.dp) * HERO_FRACTION
+internal fun heroCarouselHeight(
+    windowHeight: Dp,
+    television: Boolean = false,
+): Dp {
+    val h = windowHeight.coerceAtLeast(0.dp)
+    if (!television) return h * HERO_FRACTION
+    val desired = h * TV_HERO_FRACTION
+    // Leave room for overscan, status padding and a peek of the next shelf so Play's focus never scrolls this away.
+    val cap = (h - TV_HERO_CHROME).coerceAtLeast(h * HERO_FRACTION)
+    return desired.coerceAtMost(cap)
+}
 
 private const val HERO_FRACTION = 0.56f
+
+/** Taller on TV so rich under-card copy still leaves a strip of artwork above the buttons. */
+private const val TV_HERO_FRACTION = 0.70f
+
+/** Chrome reserved on TV (safe area + status + shelf peek) when capping the gallery height. */
+private val TV_HERO_CHROME = 96.dp
 
 /** Soft radial glow strength — low enough for pure black, high enough to read as poster colour. */
 private const val GLOW_CORE = 0.28f
