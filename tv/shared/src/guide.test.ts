@@ -19,6 +19,7 @@ import {
     slotStart,
     ticks,
     panelOne,
+    panelSeason,
     xtreamDays,
     type CatchUp,
 } from "./guide.ts";
@@ -92,6 +93,10 @@ test("catch-up days come from Xtream's tv_archive, and from the playlist's encod
     assert.equal(panelOne(1), true);
     assert.equal(panelOne("0"), false);
     assert.equal(panelOne(undefined), false);
+    assert.equal(panelSeason("0", "1"), 0);
+    assert.equal(panelSeason(null, "2"), 2);
+    assert.equal(panelSeason("2.0", "1"), 2);
+    assert.equal(panelSeason(undefined, "specials"), 1);
     assert.deepEqual(decodeCatchUp("default\nhttp://h/{utc}", 3), { mode: "default", days: 3, source: "http://h/{utc}" });
     assert.deepEqual(decodeCatchUp("shift\n", 0), { mode: "shift", days: 5, source: null });
     assert.equal(decodeCatchUp("nonsense\n", 3), null);

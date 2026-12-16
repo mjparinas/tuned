@@ -20,6 +20,17 @@ class ProviderFieldsTest {
     }
 
     @Test
+    fun seasonKeepsSpecialsAndTheObjectKey() {
+        assertEquals(0, ProviderFields.season("0", "1"))
+        assertEquals(0, ProviderFields.season("0.0"))
+        assertEquals(2, ProviderFields.season(null, "2"))
+        assertEquals(2, ProviderFields.season("", "2.0"))
+        assertEquals(3, ProviderFields.season("3.0", "1"))
+        assertEquals(1, ProviderFields.season(null, "specials"))
+        assertEquals(1, ProviderFields.season(null, null))
+    }
+
+    @Test
     fun oneIsTheXtreamFlagIncludingADecimalOne() {
         assertTrue(ProviderFields.one("1"))
         assertTrue(ProviderFields.one("1.0"))

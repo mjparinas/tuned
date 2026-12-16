@@ -185,21 +185,42 @@ export function xtreamEpisodeUrl(base, user, pass, id, ext = "mp4") {
     return `${root}/series/${enc(user)}/${enc(pass)}/${id}.${e}`;
 }
 
+/** A whole panel number (`2`, `"2.0"`). Null when it isn't one. `0` stays 0. */
+function seriesWhole(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return Math.trunc(value);
+    if (typeof value !== "string" || !value.trim()) return null;
+    const n = Number(value.trim());
+    return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+
+/** Season from the row, or the `episodes` object key when the row leaves it out. Season 0 is specials. */
+function seriesSeason(field, groupKey) {
+    const fromField = seriesWhole(field);
+    if (fromField != null && fromField >= 0) return fromField;
+    const fromKey = seriesWhole(groupKey);
+    if (fromKey != null && fromKey >= 0) return fromKey;
+    return 1;
+}
+
 /**
  * Seasons from `get_series_info` JSON. `buildUrl(id, ext)` builds each episode's stream link (defaults need base/user/pass).
  * Returns `[{ season, episodes: [{ id, number, title, url }] }]` sorted by season then episode.
  */
 export function parseSeriesInfo(json, buildUrl) {
     const seasonsRaw = json?.episodes;
-    const lists = Array.isArray(seasonsRaw) ? [seasonsRaw] : seasonsRaw && typeof seasonsRaw === "object" ? Object.values(seasonsRaw) : [];
+    const groups = Array.isArray(seasonsRaw)
+        ? [[null, seasonsRaw]]
+        : seasonsRaw && typeof seasonsRaw === "object"
+          ? Object.entries(seasonsRaw).filter(([, list]) => Array.isArray(list))
+          : [];
     const bySeason = new Map();
-    for (const list of lists) {
-        if (!Array.isArray(list)) continue;
+    for (const [key, list] of groups) {
         for (const e of list) {
             const id = e?.id != null ? String(e.id) : "";
             if (!id) continue;
-            const season = Number(e.season) || 1;
-            const number = Number(e.episode_num) || 1;
+            const season = seriesSeason(e.season, key);
+            const episode = seriesWhole(e.episode_num);
+            const number = episode != null && episode > 0 ? episode : 1;
             const title = String(e.title ?? "").trim() || `Episode ${number}`;
             const ext = String(e.container_extension ?? "mp4").replace(/^\.+/, "") || "mp4";
             const url = typeof buildUrl === "function" ? buildUrl(id, ext) : "";

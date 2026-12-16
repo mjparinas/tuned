@@ -235,6 +235,52 @@ test("reads an Xtream server through its API, step by step, with Android's links
     );
 });
 
+test("files Xtream specials in season 0 and uses the season key when the row omits it", async () => {
+    const login = { kind: "xtream", server: "http://tv.example", username: "u", password: "p", name: "" } as const;
+    const fetch = fakeFetch((url) =>
+        url.pathname.endsWith("player_api.php")
+            ? {
+                  body: {
+                      episodes: {
+                          "0": [{ id: "1", title: "Special", episode_num: 1 }],
+                          "2": [{ id: "2", title: "Third", episode_num: "3.0" }],
+                      },
+                  },
+              }
+            : { status: 404, body: {} },
+    );
+    const show: Item = {
+        id: "s1",
+        kind: "series",
+        name: "Show",
+        url: "xtream-series:9",
+        group: "Shows",
+        tvgId: null,
+        logo: null,
+        region: null,
+        adult: false,
+        showName: "Show",
+        season: 0,
+        episode: 0,
+        order: 0,
+        added: 0,
+        year: null,
+        rating: null,
+        catchUpDays: 0,
+        catchUp: null,
+        number: 0,
+        androidId: "1",
+    };
+    const episodes = await loadEpisodes(fetch, login, show);
+    assert.deepEqual(
+        episodes.map((e) => [e.season, e.episode]),
+        [
+            [0, 1],
+            [2, 3],
+        ],
+    );
+});
+
 test("reads an M3U link as it streams in, with its guide from the header", async () => {
     const m3u =
         '#EXTM3U url-tvg="http://g.example/guide.xml"\n#EXTINF:-1 tvg-id="cbc.ca" catchup="append" catchup-days="2" catchup-source="?utc={utc}" group-title="CA| News",CBC News\nhttp://tv.example/live/1.ts\n';

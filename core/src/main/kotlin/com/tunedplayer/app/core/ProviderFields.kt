@@ -14,6 +14,15 @@ object ProviderFields {
         return n.toInt()
     }
 
+    /**
+     * Season from the episode's own field, or from the `episodes` object key when that field is missing
+     * (`{"2":[...]}` with no `season` on the row). `0` is specials and stays 0.
+     */
+    fun season(
+        field: String?,
+        groupKey: String? = null,
+    ): Int = whole(field) ?: whole(groupKey) ?: 1
+
     /** True for `1` and `1.0`. `1.5` is not a flag. */
     fun one(text: String?): Boolean {
         val raw = text?.trim()?.takeIf { it.isNotEmpty() } ?: return false

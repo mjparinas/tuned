@@ -112,6 +112,15 @@ describe("Xtream", () => {
             ],
         });
         expect(epg.map((p) => p.title)).toEqual(["Nöw", "Later"]);
+        const plain = parseShortEpg({
+            epg_listings: [
+                { title: "News", start_timestamp: "100", stop_timestamp: "200" },
+                { title: "Kids", start_timestamp: "200", stop_timestamp: "300" },
+                { title: "The News", start_timestamp: "300", stop_timestamp: "400" },
+                { title: Buffer.from("BBC").toString("base64"), start_timestamp: "400", stop_timestamp: "500" },
+            ],
+        });
+        expect(plain.map((p) => p.title)).toEqual(["News", "Kids", "The News", "BBC"]);
     });
 });
 
@@ -186,6 +195,20 @@ describe("Xtream movies and shows", () => {
             [1, 1, "A Ship Comes In"],
             [1, 2, "The Night Shift"],
             [2, 1, null],
+        ]);
+        const filed = parseEpisodes(
+            {
+                episodes: {
+                    "0": [{ id: "1", episode_num: 1, title: "Special" }],
+                    "2": [{ id: "2", episode_num: "3.0", title: "Third" }],
+                },
+            },
+            login,
+            "Harbour Street",
+        );
+        expect(filed.map((e) => [e.season, e.episode])).toEqual([
+            [0, 1],
+            [2, 3],
         ]);
         expect(episodes[1].url).toBe("http://tv.example/series/u/p/12.mkv");
         expect(episodes[0].plot).toBe("It begins.");
