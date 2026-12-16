@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.51.2",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Stop false \"connections in use\" wait on a free seat"
+        },
+        {
+          "kind": "fixed",
+          "text": "Clear Loading when playing and lower skip buttons"
+        },
+        {
+          "kind": "fixed",
+          "text": "Resolve Android playback, playlist, profile and browsing regressions"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
