@@ -363,7 +363,7 @@ class PlayerActivity :
                 setShowSubtitleButton(true)
                 wireBitmapCaptionPicker(this)
             }
-        // Back sits with the title, so it shows whenever the controls do (system back and gestures work too).
+        // Back sits with the title. The first press hides the controls; the next one leaves the show.
         val back = backButton(this) { onBackPressedDispatcher.onBackPressed() }
         val titles = extras.title.view
         overlay = topBar(this, back, titles)
