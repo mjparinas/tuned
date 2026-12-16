@@ -14,7 +14,19 @@ import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Job
+
+/**
+ * The title opens cached details while playback is paused and the controls are up.
+ * A film on Android TV stays plain text: selecting it only repeated the description.
+ */
+internal fun titleOpensDetails(
+    onTv: Boolean,
+    kind: Int,
+    paused: Boolean,
+    controlsVisible: Boolean,
+): Boolean = paused && controlsVisible && !(onTv && kind == ContentKind.MOVIE.code)
 
 /** The player title and subtitle, with a focusable details action while paused. */
 internal class PlayerTitle(
@@ -29,6 +41,8 @@ internal class PlayerTitle(
     private var details: PlayerDetails? = null
     private var current: ItemEntity? = null
     private var labelJob: Job? = null
+    private var playbackPaused = false
+    private var controlsVisible = false
 
     init {
         val density = activity.resources.displayMetrics.density
@@ -45,10 +59,8 @@ internal class PlayerTitle(
                     null
                 }
         }
-        title.setOnClickListener {
-            current?.let { details?.open(it, title.text.toString()) }
-        }
-        paused(paused = false, controls = false)
+        title.setOnClickListener { openDetails() }
+        applySelection()
     }
 
     fun attach(root: FrameLayout) {
@@ -59,9 +71,19 @@ internal class PlayerTitle(
         paused: Boolean,
         controls: Boolean,
     ) {
+        playbackPaused = paused
+        controlsVisible = controls
         if (!paused) details?.close()
-        val clickable = paused && controls && current != null
-        if (title.isClickable == clickable) return
+        applySelection()
+    }
+
+    /** The title is selectable only while [titleOpensDetails] says so, including after the item changes. */
+    private fun applySelection() {
+        val item = current
+        val onTv = TvHome.isTv(activity)
+        if (item != null && onTv && item.kind == ContentKind.MOVIE.code) details?.close()
+        val clickable = item != null && titleOpensDetails(onTv, item.kind, playbackPaused, controlsVisible)
+        if (title.isClickable == clickable && title.isFocusable == clickable) return
         title.isClickable = clickable
         title.isFocusable = clickable
         title.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (clickable) R.drawable.ic_player_details else 0, 0)
@@ -76,9 +98,17 @@ internal class PlayerTitle(
         }
     }
 
+    private fun openDetails() {
+        val item = current ?: return
+        val opens = titleOpensDetails(TvHome.isTv(activity), item.kind, paused = true, controlsVisible = true)
+        if (!opens) return
+        details?.open(item, title.text.toString())
+    }
+
     fun show(item: ItemEntity) {
         if (current?.id != item.id) details?.close()
         current = item
+        applySelection()
         title.text = Titles.display(item.name)
         subtitle.text = if (item.id == CatchUpLinks.ID) item.groupName else ""
         labelJob?.cancel()
