@@ -34,13 +34,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  *
  * Back on a live channel, film or episode shrinks the player into Android's picture-in-picture window, in a corner
  * over the app, and the app's lists show underneath to browse. It is the same player screen, player and connection,
- * so nothing reconnects, and downloads keep waiting as they do while anything plays. Tapping the window (or, on a TV,
- * the system's picture-in-picture menu) brings it back to full screen, and so does picking the same channel again.
+ * so nothing reconnects, and downloads keep waiting as they do while anything plays. Tapping the window brings it back
+ * to full screen, and so does picking the same channel again.
  *
  * One stream, ever: anything else picked while the window shows (a channel, a film, an episode, catch-up, a recording
  * or an event to tune) closes the window first, waits until its stream has hung up, and only then opens ([open]).
- * Back on the app's first screen closes the window too ([closeOnBack]), which is a remote's way to stop it on a TV,
- * where the window never takes the remote's focus. When playback ends in the small window (a finished film or episode),
+ * Back on the app's first screen closes the window too ([closeOnBack]). On a TV the system window never takes the
+ * remote, so [com.tunedplayer.app.ui.browse.TvMiniPlayerBar] offers Watch and Stop over the lists (Melvin, 2026-12-16);
+ * with the remote on that bar, Back also hangs up. When playback ends in the small window (a finished film or episode),
  * the window closes so it does not linger black ([shouldCloseWhenEnded]).
  */
 object MiniPlayer {
@@ -253,6 +254,8 @@ object MiniPlayer {
                     appOpen = appOpen(activity),
                 )
             if (!go) return false
+            // Clear Skip intro / controls first so the small window never captures a button as its whole picture.
+            (activity as? PipChromeHost)?.preparePictureInPictureChrome()
             // Android refuses when picture-in-picture is turned off for Tuned in its settings: Back closes the player then.
             val entered =
                 attempt(TAG, "Couldn't shrink into the mini player") {

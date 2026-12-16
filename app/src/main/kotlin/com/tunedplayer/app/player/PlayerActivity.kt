@@ -49,7 +49,9 @@ import java.util.concurrent.ConcurrentHashMap
  */
 @OptIn(UnstableApi::class)
 @Suppress("LargeClass") // One player surface; features (LiveSlowDown, StallBuffer, …) live in their own files.
-class PlayerActivity : FragmentActivity() {
+class PlayerActivity :
+    FragmentActivity(),
+    PipChromeHost {
     private var player: ExoPlayer? = null
     private val session =
         PlayerSession(
@@ -68,6 +70,7 @@ class PlayerActivity : FragmentActivity() {
     }
     private lateinit var playerView: PlayerView
     private lateinit var overlay: LinearLayout
+    private lateinit var pipChrome: PipChrome
     private var settings = AppSettings()
     private var queue: List<ItemEntity> = emptyList()
 
@@ -384,9 +387,12 @@ class PlayerActivity : FragmentActivity() {
                 .apply { bottomMargin = (STATUS_RAISE_DP * resources.displayMetrics.density).toInt() },
         )
         attachFeatures(root)
+        pipChrome = PipChrome(root, playerView) { tools.locked }
         // The title shows and hides with the controls, so a tap reveals everything and the video is otherwise bare.
         playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
+                // Picture-in-picture must stay video-only; never raise Skip intro / tools / status into the small window.
+                if (pipChrome.blocksController(visibility)) return@ControllerVisibilityListener
                 overlay.visibility = visibility
                 if (visibility == View.VISIBLE) pills.update()
                 tools.onControls(visibility)
@@ -732,10 +738,18 @@ class PlayerActivity : FragmentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        // Android 12+ enters picture-in-picture by itself (setAutoEnterEnabled); older versions need asking.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && settings.pictureInPicture && player?.isPlaying == true) {
-            enterPictureInPictureMode(pipParams(player, playerView, settings.pictureInPicture))
+        // Clear chrome before the shrink so a Skip intro / play button is not what the small window shows.
+        if (settings.pictureInPicture && player?.isPlaying == true) {
+            preparePictureInPictureChrome()
+            // Android 12+ enters picture-in-picture by itself (setAutoEnterEnabled); older versions need asking.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                enterPictureInPictureMode(pipParams(player, playerView, settings.pictureInPicture))
+            }
         }
+    }
+
+    override fun preparePictureInPictureChrome() {
+        if (::pipChrome.isInitialized) pipChrome.prepare()
     }
 
     // The player handles rotation itself (configChanges in the manifest), so the guide is placed again here.
@@ -749,12 +763,16 @@ class PlayerActivity : FragmentActivity() {
         newConfig: Configuration,
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        playerView.useController = !isInPictureInPictureMode && !tools.locked
         recorder.hideMark(isInPictureInPictureMode)
-        if (isInPictureInPictureMode) {
+        if (::pipChrome.isInitialized) {
+            pipChrome.onModeChanged(isInPictureInPictureMode)
+        } else if (isInPictureInPictureMode) {
             playerView.hideController()
+            playerView.useController = false
             overlay.visibility = View.GONE
             tools.hidePanels()
+        } else {
+            playerView.useController = !tools.locked
         }
     }
 
