@@ -80,8 +80,9 @@ class M3uLines {
         internal fun parseExtInf(line: String): ExtInf {
             val attributes = HashMap<String, String>()
             var i = line.indexOf(':').let { if (it < 0) line.length else it + 1 }
-            // The duration: everything up to the first space or comma.
-            while (i < line.length && line[i] != ' ' && line[i] != ',') i++
+            while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
+            // The duration: everything up to the first space, tab or comma.
+            while (i < line.length && line[i] != ' ' && line[i] != '\t' && line[i] != ',') i++
             while (i < line.length) {
                 val c = line[i]
                 when {
@@ -95,7 +96,11 @@ class M3uLines {
 
                     else -> {
                         val eq = line.indexOf('=', i)
-                        if (eq < 0) break
+                        val comma = line.indexOf(',', i)
+                        if (eq < 0 || (comma in 0 until eq)) {
+                            if (comma >= 0) return ExtInf(line.substring(comma + 1).trim(), attributes)
+                            break
+                        }
                         val key = line.substring(i, eq).trim().lowercase()
                         val quote = line.getOrNull(eq + 1)
                         if (quote == '"' || quote == '\'') {
@@ -105,7 +110,7 @@ class M3uLines {
                             i = close + 1
                         } else {
                             var end = eq + 1
-                            while (end < line.length && line[end] != ' ' && line[end] != ',') end++
+                            while (end < line.length && line[end] != ' ' && line[end] != '\t' && line[end] != ',') end++
                             attributes[key] = line.substring(eq + 1, end).trim()
                             i = end
                         }

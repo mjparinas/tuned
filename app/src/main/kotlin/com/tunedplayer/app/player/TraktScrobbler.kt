@@ -44,11 +44,18 @@ internal class TraktScrobbler(
     private var length = 0L
     private var last: Job? = null
 
-    fun attach(p: Player) {
+    private var refilling: () -> Boolean = { false }
+    private var paused = false
+
+    fun attach(
+        p: Player,
+        refilling: () -> Boolean = { false },
+    ) {
+        this.refilling = refilling
         player?.removeListener(this)
         player = p
         started = null
-        if (signedIn()) p.addListener(this)
+        if (signedIn()) p.addListener(this) else player = null
     }
 
     /**
@@ -68,7 +75,7 @@ internal class TraktScrobbler(
     override fun onPlaybackStateChanged(playbackState: Int) {
         val p = player ?: return
         when (playbackState) {
-            Player.STATE_READY -> if (p.playWhenReady && started == null) start(p)
+            Player.STATE_READY -> if (p.playWhenReady && (started == null || paused)) start(p)
             Player.STATE_ENDED -> stop(FULL)
             else -> Unit
         }
@@ -79,10 +86,15 @@ internal class TraktScrobbler(
         reason: Int,
     ) {
         val p = player ?: return
+        if (refilling()) return
+        val remote = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE
+        if (remote && p.playbackState != Player.STATE_READY) return
         if (playWhenReady) {
-            if (p.playbackState == Player.STATE_READY) start(p)
+            if (p.playbackState == Player.STATE_READY && (paused || started == null)) start(p)
         } else {
             val target = started ?: return
+            if (remote && paused) return
+            paused = true
             val at = progress(p)
             // From 80% Trakt wants a stop, not a pause; that ends this play, so closing while paused sends no second one.
             if (Trakt.pauseAction(at) == "stop") {
@@ -98,7 +110,11 @@ internal class TraktScrobbler(
         reason: Int,
     ) {
         // The one before finished on its own, or the person moved on from it.
-        stop(if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) FULL else lastProgress)
+        val automatic = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+        stop(if (automatic) FULL else lastProgress)
+        // Gapless autoplay can remain READY with no further state change.
+        val p = player ?: return
+        if (automatic && p.playWhenReady && p.playbackState == Player.STATE_READY) start(p)
     }
 
     /** The player is closing: the last spot goes to Trakt. */
@@ -112,6 +128,7 @@ internal class TraktScrobbler(
     private fun start(p: Player) {
         val item = current()?.takeIf { it.id != CatchUpLinks.ID } ?: return
         val target = Trakt.target(ContentKind.fromCode(item.kind), item.name, item.showName, item.season, item.episode) ?: return
+        paused = false
         started = target
         send("start", target, progress(p))
     }

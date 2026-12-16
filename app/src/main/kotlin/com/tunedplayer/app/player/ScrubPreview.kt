@@ -360,7 +360,7 @@ internal class ScrubPreview(
     }
 
     /** Sparse frames from the same player, keyed by ~2 s buckets, so scrubbing over watched parts is instant. */
-    private class FrameCache {
+    internal class FrameCache {
         private val frames = LinkedHashMap<Long, Bitmap>(CACHE_MAX, 0.75f, true)
 
         fun put(
@@ -368,11 +368,11 @@ internal class ScrubPreview(
             bitmap: Bitmap,
         ) {
             val key = Policy.cacheKey(positionMs)
-            frames.put(key, bitmap)?.takeIf { it !== bitmap }?.recycle()
+            // ImageView may still draw an evicted frame. Let Android free it after the last reference.
+            frames[key] = bitmap
             while (frames.size > CACHE_MAX) {
                 val eldest = frames.entries.iterator().next()
                 frames.remove(eldest.key)
-                if (eldest.value !== bitmap) eldest.value.recycle()
             }
         }
 
@@ -387,7 +387,6 @@ internal class ScrubPreview(
         fun hasNear(positionMs: Long): Boolean = nearest(positionMs) != null
 
         fun clear() {
-            frames.values.forEach { it.recycle() }
             frames.clear()
         }
     }

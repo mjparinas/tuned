@@ -117,7 +117,7 @@ object ChannelEvents {
     // PatternSyntaxException ("Incorrect Unicode property") — so "[.:]" / "[h:]", never "[:.]" / "[:h]".
     private val time =
         Regex(
-            """(?<![\d:./])(?:(\d{1,2})(?:[.:](\d{2}))?(?::(\d{2}))?\s?(a\.m\.|p\.m\.|am|pm|a|p)(?![\p{L}\d])""" +
+            """(?<![\d:./])(?:(1[0-2]|0?[1-9])(?:[.:]([0-5]\d))?(?::([0-5]\d))?\s?(a\.m\.|p\.m\.|am|pm|a|p)(?![\p{L}\d])""" +
                 """|([01]?\d|2[0-3])[h:]([0-5]\d)(?::([0-5]\d))?(?![\d]))""",
             RegexOption.IGNORE_CASE,
         )
@@ -133,7 +133,7 @@ object ChannelEvents {
         """(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}-\d{1,2}-\d{4}|\d{1,2}/\d{1,2}(?:/\d{2,4})?|""" +
             """\d{1,2}(?:st|nd|rd|th)?\s+$MONTH|$MONTH\s+\d{1,2}(?:st|nd|rd|th)?)"""
     private const val ZONE =
-        """(?:et|est|edt|ct|cst|cdt|mt|mst|mdt|pt|pst|pdt|at|ast|adt|gmt|utc|bst|uk|cet|cest|aest|aedt)"""
+        """(?:et|est|edt|ct|cst|cdt|mt|mst|mdt|pt|pst|pdt|(?-i:AT)|ast|adt|gmt|utc|bst|uk|cet|cest|aest|aedt)"""
 
     // What sits right before a time: its weekday and date, and "@", "at", "on", commas.
     private val before = Regex("""(?:(?<![\p{L}\d])(?:$WEEKDAY|$DATE|@|at|on)[\s,|\-]*)+$""", RegexOption.IGNORE_CASE)

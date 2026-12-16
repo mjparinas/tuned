@@ -24,6 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -34,6 +35,16 @@ import kotlin.test.assertTrue
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BrowseViewModelTest {
+    @Test
+    fun watchlistReusesOneFlowPerTab() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+        val vm = BrowseViewModel(app)
+        for (kind in listOf(ContentKind.MOVIE, ContentKind.SERIES)) {
+            assertSame(vm.traktWatchlist(kind), vm.traktWatchlist(kind))
+        }
+    }
+
     @Test
     fun liveTvChipsLoadWithoutCrashing() {
         val app = ApplicationProvider.getApplicationContext<Application>()

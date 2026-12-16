@@ -1,7 +1,8 @@
 package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
-import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 
 /** Live Events: the guide's programmes on sports and pay-per-view channels, and those channels' names. */
 @Dao
@@ -12,8 +13,14 @@ interface EventDao {
      * in `Events` decide. Hidden countries and groups are left out; "No event" placeholders and channels a scan
      * found dead are kept, since the guide says an event is on them.
      */
-    @Query(
-        """
+    suspend fun eventProgrammes(
+        from: Long,
+        to: Long,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<EventRow> = eventProgrammesRaw(
+        SqlArgs.query(
+            """
         SELECT i.id AS itemId, i.name AS channelName, i.groupName AS `group`, p.title, p.start, p.stop
         FROM programmes p
         JOIN items i ON i.tvgId = p.channelId AND i.kind = 0
@@ -26,20 +33,20 @@ interface EventDao {
         ORDER BY p.start, i.sortOrder
         LIMIT 20000
         """,
+            mapOf("from" to from, "to" to to, "hidden" to hidden, "adult" to adult),
+        ),
     )
-    suspend fun eventProgrammes(
-        from: Long,
-        to: Long,
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<EventRow>
 
     /**
      * Live Events from channel names: the sports and pay-per-view channels [eventProgrammes] looks at, with or without a
      * guide, so [com.tunedplayer.app.core.ChannelEvents] can read an event from the name of one whose guide lists none.
      */
-    @Query(
-        """
+    suspend fun eventChannels(
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<EventChannelRow> = eventChannelsRaw(
+        SqlArgs.query(
+            """
         SELECT i.id AS itemId, i.name AS name FROM items i
         WHERE i.kind = 0
             $SPORTY_I
@@ -50,9 +57,13 @@ interface EventDao {
         ORDER BY i.sortOrder
         LIMIT 20000
         """,
+            mapOf("hidden" to hidden, "adult" to adult),
+        ),
     )
-    suspend fun eventChannels(
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<EventChannelRow>
+
+    @RawQuery
+    suspend fun eventProgrammesRaw(query: SupportSQLiteQuery): List<EventRow>
+
+    @RawQuery
+    suspend fun eventChannelsRaw(query: SupportSQLiteQuery): List<EventChannelRow>
 }

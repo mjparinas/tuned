@@ -41,6 +41,7 @@ import com.tunedplayer.app.core.FileServer
 import com.tunedplayer.app.core.MediaServer
 import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.core.StreamLink
+import com.tunedplayer.app.core.XtreamCompactUrl
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
@@ -449,13 +450,14 @@ class CastControl(
         val from = positionMs.coerceAtLeast(0)
         // A saved film or episode plays from the phone, never the provider ("saved before streamed").
         val saved = savedFile(item.id)
-        if (saved == null && (Stalker.isLink(item.url) || MediaServer.isLink(item.url))) {
+        if (saved == null && needsCastResolution(item.url)) {
             // The TV opens the stream itself, so it gets the real link rather than the stored one.
             preparing =
                 activity.lifecycleScope.launchSafely(TAG) {
-                    val url = attempt(TAG, "No stream to cast") { resolve(item.url) }.getOrNull() ?: return@launchSafely
+                    val url = attempt(TAG, "No stream to cast") { resolve(item.url) }.getOrNull()
                     lastLoad = null
-                    load(item.copy(url = url), live, positionMs)
+                    val stream = resolvedCastStream(url) { refused(tvName.orEmpty(), CastTrouble.Other) } ?: return@launchSafely
+                    load(item.copy(url = stream), live, positionMs)
                 }
             return
         }
@@ -794,4 +796,16 @@ class CastOptionsProvider : OptionsProvider {
         ).build()
 
     override fun getAdditionalSessionProviders(context: Context): List<SessionProvider>? = null
+}
+
+internal fun needsCastResolution(url: String): Boolean = Stalker.isLink(url) || MediaServer.isLink(url) || XtreamCompactUrl.isLink(url)
+
+/** A failed or unchanged resolution ends the busy state instead of recursively preparing the same link. */
+internal fun resolvedCastStream(
+    url: String?,
+    onFailure: () -> Unit,
+): String? {
+    if (!url.isNullOrBlank() && !needsCastResolution(url)) return url
+    onFailure()
+    return null
 }

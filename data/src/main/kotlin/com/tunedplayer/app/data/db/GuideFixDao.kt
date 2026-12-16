@@ -90,6 +90,12 @@ interface GuideFixDao {
     @Transaction
     suspend fun reapply() {
         dropOrphans()
+        applyAvailable()
+    }
+
+    /** Sync can arrive before the first playlist. Only a completed refresh can identify orphans. */
+    @Transaction
+    suspend fun applyAvailable() {
         notePlaylistIds()
         useFixedIds()
     }

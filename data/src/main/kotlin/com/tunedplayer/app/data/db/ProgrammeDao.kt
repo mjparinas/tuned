@@ -50,11 +50,15 @@ interface ProgrammeDao {
     ): Boolean
 
     /** What's on now on each of [channelIds], for the player's mini guide. */
-    @Query("SELECT * FROM programmes WHERE channelId IN (:channelIds) AND start <= :now AND stop > :now")
     suspend fun onNow(
         channelIds: List<String>,
         now: Long,
-    ): List<ProgrammeEntity>
+    ): List<ProgrammeEntity> = onNowRaw(
+        SqlArgs.query(
+            "SELECT * FROM programmes WHERE channelId IN (:channelIds) AND start <= :now AND stop > :now",
+            mapOf("channelIds" to channelIds, "now" to now),
+        ),
+    )
 
     @Query("SELECT COUNT(*) FROM programmes")
     suspend fun count(): Int
@@ -62,4 +66,7 @@ interface ProgrammeDao {
     /** Whole-guide search; the query is built by [GuideSearchIndex.search], since Room doesn't know its index. */
     @RawQuery
     suspend fun searchGuide(query: SupportSQLiteQuery): List<GuideHit>
+
+    @RawQuery
+    suspend fun onNowRaw(query: SupportSQLiteQuery): List<ProgrammeEntity>
 }

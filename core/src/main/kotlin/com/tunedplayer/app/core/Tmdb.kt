@@ -40,7 +40,7 @@ object Tmdb {
         val official: Boolean = false,
     )
 
-    private val languagePrefix = Regex("""^\s*(?:[\[(|]\s*[A-Za-z]{2,3}\s*[\])|]|[A-Za-z]{2,3}\s*[-:|])\s*""")
+    private val languagePrefix = Regex("""^\s*(?:[\[(|]\s*[A-Z]{2,3}\s*[\])|]|[A-Z]{2,3}\s*[-:|])\s*""")
     private val yearInBrackets = Regex("""[(\[]\s*((?:19|20)\d{2})\s*[)\]]""")
     private val trailingYear = Regex("""[\s\-]((?:19|20)\d{2})\s*$""")
     private val bracketed = Regex("""[\[(][^\])]*[\])]""")
@@ -50,10 +50,11 @@ object Tmdb {
 
     fun query(name: String): Query {
         var text = languagePrefix.replace(name, "")
+        val bracketYear = yearInBrackets.find(text)
         val year =
-            (yearInBrackets.find(text) ?: trailingYear.find(text))?.groupValues?.get(1)?.toIntOrNull()
+            (bracketYear ?: trailingYear.find(text))?.groupValues?.get(1)?.toIntOrNull()
         text = yearInBrackets.replace(text, " ")
-        text = trailingYear.replace(text, " ")
+        if (bracketYear == null) text = trailingYear.replace(text, " ")
         text = bracketed.replace(text, " ")
         text = qualityTags.replace(text, " ")
         val title = spaces.replace(text, " ").trim(' ', '-', '|', ':', '.')

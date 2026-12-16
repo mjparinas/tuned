@@ -20,9 +20,12 @@ internal class WatchScrobblers(
     private val trakt = TraktScrobbler(trakt, scope, current, elsewhere)
     private val simkl = SimklScrobbler(simkl, scope, current, elsewhere)
 
-    fun attach(player: Player) {
-        trakt.attach(player)
-        simkl.attach(player)
+    fun attach(
+        player: Player,
+        refilling: () -> Boolean,
+    ) {
+        trakt.attach(player, refilling)
+        simkl.attach(player, refilling)
     }
 
     fun release() {

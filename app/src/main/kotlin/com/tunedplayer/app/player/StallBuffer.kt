@@ -63,6 +63,7 @@ internal class StallBuffer(
 
     /** True only while this class flips playWhenReady for a hold, so the listener ignores that flip. */
     private var settingHold = false
+    val refilling: Boolean get() = holding || settingHold
 
     /** The person paused; do not auto-resume. */
     private var userPaused = false
@@ -88,7 +89,7 @@ internal class StallBuffer(
                 playWhenReady: Boolean,
                 reason: Int,
             ) {
-                if (settingHold) return
+                if (settingHold || (holding && !playWhenReady)) return
                 if (holding) {
                     // Person took control during a refill: honour play or pause and drop the hold.
                     holding = false
@@ -147,7 +148,7 @@ internal class StallBuffer(
         val target = Policy.resumeTargetMs(buffer())
         val buffered = bufferedMs(p)
         show(Policy.progress(buffered, target))
-        if (Policy.shouldHold(buffered, target) && p.playWhenReady) beginHold(p)
+        if (Policy.shouldHold(buffered, target, p.duration, p.currentPosition) && p.playWhenReady) beginHold(p)
         ensureTick()
     }
 
@@ -159,7 +160,7 @@ internal class StallBuffer(
         }
         val target = Policy.resumeTargetMs(buffer())
         val buffered = bufferedMs(p)
-        if (holding && Policy.shouldHold(buffered, target)) {
+        if (holding && Policy.shouldHold(buffered, target, p.duration, p.currentPosition)) {
             show(Policy.progress(buffered, target))
             ensureTick()
             return
@@ -187,7 +188,7 @@ internal class StallBuffer(
         val buffered = bufferedMs(p)
         val idle =
             !Policy.active(pictured, casting(), holdOpen(), userPaused, p.playWhenReady || holding, p.playbackState) && !holding
-        val filled = holding && !Policy.shouldHold(buffered, target)
+        val filled = holding && !Policy.shouldHold(buffered, target, p.duration, p.currentPosition)
         val ready = !holding && p.playbackState == Player.STATE_READY && !p.isLoading
         if (idle || ready) {
             hide()
@@ -287,7 +288,9 @@ internal class StallBuffer(
         fun shouldHold(
             bufferedMs: Long,
             targetMs: Long,
-        ): Boolean = bufferedMs < targetMs
+            duration: Long = C.TIME_UNSET,
+            position: Long = 0,
+        ): Boolean = bufferedMs < targetMs && (duration <= 0 || bufferedMs < duration - position)
 
         fun active(
             pictured: Boolean,

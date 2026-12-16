@@ -41,7 +41,7 @@ class SharedCatalog(
                         name = it.name,
                         group = it.groupName,
                         logo = it.logo,
-                        url = ChannelShare.hideLogin(it.url, c.username, c.password),
+                        url = c.sharedStreamUrl(it.url),
                         region = it.region,
                         adult = it.adult,
                         id = it.id,

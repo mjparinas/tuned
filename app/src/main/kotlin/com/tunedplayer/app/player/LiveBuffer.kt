@@ -12,6 +12,7 @@ import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.core.TsSegmenter
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
@@ -29,6 +30,7 @@ internal class LiveBuffer(
     val dir: File,
     private val keepMs: Long,
     private val maxBytes: Long,
+    private val gateWaitSeconds: Long = GATE_WAIT_S,
 ) {
     private val lock = Any()
     private val pieces = ArrayDeque<LocalHls.Piece>()
@@ -300,7 +302,8 @@ internal class LiveBuffer(
 
         override fun open(dataSpec: DataSpec): Long {
             beforeOpen()
-            holding = gate.tryAcquire(GATE_WAIT_S, TimeUnit.SECONDS)
+            holding = gate.tryAcquire(gateWaitSeconds, TimeUnit.SECONDS)
+            if (!holding) throw IOException("Previous live stream is still open")
             val uri = dataSpec.uri
             playlistText = null
             keeping = false
@@ -394,7 +397,7 @@ internal class LiveBuffer(
         fun isLiveHls(uri: Uri): Boolean {
             val scheme = uri.scheme ?: return false
             if (scheme == "stalker") return Stalker.parse(uri.toString())?.let { it.type == Stalker.LIVE && Stalker.isHls(it.cmd) } == true
-            if (scheme != "http" && scheme != "https") return false
+            if (scheme != "http" && scheme != "https" && !(scheme == "xtream" && uri.host == "live")) return false
             if ("/timeshift/" in uri.path.orEmpty().lowercase()) return false
             return HlsPlaylist.isPlaylist(uri.toString())
         }
@@ -404,7 +407,7 @@ internal class LiveBuffer(
             val scheme = uri.scheme ?: return false
             // A portal's live channel, whose real link comes as it opens: MPEG-TS unless its command names HLS.
             if (scheme == "stalker") return Stalker.parse(uri.toString())?.let { it.type == Stalker.LIVE && !Stalker.isHls(it.cmd) } == true
-            if (scheme != "http" && scheme != "https") return false
+            if (scheme != "http" && scheme != "https" && !(scheme == "xtream" && uri.host == "live")) return false
             val path = uri.path.orEmpty().lowercase()
             if ("/timeshift/" in path) return false // a catch-up recording, which can seek already
             return !path.endsWith(".m3u8") && !path.endsWith(".mp4") && !path.endsWith(".mkv") && !path.endsWith(".m3u")

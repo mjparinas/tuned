@@ -53,6 +53,25 @@ class SportsRepositoryTest {
         now = { clock },
     )
 
+    @Test
+    fun sharedBatchesRespectTheServerLimitAndExcludeInvalidKeys() = runTest {
+        val batches = mutableListOf<List<SharedSports.Row>>()
+        val store =
+            object : SharedSportsStore {
+                override fun enabled() = true
+
+                override suspend fun lookup(keys: List<String>) = SharedLookupSports.Ok(emptyList())
+
+                override suspend fun contribute(rows: List<SharedSports.Row>) {
+                    batches.add(rows)
+                }
+            }
+        val rows = (0..SharedSports.MAX_BATCH).map { SharedSports.Row("event|game $it|2026-12-15", true, clock) }
+        store.shareValidRows(rows + SharedSports.Row("invalid", false, clock))
+        assertEquals(listOf(SharedSports.MAX_BATCH, 1), batches.map { it.size })
+        assertEquals(rows, batches.flatten())
+    }
+
     @After
     fun close() {
         server.close()

@@ -110,10 +110,11 @@ object Search {
         val tokens = words(normalize(query))
         if (tokens.isEmpty()) return false
         val content = tokens.filter { it !in stop }.ifEmpty { tokens }
+        val usable = content.filter { it != "s" }.ifEmpty { content }
         val hay = words(indexText(name))
         if (hay.isEmpty()) return false
-        if (content.all { wordHits(it, hay) }) return true
-        val joined = content.joinToString("")
+        if (usable.all { wordHits(it, hay) }) return true
+        val joined = usable.joinToString("")
         return joined.isNotEmpty() && wordHits(joined, hay)
     }
 

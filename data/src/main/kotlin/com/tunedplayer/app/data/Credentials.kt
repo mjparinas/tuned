@@ -133,10 +133,12 @@ class CredentialStore(
 
     // A portal or media-server marker isn't a secret, and masking it would hide every channel link in the log.
     private fun maskInLogs(c: Credentials) = AppLog.setSecrets(
-        c.password,
-        c.username,
-        c.playlistUrl.takeUnless { c.kind == Credentials.Kind.Stalker || c.kind.isMediaServer }.orEmpty(),
-        c.guideUrl,
+        listOf(
+            c.password,
+            c.username,
+            c.playlistUrl.takeUnless { c.kind == Credentials.Kind.Stalker || c.kind.isMediaServer }.orEmpty(),
+            c.guideUrl,
+        ) + c.extraGuides,
     )
 
     /** Signing out forgets every saved playlist too. */

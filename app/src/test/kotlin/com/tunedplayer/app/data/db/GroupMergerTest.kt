@@ -103,6 +103,23 @@ class GroupMergerTest {
         assertTrue(merger.rules().isEmpty())
     }
 
+    @Test
+    fun groupTagsFollowMergeRefreshAndUndo() = runTest {
+        val original = channel(1, "Station", "News")
+        db.items().insertAll(listOf(original))
+        val undo = merger.merge(listOf("News"), "Kids 24/7")
+        val expected = ItemTags.KIDS or ItemTags.ROUND_THE_CLOCK
+        assertEquals(expected, db.items().get(1)?.tags)
+        val writer = PlaylistWriter(db)
+        writer.begin()
+        writer.accept(original.id)
+        writer.add(listOf(original))
+        writer.commit()
+        assertEquals(expected, db.items().get(1)?.tags)
+        merger.undo(undo)
+        assertEquals(original.tags, db.items().get(1)?.tags)
+    }
+
     private fun channel(
         id: Long,
         name: String,

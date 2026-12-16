@@ -130,6 +130,11 @@ class PlaylistCache(
     /** A removed playlist's copy. */
     fun forget(login: Credentials) = deleteDb(file(login))
 
+    /** An empty live database must never skip an import on the strength of the previous playlist's fingerprint. */
+    fun forgetFingerprint() {
+        memo.delete()
+    }
+
     /** Every copy (signing out, or the setting turned off). */
     fun clear() {
         dir.deleteRecursively()
@@ -316,7 +321,18 @@ class PlaylistCache(
 
     companion object {
         /** What switching playlists empties, and so what a copy holds. */
-        val TABLES = listOf("items", "show_groups", "show_covers", PROGRAMMES, "catchup", "channel_scan")
+        val TABLES =
+            listOf(
+                "items",
+                "deferred_episodes",
+                "show_groups",
+                "show_covers",
+                "show_details",
+                PROGRAMMES,
+                "catchup",
+                "catchup_items",
+                "channel_scan",
+            )
 
         /** The folder under the app's files that aren't backed up. */
         const val DIR = "playlist-copies"

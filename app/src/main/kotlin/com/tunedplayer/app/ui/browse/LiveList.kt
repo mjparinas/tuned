@@ -416,7 +416,23 @@ private fun ChannelRow(
             if (selecting) {
                 Checkbox(checked = selected, onCheckedChange = null, modifier = Modifier.padding(end = 4.dp))
             }
-            Logo(channel.logo, Modifier.size(width = 64.dp, height = 44.dp), name = channel.name)
+            // The row reserves long press for multi-select. The logo opens the single-channel actions.
+            val options =
+                if (longPress && onStartSelect != null) {
+                    Modifier.browseClickable(
+                        onClick = onPlay,
+                        onClickLabel = stringResource(R.string.a11y_play),
+                        onLongClick = { menu = true },
+                        onLongClickLabel = stringResource(R.string.a11y_more_options),
+                        onDoubleClick = onDoubleFavourite,
+                        hapticFeedbackEnabled = hapticsOn(),
+                    )
+                } else {
+                    Modifier
+                }
+            Box(options.size(64.dp, 48.dp), contentAlignment = Alignment.Center) {
+                Logo(channel.logo, Modifier.size(width = 64.dp, height = 44.dp), name = channel.name)
+            }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

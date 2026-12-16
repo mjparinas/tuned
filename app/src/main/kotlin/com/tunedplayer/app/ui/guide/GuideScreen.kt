@@ -405,7 +405,7 @@ fun GuideScreen(
     var fixing by remember { mutableStateOf(false) }
     channel?.takeIf { fixing }?.let { c -> GuideFixDialog(c, onDismiss = { fixing = false }, onSaved = vm::reload) }
     val listPicker = rememberListPicker()
-    val favouriteOrPick = rememberFavouriteOrPick(itemId, favourite, listPicker)
+    val favouriteOrPick = rememberFavouriteOrPick(channelId, favourite, listPicker)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },

@@ -1,7 +1,8 @@
 package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
-import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 
 /** A stream as the M3U export writes it ([com.tunedplayer.app.data.PlaylistExport]). */
 data class ExportRow(
@@ -44,7 +45,6 @@ const val EXPORT_PAGE_SQL =
  */
 @Dao
 interface ExportDao {
-    @Query(EXPORT_PAGE_SQL)
     suspend fun page(
         kind: Int,
         afterOrder: Int,
@@ -52,31 +52,72 @@ interface ExportDao {
         hidden: List<String>,
         adult: Boolean,
         limit: Int,
-    ): List<ExportRow>
+    ): List<ExportRow> = pageRaw(
+        SqlArgs.query(
+            EXPORT_PAGE_SQL,
+            mapOf(
+                "kind" to kind,
+                "afterOrder" to afterOrder,
+                "afterId" to afterId,
+                "hidden" to hidden,
+                "adult" to adult,
+                "limit" to limit,
+            ),
+        ),
+    )
 
-    @Query("SELECT COUNT(*) FROM items i WHERE i.kind = :kind $EXPORT_FILTER")
     suspend fun count(
         kind: Int,
         hidden: List<String>,
         adult: Boolean,
-    ): Int
+    ): Int = countRaw(
+        SqlArgs.query(
+            "SELECT COUNT(*) FROM items i WHERE i.kind = :kind $EXPORT_FILTER",
+            mapOf("kind" to kind, "hidden" to hidden, "adult" to adult),
+        ),
+    )
 
     /** Episodes held out of `items` until their show is opened ([DeferredEpisodeEntity]), a show at a time. */
-    @Query(
-        "SELECT $EXPORT_COLUMNS FROM deferred_episodes i WHERE i.showKey >= :afterShow AND (i.showKey > :afterShow OR i.id > :afterId) " +
-            "$EXPORT_FILTER ORDER BY i.showKey, i.id LIMIT :limit",
-    )
     suspend fun deferredPage(
         afterShow: String,
         afterId: Long,
         hidden: List<String>,
         adult: Boolean,
         limit: Int,
-    ): List<ExportRow>
+    ): List<ExportRow> = deferredPageRaw(
+        SqlArgs.query(
+            "SELECT $EXPORT_COLUMNS FROM deferred_episodes i WHERE i.showKey >= :afterShow " +
+                "AND (i.showKey > :afterShow OR i.id > :afterId) " +
+                "$EXPORT_FILTER ORDER BY i.showKey, i.id LIMIT :limit",
+            mapOf(
+                "afterShow" to afterShow,
+                "afterId" to afterId,
+                "hidden" to hidden,
+                "adult" to adult,
+                "limit" to limit,
+            ),
+        ),
+    )
 
-    @Query("SELECT COUNT(*) FROM deferred_episodes i WHERE 1 = 1 $EXPORT_FILTER")
     suspend fun deferredCount(
         hidden: List<String>,
         adult: Boolean,
-    ): Int
+    ): Int = deferredCountRaw(
+        SqlArgs.query(
+            "SELECT COUNT(*) FROM deferred_episodes i WHERE 1 = 1 $EXPORT_FILTER",
+            mapOf("hidden" to hidden, "adult" to adult),
+        ),
+    )
+
+    @RawQuery
+    suspend fun pageRaw(query: SupportSQLiteQuery): List<ExportRow>
+
+    @RawQuery
+    suspend fun countRaw(query: SupportSQLiteQuery): Int
+
+    @RawQuery
+    suspend fun deferredPageRaw(query: SupportSQLiteQuery): List<ExportRow>
+
+    @RawQuery
+    suspend fun deferredCountRaw(query: SupportSQLiteQuery): Int
 }

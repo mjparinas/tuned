@@ -307,6 +307,9 @@ class AppContainer(
     /** True while a download holds its connection; set by [OfflineWorker] until its connection is closed. */
     val downloadOpen = MutableStateFlow(false)
 
+    /** Set for one channel probe, until its response closes. */
+    val scanOpen = MutableStateFlow(false)
+
     /** True while a scheduled recording holds its connection ([com.tunedplayer.app.work.RecordWorker]); downloads and scans wait for it. */
     val recordingOpen = MutableStateFlow(false)
 

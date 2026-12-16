@@ -20,6 +20,7 @@ import androidx.work.workDataOf
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.ChannelScanner
+import com.tunedplayer.app.data.ScanLease
 import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.logFailures
@@ -44,7 +45,8 @@ class ScanWorker(
         if (container.credentials.load() == null) return@logFailures Result.success()
         // Android 12+ may refuse from the background; it runs anyway.
         attempt("Scan", "Couldn't run as a foreground service") { setForeground(foregroundInfo(Progress(0, 0, 0))) }
-        container.channelScan.scan { stats -> report(stats) }
+        val lease = ScanLease(container.scanOpen) { container.watching() || container.downloadOpen.value || container.recordingOpen.value }
+        container.channelScan.scan(lease) { stats -> report(stats) }
         Result.success()
     }
 

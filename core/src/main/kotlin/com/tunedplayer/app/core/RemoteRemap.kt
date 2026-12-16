@@ -179,15 +179,21 @@ data class RemoteRemap(
             RemoteKeys.DPAD_DOWN -> remap.downDouble != LiveAction.DEFAULT
             else -> false
         }
+
+        fun delaysLong(
+            remap: RemoteRemap,
+            keyCode: Int,
+        ): Boolean = liveSlot(keyCode, PressKind.LONG)?.let { remap.action(it) != LiveAction.DEFAULT } == true
     }
 
     enum class PressKind { PRESS, LONG, DOUBLE }
 }
 
 /**
- * Turns raw key downs into [RemoteRemap.PressKind]. Call on ACTION_DOWN only. A first press that may be half of a
- * double returns null and must be confirmed later with [confirmPress] after [RemoteRemap.DOUBLE_MS] if no second
- * press arrived; [cancel] drops a pending first press (for example when focus left).
+ * Turns raw key downs and ups into [RemoteRemap.PressKind]. A first press that may be half of a double (or may
+ * become a long press when [mayLong] is true) returns null on down; a pending double must be confirmed later with
+ * [confirmPress] after [RemoteRemap.DOUBLE_MS] if no second press arrived, and a held key resolves on [onUp] or
+ * first repeat. [cancel] drops pending state (for example when focus left).
  */
 class RemotePressDetector(
     private val nowMs: () -> Long = { System.currentTimeMillis() },
@@ -195,31 +201,45 @@ class RemotePressDetector(
     private var lastKey = 0
     private var lastAt = 0L
     private var pendingKey = 0
+    private var heldKey = 0
+    private var heldMayDouble = false
     private var longFired = false
+    private var longKey = 0
 
     /**
-     * @return the gesture to run now, or null when waiting to see if a second press arrives ([pendingKey] holds it).
+     * @return the gesture to run now, or null when waiting for key-up, long-press repeat, or a second press.
      */
     fun onDown(
         keyCode: Int,
         repeatCount: Int,
         mayDouble: Boolean,
+        mayLong: Boolean = false,
     ): RemoteRemap.PressKind? {
         if (repeatCount > 0) {
             if (repeatCount == 1 && !longFired) {
                 longFired = true
+                longKey = keyCode
                 pendingKey = 0
+                heldKey = 0
                 return RemoteRemap.PressKind.LONG
             }
             return null
         }
         longFired = false
+        longKey = 0
+        heldKey = 0
         val t = nowMs()
         if (mayDouble && keyCode == lastKey && t - lastAt <= RemoteRemap.DOUBLE_MS) {
             pendingKey = 0
             lastKey = 0
             lastAt = 0L
             return RemoteRemap.PressKind.DOUBLE
+        }
+        if (mayLong) {
+            heldKey = keyCode
+            heldMayDouble = mayDouble
+            pendingKey = 0
+            return null
         }
         lastKey = keyCode
         lastAt = t
@@ -231,6 +251,33 @@ class RemotePressDetector(
         return RemoteRemap.PressKind.PRESS
     }
 
+    /**
+     * Resolves a key that was held while waiting to distinguish a short press from a long press.
+     * Returns [RemoteRemap.PressKind.PRESS] to run immediately, or null when either a long press already fired or
+     * a double-press window was just opened ([waiting] is then true).
+     */
+    fun onUp(keyCode: Int): RemoteRemap.PressKind? {
+        if (longFired && keyCode == longKey) {
+            longFired = false
+            longKey = 0
+            heldKey = 0
+            return null
+        }
+        if (heldKey != keyCode) return null
+        heldKey = 0
+        if (heldMayDouble) {
+            lastKey = keyCode
+            lastAt = nowMs()
+            pendingKey = keyCode
+            return null
+        }
+        pendingKey = 0
+        return RemoteRemap.PressKind.PRESS
+    }
+
+    /** True while [keyCode] already fired [RemoteRemap.PressKind.LONG] and further repeats should be swallowed. */
+    fun isLongActive(keyCode: Int): Boolean = longFired && longKey == keyCode
+
     /** After waiting [RemoteRemap.DOUBLE_MS], fire the pending single press if it is still [keyCode]. */
     fun confirmPress(keyCode: Int): Boolean {
         if (pendingKey != keyCode) return false
@@ -240,6 +287,9 @@ class RemotePressDetector(
 
     fun cancel() {
         pendingKey = 0
+        heldKey = 0
+        longFired = false
+        longKey = 0
     }
 
     val waiting: Boolean get() = pendingKey != 0

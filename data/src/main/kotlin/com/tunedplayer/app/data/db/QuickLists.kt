@@ -2,9 +2,12 @@ package com.tunedplayer.app.data.db
 
 import com.tunedplayer.app.core.TitleSort
 
-// The browse lists' SQL, shared by the DAOs' paged `@Query` methods (which Room checks when it compiles) and the
+// The browse lists' SQL, shared by the DAOs' paged reads and the
 // lists [QuickPagingSource] shows first rows of before it has counted them. Each list is its rows without an order,
 // and one ORDER BY per sort, so every sort of a list shares one count.
+
+/** Room paging and Home shelves use the same bound filters as the quick first page. */
+internal fun QuickQuery<*>.bound(suffix: String = "") = SqlArgs.query("$sql $orderBy$suffix", args)
 
 /** Live TV in playlist order ([ItemDao.channels]). */
 internal const val LIVE_ALL = "SELECT $CHANNEL_COLUMNS, 0 AS favourite FROM items i $NOW_JOIN WHERE $CHANNEL_FILTER $LIVE_QUICK"

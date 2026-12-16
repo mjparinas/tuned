@@ -65,6 +65,16 @@ object MiniPlayer {
     var handingOver = false
         private set
 
+    internal fun follow(
+        activity: Activity,
+        id: Long,
+    ) {
+        val request = PlayRequest.of(activity.intent)
+        if (request.recording != 0L || request.from != 0L || request.tune != null || !regularContent(id)) return
+        activity.intent.putExtra(PlayerActivity.EXTRA_ID, id)
+        if (activity.isInPictureInPictureMode && shown.value == request) shown.value = request.copy(id = id)
+    }
+
     /** The player screen went into the small window, playing [request]; [close] ends it. */
     internal fun shown(
         request: PlayRequest,

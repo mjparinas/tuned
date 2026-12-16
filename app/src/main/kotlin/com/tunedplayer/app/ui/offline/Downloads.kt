@@ -327,7 +327,10 @@ fun DownloadsScreen(
         }
     Scaffold(topBar = { BackTopBar(title, if (show != null) up else onBack) }) { padding ->
         if (rows.isEmpty() && recorded.isEmpty()) {
-            EmptyDownloads(Modifier.padding(padding))
+            LazyColumn(Modifier.padding(padding).fillMaxSize()) {
+                item { EmptyDownloads() }
+                item { SeriesRulesSection(inset = GRID_INSET) }
+            }
             return@Scaffold
         }
         if (show == null) {
@@ -433,7 +436,6 @@ private fun MoviePoster(
 ) {
     val d = row.download
     val done = d.state == DownloadEntity.DONE
-    val paused = d.state == DownloadEntity.PAUSED
     Column {
         Poster(
             title = Titles.display(d.name),
@@ -442,7 +444,7 @@ private fun MoviePoster(
             onClick = {
                 when {
                     done -> onPlay(d.itemId)
-                    paused -> vm.retry(d.itemId)
+                    d.state == DownloadEntity.PAUSED || d.state == DownloadEntity.FAILED -> vm.retry(d.itemId)
                     else -> vm.hold(d.itemId)
                 }
             },
@@ -471,6 +473,15 @@ private fun MoviePoster(
 /** Dark ring over the poster with pause or play, so hold/resume is obvious without hunting under the card. */
 @Composable
 private fun BoxScope.DownloadPosterOverlay(d: DownloadEntity) {
+    if (d.state == DownloadEntity.FAILED) {
+        Icon(
+            Icons.Filled.Refresh,
+            contentDescription = stringResource(R.string.download_retry),
+            modifier = Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(8.dp),
+            tint = Color.White,
+        )
+        return
+    }
     val fraction = d.fraction()
     val paused = d.state == DownloadEntity.PAUSED
     Box(

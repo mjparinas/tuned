@@ -45,7 +45,7 @@ class TsSegmenter(
     fun feed(
         bytes: ByteArray,
         offset: Int = 0,
-        length: Int = bytes.size,
+        length: Int = bytes.size - offset,
     ) {
         var i = offset
         val end = offset + length
@@ -113,7 +113,8 @@ class TsSegmenter(
         val flags = p[5].toInt() and 0xFF
         if (flags and 0x10 != 0 && (p[4].toInt() and 0xFF) >= PCR_FIELD) {
             val pcr = pcrOf(p)
-            if (startPcr < 0 || pcr < lastPcr - WRAP_GUARD) startPcr = pcr
+            val jump = if (lastPcr < 0) 0L else (pcr - lastPcr + PCR_WRAP) % PCR_WRAP
+            if (startPcr < 0 || jump > WRAP_GUARD) startPcr = pcr
             lastPcr = pcr
         }
         return flags and 0x40 != 0
@@ -123,7 +124,9 @@ class TsSegmenter(
     private fun pmtPidFrom(p: ByteArray): Int {
         var at = HEADER
         if ((p[3].toInt() shr 4) and 0x2 != 0) at += 1 + (p[4].toInt() and 0xFF)
+        if (at >= PACKET) return -1
         at += 1 + (p[at].toInt() and 0xFF) // pointer field
+        if (at >= PACKET) return -1
         val sectionStart = at
         var entry = sectionStart + PAT_HEADER
         while (entry + 4 <= minOf(PACKET, sectionStart + PAT_HEADER + MAX_PROGRAMS * 4)) {

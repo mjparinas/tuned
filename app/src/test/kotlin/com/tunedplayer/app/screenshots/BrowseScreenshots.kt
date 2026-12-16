@@ -57,6 +57,7 @@ import com.tunedplayer.app.ui.browse.ProfileQuickMenu
 import com.tunedplayer.app.ui.browse.RefreshBar
 import com.tunedplayer.app.ui.browse.UpdatingBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -710,6 +711,15 @@ class BrowseScreenshots : Screenshots() {
     @Test fun downloads() = shot("browse-downloads", DownloadsRoute, wait = text(R.string.downloads))
 
     @Test fun downloadsLight() = shot("browse-downloads-light", DownloadsRoute, wait = text(R.string.downloads), settings = LIGHT)
+
+    @Test
+    fun emptyDownloadsWithRules() {
+        runBlocking(Dispatchers.IO) {
+            val downloads = app.container.db.downloads()
+            downloads.all().first().forEach { downloads.delete(it.itemId) }
+        }
+        shot("browse-downloads-empty-rules", DownloadsRoute, wait = text(R.string.downloads_empty))
+    }
 
     /** Series recording rules on Downloads (Melvin, 2026-12-05). */
     @Test fun seriesRules() = shot("browse-series-rules", DownloadsRoute, wait = text(R.string.series_rules))

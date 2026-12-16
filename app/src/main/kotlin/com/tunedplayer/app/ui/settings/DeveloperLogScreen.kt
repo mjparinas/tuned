@@ -187,7 +187,7 @@ fun DeveloperLogScreen(
             }
             if (log.crashes.isNotEmpty()) {
                 item { SectionHeader(pluralStringResource(R.plurals.logs_crashes, log.crashes.size, log.crashes.size)) }
-                items(log.crashes, key = { "crash-${it.timeMs}" }) { CrashRow(it) }
+                items(log.crashes) { CrashRow(it) }
             }
             if (log.lines.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.logs_recent)) }

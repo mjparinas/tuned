@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -86,7 +85,7 @@ private fun RenameChannelDialog(
     onDismiss: () -> Unit,
 ) {
     val container = LocalContext.current.container
-    val scope = rememberCoroutineScope()
+    val scope = container.appScope
     val item by produceState<Pair<String, ChannelEditEntity?>?>(null, itemId) {
         value = container.db
             .items()
@@ -143,7 +142,7 @@ private fun ChangeLogoDialog(
     onDismiss: () -> Unit,
 ) {
     val container = LocalContext.current.container
-    val scope = rememberCoroutineScope()
+    val scope = container.appScope
     val state by produceState<Triple<String?, ChannelEditEntity?, List<String>>?>(null, itemId) {
         value =
             Triple(

@@ -159,19 +159,13 @@ internal class LiveTimeshift(
     }
 
     /** One connection's worth of the stream; true if anything arrived. */
-    private fun receive(
+    private suspend fun receive(
         b: LiveBuffer,
         source: Uri,
     ): Boolean {
         var got = false
         try {
-            val request =
-                Request
-                    .Builder()
-                    .url(resolve(source.toString()))
-                    .header("User-Agent", userAgent())
-                    .build()
-            val c = http.newCall(request).also { call = it }
+            val c = streamCall(resolve(source.toString()), source)
             c.execute().use { r ->
                 if (!r.isSuccessful) return false
                 b.reconnected()
@@ -223,7 +217,7 @@ internal class LiveTimeshift(
     }
 
     /** The channel's own link again, and the quality the player was on (or the first one). */
-    private fun refind(
+    private suspend fun refind(
         source: Uri,
         before: String,
     ): String? {
@@ -245,22 +239,22 @@ internal class LiveTimeshift(
     }
 
     /** A playlist's text and the address it came from (after any redirect), or null when it doesn't answer. */
-    private fun fetchText(
+    private suspend fun fetchText(
         url: String,
         source: Uri,
     ): Pair<String, String>? = try {
-        val c = http.newCall(request(url, source)).also { call = it }
+        val c = streamCall(url, source)
         c.execute().use { r -> if (r.isSuccessful) r.body.string().take(MAX_PLAYLIST_CHARS) to r.request.url.toString() else null }
     } catch (_: IOException) {
         null
     }
 
-    private fun fetchPiece(
+    private suspend fun fetchPiece(
         url: String,
         source: Uri,
         b: LiveBuffer,
     ): Boolean = try {
-        val c = http.newCall(request(url, source)).also { call = it }
+        val c = streamCall(url, source)
         c.execute().use { r ->
             if (!r.isSuccessful) return@use false
             val input = r.body.byteStream()
@@ -278,7 +272,18 @@ internal class LiveTimeshift(
         false
     }
 
-    private fun request(
+    private suspend fun streamCall(
+        url: String,
+        source: Uri,
+    ): Call {
+        val next = http.newCall(request(url, source))
+        call = next
+        // stopRecorder may have run while the portal was resolving the link.
+        if (!currentCoroutineContext().isActive) next.cancel()
+        return next
+    }
+
+    internal fun request(
         url: String,
         source: Uri,
     ) = Request
