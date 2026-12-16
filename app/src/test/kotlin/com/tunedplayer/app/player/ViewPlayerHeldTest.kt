@@ -2,7 +2,6 @@ package com.tunedplayer.app.player
 
 import android.app.Activity
 import androidx.annotation.OptIn
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -13,11 +12,13 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 /**
  * Play after the account-full wait must clear the status note even when Media3 has already prepare()d (state is no
- * longer IDLE), which used to leave "connections in use" on screen over playing video (2026-12-15).
+ * longer IDLE). Preparing with no media item reaches ENDED without a network load, so later coroutine tests are not
+ * poisoned by uncaught ExoPlayer IO errors (2026-12-15).
  */
 @OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -36,14 +37,13 @@ class ViewPlayerHeldTest {
 
     @Test
     fun playClearsHeldNoteAfterPrepare() {
-        var cleared = false
-        val player = ViewPlayer(exo, { null }, { cleared = true }, { false })
-        exo.setMediaItem(MediaItem.fromUri("https://example.invalid/stream.ts"))
+        var cleared = 0
+        val player = ViewPlayer(exo, { null }, { cleared++ }, { false })
         exo.prepare()
+        assertNotEquals(Player.STATE_IDLE, exo.playbackState)
 
         player.play()
 
-        assertTrue(cleared)
-        assertTrue(exo.playbackState != Player.STATE_IDLE || cleared)
+        assertEquals(1, cleared)
     }
 }
