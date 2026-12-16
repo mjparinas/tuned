@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "2.52.0",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Auto-hide Skip intro after six seconds like Netflix"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drop Loading text once playback is actually moving"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide centre spinner while video is already playing"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep catch-up, resume and playback from acting on the wrong state"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
