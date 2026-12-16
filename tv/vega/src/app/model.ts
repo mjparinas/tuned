@@ -2036,8 +2036,10 @@ export class AppModel {
         const placed = hiddenRegions.size
             ? out.filter((x) => !hiddenRegions.has(regionKey(regionTag(x.name, names.get(x.categoryId) ?? ""))))
             : out;
+        // Xtream's own is_adult, including "1.0", even when the name and category don't say so.
+        const unflagged = kids || this.state.prefs.hideAdult ? placed.filter((x) => !(x as { adult?: boolean }).adult) : placed;
         // A kids profile sees kids and family only (`KidsContent`), as on Android.
-        const allowed = kids ? placed.filter((x) => isKids(names.get(x.categoryId) ?? "", x.name, live)) : placed;
+        const allowed = kids ? unflagged.filter((x) => isKids(names.get(x.categoryId) ?? "", x.name, live)) : unflagged;
         // Channels renamed or given a logo on the phone or website show that way here too (lists.md).
         const edits = this.state.lists.edits;
         if (!live || !Object.keys(edits).length) return allowed;
@@ -3656,7 +3658,7 @@ export class AppModel {
             name: channel.name,
             group,
             region,
-            adult: isAdult(group, channel.name),
+            adult: channel.adult === true || isAdult(group, channel.name),
             hasGuide: !!(channel.guideId || grid.length || guide.length),
             hasCatchUp: !!channel.catchUp,
             recentlyWatched: recentIds.has(channel.id),

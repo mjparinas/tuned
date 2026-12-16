@@ -640,6 +640,7 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
             { stream_id: 5, name: "Harbour News", category_id: "1" },
             { stream_id: 6, name: "24/7 Harbour Street", category_id: "1" },
             { stream_id: 8, name: "Late", category_id: "9" },
+            { stream_id: 12, name: "After Dark", category_id: "1", is_adult: "1.0" },
         ],
         get_vod_categories: [{ category_id: "2", category_name: "Drama" }],
         get_vod_streams: [
@@ -672,6 +673,7 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         expect(model.state.prefs).toMatchObject({ hideAdult: true, hide247: false, channelNumbers: true });
         expect(model.shownCategories("live").map((c) => c.name)).toEqual(["News"]);
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News", "24/7 Harbour Street"]);
+        expect(model.shownChannels().map((c) => c.name)).not.toContain("After Dark");
 
         await model.setPrefs({ hide247: true });
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Harbour News"]);
@@ -679,6 +681,7 @@ describe("sorting, hiding adult and 24/7, and Continue Watching on Vega", () => 
         expect(model.results().map(foundName)).toEqual(["Harbour News", "Harbour Street"]);
 
         await model.setPrefs({ hideAdult: false, hide247: false });
+        expect(model.visibleChannels().map((c) => c.name)).toContain("After Dark");
         model.pickCategory("9");
         expect(model.visibleChannels().map((c) => c.name)).toEqual(["Late"]);
         await model.setPrefs({ hideAdult: true });

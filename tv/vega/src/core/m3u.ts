@@ -227,6 +227,9 @@ export function m3uCatchUp(attrs: Record<string, string>, header: Record<string,
     else if (source) mode = "default";
     else if (attrs["timeshift"]?.trim()) mode = "shift";
     if (!mode || ((mode === "default" || mode === "append") && !source)) return undefined;
-    const days = Number.parseInt(daysText?.trim() ?? "", 10);
-    return { mode, days: Math.min(days > 0 ? days : 5, 7), source: source ?? null };
+    const parsed = Number.parseInt(daysText?.trim() ?? "", 10);
+    // "3.0" is 3. A named 0 (or "0.0") turns catch-up off, even when the playlist header turned it on.
+    // Missing, or not a number, is Kodi's 5 days, never more than 7.
+    if (daysText != null && daysText.trim() !== "" && Number.isFinite(parsed) && parsed <= 0) return undefined;
+    return { mode, days: Math.min(parsed > 0 ? parsed : 5, 7), source: source ?? null };
 }

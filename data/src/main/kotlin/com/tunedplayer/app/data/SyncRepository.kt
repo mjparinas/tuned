@@ -12,6 +12,7 @@ import com.tunedplayer.app.core.PlaylistEntry
 import com.tunedplayer.app.core.PlaylistLink
 import com.tunedplayer.app.core.Programme
 import com.tunedplayer.app.core.ProgrammeGenre
+import com.tunedplayer.app.core.ProviderFields
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.StableId
 import com.tunedplayer.app.core.Stalker
@@ -540,7 +541,7 @@ class SyncRepository(
                 val id = o.text("stream_id") ?: continue
                 val days = CatchUp.days(o.text("tv_archive"), o.text("tv_archive_duration"))
                 if (days > 0) rows += CatchUpEntity(id, days)
-                if (o.text("is_adult") == "1") adult += id
+                if (ProviderFields.one(o.text("is_adult"))) adult += id
             }
         }
         replaceCatchUp(rows)

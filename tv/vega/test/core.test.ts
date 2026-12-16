@@ -1,6 +1,6 @@
 import { HttpError, type Http } from "../src/core/http";
 import { addSecret, clearSecrets, scrub } from "../src/core/log";
-import { M3uReader } from "../src/core/m3u";
+import { M3uReader, m3uCatchUp } from "../src/core/m3u";
 import { OneStream, type StreamPlayer } from "../src/core/oneStream";
 import { downloadLibrary, downloadLineup, failureText, PlaylistError } from "../src/core/playlist";
 import { bytesLine, clockTime, eta } from "../src/core/progress";
@@ -131,6 +131,7 @@ describe("Xtream movies and shows", () => {
                     container_extension: "mkv",
                 },
                 { stream_id: 8, name: "No Year (2019)", rating: 0, stream_icon: "", container_extension: "../x" },
+                { stream_id: 10, name: "After Dark", is_adult: "1.0", container_extension: "mp4" },
                 { stream_id: "x", name: "Broken" },
                 { stream_id: 9, name: "" },
             ],
@@ -148,6 +149,7 @@ describe("Xtream movies and shows", () => {
                 url: "http://tv.example/movie/u/p/7.mkv",
             },
             expect.objectContaining({ id: "m8", year: 2019, rating: null, poster: null, url: "http://tv.example/movie/u/p/8.mp4" }),
+            expect.objectContaining({ id: "m10", name: "After Dark", adult: true }),
         ]);
     });
 
@@ -405,7 +407,14 @@ describe("the guide's data on the stick", () => {
             login,
         );
         expect(kept.catchUp).toEqual({ mode: "xc", days: 3, source: null });
+        expect(kept.adult).toBeUndefined();
         expect(none.catchUp).toBeUndefined();
+        const flagged = parseLiveStreams(
+            [{ stream_id: 12, name: "After Dark", tv_archive: "1.0", tv_archive_duration: "3.0", is_adult: "1.0" }],
+            login,
+        )[0];
+        expect(flagged.adult).toBe(true);
+        expect(flagged.catchUp).toEqual({ mode: "xc", days: 3, source: null });
         const guide = parseEpgTable({
             epg_listings: [
                 { title: b64("Late News"), description: b64("The day's news."), start_timestamp: "7200", stop_timestamp: "9000" },
@@ -433,5 +442,8 @@ describe("the guide's data on the stick", () => {
         expect(channels[0].catchUp).toEqual({ mode: "default", days: 2, source: "http://tv.example/rec/{utc}" });
         expect(channels[1].catchUp).toEqual({ mode: "shift", days: 5, source: null });
         expect(channels[2].catchUp).toEqual({ mode: "flussonic", days: 5, source: null });
+        expect(m3uCatchUp({ catchup: "shift", "catchup-days": "3.0" }, {})).toEqual({ mode: "shift", days: 3, source: null });
+        expect(m3uCatchUp({ "catchup-days": "0" }, { catchup: "shift", "catchup-days": "5" })).toBeUndefined();
+        expect(m3uCatchUp({ "catchup-days": "0.0" }, { catchup: "shift", "catchup-days": "5" })).toBeUndefined();
     });
 });
