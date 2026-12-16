@@ -115,6 +115,22 @@ class GuideSearchTest {
     }
 
     @Test
+    fun legacyGuideTermsAreReplacedEvenWhenTheRawTitleIsAlreadyNormalized() = runTest {
+        db.items().insertAll(listOf(channel(1, "Kids", "k")))
+        db.programmes().insertAll(listOf(programme("k", NOW + HOUR, "hockey"), programme("k", NOW + DAY, "Pokémon: Spider-Man")))
+        val sql = db.openHelper.writableDatabase
+        GuideSearchIndex.ensure(sql)
+        sql.execSQL("INSERT INTO programmes_fts(docid, title) SELECT rowId, 'stale' FROM programmes")
+
+        SearchNames.fillIfMissing(db)
+        SearchNames.fillIfMissing(db)
+
+        assertEquals(emptyList(), titles("stale"))
+        assertEquals(listOf("hockey" to "Kids"), titles("hockey"))
+        assertEquals(listOf("Pokémon: Spider-Man" to "Kids"), titles("pokemon spiderman"))
+    }
+
+    @Test
     fun signingOutEmptiesTheIndex() = runTest {
         db.items().insertAll(listOf(channel(1, "TSN 1", "tsn")))
         writeGuide(programme("tsn", NOW + HOUR, "Grey Cup"))

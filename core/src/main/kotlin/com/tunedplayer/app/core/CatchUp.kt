@@ -97,6 +97,8 @@ data class M3uCatchUp(
                 ?: keys.firstNotNullOfOrNull { k -> header[k]?.takeIf { it.isNotBlank() } }
             val source = read("catchup-source")
             val daysText = read("catchup-days", "timeshift", "tvg-rec")
+            val parsedDays = daysText?.trim()?.toIntOrNull()
+            if (parsedDays != null && parsedDays <= 0) return null
             val named = read("catchup", "catchup-type")?.trim()?.lowercase()
             val mode =
                 when {
@@ -110,7 +112,7 @@ data class M3uCatchUp(
                     else -> null
                 } ?: return null
             if ((mode == DEFAULT || mode == APPEND) && source == null) return null
-            val days = daysText?.trim()?.toIntOrNull()?.takeIf { it > 0 } ?: UNKNOWN_DAYS
+            val days = parsedDays ?: UNKNOWN_DAYS
             return M3uCatchUp(mode, days.coerceAtMost(CatchUp.MAX_DAYS), source)
         }
     }

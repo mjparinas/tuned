@@ -13,11 +13,11 @@ import com.tunedplayer.app.diagnostics.SpeedTrace
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.player.clearPlaybackTrackChoices
+import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.widget.Widgets
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,7 +39,6 @@ class AppReset(
     private val c: AppContainer,
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val lock = Mutex()
 
     /** What a sign-out would ask about: how many downloads and recordings there are, and the space they take. */
     data class Saved(
@@ -73,12 +72,19 @@ class AppReset(
         c.appScope.launchSafely(TAG) { run(keep) }
     }
 
-    private suspend fun run(keepDownloads: Boolean) = lock.withLock {
+    private suspend fun run(keepDownloads: Boolean) {
+        c.scheduler.cancelAll()
+        c.session.refreshLock.withLock { reset(keepDownloads) }
+    }
+
+    private suspend fun reset(keepDownloads: Boolean) {
         withContext(Dispatchers.IO) {
             val steps =
                 listOf(
                     // The login first, so nothing new can start: refreshes, scans and downloads all need it.
                     step("the login") { c.credentials.clear() },
+                    step("the server sessions") { c.session.clearLinks() },
+                    step("the app shortcuts") { AppShortcuts.update(context) },
                     step("the playlist files") { c.session.playlistFiles.deleteRecursively() },
                     step("the account status") { c.account.clear() },
                     step("Trakt") { c.trakt.disconnect() },

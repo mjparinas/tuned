@@ -10,6 +10,8 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 
 /**
  * What the player does when a live channel won't play (Melvin, 2026-11-17):
@@ -39,6 +41,8 @@ internal class Backups(
         val casting: () -> Boolean,
     )
 
+    private var lookup: Job? = null
+    private var swap: Job? = null
     private var failover: Failover? = null
 
     /** How the player says the channel won't play, from the last [takeOver]: true once its copies were tried too. */
@@ -62,7 +66,7 @@ internal class Backups(
                 scope = scope,
                 tune = container.tune,
                 timeoutMs = hooks.settings().tuneTimeoutMs.toLong(),
-                swapTo = { id -> swapTo(player, id) },
+                swapTo = { id -> swapTo(player, id, automatic = true) },
                 onStatus = { at -> hooks.status(at?.let { context.getString(R.string.player_trying_copy, it.first, it.second) }) },
                 onFound = { id ->
                     hooks.queue().firstOrNull { it.id == id }?.let { hooks.flash(context.getString(R.string.player_copy_playing, it.name)) }
@@ -82,6 +86,8 @@ internal class Backups(
     }
 
     fun onChannelChanged(id: Long) {
+        lookup?.cancel()
+        swap?.cancel()
         failover?.onChannelChanged(id)
     }
 
@@ -107,7 +113,8 @@ internal class Backups(
         if (id == null || hooks.casting()) return false
         channelFailed(id)
         giveUp = onNone
-        scope.launchSafely("Backups") { if (!f.begin(id)) onNone(false) }
+        lookup?.cancel()
+        lookup = scope.launchSafely("Backups") { if (!f.begin(id)) onNone(false) }
         return true
     }
 
@@ -118,20 +125,27 @@ internal class Backups(
     fun swapTo(
         player: ExoPlayer,
         id: Long,
+        automatic: Boolean = false,
     ) {
-        scope.launchSafely("Backups") {
-            val copy = container.db.items().get(id) ?: return@launchSafely
-            val index = player.currentMediaItemIndex
-            val queue = hooks.queue()
-            if (index !in queue.indices) return@launchSafely
-            hooks.setQueue(queue.toMutableList().also { it[index] = copy })
-            player.stop() // the old stream closes before the copy opens
-            player.replaceMediaItem(index, hooks.mediaItem(copy))
-            player.seekToDefaultPosition(index)
-            player.prepare()
-            player.play()
-            hooks.showing(copy)
-        }
+        if (!automatic) cancel()
+        val index = player.currentMediaItemIndex
+        val original = hooks.queue().getOrNull(index)?.id ?: return
+        swap?.cancel()
+        swap =
+            scope.launchSafely("Backups") {
+                val copy = container.db.items().get(id) ?: return@launchSafely
+                ensureActive()
+                val queue = hooks.queue()
+                if (hooks.casting() || player.currentMediaItemIndex != index || queue.getOrNull(index)?.id != original) return@launchSafely
+                if (automatic && failover?.trying(id) != true) return@launchSafely
+                hooks.setQueue(queue.toMutableList().also { it[index] = copy })
+                player.stop() // the old stream closes before the copy opens
+                player.replaceMediaItem(index, hooks.mediaItem(copy))
+                player.seekToDefaultPosition(index)
+                player.prepare()
+                player.play()
+                hooks.showing(copy)
+            }
     }
 
     /** A channel wouldn't play: hide it if the proof is there, or wait for another channel's picture. */
@@ -159,7 +173,13 @@ internal class Backups(
         }
     }
 
+    fun cancel() {
+        lookup?.cancel()
+        swap?.cancel()
+        failover?.cancel()
+    }
+
     fun release() {
-        failover?.release()
+        cancel()
     }
 }

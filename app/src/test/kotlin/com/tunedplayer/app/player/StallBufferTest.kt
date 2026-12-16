@@ -9,6 +9,12 @@ import org.junit.Test
 
 class StallBufferTest {
     @Test
+    fun resumeWhenAllRemainingMediaIsBuffered() {
+        assertFalse(StallBuffer.Policy.shouldHold(900, 5_000, duration = 10_000, position = 9_100))
+        assertTrue(StallBuffer.Policy.shouldHold(800, 5_000, duration = 10_000, position = 9_100))
+    }
+
+    @Test
     fun afterRebuffer_respectsBufferMode() {
         assertEquals(1_600, StallBuffer.Policy.afterRebufferMs(BufferMode.FAST_START))
         assertEquals(5_000, StallBuffer.Policy.afterRebufferMs(BufferMode.BALANCED))

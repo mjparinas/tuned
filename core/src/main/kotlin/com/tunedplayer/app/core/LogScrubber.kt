@@ -13,15 +13,18 @@ object LogScrubber {
     private val userInfo = Regex("""(\b[a-z][a-z0-9+.-]*://)[^/\s@]+@""", RegexOption.IGNORE_CASE)
     private val secretParam =
         Regex(
-            """([?&;](?:username|user|password|pass|pwd|token|auth|api_key|apikey|key|access_token)=)[^&\s#"']*""",
+            """((?:[?&;|]|^)(?:x-plex-token|x-emby-token|username|user|""" +
+                """password|pass|pwd|token|auth|api_key|apikey|key|access_token|mac)=)[^&;|\s#"']*""",
             RegexOption.IGNORE_CASE,
         )
+    private val cookie = Regex("""([|&]Cookie=)[^|\r\n]*""", RegexOption.IGNORE_CASE)
     private val bearer = Regex("""(\bBearer\s+)[A-Za-z0-9._~+/=-]+""", RegexOption.IGNORE_CASE)
 
     fun scrub(text: String): String {
         if (text.isEmpty()) return text
         var out = streamPath.replace(text) { it.groupValues[1] + "$MASK/$MASK/" }
         out = userInfo.replace(out) { it.groupValues[1] + "$MASK@" }
+        out = cookie.replace(out) { it.groupValues[1] + MASK }
         out = secretParam.replace(out) { it.groupValues[1] + MASK }
         out = bearer.replace(out) { it.groupValues[1] + MASK }
         return out

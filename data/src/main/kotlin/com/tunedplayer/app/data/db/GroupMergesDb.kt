@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tunedplayer.app.core.ContentKind
@@ -65,14 +66,30 @@ interface GroupMergeDao {
     @Query("DELETE FROM group_merge_members WHERE itemId = :itemId")
     suspend fun deleteMember(itemId: Long)
 
-    @Query("UPDATE items SET groupName = :group WHERE id = :itemId AND kind = 0")
+    @Transaction
     suspend fun setGroup(
+        itemId: Long,
+        group: String,
+    ) {
+        updateGroup(itemId, group)
+        refreshTags(itemId)
+    }
+
+    @Query("UPDATE items SET tags = ${ItemTags.SQL} WHERE id = :itemId AND kind = 0")
+    suspend fun refreshTags(itemId: Long)
+
+    @Query("UPDATE items SET groupName = :group WHERE id = :itemId AND kind = 0")
+    suspend fun updateGroup(
         itemId: Long,
         group: String,
     )
 
+    suspend fun liveInGroups(groups: List<String>): List<LiveGroupRow> = groups.distinct().chunked(SQL_ID_BATCH).flatMap {
+        liveInGroupsBatch(it)
+    }
+
     @Query("SELECT id, groupName FROM items WHERE kind = 0 AND groupName IN (:groups)")
-    suspend fun liveInGroups(groups: List<String>): List<LiveGroupRow>
+    suspend fun liveInGroupsBatch(groups: List<String>): List<LiveGroupRow>
 
     @Query("SELECT id, groupName FROM items WHERE kind = 0")
     suspend fun allLiveGroups(): List<LiveGroupRow>
@@ -105,6 +122,7 @@ object GroupMergesSql {
                 val resolved = GroupMerges.resolve(group, merges)
                 if (resolved != group) {
                     sql.execSQL("UPDATE $table SET groupName = ? WHERE id = ?", arrayOf<Any>(resolved, id))
+                    sql.execSQL("UPDATE $table SET tags = ${ItemTags.SQL} WHERE id = ?", arrayOf<Any>(id))
                     moved += id to group
                 }
             }

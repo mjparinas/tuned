@@ -48,6 +48,8 @@ internal class SkipCredits(
         root.addSkipButton(button)
     }
 
+    fun setSkipBottom(controlsVisible: Boolean) = button.setSkipBottom(controlsVisible)
+
     /** The player moved to another episode because of a seek: by hand it teaches, the button's own jump doesn't. */
     fun onEpisodeChanged(
         oldPosition: Player.PositionInfo,

@@ -216,8 +216,22 @@ fun ShowScreen(
     val seasonEpisodes = if (tmdbId != null && season != null) episodeInfo[seasonKey(tmdbId, season)] else null
 
     val start = rememberStartFocus()
-    val tv = isTelevision()
-    if (tv) {
+    if (loadingEpisodes && seasons.size <= 1 && episodes.size <= 1) {
+        Scaffold(topBar = { BackTopBar(Titles.display(title), onBack) }) { padding ->
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                androidx.compose.material3.CircularProgressIndicator()
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.show_loading_episodes))
+            }
+        }
+    } else if (isTelevision()) {
         TvShowPage(
             seasons = seasons,
             selected = selected,
@@ -242,42 +256,27 @@ fun ShowScreen(
         )
     } else {
         Scaffold(topBar = { BackTopBar(Titles.display(title), onBack) }) { padding ->
-            if (loadingEpisodes && seasons.size <= 1 && episodes.size <= 1) {
-                Column(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding)
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    androidx.compose.material3.CircularProgressIndicator()
-                    Spacer(Modifier.height(16.dp))
-                    Text(stringResource(R.string.show_loading_episodes))
-                }
-            } else {
-                PhoneShowDetails(
-                    seasons = seasons,
-                    selected = selected,
-                    onSelectSeason = { selected = it },
-                    episodes = episodes,
-                    season = season,
-                    seasonEpisodes = seasonEpisodes,
-                    progress = progress,
-                    fresh = fresh,
-                    metadata = metadata,
-                    hasKey = hasKey,
-                    similar = similar,
-                    showKey = showKey,
-                    onPlay = onPlay,
-                    onOpenPerson = onOpenPerson,
-                    onOpenMovie = onOpenMovie,
-                    onOpenShow = onOpenShow,
-                    onToggleWatched = { ids, done -> library.setWatched(ids, done) },
-                    start = start,
-                    modifier = Modifier.padding(padding),
-                )
-            }
+            PhoneShowDetails(
+                seasons = seasons,
+                selected = selected,
+                onSelectSeason = { selected = it },
+                episodes = episodes,
+                season = season,
+                seasonEpisodes = seasonEpisodes,
+                progress = progress,
+                fresh = fresh,
+                metadata = metadata,
+                hasKey = hasKey,
+                similar = similar,
+                showKey = showKey,
+                onPlay = onPlay,
+                onOpenPerson = onOpenPerson,
+                onOpenMovie = onOpenMovie,
+                onOpenShow = onOpenShow,
+                onToggleWatched = { ids, done -> library.setWatched(ids, done) },
+                start = start,
+                modifier = Modifier.padding(padding),
+            )
         }
     }
 }

@@ -13,6 +13,9 @@ class TmdbTest {
         assertEquals(Tmdb.Query("Dune Part Two", 2024), Tmdb.query("|EN| Dune Part Two [FHD] 2024"))
         assertEquals(Tmdb.Query("Breaking Bad", null), Tmdb.query("Breaking Bad"))
         assertEquals(Tmdb.Query("Amélie", 2001), Tmdb.query("FR: Amélie (2001) MULTI"))
+        assertEquals(Tmdb.Query("Ant-Man", 2015), Tmdb.query("Ant-Man (2015)"))
+        assertEquals(Tmdb.Query("It: Chapter Two", 2019), Tmdb.query("It: Chapter Two (2019)"))
+        assertEquals(Tmdb.Query("Blade Runner 2049", 2017), Tmdb.query("Blade Runner 2049 (2017)"))
     }
 
     @Test

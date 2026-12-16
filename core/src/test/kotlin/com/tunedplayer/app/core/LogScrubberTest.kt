@@ -28,6 +28,13 @@ class LogScrubberTest {
         assertEquals("https://•••@host/list.m3u", LogScrubber.scrub("https://alice:s3cret@host/list.m3u"))
         assertEquals("api.themoviedb.org/3/movie?api_key=•••", LogScrubber.scrub("api.themoviedb.org/3/movie?api_key=abc123"))
         assertEquals("Authorization: Bearer •••", LogScrubber.scrub("Authorization: Bearer eyJhbGciOi.x-y"))
+        assertEquals("http://plex:32400/thumb?X-Plex-Token=•••", LogScrubber.scrub("http://plex:32400/thumb?X-Plex-Token=tok999"))
+        assertEquals("url|User-Agent=VLC&Cookie=•••", LogScrubber.scrub("url|User-Agent=VLC&Cookie=a=1; b=2"))
+        assertEquals("mac=•••; stb_lang=en", LogScrubber.scrub("mac=00%3A1A%3A79%3A00%3A00%3A01; stb_lang=en"))
+        assertEquals(
+            "https://cdn/a.m3u8|Cookie=•••|User-Agent=VLC",
+            LogScrubber.scrub("https://cdn/a.m3u8|Cookie=session=topsecret|User-Agent=VLC"),
+        )
     }
 
     @Test

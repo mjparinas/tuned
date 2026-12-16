@@ -2,6 +2,8 @@ package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 
 /** The reads behind the copy of the channel list and guide the website's Channels and guide page uses (`data/SharedChannels`). */
 @Dao
@@ -28,10 +30,17 @@ interface ChannelShareDao {
     suspend fun shows(): List<SharedShowRow>
 
     /** [channelIds]' programmes on at any point from [from] to [to]. */
-    @Query("SELECT channelId, start, stop, title, genre FROM programmes WHERE channelId IN (:channelIds) AND stop > :from AND start < :to")
     suspend fun guideWindow(
         channelIds: List<String>,
         from: Long,
         to: Long,
-    ): List<ProgrammeSlot>
+    ): List<ProgrammeSlot> = guideWindowRaw(
+        SqlArgs.query(
+            "SELECT channelId, start, stop, title, genre FROM programmes WHERE channelId IN (:channelIds) AND stop > :from AND start < :to",
+            mapOf("channelIds" to channelIds, "from" to from, "to" to to),
+        ),
+    )
+
+    @RawQuery
+    suspend fun guideWindowRaw(query: SupportSQLiteQuery): List<ProgrammeSlot>
 }

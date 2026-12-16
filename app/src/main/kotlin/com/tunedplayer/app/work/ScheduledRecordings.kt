@@ -21,12 +21,15 @@ import com.tunedplayer.app.core.MediaServer
 import com.tunedplayer.app.core.RecordingWindow
 import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.core.StreamLink
+import com.tunedplayer.app.core.XtreamCompactUrl
 import com.tunedplayer.app.data.LiveCapture
 import com.tunedplayer.app.data.Recordings
 import com.tunedplayer.app.diagnostics.AppLog
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.logFailures
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +38,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedOutputStream
 import java.io.FileOutputStream
 import java.io.IOException
@@ -166,16 +168,13 @@ class RecordWorker(
         val episode = inputData.getString(EPISODE)
         val item = c.db.items().get(channelId) ?: return Result.success() // the channel left the playlist
         attempt(TAG, "Couldn't run as a foreground service") { setForeground(foregroundInfo(title.ifBlank { item.name })) }
-        while (c.watching()) {
-            if (System.currentTimeMillis() >= until) return Result.success()
-            delay(WAIT_MS)
-        }
+        while (c.watching() && System.currentTimeMillis() < until) delay(WAIT_MS)
         if (System.currentTimeMillis() >= until || c.recordings.freeBytes() < MIN_FREE_BYTES) return Result.success()
-        c.recordingOpen.value = true
+        c.recordingOpen.claimStream()
         try {
             // A download hangs up first, so the provider never sees two connections.
             c.offline.pause()
-            withTimeoutOrNull(DOWNLOAD_STOP_MS) { c.downloadOpen.first { !it } }
+            if (!recordingReady(c.downloadOpen, c.scanOpen, DOWNLOAD_STOP_MS, c::watching)) return Result.retry()
             val details =
                 Recordings.Recording(
                     id = System.currentTimeMillis(),
@@ -187,7 +186,7 @@ class RecordWorker(
                 )
             val link = StreamLink.split(item.url)
             val portal = Stalker.isLink(link.url)
-            val deferred = portal || MediaServer.isLink(link.url)
+            val deferred = portal || MediaServer.isLink(link.url) || XtreamCompactUrl.isLink(link.url)
             val url = if (deferred) c.resolveStreamAsync(link.url) else link.url
             val agent =
                 if (portal) {
@@ -197,20 +196,34 @@ class RecordWorker(
                         .first()
                         .userAgent
                 }
-            val bytes = capture(url, agent, until, details)
-            c.recordings.finish(details.copy(durationMs = System.currentTimeMillis() - details.id, bytes = bytes))
-            if (ruleId !=
-                0L
-            ) {
-                attempt(TAG, "Couldn't tidy up after a series recording") { c.seriesRecordings.recorded(ruleId, episode, details.id) }
+            return when {
+                System.currentTimeMillis() >= until -> {
+                    Result.success()
+                }
+
+                c.watching() -> {
+                    Result.retry()
+                }
+
+                else -> {
+                    capture(url, agent, until, details)
+                    if (ruleId != 0L) {
+                        attempt(
+                            TAG,
+                            "Couldn't tidy up after a series recording",
+                        ) { c.seriesRecordings.recorded(ruleId, episode, details.id) }
+                    }
+                    Result.success()
+                }
             }
         } finally {
             c.recordingOpen.value = false
             // The server takes a while to stop counting the connection; see [AccountRepository.noStreamSince].
             c.account.noStreamSince = System.currentTimeMillis()
-            attempt(TAG, "Couldn't start the downloads again") { c.offline.start() }
+            withContext(NonCancellable) {
+                attempt(TAG, "Couldn't start the downloads again") { c.offline.start() }
+            }
         }
-        return Result.success()
     }
 
     /** Receives the channel into the recording's file until [until], or until something starts playing. */
@@ -219,19 +232,18 @@ class RecordWorker(
         agent: String,
         until: Long,
         details: Recordings.Recording,
-    ): Long = coroutineScope {
+    ): Unit = coroutineScope {
         val c = applicationContext.container
         val capture = LiveCapture(c.http)
         // Hangs up the moment the player opens or a TV plays, or when the recording is cancelled.
         val stopper =
-            launch {
+            launch(start = CoroutineStart.UNDISPATCHED) {
                 try {
                     combine(c.playerOpen, c.tvCasting.active) { open, tv -> open || tv }.first { it }
                 } finally {
                     capture.cancel()
                 }
             }
-        var bytes = 0L
         var sinceCheck = 0L
         var full = false
         try {
@@ -239,9 +251,8 @@ class RecordWorker(
                 val file = c.recordings.begin(details)
                 BufferedOutputStream(FileOutputStream(file), BUFFER).use { out ->
                     val end =
-                        capture.capture(url, agent, until, keepGoing = { !full }) { data, offset, length ->
+                        capture.capture(url, agent, until, keepGoing = { !full && !c.watching() }) { data, offset, length ->
                             out.write(data, offset, length)
-                            bytes += length
                             sinceCheck += length
                             if (sinceCheck >= CHECK_EVERY) {
                                 sinceCheck = 0
@@ -257,8 +268,8 @@ class RecordWorker(
             AppLog.w(TAG, "Not a stream address that can be recorded", e)
         } finally {
             stopper.cancel()
+            c.recordings.finishCapture(details)
         }
-        bytes
     }
 
     private fun foregroundInfo(what: String): ForegroundInfo {

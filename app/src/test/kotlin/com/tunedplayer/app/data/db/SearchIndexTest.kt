@@ -79,6 +79,19 @@ class SearchIndexTest {
     }
 
     @Test
+    fun updatingAnEpisodeRemovesItsOldTerms() = runTest {
+        fun episode(name: String) = movie(42, name).copy(kind = 2, showKey = "series", showName = "Series")
+        db.shows().insertEpisodes(listOf(episode("Pilot")))
+        db.shows().insertEpisodes(listOf(episode("Finale")))
+
+        val sql = db.openHelper.readableDatabase
+
+        fun hits(term: String) = sql.query("SELECT docid FROM items_fts WHERE items_fts MATCH ?", arrayOf<Any>(term)).use { it.count }
+        assertEquals(0, hits("pilot"))
+        assertEquals(1, hits("finale"))
+    }
+
+    @Test
     fun aRemovedStreamLeavesTheIndex() = runTest {
         db.items().insertAll(listOf(movie(1, "Heat"), movie(2, "Heathers")))
         db.items().deleteIds(listOf(1L))

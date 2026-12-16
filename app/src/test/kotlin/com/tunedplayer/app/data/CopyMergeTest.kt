@@ -159,4 +159,13 @@ class CopyMergeTest {
             CopyMerge.merge(base, copy("""{"hiddenChannels":[$b]}"""), base, remoteWins = true),
         )
     }
+
+    @Test
+    fun `removing the final entry sends explicit clears to both devices`() {
+        val base = copy("""{"groupMerges":[{"sourceGroup":"A"}],"guideFixes":[{"itemId":1}],"intros":{"show":"1:2"}}""")
+        val cleared = copy("""{"groupMerges":[],"guideFixes":[],"intros":{}}""")
+        assertEquals(cleared, CopyMerge.merge(base, base, cleared, remoteWins = false))
+        assertEquals(cleared, CopyMerge.merge(base, cleared, base, remoteWins = true))
+        assertEquals(cleared, CopyMerge.merge(base, cleared, cleared, remoteWins = true))
+    }
 }

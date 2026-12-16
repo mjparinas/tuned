@@ -2,12 +2,15 @@ package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.tunedplayer.app.core.Trakt
 import kotlinx.coroutines.flow.Flow
 
 /** The person's own lists, each for the profile in use ([ME]): writes stamp it, reads and deletes keep to it. */
+@Suppress("TooManyFunctions") // Raw reads sit alongside their typed filter wrappers.
 @Dao
 interface LibraryDao {
     @Query("SELECT profileId FROM current_profile")
@@ -53,8 +56,13 @@ interface LibraryDao {
      * Newest films (or any one kind) for the Recently added Home row: a short page from Room, never a stream
      * ([com.tunedplayer.app.core.HomeRows]).
      */
-    @Query(
-        """
+    fun recentlyAdded(
+        kind: Int,
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<WarmArtRow>> = recentlyAddedRaw(
+        SqlArgs.query(
+            """
         SELECT i.id, i.name, i.logo FROM items i
         WHERE i.kind = :kind
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
@@ -65,12 +73,9 @@ interface LibraryDao {
         ORDER BY i.added DESC, i.sortOrder
         LIMIT 24
         """,
+            mapOf("kind" to kind, "hidden" to hidden, "adult" to adult),
+        ),
     )
-    fun recentlyAdded(
-        kind: Int,
-        hidden: List<String>,
-        adult: Boolean,
-    ): Flow<List<WarmArtRow>>
 
     @Query("SELECT EXISTS(SELECT 1 FROM favourites WHERE itemId = :itemId AND profileId = $ME)")
     fun isFavourite(itemId: Long): Flow<Boolean>
@@ -123,8 +128,11 @@ interface LibraryDao {
     @Query("SELECT * FROM history WHERE itemId = :itemId AND profileId = $ME")
     suspend fun progress(itemId: Long): HistoryEntity?
 
-    @Query("SELECT * FROM history WHERE itemId IN (:ids) AND profileId = $ME")
-    fun progressFor(ids: List<Long>): Flow<List<HistoryEntity>>
+    fun progressFor(ids: List<Long>): Flow<List<HistoryEntity>> =
+        progressRaw(SqlArgs.query("SELECT * FROM history WHERE itemId IN (:ids) AND profileId = $ME", mapOf("ids" to ids)))
+
+    @RawQuery(observedEntities = [HistoryEntity::class, CurrentProfileEntity::class])
+    fun progressRaw(query: SupportSQLiteQuery): Flow<List<HistoryEntity>>
 
     @Query("DELETE FROM history WHERE profileId = $ME")
     suspend fun clearHistory()
@@ -204,8 +212,13 @@ interface LibraryDao {
     suspend fun clearContinueWatching(kind: Int)
 
     /** Back to unwatched: forgets where they got to. */
+    @Transaction
+    suspend fun markUnwatched(ids: List<Long>) {
+        ids.chunked(SQL_ID_BATCH).forEach { markUnwatchedBatch(it) }
+    }
+
     @Query("DELETE FROM history WHERE itemId IN (:ids) AND profileId = $ME")
-    suspend fun markUnwatched(ids: List<Long>)
+    suspend fun markUnwatchedBatch(ids: List<Long>)
 
     @Query("DELETE FROM favourites WHERE profileId = $ME")
     suspend fun clearFavourites()
@@ -215,4 +228,7 @@ interface LibraryDao {
 
     @Upsert
     suspend fun saveHealth(health: ChannelHealthEntity)
+
+    @RawQuery(observedEntities = [ItemEntity::class, ChannelScanEntity::class])
+    fun recentlyAddedRaw(query: SupportSQLiteQuery): Flow<List<WarmArtRow>>
 }

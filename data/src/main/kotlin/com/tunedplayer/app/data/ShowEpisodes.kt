@@ -10,6 +10,7 @@ import com.tunedplayer.app.core.StableId
 import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.core.XtreamApi
+import com.tunedplayer.app.core.XtreamCompactUrl
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ItemTags
 import com.tunedplayer.app.data.db.ShowCoverEntity
@@ -63,7 +64,7 @@ internal class ShowEpisodes(
         val episodes =
             XtreamImport(http, login, userAgent())
                 .episodes(seriesId, standIn.showName ?: standIn.name, standIn.groupName, standIn.logo, standIn.sortOrder)
-                .map { it.toItemRow() }
+                .map { it.toItemRow(login) }
         if (episodes.isEmpty()) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
         db.shows().replaceStandIn(standIn.id, episodes)
@@ -134,11 +135,14 @@ internal class ShowEpisodes(
 }
 
 /** A playlist entry as the row the cache keeps (shared by import and show expand). */
-internal fun PlaylistEntry.toItemRow(): ItemEntity {
+internal fun PlaylistEntry.toItemRow(login: Credentials? = null): ItemEntity {
     val ep = episode
     val storedUrl =
-        com.tunedplayer.app.core.XtreamCompactUrl
-            .compact(url) ?: url
+        if (login?.kind == Credentials.Kind.Xtream) {
+            XtreamCompactUrl.compact(url, login.server, login.username, login.password) ?: url
+        } else {
+            url
+        }
     return ItemEntity(
         id = StableId.of(this),
         kind = kind.code,

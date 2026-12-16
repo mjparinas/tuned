@@ -51,7 +51,7 @@ fun SourcePicker(
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-            itemsIndexed(sources, key = { _, s -> "${s.login?.server}|${s.itemId}|${s.picture}" }) { index, source ->
+            itemsIndexed(sources) { index, source ->
                 Text(
                     LibrarySources.label(source, ::qualityWord),
                     style = MaterialTheme.typography.titleMedium,

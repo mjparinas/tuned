@@ -167,7 +167,8 @@ class SubtitleSearch(
                 selected(language)
                 rememberPick(item, result)
             }
-            add(p, file, language)
+            if (player() !== p || current()?.id != item.id || (quiet && casting())) return@launchSafely
+            add(p, file, language, casting())
             say(
                 activity.getString(
                     if (fromMemory) R.string.subtitle_search_from_last_episode else R.string.subtitle_search_added,
@@ -257,7 +258,7 @@ class SubtitleSearch(
             .build()
 
         /** The language a kept file was saved with ("42-fr.srt" is French). */
-        fun languageOf(file: File): String = file.nameWithoutExtension.substringAfter('-', OpenSubtitles.DEFAULT_LANGUAGE)
+        fun languageOf(file: File): String = file.nameWithoutExtension.removePrefix("-").substringAfter('-', OpenSubtitles.DEFAULT_LANGUAGE)
 
         /**
          * Adds [file] to the video playing now and turns captions on in its language. Media3 reads side tracks only as
@@ -267,6 +268,7 @@ class SubtitleSearch(
             player: ExoPlayer,
             file: File,
             language: String,
+            casting: Boolean,
         ) {
             val index = player.currentMediaItemIndex
             val items =
@@ -283,7 +285,7 @@ class SubtitleSearch(
                     .setPreferredTextLanguage(language)
                     .build()
             player.setMediaItems(items, index, player.currentPosition)
-            player.prepare()
+            if (!casting) player.prepare()
         }
     }
 }

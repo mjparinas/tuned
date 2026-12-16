@@ -76,6 +76,8 @@ class OpenSubtitlesTest {
     fun keptFilesAreNamedByItemAndLanguage() {
         assertEquals("42-pt.srt", OpenSubtitles.fileName(42, "pt-pt,pt-br"))
         assertEquals(42L, OpenSubtitles.itemOf("42-pt.srt"))
+        assertEquals("-9876543210-en.srt", OpenSubtitles.fileName(-9876543210L, "en"))
+        assertEquals(-9876543210L, OpenSubtitles.itemOf("-9876543210-en.srt"))
         assertNull(OpenSubtitles.itemOf("notes.txt"))
     }
 }

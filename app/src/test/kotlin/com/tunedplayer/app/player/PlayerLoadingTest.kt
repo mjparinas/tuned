@@ -21,4 +21,13 @@ class PlayerLoadingTest {
         assertFalse(PlayerLoading.isResume(0))
         assertTrue(PlayerLoading.isResume(30_001))
     }
+
+    @Test
+    fun clearWhenOnAir_playingWithoutFirstFrameStillDropsLoading() {
+        // Device drew video and Skip intro appeared, but first-frame never arrived (Melvin, 2026-12-15).
+        assertFalse(PlayerLoading.clearWhenOnAir(pictured = false, isPlaying = false))
+        assertTrue(PlayerLoading.clearWhenOnAir(pictured = true, isPlaying = false))
+        assertTrue(PlayerLoading.clearWhenOnAir(pictured = false, isPlaying = true))
+        assertTrue(PlayerLoading.clearWhenOnAir(pictured = true, isPlaying = true))
+    }
 }

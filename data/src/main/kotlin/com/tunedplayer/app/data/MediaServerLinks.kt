@@ -18,17 +18,22 @@ class MediaServerLinks(
 
     @Volatile private var plex: PlexServer? = null
 
+    fun clear() {
+        emby = null
+        plex = null
+    }
+
     fun emby(credentials: Credentials): EmbyServer {
         val product = MediaServer.Product.ofMarker(credentials.playlistUrl) ?: MediaServer.Product.Jellyfin
         emby
             ?.takeIf {
-                it.server == credentials.server && it.product == product
+                it.matches(credentials) && it.product == product
             }?.let { return it }
         return EmbyServer(http, credentials.server, credentials.username, credentials.password, product).also { emby = it }
     }
 
     fun plex(credentials: Credentials): PlexServer {
-        plex?.takeIf { it.server == credentials.server }?.let { return it }
+        plex?.takeIf { it.matches(credentials) }?.let { return it }
         return PlexServer(http, credentials.server, credentials.password).also { plex = it }
     }
 

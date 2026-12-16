@@ -7,12 +7,14 @@ import com.tunedplayer.app.data.db.LibraryCopiesDb
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.diagnostics.attempt
+import com.tunedplayer.app.widget.AppShortcuts
 import com.tunedplayer.app.work.Reminders
 import com.tunedplayer.app.work.ScanWorker
 import com.tunedplayer.app.work.SyncScheduler
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -30,6 +32,14 @@ class PlaylistSession(
     private val scanControl: ScanWorker.Control,
     private val cache: PlaylistCache,
 ) {
+    // WorkManager cancellation is asynchronous. Wait for the entire worker, including account fallback writes.
+    internal val refreshLock = Mutex()
+
+    internal fun clearLinks() {
+        context.container.media.clear()
+        context.container.stalker.clear()
+    }
+
     /** Programmes set to record point at this playlist's channels, so they go with it, as reminders do. */
     private val recordings get() = context.container.scheduledRecordings
 
@@ -39,12 +49,16 @@ class PlaylistSession(
      * comes back from its copy at once ([PlaylistCache]); then everything is refreshed.
      */
     suspend fun useLogin(login: Credentials) {
+        scheduler.cancelAll()
+        refreshLock.withLock { switchTo(login) }
+    }
+
+    private suspend fun switchTo(login: Credentials) {
         val previous = credentials.load()
         val added = credentials.saved().none { it.samePlaylist(login) }
-        credentials.save(login)
-        credentials.remember(login)
-        var restored = false
+        var restore = false
         if (previous != null && !previous.samePlaylist(login)) {
+            scanControl.stop()
             reminders.cancelAll()
             recordings.cancelAll()
             context.container.seriesRecordings.forgetPlan()
@@ -59,8 +73,13 @@ class PlaylistSession(
                 clearCache()
             }
             settings.update { it.copy(lastPlaylistSync = 0, lastGuideSync = 0) }
-            if (before.keepPlaylistCopies) restored = restoreCopy(login)
+            restore = before.keepPlaylistCopies
         }
+        clearLinks()
+        credentials.save(login)
+        credentials.remember(login)
+        val restored = restore && restoreCopy(login)
+        updateShortcuts()
         settings.update { it.copy(lastSyncError = "") }
         account.clear()
         if (added) context.container.usage.track("playlist_added", "kind" to usageKind(login.kind))
@@ -68,6 +87,10 @@ class PlaylistSession(
         scheduler.refreshNow(first = !restored)
         val s = settings.settings.first()
         scheduler.schedule(s.playlistRefreshHours, s.guideRefreshHours, s.unmeteredOnly)
+    }
+
+    private suspend fun updateShortcuts() = withContext(Dispatchers.IO) {
+        attempt(TAG, "Couldn't update app shortcuts") { AppShortcuts.update(context) }
     }
 
     /** Fills the emptied cache from [login]'s copy; true when it did. A copy that fails part way is emptied again. */
@@ -90,6 +113,8 @@ class PlaylistSession(
 
     /** Empties what belongs to one playlist: channels, films, shows, the guide and its search index, catch-up, scans. */
     private suspend fun clearCache() {
+        cache.forgetFingerprint()
+        db.deferred().deleteAll()
         db.items().deleteAll()
         db.shows().deleteShowGroups()
         db.shows().deleteCovers()
@@ -131,8 +156,12 @@ class PlaylistSession(
 
     /** Forgets the login, the cached playlist and guide, and stops background refreshes. */
     suspend fun signOut() {
-        playlistFiles.deleteRecursively()
         scheduler.cancelAll()
+        refreshLock.withLock { forgetPlaylist() }
+    }
+
+    private suspend fun forgetPlaylist() {
+        playlistFiles.deleteRecursively()
         scanControl.stop()
         reminders.cancelAll()
         recordings.cancelAll()
@@ -141,8 +170,9 @@ class PlaylistSession(
         credentials.clear()
         cache.clear()
         account.clear()
-        db.items().deleteAll()
-        db.programmes().deleteAll()
+        clearLinks()
+        updateShortcuts()
+        withContext(Dispatchers.IO) { clearCache() }
         settings.update { it.copy(lastPlaylistSync = 0, lastGuideSync = 0, lastSyncError = "") }
         settings.lockAdult() // the PIN stays: it guards the device, not one login
     }

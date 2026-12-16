@@ -103,4 +103,22 @@ class ChannelEditsTest {
         episode = null,
         sortOrder = id.toInt(),
     )
+
+    @Test
+    fun editsArrivingBeforeTheFirstPlaylistCanBeRemovedOrApplied() = runTest {
+        val edit = ChannelEditEntity(1, "Mine", "mine.png", "", null)
+        editor.replaceAll(listOf(edit, edit.copy(itemId = 2)))
+        editor.replaceAll(listOf(edit))
+        assertEquals(listOf(edit), editor.all())
+        val writer = PlaylistWriter(db)
+        writer.begin()
+        writer.accept(1)
+        writer.add(listOf(channel(1, "News", "news.png")))
+        writer.commit()
+        assertEquals("Mine", db.items().get(1)?.name)
+        assertEquals("mine.png", db.items().get(1)?.logo)
+        editor.replaceAll(emptyList())
+        assertEquals("News", db.items().get(1)?.name)
+        assertEquals("news.png", db.items().get(1)?.logo)
+    }
 }

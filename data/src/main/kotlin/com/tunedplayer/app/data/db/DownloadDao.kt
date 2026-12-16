@@ -16,8 +16,10 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE itemId = :itemId")
     suspend fun get(itemId: Long): DownloadEntity?
 
+    suspend fun done(ids: List<Long>): List<DownloadEntity> = ids.distinct().chunked(SQL_ID_BATCH).flatMap { doneBatch(it) }
+
     @Query("SELECT * FROM downloads WHERE itemId IN (:ids) AND state = 1")
-    suspend fun done(ids: List<Long>): List<DownloadEntity>
+    suspend fun doneBatch(ids: List<Long>): List<DownloadEntity>
 
     @Query("SELECT * FROM downloads ORDER BY addedAt DESC")
     fun all(): Flow<List<DownloadEntity>>

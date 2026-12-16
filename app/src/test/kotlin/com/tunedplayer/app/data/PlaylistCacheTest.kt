@@ -4,8 +4,11 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.data.db.CatchUpItemEntity
+import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ProgrammeEntity
+import com.tunedplayer.app.data.db.ShowDetailsEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -39,6 +42,29 @@ class PlaylistCacheTest {
     @After fun close() {
         db.close()
         dir.deleteRecursively()
+    }
+
+    @Test
+    fun deferredEpisodesCatchUpAndShowDetailsRoundTrip() = runTest {
+        val episode = requireNotNull(DeferredEpisodeEntity.from(channel(7, "Pilot").copy(showKey = "series")))
+        db.deferred().insertAll(listOf(episode))
+        db.catchUp().insertItems(listOf(CatchUpItemEntity(8)))
+        db.shows().insertDetails(listOf(ShowDetailsEntity("series", 10, 2025, 8.5)))
+        cache.save(first, PlaylistCache.Synced(1, 1))
+        db.deferred().deleteAll()
+        db.catchUp().deleteAll()
+        db.shows().deleteDetails()
+        cache.restore(first)
+        assertEquals(listOf(episode), db.deferred().forShow("series"))
+        val sql = db.openHelper.readableDatabase
+        sql.query("SELECT itemId FROM catchup_items").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(8L, it.getLong(0))
+        }
+        sql.query("SELECT rating FROM show_details").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(8.5, it.getDouble(0))
+        }
     }
 
     @Test
@@ -116,10 +142,11 @@ class PlaylistCacheTest {
     fun `a copy can be searched without restoring it`() = runTest {
         db.items().insertAll(
             listOf(
-                channel(1, "Planet Wild"),
+                channel(9_007_199_254_740_993L, "Planet Wild"),
+                channel(72, "Planet Earth").copy(kind = 2, showKey = "earth", showName = "Planet Earth"),
                 channel(2, "News 24"),
                 ItemEntity(
-                    id = 3,
+                    id = 93,
                     kind = 1,
                     name = "Top Gun",
                     searchName = Search.indexText("Top Gun"),
@@ -157,6 +184,7 @@ class PlaylistCacheTest {
                     wantGuide = true,
                 )
             assertEquals(listOf("Planet Wild"), found.channels.map { it.name })
+            assertEquals(listOf("Planet Earth"), found.shows.map { it.showName })
             val films =
                 CachedPlaylistSearch.search(
                     db,
@@ -172,6 +200,22 @@ class PlaylistCacheTest {
                     wantGuide = false,
                 )
             assertEquals(listOf("Top Gun"), films.movies.map { it.name })
+            val hidden = List(6000) { "g:1:Filler $it" } + "g:1:Films"
+            val filtered =
+                CachedPlaylistSearch.search(
+                    db,
+                    Search.match("top gu"),
+                    clock,
+                    hidden,
+                    adult = false,
+                    limit = 10,
+                    guideLimit = 10,
+                    wantLive = false,
+                    wantMovies = true,
+                    wantShows = false,
+                    wantGuide = false,
+                )
+            assertEquals(emptyList(), filtered.movies)
         }
     }
 

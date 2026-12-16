@@ -44,6 +44,30 @@ class TraktScrobblerTest {
         )
 
     @Test
+    fun `gapless autoplay starts the new episode without another ready event`() {
+        scrobbler.attach(player)
+        scrobbler.onPlaybackStateChanged(Player.STATE_READY)
+        index = 1
+        scrobbler.onMediaItemTransition(null, Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+        assertEquals(listOf("start" to 0.0, "stop" to 100.0, "start" to 0.0), sent)
+    }
+
+    @Test
+    fun `refill and repeated TV status updates do not create extra scrobbles`() {
+        var holding = false
+        scrobbler.attach(player) { holding }
+        scrobbler.onPlaybackStateChanged(Player.STATE_READY)
+        position = length / 4
+        holding = true
+        scrobbler.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        holding = false
+        scrobbler.onPlayWhenReadyChanged(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+        repeat(2) { scrobbler.onPlayWhenReadyChanged(false, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE) }
+        repeat(2) { scrobbler.onPlayWhenReadyChanged(true, Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE) }
+        assertEquals(listOf("start" to 0.0, "pause" to 25.0, "start" to 25.0), sent)
+    }
+
+    @Test
     fun `next episode near the end tells Trakt how far the last one got`() {
         scrobbler.attach(player)
         scrobbler.onPlaybackStateChanged(Player.STATE_READY)

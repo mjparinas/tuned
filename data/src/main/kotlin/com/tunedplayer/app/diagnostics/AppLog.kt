@@ -67,7 +67,9 @@ object AppLog {
      * also masked as it appears inside a link (`p%40ss` for `p@ss`), because an Xtream playlist's live links are
      * `http://host/<user>/<pass>/<id>` with no `/live/` for [LogScrubber] to spot.
      */
-    fun setSecrets(vararg values: String) {
+    fun setSecrets(vararg values: String) = setSecrets(values.asList())
+
+    fun setSecrets(values: List<String>) {
         secrets =
             values
                 .flatMap(::linkForms)

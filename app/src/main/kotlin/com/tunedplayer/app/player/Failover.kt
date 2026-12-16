@@ -5,7 +5,9 @@ import com.tunedplayer.app.data.TuneRepository
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /**
  * Backup copies in the player (from the 2026-11-17 app audit). When a live channel dies for good, the player swaps
@@ -49,6 +51,7 @@ internal class Failover(
     ): Boolean {
         tune.failed(failedId)
         val found = tune.copies(failedId).filterNot { it in tried }
+        currentCoroutineContext().ensureActive()
         if (found.isEmpty()) return false
         copies = found
         position = -1
@@ -57,8 +60,8 @@ internal class Failover(
     }
 
     override fun onRenderedFirstFrame() {
-        if (!searching) return
-        val id = copies.getOrNull(position) ?: return
+        val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        if (!trying(id)) return
         probe?.cancel()
         searching = false
         onStatus(null)
@@ -102,15 +105,13 @@ internal class Failover(
         cancel()
     }
 
-    private fun cancel() {
+    fun trying(id: Long): Boolean = searching && copies.getOrNull(position) == id
+
+    fun cancel() {
         probe?.cancel()
         if (searching) onStatus(null)
         searching = false
         copies = emptyList()
         position = -1
-    }
-
-    fun release() {
-        probe?.cancel()
     }
 }

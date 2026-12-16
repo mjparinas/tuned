@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
  * It is an FTS4 table over `programmes` (external content), but not one of Room's entities: Room would keep it in
  * step with triggers, and a trigger per row would turn the guide's one-statement swap ([GuideWriter.commit]) into
  * seconds of indexing while every list waits. Instead [GuideWriter] indexes each batch into a side index as it writes
- * the side table, and the swap renames it into place. Titles are indexed as [Search.normalize] writes them, so
+ * the side table, and the swap renames it into place. Titles are indexed as [Search.indexText] writes them, so
  * accents and case don't matter, the same as names in `items_fts`.
  *
  * Because Room doesn't create it, every use first makes sure it exists ([ensure]); a cache from before it existed is
@@ -23,6 +23,12 @@ import kotlinx.coroutines.sync.withLock
 object GuideSearchIndex {
     const val TABLE = "programmes_fts"
     const val NEXT = "programmes_fts_next"
+
+    // External FTS reads title from programmes, so it cannot tell us which normalized terms were indexed.
+    // Mark only a completed fill or swap. An interrupted fill or a legacy index must start from scratch.
+    private const val READY = "guide_index_joined_v1"
+
+    private fun markReady(sql: SupportSQLiteDatabase) = sql.execSQL("CREATE TABLE IF NOT EXISTS $READY (version INTEGER)")
 
     /** Held while the index is rebuilt or swapped, so a background fill never writes into a newer guide's index. */
     val lock = Mutex()
@@ -40,6 +46,7 @@ object GuideSearchIndex {
     /** Hold [lock]: an empty index, for a guide that was just emptied (switching playlists) and is filled afresh. */
     fun reset(sql: SupportSQLiteDatabase) {
         sql.execSQL("DROP TABLE IF EXISTS `$TABLE`")
+        sql.execSQL("DROP TABLE IF EXISTS $READY")
         ensure(sql)
     }
 
@@ -49,6 +56,7 @@ object GuideSearchIndex {
     fun swapIn(sql: SupportSQLiteDatabase) {
         sql.execSQL("DROP TABLE IF EXISTS `$TABLE`")
         sql.execSQL("ALTER TABLE `$NEXT` RENAME TO `$TABLE`")
+        markReady(sql)
     }
 
     const val INSERT_NEXT = "INSERT INTO `$NEXT` (docid, title) VALUES (?, ?)"
@@ -61,8 +69,9 @@ object GuideSearchIndex {
     private suspend fun fill(db: TunedDatabase) {
         val sql = db.openHelper.writableDatabase
         ensure(sql)
-        if (count(sql, "SELECT COUNT(*) FROM `${TABLE}_docsize`") > 0) return
-        if (count(sql, "SELECT COUNT(*) FROM programmes") == 0L) return
+        if (filled(db)) return
+        if (count(sql, "SELECT EXISTS(SELECT 1 FROM programmes)") == 0L) return
+        db.withTransaction { reset(sql) }
         var after = -1L
         while (true) {
             val chunk = mutableListOf<Pair<Long, String>>()
@@ -82,6 +91,7 @@ object GuideSearchIndex {
             }
             after = chunk.last().first
         }
+        markReady(sql)
     }
 
     /**
@@ -170,8 +180,9 @@ object GuideSearchIndex {
         count(db.openHelper.readableDatabase, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '$TABLE'") > 0
 
     /** The index is there and has titles in it (a guide cached before it existed is indexed in the background). */
-    private fun filled(db: TunedDatabase): Boolean =
-        exists(db) && count(db.openHelper.readableDatabase, "SELECT EXISTS(SELECT 1 FROM `${TABLE}_docsize`)") > 0
+    private fun filled(db: TunedDatabase): Boolean = exists(db) &&
+        count(db.openHelper.readableDatabase, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '$READY'") > 0 &&
+        count(db.openHelper.readableDatabase, "SELECT EXISTS(SELECT 1 FROM `${TABLE}_docsize`)") > 0
 
     private fun count(
         sql: SupportSQLiteDatabase,

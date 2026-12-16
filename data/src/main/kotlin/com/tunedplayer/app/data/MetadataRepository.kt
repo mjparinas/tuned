@@ -461,7 +461,7 @@ class MetadataRepository(
         genreIds: List<Int> = emptyList(),
     ) {
         val store = shared ?: return
-        if (!store.enabled()) return
+        // The store applies its own contribution budget independently of lookup throttling.
         scope.launchSafely(TAG) {
             store.contribute(
                 listOf(

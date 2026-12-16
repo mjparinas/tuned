@@ -1,7 +1,10 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.XtreamAccount
 import org.junit.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -10,6 +13,14 @@ import kotlin.test.assertTrue
  */
 class AccountRepositoryTest {
     private val now = 1_000_000_000L
+    private val full =
+        XtreamAccount.Info(
+            status = "Active",
+            expiresAt = null,
+            activeConnections = 1,
+            maxConnections = 1,
+            trial = false,
+        )
 
     @Test
     fun `an answer taken while a download or the player is open is not trusted`() {
@@ -26,6 +37,40 @@ class AccountRepositoryTest {
         assertTrue(
             AccountRepository.withoutOwnStream(
                 ownStreamOpen = false,
+                noStreamSince = now - AccountRepository.OWN_STREAM_GONE_MS,
+                now = now,
+            ),
+        )
+    }
+
+    @Test
+    fun `a fresh full answer is ignored while Tuned's own stream may still be counted`() {
+        assertNull(
+            AccountRepository.confirmFullElsewhere(
+                full,
+                noStreamSince = now - 30_000,
+                now = now,
+            ),
+        )
+    }
+
+    @Test
+    fun `a fresh full answer after Tuned has been quiet long enough still waits`() {
+        assertNotNull(
+            AccountRepository.confirmFullElsewhere(
+                full,
+                noStreamSince = now - AccountRepository.OWN_STREAM_GONE_MS,
+                now = now,
+            ),
+        )
+    }
+
+    @Test
+    fun `a fresh answer that is no longer full does not wait`() {
+        val free = full.copy(activeConnections = 0)
+        assertNull(
+            AccountRepository.confirmFullElsewhere(
+                free,
                 noStreamSince = now - AccountRepository.OWN_STREAM_GONE_MS,
                 now = now,
             ),

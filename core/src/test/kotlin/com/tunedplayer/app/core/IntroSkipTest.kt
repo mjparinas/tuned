@@ -24,6 +24,8 @@ class IntroSkipTest {
         assertFalse(IntroSkip.showButton(148_000, intro))
         assertFalse(IntroSkip.showButton(5_000, null))
         assertTrue(IntroSkip.showButton(0, Intro(0, 85_000)))
+        // Default 85 s intro is gone by 1:33; Skip recap can take the corner after that.
+        assertFalse(IntroSkip.showButton(93_000, Intro(0, 85_000)))
     }
 
     @Test

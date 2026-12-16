@@ -159,7 +159,7 @@ object HlsPlaylist {
         name: String,
     ): String? {
         // "," before ":" so the class doesn't start with "[:", which Android's ICU reads as a POSIX class.
-        val match = Regex("(?:^|[,:])$name=(\"[^\"]*\"|[^,]*)").find(line) ?: return null
+        val match = Regex("(?:^|[,:])\\s*$name=(\"[^\"]*\"|[^,]*)").find(line) ?: return null
         return match.groupValues[1].trim('"')
     }
 

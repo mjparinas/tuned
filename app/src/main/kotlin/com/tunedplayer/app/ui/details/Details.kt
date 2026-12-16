@@ -79,6 +79,7 @@ import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.CastMember
 import com.tunedplayer.app.data.LibrarySources
 import com.tunedplayer.app.data.Metadata
+import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.hiddenKeys
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -91,8 +92,19 @@ import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.library.WatchedButton
 import com.tunedplayer.app.ui.offline.DownloadButton
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private const val RESUME_FROM_MS = 30_000L
+private const val DONE = 0.95
+
+internal fun Flow<List<HistoryEntity>>.movieResumable(): Flow<Boolean> = map { rows ->
+    val h = rows.firstOrNull()
+    h != null && h.positionMs > RESUME_FROM_MS && (h.durationMs <= 0 || h.positionMs < h.durationMs * DONE)
+}
 
 /** The TMDB details for one film or show: what the device has at once, then anything newer. */
 class DetailsViewModel(
@@ -120,14 +132,22 @@ class DetailsViewModel(
     private var loaded: String? = null
     private var similarFor: Long? = null
 
+    private var movieJob: Job? = null
+
     fun loadItem(id: Long) {
-        viewModelScope.launchSafely("Details") {
-            val found = container.db.items().get(id) ?: return@launchSafely
-            item.value = found
-            val h = container.db.library().progress(id)
-            resumable.value = h != null && h.positionMs > RESUME_FROM_MS && (h.durationMs <= 0 || h.positionMs < h.durationMs * DONE)
-            load(found.name, tv = false)
-        }
+        movieJob?.cancel()
+        resumable.value = false
+        movieJob =
+            viewModelScope.launchSafely("Details") {
+                val found = container.db.items().get(id) ?: return@launchSafely
+                item.value = found
+                load(found.name, tv = false)
+                container.db
+                    .library()
+                    .progressFor(listOf(id))
+                    .movieResumable()
+                    .collect { resumable.value = it }
+            }
     }
 
     fun load(
@@ -248,8 +268,6 @@ class DetailsViewModel(
     }
 
     private companion object {
-        const val RESUME_FROM_MS = 30_000L
-        const val DONE = 0.95
         const val LOOKUP = 8
     }
 }
@@ -531,13 +549,13 @@ fun DetailsBody(
 }
 
 @Composable
-private fun CastRow(
+internal fun CastRow(
     cast: List<CastMember>,
     onOpen: (CastMember) -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(cast, key = { it.name + it.character }) { person ->
+        items(cast) { person ->
             Column(
                 Modifier
                     .width(84.dp)

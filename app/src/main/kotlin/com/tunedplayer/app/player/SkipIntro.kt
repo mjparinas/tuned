@@ -96,6 +96,14 @@ class SkipIntro(
         }
     }
 
+    /** Controls showed or hid: sit low on a bare picture, rise above the seek bar when the chrome is up. */
+    fun onControls(visibility: Int) {
+        val raised = visibility == View.VISIBLE
+        button.setSkipBottom(raised)
+        recap.setSkipBottom(raised)
+        credits.setSkipBottom(raised)
+    }
+
     private suspend fun update() {
         val item = current()?.takeIf { ContentKind.fromCode(it.kind) == ContentKind.SERIES }
         val key = item?.showKey
@@ -137,8 +145,18 @@ class SkipIntro(
     }
 }
 
-private const val SKIP_BOTTOM_DP = 112
 private const val SKIP_BACKGROUND = 0x99000000.toInt()
+
+/**
+ * Where Skip intro / Skip recap / Skip credits sit. Low on a bare picture (Melvin, 2026-12-15: the old mid-height
+ * placement looked odd); raised above the seek bar when the player chrome is up.
+ */
+internal object SkipPlacement {
+    const val BOTTOM_BARE_DP = 32
+    const val BOTTOM_CONTROLS_DP = 112
+
+    fun bottomDp(controlsVisible: Boolean): Int = if (controlsVisible) BOTTOM_CONTROLS_DP else BOTTOM_BARE_DP
+}
 
 /** The look Skip intro, Skip recap and Skip credits share: a quiet outlined label over the picture, hidden until it applies. */
 internal fun skipButton(
@@ -182,7 +200,14 @@ internal fun View.setSkipVisible(show: Boolean) {
     if (appearing) requestFocus()
 }
 
-/** Bottom right, clear of the seek bar. */
+/** Raise above the seek bar when [controlsVisible], otherwise sit low on the bare picture. */
+internal fun View.setSkipBottom(controlsVisible: Boolean) {
+    val params = layoutParams as? FrameLayout.LayoutParams ?: return
+    params.bottomMargin = (SkipPlacement.bottomDp(controlsVisible) * resources.displayMetrics.density).toInt()
+    layoutParams = params
+}
+
+/** Bottom right; starts low until [SkipIntro.onControls] raises it with the chrome. */
 internal fun FrameLayout.addSkipButton(button: View) {
     val density = resources.displayMetrics.density
     addView(
@@ -191,7 +216,7 @@ internal fun FrameLayout.addSkipButton(button: View) {
             .LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
             .apply {
                 marginEnd = (24 * density).toInt()
-                bottomMargin = (SKIP_BOTTOM_DP * density).toInt()
+                bottomMargin = (SkipPlacement.BOTTOM_BARE_DP * density).toInt()
             },
     )
 }

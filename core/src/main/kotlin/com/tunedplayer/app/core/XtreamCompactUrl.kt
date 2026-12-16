@@ -8,9 +8,12 @@ package com.tunedplayer.app.core
 object XtreamCompactUrl {
     const val PREFIX = "xtream://"
 
-    /** `xtream://live/1234.ts` style, or null when [url] is not a standard Xtream path. */
+    fun isLink(url: String): Boolean = url.startsWith(PREFIX)
+
+    /** `xtream://live/1234.ts` style, or null when [url] is not a plain Xtream path without query or headers. */
     fun compact(url: String): String? {
-        val path = StreamLink.address(url).substringBefore('?')
+        if ('?' in url || '|' in url) return null
+        val path = StreamLink.address(url)
         val parts = path.trimEnd('/').split('/')
         // .../live|movie|series/user/pass/id.ext
         if (parts.size < 4) return null
@@ -21,6 +24,17 @@ object XtreamCompactUrl {
         val ext = file.substringAfterLast('.', missingDelimiterValue = if (kind == "live") "ts" else "mp4")
         if (id.isBlank()) return null
         return "$PREFIX$kind/$id.$ext"
+    }
+
+    /** Compacts [url] only when expanding it with this Xtream login reproduces the exact link losslessly. */
+    fun compact(
+        url: String,
+        server: String,
+        username: String,
+        password: String,
+    ): String? {
+        val compacted = compact(url) ?: return null
+        return compacted.takeIf { expand(it, server, username, password) == url }
     }
 
     /** Expands a compact link with the current server login, or returns [url] unchanged. */
@@ -39,10 +53,22 @@ object XtreamCompactUrl {
         if (id.isBlank()) return url
         val links = XtreamApi.Links(server, username, password)
         return when (kind) {
-            "live" -> links.live(id)
-            "movie" -> links.movie(id, ext.ifBlank { "mp4" })
-            "series" -> links.episode(id, ext.ifBlank { "mp4" })
-            else -> url
+            "live" -> {
+                val base = links.live(id)
+                if (ext.isBlank() || ext == "ts") base else base.removeSuffix(".ts") + ".$ext"
+            }
+
+            "movie" -> {
+                links.movie(id, ext.ifBlank { "mp4" })
+            }
+
+            "series" -> {
+                links.episode(id, ext.ifBlank { "mp4" })
+            }
+
+            else -> {
+                url
+            }
         }
     }
 }

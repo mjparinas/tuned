@@ -174,7 +174,7 @@ fun PlaylistsScreen(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-            itemsIndexed(saved, key = { _, login -> login.kind.name + login.detail + login.playlistUrl }) { index, login ->
+            itemsIndexed(saved) { index, login ->
                 PlaylistRow(
                     login = login,
                     active = current?.samePlaylist(login) == true,

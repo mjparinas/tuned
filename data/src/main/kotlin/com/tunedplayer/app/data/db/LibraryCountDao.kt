@@ -2,7 +2,9 @@ package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
+import androidx.sqlite.db.SupportSQLiteQuery
 import com.tunedplayer.app.core.ChannelScan
 import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.Placeholders
@@ -64,7 +66,6 @@ interface LibraryCountDao {
 
     /** Visible channels (kind 0) or films (kind 1) for [visibleCounts]. */
     @Suppress("LongParameterList") // One bound value per hide rule, so no statement repeats the hidden list.
-    @Query("SELECT COUNT(*) FROM items WHERE kind = :kind AND $VISIBLE_ITEM")
     suspend fun visibleCount(
         kind: Int,
         regions: List<String>,
@@ -74,11 +75,24 @@ interface LibraryCountDao {
         kidsOnly: Boolean,
         hide247: Boolean,
         hidePlaceholders: Boolean,
-    ): Int
+    ): Int = countRaw(
+        SqlArgs.query(
+            "SELECT COUNT(*) FROM items WHERE kind = :kind AND $VISIBLE_ITEM",
+            mapOf(
+                "kind" to kind,
+                "regions" to regions,
+                "groups" to groups,
+                "hideDead" to hideDead,
+                "adult" to adult,
+                "kidsOnly" to kidsOnly,
+                "hide247" to hide247,
+                "hidePlaceholders" to hidePlaceholders,
+            ),
+        ),
+    )
 
     /** Visible shows (distinct [ItemEntity.showKey] among episodes) for [visibleCounts]. */
     @Suppress("LongParameterList") // As visibleCount.
-    @Query("SELECT COUNT(DISTINCT showKey) FROM items WHERE kind = 2 AND showKey IS NOT NULL AND $VISIBLE_ITEM")
     suspend fun visibleShows(
         regions: List<String>,
         groups: List<String>,
@@ -87,7 +101,23 @@ interface LibraryCountDao {
         kidsOnly: Boolean,
         hide247: Boolean,
         hidePlaceholders: Boolean,
-    ): Int
+    ): Int = countRaw(
+        SqlArgs.query(
+            "SELECT COUNT(DISTINCT showKey) FROM items WHERE kind = 2 AND showKey IS NOT NULL AND $VISIBLE_ITEM",
+            mapOf(
+                "regions" to regions,
+                "groups" to groups,
+                "hideDead" to hideDead,
+                "adult" to adult,
+                "kidsOnly" to kidsOnly,
+                "hide247" to hide247,
+                "hidePlaceholders" to hidePlaceholders,
+            ),
+        ),
+    )
+
+    @RawQuery
+    suspend fun countRaw(query: SupportSQLiteQuery): Int
 }
 
 /** How many channels, films and shows the playlist has. */

@@ -26,6 +26,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.CloudSyncRepository
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.ui.asksProfileAtStart
 import com.tunedplayer.app.ui.common.TunedDialog
 import com.tunedplayer.app.ui.settings.AccountSignIn
@@ -101,6 +102,12 @@ class RestoreViewModel(
     }
 }
 
+/** Fire TV learns about Premium only after the account signs in, just as in Settings. */
+internal inline fun canStartRestore(
+    soldInApp: Boolean,
+    allowPremium: () -> Boolean,
+): Boolean = !soldInApp || allowPremium()
+
 /** The card under the kinds of playlist, and the dialogs it opens. */
 @Composable
 fun RestoreFromAccount(
@@ -113,7 +120,7 @@ fun RestoreFromAccount(
     val state by vm.state.collectAsStateWithLifecycle()
     // Backing up between devices is Premium (docs/decisions/premium.md); a Play purchase comes back on its own on a new device.
     KindCard(Icons.Filled.CloudDownload, R.string.restore_account, R.string.restore_account_summary, compact) {
-        if (context.container.premium.allow(context)) vm.start()
+        if (canStartRestore(Premium.SOLD_IN_APP) { context.container.premium.allow(context) }) vm.start()
     }
     signIn?.let { AccountSignInDialog(it, stringResource(R.string.restore_account), onRetry = vm::start, onClose = vm::closeSignIn) }
     when (val s = state) {

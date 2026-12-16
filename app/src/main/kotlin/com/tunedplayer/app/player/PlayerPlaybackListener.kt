@@ -75,19 +75,49 @@ internal class PlayerPlaybackListener(
     }
 
     override fun onRenderedFirstFrame() {
+        onAirFromCurrentItem()
+    }
+
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_READY) {
+            hooks.setLiveRetries(0)
+            val playing = hooks.player()?.isPlaying == true
+            if (PlayerLoading.clearWhenOnAir(hooks.onAir.pictured, playing)) clearLoadingWhenOnAir()
+        }
+    }
+
+    /**
+     * Some devices (notably certain Fire / Android TVs) draw and play without ever firing [onRenderedFirstFrame],
+     * which left "Loading…" over a picture that was already moving (and Skip intro / Skip recap still appeared).
+     * Treat real playback as on air the same way a first frame does.
+     */
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) clearLoadingWhenOnAir()
+        refreshPip()
+    }
+
+    private fun clearLoadingWhenOnAir() {
+        val id =
+            hooks
+                .player()
+                ?.currentMediaItem
+                ?.mediaId
+                ?.toLongOrNull()
+        if (id != null) {
+            hooks.onAir.mark(id)
+        } else {
+            // No media id yet: still drop Opening/Loading so a playing stream is never covered.
+            hooks.loading.clear()
+        }
+    }
+
+    private fun onAirFromCurrentItem() {
         hooks
             .player()
             ?.currentMediaItem
             ?.mediaId
             ?.toLongOrNull()
             ?.let(hooks.onAir::mark)
-    }
-
-    override fun onPlaybackStateChanged(playbackState: Int) {
-        if (playbackState == Player.STATE_READY) {
-            hooks.setLiveRetries(0)
-            if (hooks.onAir.pictured) hooks.loading.clear()
-        }
     }
 
     override fun onPlayerError(error: PlaybackException) {
@@ -160,8 +190,6 @@ internal class PlayerPlaybackListener(
         hooks.tools.refreshFitScale()
         refreshPip()
     }
-
-    override fun onIsPlayingChanged(isPlaying: Boolean) = refreshPip()
 
     private fun refreshPip() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

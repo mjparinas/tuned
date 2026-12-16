@@ -59,14 +59,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private lateinit var updates: AppUpdates
 
-    /** A search from the Assistant, a TV remote's search button or the system search, waiting to be opened. */
-    private val incomingSearch = MutableStateFlow<String?>(null)
-
-    /** A screen an app icon shortcut asked for ([AppShortcuts]), waiting to be opened. */
-    private val incomingScreen = MutableStateFlow<String?>(null)
-
-    /** A TV's sign-in QR code, opened on this phone, waiting to be answered (docs/decisions/onboarding.md). */
-    private val incomingTv = MutableStateFlow<String?>(null)
+    /** Both cold and warm launches wait for the profile picker and use the normal channel PIN check. */
+    private val incoming = MutableStateFlow<Intent?>(null)
 
     /** Settings › Remote › Double-press Play/Pause; updated as settings load. */
     private val remoteShortcut = MutableStateFlow(RemoteRemap.Shortcut.DEFAULT)
@@ -75,6 +69,7 @@ class MainActivity : ComponentActivity() {
         RemoteShortcutKeys(
             scope = lifecycleScope,
             shortcut = { remoteShortcut.value },
+            single = { dispatchDefaultKey(it) },
             open = { target -> RemoteShortcutKeys.openFromActivity(this, target) },
         )
     }
@@ -92,16 +87,11 @@ class MainActivity : ComponentActivity() {
         // Hold the splash only until settings load (a few ms), so the first frame already has the right theme.
         splash.setKeepOnScreenCondition { settings.value == null }
         val signedIn = container.credentials.load() != null
-        incomingSearch.value = searchQuery(intent)
-        incomingScreen.value = shortcutScreen(intent)
-        incomingTv.value = tvLink(intent)
-        // A card on the Android TV home screen ([com.tunedplayer.app.work.TvHome]): play it, with the lists underneath.
-        val request = if (savedInstanceState == null && signedIn) playRequest(intent) else null
-        if (request != null) PlayerActivity.start(this, request)
+        if (savedInstanceState == null && signedIn) incoming.value = intent
         // Like a cable box: a fresh launch from the home screen goes straight into the last channel (a setting, off by
         // default). The lists are underneath, from the cache, for when the player closes.
         val fresh = savedInstanceState == null && signedIn && intent?.action == Intent.ACTION_MAIN
-        if (request == null && fresh && incomingSearch.value == null && incomingScreen.value == null) {
+        if (fresh) {
             lifecycleScope.launchSafely("Main") {
                 val prefs = container.settings.settings.first()
                 if (!prefs.startsOnLastChannel()) return@launchSafely
@@ -142,8 +132,12 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (TvHome.isTv(this) && shortcutKeys.onKey(event)) return true
-        return super.dispatchKeyEvent(event)
+        return dispatchDefaultKey(event)
     }
+
+    // Same ComponentActivity lint false positive as dispatchKeyEvent above.
+    @SuppressLint("RestrictedApi")
+    private fun dispatchDefaultKey(event: KeyEvent): Boolean = super.dispatchKeyEvent(event)
 
     @Composable
     private fun Navigation(
@@ -180,49 +174,10 @@ class MainActivity : ComponentActivity() {
         play: (Long) -> Unit,
         tune: (String, List<Long>) -> Unit,
     ) {
-        val pending by incomingSearch.collectAsStateWithLifecycle()
-        LaunchedEffect(pending) {
-            val query = pending ?: return@LaunchedEffect
-            if (container.credentials.load() != null) nav.navigate(SearchRoute(query)) { launchSingleTop = true }
-            incomingSearch.value = null
-        }
-        val screen by incomingScreen.collectAsStateWithLifecycle()
-        LaunchedEffect(screen) {
-            val name = screen ?: return@LaunchedEffect
-            if (container.credentials.load() != null) {
-                when (name) {
-                    AppShortcuts.SEARCH,
-                    RemoteShortcutKeys.SETTINGS,
-                    RemoteShortcutKeys.WHOS_WATCHING,
-                    RemoteShortcutKeys.PROFILES,
-                    -> {
-                        RemoteShortcutKeys.navigate(nav, name)
-                    }
-
-                    AppShortcuts.EVENTS -> {
-                        nav.navigate(EventsRoute) { launchSingleTop = true }
-                    }
-
-                    AppShortcuts.FOR_YOU -> {
-                        // New-episode notices open For you (never a stream); clear the shade entry's icon dot.
-                        NewEpisodesNotice.clear(this@MainActivity)
-                        container.settings.update { it.copy(lastTab = 0) }
-                        container.openHomeTab.tryEmit(0)
-                        nav.navigate(HomeRoute) { launchSingleTop = true }
-                    }
-
-                    else -> {
-                        openNotice(nav, name)
-                    }
-                }
-            }
-            incomingScreen.value = null
-        }
-        val tvAsk by incomingTv.collectAsStateWithLifecycle()
-        LaunchedEffect(tvAsk) {
-            val link = tvAsk ?: return@LaunchedEffect
-            nav.navigate(SendToTvRoute(link)) { launchSingleTop = true }
-            incomingTv.value = null
+        val entry by nav.currentBackStackEntryAsState()
+        val here = entry?.destination
+        if (here != null && !here.hasRoute<ProfilesRoute>() && !here.hasRoute<DeveloperLogRoute>()) {
+            Incoming(nav, current, play)
         }
         val openPerson: (CastMember) -> Unit = { person -> nav.navigate(PersonRoute(person.id ?: 0, person.name)) }
         val openHome: () -> Unit = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } }
@@ -283,10 +238,56 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        searchQuery(intent)?.let { incomingSearch.value = it }
-        shortcutScreen(intent)?.let { incomingScreen.value = it }
-        tvLink(intent)?.let { incomingTv.value = it }
-        playRequest(intent)?.let { PlayerActivity.start(this, it) }
+        incoming.value = intent
+    }
+
+    @Composable
+    private fun Incoming(
+        nav: NavHostController,
+        current: AppSettings,
+        play: (Long) -> Unit,
+    ) {
+        val pending by incoming.collectAsStateWithLifecycle()
+        LaunchedEffect(pending) {
+            val request = pending ?: return@LaunchedEffect
+            if (container.credentials.load() == null) {
+                incoming.compareAndSet(request, null)
+                return@LaunchedEffect
+            }
+            playRequest(request)?.let(play)
+            searchQuery(request)?.let { nav.navigate(SearchRoute(it)) { launchSingleTop = true } }
+            tvLink(request)?.let {
+                if (!current.kidsProfile) nav.navigate(SendToTvRoute(it)) { launchSingleTop = true }
+            }
+            shortcutScreen(request)?.takeIf(current::allowsShortcut)?.let { name ->
+                when (name) {
+                    AppShortcuts.SEARCH,
+                    RemoteShortcutKeys.SETTINGS,
+                    RemoteShortcutKeys.WHOS_WATCHING,
+                    RemoteShortcutKeys.PROFILES,
+                    -> {
+                        RemoteShortcutKeys.navigate(nav, name)
+                    }
+
+                    AppShortcuts.EVENTS -> {
+                        nav.navigate(EventsRoute) { launchSingleTop = true }
+                    }
+
+                    AppShortcuts.FOR_YOU -> {
+                        // New-episode notices open For you (never a stream); clear the shade entry's icon dot.
+                        NewEpisodesNotice.clear(this@MainActivity)
+                        container.settings.update { it.copy(lastTab = 0) }
+                        container.openHomeTab.tryEmit(0)
+                        nav.navigate(HomeRoute) { launchSingleTop = true }
+                    }
+
+                    else -> {
+                        openNotice(nav, name)
+                    }
+                }
+            }
+            incoming.compareAndSet(request, null)
+        }
     }
 
     private fun playRequest(intent: Intent?): Long? {

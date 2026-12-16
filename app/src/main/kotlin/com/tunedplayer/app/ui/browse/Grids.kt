@@ -172,7 +172,6 @@ internal fun ShowGrid(
 ) {
     val shows = vm.shows.collectAsLazyPagingItems()
     val favourites by vm.favouriteIds.collectAsStateWithLifecycle()
-    val picker = rememberListPicker()
     val settingsFlow = LocalContext.current.container.settings.settings
     val doubleTapFavourites by remember(settingsFlow) { settingsFlow.map { it.doubleTapFavourites } }
         .collectAsStateWithLifecycle(initialValue = false)
@@ -195,9 +194,9 @@ internal fun ShowGrid(
         // The show's own cover, TMDB's poster first, rather than an episode's still.
         val art = rememberShowArt(show.showName, show.logo)
         // The show itself as a favourite, not one of its episodes (Melvin, 2026-11-27).
-        val favourite = FavouriteShows.id(show.showKey) in favourites
-        val favouriteOrPick =
-            rememberFavouriteOrPick(FavouriteShows.id(show.showKey), favourite, picker)
+        val showId = FavouriteShows.id(show.showKey)
+        val favourite = showId in favourites
+        val toggleShowFavourite = { vm.toggleFavourite(showId, favourite) }
         val done = show.showKey in watchedShows
         Poster(
             modifier =
@@ -224,8 +223,8 @@ internal fun ShowGrid(
             showWatched = layout.showWatched,
             titleMaxLines = PosterLayout.titleMaxLines(layout.density),
             onClick = { onOpenShow(show.showKey, show.showName) },
-            onToggleFavourite = favouriteOrPick,
-            onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
+            onToggleFavourite = toggleShowFavourite,
+            onDoubleFavourite = toggleShowFavourite.takeIf { doubleTap },
             extraMenu =
                 listOf(
                     stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched) to {

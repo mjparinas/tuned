@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -127,8 +128,10 @@ private fun TvVoiceSearchButton(
         }
             ?: return
     val intent = remember { voiceIntent() }
+    val currentResult by rememberUpdatedState(onResult)
+    val currentFailure by rememberUpdatedState(onFailure)
     val listener =
-        remember(onResult, onFailure) {
+        remember(recogniser) {
             object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
                     listening = true
@@ -142,7 +145,7 @@ private fun TvVoiceSearchButton(
                         )?.firstOrNull()
                         ?.trim()
                         ?.takeIf(String::isNotEmpty)
-                        ?.let(onResult)
+                        ?.let(currentResult)
                 }
 
                 override fun onError(error: Int) {
@@ -150,7 +153,7 @@ private fun TvVoiceSearchButton(
                     val message = voiceErrorMessage(error)
                     if (message != null) {
                         AppLog.w("VoiceSearch", "Speech recognition stopped with error $error")
-                        onFailure?.invoke(message)
+                        currentFailure?.invoke(message)
                     }
                 }
 
@@ -170,11 +173,11 @@ private fun TvVoiceSearchButton(
                 ) = Unit
             }
         }
-    DisposableEffect(recogniser, listener) {
+    DisposableEffect(recogniser) {
         recogniser.setRecognitionListener(listener)
         onDispose {
-            recogniser.cancel()
-            recogniser.destroy()
+            attempt("VoiceSearch", "Couldn't cancel voice search") { recogniser.cancel() }
+            attempt("VoiceSearch", "Couldn't release speech recogniser") { recogniser.destroy() }
         }
     }
     val start = {

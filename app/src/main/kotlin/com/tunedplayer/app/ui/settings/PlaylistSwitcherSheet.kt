@@ -108,7 +108,7 @@ fun PlaylistSwitcherSheetContent(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                itemsIndexed(saved, key = { _, login -> login.kind.name + login.detail + login.playlistUrl }) { index, login ->
+                itemsIndexed(saved) { index, login ->
                     val active = current?.samePlaylist(login) == true
                     PlaylistPickRow(
                         login = login,

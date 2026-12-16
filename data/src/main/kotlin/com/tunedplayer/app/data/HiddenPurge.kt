@@ -6,6 +6,7 @@ import com.tunedplayer.app.data.db.DatabaseVacuum
 import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemTags
 import com.tunedplayer.app.data.db.ShowGroups
+import com.tunedplayer.app.data.db.SqlArgs
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.data.db.Upkeep
 import com.tunedplayer.app.data.db.offMain
@@ -46,16 +47,19 @@ object HiddenPurge {
             offMain {
                 val sql = db.openHelper.writableDatabase
                 val (where, args) = matchSql(regions, groups, hide247)
-                var programmes = 0
-                val (items, deferred) =
-                    db.withTransaction {
-                        val deletedItems = deleteWhere(sql, "items", where, args)
-                        val deletedDeferred = deleteWhere(sql, "deferred_episodes", where, args)
-                        programmes = deleteOrphanProgrammes(sql)
-                        deletedItems to deletedDeferred
+                val removed =
+                    GuideSearchIndex.lock.withLock {
+                        db.withTransaction {
+                            val items = deleteWhere(sql, "items", where, args)
+                            val deferred = deleteWhere(sql, "deferred_episodes", where, args)
+                            val programmes = deleteOrphanProgrammes(sql)
+                            // SQLite's rebuild would index raw titles, losing accent folding and joined words.
+                            if (programmes > 0) GuideSearchIndex.reset(sql)
+                            Result(items, deferred, programmes)
+                        }
                     }
-                if (programmes > 0) rebuildGuideSearch(sql)
-                Result(items, deferred, programmes)
+                if (removed.programmes > 0) GuideSearchIndex.fillIfMissing(db)
+                removed
             }
         if (result.total == 0) {
             AppLog.i(TAG) { "Nothing hidden to purge (database ${DatabaseVacuum.formatBytes(before)})" }
@@ -76,35 +80,36 @@ object HiddenPurge {
         regions: List<String>,
         groups: List<String>,
         hide247: Boolean,
-    ): Pair<String, Array<Any?>> {
+    ): Pair<String, Map<String, Any>> {
         val clauses = ArrayList<String>(3)
-        val args = ArrayList<Any?>()
+        val args = mutableMapOf<String, Any>()
         if (regions.isNotEmpty()) {
-            clauses += "COALESCE(region, 'none') IN (${placeholders(regions.size)})"
-            args.addAll(regions)
+            clauses += "COALESCE(region, 'none') IN (:regions)"
+            args["regions"] = regions
         }
         if (groups.isNotEmpty()) {
-            clauses += "('g:' || kind || ':' || groupName) IN (${placeholders(groups.size)})"
-            args.addAll(groups)
+            clauses += "('g:' || kind || ':' || groupName) IN (:groups)"
+            args["groups"] = groups
         }
         if (hide247) clauses += "(tags & ${ItemTags.ROUND_THE_CLOCK}) != 0"
         check(clauses.isNotEmpty()) { "matchSql needs at least one filter" }
-        return clauses.joinToString(" OR ") to args.toTypedArray()
+        return clauses.joinToString(" OR ") to args
     }
-
-    private fun placeholders(n: Int) = List(n) { "?" }.joinToString(",")
 
     private fun deleteWhere(
         sql: SupportSQLiteDatabase,
         table: String,
         where: String,
-        args: Array<Any?>,
+        args: Map<String, Any>,
     ): Int {
         val count =
-            sql.query("SELECT COUNT(*) FROM $table WHERE $where", args).use { c ->
+            sql.query(SqlArgs.query("SELECT COUNT(*) FROM $table WHERE $where", args)).use { c ->
                 if (c.moveToFirst()) c.getInt(0) else 0
             }
-        if (count > 0) sql.execSQL("DELETE FROM $table WHERE $where", args)
+        if (count > 0) {
+            val (statement, values) = SqlArgs.bind("DELETE FROM $table WHERE $where", args)
+            sql.execSQL(statement, values)
+        }
         return count
     }
 
@@ -122,16 +127,5 @@ object HiddenPurge {
                 "(SELECT tvgId FROM items WHERE kind = 0 AND tvgId IS NOT NULL)",
         )
         return count
-    }
-
-    /**
-     * External-content FTS is not trigger-kept; rebuild after programme deletes.
-     * Lock order: never inside a DB write lock held by the guide swap.
-     */
-    private suspend fun rebuildGuideSearch(sql: SupportSQLiteDatabase) {
-        GuideSearchIndex.lock.withLock {
-            GuideSearchIndex.ensure(sql)
-            sql.execSQL("INSERT INTO `${GuideSearchIndex.TABLE}`(`${GuideSearchIndex.TABLE}`) VALUES('rebuild')")
-        }
     }
 }

@@ -78,4 +78,15 @@ class GuideFixDaoTest {
         episode = null,
         sortOrder = id.toInt(),
     )
+
+    @Test
+    fun aFixRestoredBeforeTheFirstPlaylistSurvivesUntilImport() = runTest {
+        db.sync().replaceGuideFixes(listOf(GuideFixEntity(1, "news", 30, "old")))
+        dao.applyAvailable()
+        assertEquals("news", dao.get(1)?.guideId)
+        db.items().insertAll(listOf(item(1, "provider")))
+        dao.reapply()
+        assertEquals("fix:1", db.items().get(1)?.tvgId)
+        assertEquals("provider", dao.get(1)?.playlistTvgId)
+    }
 }
