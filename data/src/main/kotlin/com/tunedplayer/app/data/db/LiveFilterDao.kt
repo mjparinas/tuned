@@ -2,6 +2,8 @@ package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /** What Live TV's quick filters ([com.tunedplayer.app.ui.browse.LiveQuick]) can offer; the narrowing itself is [LIVE_QUICK]. */
@@ -12,60 +14,74 @@ interface LiveFilterDao {
      * Settings (often only a few, like US and Canada), so SQLite seeks the region index instead of scanning every live
      * channel and testing a long NOT IN of every hidden tag. Hidden groups and a kids profile still leave those out.
      */
-    @Query(
-        "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = 0 AND i.region IN (:visible) " +
-            "AND ('g:0:' || i.groupName) NOT IN (:hiddenGroups) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
-            "GROUP BY i.region",
-    )
     fun liveRegions(
         visible: List<String>,
         hiddenGroups: List<String>,
         hidden: List<String>,
         adult: Boolean,
-    ): Flow<List<RegionCount>>
+    ): Flow<List<RegionCount>> = liveRegionsRaw(
+        SqlArgs.query(
+            "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = 0 AND i.region IN (:visible) " +
+                "AND ('g:0:' || i.groupName) NOT IN (:hiddenGroups) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+                "GROUP BY i.region",
+            mapOf("visible" to visible, "hiddenGroups" to hiddenGroups, "hidden" to hidden, "adult" to adult),
+        ),
+    )
 
     /**
      * Countries among films or show episodes on show ([kind] 1 or 2), for the Movies/Shows language chip. Same region-index
      * seek as [liveRegions]: [visible] is the countries still on in Settings.
      */
-    @Query(
-        "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = :kind AND i.region IN (:visible) " +
-            "AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hiddenGroups) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
-            "GROUP BY i.region",
-    )
     fun titleRegions(
         kind: Int,
         visible: List<String>,
         hiddenGroups: List<String>,
         hidden: List<String>,
         adult: Boolean,
-    ): Flow<List<RegionCount>>
+    ): Flow<List<RegionCount>> = titleRegionsRaw(
+        SqlArgs.query(
+            "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = :kind AND i.region IN (:visible) " +
+                "AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hiddenGroups) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+                "GROUP BY i.region",
+            mapOf(
+                "kind" to kind,
+                "visible" to visible,
+                "hiddenGroups" to hiddenGroups,
+                "hidden" to hidden,
+                "adult" to adult,
+            ),
+        ),
+    )
 
     /** [titleRegions] when Settings has not yet remembered which countries exist: walk that kind and drop hidden tags. */
-    @Query(
-        "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = :kind AND i.region IS NOT NULL " +
-            "AND i.region NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden) " +
-            "AND (:adult OR i.adult = 0) $KIDS_ONLY_I GROUP BY i.region",
-    )
     fun titleRegionsFallback(
         kind: Int,
         hidden: List<String>,
         adult: Boolean,
-    ): Flow<List<RegionCount>>
+    ): Flow<List<RegionCount>> = titleRegionsFallbackRaw(
+        SqlArgs.query(
+            "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = :kind AND i.region IS NOT NULL " +
+                "AND i.region NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden) " +
+                "AND (:adult OR i.adult = 0) $KIDS_ONLY_I GROUP BY i.region",
+            mapOf("kind" to kind, "hidden" to hidden, "adult" to adult),
+        ),
+    )
 
     /**
      * Same as [liveRegions] when Settings has not yet remembered which countries exist ([AppSettings.seenRegions] empty):
      * walk the live channels and drop the hidden tags. Slower on a big playlist; only used until the first settle.
      */
-    @Query(
-        "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = 0 AND i.region IS NOT NULL " +
-            "AND i.region NOT IN (:hidden) AND ('g:0:' || i.groupName) NOT IN (:hidden) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
-            "GROUP BY i.region",
-    )
     fun liveRegionsFallback(
         hidden: List<String>,
         adult: Boolean,
-    ): Flow<List<RegionCount>>
+    ): Flow<List<RegionCount>> = liveRegionsFallbackRaw(
+        SqlArgs.query(
+            "SELECT i.region, COUNT(*) AS count FROM items i WHERE i.kind = 0 AND i.region IS NOT NULL " +
+                "AND i.region NOT IN (:hidden) AND ('g:0:' || i.groupName) NOT IN (:hidden) AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+                "GROUP BY i.region",
+            mapOf("hidden" to hidden, "adult" to adult),
+        ),
+    )
 
     /** Whether the playlist has any live channel marked adult, so the Adult filter is offered only where it finds some. */
     @Query("SELECT EXISTS(SELECT 1 FROM items WHERE kind = 0 AND adult = 1)")
@@ -90,4 +106,16 @@ interface LiveFilterDao {
     /** The kinds of programme on now ([com.tunedplayer.app.core.ProgrammeGenre.code]), for On now's chips. */
     @Query("SELECT DISTINCT genre FROM programmes WHERE stop > :now AND start <= :now AND genre > 0")
     suspend fun genresOnNow(now: Long): List<Int>
+
+    @RawQuery(observedEntities = [ItemEntity::class])
+    fun liveRegionsRaw(query: SupportSQLiteQuery): Flow<List<RegionCount>>
+
+    @RawQuery(observedEntities = [ItemEntity::class])
+    fun titleRegionsRaw(query: SupportSQLiteQuery): Flow<List<RegionCount>>
+
+    @RawQuery(observedEntities = [ItemEntity::class])
+    fun titleRegionsFallbackRaw(query: SupportSQLiteQuery): Flow<List<RegionCount>>
+
+    @RawQuery(observedEntities = [ItemEntity::class])
+    fun liveRegionsFallbackRaw(query: SupportSQLiteQuery): Flow<List<RegionCount>>
 }

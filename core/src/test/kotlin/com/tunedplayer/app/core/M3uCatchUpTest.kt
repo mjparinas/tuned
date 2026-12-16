@@ -57,6 +57,20 @@ class M3uCatchUpTest {
     }
 
     @Test
+    fun zeroOverridesTheHeader() {
+        for (field in listOf("timeshift", "catchup-days")) {
+            assertNull(M3uCatchUp.from(mapOf(field to "0"), mapOf("catchup" to "shift", "catchup-days" to "5")))
+        }
+    }
+
+    @Test
+    fun playlistWhitespaceAndBareTokensPreserveTheTitle() {
+        val info = M3uLines.parseExtInf("#EXTINF: -1\tgroup-title=\"News\" bare,Local News")
+        assertEquals("News", info.attributes["group-title"])
+        assertEquals("Local News", info.title)
+    }
+
+    @Test
     fun daysAreCappedAndDefaulted() {
         assertEquals(CatchUp.MAX_DAYS, M3uCatchUp.from(mapOf("catchup" to "shift", "catchup-days" to "30"), emptyMap())?.days)
         assertEquals(M3uCatchUp.UNKNOWN_DAYS, M3uCatchUp.from(mapOf("catchup" to "flussonic"), emptyMap())?.days)

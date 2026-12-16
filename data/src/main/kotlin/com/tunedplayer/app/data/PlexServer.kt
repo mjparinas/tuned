@@ -22,6 +22,8 @@ class PlexServer(
     val server: String,
     private val token: String,
 ) {
+    internal fun matches(credentials: Credentials) = server == credentials.server && token == credentials.password
+
     val product: MediaServer.Product = MediaServer.Product.Plex
 
     /** True when the server accepts the token. */

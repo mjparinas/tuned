@@ -84,14 +84,23 @@ object ChannelCopies {
      * not a tag ("SKY SPORTS NEWS HQ" is a channel). A name with no tag is [UNKNOWN].
      */
     fun picture(name: String): Int {
-        val text = trailingBrackets.replace(Platform.compatible(name), "").uppercase()
+        val normalized = Platform.compatible(name).uppercase()
         var best: Int? = null
+        trailingBrackets.find(normalized)?.value?.let { tail ->
+            val inner = tail.replace(bracketChars, " ")
+            for (token in inner.split(' ', '\t').filter { it.isNotEmpty() }) {
+                tiers[token]?.let { tier -> best = maxOf(best ?: tier, tier) }
+            }
+        }
+        val text = trailingBrackets.replace(normalized, "")
         for (token in text.split(' ', '\t').filter { it.isNotEmpty() }.asReversed()) {
             val tier = tiers[token] ?: if (token in neutralTags) continue else break
             best = maxOf(best ?: tier, tier)
         }
         return best ?: UNKNOWN
     }
+
+    private val bracketChars = Regex("""[\[\]()]""")
 
     const val SD = 0
     const val UNKNOWN = 1

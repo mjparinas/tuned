@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.HiddenGroups
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ItemTags
 import com.tunedplayer.app.data.db.ProgrammeEntity
@@ -40,11 +41,12 @@ class HiddenPurgeTest {
         )
         db.programmes().insertAll(
             listOf(
-                ProgrammeEntity(0, "cnn", 1, 2, "News", null, 0),
+                ProgrammeEntity(0, "cnn", 1, 2, "Pokémon: Spider-Man", null, 0),
                 ProgrammeEntity(0, "tf1", 1, 2, "Journal", null, 0),
             ),
         )
 
+        GuideSearchIndex.fillIfMissing(db)
         val prefs =
             AppSettings(
                 skipHiddenAtImport = true,
@@ -64,6 +66,8 @@ class HiddenPurgeTest {
                 .sorted()
         assertEquals(listOf("US CNN"), names)
         assertEquals(1, db.programmes().count())
+        val hits = GuideSearchIndex.search(db, "pokemon spiderman", 1, emptyList(), adult = false, limit = 10)
+        assertEquals(listOf("Pokémon: Spider-Man"), hits.map { it.title })
     }
 
     @Test

@@ -66,8 +66,12 @@ object SportsDb {
         val left = sideTokens(sides.left, kind)
         val right = sideTokens(sides.right, kind)
         if (left.isEmpty() || right.isEmpty()) return 0
-        val a = overlap(left, home) + overlap(right, away)
-        val b = overlap(left, away) + overlap(right, home)
+        val lh = overlap(left, home)
+        val ra = overlap(right, away)
+        val la = overlap(left, away)
+        val rh = overlap(right, home)
+        val a = if (lh > 0 && ra > 0) lh + ra else 0
+        val b = if (la > 0 && rh > 0) la + rh else 0
         return maxOf(a, b)
     }
 

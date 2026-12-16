@@ -33,10 +33,12 @@ import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -111,30 +113,35 @@ internal class ForYouViewModel(
             .map { TimeOfDayChannels.bucketAt(it) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, TimeOfDayChannels.bucketAt(System.currentTimeMillis()))
 
-    val continueRows: StateFlow<List<ContinueRow>?> =
-        filters
-            .flatMapLatest { (hidden, adult) ->
-                combine(
-                    items.continueWatching(ContentKind.MOVIE.code, hidden, adult),
-                    items.continueWatching(ContentKind.SERIES.code, hidden, adult),
-                ) { films, episodes ->
-                    (films + episodes).sortedByDescending { it.watchedAt }.take(SHELF)
-                }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private fun watchingRows(
+        hidden: List<String>,
+        adult: Boolean,
+    ) = combine(
+        items.continueWatching(ContentKind.MOVIE.code, hidden, adult),
+        items.continueWatching(ContentKind.SERIES.code, hidden, adult),
+    ) { films, episodes ->
+        (films + episodes).sortedByDescending { it.watchedAt }.take(SHELF)
+    }
 
-    val favouriteFilms: StateFlow<List<ShelfTitle>?> =
+    private val filmRows =
         container.db
             .library()
             .favouriteFilms()
             .map { rows -> rows.take(SHELF).map { it.toFilmShelf() } }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val favouriteShows: StateFlow<List<ShelfTitle>?> =
+    private val showRows =
         container.db
             .library()
             .favouritesNewest()
             .mapLatest { favs -> favouriteShowShelves(favs.map { it.itemId }) }
+
+    val continueRows: StateFlow<List<ContinueRow>?> =
+        filters
+            .flatMapLatest { (hidden, adult) -> watchingRows(hidden, adult) }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val favouriteFilms: StateFlow<List<ShelfTitle>?> = filmRows.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val favouriteShows: StateFlow<List<ShelfTitle>?> = showRows.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Shows opened before that gained episodes after a refresh (docs/decisions/home.md § New for you). */
     val newForYou: StateFlow<List<ShelfTitle>?> =
@@ -194,6 +201,7 @@ internal class ForYouViewModel(
                 }
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private var definitions = emptyList<HomeCarousels.Carousel>()
     val events = MutableStateFlow<List<Events.Event>?>(null)
     val watchlist = MutableStateFlow<List<ShelfTitle>>(emptyList())
     val trendingMovies = MutableStateFlow<List<ShelfTitle>>(emptyList())
@@ -253,22 +261,11 @@ internal class ForYouViewModel(
     }
 
     init {
-        viewModelScope.launchSafely("ForYou") {
-            now.collect { at ->
-                val next = container.events.events(at)
-                events.value = next
-                // Independently filtered Live events carousels stay in step with the guide (local; no stream).
-                refreshLiveEventShelves(next)
-            }
-        }
         viewModelScope.launchSafely("ForYou", onError = { networkDone.value = true }) {
-            if (!wantsNetwork()) {
-                networkDone.value = true
-                return@launchSafely
-            }
-            container.quietStart.await()
-            fillFromNetwork()
-            networkDone.value = true
+            container.settings.settings
+                .map { it.shelfContext() }
+                .distinctUntilChanged()
+                .collectLatest { context -> watchShelves(context) }
         }
         // Genre masks fill in the background once favourite genres are set, so shelves grow as TMDB answers (Room first).
         viewModelScope.launchSafely("ForYou") {
@@ -304,23 +301,54 @@ internal class ForYouViewModel(
         }
     }
 
-    private suspend fun wantsNetwork(): Boolean {
-        val trakt = container.trakt
-        if (container.metadata.hasKey() || (trakt.available && trakt.signedIn)) return true
-        val profileId =
-            container.settings.settings
-                .first()
-                .profileId
-        return HomeCarousels.visible(container.homeCarousels.get(profileId)).isNotEmpty()
+    private suspend fun watchShelves(context: ShelfContext) = coroutineScope {
+        clearShelves()
+        events.value = null
+        launchSafely("ForYou") {
+            now.collect { at ->
+                events.value = attempt("ForYou", "Could not read live events") { container.events.events(at) }.getOrNull().orEmpty()
+                refreshLiveEventShelves()
+            }
+        }
+        container.homeCarousels
+            .flow(context.profileId)
+            .combine(container.trakt.session) { stored, session -> stored to session }
+            .collectLatest { (stored, _) ->
+                clearShelves()
+                definitions = HomeCarousels.visible(stored)
+                refreshLiveEventShelves()
+                attempt("ForYou", "Couldn't fill Home shelves") {
+                    container.quietStart.await()
+                    fillFromNetwork(context)
+                }
+                networkDone.value = true
+            }
     }
 
-    private suspend fun fillFromNetwork() {
-        val settings = container.settings.settings.first()
-        val hidden = settings.hiddenKeys()
-        val adult = settings.showAdult
-        val profileId = settings.profileId
-        // Collections and Live events match the playlist / guide only — paint them before Trakt or TMDB.
-        customShelves.value = loadCustomShelves(profileId, hidden, adult)
+    private fun clearShelves() {
+        networkDone.value = false
+        definitions = emptyList()
+        customShelves.value = emptyList()
+        watchlist.value = emptyList()
+        trendingMovies.value = emptyList()
+        trendingShows.value = emptyList()
+        becauseYouWatched.value = emptyList()
+        becauseYouSeed.value = null
+        moreWith.value = emptyList()
+        moreWithPerson.value = null
+    }
+
+    private suspend fun fillFromNetwork(context: ShelfContext) {
+        val hidden = context.hidden
+        val adult = context.adult
+        val titles =
+            definitions.filter { it.kind != HomeCarousels.Kind.LIVE_EVENTS }.mapNotNull { def ->
+                attempt("ForYou", "Couldn't fill custom Home carousel ${def.id}") {
+                    val rows = titlesFor(def, hidden, adult)
+                    if (rows.isEmpty()) null else CustomShelf(def.id, def.title, titles = rows, coverUrl = def.coverUrl)
+                }.getOrNull()
+            }
+        refreshLiveEventShelves(titles)
         val trakt = container.trakt
         if (trakt.available && trakt.signedIn) {
             val films = trakt.watchlist(shows = false).orEmpty()
@@ -328,60 +356,21 @@ internal class ForYouViewModel(
             watchlist.value = (matchMovies(films, hidden, adult) + matchShows(series, hidden, adult)).take(SHELF)
         }
         if (container.metadata.hasKey()) {
-            fillBecauseYouWatched(hidden, adult)
-            fillMoreWith(hidden, adult)
+            // Await fresh Room answers together. A StateFlow may still replay the previous profile on a switch.
+            val sources =
+                combine(watchingRows(hidden, adult), filmRows, showRows) { rows, films, series ->
+                    RecommendationSources(rows, films, series)
+                }.first()
+            fillBecauseYouWatched(hidden, adult, sources)
+            fillMoreWith(hidden, adult, sources)
             trendingMovies.value = matchMovies(container.metadata.trendingWanted(tv = false), hidden, adult)
             trendingShows.value = matchShows(container.metadata.trendingWanted(tv = true), hidden, adult)
         }
     }
 
-    private suspend fun loadCustomShelves(
-        profileId: Long,
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<CustomShelf> {
-        val defs = HomeCarousels.visible(container.homeCarousels.get(profileId))
-        if (defs.isEmpty()) return emptyList()
-        val guide = events.value.orEmpty()
-        return defs.mapNotNull { def ->
-            attempt("ForYou", "Couldn't fill custom Home carousel ${def.id}") {
-                when (def.kind) {
-                    HomeCarousels.Kind.LIVE_EVENTS -> {
-                        val matched = Events.matching(guide, def.eventQuery).take(SHELF)
-                        if (matched.isEmpty()) null else CustomShelf(def.id, def.title, events = matched)
-                    }
-
-                    else -> {
-                        val titles = titlesFor(def, hidden, adult)
-                        if (titles.isEmpty()) {
-                            null
-                        } else {
-                            CustomShelf(def.id, def.title, titles = titles, coverUrl = def.coverUrl)
-                        }
-                    }
-                }
-            }.getOrNull()
-        }
-    }
-
-    /** Rebuilds only the Live events custom shelves when the guide ticks, keeping title shelves. */
-    private suspend fun refreshLiveEventShelves(guide: List<Events.Event>) {
-        val profileId =
-            container.settings.settings
-                .first()
-                .profileId
-        val defs = HomeCarousels.visible(container.homeCarousels.get(profileId)).filter { it.kind == HomeCarousels.Kind.LIVE_EVENTS }
-        if (defs.isEmpty() && customShelves.value.none { it.events.isNotEmpty() }) return
-        val kept = customShelves.value.filter { it.events.isEmpty() }
-        val live =
-            defs.mapNotNull { def ->
-                val matched = Events.matching(guide, def.eventQuery).take(SHELF)
-                if (matched.isEmpty()) null else CustomShelf(def.id, def.title, events = matched)
-            }
-        // Keep Custom Home order: interleave by re-reading all visible defs' positions.
-        val order = HomeCarousels.visible(container.homeCarousels.get(profileId)).map { it.id }
-        val byId = (kept + live).associateBy { it.id }
-        customShelves.value = order.mapNotNull { byId[it] }
+    // Re-read the latest guide after suspended title lookups, preserving the profile's carousel order.
+    private fun refreshLiveEventShelves(titles: List<CustomShelf> = customShelves.value) {
+        customShelves.value = orderedCustomShelves(definitions, titles, events.value.orEmpty(), SHELF)
     }
 
     private suspend fun titlesFor(
@@ -480,6 +469,7 @@ internal class ForYouViewModel(
     private suspend fun fillBecauseYouWatched(
         hidden: List<String>,
         adult: Boolean,
+        sources: RecommendationSources,
     ) {
         data class Candidate(
             val name: String,
@@ -491,9 +481,7 @@ internal class ForYouViewModel(
             name: String,
             tv: Boolean,
         ) = Candidate(name, tv, container.metadata.knownId(name, tv))
-        val watching = continueRows.value.orEmpty()
-        val films = favouriteFilms.value.orEmpty()
-        val series = favouriteShows.value.orEmpty()
+        val (watching, films, series) = sources
         val seeds =
             BecauseYou.seeds(
                 watching.map { candidate(it.showName ?: it.name, tv = it.showName != null) },
@@ -525,6 +513,7 @@ internal class ForYouViewModel(
     private suspend fun fillMoreWith(
         hidden: List<String>,
         adult: Boolean,
+        sources: RecommendationSources,
     ) {
         data class TitleCast(
             val cast: List<MoreWith.CastRef>,
@@ -546,9 +535,7 @@ internal class ForYouViewModel(
                     }
             return TitleCast(members)
         }
-        val watching = continueRows.value.orEmpty()
-        val films = favouriteFilms.value.orEmpty()
-        val series = favouriteShows.value.orEmpty()
+        val (watching, films, series) = sources
         val people =
             MoreWith.people(
                 watching.map { titleCast(it.showName ?: it.name, tv = it.showName != null) },
@@ -658,6 +645,23 @@ internal data class CustomShelf(
     val coverUrl: String = "",
 )
 
+internal fun orderedCustomShelves(
+    definitions: List<HomeCarousels.Carousel>,
+    titles: List<CustomShelf>,
+    guide: List<Events.Event>,
+    limit: Int,
+): List<CustomShelf> {
+    val byId = titles.filter { it.events.isEmpty() }.associateBy { it.id }
+    return definitions.mapNotNull { def ->
+        if (def.kind == HomeCarousels.Kind.LIVE_EVENTS) {
+            val matched = Events.matching(guide, def.eventQuery).take(limit)
+            if (matched.isEmpty()) null else CustomShelf(def.id, def.title, events = matched)
+        } else {
+            byId[def.id]
+        }
+    }
+}
+
 /** One hero page: the picture, the line under the title, and what More info opens. */
 internal data class HeroSlide(
     val key: String,
@@ -677,6 +681,12 @@ internal data class HeroSlide(
     val showKey: String?,
     val lookupName: String,
     val tv: Boolean,
+)
+
+private data class RecommendationSources(
+    val watching: List<ContinueRow>,
+    val films: List<ShelfTitle>,
+    val shows: List<ShelfTitle>,
 )
 
 private data class Sources(

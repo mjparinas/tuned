@@ -20,6 +20,7 @@ import com.tunedplayer.app.diagnostics.logFailures
 import com.tunedplayer.app.ui.SyncText
 import com.tunedplayer.app.updates.UpdateNotice
 import com.tunedplayer.app.widget.Widgets
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 class SyncWorker(
@@ -33,7 +34,13 @@ class SyncWorker(
     /** Ends a first download that stops moving, so the screen shows an error and Retry instead of spinning on. */
     private val watchdog = StallWatchdog(StallWatchdog.FIRST_DOWNLOAD_LIMIT_MS, SystemClock::elapsedRealtime)
 
-    override suspend fun doWork(): Result = logFailures(
+    override suspend fun doWork(): Result {
+        val container = applicationContext.container
+        container.quietStart.await()
+        return container.session.refreshLock.withLock { runRefresh() }
+    }
+
+    private suspend fun runRefresh(): Result = logFailures(
         TAG,
         failed = {
             // Not a network failure (an unreadable answer, a bug): still said on the screen, never a silent spinner.
@@ -52,8 +59,6 @@ class SyncWorker(
     private suspend fun refresh(): Result {
         val container = applicationContext.container
         val startedAt = SystemClock.elapsedRealtime()
-        // A refresh the person asked for opens this at once ([QuietStart.openNow]); a scheduled one waits for the first screen.
-        container.quietStart.await()
         val first = inputData.getBoolean(KEY_FIRST, false)
         val mode = inputData.getString(KEY_MODE) ?: MODE_ALL
         val guideOnly = mode == MODE_GUIDE

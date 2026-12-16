@@ -40,9 +40,17 @@ object XtreamUrls {
         username: String,
         password: String,
     ): String {
+        val secrets =
+            listOf(password, username)
+                .flatMap { raw ->
+                    val encoded = enc(raw)
+                    listOf(raw, encoded, encoded.replace("+", "%20"))
+                }.filter { it.length >= 2 }
+                .distinct()
+                .sortedByDescending { it.length }
         var out = text
-        for (secret in listOf(password, enc(password), username, enc(username))) {
-            if (secret.length >= 2) out = out.replace(secret, "•••")
+        for (secret in secrets) {
+            out = out.replace(secret, "•••")
         }
         return out
     }

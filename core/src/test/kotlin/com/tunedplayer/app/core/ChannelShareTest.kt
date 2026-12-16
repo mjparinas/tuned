@@ -25,11 +25,17 @@ class ChannelShareTest {
             "http://p/play?username={user}&password={pass}",
             ChannelShare.hideLogin("http://p/play?username=sam&password=s3cret", "sam", "s3cret"),
         )
+        assertEquals(
+            "http://p/play?username={user}&password={pass}|User-Agent=VLC",
+            ChannelShare.hideLogin("http://p/play?username=sam&password=s3cret|User-Agent=VLC", "sam", "s3cret"),
+        )
         assertEquals("http://p/play.m3u8", ChannelShare.hideLogin("http://p/play.m3u8", "", ""))
     }
 
     @Test
     fun aDeviceFillsItsOwnLoginBackIn() {
+        assertEquals("http://p/live/x/a%2Fb%20c/1", ChannelShare.showLogin("http://p/live/{login}/1", "x", "a/b c"))
+        assertEquals("http://p/live/{login}/1", ChannelShare.hideLogin("http://p/live/x/a%2Fb%20c/1", "x", "a/b c"))
         val links =
             listOf(
                 "http://p.example:8080/live/sam/s3cr&t/101.ts",

@@ -27,7 +27,16 @@ class ChannelEditor(
         name: String?,
         logo: String?,
     ) = db.withTransaction {
-        val item = db.items().get(itemId) ?: return@withTransaction
+        val item = db.items().get(itemId)
+        if (item == null) {
+            // A restore can precede the first playlist. ChannelEdits fills in the originals on import.
+            if (name == null && logo == null) {
+                edits.delete(itemId)
+            } else {
+                edits.upsert(ChannelEditEntity(itemId, name, logo, "", null))
+            }
+            return@withTransaction
+        }
         val old = edits.get(itemId)
         val originalName = old?.originalName ?: item.name
         val originalLogo = if (old != null) old.originalLogo else item.logo

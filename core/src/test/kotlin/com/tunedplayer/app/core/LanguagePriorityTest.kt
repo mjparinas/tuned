@@ -49,5 +49,14 @@ class LanguagePriorityTest {
             Track("en-US"),
             LanguagePriority.firstMatch(listOf("en"), listOf(Track("en-US"), Track("fr"))) { it.language },
         )
+        assertNull(LanguagePriority.firstMatch(listOf("es"), listOf(Track("est"))) { it.language })
+        assertEquals(
+            Track("spa"),
+            LanguagePriority.firstMatch(listOf("es"), listOf(Track("est"), Track("spa"))) { it.language },
+        )
+        assertEquals(
+            Track("zh-hant"),
+            LanguagePriority.firstMatch(listOf("zh-hant"), listOf(Track("zh-hans"), Track("zh-hant"))) { it.language },
+        )
     }
 }

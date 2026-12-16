@@ -54,10 +54,9 @@ class PlayerRemote(
     private var pending: Job? = null
 
     fun onKey(event: KeyEvent): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN) return false
         val remap = hooks.remap()
         if (RemoteRemap.isPlayPause(event.keyCode)) return playPause(event, remap.doublePlayPause)
-        if (!hooks.isLive()) return false
+        if (!hooks.isLive() || playerView.isControllerFullyVisible) return false
         return liveDpad(event, remap)
     }
 
@@ -71,11 +70,19 @@ class PlayerRemote(
         target: Shortcut,
     ): Boolean {
         if (target == Shortcut.DEFAULT) return false
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return true
+        val key = event.keyCode
         pending?.cancel()
         val kind =
             detector.onDown(event.keyCode, event.repeatCount, mayDouble = true)
                 ?: return waitForDouble(event.keyCode) {
-                    playerView.player?.let { p -> if (p.isPlaying) p.pause() else p.play() }
+                    playerView.player?.let { p ->
+                        when (key) {
+                            KeyEvent.KEYCODE_MEDIA_PLAY -> p.play()
+                            KeyEvent.KEYCODE_MEDIA_PAUSE -> p.pause()
+                            else -> if (p.playWhenReady) p.pause() else p.play()
+                        }
+                    }
                 }
         if (kind == PressKind.DOUBLE) RemoteShortcutKeys.openFromActivity(activity, target)
         return true
@@ -87,19 +94,30 @@ class PlayerRemote(
     ): Boolean {
         val key = event.keyCode
         val mayDouble = RemoteRemap.delaysPress(remap, key)
-        val kind =
-            detector.onDown(key, event.repeatCount, mayDouble)
-                ?: return if (mayDouble) {
-                    waitForDouble(key) { runSlot(RemoteRemap.liveSlot(key, PressKind.PRESS), remap) }
-                } else {
-                    false
-                }
-        val slot = RemoteRemap.liveSlot(key, kind) ?: return false
-        val mapped = remap.action(slot)
-        if (mapped == LiveAction.DEFAULT && kind == PressKind.PRESS) return false
-        if (mapped == LiveAction.DEFAULT) return true
-        runAction(mapped)
+        val mayLong = RemoteRemap.delaysLong(remap, key)
+        val slotPress = RemoteRemap.liveSlot(key, PressKind.PRESS) ?: return false
+        if (!mayDouble && !mayLong && remap.action(slotPress) == LiveAction.DEFAULT) return false
+        val kind = gesture(event, mayDouble, mayLong)
+        if (kind == null) {
+            val waitAfter = if (mayLong) KeyEvent.ACTION_UP else KeyEvent.ACTION_DOWN
+            if (detector.waiting && event.action == waitAfter && event.repeatCount == 0) {
+                waitForDouble(key) { if (!playerView.isControllerFullyVisible) runSlot(slotPress, remap) }
+            }
+            return true
+        }
+        runSlot(RemoteRemap.liveSlot(key, kind), remap)
         return true
+    }
+
+    private fun gesture(
+        event: KeyEvent,
+        mayDouble: Boolean,
+        mayLong: Boolean,
+    ): PressKind? {
+        if (event.action == KeyEvent.ACTION_UP) return detector.onUp(event.keyCode)
+        if (event.action != KeyEvent.ACTION_DOWN || (event.repeatCount != 0 && !mayLong)) return null
+        pending?.cancel()
+        return detector.onDown(event.keyCode, event.repeatCount, mayDouble, mayLong)
     }
 
     private fun waitForDouble(
@@ -198,6 +216,8 @@ class PlayerRemote(
 
         fun refresh(player: ExoPlayer?) {
             player?.let { p ->
+                p.stop()
+                p.seekToDefaultPosition()
                 p.prepare()
                 p.playWhenReady = true
             }

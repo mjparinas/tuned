@@ -84,7 +84,7 @@ object EpisodeCollapse {
         }
         db.withTransaction {
             deferred.chunked(BATCH).forEach { db.deferred().insertAll(it) }
-            db.shows().deleteItems(episodes.map { it.id })
+            episodes.chunked(BATCH).forEach { batch -> db.shows().deleteItems(batch.map { it.id }) }
             db.shows().insertEpisodes(listOf(standIn))
         }
     }

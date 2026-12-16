@@ -9,6 +9,7 @@ import com.tunedplayer.app.core.KidsContent
 import com.tunedplayer.app.core.Placeholders
 import com.tunedplayer.app.core.RoundTheClock
 import com.tunedplayer.app.core.Search
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
@@ -74,7 +75,7 @@ class LibraryCountDaoTest {
             ),
         )
         val regions = (0 until 120).map { "R$it" }
-        val groups = (0 until 298).map { "g:1:Filler $it" } + listOf("g:0:Sports", "g:2:Drama")
+        val groups = (0 until 1298).map { "g:1:Filler $it" } + listOf("g:0:Sports", "g:2:Drama")
         val switches = listOf(ChannelScan.HIDDEN_KEY, Placeholders.HIDDEN_KEY, RoundTheClock.HIDDEN_KEY)
         statements.clear()
 
@@ -87,6 +88,77 @@ class LibraryCountDaoTest {
         assertTrue(counted.isNotEmpty(), "No count statement was recorded")
         val worst = counted.maxOf { sql -> sql.count { it == '?' } }
         assertTrue(worst <= SQLITE_ANDROID_11_MAX_VARIABLES, "A count bound $worst variables")
+    }
+
+    @Test
+    fun repeatedFiltersKeepTheLastGroupAndStayWithinTheBindLimit() = runBlocking {
+        val group = "Sports | 100%7C"
+        val hidden = List(1500) { "g:0:Filler $it" } + "g:0:$group"
+        db.items().insertAll(listOf(item(1, 0, false), item(2, 0, false, group = group)))
+        statements.clear()
+        assertEquals(listOf(GroupCount("Group", 1)), db.items().groups(0, hidden, false).first())
+        assertEquals(listOf(1L), db.channelScan().channels(hidden, false))
+        assertEquals(
+            listOf(1L),
+            db
+                .library()
+                .recentlyAdded(0, hidden, false)
+                .first()
+                .map { it.id },
+        )
+        assertBounded()
+    }
+
+    @Test
+    fun largeIdListsKeepExactIdsAndDoNotRepeatRowsAcrossBatches() = runBlocking {
+        val ids = List(1500) { Long.MAX_VALUE - it } + Long.MIN_VALUE
+        val ends = listOf(ids.first(), ids.last())
+        db.items().insertAll(ends.map { item(it, 1, false) })
+        db.library().markWatched(ends)
+        statements.clear()
+        assertEquals(
+            ends.sorted(),
+            db
+                .items()
+                .getAll(ids + ids.first())
+                .map { it.id }
+                .sorted(),
+        )
+        assertEquals(
+            ends.sorted(),
+            db
+                .library()
+                .progressFor(ids)
+                .first()
+                .map { it.itemId }
+                .sorted(),
+        )
+        db.library().markUnwatched(ids)
+        assertTrue(
+            db
+                .library()
+                .progressFor(ids)
+                .first()
+                .isEmpty(),
+        )
+        db.items().deleteIds(ids)
+        assertEquals(0, db.items().count())
+        assertBounded()
+    }
+
+    @Test
+    fun collapseDeletesALongSeriesInBatches() = runBlocking {
+        db.items().insertAll(List(1100) { item(it + 1L, 2, false, showKey = "series") })
+        statements.clear()
+        EpisodeCollapse.collapseShow(db, "series")
+        assertEquals(1100, db.deferred().count())
+        assertEquals(1, db.items().count())
+        assertBounded()
+    }
+
+    private fun assertBounded() {
+        val worst = synchronized(statements) { statements.maxOf { sql -> sql.count { it == '?' } } }
+        assertTrue(worst <= SQLITE_ANDROID_11_MAX_VARIABLES, "A statement bound $worst variables")
     }
 
     private fun item(

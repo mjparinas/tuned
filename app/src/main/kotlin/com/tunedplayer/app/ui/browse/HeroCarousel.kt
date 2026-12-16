@@ -187,20 +187,7 @@ internal fun HeroCarousel(
                 .fillMaxSize()
                 .clip(HeroShape)
                 .focusRing(HeroShape, MaterialTheme.colorScheme.primary)
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown || slides.size < 2) return@onPreviewKeyEvent false
-                    val delta =
-                        when (event.key) {
-                            Key.DirectionRight -> 1
-                            Key.DirectionLeft -> -1
-                            else -> return@onPreviewKeyEvent false
-                        }
-                    scope.launch {
-                        val next = (page + delta + slides.size) % slides.size
-                        if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
-                    }
-                    true
-                }.pointerInput(slides.size) {
+                .pointerInput(slides.size) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
                         paused = true
@@ -237,6 +224,11 @@ internal fun HeroCarousel(
             HeroCopy(
                 slide,
                 television = tv,
+                onPage = { next ->
+                    scope.launch {
+                        if (still) pager.scrollToPage(next) else pager.animateScrollToPage(next)
+                    }
+                },
                 onPlay = { onPlay(slide) },
                 onMore = { onMoreInfo(slide) },
                 start = start,
@@ -264,6 +256,7 @@ private fun rememberHeroTint(
 private fun HeroCopy(
     slide: HeroSlide,
     television: Boolean,
+    onPage: (Int) -> Unit,
     onPlay: () -> Unit,
     onMore: () -> Unit,
     start: StartFocus,
@@ -276,6 +269,14 @@ private fun HeroCopy(
     // A clear stream: Continue watching's episode or film, or a favourite/popular film. A show-only slide keeps
     // More info as the only button (episode pick still needs the title page).
     val playable = slide.itemId != null
+
+    fun Modifier.navigateHero(play: Boolean): Modifier = onPreviewKeyEvent { event ->
+        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        val next = heroRemotePage(page, count, playable, play, event.key) ?: return@onPreviewKeyEvent false
+        onPage(next)
+        true
+    }
+
     val resume = playable && slide.badge == R.string.for_you_hero_continue
     // On a short 16:9 TV the phone padding and denser copy make this column taller than the hero band, so the
     // clipped top (badge, title, picture) vanishes and only Play stays visible. Keep the copy tight on television.
@@ -323,6 +324,7 @@ private fun HeroCopy(
                     onClick = onPlay,
                     modifier =
                         Modifier
+                            .navigateHero(play = true)
                             .focusGrow()
                             .startFocus(start)
                             .focusRing(CircleShape, MaterialTheme.colorScheme.primary)
@@ -337,6 +339,7 @@ private fun HeroCopy(
                     colors = ButtonDefaults.textButtonColors(contentColor = ink),
                     modifier =
                         Modifier
+                            .navigateHero(play = false)
                             .focusGrow()
                             .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
                 ) {
@@ -347,6 +350,7 @@ private fun HeroCopy(
                     onClick = onMore,
                     modifier =
                         Modifier
+                            .navigateHero(play = false)
                             .focusGrow()
                             .startFocus(start)
                             .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
@@ -476,3 +480,16 @@ internal fun heroNextPage(
     settled: Int,
     slideCount: Int,
 ): Int = (settled + 1) % slideCount
+
+/** Let Compose move between buttons and back to the rail at the first page. */
+internal fun heroRemotePage(
+    page: Int,
+    count: Int,
+    playable: Boolean,
+    playFocused: Boolean,
+    key: Key,
+): Int? = when {
+    key == Key.DirectionLeft && (!playable || playFocused) && page > 0 -> page - 1
+    key == Key.DirectionRight && !playFocused && page < count - 1 -> page + 1
+    else -> null
+}

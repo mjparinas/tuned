@@ -30,6 +30,9 @@ class EmbyServer(
 
     @Volatile private var userId: String? = null
 
+    internal fun matches(credentials: Credentials) =
+        server == credentials.server && username == credentials.username && password == credentials.password
+
     /** Signs in. False when the server turns the login away. */
     fun signIn(): Boolean {
         synchronized(this) {
@@ -201,6 +204,7 @@ class EmbyServer(
     private fun get(
         path: String,
         query: Map<String, String>,
+        retry: Boolean = true,
     ): JsonElement? {
         val access = token
         val url =
@@ -217,10 +221,11 @@ class EmbyServer(
                 .get()
                 .build()
         return http.newCall(request).execute().use { response ->
-            if (response.code == 401) {
+            if (response.code == 401 && retry) {
+                response.close()
                 // Token expired: sign in again once.
                 if (!signIn()) throw IOException("Login refused")
-                return get(path, query)
+                return get(path, query, retry = false)
             }
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             js(response.body.string().take(MAX_LARGE))

@@ -15,16 +15,13 @@ import com.tunedplayer.app.core.RoundTheClock
 import com.tunedplayer.app.core.ScanEngine
 import com.tunedplayer.app.core.StreamLink
 import com.tunedplayer.app.data.db.ChannelScanEntity
+import com.tunedplayer.app.data.db.SQL_ID_BATCH
 import com.tunedplayer.app.data.db.TunedDatabase
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -101,7 +98,10 @@ class ChannelScanner(
             .build()
     }
 
-    suspend fun scan(progress: (LiveStats) -> Unit): ScanEngine.Result {
+    suspend fun scan(
+        lease: ScanLease,
+        progress: (LiveStats) -> Unit,
+    ): ScanEngine.Result {
         releaseEventChannels()
         val s = settings.settings.first()
         // Hidden-by-scan channels are scanned too (to bring them back); empty event slots never play, so they aren't.
@@ -113,7 +113,7 @@ class ChannelScanner(
                 )
         val channels = db.channelScan().channels(hidden, s.showAdult)
         val agent = s.userAgent.ifBlank { "Tuned/${BuildConfig.VERSION_NAME}" }
-        val io = DeviceIo(agent, progress)
+        val io = DeviceIo(agent, lease, progress)
         val result = ScanEngine(io).run(channels, db.channelScan().knownGood())
         context.scanStore.edit { p ->
             p[K.at] = System.currentTimeMillis()
@@ -170,7 +170,7 @@ class ChannelScanner(
                 .hiddenNames()
                 .filter { neverHide(it.name, it.groupName) }
                 .map { it.itemId }
-        if (ids.isNotEmpty()) db.channelScan().unhide(ids)
+        ids.chunked(SQL_ID_BATCH).forEach { db.channelScan().unhide(it) }
     }
 
     /** Saves what a scan or the player found. Sports, PPV, event and radio channels are never hidden. */
@@ -190,6 +190,7 @@ class ChannelScanner(
 
     private inner class DeviceIo(
         private val agent: String,
+        private val lease: ScanLease,
         private val onProgress: (LiveStats) -> Unit,
     ) : ScanEngine.Io {
         var working = 0
@@ -214,7 +215,7 @@ class ChannelScanner(
                     } catch (_: IOException) {
                         return Failure.CONNECTION
                     }
-                val look = interruptible { calls -> look(url, calls, link.headers) }
+                val look = lease.probe(busy, client) { calls -> look(url, calls, link.headers) }
                 if (look != null) return look.failure
                 // The player opened or a download started mid-look: wait, then look again.
             }
@@ -272,22 +273,6 @@ class ChannelScanner(
             done: Int,
             total: Int,
         ) = onProgress(LiveStats(done, total, working, failed, hidden, restored))
-
-        /** Runs [block] with a call that is cancelled if the player opens; null when that happened. */
-        private suspend fun <T> interruptible(block: (Call.Factory) -> T): T? = coroutineScope {
-            var cut = false
-            val calls = mutableListOf<Call>()
-            val factory = Call.Factory { req -> client.newCall(req).also { synchronized(calls) { calls += it } } }
-            val watcher =
-                launch {
-                    busy.first { it }
-                    cut = true
-                    synchronized(calls) { calls.forEach(Call::cancel) }
-                }
-            val result = withContext(Dispatchers.IO) { block(factory) }
-            watcher.cancel()
-            if (cut) null else result
-        }
 
         /** The playlist's own headers for the stream (a user agent or referrer it asks for) win over the app's. */
         private fun request(

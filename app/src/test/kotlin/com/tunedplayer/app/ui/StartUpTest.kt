@@ -29,4 +29,13 @@ class StartUpTest {
     fun `the setting off never starts on it`() {
         assertFalse(AppSettings(startOnLastChannel = false, profileCount = 1).startsOnLastChannel())
     }
+
+    @Test
+    fun `remote shortcuts respect the kids profile`() {
+        val kids = AppSettings(kidsProfile = true)
+        assertFalse(kids.allowsShortcut(RemoteShortcutKeys.SETTINGS))
+        assertFalse(kids.allowsShortcut(RemoteShortcutKeys.PROFILES))
+        assertTrue(kids.allowsShortcut(RemoteShortcutKeys.WHOS_WATCHING))
+        assertTrue(AppSettings().allowsShortcut(RemoteShortcutKeys.SETTINGS))
+    }
 }

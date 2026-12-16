@@ -2,7 +2,7 @@ package com.tunedplayer.app.player
 
 import android.content.Context
 import androidx.media3.common.C
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.Player
 import com.tunedplayer.app.AppContainer
 import com.tunedplayer.app.core.CloudSync
 import com.tunedplayer.app.data.Incognito
@@ -39,7 +39,7 @@ internal class PlaybackProgress(
     }
 
     suspend fun saveProgressEvery(
-        exo: ExoPlayer,
+        exo: Player,
         context: Context,
     ) {
         while (true) {
@@ -49,7 +49,7 @@ internal class PlaybackProgress(
     }
 
     suspend fun saveProgress(
-        exo: ExoPlayer,
+        exo: Player,
         context: Context? = null,
     ) {
         if (!Incognito.allowsHistoryWrites()) return
@@ -69,7 +69,7 @@ internal class PlaybackProgress(
 
     /** Outlives the activity, so the last position is saved and synced even as it closes. */
     fun saveOnStop(
-        exo: ExoPlayer,
+        exo: Player,
         context: Context,
     ) {
         if (!Incognito.allowsHistoryWrites()) return

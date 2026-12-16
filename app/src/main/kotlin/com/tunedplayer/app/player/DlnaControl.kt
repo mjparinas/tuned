@@ -14,9 +14,9 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.loggingHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -40,7 +40,7 @@ class DlnaControl(
     private val router = MediaRouter.getInstance(context)
 
     /** Commands go one at a time and in order, so a quick change of channel can't overtake itself. */
-    private val sending = Mutex()
+    private var sending: Job? = null
     private var controlUrl: String? = null
 
     val active get() = controlUrl != null
@@ -61,7 +61,7 @@ class DlnaControl(
                 reason: Int,
             ) {
                 if (route.isDlna() && active) {
-                    send(Dlna.stop(), "Stop")
+                    send(Dlna.stop(), "Stop", scope = appScope)
                     controlUrl = null
                     onEnded()
                 }
@@ -135,8 +135,12 @@ class DlnaControl(
         scope: CoroutineScope = owner.lifecycleScope,
     ) {
         val url = controlUrl ?: return
-        scope.launch(Dispatchers.IO + loggingHandler("Dlna")) {
-            sending.withLock {
+        val previous = sending
+        sending =
+            appScope.launch(Dispatchers.IO + loggingHandler("Dlna")) {
+                // Closing the screen must not let the final Stop overtake a blocking HTTP call.
+                previous?.join()
+                if (!scope.isActive) return@launch
                 val request =
                     Request
                         .Builder()
@@ -156,7 +160,6 @@ class DlnaControl(
                     }
                 }
             }
-        }
     }
 
     fun release() {

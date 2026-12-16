@@ -292,10 +292,8 @@ object Stalker {
         index: Int,
     ): Int = Regex("\\d+")
         .findAll(name)
-        .lastOrNull()
-        ?.value
-        ?.toIntOrNull()
-        ?.takeIf { it in 1..MAX_SEASON } ?: (index + 1)
+        .mapNotNull { it.value.toIntOrNull()?.takeIf { n -> n in 1..MAX_SEASON } }
+        .lastOrNull() ?: (index + 1)
 
     private fun pad(n: Int) = n.toString().padStart(2, '0')
 
