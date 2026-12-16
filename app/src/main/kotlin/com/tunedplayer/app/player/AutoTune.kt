@@ -48,7 +48,14 @@ internal class AutoTune(
         reason: Int,
     ) = probeCurrent()
 
-    override fun onRenderedFirstFrame() {
+    override fun onRenderedFirstFrame() = onChannelPlaying()
+
+    /** Some TVs play without a first-frame callback; treat real playback as on air (same as Loading…). */
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) onChannelPlaying()
+    }
+
+    private fun onChannelPlaying() {
         if (!searching) return
         val id = currentId() ?: return
         probe?.cancel()

@@ -85,6 +85,11 @@ internal class StallBuffer(
                 pictured = true
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Same Fire / Android TV quirk as Loading…: picture can move without a first-frame callback.
+                if (isPlaying) pictured = true
+            }
+
             override fun onPlayWhenReadyChanged(
                 playWhenReady: Boolean,
                 reason: Int,
@@ -215,7 +220,7 @@ internal class StallBuffer(
         bar.progress = (fraction * PROGRESS_MAX).roundToInt().coerceIn(0, PROGRESS_MAX)
         bar.contentDescription = activity.getString(R.string.player_buffering_progress, pct)
         if (!bar.isVisible) {
-            // Centre spinner is noisy for mid-playback stalls; the bottom bar is the feedback.
+            // Centre spinner stays off for the whole player (StatusNote opens; this bar covers mid-stalls).
             playerView().setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
             bar.isVisible = true
         }
@@ -224,10 +229,7 @@ internal class StallBuffer(
     private fun hide() {
         tick?.cancel()
         tick = null
-        if (bar.isVisible) {
-            bar.isVisible = false
-            if (!casting()) playerView().setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-        }
+        bar.isVisible = false
     }
 
     private fun beginHold(p: ExoPlayer) {

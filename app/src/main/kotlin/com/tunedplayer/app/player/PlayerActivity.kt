@@ -354,7 +354,9 @@ class PlayerActivity : FragmentActivity() {
             (layoutInflater.inflate(R.layout.tuned_player_view, root, false) as PlayerView).apply {
                 setBackgroundColor(Color.BLACK)
                 keepScreenOn = true
-                setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                // Opening uses StatusNote; mid-playback stalls use StallBuffer's bottom bar. Media3's centre spinner
+                // stuck over a moving picture on some TVs (Melvin, 2026-12-15) even after Loading… had cleared.
+                setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                 setShowSubtitleButton(true)
                 wireBitmapCaptionPicker(this)
             }

@@ -67,9 +67,12 @@ internal class PlayerLoading(
     /** One-arg flash for hooks that only pass words ([Backups], [SubtitleSearch]). */
     fun flash(text: String) = flash(text, busy = false)
 
-    /** Drops the opening / reconnecting note once a picture is up, unless a search is still naming its step. */
-    fun clear() {
-        if (holdOpen()) return
+    /**
+     * Drops the opening / reconnecting note once a picture is up. [force] also clears while a backup/auto-tune search
+     * is naming its step — used when the stream is already playing so a stuck hold can't leave a spinner on air.
+     */
+    fun clear(force: Boolean = false) {
+        if (!force && holdOpen()) return
         flashJob?.cancel()
         note.visibility = View.GONE
     }
