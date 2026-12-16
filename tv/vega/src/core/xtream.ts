@@ -2,7 +2,7 @@
 // client when it lands (docs/decisions/vega.md).
 import type { Http } from "./http";
 import type { Category, Channel, GuideProgramme, Episode, Login, Programme, Title } from "./models";
-import { xtreamDays, type CatchUp } from "@tuned/shared/guide";
+import { panelOne, xtreamDays, type CatchUp } from "@tuned/shared/guide";
 
 export function normalizeServer(server: string): string {
     const trimmed = server.trim().replace(/\/+$/, "");
@@ -74,6 +74,7 @@ export function parseMovies(json: unknown, login: XtreamLogin): Title[] {
             poster: picture(s.stream_icon),
             year: yearOf(s.year, s.releaseDate, s.release_date, name),
             rating: ratingOf(s.rating),
+            adult: panelOne(s.is_adult),
             ...withAdded(s.added),
             url: vodUrl(login, "movie", id, s.container_extension),
         });
@@ -103,6 +104,7 @@ export function parseShows(json: unknown): Title[] {
             poster: picture(s.cover),
             year: yearOf(s.year, s.releaseDate, s.release_date, name),
             rating: ratingOf(s.rating),
+            adult: panelOne(s.is_adult),
             ...withAdded(s.last_modified),
             ...(plot ? { plot } : {}),
             seriesId: id,
@@ -224,6 +226,7 @@ export function parseLiveStreams(json: unknown, login: Extract<Login, { kind: "x
             url: liveUrl(login.server, login.username, login.password, streamId),
             streamId,
             guideId: typeof s.epg_channel_id === "string" && s.epg_channel_id ? s.epg_channel_id : undefined,
+            adult: panelOne(s.is_adult),
             ...withCatchUp(s),
         });
     }

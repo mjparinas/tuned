@@ -60,6 +60,7 @@ class M3uCatchUpTest {
     fun zeroOverridesTheHeader() {
         for (field in listOf("timeshift", "catchup-days")) {
             assertNull(M3uCatchUp.from(mapOf(field to "0"), mapOf("catchup" to "shift", "catchup-days" to "5")))
+            assertNull(M3uCatchUp.from(mapOf(field to "0.0"), mapOf("catchup" to "shift", "catchup-days" to "5")))
         }
     }
 
@@ -73,6 +74,8 @@ class M3uCatchUpTest {
     @Test
     fun daysAreCappedAndDefaulted() {
         assertEquals(CatchUp.MAX_DAYS, M3uCatchUp.from(mapOf("catchup" to "shift", "catchup-days" to "30"), emptyMap())?.days)
+        assertEquals(3, M3uCatchUp.from(mapOf("catchup" to "shift", "catchup-days" to "3.0"), emptyMap())?.days)
+        assertEquals(CatchUp.MAX_DAYS, M3uCatchUp.from(mapOf("catchup" to "shift", "catchup-days" to "7.5"), emptyMap())?.days)
         assertEquals(M3uCatchUp.UNKNOWN_DAYS, M3uCatchUp.from(mapOf("catchup" to "flussonic"), emptyMap())?.days)
         assertEquals(M3uCatchUp("shift", 2, null), M3uCatchUp.from(mapOf("timeshift" to "2"), emptyMap()))
         assertEquals("flussonic", M3uCatchUp.from(mapOf("catchup" to "fs"), emptyMap())?.mode)

@@ -24,8 +24,11 @@ class CatchUpTest {
     fun daysComeOnlyFromArchivedChannelsAndAreCapped() {
         assertEquals(3, CatchUp.days("1", "3"))
         assertEquals(3, CatchUp.days("1", "3.0"))
+        assertEquals(3, CatchUp.days("1.0", "3.0"))
         assertEquals(7, CatchUp.days("1", "7.5"))
         assertEquals(0, CatchUp.days("0", "3"))
+        assertEquals(0, CatchUp.days("0.0", "3"))
+        assertEquals(0, CatchUp.days("1.5", "3"))
         assertEquals(0, CatchUp.days(null, null))
         assertEquals(0, CatchUp.days("1", "soon"))
         assertEquals(CatchUp.MAX_DAYS, CatchUp.days("1", "30"))

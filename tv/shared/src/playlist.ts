@@ -5,7 +5,7 @@
 import { ChannelNumbers, hashText, toItem, type Item, type Kind } from "./catalog.ts";
 import { core, M3uReader, Xtream, type Entry } from "./core.ts";
 import { isAdult } from "./filters.ts";
-import { xtreamDays } from "./guide.ts";
+import { panelOne, xtreamDays } from "./guide.ts";
 import { HttpError, readJson, readText, type Progress } from "./http.ts";
 import { DEFAULT_IMPORT_HIDING, episodeShowName, hiddenAtImport, isM3uEpisodeUrl, m3uShowKey, m3uShowUrl, type Hiding } from "./lazy.ts";
 import { headerGuide } from "./file-playlist.ts";
@@ -357,7 +357,7 @@ async function loadXtream(
                     text(o, "stream_icon"),
                     names.get(text(o, "category_id") ?? "") ?? "",
                     text(o, "epg_channel_id"),
-                    text(o, "is_adult") === "1",
+                    panelOne(o.is_adult),
                     text(o, "container_extension"),
                     core.added(text(o, "added")),
                     core.year([text(o, "year"), text(o, "releaseDate"), text(o, "release_date")]),
@@ -389,7 +389,7 @@ async function loadXtream(
                 text(o, "cover"),
                 showCats.get(text(o, "category_id") ?? "") ?? "",
                 null,
-                false,
+                panelOne(o.is_adult),
                 null,
                 core.added(text(o, "last_modified")),
                 core.year([text(o, "year"), text(o, "releaseDate"), text(o, "release_date")]),

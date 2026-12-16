@@ -88,9 +88,21 @@ export interface CatchUp {
 
 const MODES = new Set(["default", "append", "shift", "flussonic", "xc"]);
 
-/** Days of recordings from a `get_live_streams` entry; servers send the values as numbers or strings. */
+/**
+ * Xtream's 0/1 flags (`tv_archive`, `is_adult`). On for `1` and the string `"1.0"` some panels send; `1.5` is not a flag.
+ * A JSON number `1.0` is already `1` after parse.
+ */
+export function panelOne(value: unknown): boolean {
+    if (typeof value === "number") return value === 1;
+    if (typeof value !== "string") return false;
+    const s = value.trim();
+    if (s === "1") return true;
+    return Number(s) === 1;
+}
+
+/** Days of recordings from a `get_live_streams` entry; servers send the values as numbers, strings or decimals. */
 export function xtreamDays(tvArchive: unknown, duration: unknown): number {
-    if (String(tvArchive ?? "").trim() !== "1") return 0;
+    if (!panelOne(tvArchive)) return 0;
     const days = parseInt(String(duration ?? "").trim(), 10);
     return Number.isFinite(days) ? clamp(days, 0, MAX_CATCH_UP_DAYS) : 0;
 }
