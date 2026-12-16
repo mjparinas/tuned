@@ -4,7 +4,9 @@
 // in; the device code needs no secret. Tokens are kept in the app's store under `simkl.token` and never logged. Shaped
 // like `@tuned/shared/trakt`, so both apps use the two alike. `@tuned/shared/simkl`, with no tv/core.
 import type { Fetch, KeyValueStore, Log } from "./platform.ts";
-import { tmdbQuery } from "./tmdb.ts";
+import { scrobblePayload, scrobbleProgress, type ScrobbleMedia } from "./scrobble.ts";
+
+export type { ScrobbleMedia } from "./scrobble.ts";
 
 export const SIMKL_API = "https://api.simkl.com";
 const APP_NAME = "tuned";
@@ -55,18 +57,6 @@ export interface SignInCode {
  */
 export type PollAnswer = "waiting" | "slow down" | "denied" | "expired" | { readonly signedIn: true; readonly user: string | null };
 
-/** What is playing. Names are cleaned of the provider's tags here, as for TMDB ("EN | Paper Boats (2025) 4K"). */
-export type ScrobbleMedia =
-    | { readonly type: "movie"; readonly title: string; readonly year?: number | null; readonly tmdbId?: number | null }
-    | {
-          readonly type: "episode";
-          readonly show: string;
-          readonly year?: number | null;
-          readonly season: number;
-          readonly episode: number;
-          readonly tmdbId?: number | null;
-      };
-
 export type ScrobbleAnswer = "ok" | "offline" | "signed out";
 
 /** A movie, or one episode of a show, from the watched history. */
@@ -91,9 +81,7 @@ const int = (v: unknown): number | null => {
 
 /** How far through, as Simkl wants it: 0 to 100, to two places. */
 export function simklProgress(positionMs: number, durationMs: number): number {
-    if (!(durationMs > 0)) return 0;
-    const at = Math.min(Math.max(positionMs, 0), durationMs);
-    return Math.round(((at * 100) / durationMs) * 100) / 100;
+    return scrobbleProgress(positionMs, durationMs);
 }
 
 /** A session from the account's backup text (`{copy: {simkl}}`), or null when it has none. */
@@ -452,11 +440,5 @@ function parse(text: string): Row | null {
 
 /** What Simkl is told: title and year for a movie, the show's title and year with season and number for an episode. */
 export function scrobbleBody(media: ScrobbleMedia, progress: number): Row {
-    const name = tmdbQuery(media.type === "movie" ? media.title : media.show);
-    const year = media.year ?? name.year;
-    const ids = media.tmdbId ? { ids: { tmdb: media.tmdbId } } : {};
-    const titled = { title: name.title, ...(year ? { year } : {}), ...ids };
-    return media.type === "movie"
-        ? { movie: titled, progress }
-        : { show: titled, episode: { season: media.season, number: media.episode }, progress };
+    return scrobblePayload(media, progress);
 }
