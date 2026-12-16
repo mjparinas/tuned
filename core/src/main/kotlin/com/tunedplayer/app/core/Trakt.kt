@@ -190,46 +190,34 @@ object Trakt {
         showName: String?,
         season: Int?,
         episode: Int?,
-    ): Target? = when (kind) {
-        ContentKind.MOVIE -> {
-            Tmdb.query(name).let { Target.Movie(it.title, it.year) }
-        }
-
-        ContentKind.SERIES -> {
-            if (showName == null || season == null || episode == null) {
-                null
-            } else {
-                Tmdb.query(showName).let { Target.Episode(it.title, it.year, season, episode) }
-            }
-        }
-
-        ContentKind.LIVE -> {
-            null
-        }
-    }
+    ): Target? = WatchTarget.of(
+        kind,
+        name,
+        showName,
+        season,
+        episode,
+        movie = { title, year -> Target.Movie(title, year) },
+        episodeOf = { show, year, seasonNumber, number -> Target.Episode(show, year, seasonNumber, number) },
+    )
 
     /** How far through, as Trakt wants it: a percentage from 0 to 100, to two places. */
     fun progress(
         positionMs: Long,
         durationMs: Long,
-    ): Double {
-        if (durationMs <= 0) return 0.0
-        val percent = positionMs.coerceIn(0, durationMs) * HUNDRED / durationMs
-        return Math.round(percent * HUNDRED) / HUNDRED
-    }
+    ): Double = WatchProgress.percent(positionMs, durationMs)
 
     /**
      * Whether a pause or stop at [progress] is worth sending. Trakt turns down a spot under 1% ("progress_too_low",
      * HTTP 422; 2026-11-18 logs showed it at 0% while a cast had the video and at 0.44%), and there is nothing to save
      * there anyway.
      */
-    fun sendsSpot(progress: Double): Boolean = progress >= MIN_SPOT_PERCENT
+    fun sendsSpot(progress: Double): Boolean = WatchProgress.sendsSpot(progress)
 
     /** The least progress Trakt keeps a paused or stopped spot for. */
-    const val MIN_SPOT_PERCENT = 1.0
+    const val MIN_SPOT_PERCENT = WatchProgress.MIN_SPOT_PERCENT
 
     /** Trakt counts a play as watched from 80%; under that, stopping only saves the spot. */
-    const val WATCHED_PERCENT = 80.0
+    const val WATCHED_PERCENT = WatchProgress.WATCHED_PERCENT
 
     /**
      * What a pause at [progress] goes to Trakt as. Trakt turns down a pause from the watched mark ("progress_too_high",
@@ -257,7 +245,6 @@ object Trakt {
         nowMs: Long,
     ): Boolean = nowMs >= expiresAtMs - DAY_MS
 
-    private const val HUNDRED = 100.0
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     private const val HTTP_OK = 200
     private const val HTTP_PENDING = 400
