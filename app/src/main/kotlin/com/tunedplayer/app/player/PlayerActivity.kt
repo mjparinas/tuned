@@ -391,6 +391,7 @@ class PlayerActivity : FragmentActivity() {
                 extras.onControls(visibility)
                 tuneNext.onControls(visibility)
                 zap.onControls(visibility)
+                skipIntro.onControls(visibility)
             },
         )
         setContentView(root)

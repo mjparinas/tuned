@@ -42,6 +42,8 @@ internal class SkipRecap(
         root.addSkipButton(button)
     }
 
+    fun setSkipBottom(controlsVisible: Boolean) = button.setSkipBottom(controlsVisible)
+
     /**
      * A seek by hand after the intro: teaches the recap, or clears a spoiled chain. Returns true when the seek was
      * handled here (so Skip intro shouldn't also learn from it). The button's own jump doesn't count.
