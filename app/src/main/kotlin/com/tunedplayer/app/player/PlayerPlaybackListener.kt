@@ -105,10 +105,10 @@ internal class PlayerPlaybackListener(
                 ?.toLongOrNull()
         if (id != null) {
             hooks.onAir.mark(id)
-        } else {
-            // No media id yet: still drop Opening/Loading so a playing stream is never covered.
-            hooks.loading.clear()
         }
+        // Always drop Opening/Loading/Resuming when on air — mark does too, and this covers a missing media id
+        // so a playing stream is never covered (Melvin photo: Resuming stuck over video, 2026-12-15).
+        hooks.loading.clear()
     }
 
     private fun onAirFromCurrentItem() {
@@ -186,6 +186,9 @@ internal class PlayerPlaybackListener(
     }
 
     override fun onVideoSizeChanged(videoSize: VideoSize) {
+        // A non-zero picture while playing is on air even when first-frame / isPlaying callbacks were missed
+        // (same Resuming-over-video hole as Loading; Melvin, 2026-12-15).
+        if (videoSize.height > 0 && hooks.player()?.isPlaying == true) clearLoadingWhenOnAir()
         hooks.frameRate.onVideo(hooks.player()?.videoFormat?.frameRate)
         hooks.tools.refreshFitScale()
         refreshPip()
