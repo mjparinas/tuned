@@ -59,7 +59,14 @@ internal class Failover(
         return true
     }
 
-    override fun onRenderedFirstFrame() {
+    override fun onRenderedFirstFrame() = onCopyPlaying()
+
+    /** Some TVs play without a first-frame callback; treat real playback as the copy working (same as Loading…). */
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) onCopyPlaying()
+    }
+
+    private fun onCopyPlaying() {
         val id = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
         if (!trying(id)) return
         probe?.cancel()

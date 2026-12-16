@@ -441,7 +441,8 @@ internal class CastingScreen(
         val view = playerView ?: return
         if (on == shown) return
         shown = on
-        view.setShowBuffering(if (on) PlayerView.SHOW_BUFFERING_NEVER else PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+        // Never Media3's centre spinner: StatusNote / cast header name the step; stall bar covers mid-playback.
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
         view.controllerHideOnTouch = !on
         view.setControllerShowTimeoutMs(if (on) 0 else restTimeoutMs())
         if (on) view.showController()
