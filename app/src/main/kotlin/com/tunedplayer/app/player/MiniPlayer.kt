@@ -254,6 +254,8 @@ object MiniPlayer {
                     appOpen = appOpen(activity),
                 )
             if (!go) return false
+            // Clear Skip intro / controls first so the small window never captures a button as its whole picture.
+            (activity as? PipChromeHost)?.preparePictureInPictureChrome()
             // Android refuses when picture-in-picture is turned off for Tuned in its settings: Back closes the player then.
             val entered =
                 attempt(TAG, "Couldn't shrink into the mini player") {
