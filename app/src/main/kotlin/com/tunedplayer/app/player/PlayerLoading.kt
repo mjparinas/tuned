@@ -2,12 +2,15 @@ package com.tunedplayer.app.player
 
 import android.content.Context
 import android.view.View
+import androidx.core.view.isVisible
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import com.tunedplayer.app.R
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -22,18 +25,31 @@ internal class PlayerLoading(
     private val scope: CoroutineScope,
     /** Auto-tune or backup search is naming its own step: leave that note alone. */
     private val holdOpen: () -> Boolean,
+    private val player: () -> Player? = { null },
 ) {
     private var flashJob: Job? = null
+    private var watchJob: Job? = null
 
-    fun opening() = show(context.getString(R.string.player_loading), busy = true)
+    /** True only while this class is showing Loading… / Resuming…, not a reconnect or backup note. */
+    private var ownNote = false
+
+    fun opening() {
+        if (suppressBecausePlaying()) return
+        ownNote = true
+        present(context.getString(R.string.player_loading), busy = true)
+        armWatch()
+    }
 
     /** Continue watching: name the seek; otherwise the same Loading note. */
     fun forResume(resumeAt: Long) {
+        if (suppressBecausePlaying()) return
+        ownNote = true
         if (isResume(resumeAt)) {
-            show(context.getString(R.string.player_resuming, formatTime(resumeAt)), busy = true)
+            present(context.getString(R.string.player_resuming, formatTime(resumeAt)), busy = true)
         } else {
-            opening()
+            present(context.getString(R.string.player_loading), busy = true)
         }
+        armWatch()
     }
 
     /**
@@ -48,6 +64,16 @@ internal class PlayerLoading(
     fun show(
         text: String,
         busy: Boolean = false,
+    ) {
+        // Someone else owns the note (reconnect, backup, auto-tune): stop watching Loading… so we don't hide their step.
+        ownNote = false
+        watchJob?.cancel()
+        present(text, busy)
+    }
+
+    private fun present(
+        text: String,
+        busy: Boolean,
     ) = note.show(text, busy)
 
     /** Short note (gestures); [busy] for work that still needs a spinner while it waits. */
@@ -73,8 +99,53 @@ internal class PlayerLoading(
      */
     fun clear(force: Boolean = false) {
         if (!force && holdOpen()) return
+        ownNote = false
+        watchJob?.cancel()
         flashJob?.cancel()
-        note.visibility = View.GONE
+        note.dismiss()
+    }
+
+    /**
+     * Some TVs draw the picture and move the playhead while Media3 never flips [Player.isPlaying] or first-frame
+     * (Melvin, 2026-12-16: "Loading…" stayed on the words). While this note is ours, drop it once the player is
+     * ready to play or the position is actually advancing.
+     */
+    private fun armWatch() {
+        watchJob?.cancel()
+        watchJob =
+            scope.launchSafely("PlayerLoading") {
+                var armed: Long? = null
+                while (isActive && ownNote && note.isVisible) {
+                    delay(WATCH_MS)
+                    val p = player() ?: continue
+                    if (!p.playWhenReady || !Policy.bufferingOrReady(p.playbackState)) {
+                        armed = null
+                        continue
+                    }
+                    if (Policy.alreadyOnAir(p.isPlaying, p.playWhenReady, p.playbackState)) {
+                        clear(force = true)
+                        return@launchSafely
+                    }
+                    val position = p.currentPosition
+                    val start = armed
+                    if (start == null) {
+                        armed = position
+                        continue
+                    }
+                    if (Policy.positionMoved(position, start)) {
+                        clear(force = true)
+                        return@launchSafely
+                    }
+                }
+            }
+    }
+
+    /** Picture is already up: don't put Loading… / Resuming… back over it. */
+    private fun suppressBecausePlaying(): Boolean {
+        val p = player() ?: return false
+        if (!Policy.alreadyOnAir(p.isPlaying, p.playWhenReady, p.playbackState)) return false
+        clear(force = true)
+        return true
     }
 
     /**
@@ -102,12 +173,14 @@ internal class PlayerLoading(
 
             else -> {
                 play()
+                armWatch()
             }
         }
     }
 
     companion object {
         private const val FLASH_MS = 900L
+        private const val WATCH_MS = 200L
 
         /**
          * Drop Opening/Loading/Resuming once a picture has shown or the player is actually playing. Some devices
@@ -136,7 +209,26 @@ internal class PlayerLoading(
 
     /** Policy helpers kept testable without building a [StatusNote]. */
     internal object Policy {
+        /** Playhead has moved this far while we were still saying Loading… — the picture is underway. */
+        const val MOVE_MS = 400L
+
         /** After on air, play must not put Loading/Resuming back over the picture. */
         fun showOpeningOnHeldStart(pictured: Boolean): Boolean = !pictured
+
+        fun bufferingOrReady(playbackState: Int): Boolean = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_READY
+
+        /**
+         * Ready and asked to play counts even when [Player.isPlaying] never flips (some Android TVs).
+         */
+        fun alreadyOnAir(
+            isPlaying: Boolean,
+            playWhenReady: Boolean,
+            playbackState: Int,
+        ): Boolean = isPlaying || (playWhenReady && playbackState == Player.STATE_READY)
+
+        fun positionMoved(
+            positionMs: Long,
+            armedPositionMs: Long,
+        ): Boolean = positionMs != C.TIME_UNSET && armedPositionMs != C.TIME_UNSET && positionMs > armedPositionMs + MOVE_MS
     }
 }

@@ -366,7 +366,8 @@ class PlayerActivity : FragmentActivity() {
         overlay = topBar(this, back, titles)
         // Before the tools: opening the player mid-cast shows its note as the cast button is set up.
         statusView = StatusNote(this)
-        loading = PlayerLoading(this, statusView, lifecycleScope, { autoTune?.searching == true || backups.searching })
+        loading =
+            PlayerLoading(this, statusView, lifecycleScope, { autoTune?.searching == true || backups.searching }) { player }
         setUpTools()
         // The time of day at the top right, after the tools, and the stream's pills under the title.
         addGlance(overlay, titles, pills)
