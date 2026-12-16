@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.view.isVisible
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tunedplayer.app.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,5 +42,26 @@ class SkipVisibleTest {
         button.setSkipVisible(false)
         assertFalse(button.isVisible)
         assertFalse(button.visibility == View.VISIBLE)
+    }
+
+    @Test
+    fun sitsLowOnBarePictureAndRisesWithControls() {
+        assertEquals(32, SkipPlacement.bottomDp(controlsVisible = false))
+        assertEquals(112, SkipPlacement.bottomDp(controlsVisible = true))
+
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val button = skipButton(activity, R.string.skip_intro, { Color.WHITE }) {}
+        val root = FrameLayout(activity).also { it.addSkipButton(button) }
+        activity.setContentView(root)
+        val density = activity.resources.displayMetrics.density
+        val bare = (SkipPlacement.BOTTOM_BARE_DP * density).toInt()
+        val raised = (SkipPlacement.BOTTOM_CONTROLS_DP * density).toInt()
+        assertEquals(bare, (button.layoutParams as FrameLayout.LayoutParams).bottomMargin)
+
+        button.setSkipBottom(controlsVisible = true)
+        assertEquals(raised, (button.layoutParams as FrameLayout.LayoutParams).bottomMargin)
+
+        button.setSkipBottom(controlsVisible = false)
+        assertEquals(bare, (button.layoutParams as FrameLayout.LayoutParams).bottomMargin)
     }
 }

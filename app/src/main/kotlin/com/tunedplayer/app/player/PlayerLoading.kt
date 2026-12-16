@@ -12,9 +12,9 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
- * Opening and resume copy for the player's status note: words plus a spinner until the first frame, so a mid-file seek
- * or a hung-up download never leaves a black screen with nothing happening. Lives outside [PlayerActivity] so that
- * activity stays under detekt's LargeClass limit.
+ * Opening and resume copy for the player's status note: words plus a spinner until the stream is on air (first frame
+ * or real playback), so a mid-file seek or a hung-up download never leaves a black screen with nothing happening.
+ * Lives outside [PlayerActivity] so that activity stays under detekt's LargeClass limit.
  */
 internal class PlayerLoading(
     private val context: Context,
@@ -96,6 +96,15 @@ internal class PlayerLoading(
 
     companion object {
         private const val FLASH_MS = 900L
+
+        /**
+         * Drop Opening/Loading once a picture has shown or the player is actually playing. Some devices never fire
+         * first-frame, so [isPlaying] alone must clear the note (Melvin photo, 2026-12-15).
+         */
+        fun clearWhenOnAir(
+            pictured: Boolean,
+            isPlaying: Boolean,
+        ): Boolean = pictured || isPlaying
 
         /** `1:05:03` or `45:12`, for "Resuming from …". */
         fun formatTime(positionMs: Long): String {
