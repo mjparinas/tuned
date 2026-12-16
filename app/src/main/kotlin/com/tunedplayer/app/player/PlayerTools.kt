@@ -12,7 +12,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -93,17 +92,17 @@ class PlayerTools(
     var locked = false
         private set
 
-    /** Back closes the guide first, and does nothing while the screen is locked. */
-    private val back =
-        object : OnBackPressedCallback(false) {
-            override fun handleOnBackPressed() {
-                when {
-                    locked -> showUnlock()
-                    guide.isOpen -> guide.close()
-                }
-                syncBack()
-            }
-        }
+    /** Back hides the play controls first. The guide and the lock still come before that. */
+    private val controlsBack: PlayControlsBack =
+        PlayControlsBack(
+            activity = activity,
+            playerView = playerView,
+            casting = hooks.casting,
+            locked = { locked },
+            guideOpen = { guide.isOpen },
+            onLocked = ::showUnlock,
+            closeGuide = { guide.close() },
+        )
 
     val toolbar: LinearLayout =
         LinearLayout(activity).apply {
@@ -175,11 +174,12 @@ class PlayerTools(
                     Gravity.CENTER_VERTICAL or Gravity.START,
                 ).apply { marginStart = (24 * density).toInt() },
         )
-        activity.onBackPressedDispatcher.addCallback(activity, back)
+        controlsBack.attach()
     }
 
     /** Called as the controls show or hide: the channels button only makes sense with channels to flip through. */
     fun onControls(visibility: Int) {
+        controlsBack.onControls(visibility)
         if (visibility == View.VISIBLE) {
             refreshQuality()
             refreshSubtitleTiming()
@@ -418,7 +418,7 @@ class PlayerTools(
     }
 
     private fun syncBack() {
-        back.isEnabled = locked || guide.isOpen
+        controlsBack.sync()
     }
 
     private fun Format.bitrateOrAverage(): Int = if (bitrate != Format.NO_VALUE) bitrate else averageBitrate
