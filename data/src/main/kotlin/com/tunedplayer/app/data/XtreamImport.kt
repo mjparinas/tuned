@@ -87,19 +87,20 @@ class XtreamImport(
             }
         val seasons = (Json.parseToJsonElement(body) as? JsonObject)?.get("episodes")
         // Servers send the seasons as an object ({"1": [...]}) or, when there is only one, as a bare array.
-        val lists =
+        // The object key is the season when a row leaves `season` out. A bare array has no key.
+        val groups =
             when (seasons) {
-                is JsonObject -> seasons.values
-                is JsonArray -> listOf(seasons)
+                is JsonObject -> seasons.mapNotNull { (key, value) -> (value as? JsonArray)?.let { key to it } }
+                is JsonArray -> listOf(null to seasons)
                 else -> emptyList()
             }
         var order = firstOrder
-        lists
-            .flatMap { (it as? JsonArray).orEmpty() }
-            .mapNotNull { element ->
+        groups
+            .flatMap { (key, list) -> list.map { it to key } }
+            .mapNotNull { (element, key) ->
                 val o = element as? JsonObject ?: return@mapNotNull null
                 val id = o.text("id") ?: return@mapNotNull null
-                val season = ProviderFields.whole(o.text("season")) ?: 1
+                val season = ProviderFields.season(o.text("season"), key)
                 val number = ProviderFields.whole(o.text("episode_num")) ?: 1
                 val info = o["info"] as? JsonObject
                 val still = info?.text("movie_image")

@@ -54,6 +54,9 @@ test("reads a ChannelShare copy and fills the login", () => {
     assert.equal(copy!.channels.length, 1);
     assert.equal(copy!.channels[0].url, "http://a.example/live/me/secret/1.ts");
     assert.equal(copy!.channels[0].androidId, "123");
+    const wide = "-424957186676999454";
+    const android = `{"v":1,"playlist":"abc","savedAt":1,"channels":[["News","UK","","news.uk",1,"http://a.example/live/{login}/1.ts","GB",0,${wide}]],"guide":{}}`;
+    assert.equal(readChannelShare(android, "me", "secret")!.channels[0].androidId, wide);
     assert.equal(copy!.channels[0].region, "GB");
 });
 

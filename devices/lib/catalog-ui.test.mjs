@@ -132,4 +132,20 @@ test("xtream series info and episode urls, and parseSeriesInfo seasons", () => {
     assert.equal(seasons[0].episodes[0].url, "http://tv.example/series/u/p/301.mp4");
     assert.equal(seasons[1].episodes[0].title, "Episode 1");
     assert.equal(seasons[1].episodes[0].url, "http://tv.example/series/u/p/302.mkv");
+    const specials = parseSeriesInfo(
+        {
+            episodes: {
+                0: [{ id: "1", title: "Special", episode_num: 1 }],
+                2: [{ id: "2", title: "Third", episode_num: "3.0" }],
+            },
+        },
+        (id, ext) => xtreamEpisodeUrl("http://tv.example", "u", "p", id, ext),
+    );
+    assert.deepEqual(
+        specials.map((s) => [s.season, s.episodes[0].number]),
+        [
+            [0, 1],
+            [2, 3],
+        ],
+    );
 });
