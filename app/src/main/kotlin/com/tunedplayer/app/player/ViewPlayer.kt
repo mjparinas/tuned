@@ -140,12 +140,15 @@ class ViewPlayer(
             }
 
             playbackState == Player.STATE_IDLE -> {
+                // Drop the "connections in use" (or stopped) note; Media3's play button often prepare()s first, so
+                // the non-IDLE branch must clear too (2026-12-15).
                 onStartHeld()
                 super.prepare()
                 super.play()
             }
 
             else -> {
+                onStartHeld()
                 super.play()
             }
         }

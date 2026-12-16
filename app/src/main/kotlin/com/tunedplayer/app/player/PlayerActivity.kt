@@ -528,7 +528,8 @@ class PlayerActivity : FragmentActivity() {
             ViewPlayer(
                 exo,
                 { cast?.tv },
-                { statusView.visibility = View.GONE },
+                // Play after the account-full wait: swap the stuck note for Loading until the first frame clears it.
+                { loading.opening() },
                 ::pauseLive,
                 ::live,
                 extras.localActions(exo),
