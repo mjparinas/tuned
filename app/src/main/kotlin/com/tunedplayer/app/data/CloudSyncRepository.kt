@@ -75,8 +75,12 @@ class CloudSyncRepository(
 
     /** Signs this device out of the account. What is on the device, and the backup, stay. */
     suspend fun stop() {
-        account.signOut()
-        forget()
+        // Wait out a run already inside the lock, then clear. Otherwise that run can write the sync cursor back
+        // after sign-out and the next account merges against the previous base.
+        lock.withLock {
+            account.signOut()
+            forget()
+        }
     }
 
     /** Signing out of Tuned: forgets the account here at once; other devices and the backup are untouched. */

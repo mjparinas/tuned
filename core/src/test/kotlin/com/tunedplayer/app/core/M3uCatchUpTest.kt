@@ -113,6 +113,7 @@ class M3uCatchUpTest {
         assertEquals("http://h/a.ts?utc=$s&lutc=${now / 1000}", link("http://h/a.ts", M3uCatchUp("shift", 3, null)))
         assertEquals("http://h/a.ts?t=1&utc=$s&lutc=${now / 1000}", link("http://h/a.ts?t=1", M3uCatchUp("shift", 3, null)))
         assertEquals("http://h/a.ts?start=$s", link("http://h/a.ts", M3uCatchUp("append", 3, "?start={utc}")))
+        assertEquals("http://h/a.ts?token=1&start=$s", link("http://h/a.ts?token=1", M3uCatchUp("append", 3, "?start={utc}")))
         assertEquals("http://h/ch/index-$s-3600.m3u8?token=x", link("http://h/ch/index.m3u8?token=x", M3uCatchUp("flussonic", 3, null)))
         assertEquals("http://h/ch/timeshift_abs-$s.ts", link("http://h/ch/mpegts", M3uCatchUp("flussonic", 3, null)))
         assertEquals(

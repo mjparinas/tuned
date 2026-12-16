@@ -18,6 +18,7 @@ import {
     normalizeMac,
     normalizePortal,
     parse,
+    seasonNumber,
     serial,
     sha256Hex,
     showStandInUrl,
@@ -213,6 +214,13 @@ test("portal signs in, lists channels and resolves a stream", async () => {
     assert.equal(channels[0].genre, "US| NEWS");
     const stream = await portal.streamFor(parse(link("itv", "10", channels[0].cmd))!);
     assert.equal(stream, "http://cdn.example/play/10.ts?play_token=abc");
+});
+
+test("a season name uses the first number, so a disc or part is not the season", () => {
+    assert.equal(seasonNumber("Season 2", 0), 2);
+    assert.equal(seasonNumber("S03", 0), 3);
+    assert.equal(seasonNumber("Season 2 Disc 1", 0), 2);
+    assert.equal(seasonNumber("Specials", 1), 2);
 });
 
 test("a refused MAC fails sign-in", async () => {

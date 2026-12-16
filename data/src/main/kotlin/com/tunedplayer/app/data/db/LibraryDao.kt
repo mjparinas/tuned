@@ -70,6 +70,7 @@ interface LibraryDao {
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
+            $HIDDEN_FILM_COPY
         ORDER BY i.added DESC, i.sortOrder
         LIMIT 24
         """,
@@ -200,16 +201,35 @@ interface LibraryDao {
 
     /**
      * Empties Movies' or Shows' Continue Watching ([kind] 1 or 2): forgets where every unfinished film or episode of that
-     * kind got to, for the profile in use. Finished entries stay, so watched checks don't go.
+     * kind got to, for the profile in use. A title already counted as watched (92%) is finished instead of deleted, so
+     * the check stays and the row leaves the shelf (Continue watching keeps it until 95%).
      */
+    @Transaction
+    suspend fun clearContinueWatching(kind: Int) {
+        finishAlmostWatched(kind)
+        deleteUnfinishedContinue(kind)
+    }
+
+    @Query(
+        """
+        UPDATE history SET positionMs = durationMs
+        WHERE profileId = $ME
+            AND durationMs > 0
+            AND positionMs >= durationMs * 92 / 100
+            AND positionMs < durationMs * 95 / 100
+            AND $HISTORY_KIND
+        """,
+    )
+    suspend fun finishAlmostWatched(kind: Int)
+
     @Query(
         """
         DELETE FROM history WHERE profileId = $ME
-            AND durationMs > 0 AND positionMs < durationMs * 95 / 100
-            AND EXISTS (SELECT 1 FROM items i WHERE i.id = history.itemId AND i.kind = :kind)
+            AND durationMs > 0 AND positionMs < durationMs * 92 / 100
+            AND $HISTORY_KIND
         """,
     )
-    suspend fun clearContinueWatching(kind: Int)
+    suspend fun deleteUnfinishedContinue(kind: Int)
 
     /** Back to unwatched: forgets where they got to. */
     @Transaction

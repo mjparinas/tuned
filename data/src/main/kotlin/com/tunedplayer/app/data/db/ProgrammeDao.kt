@@ -12,6 +12,9 @@ interface ProgrammeDao {
     @Insert
     suspend fun insertAll(programmes: List<ProgrammeEntity>)
 
+    @Query("SELECT rowId FROM programmes WHERE channelId = :channelId")
+    suspend fun rowIds(channelId: String): List<Long>
+
     @Query("DELETE FROM programmes")
     suspend fun deleteAll()
 

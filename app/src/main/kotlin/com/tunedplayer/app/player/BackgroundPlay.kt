@@ -33,6 +33,8 @@ class BackgroundPlay(
     private val enabled: () -> Boolean,
     private val player: () -> Player?,
     private val casting: () -> Boolean,
+    /** True while a mid-playback stall has paused to refill; that is still this viewing, not a pause the person chose. */
+    private val refilling: () -> Boolean = { false },
 ) {
     /** The screen is gone and the sound carries on. */
     var unseen = false
@@ -54,7 +56,7 @@ class BackgroundPlay(
      */
     fun keepPlaying(inPictureInPicture: Boolean): Boolean {
         val p = player() ?: return false
-        if (!enabled() || casting() || !p.playWhenReady) return false
+        if (!enabled() || casting() || (!p.playWhenReady && !refilling())) return false
         if (inPictureInPicture && screenOn()) return false
         unseen = true
         watchIdle(p.isPlaying)

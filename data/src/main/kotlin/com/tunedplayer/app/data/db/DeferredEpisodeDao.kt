@@ -16,6 +16,9 @@ interface DeferredEpisodeDao {
     @Query("SELECT * FROM deferred_episodes WHERE showKey = :showKey ORDER BY sortOrder, season, episode")
     suspend fun forShow(showKey: String): List<DeferredEpisodeEntity>
 
+    @Query("SELECT * FROM deferred_episodes WHERE id = :id")
+    suspend fun byId(id: Long): DeferredEpisodeEntity?
+
     @Query("DELETE FROM deferred_episodes WHERE showKey = :showKey")
     suspend fun deleteShow(showKey: String)
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -43,6 +44,32 @@ class ContinueWatchingClearTest {
         assertEquals(emptyList(), continuing(ContentKind.MOVIE))
         assertEquals(listOf(2L), library.watchedIds().first(), "the finished film keeps its watched check")
         assertEquals(listOf(3L), continuing(ContentKind.SERIES), "Shows' row is left alone")
+    }
+
+    @Test
+    fun clearAllKeepsANearlyFinishedTitleWatched() = runTest {
+        db.items().insertAll(listOf(item(1, ContentKind.MOVIE)))
+        val library = db.library()
+        library.saveProgress(HistoryEntity(1, positionMs = 5_580_000, durationMs = 6_000_000, watchedAt = 1))
+        assertEquals(listOf(1L), continuing(ContentKind.MOVIE))
+        assertEquals(listOf(1L), library.watchedIds().first())
+
+        library.clearContinueWatching(ContentKind.MOVIE.code)
+
+        assertEquals(emptyList(), continuing(ContentKind.MOVIE))
+        assertEquals(listOf(1L), library.watchedIds().first(), "92–95% stays watched and leaves the shelf")
+    }
+
+    @Test
+    fun continueWatchingKeepsACollapsedEpisode() = runTest {
+        val episode = item(10, ContentKind.SERIES)
+        db.deferred().insertAll(listOf(DeferredEpisodeEntity.from(episode)!!))
+        db.library().saveProgress(HistoryEntity(10, positionMs = 600_000, durationMs = 2_400_000, watchedAt = 1))
+
+        assertEquals(listOf(10L), continuing(ContentKind.SERIES))
+
+        db.library().clearContinueWatching(ContentKind.SERIES.code)
+        assertEquals(emptyList(), continuing(ContentKind.SERIES))
     }
 
     @Test

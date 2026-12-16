@@ -181,7 +181,11 @@ internal class PlayerSleepTimer(
     init {
         activity.addOnPictureInPictureModeChangedListener { change ->
             inPip = change.isInPictureInPictureMode
-            if (inPip) warningBanner.visibility = View.GONE
+            if (inPip) {
+                warningBanner.visibility = View.GONE
+            } else if (warned && activeState is SleepTimer.State.At) {
+                showWarning()
+            }
         }
         activity.lifecycle.addObserver(
             LifecycleEventObserver { _, event ->
@@ -369,10 +373,15 @@ internal class PlayerSleepTimer(
         }
     }
 
-    private fun syncPauseAtEnd() {
+    /** Re-applies End of episode after a skip, so cancelling Up next cannot turn autoplay back on. */
+    internal fun syncPauseAtEnd() {
         val p = exo ?: return
-        val seriesNoAuto = currentItem()?.kind == ContentKind.SERIES.code && !settings().autoPlayNext
-        p.pauseAtEndOfMediaItems = activeState == SleepTimer.State.EndOfItem || seriesNoAuto
+        p.pauseAtEndOfMediaItems =
+            SleepTimer.pauseAtEnd(
+                endOfItem = activeState == SleepTimer.State.EndOfItem,
+                series = currentItem()?.kind == ContentKind.SERIES.code,
+                autoPlayNext = settings().autoPlayNext,
+            )
     }
 
     private fun refreshButton() {

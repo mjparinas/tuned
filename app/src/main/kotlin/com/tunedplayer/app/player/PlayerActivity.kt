@@ -64,7 +64,7 @@ class PlayerActivity : FragmentActivity() {
 
     /** Leaving the app or locking the screen keeps the sound playing; see [BackgroundPlay]. */
     private val background by lazy {
-        BackgroundPlay(this, lifecycleScope, { settings.backgroundPlay }, { player }, { cast?.casting == true })
+        BackgroundPlay(this, lifecycleScope, { settings.backgroundPlay }, { player }, { cast?.casting == true }, { stallBuffer.refilling })
     }
     private lateinit var playerView: PlayerView
     private lateinit var overlay: LinearLayout
@@ -303,7 +303,7 @@ class PlayerActivity : FragmentActivity() {
         // A cast carries on while the app is in the background; downloads keep waiting while a TV plays.
         container.tvCasting.watch()
         // Back keeps live play in a small window; before the tools' own Back so they come first.
-        MiniPlayer.Screen(this, { settings }, { cast?.casting == true }, { player }) { playerView }
+        MiniPlayer.Screen(this, { settings }, { cast?.casting == true }, { player }, { stallBuffer.refilling }) { playerView }
         buildViews()
         loading.opening()
         hideSystemBars(window)

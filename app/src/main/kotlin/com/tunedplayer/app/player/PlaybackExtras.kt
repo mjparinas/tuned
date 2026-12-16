@@ -153,7 +153,7 @@ internal class PlaybackExtras(
                 // Cancel held back one episode; the next one goes on as Settings say.
                 if (cancelledNext) {
                     cancelledNext = false
-                    exo?.pauseAtEndOfMediaItems = !settings().autoPlayNext
+                    if (::sleep.isInitialized) sleep.syncPauseAtEnd()
                 }
             }
         }

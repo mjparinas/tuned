@@ -21,11 +21,19 @@ object CatchUp {
      */
     fun key(url: String): String = streamId(url) ?: StreamLink.address(url)
 
-    /** Days of recordings from a `get_live_streams` entry; servers send the values as numbers or strings. */
+    /**
+     * Days of recordings from a `get_live_streams` entry. Servers send the values as numbers or strings, and some
+     * panels send a decimal (`"3.0"`, `"7.5"`). Anything that isn't a number means no archive window.
+     */
     fun days(
         tvArchive: String?,
         duration: String?,
-    ): Int = if (tvArchive?.trim() == "1") (duration?.trim()?.toIntOrNull() ?: 0).coerceIn(0, MAX_DAYS) else 0
+    ): Int {
+        if (tvArchive?.trim() != "1") return 0
+        val raw = duration?.trim()
+        val parsed = raw?.toIntOrNull() ?: raw?.toDoubleOrNull()?.toInt() ?: 0
+        return parsed.coerceIn(0, MAX_DAYS)
+    }
 
     /** Whether a programme starting at [start] can be replayed now, on a channel that keeps [days] of recordings. */
     fun available(

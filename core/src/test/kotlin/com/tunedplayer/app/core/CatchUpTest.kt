@@ -2,6 +2,7 @@ package com.tunedplayer.app.core
 
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -22,8 +23,11 @@ class CatchUpTest {
     @Test
     fun daysComeOnlyFromArchivedChannelsAndAreCapped() {
         assertEquals(3, CatchUp.days("1", "3"))
+        assertEquals(3, CatchUp.days("1", "3.0"))
+        assertEquals(7, CatchUp.days("1", "7.5"))
         assertEquals(0, CatchUp.days("0", "3"))
         assertEquals(0, CatchUp.days(null, null))
+        assertEquals(0, CatchUp.days("1", "soon"))
         assertEquals(CatchUp.MAX_DAYS, CatchUp.days("1", "30"))
     }
 
@@ -49,6 +53,21 @@ class CatchUpTest {
             "http://tv.example/timeshift/u/p/90/2026-11-17:15-05/123.ts",
             XtreamUrls.timeshift("tv.example", "u", "p", "123", start, 90, ZoneId.of("America/Toronto")),
         )
+    }
+
+    @Test
+    fun theTimeshiftLinkUsesLatinDigitsOnAnArabicDevice() {
+        val previous = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("ar"))
+        try {
+            val start = ZonedDateTime.of(2026, 11, 17, 20, 5, 0, 0, ZoneId.of("UTC")).toInstant().toEpochMilli()
+            assertEquals(
+                "http://tv.example/timeshift/u/p/90/2026-11-17:15-05/123.ts",
+                XtreamUrls.timeshift("tv.example", "u", "p", "123", start, 90, ZoneId.of("America/Toronto")),
+            )
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test

@@ -57,7 +57,17 @@ internal suspend fun resolvePlayLaunch(
     val (settings, channel) =
         coroutineScope {
             val s = async { container.settings.settings.first() }
-            val c = async { if (req.tune == null && req.id != 0L) container.db.items().get(req.id) else null }
+            val c =
+                async {
+                    if (req.tune == null && req.id != 0L) {
+                        container.db.items().get(req.id) ?: container.db
+                            .deferred()
+                            .byId(req.id)
+                            ?.toItem()
+                    } else {
+                        null
+                    }
+                }
             s.await() to c.await()
         }
     val vpnUp = Vpn.active(context)
