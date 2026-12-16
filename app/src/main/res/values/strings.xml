@@ -256,6 +256,9 @@
     <string name="settings_pip_summary">Keep watching in a small window when you leave the app</string>
     <string name="settings_mini_player">Mini player on Back</string>
     <string name="settings_mini_player_summary">Back while watching keeps it playing in a small window while you browse. Anything new you pick stops it first</string>
+    <!-- Android TV: focusable bar while the mini player PiP window is up (the window itself never takes the remote). -->
+    <string name="mini_player_playing">Still playing</string>
+    <string name="mini_player_stop">Stop</string>
     <string name="settings_landscape">Rotate to landscape for playback</string>
     <string name="settings_controls_timeout">Hide controls after</string>
     <string name="settings_tune">Auto-tune</string>
