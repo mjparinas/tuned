@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+    AUTO_HIDE_MS,
     DEFAULT_SKIP_INTRO_MS,
     decodeIntro,
     encodeIntro,
@@ -13,6 +14,7 @@ import {
     replaceIntros,
     setLearnedIntro,
     showButton,
+    showOffer,
     SKIP_INTRO_MS,
 } from "./intro.ts";
 import { hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEEDS } from "./episode-queue.ts";
@@ -32,6 +34,16 @@ test("the button shows around the intro only", () => {
     assert.equal(showButton(148_000, offer), false);
     assert.equal(showButton(5_000, null), false);
     assert.equal(showButton(0, { startMs: 0, endMs: 85_000 }), true);
+});
+
+test("auto-hides like Netflix then returns with controls", () => {
+    const offer = { startMs: 0, endMs: 85_000 };
+    assert.equal(AUTO_HIDE_MS, 6_000);
+    assert.equal(showOffer(1_000, offer, 0, false), true);
+    assert.equal(showOffer(1_000, offer, 5_999, false), true);
+    assert.equal(showOffer(1_000, offer, 6_000, false), false);
+    assert.equal(showOffer(1_000, offer, 30_000, true), true);
+    assert.equal(showOffer(90_000, offer, 0, true), false);
 });
 
 test("learns a skip near the start", () => {

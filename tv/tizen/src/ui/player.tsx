@@ -458,7 +458,7 @@ export function Player() {
                     </div>
                 </>
             </Controls>
-            {skipIntroVisible() && !timingOpen.current ? <SkipOffer label={t.skipIntro} onClick={() => skipIntro()} /> : null}
+            {skipIntroVisible(shown) && !timingOpen.current ? <SkipOffer label={t.skipIntro} onClick={() => skipIntro()} /> : null}
             {skipRecapVisible() && !timingOpen.current ? <SkipOffer label={t.skipRecap} onClick={() => skipRecap()} /> : null}
             {skipCreditsVisible(shown) && !timingOpen.current ? <SkipOffer label={t.skipCredits} onClick={() => skipCredits()} /> : null}
             {timingOpen.current && TimingPanel ? (
