@@ -28,18 +28,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PosterArt
@@ -54,56 +55,68 @@ import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.skeleton
 
 /**
- * Crops a real poster to fill the tile. A channel logo is shown whole, centred and never blown up past the tile, so a
- * small square logo stays sharp; a show's wide picture is shown whole across the tile, over its blurred backdrop
- * ([PosterBackdrop]), so title text on it is never zoomed or cut off ([PosterArt.fit]).
+ * One picture for a poster tile. The bundled placeholder is drawn only until a real cover has loaded (or when there
+ * is nothing to load). A cover that fills the tile replaces it. A picture that would sit small in the middle is not
+ * drawn sharp on top of the placeholder: that same picture is blurred to fill the tile, and the placeholder leaves,
+ * so a grid never keeps two bitmaps on screen ([PosterArt.draw]). The blur needs Android 12; older devices show the
+ * crop. Continue watching passes [blurWhenSmall] false and always crops, then drops the placeholder the same way.
  */
-private class PosterScale(
-    private val show: Boolean,
-) : ContentScale {
-    override fun computeScaleFactor(
-        srcSize: Size,
-        dstSize: Size,
-    ): ScaleFactor = when (PosterArt.fit(srcSize.width, srcSize.height, show)) {
-        PosterArt.Fit.CROP -> {
-            ContentScale.Crop.computeScaleFactor(srcSize, dstSize)
-        }
-
-        PosterArt.Fit.WHOLE_ON_BACKDROP -> {
-            ContentScale.Fit.computeScaleFactor(srcSize, dstSize)
-        }
-
-        PosterArt.Fit.LOGO -> {
-            val fit = ContentScale.Fit.computeScaleFactor(srcSize, dstSize).scaleX * PosterArt.LOGO_FILL
-            ScaleFactor(fit, fit)
-        }
+@Composable
+internal fun PosterPicture(
+    image: String?,
+    modifier: Modifier = Modifier,
+    show: Boolean = false,
+    blurWhenSmall: Boolean = true,
+) {
+    val cover = PosterArt.coverUrl(image)
+    var drawn by remember(cover) { mutableStateOf<PosterArt.Draw?>(null) }
+    var failed by remember(cover) { mutableStateOf(false) }
+    if (cover == null || failed || drawn == null) {
+        Image(
+            painterResource(R.drawable.placeholder_poster),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    }
+    if (cover != null && !failed) {
+        val context = LocalContext.current
+        // No fade, and remembered: the placeholder leaves on the frame the cover draws, and that frame doesn't reload it.
+        val request =
+            remember(cover, context) {
+                ImageRequest
+                    .Builder(context)
+                    .data(cover)
+                    .crossfade(false)
+                    .build()
+            }
+        val blur = drawn == PosterArt.Draw.BLUR
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            onSuccess = { loaded ->
+                val size = loaded.painter.intrinsicSize
+                drawn =
+                    if (blurWhenSmall) {
+                        PosterArt.draw(size.width, size.height, show)
+                    } else {
+                        PosterArt.Draw.COVER
+                    }
+            },
+            onError = {
+                failed = true
+                drawn = null
+            },
+            modifier =
+                modifier
+                    .alpha(if (drawn == null) 0f else 1f)
+                    .then(if (blur) Modifier.blur(POSTER_BLUR) else Modifier),
+        )
     }
 }
 
-private val FilmScale = PosterScale(show = false)
-private val ShowScale = PosterScale(show = true)
-
-/**
- * A show's wide picture again, cropped to fill the tall tile behind the whole one, blurred and dimmed so it reads as
- * a backdrop. The blur needs Android 12; older devices get the dimmed crop alone. Coil's memory cache serves it, so it
- * costs no second download.
- */
-@Composable
-private fun PosterBackdrop(
-    image: String?,
-    modifier: Modifier,
-) {
-    AsyncImage(
-        model = image,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        alpha = BACKDROP_ALPHA,
-        modifier = modifier.blur(BACKDROP_BLUR),
-    )
-}
-
-private const val BACKDROP_ALPHA = 0.45f
-private val BACKDROP_BLUR = 16.dp
+private val POSTER_BLUR = 16.dp
 
 /** A film or show card's picture and rating, from one TMDB lookup ([rememberShowArt]). */
 @Immutable
@@ -174,7 +187,7 @@ fun Poster(
     titleMaxLines: Int = 2,
     /** More long-press menu entries: label and action. */
     extraMenu: List<Pair<String, () -> Unit>> = emptyList(),
-    /** A show's card: a wide picture shows whole over its blurred backdrop, never cropped ([PosterArt.fit]). */
+    /** A show's card. A picture that doesn't cover the tile is one blurred fill ([PosterArt.draw]). */
     show: Boolean = false,
     /** Double-tap to favourite when Settings › Double-tap for favourites is on (phones only). */
     onDoubleFavourite: (() -> Unit)? = null,
@@ -205,30 +218,8 @@ fun Poster(
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
                     .clip(RoundedCornerShape(10.dp))
-            val cover = PosterArt.coverUrl(image)
-            // Known once the picture loads: a show's wide picture gets its backdrop behind it.
-            var backdrop by remember(cover, show) { mutableStateOf(false) }
             Box(tile.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                if (backdrop) PosterBackdrop(cover, Modifier.matchParentSize())
-                // Stand-in until a real cover draws over it: missing URL, still loading, or a failed load.
-                Image(
-                    painterResource(R.drawable.placeholder_poster),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize(),
-                )
-                if (cover != null) {
-                    AsyncImage(
-                        model = cover,
-                        contentDescription = null,
-                        contentScale = if (show) ShowScale else FilmScale,
-                        onSuccess = { loaded ->
-                            val size = loaded.painter.intrinsicSize
-                            backdrop = PosterArt.fit(size.width, size.height, show) == PosterArt.Fit.WHOLE_ON_BACKDROP
-                        },
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
+                PosterPicture(image, Modifier.matchParentSize(), show = show)
             }
             if (showRating) {
                 rating?.let { RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
