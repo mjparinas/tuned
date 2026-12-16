@@ -344,9 +344,11 @@ describe("Movies and Shows on Vega", () => {
         await model.playVod({ id: first.id, titleId: show.id, title: show.name, url: first.url, queue: [] });
         // Default intro ends at 85 s; recap starts at 100 s (intro + 15 s).
         expect(model.skipIntroVisible(5, 600, false)).toBe(true);
+        expect(model.skipIntroInWindow(5, 600, false)).toBe(true);
         expect(model.skipRecapVisible(5, 600, false)).toBe(false);
         expect(model.skipRecapVisible(110, 600, false)).toBe(true);
         expect(model.skipIntroVisible(110, 600, false)).toBe(false);
+        expect(model.skipIntroInWindow(110, 600, false)).toBe(false);
         at = 110;
         model.skipRecap();
         expect(at).toBe(175);

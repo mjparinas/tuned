@@ -25,6 +25,12 @@ object IntroSkip {
     /** And hides just before the intro ends, when skipping would barely move. */
     const val LATE_MS = 3_000L
 
+    /**
+     * How long Skip intro stays on a bare picture before it hides. Netflix mobile keeps it for six seconds, then only
+     * with the player controls while the intro is still playing (Derek P. Collins, Skip Intro design).
+     */
+    const val AUTO_HIDE_MS = 6_000L
+
     data class Intro(
         val startMs: Long,
         val endMs: Long,
@@ -47,6 +53,21 @@ object IntroSkip {
         positionMs: Long,
         intro: Intro?,
     ): Boolean = intro != null && positionMs >= intro.startMs - EARLY_MS && positionMs < intro.endMs - LATE_MS
+
+    /**
+     * Whether to draw Skip intro now. The playhead must still be in the intro window ([showButton]); on a bare picture
+     * the button stays for [AUTO_HIDE_MS] from when that window opened, then only while the player controls are up.
+     */
+    fun showOffer(
+        positionMs: Long,
+        intro: Intro?,
+        shownForMs: Long,
+        controlsVisible: Boolean,
+    ): Boolean {
+        if (!showButton(positionMs, intro)) return false
+        if (controlsVisible) return true
+        return shownForMs < AUTO_HIDE_MS
+    }
 
     /** Taps of the skip-forward button a few seconds apart count as one skip. */
     const val CHAIN_MS = 5_000L

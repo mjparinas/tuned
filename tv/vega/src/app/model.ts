@@ -121,6 +121,7 @@ import {
     replaceIntros,
     setLearnedIntro,
     showButton,
+    showOffer,
     type Intro,
 } from "@tuned/shared/intro";
 import {
@@ -858,6 +859,8 @@ export class AppModel {
     private learnedCredits: number | null = null;
     private skippingIntro = false;
     private skippingRecap = false;
+    /** When the intro window opened for this episode (Date.now), for Netflix-style auto-hide. */
+    private introOfferSinceMs: number | null = null;
     /** Android/core showKey for the episode playing (backup map key). */
     private introShowKey: string | null = null;
     readonly account: TunedAccount;
@@ -3112,6 +3115,7 @@ export class AppModel {
         this.recapLesson = new RecapLesson();
         this.skippingIntro = false;
         this.skippingRecap = false;
+        this.introOfferSinceMs = null;
         this.introShowKey = this.introKeyFor(item);
         this.learnedIntro = this.introShowKey ? await getLearnedIntro(this.shared, this.introShowKey) : null;
         this.learnedRecap = this.introShowKey ? await getLearnedRecap(this.shared, this.introShowKey).catch(() => null) : null;
@@ -3248,7 +3252,7 @@ export class AppModel {
      */
     skipCreditsVisible(atSec: number, lengthSec: number, paused: boolean, controlsUp: boolean): boolean {
         if (paused || !this.nextEpisodePlayable()) return false;
-        if (this.skipIntroVisible(atSec, lengthSec, paused) || this.skipRecapVisible(atSec, lengthSec, paused)) return false;
+        if (this.skipIntroInWindow(atSec, lengthSec, paused) || this.skipRecapVisible(atSec, lengthSec, paused)) return false;
         if (controlsUp && this.nextEpisodeVisible(atSec, lengthSec)) return false;
         const length = creditsLength(this.learnedCredits, this.state.prefs.skipCreditsMs, lengthSec * 1000);
         return showCreditsButton(atSec * 1000, lengthSec * 1000, length);
@@ -3259,7 +3263,28 @@ export class AppModel {
         launchSafely("credits.skip", () => this.playNextEpisode(false));
     }
 
-    skipIntroVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
+    skipIntroVisible(atSec: number, lengthSec: number, paused: boolean, controlsVisible = false): boolean {
+        const vod = this.state.vod;
+        if (!vod?.titleId || vod.replay || paused || this.introLesson.skipped) {
+            this.introOfferSinceMs = null;
+            return false;
+        }
+        if (this.nextEpisodeVisible(atSec, lengthSec)) {
+            this.introOfferSinceMs = null;
+            return false;
+        }
+        const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
+        const positionMs = atSec * 1000;
+        if (!showButton(positionMs, offer)) {
+            this.introOfferSinceMs = null;
+            return false;
+        }
+        if (this.introOfferSinceMs == null) this.introOfferSinceMs = Date.now();
+        return showOffer(positionMs, offer, Date.now() - this.introOfferSinceMs, controlsVisible);
+    }
+
+    /** True while the playhead is in the intro window, even after the button auto-hides. */
+    skipIntroInWindow(atSec: number, lengthSec: number, paused: boolean): boolean {
         const vod = this.state.vod;
         if (!vod?.titleId || vod.replay || paused || this.introLesson.skipped) return false;
         if (this.nextEpisodeVisible(atSec, lengthSec)) return false;
@@ -3281,7 +3306,8 @@ export class AppModel {
     skipRecapVisible(atSec: number, lengthSec: number, paused: boolean): boolean {
         const vod = this.state.vod;
         if (!vod?.titleId || vod.replay || paused || this.recapLesson.skipped) return false;
-        if (this.skipIntroVisible(atSec, lengthSec, paused) || this.nextEpisodeVisible(atSec, lengthSec)) return false;
+        // Step aside for the whole intro window, even after Skip intro auto-hides.
+        if (this.skipIntroInWindow(atSec, lengthSec, paused) || this.nextEpisodeVisible(atSec, lengthSec)) return false;
         const introEnd = introEndMs(this.learnedIntro, this.state.prefs.skipIntroMs);
         return showRecapButton(atSec * 1000, recap(this.learnedRecap, this.state.prefs.skipRecapMs, introEnd));
     }

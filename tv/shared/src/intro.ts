@@ -13,6 +13,11 @@ export const MAX_LENGTH_MS = 2 * 60_000;
 export const EARLY_MS = 15_000;
 /** And hides just before the intro ends, when skipping would barely move. */
 export const LATE_MS = 3_000;
+/**
+ * How long Skip intro stays on a bare picture before it hides. Netflix mobile keeps it for six seconds, then only
+ * with the player controls while the intro is still playing.
+ */
+export const AUTO_HIDE_MS = 6_000;
 /** Skip-forward taps a few seconds apart count as one intro. */
 export const CHAIN_MS = 5_000;
 
@@ -34,6 +39,16 @@ export function intro(learned: Intro | null | undefined, defaultLengthMs: number
 
 export function showButton(positionMs: number, offer: Intro | null | undefined): boolean {
     return !!offer && positionMs >= offer.startMs - EARLY_MS && positionMs < offer.endMs - LATE_MS;
+}
+
+/**
+ * Whether to draw Skip intro now. The playhead must still be in the intro window (`showButton`); on a bare picture the
+ * button stays for AUTO_HIDE_MS from when that window opened, then only while the player controls are up.
+ */
+export function showOffer(positionMs: number, offer: Intro | null | undefined, shownForMs: number, controlsVisible: boolean): boolean {
+    if (!showButton(positionMs, offer)) return false;
+    if (controlsVisible) return true;
+    return shownForMs < AUTO_HIDE_MS;
 }
 
 /**

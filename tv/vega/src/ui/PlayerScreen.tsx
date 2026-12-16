@@ -767,7 +767,7 @@ export const PlayerScreen = React.forwardRef<
                     ) : null}
                 </View>
             ) : null}
-            {vod && !timing && model.skipIntroVisible(position.at, position.length, paused) ? (
+            {vod && !timing && model.skipIntroVisible(position.at, position.length, paused, controls) ? (
                 <View
                     style={{
                         position: "absolute",
