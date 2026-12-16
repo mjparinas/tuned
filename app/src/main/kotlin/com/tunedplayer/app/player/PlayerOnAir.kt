@@ -27,7 +27,7 @@ internal class PlayerOnAir(
         // Always drop Opening/Loading/Resuming — even when already pictured. A note re-shown after the first
         // on-air signal (play after the account-full wait, or Resuming after a flaky first-frame) used to stick
         // forever because the early return skipped clear (Melvin photo, 2026-12-15).
-        loading().clear()
+        loading().clear(force = true)
         if (pictured) return
         pictured = true
         backups().pictureShown(itemId)

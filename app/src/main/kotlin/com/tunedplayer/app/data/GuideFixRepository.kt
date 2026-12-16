@@ -3,6 +3,7 @@ package com.tunedplayer.app.data
 import com.tunedplayer.app.core.GuideFixes
 import com.tunedplayer.app.data.db.GuideChannelEntity
 import com.tunedplayer.app.data.db.GuideFixEntity
+import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.work.SyncScheduler
@@ -42,10 +43,14 @@ class GuideFixRepository(
                 dao.setTvgId(item.id, fixed)
                 val source = guideId ?: playlistId
                 if (source != null && dao.programmeCount(source) > 0) {
+                    val removed = db.programmes().rowIds(fixed)
                     dao.copyProgrammes(source, fixed, offsetMinutes * GuideFixes.MINUTE)
+                    GuideSearchIndex.replaceChannel(db, fixed, removed)
                     false
                 } else {
+                    val removed = db.programmes().rowIds(fixed)
                     dao.deleteProgrammes(fixed)
+                    GuideSearchIndex.replaceChannel(db, fixed, removed)
                     source != null // a guide entry the device hasn't kept: read the guide again
                 }
             }
@@ -58,7 +63,10 @@ class GuideFixRepository(
             val fix = dao.get(itemId) ?: return@whileIdle
             dao.delete(itemId)
             dao.setTvgId(itemId, fix.playlistTvgId)
-            dao.deleteProgrammes(GuideFixes.fixedId(itemId))
+            val fixed = GuideFixes.fixedId(itemId)
+            val removed = db.programmes().rowIds(fixed)
+            dao.deleteProgrammes(fixed)
+            GuideSearchIndex.replaceChannel(db, fixed, removed)
         }
     }
 

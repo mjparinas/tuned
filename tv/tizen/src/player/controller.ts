@@ -20,7 +20,7 @@ import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEED
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { creditsLength, getLearnedCredits, learnCredits, setLearnedCredits, showCreditsButton } from "@tuned/shared/credits";
-import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, type Intro } from "@tuned/shared/intro";
+import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, showOffer, type Intro } from "@tuned/shared/intro";
 import { AFTER_INTRO_MS, getLearnedRecap, introEndMs, recap, RecapLesson, setLearnedRecap, showRecapButton } from "@tuned/shared/recap";
 import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
 import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
@@ -165,6 +165,8 @@ let lesson = new Lesson();
 let recapLesson = new RecapLesson();
 let skippingIntro = false;
 let skippingRecap = false;
+/** When the intro window opened for this episode (Date.now), for Netflix-style auto-hide. */
+let introOfferSinceMs: number | null = null;
 let showKey: string | null = null;
 
 /** Told when a movie or episode starts, pauses or stops, with where it is (Trakt and Simkl, services.ts). */
@@ -376,6 +378,7 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     recapLesson = new RecapLesson();
     skippingIntro = false;
     skippingRecap = false;
+    introOfferSinceMs = null;
     learnedIntro = await loadLearned(showKey);
     learnedCredits = showKey ? await getLearnedCredits(kv, showKey).catch(() => null) : null;
     learnedRecap = showKey ? await getLearnedRecap(kv, showKey).catch(() => null) : null;
@@ -568,15 +571,32 @@ export function seekBy(ms: number): void {
     }
 }
 
-/** Whether Skip intro should show (series, Settings on, not past the intro by hand, not in the next-episode window). */
-export function skipIntroVisible(): boolean {
+/** Whether the playhead is in the intro window (even after the button auto-hides). */
+export function skipIntroInWindow(): boolean {
     const p = playback.get();
-    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || lesson.skipped) return false;
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || lesson.skipped) {
+        return false;
+    }
     const at = player.position();
     const length = player.duration();
     if (nextEpisodeItem() && nearEpisodeEnd(length, at)) return false;
     const offer = intro(learnedIntro, settings.get().skipIntroMs);
     return showButton(at, offer);
+}
+
+/**
+ * Whether Skip intro should show (series, Settings on, not past the intro by hand, not in the next-episode window).
+ * On a bare picture it stays for six seconds, then only with the controls (Netflix mobile).
+ */
+export function skipIntroVisible(controlsVisible = false): boolean {
+    if (!player || !skipIntroInWindow()) {
+        introOfferSinceMs = null;
+        return false;
+    }
+    const offer = intro(learnedIntro, settings.get().skipIntroMs);
+    const at = player.position();
+    if (introOfferSinceMs == null) introOfferSinceMs = Date.now();
+    return showOffer(at, offer, Date.now() - introOfferSinceMs, controlsVisible);
 }
 
 /** Seeks to the end of the offered intro; one connection, same stream. */
@@ -596,7 +616,8 @@ export function skipRecapVisible(): boolean {
     if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || recapLesson.skipped) {
         return false;
     }
-    if (skipIntroVisible()) return false;
+    // Step aside for the whole intro window, even after Skip intro auto-hides.
+    if (skipIntroInWindow()) return false;
     const at = player.position();
     const length = player.duration();
     if (nextEpisodeItem() && nearEpisodeEnd(length, at)) return false;
@@ -662,7 +683,7 @@ export function nextEpisodeVisible(): boolean {
 export function skipCreditsVisible(controlsUp: boolean): boolean {
     const p = playback.get();
     if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || !nextEpisodeItem()) return false;
-    if (skipIntroVisible() || skipRecapVisible()) return false;
+    if (skipIntroInWindow() || skipRecapVisible()) return false;
     const at = player.position();
     const length = player.duration();
     if (controlsUp && nearEpisodeEnd(length, at)) return false;

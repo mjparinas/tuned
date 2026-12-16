@@ -29,6 +29,18 @@ class IntroSkipTest {
     }
 
     @Test
+    fun autoHidesLikeNetflixThenReturnsWithControls() {
+        val intro = Intro(0, 85_000)
+        assertEquals(6_000L, IntroSkip.AUTO_HIDE_MS)
+        assertTrue(IntroSkip.showOffer(1_000, intro, shownForMs = 0, controlsVisible = false))
+        assertTrue(IntroSkip.showOffer(1_000, intro, shownForMs = 5_999, controlsVisible = false))
+        assertFalse(IntroSkip.showOffer(1_000, intro, shownForMs = 6_000, controlsVisible = false))
+        assertTrue(IntroSkip.showOffer(1_000, intro, shownForMs = 30_000, controlsVisible = true))
+        // Past the intro window: controls don't bring it back.
+        assertFalse(IntroSkip.showOffer(90_000, intro, shownForMs = 0, controlsVisible = true))
+    }
+
+    @Test
     fun learnsASkipNearTheStart() {
         assertEquals(Intro(60_000, 120_000), IntroSkip.learn(60_000, 120_000))
         assertNull(IntroSkip.learn(60_000, 65_000)) // a nudge, not an intro

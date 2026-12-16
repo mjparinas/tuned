@@ -146,5 +146,7 @@ class StalkerTest {
         assertEquals(3, Stalker.seasonNumber("S03", 0))
         assertEquals(4, Stalker.seasonNumber("Сезон 4", 0))
         assertEquals(2, Stalker.seasonNumber("Specials", 1))
+        assertEquals(2, Stalker.seasonNumber("Season 2 Disc 1", 0))
+        assertEquals(2, Stalker.seasonNumber("Season 2 Part 1", 0))
     }
 }

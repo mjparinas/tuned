@@ -61,6 +61,8 @@ class SeriesRulesTest {
     @Test
     fun `an episode is told by its number, else by its description`() {
         assertEquals("s2e5", SeriesRules.episodeKey("Harbour Town S02E05", null))
+        assertEquals("s2e5", SeriesRules.episodeKey("S02E05 - The Storm", null))
+        assertEquals("s0e5", SeriesRules.episodeKey("Episode 5", null))
         assertEquals("s2e5", SeriesRules.episodeKey("Harbour Town 2x05", "Anything"))
         assertEquals("s2e5", SeriesRules.episodeKey("Harbour Town", "S2 E5. The storm arrives."))
         assertEquals("s2e5", SeriesRules.episodeKey("Harbour Town", "Season 2, Episode 5: the storm arrives."))

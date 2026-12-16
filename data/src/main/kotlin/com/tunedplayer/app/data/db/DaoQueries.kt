@@ -17,6 +17,28 @@ internal const val NOT_STAND_IN =
         "AND url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
         "AND url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
 
+/** [NOT_STAND_IN] for queries that name the items row `i` or `e`. A collapsed show's stand-in is not a new episode. */
+internal const val NOT_STAND_IN_I =
+    "AND i.url NOT LIKE '${StandIns.M3U_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.XTREAM_SERIES}%' " +
+        "AND i.url NOT LIKE '${StandIns.STALKER_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.PLEX_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.JELLYFIN_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
+
+internal const val NOT_STAND_IN_E =
+    "AND e.url NOT LIKE '${StandIns.M3U_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.XTREAM_SERIES}%' " +
+        "AND e.url NOT LIKE '${StandIns.STALKER_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.PLEX_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.JELLYFIN_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
+
+/** Extra quality copies ([library_copy_films] / [library_copy_shows]) stay off shelves that show one card per title. */
+internal const val HIDDEN_FILM_COPY = "AND i.id NOT IN (SELECT itemId FROM library_copy_films WHERE hidden = 1)"
+
 /** The profile in use; 1 (the first profile) when none is set, as in a fresh test database. */
 internal const val ME = "COALESCE((SELECT profileId FROM current_profile), 1)"
 
@@ -30,6 +52,30 @@ internal const val KIDS_ONLY_I = "AND NOT ('kids' IN (:hidden) AND (i.tags & ${I
 internal const val TAGGED_HIDDEN_I =
     "AND NOT ('247' IN (:hidden) AND (i.tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
         "AND NOT ('placeholder' IN (:hidden) AND (i.tags & ${ItemTags.PLACEHOLDER}) != 0)"
+
+/**
+ * A film or episode that still belongs in Continue watching. [i] is `items` or `deferred_episodes` (a collapsed
+ * episode is gone from `items` until the show opens, but its history id is the same).
+ */
+internal const val CONTINUE_MATCH =
+    """
+    h.profileId = $ME AND i.kind = :kind AND i.kind != 0
+        AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
+        AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
+        $TAGGED_HIDDEN_I
+        AND (:adult OR i.adult = 0)
+        $KIDS_ONLY_I
+        AND h.durationMs > 0 AND h.positionMs > 30000 AND h.positionMs < h.durationMs * 95 / 100
+    """
+
+/** This history row is a movie or episode of [kind], including one held in `deferred_episodes`. */
+internal const val HISTORY_KIND =
+    """
+    (
+        EXISTS (SELECT 1 FROM items i WHERE i.id = history.itemId AND i.kind = :kind)
+        OR EXISTS (SELECT 1 FROM deferred_episodes d WHERE d.id = history.itemId AND d.kind = :kind)
+    )
+    """
 
 /** [KIDS_ONLY_I] for queries that don't name the table. */
 internal const val KIDS_ONLY_TAGS = "AND NOT ('kids' IN (:hidden) AND (tags & ${ItemTags.KIDS}) = 0)"
@@ -230,6 +276,7 @@ internal const val SHOW_SUMMARY = """
         SELECT showKey, MIN(showName) AS showName, MAX(logo) AS logo, MIN(groupName) AS groupName, COUNT(*) AS episodes,
             SUM(CASE WHEN i.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME)
                 AND i.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)
+                $NOT_STAND_IN_I
                 THEN 1 ELSE 0 END) AS newEpisodes
         FROM items i
 """

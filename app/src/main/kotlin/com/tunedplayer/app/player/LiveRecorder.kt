@@ -151,7 +151,16 @@ internal class LiveRecorder(
                         ?.title
                 }
             val details = Recordings.Recording(id = now, channelId = channel.id, channel = channel.name, title = title, logo = channel.logo)
+            if (hooks.channel()?.id != channel.id) {
+                starting = false
+                return@launchSafely
+            }
             val file = withContext(Dispatchers.IO) { recordings.begin(details) }
+            if (hooks.channel()?.id != channel.id) {
+                starting = false
+                withContext(Dispatchers.IO) { recordings.delete(details) }
+                return@launchSafely
+            }
             val sink = Sink(details, file, stream)
             active = sink
             starting = false

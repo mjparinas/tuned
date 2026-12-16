@@ -1,5 +1,6 @@
 package com.tunedplayer.app.data.db
 
+import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.tunedplayer.app.core.Search
@@ -60,6 +61,47 @@ object GuideSearchIndex {
     }
 
     const val INSERT_NEXT = "INSERT INTO `$NEXT` (docid, title) VALUES (?, ?)"
+
+    /**
+     * After a channel's programmes are copied to a guide-fix id: drop the old row ids from the index and add the
+     * new ones. A full guide download rebuilds the index anyway; until then search would miss the fixed channel.
+     */
+    suspend fun replaceChannel(
+        db: TunedDatabase,
+        channelId: String,
+        removed: List<Long>,
+    ) = offMain {
+        lock.withLock {
+            if (!filled(db)) return@withLock
+            val sql = db.openHelper.writableDatabase
+            val current = mutableListOf<Pair<Long, String>>()
+            sql.query("SELECT rowId, title FROM programmes WHERE channelId = ?", arrayOf<Any>(channelId)).use { c ->
+                while (c.moveToNext()) current += c.getLong(0) to c.getString(1)
+            }
+            db.withTransaction {
+                sql.compileStatement("INSERT INTO `$TABLE`(`$TABLE`, docid) VALUES('delete', ?)").use { del ->
+                    for (id in removed) {
+                        try {
+                            del.bindLong(1, id)
+                            del.executeInsert()
+                        } catch (_: SQLiteException) {
+                            // The row was never indexed.
+                        } finally {
+                            del.clearBindings()
+                        }
+                    }
+                }
+                sql.compileStatement("INSERT INTO `$TABLE` (docid, title) VALUES (?, ?)").use { insert ->
+                    for ((rowId, title) in current) {
+                        insert.bindLong(1, rowId)
+                        insert.bindString(2, Search.indexText(title))
+                        insert.executeInsert()
+                        insert.clearBindings()
+                    }
+                }
+            }
+        }
+    }
 
     /** Indexes a guide cached before this index existed, a chunk per transaction so lists never wait long. */
     suspend fun fillIfMissing(db: TunedDatabase) = offMain {

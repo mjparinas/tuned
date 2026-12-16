@@ -137,7 +137,11 @@ export function catchUpLink(
             address = catchUp.source ? fill(catchUp.source, t) : null;
             break;
         case "append":
-            address = catchUp.source ? live + fill(catchUp.source, t) : null;
+            if (catchUp.source) {
+                const suffix = fill(catchUp.source, t);
+                // A tokenised live link already has a query; a second ? makes the provider 404 (core/CatchUpTemplate).
+                address = live.includes("?") && suffix.startsWith("?") ? `${live}&${suffix.slice(1)}` : live + suffix;
+            }
             break;
         case "shift":
             address = `${live}${live.includes("?") ? "&" : "?"}utc=${t.start}&lutc=${t.now}`;

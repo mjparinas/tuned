@@ -88,10 +88,13 @@ class ScheduledRecordings(
         paddingMinutes: Int,
         ruleId: Long? = null,
         episode: String? = null,
+        /** Keys just cancelled in this pass. WorkManager drops them after [set] has already looked. */
+        ignoreKeys: Set<String> = emptySet(),
     ): RecordingWindow.Slot? {
         val key = key(channelId, start)
         val slot = RecordingWindow.slot(key, start, stop, paddingMinutes)
-        RecordingWindow.clash(scheduled.first(), slot)?.let { return it }
+        val open = scheduled.first().filter { it.key !in ignoreKeys }
+        RecordingWindow.clash(open, slot)?.let { return it }
         val request =
             OneTimeWorkRequestBuilder<RecordWorker>()
                 .setInitialDelay((slot.from - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
@@ -169,7 +172,8 @@ class RecordWorker(
         val item = c.db.items().get(channelId) ?: return Result.success() // the channel left the playlist
         attempt(TAG, "Couldn't run as a foreground service") { setForeground(foregroundInfo(title.ifBlank { item.name })) }
         while (c.watching() && System.currentTimeMillis() < until) delay(WAIT_MS)
-        if (System.currentTimeMillis() >= until || c.recordings.freeBytes() < MIN_FREE_BYTES) return Result.success()
+        if (System.currentTimeMillis() >= until) return Result.success()
+        if (c.recordings.freeBytes() < MIN_FREE_BYTES) return Result.retry()
         c.recordingOpen.claimStream()
         try {
             // A download hangs up first, so the provider never sees two connections.

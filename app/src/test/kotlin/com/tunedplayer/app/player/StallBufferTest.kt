@@ -46,6 +46,7 @@ class StallBufferTest {
 
     @Test
     fun active_onlyMidPlaybackBuffering() {
+        // pictured can come from isPlaying when first-frame never fires (same quirk as Loading…).
         assertTrue(
             StallBuffer.Policy.active(
                 pictured = true,

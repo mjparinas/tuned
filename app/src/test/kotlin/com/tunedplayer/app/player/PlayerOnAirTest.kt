@@ -56,4 +56,30 @@ class PlayerOnAirTest {
         assertTrue(onAir.pictured)
         assertEquals(View.GONE, note.visibility)
     }
+
+    @Test
+    fun mark_clearsEvenWhenHoldOpenWouldBlock() {
+        // Backup/auto-tune search that never saw first-frame kept holdOpen true and left the spinner on air.
+        var hold = true
+        loading = PlayerLoading(note.context, note, CoroutineScope(Dispatchers.Unconfined), holdOpen = { hold })
+        onAir =
+            PlayerOnAir(
+                loading = { loading },
+                backups = { error("unused") },
+                playUsage = { error("unused") },
+                queue = { emptyList() },
+                savedFiles = { emptyMap() },
+                casting = { false },
+            )
+        onAir.pictured = true
+        loading.opening()
+        assertEquals(View.VISIBLE, note.visibility)
+        loading.clear()
+        assertEquals(View.VISIBLE, note.visibility) // holdOpen blocked
+
+        onAir.mark(itemId = 1L)
+
+        assertEquals(View.GONE, note.visibility)
+        hold = false
+    }
 }

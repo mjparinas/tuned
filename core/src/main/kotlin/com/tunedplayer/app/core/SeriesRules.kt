@@ -129,7 +129,9 @@ object SeriesRules {
         description: String?,
     ): String? {
         val plain = unmarked(title)
-        numbering(plain)?.takeIf { it.at > 0 }?.let { return it.key }
+        // A title that is only "S02E05 - The Storm" still names the episode; titleKey keeps the at > 0 cut so the
+        // show name isn't stripped to nothing, but the episode identity is the numbering wherever it sits.
+        numbering(plain)?.let { return it.key }
         description?.let(::numbering)?.let { return it.key }
         return description?.let(Search::normalize)?.takeIf { it.isNotEmpty() }?.let { "d:$it" }
     }

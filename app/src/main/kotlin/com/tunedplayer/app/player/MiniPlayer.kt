@@ -200,6 +200,8 @@ object MiniPlayer {
         private val settings: () -> AppSettings,
         private val casting: () -> Boolean,
         private val player: () -> Player?,
+        /** True while a stall refill has cleared playWhenReady; Back should still shrink, not close. */
+        private val refilling: () -> Boolean = { false },
         private val view: () -> PlayerView,
     ) {
         private val close: () -> Unit = { activity.finish() }
@@ -247,7 +249,7 @@ object MiniPlayer {
                     supported = supported,
                     regularContent = regularContent(player()?.currentMediaItem?.mediaId?.toLongOrNull()),
                     casting = casting(),
-                    playing = player()?.playWhenReady == true,
+                    playing = player()?.playWhenReady == true || refilling(),
                     appOpen = appOpen(activity),
                 )
             if (!go) return false

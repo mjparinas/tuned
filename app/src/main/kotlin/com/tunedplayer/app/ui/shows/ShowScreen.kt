@@ -95,6 +95,7 @@ import com.tunedplayer.app.ui.library.ShowWatchedButton
 import com.tunedplayer.app.ui.offline.DownloadButton
 import com.tunedplayer.app.ui.offline.SeasonDownloadButton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -113,6 +114,8 @@ class ShowViewModel(
 
     private val freshIds = MutableStateFlow<Set<Long>>(emptySet())
     private val loadingEpisodesFlow = MutableStateFlow(false)
+    private var expandJob: Job? = null
+    private var seenJob: Job? = null
 
     /** Episodes that arrived since the show was last opened, worked out once as it opens; then they all count as seen. */
     val fresh: StateFlow<Set<Long>> = freshIds
@@ -123,28 +126,33 @@ class ShowViewModel(
     fun load(showKey: String) {
         if (key.value == showKey) return
         key.value = showKey
+        expandJob?.cancel()
+        seenJob?.cancel()
         loadingEpisodesFlow.value = true
         // A stand-in (Xtream API, portal, media server, or collapsed M3U) expands the first time the show opens.
-        viewModelScope.launchSafely("Show", onError = { loadingEpisodesFlow.value = false }) {
-            try {
-                getApplication<Application>().container.sync.loadShow(showKey)
-            } finally {
-                loadingEpisodesFlow.value = false
-            }
-        }
-        viewModelScope.launchSafely("Show") {
-            val list =
-                db.items().episodes(showKey).first { rows ->
-                    rows.isNotEmpty() && rows.none { StandIns.isStandIn(it.url) }
+        expandJob =
+            viewModelScope.launchSafely("Show", onError = { if (key.value == showKey) loadingEpisodesFlow.value = false }) {
+                try {
+                    getApplication<Application>().container.sync.loadShow(showKey)
+                } finally {
+                    if (key.value == showKey) loadingEpisodesFlow.value = false
                 }
-            val seen = db.seenEpisodes().seen(showKey).toSet()
-            // A show opened for the first time has nothing new: everything is simply there.
-            freshIds.value = if (seen.isEmpty()) emptySet() else list.map { it.id }.filterNot { it in seen }.toSet()
-            // Incognito skips seen marks so opening a show doesn't clear "new" for later (docs/decisions/profiles.md).
-            if (Incognito.allowsHistoryWrites()) {
-                db.seenEpisodes().add(list.map { SeenEpisodeEntity(it.id, showKey) })
             }
-        }
+        seenJob =
+            viewModelScope.launchSafely("Show") {
+                val list =
+                    db.items().episodes(showKey).first { rows ->
+                        rows.isNotEmpty() && rows.none { StandIns.isStandIn(it.url) }
+                    }
+                if (key.value != showKey) return@launchSafely
+                val seen = db.seenEpisodes().seen(showKey).toSet()
+                // A show opened for the first time has nothing new: everything is simply there.
+                freshIds.value = if (seen.isEmpty()) emptySet() else list.map { it.id }.filterNot { it in seen }.toSet()
+                // Incognito skips seen marks so opening a show doesn't clear "new" for later (docs/decisions/profiles.md).
+                if (key.value == showKey && Incognito.allowsHistoryWrites()) {
+                    db.seenEpisodes().add(list.map { SeenEpisodeEntity(it.id, showKey) })
+                }
+            }
     }
 
     val episodes: StateFlow<List<ItemEntity>> =

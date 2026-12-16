@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.Episodes
+import com.tunedplayer.app.core.M3uShow
 import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.core.TitleSort
 import kotlinx.coroutines.flow.first
@@ -64,6 +65,22 @@ class HomeNewShowsTest {
                 .showArt(hidden + harbour)
                 .single()
                 .showKey,
+        )
+    }
+
+    @Test
+    fun aCollapsedStandInIsNotANewEpisode() = runTest {
+        db.profiles().insert(ProfileEntity(Profiles.FIRST, "Me", 0, kids = false, pinHash = null, createdAt = 1, avatar = "fox"))
+        db.profiles().setCurrent(CurrentProfileEntity(profileId = Profiles.FIRST))
+        val show = "Harbour Town"
+        val key = Episodes.showKey(show)
+        val standIn = episode(1, show).copy(id = M3uShow.standInId(key), url = M3uShow.standInUrl(key), name = show)
+        db.items().insertAll(listOf(standIn))
+        ShowGroups.rebuild(db)
+        db.seenEpisodes().insert(listOf(SeenEpisodeEntity(99, key, Profiles.FIRST)))
+        assertEquals(
+            emptyList(),
+            db.shows().homeNewShows(emptyList(), adult = true, group = null, listOf(QuickLists.ANY_LANG), genreMask = 0).first(),
         )
     }
 

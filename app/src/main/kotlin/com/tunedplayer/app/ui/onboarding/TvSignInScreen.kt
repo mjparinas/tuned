@@ -214,7 +214,7 @@ class TvSignInViewModel(
     fun use(onDone: (askProfile: Boolean) -> Unit) {
         val arrived = state.value as? State.Arrived ?: return
         state.value = State.Saving
-        viewModelScope.launchSafely(TAG) {
+        viewModelScope.launchSafely(TAG, onError = { if (state.value is State.Saving) state.value = arrived }) {
             if (container.phoneSignIn.take(arrived.plain)) {
                 // The phone was signed in to a Tuned account: join it too. Its copy already came, so no restore.
                 HandoffAccount.link(arrived.plain)?.let { link ->

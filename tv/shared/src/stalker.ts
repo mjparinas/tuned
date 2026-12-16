@@ -240,11 +240,13 @@ export function standIn(url: string): StandIn | null {
 /** A guide time: portals send seconds, some milliseconds. */
 export const millis = (value: number): number => (value < MILLIS_FROM ? value * 1000 : value);
 
-/** A season's number from its name ("Season 2", "S02"), or its place in the list. */
+/** A season's number from its name ("Season 2", "S02"), or its place in the list. The first number in range wins. */
 export function seasonNumber(name: string, index: number): number {
-    const matches = [...name.matchAll(/\d+/g)];
-    const last = matches.length ? Number.parseInt(matches[matches.length - 1][0], 10) : NaN;
-    return last >= 1 && last <= MAX_SEASON ? last : index + 1;
+    for (const match of name.matchAll(/\d+/g)) {
+        const n = Number.parseInt(match[0], 10);
+        if (n >= 1 && n <= MAX_SEASON) return n;
+    }
+    return index + 1;
 }
 
 export const pad = (n: number): string => n.toString().padStart(2, "0");

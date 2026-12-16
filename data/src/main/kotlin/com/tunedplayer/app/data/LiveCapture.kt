@@ -170,7 +170,7 @@ class LiveCapture(
                 if (!r.isSuccessful) return
                 val input = r.body.byteStream()
                 val chunk = ByteArray(CHUNK)
-                while (!cancelled) {
+                while (going()) {
                     val n = input.read(chunk)
                     if (n < 0) break
                     write(chunk, n)

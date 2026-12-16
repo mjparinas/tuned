@@ -79,4 +79,14 @@ object SleepTimer {
         if (state !is State.At || minutes <= 0) return null
         return State.At(maxOf(state.deadlineMs, nowMs) + minutes * MINUTE_MS)
     }
+
+    /**
+     * Whether playback should wait at the end of this item: the sleep timer's End of episode, or a series with
+     * autoplay next turned off. Skipping to the next episode does not drop End of episode.
+     */
+    fun pauseAtEnd(
+        endOfItem: Boolean,
+        series: Boolean,
+        autoPlayNext: Boolean,
+    ): Boolean = endOfItem || (series && !autoPlayNext)
 }

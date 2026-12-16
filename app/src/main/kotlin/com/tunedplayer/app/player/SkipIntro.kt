@@ -2,6 +2,7 @@ package com.tunedplayer.app.player
 
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -26,10 +27,11 @@ import kotlinx.coroutines.isActive
 
 /**
  * The "Skip intro" button on episodes (see [IntroSkip]): it shows near the start, at the bottom right, and jumps past
- * the intro. A skip forward by hand near the start hides it for the rest of the episode and teaches Tuned where this
- * show's intro is, for its next episodes ([IntroSkip.Lesson]). It also owns [SkipRecap] and [SkipCredits], the same
- * button for the mid-open and the end of an episode, so the player wires up one feature for all three and they never
- * fight for the corner.
+ * the intro. On a bare picture it stays for [IntroSkip.AUTO_HIDE_MS] (Netflix's six seconds), then only with the player
+ * controls while the intro is still playing. A skip forward by hand near the start hides it for the rest of the episode
+ * and teaches Tuned where this show's intro is, for its next episodes ([IntroSkip.Lesson]). It also owns [SkipRecap] and
+ * [SkipCredits], the same button for the mid-open and the end of an episode, so the player wires up one feature for all
+ * three and they never fight for the corner.
  */
 class SkipIntro(
     private val activity: ComponentActivity,
@@ -47,6 +49,12 @@ class SkipIntro(
     /** This episode's skips by hand, so taps of skip-forward in a row add up. */
     private var lesson = IntroSkip.Lesson()
     private var skipping = false
+
+    /** When the intro window opened for this episode ([SystemClock.elapsedRealtime]), so the bare-picture auto-hide can start. */
+    private var offerSinceElapsed: Long? = null
+
+    /** Player chrome is up: Skip intro comes back after the auto-hide, as on Netflix mobile. */
+    private var controlsVisible = false
 
     private val button = skipButton(activity, R.string.skip_intro, ::focusColour, ::skip)
     private val recap =
@@ -99,6 +107,7 @@ class SkipIntro(
     /** Controls showed or hid: sit low on a bare picture, rise above the seek bar when the chrome is up. */
     fun onControls(visibility: Int) {
         val raised = visibility == View.VISIBLE
+        controlsVisible = raised
         button.setSkipBottom(raised)
         recap.setSkipBottom(raised)
         credits.setSkipBottom(raised)
@@ -110,10 +119,12 @@ class SkipIntro(
         if (item?.id != itemId) {
             itemId = item?.id
             lesson = IntroSkip.Lesson()
+            offerSinceElapsed = null
         }
         if (key != showKey) {
             showKey = key
             intro = null
+            offerSinceElapsed = null
             if (key != null) {
                 val learned = store.get(key)
                 if (key == showKey) intro = learned
@@ -121,13 +132,22 @@ class SkipIntro(
         }
         val p = player()
         val offer = IntroSkip.intro(intro, settings().skipIntroMs)
-        val introShow =
+        val positionMs = p?.currentPosition ?: -1L
+        val inWindow =
             key != null && !lesson.skipped && p != null && p.isPlaying &&
-                !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(p.currentPosition, offer)
+                !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(positionMs, offer)
+        if (!inWindow) {
+            offerSinceElapsed = null
+        } else if (offerSinceElapsed == null) {
+            offerSinceElapsed = SystemClock.elapsedRealtime()
+        }
+        val shownForMs = offerSinceElapsed?.let { SystemClock.elapsedRealtime() - it } ?: 0L
+        val introShow = inWindow && IntroSkip.showOffer(positionMs, offer, shownForMs, controlsVisible)
         button.setSkipVisible(introShow)
-        val recapShow = recap.update(introShow)
+        // Recap steps aside for the whole intro window, even after the button auto-hides.
+        val recapShow = recap.update(inWindow)
         // Credits steps aside while intro or recap is up (they don't overlap in time, but the guard keeps one corner).
-        credits.update(introShow || recapShow)
+        credits.update(inWindow || recapShow)
     }
 
     private fun skip() {

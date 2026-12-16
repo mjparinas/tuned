@@ -19,6 +19,7 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.diagnostics.logFailures
 import com.tunedplayer.app.player.PlayerActivity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.concurrent.TimeUnit
 
@@ -60,6 +61,7 @@ class Reminders(
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)
                 .addTag(TAG)
                 .addTag(KEY_TAG + key)
+                .apply { if (tuneQuery != null) addTag(EVENT_TAG) }
                 .setInputData(
                     workDataOf(
                         ReminderWorker.CHANNEL_ID to channelId,
@@ -80,6 +82,19 @@ class Reminders(
         work.cancelUniqueWork(NAME + key(channelId, start))
     }
 
+    /**
+     * Drops Live Events alerts whose programme moved or left the guide. Programme reminders are a different tag, so
+     * they stay. [keep] is [key] for every alert that should still fire.
+     */
+    suspend fun cancelEventsExcept(keep: Set<String>) {
+        val infos = work.getWorkInfosByTagFlow(EVENT_TAG).first()
+        for (info in infos) {
+            if (info.state.isFinished) continue
+            val key = info.tags.firstOrNull { it.startsWith(KEY_TAG) }?.removePrefix(KEY_TAG) ?: continue
+            if (key !in keep) work.cancelWorkById(info.id)
+        }
+    }
+
     /** On sign-out: the channels they point at are gone. */
     fun cancelAll() {
         work.cancelAllWorkByTag(TAG)
@@ -88,6 +103,7 @@ class Reminders(
     companion object {
         private const val TAG = "reminder"
         private const val KEY_TAG = "reminder-key:"
+        private const val EVENT_TAG = "reminder-event"
         private const val NAME = "reminder:"
         private const val UNKNOWN_LENGTH_MS = 3 * 60 * 60_000L
         private const val MIN_SHOWN_MS = 5 * 60_000L
