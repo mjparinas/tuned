@@ -77,4 +77,27 @@ class AccountRefreshTest {
         assertEquals("Active", info?.status)
         assertEquals(2, info?.maxConnections)
     }
+
+    @Test
+    fun beforePlayReasksWhenACachedFullAnswerWouldBlock() = runTest {
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .body("""{"user_info":{"auth":1,"status":"Active","active_cons":"1","max_connections":"1"}}""")
+                .build(),
+        )
+        server.enqueue(
+            MockResponse
+                .Builder()
+                .body("""{"user_info":{"auth":1,"status":"Active","active_cons":"0","max_connections":"1"}}""")
+                .build(),
+        )
+        val account = repo(xtream(server.url("/").toString()))
+        account.noStreamSince = System.currentTimeMillis() - AccountRepository.OWN_STREAM_GONE_MS
+        account.refresh()
+        assertEquals(1, account.fullElsewhere()?.activeConnections)
+
+        assertNull(account.fullElsewhereBeforePlay())
+        assertEquals(2, server.requestCount)
+    }
 }
