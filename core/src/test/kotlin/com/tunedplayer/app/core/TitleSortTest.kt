@@ -8,7 +8,9 @@ class TitleSortTest {
     @Test
     fun `added reads epoch seconds and ignores junk`() {
         assertEquals(1_700_000_000L, TitleSort.added("1700000000"))
+        assertEquals(1_700_000_000L, TitleSort.added("1700000000.0"))
         assertEquals(1_700_000_000L, TitleSort.added(" 1700000000 "))
+        assertEquals(0, TitleSort.added("1700000000.5"))
         assertEquals(0, TitleSort.added(null))
         assertEquals(0, TitleSort.added(""))
         assertEquals(0, TitleSort.added("0"))

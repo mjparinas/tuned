@@ -3,6 +3,7 @@
 // `ChannelShare`. Also builds and uploads that copy after a successful refresh (`SharedChannels`). Links in the copy
 // have the login hidden; this device fills in its own. Never opens a stream.
 import { hex, utf8Decode, utf8Encode } from "./bytes.ts";
+import { idText, parseKeepingIds } from "./lists.ts";
 import type { CryptoLike, Fetch, Gunzip, Gzip, KeyValueStore, Log } from "./platform.ts";
 
 /** A live channel from the account's shared copy, with this device's login put back in the link. */
@@ -110,10 +111,8 @@ function rowNumber(row: unknown[], index: number): number {
 }
 
 function androidIdOf(row: unknown[]): string {
-    const v = row[8];
-    if (typeof v === "number" && Number.isSafeInteger(v) && v !== 0) return String(v);
-    if (typeof v === "string" && /^-?\d+$/.test(v) && v !== "0") return v;
-    return "";
+    const id = idText(row[8]);
+    return id && id !== "0" ? id : "";
 }
 
 /**
@@ -122,7 +121,8 @@ function androidIdOf(row: unknown[]): string {
 export function readChannelShare(text: string, username: string, password: string): SharedChannelsCopy | null {
     let root: unknown;
     try {
-        root = JSON.parse(text);
+        // Android writes the stable id as a raw number. Past 2^53 that rounds away unless it is kept as digits first.
+        root = parseKeepingIds(text);
     } catch {
         return null;
     }

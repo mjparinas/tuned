@@ -1,6 +1,7 @@
 package com.tunedplayer.app.data
 
 import com.tunedplayer.app.core.PlaylistEntry
+import com.tunedplayer.app.core.ProviderFields
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.core.XtreamApi
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ class XtreamImport(
                     name,
                     o.text("cover"),
                     categories[o.text("category_id")].orEmpty(),
+                    adult = ProviderFields.one(o.text("is_adult")),
                     added = TitleSort.added(o.text("last_modified")),
                     year = TitleSort.year(o.text("year"), o.text("releaseDate"), o.text("release_date")),
                     rating = TitleSort.rating(o.text("rating"), o.text("rating_5based")),
@@ -85,20 +87,21 @@ class XtreamImport(
             }
         val seasons = (Json.parseToJsonElement(body) as? JsonObject)?.get("episodes")
         // Servers send the seasons as an object ({"1": [...]}) or, when there is only one, as a bare array.
-        val lists =
+        // The object key is the season when a row leaves `season` out. A bare array has no key.
+        val groups =
             when (seasons) {
-                is JsonObject -> seasons.values
-                is JsonArray -> listOf(seasons)
+                is JsonObject -> seasons.mapNotNull { (key, value) -> (value as? JsonArray)?.let { key to it } }
+                is JsonArray -> listOf(null to seasons)
                 else -> emptyList()
             }
         var order = firstOrder
-        lists
-            .flatMap { (it as? JsonArray).orEmpty() }
-            .mapNotNull { element ->
+        groups
+            .flatMap { (key, list) -> list.map { it to key } }
+            .mapNotNull { (element, key) ->
                 val o = element as? JsonObject ?: return@mapNotNull null
                 val id = o.text("id") ?: return@mapNotNull null
-                val season = o.text("season")?.toIntOrNull() ?: 1
-                val number = o.text("episode_num")?.toIntOrNull() ?: 1
+                val season = ProviderFields.season(o.text("season"), key)
+                val number = ProviderFields.whole(o.text("episode_num")) ?: 1
                 val info = o["info"] as? JsonObject
                 val still = info?.text("movie_image")
                 XtreamApi
@@ -151,7 +154,7 @@ class XtreamImport(
             icon = text("stream_icon"),
             category = categories[text("category_id")].orEmpty(),
             epgId = text("epg_channel_id"),
-            adult = text("is_adult") == "1",
+            adult = ProviderFields.one(text("is_adult")),
             extension = text("container_extension"),
             added = TitleSort.added(text("added")),
             year = TitleSort.year(text("year"), text("releaseDate"), text("release_date")),

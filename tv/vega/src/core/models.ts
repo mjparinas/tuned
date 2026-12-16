@@ -35,6 +35,8 @@ export interface Channel {
     guideId?: string;
     /** How its recordings are reached, for a channel that keeps them (catch-up); missing when it keeps none. */
     catchUp?: CatchUp;
+    /** The server flagged this channel adult (`is_adult`), even when the name and category don't say so. */
+    adult?: boolean;
     /** The playlist's own name, for a channel renamed on the phone or website, so search finds it by either. */
     was?: string;
 }
@@ -77,6 +79,8 @@ export interface Title {
     rating: number | null;
     /** When the provider added it, in ms, for Recently added; missing when it doesn't say. */
     added?: number;
+    /** The server flagged this title adult (`is_adult`), even when the name and category don't say so. */
+    adult?: boolean;
     plot?: string;
     /** A movie's link. */
     url?: string;

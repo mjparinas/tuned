@@ -1,8 +1,9 @@
 // Shared Trakt/Simkl scrobble queue and backup adoption for Samsung Tizen and Vega OS.
 // Pure TypeScript with no tuned-core or history-import dependency so Tizen's first-paint chunk stays light.
 // `@tuned/shared/services`.
+import { scrobbleProgress } from "./scrobble.ts";
 import { Simkl, simklFromBackup, simklScrobbleFromBackup } from "./simkl.ts";
-import { Trakt, traktFromBackup, traktProgress, traktScrobbleFromBackup, type ScrobbleAnswer, type ScrobbleMedia } from "./trakt.ts";
+import { Trakt, traktFromBackup, traktScrobbleFromBackup, type ScrobbleAnswer, type ScrobbleMedia } from "./trakt.ts";
 
 export type ScrobbleEvent = "start" | "pause" | "stop";
 
@@ -27,7 +28,7 @@ export class ScrobbleQueue {
         onSignedOut?: (name: string) => Promise<void> | void,
     ): Promise<void> {
         if (!targets.length) return Promise.resolve();
-        const progress = traktProgress(positionMs, durationMs);
+        const progress = scrobbleProgress(positionMs, durationMs);
         const next = this.queue.then(async () => {
             const answers = await Promise.all(
                 targets.map((target) => target.scrobble(event, media, progress).catch(() => "offline" as const)),

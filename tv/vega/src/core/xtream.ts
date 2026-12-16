@@ -2,7 +2,7 @@
 // client when it lands (docs/decisions/vega.md).
 import type { Http } from "./http";
 import type { Category, Channel, GuideProgramme, Episode, Login, Programme, Title } from "./models";
-import { xtreamDays, type CatchUp } from "@tuned/shared/guide";
+import { panelOne, panelSeason, panelWhole, xtreamDays, type CatchUp } from "@tuned/shared/guide";
 
 export function normalizeServer(server: string): string {
     const trimmed = server.trim().replace(/\/+$/, "");
@@ -74,6 +74,7 @@ export function parseMovies(json: unknown, login: XtreamLogin): Title[] {
             poster: picture(s.stream_icon),
             year: yearOf(s.year, s.releaseDate, s.release_date, name),
             rating: ratingOf(s.rating),
+            ...(panelOne(s.is_adult) ? { adult: true } : {}),
             ...withAdded(s.added),
             url: vodUrl(login, "movie", id, s.container_extension),
         });
@@ -103,6 +104,7 @@ export function parseShows(json: unknown): Title[] {
             poster: picture(s.cover),
             year: yearOf(s.year, s.releaseDate, s.release_date, name),
             rating: ratingOf(s.rating),
+            ...(panelOne(s.is_adult) ? { adult: true } : {}),
             ...withAdded(s.last_modified),
             ...(plot ? { plot } : {}),
             seriesId: id,
@@ -129,15 +131,19 @@ export function episodeName(title: string, show: string): string | null {
 /** A show's episodes from `get_series_info`, in season and episode order. */
 export function parseEpisodes(json: any, login: XtreamLogin, show: string): Episode[] {
     const seasons = json?.episodes;
-    const lists: unknown[] = Array.isArray(seasons) ? [seasons] : seasons && typeof seasons === "object" ? Object.values(seasons) : [];
+    const groups: { key: string | null; list: any[] }[] = Array.isArray(seasons)
+        ? [{ key: null, list: seasons }]
+        : seasons && typeof seasons === "object"
+          ? Object.entries(seasons).flatMap(([key, list]) => (Array.isArray(list) ? [{ key, list }] : []))
+          : [];
     const out: Episode[] = [];
-    for (const list of lists) {
-        if (!Array.isArray(list)) continue;
+    for (const { key, list } of groups) {
         for (const e of list) {
             const id = text(e?.id);
             if (!id) continue;
-            const season = Number(e.season) || 1;
-            const episode = Number(e.episode_num) || out.length + 1;
+            const season = panelSeason(e.season, key);
+            const episodeNumber = panelWhole(e.episode_num);
+            const episode = episodeNumber != null && episodeNumber > 0 ? episodeNumber : out.length + 1;
             const rawTitle = text(e.title);
             const rawName = rawTitle || `${show} S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
             const plot = text(e.info?.plot);
@@ -224,6 +230,7 @@ export function parseLiveStreams(json: unknown, login: Extract<Login, { kind: "x
             url: liveUrl(login.server, login.username, login.password, streamId),
             streamId,
             guideId: typeof s.epg_channel_id === "string" && s.epg_channel_id ? s.epg_channel_id : undefined,
+            ...(panelOne(s.is_adult) ? { adult: true } : {}),
             ...withCatchUp(s),
         });
     }
@@ -257,17 +264,71 @@ export function parseEpgTable(json: any): GuideProgramme[] {
     return out.filter((p, i) => i === 0 || p.start !== out[i - 1].start);
 }
 
-/** Base64 text from the guide; a provider that sends plain text gets it back as it is. */
+/**
+ * Base64 text from the guide. Xtream encodes titles; some panels send them plain.
+ * A plain word such as "News" is valid base64 and must not be decoded into garbage.
+ * A real encoded title made only of letters still decodes ("QkJD" is "BBC").
+ */
 function base64Text(value: unknown): string {
     const text = String(value ?? "");
-    if (!/^[A-Za-z0-9+/=\s]+$/.test(text) || text.length % 4 !== 0) return text;
+    if (/[ \t]/.test(text)) return text;
+    const compact = text.replace(/\s/g, "");
+    if (!compact || compact.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(compact)) return text;
     try {
-        const binary = globalThis.atob(text.replace(/\s/g, ""));
+        const binary = globalThis.atob(compact);
         const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-        return new TextDecoder().decode(bytes);
+        if (!isUtf8(bytes)) return text;
+        const decoded = new TextDecoder().decode(bytes);
+        if (!decoded || hasControls(decoded)) return text;
+        if (/^[A-Za-z]+$/.test(compact) && !lettersAndSpaces(decoded)) return text;
+        return decoded;
     } catch {
         return text;
     }
+}
+
+function hasControls(value: string): boolean {
+    for (let i = 0; i < value.length; i++) {
+        const c = value.charCodeAt(i);
+        if (c < 32 && c !== 9 && c !== 10 && c !== 13) return true;
+    }
+    return false;
+}
+
+function lettersAndSpaces(value: string): boolean {
+    if (!value) return false;
+    for (const ch of value) {
+        if (ch === " ") continue;
+        const c = ch.codePointAt(0) ?? 0;
+        if (c < 128) {
+            const letter = (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+            if (!letter) return false;
+            continue;
+        }
+        if (c >= 0x300 && c <= 0x36f) return false;
+    }
+    return true;
+}
+
+function isUtf8(bytes: Uint8Array): boolean {
+    let i = 0;
+    while (i < bytes.length) {
+        const b = bytes[i] ?? 0;
+        let extra = 0;
+        if (b <= 0x7f) {
+            i++;
+            continue;
+        } else if (b >= 0xc2 && b <= 0xdf) extra = 1;
+        else if (b >= 0xe0 && b <= 0xef) extra = 2;
+        else if (b >= 0xf0 && b <= 0xf4) extra = 3;
+        else return false;
+        if (i + extra >= bytes.length) return false;
+        for (let j = 1; j <= extra; j++) {
+            if (((bytes[i + j] ?? 0) & 0xc0) !== 0x80) return false;
+        }
+        i += extra + 1;
+    }
+    return true;
 }
 
 /** Now and next from `get_short_epg`: one small request, not a stream connection. */

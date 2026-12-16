@@ -9,11 +9,15 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -34,6 +38,7 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.player.FlipContext
 import com.tunedplayer.app.player.MiniPlayer
 import com.tunedplayer.app.player.PlayerActivity
+import com.tunedplayer.app.ui.browse.TvMiniPlayerBar
 import com.tunedplayer.app.ui.common.ChannelLocksHost
 import com.tunedplayer.app.ui.common.LocalTimeZone
 import com.tunedplayer.app.ui.common.LocalTvCalibration
@@ -162,7 +167,11 @@ class MainActivity : ComponentActivity() {
             }
         WithOfflineBanner(offline = !online && !container.connectivity.onlineNow(), onOpenDownloads = toDownloads) {
             // A locked channel asks for the PIN before it plays, whichever screen picked it (docs/decisions/profiles.md).
-            ChannelLocksHost(current) { locks -> Routes(nav, current, signedIn, { id -> locks.play(id, play) }, tune) }
+            // On a TV the mini player's PiP window never takes the remote, so Watch / Stop sit over the lists.
+            Box(Modifier.fillMaxSize()) {
+                ChannelLocksHost(current) { locks -> Routes(nav, current, signedIn, { id -> locks.play(id, play) }, tune) }
+                TvMiniPlayerBar(Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
 

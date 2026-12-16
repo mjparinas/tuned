@@ -26,11 +26,17 @@ object TitleSort {
     private val digits = Regex("""^\d+$""")
     private val yearAtStart = Regex("""^\s*((?:19|20)\d{2})""")
 
-    /** The Xtream API's `added` or `last_modified` (epoch seconds, as text); 0 when missing or not a time. */
+    /**
+     * The Xtream API's `added` or `last_modified` (epoch seconds, as text); 0 when missing or not a time.
+     * A trailing `.0` (`"1700000000.0"`) is the same instant. A real fraction is not a timestamp.
+     */
     fun added(text: String?): Long {
         val t = text?.trim().orEmpty()
-        if (!digits.matches(t) || t.length > MAX_DIGITS) return 0
-        return t.toLong().takeIf { it in MIN_TIME..MAX_TIME } ?: 0
+        val dot = t.indexOf('.')
+        val whole = if (dot < 0) t else t.substring(0, dot)
+        if (dot >= 0 && t.substring(dot + 1).any { it != '0' }) return 0
+        if (!digits.matches(whole) || whole.length > MAX_DIGITS) return 0
+        return whole.toLong().takeIf { it in MIN_TIME..MAX_TIME } ?: 0
     }
 
     /**

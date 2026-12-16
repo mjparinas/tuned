@@ -38,4 +38,16 @@ class PlayRequestTest {
     fun `a player opened from nothing reads as no request`() {
         assertEquals(PlayRequest(0, null, 0, 0), PlayRequest.of(null))
     }
+
+    @Test
+    fun `Watch rebuilds the same channel intent the mini player was showing`() {
+        val request = PlayRequest.of(PlayerActivity.intent(context, 7))
+        assertEquals(request, PlayRequest.of(request.intent(context)))
+    }
+
+    @Test
+    fun `Watch rebuilds a tune intent the mini player was showing`() {
+        val request = PlayRequest.of(PlayerActivity.tuneIntent(context, "UFC 300"))
+        assertEquals(request, PlayRequest.of(request.intent(context)))
+    }
 }

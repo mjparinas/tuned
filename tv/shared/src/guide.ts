@@ -88,9 +88,43 @@ export interface CatchUp {
 
 const MODES = new Set(["default", "append", "shift", "flussonic", "xc"]);
 
-/** Days of recordings from a `get_live_streams` entry; servers send the values as numbers or strings. */
+/**
+ * Xtream's 0/1 flags (`tv_archive`, `is_adult`). On for `1` and the string `"1.0"` some panels send; `1.5` is not a flag.
+ * A JSON number `1.0` is already `1` after parse.
+ */
+export function panelOne(value: unknown): boolean {
+    if (typeof value === "number") return value === 1;
+    if (typeof value !== "string") return false;
+    const s = value.trim();
+    if (s === "1") return true;
+    return Number(s) === 1;
+}
+
+/** A whole number from a panel field (`2`, `"2.0"`, `7.5`). Null when it isn't a number. `0` stays 0. */
+export function panelWhole(value: unknown): number | null {
+    if (typeof value === "number" && Number.isFinite(value)) return Math.trunc(value);
+    if (typeof value !== "string") return null;
+    const s = value.trim();
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+
+/**
+ * Season from the episode, or from the `episodes` object key (`"2": [...]`) when the row leaves it out.
+ * Season 0 is specials and stays 0. `|| 1` would turn that into season 1.
+ */
+export function panelSeason(field: unknown, groupKey?: unknown): number {
+    const fromField = panelWhole(field);
+    if (fromField != null && fromField >= 0) return fromField;
+    const fromKey = panelWhole(groupKey);
+    if (fromKey != null && fromKey >= 0) return fromKey;
+    return 1;
+}
+
+/** Days of recordings from a `get_live_streams` entry; servers send the values as numbers, strings or decimals. */
 export function xtreamDays(tvArchive: unknown, duration: unknown): number {
-    if (String(tvArchive ?? "").trim() !== "1") return 0;
+    if (!panelOne(tvArchive)) return 0;
     const days = parseInt(String(duration ?? "").trim(), 10);
     return Number.isFinite(days) ? clamp(days, 0, MAX_CATCH_UP_DAYS) : 0;
 }

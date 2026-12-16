@@ -22,6 +22,7 @@ val shared =
         "GuideShift",
         "M3uLines",
         "Models",
+        "ProviderFields",
         "RegionLanguages",
         "Regions",
         "RemoteKeys",

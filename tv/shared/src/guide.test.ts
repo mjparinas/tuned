@@ -18,6 +18,8 @@ import {
     searchGuideProgrammes,
     slotStart,
     ticks,
+    panelOne,
+    panelSeason,
     xtreamDays,
     type CatchUp,
 } from "./guide.ts";
@@ -80,9 +82,21 @@ test("reveals a programme off either edge, and leaves time alone for one still o
 
 test("catch-up days come from Xtream's tv_archive, and from the playlist's encoded catch-up", () => {
     assert.equal(xtreamDays("1", "3"), 3);
+    assert.equal(xtreamDays("1.0", "3.0"), 3);
+    assert.equal(xtreamDays("1.0", "7.5"), 7);
     assert.equal(xtreamDays(1, 30), 7);
     assert.equal(xtreamDays("0", "3"), 0);
+    assert.equal(xtreamDays("0.0", "3"), 0);
+    assert.equal(xtreamDays("1.5", "3"), 0);
     assert.equal(xtreamDays(undefined, undefined), 0);
+    assert.equal(panelOne("1.0"), true);
+    assert.equal(panelOne(1), true);
+    assert.equal(panelOne("0"), false);
+    assert.equal(panelOne(undefined), false);
+    assert.equal(panelSeason("0", "1"), 0);
+    assert.equal(panelSeason(null, "2"), 2);
+    assert.equal(panelSeason("2.0", "1"), 2);
+    assert.equal(panelSeason(undefined, "specials"), 1);
     assert.deepEqual(decodeCatchUp("default\nhttp://h/{utc}", 3), { mode: "default", days: 3, source: "http://h/{utc}" });
     assert.deepEqual(decodeCatchUp("shift\n", 0), { mode: "shift", days: 5, source: null });
     assert.equal(decodeCatchUp("nonsense\n", 3), null);

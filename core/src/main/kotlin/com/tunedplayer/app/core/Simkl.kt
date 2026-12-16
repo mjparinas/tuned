@@ -2,9 +2,8 @@ package com.tunedplayer.app.core
 
 /**
  * Simkl: what Tuned tells Simkl while a film or episode plays, so it lands in the person's history and "watching now"
- * on every app they use. Nothing here touches the network. Matching and progress mirror [Trakt]: title and year for
- * films, show title and year with season and episode for shows; names are cleaned the same way as for ratings
- * ([Tmdb.query]).
+ * on every app they use. Nothing here touches the network. Matching and progress are [WatchTarget] and [WatchProgress],
+ * the same rules as [Trakt]: title and year for films, show title and year with season and episode for shows.
  */
 object Simkl {
     const val API = "https://api.simkl.com"
@@ -37,45 +36,33 @@ object Simkl {
         showName: String?,
         season: Int?,
         episode: Int?,
-    ): Target? = when (kind) {
-        ContentKind.MOVIE -> {
-            Tmdb.query(name).let { Target.Movie(it.title, it.year) }
-        }
-
-        ContentKind.SERIES -> {
-            if (showName == null || season == null || episode == null) {
-                null
-            } else {
-                Tmdb.query(showName).let { Target.Episode(it.title, it.year, season, episode) }
-            }
-        }
-
-        ContentKind.LIVE -> {
-            null
-        }
-    }
+    ): Target? = WatchTarget.of(
+        kind,
+        name,
+        showName,
+        season,
+        episode,
+        movie = { title, year -> Target.Movie(title, year) },
+        episodeOf = { show, year, seasonNumber, number -> Target.Episode(show, year, seasonNumber, number) },
+    )
 
     /** How far through, as Simkl wants it: a percentage from 0 to 100, to two places. */
     fun progress(
         positionMs: Long,
         durationMs: Long,
-    ): Double {
-        if (durationMs <= 0) return 0.0
-        val percent = positionMs.coerceIn(0, durationMs) * HUNDRED / durationMs
-        return Math.round(percent * HUNDRED) / HUNDRED
-    }
+    ): Double = WatchProgress.percent(positionMs, durationMs)
 
     /**
      * Whether a pause or stop at [progress] is worth sending. Under 1% there is nothing to save, and Trakt's same
      * floor kept empty spots out of history; Simkl's stop under 80% only saves a resume point.
      */
-    fun sendsSpot(progress: Double): Boolean = progress >= MIN_SPOT_PERCENT
+    fun sendsSpot(progress: Double): Boolean = WatchProgress.sendsSpot(progress)
 
     /** The least progress worth a paused or stopped spot. */
-    const val MIN_SPOT_PERCENT = 1.0
+    const val MIN_SPOT_PERCENT = WatchProgress.MIN_SPOT_PERCENT
 
     /** Simkl counts a play as watched from 80%; under that, stopping only saves the spot. */
-    const val WATCHED_PERCENT = 80.0
+    const val WATCHED_PERCENT = WatchProgress.WATCHED_PERCENT
 
     /** The answers while waiting for the person to enter the code at simkl.com/pin. */
     enum class Poll { SIGNED_IN, WAIT, SLOW_DOWN, EXPIRED, FAILED }
@@ -127,7 +114,6 @@ object Simkl {
         token: String,
     ): Map<String, String> = mapOf("client_id" to clientId, "token" to token)
 
-    private const val HUNDRED = 100.0
     private const val DAY_MS = 24 * 60 * 60 * 1000L
     private const val HTTP_OK = 200
     private const val HTTP_UNAUTHORIZED = 401

@@ -26,6 +26,18 @@ class PosterArtTest {
     }
 
     @Test
+    fun `a picture that fills the tile is one cover and a small one is one blur`() {
+        assertEquals(PosterArt.Draw.COVER, PosterArt.draw(500f, 750f, show = true))
+        assertEquals(PosterArt.Draw.COVER, PosterArt.draw(500f, 750f, show = false))
+        assertEquals(PosterArt.Draw.BLUR, PosterArt.draw(400f, 225f, show = true))
+        assertEquals(PosterArt.Draw.BLUR, PosterArt.draw(300f, 300f, show = true))
+        assertEquals(PosterArt.Draw.BLUR, PosterArt.draw(400f, 225f, show = false))
+        // Unknown size still counts as a cover, so the placeholder is dropped once something has drawn.
+        assertEquals(PosterArt.Draw.COVER, PosterArt.draw(0f, 0f, show = true))
+        assertEquals(PosterArt.Draw.COVER, PosterArt.draw(Float.NaN, Float.NaN, show = false))
+    }
+
+    @Test
     fun `a show's card prefers TMDB's poster over the provider's cover`() {
         assertEquals("tmdb.jpg", PosterArt.showCover("tmdb.jpg", "still.jpg"))
         assertEquals("still.jpg", PosterArt.showCover(null, "still.jpg"))

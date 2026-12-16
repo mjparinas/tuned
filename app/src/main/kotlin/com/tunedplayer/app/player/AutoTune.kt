@@ -2,6 +2,7 @@ package com.tunedplayer.app.player
 
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import com.tunedplayer.app.data.TuneRepository
 import com.tunedplayer.app.diagnostics.launchSafely
 import kotlinx.coroutines.CoroutineScope
@@ -55,17 +56,31 @@ internal class AutoTune(
         if (isPlaying) onChannelPlaying()
     }
 
+    override fun onVideoSizeChanged(videoSize: VideoSize) {
+        if (videoSize.height > 0) onChannelPlaying()
+    }
+
     private fun onChannelPlaying() {
         if (!searching) return
+        when (tuneOnPicture(minHeight, player.videoSize.height)) {
+            TunePicture.WAIT -> return
+            TunePicture.NEXT -> skipShort()
+            TunePicture.SETTLE -> accept()
+        }
+    }
+
+    private fun skipShort() {
         val id = currentId() ?: return
         probe?.cancel()
-        val height = player.videoSize.height
-        scope.launchSafely("AutoTune") { tune.played(id, height) }
-        if (minHeight > 0 && height in 1 until minHeight) {
-            if (fallback < 0) fallback = player.currentMediaItemIndex
-            next()
-            return
-        }
+        scope.launchSafely("AutoTune") { tune.played(id, player.videoSize.height) }
+        if (fallback < 0) fallback = player.currentMediaItemIndex
+        next()
+    }
+
+    private fun accept() {
+        val id = currentId() ?: return
+        probe?.cancel()
+        scope.launchSafely("AutoTune") { tune.played(id, player.videoSize.height) }
         settle()
     }
 
@@ -91,7 +106,13 @@ internal class AutoTune(
         probe =
             scope.launchSafely("AutoTune") {
                 delay(timeoutMs)
-                if (searching && currentId() == id) failCurrent()
+                if (!searching || currentId() != id) return@launchSafely
+                if (!player.isPlaying) {
+                    failCurrent()
+                    return@launchSafely
+                }
+                // Playing, but the size never arrived: stay, rather than skipping a channel the TV wouldn't measure.
+                if (tuneOnPicture(minHeight, player.videoSize.height) == TunePicture.NEXT) skipShort() else accept()
             }
     }
 
@@ -128,4 +149,20 @@ internal class AutoTune(
     fun release() {
         probe?.cancel()
     }
+}
+
+/** Whether a playing channel is tall enough, still unknown, or too short to keep. */
+internal enum class TunePicture { WAIT, NEXT, SETTLE }
+
+/**
+ * [height] 0 means the size has not arrived yet. With a minimum set, that is not "tall enough": settling then
+ * would keep an SD picture. Any (`minHeight` 0) settles at once.
+ */
+internal fun tuneOnPicture(
+    minHeight: Int,
+    height: Int,
+): TunePicture = when {
+    minHeight > 0 && height <= 0 -> TunePicture.WAIT
+    minHeight > 0 && height < minHeight -> TunePicture.NEXT
+    else -> TunePicture.SETTLE
 }

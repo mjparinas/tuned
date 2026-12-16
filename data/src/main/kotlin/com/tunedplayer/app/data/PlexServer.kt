@@ -43,7 +43,8 @@ class PlexServer(
                     logo = thumb(o),
                     group = o.text("type")?.takeIf { it.isNotBlank() } ?: "Live TV",
                     guideId = o.text("guideKey") ?: id,
-                    number = o.text("channelNum")?.toIntOrNull() ?: (index + 1),
+                    // Plex numbers subchannels as 2.1. The whole number is what you type.
+                    number = o.int("channelNum") ?: (index + 1),
                 )
             }.filterNotNull()
     }
@@ -192,7 +193,12 @@ class PlexServer(
 
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotEmpty() }
 
-    private fun JsonObject.int(key: String): Int? = text(key)?.toIntOrNull()
+    private fun JsonObject.int(key: String): Int? {
+        val raw = text(key) ?: return null
+        raw.toIntOrNull()?.let { return it }
+        val n = raw.toDoubleOrNull() ?: return null
+        return if (n.isFinite()) n.toInt() else null
+    }
 
     private fun JsonObject.long(key: String): Long? = text(key)?.toLongOrNull()
 

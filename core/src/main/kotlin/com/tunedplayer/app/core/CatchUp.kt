@@ -23,16 +23,15 @@ object CatchUp {
 
     /**
      * Days of recordings from a `get_live_streams` entry. Servers send the values as numbers or strings, and some
-     * panels send a decimal (`"3.0"`, `"7.5"`). Anything that isn't a number means no archive window.
+     * panels send a decimal (`"1.0"`, `"3.0"`, `"7.5"`). The archive flag is on for `1` and `1.0`. Anything that
+     * isn't a number means no archive window.
      */
     fun days(
         tvArchive: String?,
         duration: String?,
     ): Int {
-        if (tvArchive?.trim() != "1") return 0
-        val raw = duration?.trim()
-        val parsed = raw?.toIntOrNull() ?: raw?.toDoubleOrNull()?.toInt() ?: 0
-        return parsed.coerceIn(0, MAX_DAYS)
+        if (!ProviderFields.one(tvArchive)) return 0
+        return (ProviderFields.whole(duration) ?: 0).coerceIn(0, MAX_DAYS)
     }
 
     /** Whether a programme starting at [start] can be replayed now, on a channel that keeps [days] of recordings. */
@@ -105,7 +104,8 @@ data class M3uCatchUp(
                 ?: keys.firstNotNullOfOrNull { k -> header[k]?.takeIf { it.isNotBlank() } }
             val source = read("catchup-source")
             val daysText = read("catchup-days", "timeshift", "tvg-rec")
-            val parsedDays = daysText?.trim()?.toIntOrNull()
+            // "3.0" is 3 days. "0" and "0.0" turn catch-up off, even when the playlist header turned it on.
+            val parsedDays = ProviderFields.whole(daysText)
             if (parsedDays != null && parsedDays <= 0) return null
             val named = read("catchup", "catchup-type")?.trim()?.lowercase()
             val mode =

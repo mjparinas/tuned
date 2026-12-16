@@ -237,7 +237,8 @@ export function Player() {
         }
         switch (press.action) {
             case "back":
-                if (shown && p.state === "playing") {
+                // Controls up: hide them and keep playing. The next Back leaves. A failed stream has no controls.
+                if (shown && p.state !== "failed") {
                     setShown(false);
                     clearTimeout(hideTimer.current);
                 } else void stop();

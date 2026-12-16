@@ -177,15 +177,23 @@ const xtreamServer = (accept = true) =>
                     tv_archive_duration: "3",
                 },
                 { stream_id: 11, name: "UK: BBC News HD", category_id: "1" },
+                {
+                    stream_id: 12,
+                    name: "Night Service",
+                    category_id: "1",
+                    is_adult: "1.0",
+                    tv_archive: "1.0",
+                    tv_archive_duration: "3.0",
+                },
             ],
             get_vod_categories: [{ category_id: "2", category_name: "Movies" }],
             get_vod_streams: [
                 { stream_id: 20, name: "Heat (1995)", category_id: "2", container_extension: "mkv", rating: "8.3", added: "1700000000" },
             ],
             get_series_categories: [{ category_id: "3", category_name: "Shows" }],
-            get_series: [{ series_id: 30, name: "The Wire", cover: "http://l/wire.jpg", category_id: "3" }],
+            get_series: [{ series_id: 30, name: "The Wire", cover: "http://l/wire.jpg", category_id: "3", is_adult: "1.0" }],
             get_series_info: {
-                episodes: { "1": [{ id: "301", title: "The Target", season: 1, episode_num: 1, container_extension: "mp4" }] },
+                episodes: { "1": [{ id: "301", title: "The Target", season: "2.0", episode_num: "5.0", container_extension: "mp4" }] },
             },
         };
         return { body: lists[action] ?? [] };
@@ -197,7 +205,7 @@ test("reads an Xtream server through its API, step by step, with Android's links
     const items: Item[] = [];
     const login = { kind: "xtream", server: "tv.example:8080", username: "u", password: "p", name: "" } as const;
     const result = await loadPlaylist(fetch, login, { onStep: (s) => steps.push(s), onItems: (batch) => void items.push(...batch) });
-    assert.deepEqual([result.live, result.movies, result.shows], [2, 1, 1]);
+    assert.deepEqual([result.live, result.movies, result.shows], [3, 1, 1]);
     assert.deepEqual(
         [...new Set(steps.map((s) => `${s.number}/${s.count} ${s.id}`))],
         ["1/4 login", "2/4 live", "3/4 movies", "4/4 shows"],
@@ -209,15 +217,67 @@ test("reads an Xtream server through its API, step by step, with Android's links
     // Catch-up from Xtream's tv_archive, replayed in the server's time zone.
     assert.deepEqual([sky.catchUpDays, sky.catchUp], [3, "xc\n"]);
     assert.deepEqual([items[1].catchUpDays, items[1].catchUp], [0, null]);
+    const night = items.find((i) => i.name === "Night Service")!;
+    assert.equal(night.adult, true);
+    assert.deepEqual([night.catchUpDays, night.catchUp], [3, "xc\n"]);
     assert.equal(result.timezone, "Europe/London");
     assert.equal(items.find((i) => i.kind === "movie")!.rating, 8.3);
     const show = items.find((i) => i.kind === "series")!;
+    assert.equal(show.adult, true);
     const episodes = await loadEpisodes(fetch, login, show);
     assert.equal(episodes[0].url, "http://tv.example:8080/series/u/p/301.mp4");
     assert.equal(episodes[0].showName, "The Wire");
+    assert.equal(episodes[0].season, 2);
+    assert.equal(episodes[0].episode, 5);
     await assert.rejects(
         loadPlaylist(xtreamServer(false), login, { onStep: () => {}, onItems: () => {} }),
         (e: unknown) => e instanceof LoadError && e.reason === "login",
+    );
+});
+
+test("files Xtream specials in season 0 and uses the season key when the row omits it", async () => {
+    const login = { kind: "xtream", server: "http://tv.example", username: "u", password: "p", name: "" } as const;
+    const fetch = fakeFetch((url) =>
+        url.pathname.endsWith("player_api.php")
+            ? {
+                  body: {
+                      episodes: {
+                          "0": [{ id: "1", title: "Special", episode_num: 1 }],
+                          "2": [{ id: "2", title: "Third", episode_num: "3.0" }],
+                      },
+                  },
+              }
+            : { status: 404, body: {} },
+    );
+    const show: Item = {
+        id: "s1",
+        kind: "series",
+        name: "Show",
+        url: "xtream-series:9",
+        group: "Shows",
+        tvgId: null,
+        logo: null,
+        region: null,
+        adult: false,
+        showName: "Show",
+        season: 0,
+        episode: 0,
+        order: 0,
+        added: 0,
+        year: null,
+        rating: null,
+        catchUpDays: 0,
+        catchUp: null,
+        number: 0,
+        androidId: "1",
+    };
+    const episodes = await loadEpisodes(fetch, login, show);
+    assert.deepEqual(
+        episodes.map((e) => [e.season, e.episode]),
+        [
+            [0, 1],
+            [2, 3],
+        ],
     );
 });
 

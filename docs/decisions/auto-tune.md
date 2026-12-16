@@ -14,7 +14,7 @@ Melvin, 2026-11-17: finding a live event such as a UFC fight "takes me forever".
 3. **The player tries them one at a time** (`player/AutoTune.kt`). A channel that errors, or shows no picture within 8 seconds (Settings › Auto-tune, 5 to 20 seconds; Melvin found waiting on dead channels the slowest part), is noted as dead and the player moves to the next. The first one that draws a picture is noted as good and plays. Next and previous in the player move through the same list, and a **Next stream** button (bottom right, with the controls and for 5 seconds after a channel is found) moves on when the channel that played is the wrong event (Melvin, 2026-11-17: "a go to the next one button that keeps going just in case it's not the right one"); auto-tune keeps skipping channels that don't play from there. If a tuned channel drops later and its own retries fail, the player moves on to the next one too.
 4. **It remembers** (`channel_health` table): when each channel last played or failed, and its picture height. The next search starts on a known-good channel.
 
-Settings › Auto-tune has two choices: how long to wait for a picture, and the lowest picture to accept (any, 540p, 720p or 1080p). A channel below that is remembered as a fallback and played only if nothing sharper works.
+Settings › Auto-tune has two choices: how long to wait for a picture, and the lowest picture to accept (any, 540p, 720p or 1080p). A channel below that is remembered as a fallback and played only if nothing sharper works. Playback can start before the picture's height is known; that channel is not accepted until the size arrives, and if the size never does it stays only once the wait runs out.
 
 ## One connection at a time
 

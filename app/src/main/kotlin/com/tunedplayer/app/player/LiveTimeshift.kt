@@ -127,13 +127,27 @@ internal class LiveTimeshift(
 
     /** The player moved on: if it left the channel playing from the device, put its live link back. */
     fun onChannelChanged(player: ExoPlayer) {
+        val held = shifted
+        val current = player.currentMediaItem
+        val move =
+            if (held == null) {
+                null
+            } else {
+                shiftOnChange(player.currentMediaItemIndex == held.first, current?.mediaId == held.second.mediaId)
+            }
+        // A copy or another quality took this spot while paused. Leave that item; don't put the live link back over it.
+        if (move == ShiftMove.RELEASE) {
+            shifted = null
+            stopRecorder()
+            buffer?.channel = current?.localConfiguration?.uri
+            return
+        }
         // Played from the device, the channel's spot holds the local playlist: the channel is still the one it replaced.
-        buffer?.channel = shifted?.second?.localConfiguration?.uri ?: player.currentMediaItem?.localConfiguration?.uri
-        val (index, original) = shifted ?: return
-        if (player.currentMediaItemIndex == index && player.currentMediaItem?.mediaId == original.mediaId) return
+        buffer?.channel = held?.second?.localConfiguration?.uri ?: current?.localConfiguration?.uri
+        if (held == null || move != ShiftMove.RESTORE) return
         shifted = null
         stopRecorder()
-        if (index < player.mediaItemCount) player.replaceMediaItem(index, original)
+        if (held.first < player.mediaItemCount) player.replaceMediaItem(held.first, held.second)
     }
 
     /** Keeps receiving the channel into [b] while the player plays from the device, reconnecting if it drops. */
@@ -328,4 +342,16 @@ internal class LiveTimeshift(
         const val MAX_POLL_MS = 10_000L
         const val MAX_PLAYLIST_CHARS = 1024 * 1024
     }
+}
+
+/** What a channel change does to a live pause: keep it, drop it for a copy in the same spot, or put the live link back. */
+internal enum class ShiftMove { KEEP, RELEASE, RESTORE }
+
+internal fun shiftOnChange(
+    sameIndex: Boolean,
+    sameMediaId: Boolean,
+): ShiftMove = when {
+    sameIndex && sameMediaId -> ShiftMove.KEEP
+    sameIndex -> ShiftMove.RELEASE
+    else -> ShiftMove.RESTORE
 }

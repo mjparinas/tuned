@@ -5,7 +5,7 @@
 import { ChannelNumbers, hashText, toItem, type Item, type Kind } from "./catalog.ts";
 import { core, M3uReader, Xtream, type Entry } from "./core.ts";
 import { isAdult } from "./filters.ts";
-import { xtreamDays } from "./guide.ts";
+import { panelOne, panelSeason, panelWhole, xtreamDays } from "./guide.ts";
 import { HttpError, readJson, readText, type Progress } from "./http.ts";
 import { DEFAULT_IMPORT_HIDING, episodeShowName, hiddenAtImport, isM3uEpisodeUrl, m3uShowKey, m3uShowUrl, type Hiding } from "./lazy.ts";
 import { headerGuide } from "./file-playlist.ts";
@@ -357,7 +357,7 @@ async function loadXtream(
                     text(o, "stream_icon"),
                     names.get(text(o, "category_id") ?? "") ?? "",
                     text(o, "epg_channel_id"),
-                    text(o, "is_adult") === "1",
+                    panelOne(o.is_adult),
                     text(o, "container_extension"),
                     core.added(text(o, "added")),
                     core.year([text(o, "year"), text(o, "releaseDate"), text(o, "release_date")]),
@@ -389,7 +389,7 @@ async function loadXtream(
                 text(o, "cover"),
                 showCats.get(text(o, "category_id") ?? "") ?? "",
                 null,
-                false,
+                panelOne(o.is_adult),
                 null,
                 core.added(text(o, "last_modified")),
                 core.year([text(o, "year"), text(o, "releaseDate"), text(o, "release_date")]),
@@ -621,15 +621,19 @@ export async function loadEpisodes(fetch: Fetch, login: PlaylistLogin, show: Ite
     const x = new Xtream(login.server, login.username, login.password);
     const answer = (await readJson(fetch, x.seriesInfoUrl(seriesId), { redact: (t) => x.redact(t) })) as Json;
     const seasons = answer?.episodes;
-    const lists: unknown[] = Array.isArray(seasons) ? [seasons] : seasons && typeof seasons === "object" ? Object.values(seasons) : [];
+    const groups: { key: string | null; list: Json[] }[] = Array.isArray(seasons)
+        ? [{ key: null, list: seasons as Json[] }]
+        : seasons && typeof seasons === "object"
+          ? Object.entries(seasons).flatMap(([key, list]) => (Array.isArray(list) ? [{ key, list: list as Json[] }] : []))
+          : [];
     const out: Item[] = [];
     let order = 0;
-    for (const list of lists) {
-        if (!Array.isArray(list)) continue;
-        for (const o of list as Json[]) {
+    for (const { key, list } of groups) {
+        for (const o of list) {
             const id = text(o, "id");
             if (!id) continue;
             const info = (o.info ?? {}) as Json;
+            const episode = panelWhole(o.episode_num);
             out.push(
                 toItem(
                     x.episode(
@@ -638,8 +642,8 @@ export async function loadEpisodes(fetch: Fetch, login: PlaylistLogin, show: Ite
                         text(info, "movie_image") ?? show.logo,
                         id,
                         text(o, "title"),
-                        Number(text(o, "season")) || 1,
-                        Number(text(o, "episode_num")) || 1,
+                        panelSeason(o.season, key),
+                        episode != null && episode > 0 ? episode : 1,
                         text(o, "container_extension"),
                         order++,
                     ),

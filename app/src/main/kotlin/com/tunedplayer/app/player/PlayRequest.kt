@@ -21,6 +21,18 @@ internal data class PlayRequest(
     val recording: Long,
     val from: Long,
 ) {
+    /** Rebuilds the player intent so the mini player's Watch button can bring the same stream full screen. */
+    fun intent(context: Context): Intent {
+        val built =
+            when {
+                !tune.isNullOrBlank() -> PlayerActivity.tuneIntent(context, tune)
+                recording != 0L -> Intent(context, PlayerActivity::class.java).putExtra(PlayerActivity.EXTRA_RECORDING, recording)
+                else -> PlayerActivity.intent(context, id)
+            }
+        if (from != 0L) built.putExtra(PlayerActivity.EXTRA_FROM, from)
+        return built
+    }
+
     companion object {
         fun of(intent: Intent?): PlayRequest = PlayRequest(
             id = intent?.getLongExtra(PlayerActivity.EXTRA_ID, 0) ?: 0,
