@@ -36,6 +36,15 @@ internal class PlayerLoading(
         }
     }
 
+    /**
+     * Play pressed while held (account full) or after stop: show Loading only until on air. Once a picture has
+     * already shown, just drop any leftover note — re-showing Loading over a playing stream stuck when on-air
+     * clear was a one-shot (Melvin, 2026-12-15).
+     */
+    fun onHeldStart(pictured: Boolean) {
+        if (Policy.showOpeningOnHeldStart(pictured)) opening() else clear()
+    }
+
     fun show(
         text: String,
         busy: Boolean = false,
@@ -98,8 +107,8 @@ internal class PlayerLoading(
         private const val FLASH_MS = 900L
 
         /**
-         * Drop Opening/Loading once a picture has shown or the player is actually playing. Some devices never fire
-         * first-frame, so [isPlaying] alone must clear the note (Melvin photo, 2026-12-15).
+         * Drop Opening/Loading/Resuming once a picture has shown or the player is actually playing. Some devices
+         * never fire first-frame, so [isPlaying] alone must clear the note (Melvin photos, 2026-12-15).
          */
         fun clearWhenOnAir(
             pictured: Boolean,
@@ -120,5 +129,11 @@ internal class PlayerLoading(
         }
 
         fun isResume(positionMs: Long): Boolean = positionMs != C.TIME_UNSET && positionMs > 0
+    }
+
+    /** Policy helpers kept testable without building a [StatusNote]. */
+    internal object Policy {
+        /** After on air, play must not put Loading/Resuming back over the picture. */
+        fun showOpeningOnHeldStart(pictured: Boolean): Boolean = !pictured
     }
 }

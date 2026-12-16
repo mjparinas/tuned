@@ -530,8 +530,8 @@ class PlayerActivity : FragmentActivity() {
             ViewPlayer(
                 exo,
                 { cast?.tv },
-                // Play after the account-full wait: swap the stuck note for Loading until the first frame clears it.
-                { loading.opening() },
+                // Play after the account-full wait: Loading until on air; once pictured, only clear (never re-cover).
+                { loading.onHeldStart(onAir.pictured) },
                 ::pauseLive,
                 ::live,
                 extras.localActions(exo),
