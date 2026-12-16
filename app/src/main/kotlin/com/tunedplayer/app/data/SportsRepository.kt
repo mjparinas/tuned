@@ -71,7 +71,7 @@ class SportsRepository(
         fillFromDayLists(pending, out, budget)
         fillFromSearches(pending, out, budget)
         val contributed = still.mapNotNull { out[it] }
-        if (contributed.isNotEmpty()) shared?.contribute(contributed)
+        shared?.shareValidRows(contributed)
         persist()
         return out
     }
@@ -127,7 +127,7 @@ class SportsRepository(
         val store = shared ?: return emptyList()
         if (!store.enabled()) return emptyList()
         val rows = ArrayList<SharedSports.Row>()
-        for (chunk in keys.chunked(SharedSports.MAX_BATCH)) {
+        for (chunk in keys.filter(SharedSports::isKey).chunked(SharedSports.MAX_BATCH)) {
             when (val result = store.lookup(chunk)) {
                 is SharedLookupSports.Ok -> rows += result.rows
                 SharedLookupSports.RateLimited -> break
@@ -287,5 +287,12 @@ class SportsRepository(
         const val MAX_UPSTREAM_PER_ENRICH = 12
         const val PAUSE_MS = 5 * 60_000L
         const val HTTP_TOO_MANY = 429
+    }
+}
+
+internal suspend fun SharedSportsStore.shareValidRows(rows: List<SharedSports.Row>) {
+    for (batch in rows.filter { SharedSports.isKey(it.key) }.chunked(SharedSports.MAX_BATCH)) {
+        if (!enabled()) break
+        contribute(batch)
     }
 }

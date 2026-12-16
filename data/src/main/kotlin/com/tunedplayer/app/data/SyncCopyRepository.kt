@@ -393,7 +393,7 @@ class SyncCopyRepository(
         val now = dao.guideFixes()
         if (now.map { it.copy(playlistTvgId = null) }.toSet() == wanted.map { it.copy(playlistTvgId = null) }.toSet()) return false
         dao.replaceGuideFixes(wanted)
-        db.guideFixes().reapply()
+        db.guideFixes().applyAvailable()
         return true
     }
 

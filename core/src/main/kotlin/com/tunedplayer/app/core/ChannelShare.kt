@@ -76,14 +76,15 @@ object ChannelShare {
         username: String,
         password: String,
     ): String {
-        if (username.length < 2 || password.isEmpty()) return url
-        var out = url
+        if (username.isEmpty() || password.isEmpty()) return url
+        var out = url.substringBefore('|')
+        val headers = url.substring(out.length)
         for (u in forms(username)) {
             for (p in forms(password)) out = out.replace("/$u/$p/", "/{login}/")
         }
         for (u in forms(username)) out = out.replace("username=$u&", "username={user}&").replaceEnding("username=$u", "username={user}")
         for (p in forms(password)) out = out.replace("password=$p&", "password={pass}&").replaceEnding("password=$p", "password={pass}")
-        return out
+        return out + headers
     }
 
     /**
@@ -96,7 +97,7 @@ object ChannelShare {
         username: String,
         password: String,
     ): String = url
-        .replace("/{login}/", "/$username/$password/")
+        .replace("/{login}/", "/${pathSegment(username)}/${pathSegment(password)}/")
         .replace("{user}", URLEncoder.encode(username, "UTF-8"))
         .replace("{pass}", URLEncoder.encode(password, "UTF-8"))
 
@@ -231,7 +232,9 @@ object ChannelShare {
         new: String,
     ) = if (endsWith(old)) dropLast(old.length) + new else this
 
-    private fun forms(value: String) = setOf(value, URLEncoder.encode(value, "UTF-8"))
+    private fun pathSegment(value: String) = URLEncoder.encode(value, "UTF-8").replace("+", "%20").replace("%26", "&")
+
+    private fun forms(value: String) = setOf(value, URLEncoder.encode(value, "UTF-8"), pathSegment(value))
 
     /** A JSON string, with the characters JSON needs escaped. */
     internal fun str(value: String): String = buildString(value.length + 2) {

@@ -7,17 +7,19 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Transaction
+import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteQuery
+import com.tunedplayer.app.core.TitleSort
 import kotlinx.coroutines.flow.Flow
 
 /** The Shows tab's per-show table ([ShowGroupEntity]). */
+@Suppress("TooManyFunctions") // Raw reads sit alongside their typed filter wrappers.
 @Dao
 interface ShowDao {
     /**
      * The Shows tab when nothing narrows it: grouped from [ShowGroupEntity], a few rows per show, instead of from
      * every episode. New episodes are counted only for the shows on screen.
      */
-    @Query("$SHOWS_TAB $SHOWS_TAB_PROVIDER")
     fun showsTab(
         hidden: List<String>,
         adult: Boolean,
@@ -26,10 +28,11 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ShowSummary>
+    ): PagingSource<Int, ShowSummary> = showPage(
+        QuickLists.showsTab(TitleSort.Order.PROVIDER, hidden, adult, group, false, langs, genreMask).bound(),
+    )
 
     /** [showsTab], newest first: the newest episode or the provider's last change. */
-    @Query("$SHOWS_TAB $SHOWS_TAB_ADDED")
     fun showsTabByAdded(
         hidden: List<String>,
         adult: Boolean,
@@ -38,10 +41,11 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ShowSummary>
+    ): PagingSource<Int, ShowSummary> = showPage(
+        QuickLists.showsTab(TitleSort.Order.ADDED, hidden, adult, group, false, langs, genreMask).bound(),
+    )
 
     /** [showsTab], newest release year first, shows without one last. */
-    @Query("$SHOWS_TAB $SHOWS_TAB_YEAR")
     fun showsTabByYear(
         hidden: List<String>,
         adult: Boolean,
@@ -50,7 +54,9 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ShowSummary>
+    ): PagingSource<Int, ShowSummary> = showPage(
+        QuickLists.showsTab(TitleSort.Order.YEAR, hidden, adult, group, false, langs, genreMask).bound(),
+    )
 
     /** Highest rated shows For you already has a TMDB score for. [group] null keeps every category. */
     fun homeTopShows(
@@ -135,7 +141,6 @@ interface ShowDao {
      * [showsTab], highest rated first, shows without a rating last (Melvin, 2026-11-23: "without a rating need to go
      * all the way to the bottom" / "highest scores first").
      */
-    @Query("$SHOWS_TAB $SHOWS_TAB_RATING")
     fun showsTabByRating(
         hidden: List<String>,
         adult: Boolean,
@@ -144,10 +149,11 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ShowSummary>
+    ): PagingSource<Int, ShowSummary> = showPage(
+        QuickLists.showsTab(TitleSort.Order.RATING, hidden, adult, group, false, langs, genreMask).bound(),
+    )
 
     /** [showsTab], A to Z by title without tags. */
-    @Query("$SHOWS_TAB $SHOWS_TAB_TITLE")
     fun showsTabByTitle(
         hidden: List<String>,
         adult: Boolean,
@@ -156,7 +162,9 @@ interface ShowDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_S]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ShowSummary>
+    ): PagingSource<Int, ShowSummary> = showPage(
+        QuickLists.showsTab(TitleSort.Order.TITLE, hidden, adult, group, false, langs, genreMask).bound(),
+    )
 
     @Query("DELETE FROM show_groups")
     suspend fun deleteShowGroups()
@@ -196,26 +204,32 @@ interface ShowDao {
     suspend fun deleteDetails()
 
     /** [ItemDao.groups] for Shows, from the per-show table: the same counts without reading every episode. */
-    @Query(
-        """
+    fun showGroupChips(
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<GroupCount>> = showGroupChipsRaw(
+        SqlArgs.query(
+            """
         SELECT groupName, SUM(episodes) AS count FROM show_groups
         WHERE COALESCE(region, 'none') NOT IN (:hidden) AND ('g:2:' || groupName) NOT IN (:hidden) AND (:adult OR adult = 0)
             $KIDS_ONLY_GROUPS
             $ROUND_THE_CLOCK_GROUPS
         GROUP BY groupName ORDER BY MIN(sortOrder)
         """,
+            mapOf("hidden" to hidden, "adult" to adult),
+        ),
     )
-    fun showGroupChips(
-        hidden: List<String>,
-        adult: Boolean,
-    ): Flow<List<GroupCount>>
 
     /**
      * Newest shows for the Recently added Home row: a short page from the per-show table
      * ([com.tunedplayer.app.core.HomeRows]).
      */
-    @Query(
-        """
+    fun recentlyAdded(
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<WarmShowArtRow>> = recentlyAddedRaw(
+        SqlArgs.query(
+            """
         SELECT showKey, showName, logo FROM show_groups
         WHERE COALESCE(region, 'none') NOT IN (:hidden) AND ('g:2:' || groupName) NOT IN (:hidden) AND (:adult OR adult = 0)
             $KIDS_ONLY_GROUPS
@@ -224,11 +238,9 @@ interface ShowDao {
         ORDER BY MAX(added) DESC, MIN(sortOrder)
         LIMIT 24
         """,
+            mapOf("hidden" to hidden, "adult" to adult),
+        ),
     )
-    fun recentlyAdded(
-        hidden: List<String>,
-        adult: Boolean,
-    ): Flow<List<WarmShowArtRow>>
 
     /**
      * Episodes already fetched for shows read from the Xtream API (`core/XtreamApi`) or a portal (`core/Stalker`), or
@@ -269,7 +281,7 @@ interface ShowDao {
         deleteItem(standInId)
     }
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun insertEpisodes(items: List<ItemEntity>)
 
     @Query("DELETE FROM items WHERE id = :id")
@@ -277,6 +289,25 @@ interface ShowDao {
 
     @Query("DELETE FROM items WHERE id IN (:ids)")
     suspend fun deleteItems(ids: List<Long>)
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            ShowGroupEntity::class,
+            SeenEpisodeEntity::class,
+            CurrentProfileEntity::class,
+            FavouriteEntity::class,
+            LibraryCopyShowEntity::class,
+        ],
+    )
+    fun showPage(query: SupportSQLiteQuery): PagingSource<Int, ShowSummary>
+
+    @RawQuery(observedEntities = [ShowGroupEntity::class])
+    fun showGroupChipsRaw(query: SupportSQLiteQuery): Flow<List<GroupCount>>
+
+    @RawQuery(observedEntities = [ShowGroupEntity::class])
+    fun recentlyAddedRaw(query: SupportSQLiteQuery): Flow<List<WarmShowArtRow>>
 }
 
 private const val DETAILS_BATCH = 500

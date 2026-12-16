@@ -15,12 +15,16 @@ interface MetadataDao {
     @Query("SELECT * FROM metadata WHERE cacheKey = :cacheKey")
     suspend fun get(cacheKey: String): MetadataEntity?
 
+    suspend fun knownKeys(keys: List<String>): List<String> = keys.distinct().chunked(SQL_ID_BATCH).flatMap { knownKeysBatch(it) }
+
     @Query("SELECT cacheKey FROM metadata WHERE cacheKey IN (:keys)")
-    suspend fun knownKeys(keys: List<String>): List<String>
+    suspend fun knownKeysBatch(keys: List<String>): List<String>
 
     /** Poster URLs already on the device for a batch of cache keys (browse warm Coil enqueue). */
+    suspend fun posters(keys: List<String>): List<String> = keys.distinct().chunked(SQL_ID_BATCH).flatMap { postersBatch(it) }
+
     @Query("SELECT poster FROM metadata WHERE cacheKey IN (:keys) AND found = 1 AND poster IS NOT NULL AND poster != ''")
-    suspend fun posters(keys: List<String>): List<String>
+    suspend fun postersBatch(keys: List<String>): List<String>
 
     @Upsert
     suspend fun upsertSeason(row: TmdbSeasonEntity)

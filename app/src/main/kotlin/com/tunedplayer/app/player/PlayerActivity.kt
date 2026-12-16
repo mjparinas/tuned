@@ -39,7 +39,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -237,8 +236,10 @@ class PlayerActivity : FragmentActivity() {
                             queue = playerSiblings(container.db, settings, item)
                             val at = queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
                             exo.setMediaItems(queue.map { it.toMediaItem(null, streamHeaders) }, at, C.TIME_UNSET)
-                            exo.prepare()
-                            exo.playWhenReady = true
+                            if (cast?.casting != true) {
+                                exo.prepare()
+                                exo.playWhenReady = true
+                            }
                             playerView.setShowNextButton(queue.size > 1)
                             playerView.setShowPreviousButton(queue.size > 1)
                         }
@@ -472,6 +473,7 @@ class PlayerActivity : FragmentActivity() {
 
     /** A cast began or ended, or the TV changed: the controls show the TV, and what can't work there is greyed out. */
     private fun castChanged() {
+        if (cast?.casting == true) backups.cancel()
         (playerView.player as? ViewPlayer)?.tvChanged()
         castScreen.follow(player?.let { queue.getOrNull(it.currentMediaItemIndex) })
         tools.onControls(View.VISIBLE)
@@ -523,7 +525,6 @@ class PlayerActivity : FragmentActivity() {
             }
         exo.pauseAtEndOfMediaItems = kind == ContentKind.SERIES && !settings.autoPlayNext
         player = exo
-        scrobblers.attach(exo)
         val shown =
             ViewPlayer(
                 exo,
@@ -534,6 +535,7 @@ class PlayerActivity : FragmentActivity() {
                 extras.localActions(exo),
             ) { zap.flip(exo, it) }
         playerView.player = shown
+        scrobblers.attach(shown) { stallBuffer.refilling }
         shown.addListener(extras.listener)
         scrubPreview.bind(exo, live)
         tools.onTracks(shown.currentTracks)
@@ -558,6 +560,7 @@ class PlayerActivity : FragmentActivity() {
         val mediaItems = subtitleSearch.withSaved(exo, queue, item.id, queue.map { it.toMediaItem(local[it.id], streamHeaders) })
         val index = queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
         exo.setMediaItems(mediaItems, index, resumeAt)
+        awaitHangUp()
         val castNow = cast?.takeIf { it.casting }
         // Every connection on the account is in use on another device: opening one more could go over the limit, so
         // wait for the person to press play. A saved file opens no connection, so it never waits.
@@ -568,9 +571,7 @@ class PlayerActivity : FragmentActivity() {
             fullMessage = full?.let { getString(R.string.account_full_wait, it.activeConnections ?: 0, it.maxConnections ?: 0) },
             onFull = { playerView.showController() },
             play = {
-                awaitHangUp()
-                exo.prepare()
-                exo.playWhenReady = true
+                prepareLocal(exo, cast)
             },
         )
         updateOverlay(queue[index])
@@ -578,7 +579,7 @@ class PlayerActivity : FragmentActivity() {
         if (!live) {
             progressJob =
                 lifecycleScope.launchSafely("Player") {
-                    progress.saveProgressEvery(exo, applicationContext)
+                    progress.saveProgressEvery(shown, applicationContext)
                 }
         }
         if (live && autoTune == null && item.id != CatchUpLinks.ID) backups.attach(exo)
@@ -661,7 +662,15 @@ class PlayerActivity : FragmentActivity() {
             },
             jump = a.dial::jumpTo,
             currentId = { a.player?.let { a.queue.getOrNull(it.currentMediaItemIndex)?.id } },
-            refreshStream = { PlayerRemote.refresh(a.player) },
+            refreshStream = {
+                val tv = a.cast?.takeIf { it.casting }
+                val p = a.player
+                if (tv == null) {
+                    PlayerRemote.refresh(p)
+                } else {
+                    p?.let { a.queue.getOrNull(it.currentMediaItemIndex) }?.let { tv.load(it, true, 0) }
+                }
+            },
         )
     }
 
@@ -699,6 +708,7 @@ class PlayerActivity : FragmentActivity() {
         ) {}
 
     private fun updateOverlay(item: ItemEntity) {
+        MiniPlayer.follow(this, item.id)
         extras.title.show(item)
         if (castScreen.shown) castChanged()
         if (item.kind == ContentKind.LIVE.code) progress.rememberChannel(item.id)
@@ -763,7 +773,7 @@ class PlayerActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         // Outlives the activity, so the last position is saved and synced even as it closes.
-        player?.let { if (!live()) progress.saveOnStop(it, applicationContext) }
+        playerView.player?.let { if (!live()) progress.saveOnStop(it, applicationContext) }
         // Leaving the app, or closing the picture-in-picture window, stops the activity: playback ends there, unless
         // it carries on in the background. (In picture-in-picture the activity is only paused, so it keeps playing.)
         if (!isChangingConfigurations && !background.keepPlaying(isInPictureInPictureMode)) {
@@ -868,17 +878,16 @@ class PlayerActivity : FragmentActivity() {
     }
 }
 
-/** A saved download or a recording, which play from the device and open no connection. */
-private fun playsFromDevice(
-    item: ItemEntity,
-    saved: Map<Long, *>,
-): Boolean = item.id in saved || item.url.startsWith("file:")
-
-/** A download or scheduled recording stopped as the player opened hangs up first: never two connections. */
+/** Wait for all background stream owners to close, even if cancellation takes longer than expected. */
 private suspend fun PlayerActivity.awaitHangUp() {
-    withTimeoutOrNull(DOWNLOAD_STOP_MS) {
-        combine(container.downloadOpen, container.recordingOpen) { down, rec -> down || rec }.first { !it }
-    }
+    combine(container.downloadOpen, container.recordingOpen, container.scanOpen) { down, rec, scan -> down || rec || scan }.first { !it }
 }
 
-private const val DOWNLOAD_STOP_MS = 2_000L
+private fun prepareLocal(
+    exo: ExoPlayer,
+    cast: CastControl?,
+) {
+    if (cast?.casting == true) return
+    exo.prepare()
+    exo.playWhenReady = true
+}

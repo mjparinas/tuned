@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -359,7 +360,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.eventShelf(
                 flingBehavior = fling,
                 modifier = Modifier.focusRestorer(),
             ) {
-                items(rows, key = { it.key }) { event ->
+                itemsIndexed(rows, key = ::eventCardKey) { _, event ->
                     EventCard(event, onClick = { onTune(event.title, event.channels) })
                 }
             }
@@ -538,7 +539,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.customShelf(
                         flingBehavior = fling,
                         modifier = Modifier.focusRestorer(),
                     ) {
-                        items(shelf.events, key = { it.key }) { event ->
+                        itemsIndexed(shelf.events, key = ::eventCardKey) { _, event ->
                             EventCard(event, onClick = { onTune(event.title, event.channels) })
                         }
                     }
@@ -611,6 +612,11 @@ private fun Shelf(
         content()
     }
 }
+
+internal fun eventCardKey(
+    index: Int,
+    event: Events.Event,
+): String = "$index:${event.start}:${event.key}"
 
 private val EventCardShape = RoundedCornerShape(20.dp)
 

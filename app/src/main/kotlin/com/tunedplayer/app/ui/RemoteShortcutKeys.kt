@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.navigation.NavHostController
-import com.tunedplayer.app.core.RemotePressDetector
 import com.tunedplayer.app.core.RemoteRemap
 import com.tunedplayer.app.core.RemoteRemap.Shortcut
 import com.tunedplayer.app.diagnostics.launchSafely
@@ -20,38 +19,44 @@ import kotlinx.coroutines.delay
 class RemoteShortcutKeys(
     private val scope: CoroutineScope,
     private val shortcut: () -> Shortcut,
+    private val single: (KeyEvent) -> Unit,
     private val open: (Shortcut) -> Unit,
 ) {
-    private val detector = RemotePressDetector()
+    private var first: KeyEvent? = null
     private var pending: Job? = null
 
     /** True when the event was consumed as a remapped double-press (or its waiting first press). */
     fun onKey(event: KeyEvent): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN) return false
         if (!RemoteRemap.isPlayPause(event.keyCode)) return false
         val target = shortcut()
         if (target == Shortcut.DEFAULT) return false
-        pending?.cancel()
-        val kind =
-            detector.onDown(event.keyCode, event.repeatCount, mayDouble = true)
-                ?: run {
-                    val key = event.keyCode
-                    pending =
-                        scope.launchSafely("RemoteShortcut") {
-                            delay(RemoteRemap.DOUBLE_MS)
-                            detector.confirmPress(key)
-                        }
-                    // Consume so a first press doesn't pause before a possible double.
-                    return true
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return true
+        val down = first
+        release()
+        if (down?.keyCode == event.keyCode) {
+            open(target)
+        } else {
+            down?.let(::forward)
+            first = KeyEvent(event)
+            pending =
+                scope.launchSafely("RemoteShortcut") {
+                    delay(RemoteRemap.DOUBLE_MS)
+                    val saved = first ?: return@launchSafely
+                    first = null
+                    forward(saved)
                 }
-        if (kind != RemoteRemap.PressKind.DOUBLE) return true
-        open(target)
+        }
         return true
+    }
+
+    private fun forward(down: KeyEvent) {
+        single(down)
+        single(KeyEvent.changeAction(down, KeyEvent.ACTION_UP))
     }
 
     fun release() {
         pending?.cancel()
-        detector.cancel()
+        first = null
     }
 
     companion object {

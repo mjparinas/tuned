@@ -2,7 +2,6 @@ package com.tunedplayer.app.data.db
 
 import androidx.room.withTransaction
 import com.tunedplayer.app.core.Search
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Writes [Search.indexText] onto cached names that still hold only [Search.normalize], so a joined query
@@ -34,63 +33,7 @@ object SearchNames {
                 want.takeIf { current != want }
             }
         }
-        refreshGuide(db)
-    }
-
-    /** Guide titles cached before joined forms were indexed, so a joined query finds them too. */
-    private suspend fun refreshGuide(db: TunedDatabase) {
-        GuideSearchIndex.lock.withLock {
-            val sql = db.openHelper.writableDatabase
-            val exists =
-                sql
-                    .query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '${GuideSearchIndex.TABLE}'")
-                    .use { it.moveToFirst() }
-            if (!exists) return@withLock
-            var after: Long? = null
-            while (true) {
-                val chunk = mutableListOf<Pair<Long, String>>()
-                var seen = 0
-                var last = 0L
-                val cursor =
-                    if (after == null) {
-                        sql.query(
-                            "SELECT p.rowId, p.title, f.title FROM programmes p " +
-                                "LEFT JOIN `${GuideSearchIndex.TABLE}` f ON f.docid = p.rowId " +
-                                "ORDER BY p.rowId LIMIT $CHUNK",
-                        )
-                    } else {
-                        sql.query(
-                            "SELECT p.rowId, p.title, f.title FROM programmes p " +
-                                "LEFT JOIN `${GuideSearchIndex.TABLE}` f ON f.docid = p.rowId " +
-                                "WHERE p.rowId > ? ORDER BY p.rowId LIMIT $CHUNK",
-                            arrayOf<Any>(requireNotNull(after)),
-                        )
-                    }
-                cursor.use { c ->
-                    while (c.moveToNext()) {
-                        seen++
-                        last = c.getLong(0)
-                        val want = Search.indexText(c.getString(1))
-                        val current = if (c.isNull(2)) null else c.getString(2)
-                        if (current != want) chunk += last to want
-                    }
-                }
-                after = last
-                if (chunk.isNotEmpty()) {
-                    db.withTransaction {
-                        sql.compileStatement("UPDATE `${GuideSearchIndex.TABLE}` SET title = ? WHERE docid = ?").use { update ->
-                            for ((id, value) in chunk) {
-                                update.bindString(1, value)
-                                update.bindLong(2, id)
-                                update.executeUpdateDelete()
-                                update.clearBindings()
-                            }
-                        }
-                    }
-                }
-                if (seen < CHUNK) break
-            }
-        }
+        GuideSearchIndex.fillIfMissing(db)
     }
 
     private suspend fun rewrite(

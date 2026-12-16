@@ -32,12 +32,32 @@ object CatchUpTemplate {
         val times = Times(startMs / SECOND, stopMs / SECOND, nowMs / SECOND, zone)
         val address =
             when (catchUp.mode) {
-                M3uCatchUp.DEFAULT -> catchUp.source?.let { fill(it, times) }
-                M3uCatchUp.APPEND -> catchUp.source?.let { live + fill(it, times) }
-                M3uCatchUp.SHIFT -> live + (if ('?' in live) "&" else "?") + "utc=${times.start}&lutc=${times.now}"
-                M3uCatchUp.FLUSSONIC -> catchUp.source?.let { fill(it, times) } ?: flussonic(live, times)
-                M3uCatchUp.XC -> xtream(live, startMs, stopMs, zone)
-                else -> null
+                M3uCatchUp.DEFAULT -> {
+                    catchUp.source?.let { fill(it, times) }
+                }
+
+                M3uCatchUp.APPEND -> {
+                    catchUp.source?.let {
+                        val suffix = fill(it, times)
+                        live + if ('?' in live && suffix.startsWith("?")) "&" + suffix.substring(1) else suffix
+                    }
+                }
+
+                M3uCatchUp.SHIFT -> {
+                    live + (if ('?' in live) "&" else "?") + "utc=${times.start}&lutc=${times.now}"
+                }
+
+                M3uCatchUp.FLUSSONIC -> {
+                    catchUp.source?.let { fill(it, times) } ?: flussonic(live, times)
+                }
+
+                M3uCatchUp.XC -> {
+                    xtream(live, startMs, stopMs, zone)
+                }
+
+                else -> {
+                    null
+                }
             } ?: return null
         return StreamLink.join(address, parts.headers)
     }

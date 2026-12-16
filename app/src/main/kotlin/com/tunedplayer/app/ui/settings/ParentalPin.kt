@@ -17,14 +17,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
+import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PinHash
 import com.tunedplayer.app.core.PinThrottle
+import com.tunedplayer.app.core.Stalker
 import com.tunedplayer.app.data.CredentialStore
+import com.tunedplayer.app.data.Credentials
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.TunedDialog
 import com.tunedplayer.app.ui.common.isTelevision
@@ -52,10 +56,18 @@ interface PinActions {
 }
 
 /** "Forgot PIN": the account password (or, for a playlist link login, the link) proves it's the account holder. */
-fun CredentialStore.matches(secret: String): Boolean {
-    val login = load() ?: return false
-    val expected = login.password.ifEmpty { login.playlistUrl }
-    return expected.isNotEmpty() && MessageDigest.isEqual(secret.toByteArray(), expected.toByteArray())
+fun CredentialStore.matches(secret: String): Boolean = load()?.matchesRecovery(secret) == true
+
+internal fun Credentials.matchesRecovery(secret: String): Boolean {
+    // Portal and media-server markers are public constants, never proof of account ownership.
+    val expected =
+        when (kind) {
+            Credentials.Kind.Stalker -> Stalker.normalizeMac(username) ?: return false
+            Credentials.Kind.Link, Credentials.Kind.File -> playlistUrl
+            else -> password
+        }
+    val supplied = if (kind == Credentials.Kind.Stalker) Stalker.normalizeMac(secret) ?: return false else secret
+    return expected.isNotEmpty() && MessageDigest.isEqual(supplied.toByteArray(), expected.toByteArray())
 }
 
 /**
@@ -76,6 +88,13 @@ fun PinDialog(
     val tv = isTelevision()
     // Typing the account password for Forgot PIN stays on the phone or website on a TV.
     var mode by remember { mutableStateOf(if (tv && start == PinMode.Forgot) PinMode.Unlock else start) }
+    val context = LocalContext.current
+    val mac =
+        remember(mode) {
+            mode == PinMode.Forgot && context.container.credentials
+                .load()
+                ?.kind == Credentials.Kind.Stalker
+        }
     var first by remember(mode) { mutableStateOf("") }
     var second by remember(mode) { mutableStateOf("") }
     var error by remember(mode) { mutableStateOf<Int?>(null) }
@@ -154,7 +173,7 @@ fun PinDialog(
         },
         text = {
             Column {
-                if (mode == PinMode.Forgot) {
+                if (mode == PinMode.Forgot && !mac) {
                     Text(
                         stringResource(if (forgotResets) R.string.pin_forgot_body else R.string.pin_forgot_body_enter),
                         style = MaterialTheme.typography.bodyMedium,
@@ -165,7 +184,14 @@ fun PinDialog(
                     SecretField(
                         value = first,
                         onChange = { first = it },
-                        label = stringResource(if (mode == PinMode.Forgot) R.string.pin_forgot_field else R.string.pin_field),
+                        label =
+                            stringResource(
+                                when {
+                                    mac -> R.string.login_mac
+                                    mode == PinMode.Forgot -> R.string.pin_forgot_field
+                                    else -> R.string.pin_field
+                                },
+                            ),
                         digits = mode != PinMode.Forgot,
                     )
                 }

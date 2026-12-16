@@ -95,6 +95,9 @@ class AccountMetadataCacheTest {
         lookupLimited = true
         assertIs<SharedLookup.RateLimited>(cache.lookup(listOf("movie|Dune")))
         assertEquals(false, cache.enabled())
+        flushGate.complete(Unit)
+        cache.contribute(listOf(miss("Dune")))
+        assertEquals(1, contributes.size)
         clock += AccountMetadataCache.PAUSE_MS
         assertTrue(cache.enabled())
     }

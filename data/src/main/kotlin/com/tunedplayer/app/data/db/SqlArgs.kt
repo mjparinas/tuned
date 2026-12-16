@@ -2,6 +2,9 @@ package com.tunedplayer.app.data.db
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 
+/** Leaves room for scalar arguments on SQLite builds limited to 999 variables. */
+internal const val SQL_ID_BATCH = 900
+
 /**
  * Bind named arguments for raw browse and search queries. Short lists expand to one parameter per key,
  * long lists share a table expression, and empty lists match nothing, just as with Room.
@@ -77,10 +80,11 @@ object SqlArgs {
         values: MutableList<Any?>,
     ): Map<String, String> = buildMap {
         for ((name, list) in args) {
-            // Only lists of text are split in SQL; ids and other values keep one parameter each.
-            if (list !is Collection<*> || list.size <= CHUNK || list.any { it !is String }) continue
+            if (list !is Collection<*> || list.size <= CHUNK) continue
+            val ids = list.all { it is Long }
+            if (!ids && list.any { it !is String }) continue
             require(name.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*")))
-            val keys = list.map { it as String }
+            val keys = list.map { it.toString() }
             // Escape the separator and the escape marker. Decode in the opposite order.
             // Keep space for other lists and scalar parameters even with tens of thousands of keys.
             val seeds =
@@ -89,10 +93,12 @@ object SqlArgs {
                     "(NULL, ?)"
                 }
             val split = "instr(rest, '|')"
+            val key = "substr(rest, 1, $split - 1)"
+            val decoded = if (ids) "CAST($key AS INTEGER)" else "replace(replace($key, '%7C', '|'), '%25', '%')"
             put(
                 name,
                 "args_$name(value, rest) AS (VALUES $seeds UNION ALL " +
-                    "SELECT replace(replace(substr(rest, 1, $split - 1), '%7C', '|'), '%25', '%'), " +
+                    "SELECT $decoded, " +
                     "substr(rest, $split + 1) FROM args_$name WHERE rest != '')",
             )
         }

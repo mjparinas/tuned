@@ -111,7 +111,7 @@ class SyncRepository(
                 this@SyncRepository.guideFile(url, progress, read)
             }
 
-            override fun toRow(entry: PlaylistEntry) = entry.toRow()
+            override fun toRow(entry: PlaylistEntry) = entry.toItemRow()
 
             override fun toEntry(item: ItemEntity) = item.toEntry()
         }
@@ -836,6 +836,7 @@ class SyncRepository(
         filters: ImportSkip.Filters,
         send: suspend (List<ItemEntity>, List<DeferredEpisodeEntity>) -> Unit,
     ) = coroutineScope {
+        val login = currentLogin()
         // A few chunks at a time, so a slow save holds the reading back rather than filling memory.
         val converted = Channel<Deferred<List<ItemEntity>>>(rowWorkers)
         val seenStandIns = mutableSetOf<String>()
@@ -872,12 +873,12 @@ class SyncRepository(
                 chunk += entry
                 if (chunk.size == BATCH) {
                     val full = chunk
-                    converted.send(async(Dispatchers.Default) { full.map { it.toRow() } })
+                    converted.send(async(Dispatchers.Default) { full.map { it.toItemRow(login) } })
                     chunk = ArrayList(BATCH)
                 }
             }
             val last = chunk
-            converted.send(async(Dispatchers.Default) { last.map { it.toRow() } })
+            converted.send(async(Dispatchers.Default) { last.map { it.toItemRow(login) } })
         } finally {
             converted.close()
         }
@@ -972,6 +973,3 @@ private inline fun <T> runCatchingIo(block: () -> T): kotlin.Result<T> = try {
 } catch (e: IOException) {
     kotlin.Result.failure(e)
 }
-
-/** A playlist entry as the row the cache keeps. */
-private fun PlaylistEntry.toRow(): ItemEntity = toItemRow()

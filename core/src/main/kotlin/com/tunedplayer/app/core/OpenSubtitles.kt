@@ -126,7 +126,7 @@ object OpenSubtitles {
     ) = "$itemId-${trackLanguage(language)}.srt"
 
     /** The item a kept file belongs to, from [fileName]; null for anything else in the folder. */
-    fun itemOf(fileName: String): Long? = fileName.takeIf { it.endsWith(".srt") }?.substringBefore('-')?.toLongOrNull()
+    fun itemOf(fileName: String): Long? = fileName.takeIf { it.endsWith(".srt") }?.substringBeforeLast('-')?.toLongOrNull()
 
     const val DEFAULT_LANGUAGE = "en"
 

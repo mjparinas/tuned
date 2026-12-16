@@ -44,9 +44,21 @@ object CopyMerge {
                         else -> if (remoteWins) r else l
                     }
                 }
-            if (joined != null) out[key] = joined
+            // A missing nullable collection means an older copy that leaves this device alone.
+            // Preserve an explicit clear so applying the merge cannot bring the last entry back.
+            val value = joined ?: clearedCollection(key, base, local, remote)
+            if (value != null) out[key] = value
         }
         return JsonObject(out)
+    }
+
+    private fun clearedCollection(
+        key: String,
+        vararg copies: JsonObject,
+    ): JsonElement? = when (key) {
+        "groupMerges", "guideFixes" -> JsonArray(emptyList()).takeIf { copies.any { it[key] is JsonArray } }
+        "intros" -> JsonObject(emptyMap()).takeIf { copies.any { it[key] is JsonObject } }
+        else -> null
     }
 
     /** Whether two copies hold the same, ignoring the website's [PARTIAL] mark and parts that are only empty. */

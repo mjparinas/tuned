@@ -44,7 +44,7 @@ object UpdateNotice {
      * installs it, so the icon doesn't keep a dot for news the person has already seen.
      */
     fun clear(context: Context) {
-        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+        NotificationManagerCompat.from(context).cancel(CHANNEL, NOTIFICATION_ID)
     }
 
     private fun notify(
@@ -73,6 +73,6 @@ object UpdateNotice {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        NotificationManagerCompat.from(context).notify(CHANNEL, NOTIFICATION_ID, notification)
     }
 }

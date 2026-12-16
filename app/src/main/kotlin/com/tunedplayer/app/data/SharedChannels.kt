@@ -3,6 +3,8 @@ package com.tunedplayer.app.data
 import android.content.Context
 import androidx.core.content.edit
 import com.tunedplayer.app.core.ChannelShare
+import com.tunedplayer.app.core.XtreamCompactUrl
+import com.tunedplayer.app.core.XtreamUrls
 import com.tunedplayer.app.data.db.TunedDatabase
 import com.tunedplayer.app.diagnostics.AppLog
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +54,7 @@ class SharedChannels(
                         logo = it.logo,
                         epgId = it.tvgId,
                         number = it.number,
-                        url = ChannelShare.hideLogin(it.url, c.username, c.password),
+                        url = c.sharedStreamUrl(it.url),
                         region = it.region,
                         adult = it.adult,
                         id = it.id,
@@ -132,4 +134,11 @@ class SharedChannels(
         const val GUIDE_CHUNK = 500
         const val BYTES_PER_KB = 1024
     }
+}
+
+/** Write the same login placeholder as ChannelShare without putting credentials into a compact link. */
+internal fun Credentials.sharedStreamUrl(url: String): String {
+    if (kind != Credentials.Kind.Xtream || !XtreamCompactUrl.isLink(url)) return ChannelShare.hideLogin(url, username, password)
+    val path = url.removePrefix(XtreamCompactUrl.PREFIX)
+    return "${XtreamUrls.normalizeServer(server)}/${path.substringBefore('/')}/{login}/${path.substringAfter('/')}"
 }

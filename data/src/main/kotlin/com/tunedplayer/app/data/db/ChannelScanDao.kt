@@ -2,14 +2,20 @@ package com.tunedplayer.app.data.db
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ChannelScanDao {
     /** The live channels a scan looks at: those not hidden by country or group, in list order. */
-    @Query(
-        """
+    suspend fun channels(
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<Long> = channelsRaw(
+        SqlArgs.query(
+            """
         SELECT id FROM items
         WHERE kind = 0 AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden)
             $HIDDEN_CHANNEL
@@ -17,11 +23,9 @@ interface ChannelScanDao {
             AND (:adult OR adult = 0)
         ORDER BY sortOrder
         """,
+            mapOf("hidden" to hidden, "adult" to adult),
+        ),
     )
-    suspend fun channels(
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<Long>
 
     /** The channel that played most recently, in a scan or in the player, to compare failures against. */
     @Query(
@@ -60,4 +64,7 @@ interface ChannelScanDao {
         """,
     )
     fun report(): Flow<List<ScanReportRow>>
+
+    @RawQuery
+    suspend fun channelsRaw(query: SupportSQLiteQuery): List<Long>
 }

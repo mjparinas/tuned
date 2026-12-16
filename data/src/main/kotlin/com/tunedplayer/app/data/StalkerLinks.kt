@@ -17,6 +17,10 @@ class StalkerLinks(
 ) {
     @Volatile private var current: StalkerPortal? = null
 
+    fun clear() {
+        current = null
+    }
+
     /** The portal for [credentials], the same one while the same portal and MAC are signed in. */
     fun portal(credentials: Credentials): StalkerPortal {
         current?.takeIf { it.portal == credentials.server && it.mac == credentials.username }?.let { return it }

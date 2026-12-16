@@ -79,6 +79,19 @@ class RemoteRemapTest {
     }
 
     @Test
+    fun withLongMappingPressWaitsForUpAndLongDoesNotDoubleFire() {
+        val d = RemotePressDetector { 1_000L }
+        assertNull(d.onDown(RemoteKeys.DPAD_UP, 0, mayDouble = false, mayLong = true))
+        assertEquals(PressKind.PRESS, d.onUp(RemoteKeys.DPAD_UP))
+        assertNull(d.onDown(RemoteKeys.DPAD_UP, 0, mayDouble = false, mayLong = true))
+        assertEquals(PressKind.LONG, d.onDown(RemoteKeys.DPAD_UP, 1, mayDouble = false, mayLong = true))
+        assertTrue(d.isLongActive(RemoteKeys.DPAD_UP))
+        assertNull(d.onDown(RemoteKeys.DPAD_UP, 2, mayDouble = false, mayLong = true))
+        assertNull(d.onUp(RemoteKeys.DPAD_UP))
+        assertFalse(d.isLongActive(RemoteKeys.DPAD_UP))
+    }
+
+    @Test
     fun playPauseKeysAreRecognised() {
         assertTrue(RemoteRemap.isPlayPause(RemoteRemap.MEDIA_PLAY_PAUSE))
         assertTrue(RemoteRemap.isPlayPause(RemoteRemap.MEDIA_PLAY))

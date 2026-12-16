@@ -3,7 +3,11 @@ package com.tunedplayer.app.data.db
 import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
+import com.tunedplayer.app.core.TitleSort
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -29,8 +33,13 @@ interface ItemDao {
     @Query("SELECT EXISTS(SELECT 1 FROM items)")
     suspend fun any(): Boolean
 
+    @Transaction
+    suspend fun deleteIds(ids: List<Long>) {
+        ids.chunked(SQL_ID_BATCH).forEach { deleteIdsBatch(it) }
+    }
+
     @Query("DELETE FROM items WHERE id IN (:ids)")
-    suspend fun deleteIds(ids: List<Long>)
+    suspend fun deleteIdsBatch(ids: List<Long>)
 
     @Query("SELECT COUNT(*) FROM items")
     suspend fun count(): Int
@@ -55,8 +64,10 @@ interface ItemDao {
     )
     suspend fun recentLiveChannels(): List<ItemEntity>
 
+    suspend fun getAll(ids: List<Long>): List<ItemEntity> = ids.distinct().chunked(SQL_ID_BATCH).flatMap { getAllBatch(it) }
+
     @Query("SELECT * FROM items WHERE id IN (:ids)")
-    suspend fun getAll(ids: List<Long>): List<ItemEntity>
+    suspend fun getAllBatch(ids: List<Long>): List<ItemEntity>
 
     @Query("SELECT DISTINCT tvgId FROM items WHERE kind = 0 AND tvgId IS NOT NULL")
     suspend fun liveTvgIds(): List<String>
@@ -66,7 +77,6 @@ interface ItemDao {
 
     /** Live TV in playlist order. Paged, so it reads only the rows on screen, straight down the (kind, sortOrder) index. */
     @Suppress("LongParameterList") // Every Live TV filter is a parameter of the one query, so the list stays one read.
-    @Query("$LIVE_ALL $LIVE_ALL_ORDER")
     fun channels(
         now: Long,
         hidden: List<String>,
@@ -78,11 +88,12 @@ interface ItemDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): PagingSource<Int, ChannelWithNow>
+    ): PagingSource<Int, ChannelWithNow> = channelsRaw(
+        QuickLists.channels(LiveSource.All, now, hidden, adult, group, query, match, topic, quick, quality, genre).bound(),
+    )
 
     /** Favourite channels, in their own order (Settings › Order favourites). */
     @Suppress("LongParameterList") // Every Live TV filter is a parameter of the one query, so the list stays one read.
-    @Query("$LIVE_FAVOURITES $LIVE_FAVOURITES_ORDER")
     fun favouriteChannels(
         now: Long,
         hidden: List<String>,
@@ -94,14 +105,15 @@ interface ItemDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): PagingSource<Int, ChannelWithNow>
+    ): PagingSource<Int, ChannelWithNow> = favouriteChannelsRaw(
+        QuickLists.channels(LiveSource.Favourites, now, hidden, adult, group, query, match, topic, quick, quality, genre).bound(),
+    )
 
     /**
      * Favourite channels for For you, in their own order, at most [HOME_SHELF]. [group], [query], [topic], [quality]
      * and [genre] stay empty so the shelf is not narrowed; [quick] is `any` so every country stays.
      */
     @Suppress("LongParameterList") // The same Live TV filters as [favouriteChannels], so the shelf is one read.
-    @Query("$LIVE_FAVOURITES $LIVE_FAVOURITES_ORDER LIMIT $HOME_SHELF")
     fun homeFavouriteChannels(
         now: Long,
         hidden: List<String>,
@@ -113,14 +125,28 @@ interface ItemDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): Flow<List<ChannelWithNow>>
+    ): Flow<List<ChannelWithNow>> = homeFavouriteChannelsRaw(
+        QuickLists
+            .channels(
+                LiveSource.Favourites,
+                now,
+                hidden,
+                adult,
+                group,
+                query,
+                match,
+                topic,
+                quick,
+                quality,
+                genre,
+            ).bound(" LIMIT $HOME_SHELF"),
+    )
 
     /**
      * Recent live channels for For you's time-of-day shelf, latest first, at most [HOME_SHELF]. Same open filters as
      * [homeFavouriteChannels].
      */
     @Suppress("LongParameterList") // The same Live TV filters as [recentChannels], so the shelf is one read.
-    @Query("$LIVE_RECENT $LIVE_RECENT_ORDER LIMIT $HOME_SHELF")
     fun homeRecentChannels(
         now: Long,
         hidden: List<String>,
@@ -132,14 +158,28 @@ interface ItemDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): Flow<List<ChannelWithNow>>
+    ): Flow<List<ChannelWithNow>> = homeRecentChannelsRaw(
+        QuickLists
+            .channels(
+                LiveSource.Recent,
+                now,
+                hidden,
+                adult,
+                group,
+                query,
+                match,
+                topic,
+                quick,
+                quality,
+                genre,
+            ).bound(" LIMIT $HOME_SHELF"),
+    )
 
     /**
      * Live channels with a programme on now (playlist order) for For you's time-of-day shelf filler, at most
      * [HOME_SHELF]. Cache / guide only — never a stream.
      */
     @Suppress("LongParameterList") // The same Live TV filters as [channels], so the shelf is one read.
-    @Query("$LIVE_ALL AND p.title IS NOT NULL $LIVE_ALL_ORDER LIMIT $HOME_SHELF")
     fun homeOnNowChannels(
         now: Long,
         hidden: List<String>,
@@ -151,11 +191,26 @@ interface ItemDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): Flow<List<ChannelWithNow>>
+    ): Flow<List<ChannelWithNow>> = homeOnNowChannelsRaw(
+        SqlArgs.query(
+            "$LIVE_ALL AND p.title IS NOT NULL $LIVE_ALL_ORDER LIMIT $HOME_SHELF",
+            mapOf(
+                "now" to now,
+                "hidden" to hidden,
+                "adult" to adult,
+                "group" to group,
+                "query" to query,
+                "match" to match,
+                "topic" to topic,
+                "quick" to quick,
+                "quality" to quality,
+                "genre" to genre,
+            ),
+        ),
+    )
 
     /** Channels watched lately, latest first. */
     @Suppress("LongParameterList") // Every Live TV filter is a parameter of the one query, so the list stays one read.
-    @Query("$LIVE_RECENT $LIVE_RECENT_ORDER")
     fun recentChannels(
         now: Long,
         hidden: List<String>,
@@ -167,14 +222,21 @@ interface ItemDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): PagingSource<Int, ChannelWithNow>
+    ): PagingSource<Int, ChannelWithNow> = recentChannelsRaw(
+        QuickLists.channels(LiveSource.Recent, now, hidden, adult, group, query, match, topic, quick, quality, genre).bound(),
+    )
 
     /**
      * Films or episodes started and not finished, last watched first, for Continue watching. [kind] is Movies or Shows
      * only — live visits stay on Live TV › Recent (history with no position), never here.
      */
-    @Query(
-        """
+    fun continueWatching(
+        kind: Int,
+        hidden: List<String>,
+        adult: Boolean,
+    ): Flow<List<ContinueRow>> = continueWatchingRaw(
+        SqlArgs.query(
+            """
         SELECT i.id, i.name, i.logo, i.showName, i.season, i.episode, h.positionMs, h.durationMs, h.watchedAt
         FROM history h
         JOIN items i ON i.id = h.itemId
@@ -188,14 +250,10 @@ interface ItemDao {
         ORDER BY h.watchedAt DESC
         LIMIT 20
         """,
+            mapOf("kind" to kind, "hidden" to hidden, "adult" to adult),
+        ),
     )
-    fun continueWatching(
-        kind: Int,
-        hidden: List<String>,
-        adult: Boolean,
-    ): Flow<List<ContinueRow>>
 
-    @Query("$TITLES $TITLES_PROVIDER")
     @Suppress("LongParameterList") // Every filter is a parameter of the one query, so the list stays one read.
     fun items(
         kind: Int,
@@ -211,9 +269,23 @@ interface ItemDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ItemEntity>
+    ): PagingSource<Int, ItemEntity> = titlePage(
+        QuickLists
+            .titles(
+                TitleSort.Order.PROVIDER,
+                kind,
+                hidden,
+                adult,
+                group,
+                favouritesOnly,
+                query,
+                match,
+                listId,
+                langs,
+                genreMask,
+            ).bound(),
+    )
 
-    @Query("$SHOWS $SHOWS_PROVIDER")
     @Suppress("LongParameterList") // Every filter is a parameter of the one query, so the list stays one read.
     fun shows(
         hidden: List<String>,
@@ -227,11 +299,33 @@ interface ItemDao {
         langs: List<String>,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
-    ): PagingSource<Int, ShowSummary>
+    ): PagingSource<Int, ShowSummary> = showPage(
+        QuickLists
+            .shows(
+                TitleSort.Order.PROVIDER,
+                hidden,
+                adult,
+                group,
+                favouritesOnly,
+                query,
+                match,
+                favouriteShows,
+                langs,
+                genreMask,
+            ).bound(),
+    )
 
     /** Search everywhere: the first few live channels for a search (names, or what's on now and within the hour). */
-    @Query(
-        """
+    suspend fun searchChannels(
+        query: String,
+        match: String,
+        now: Long,
+        hidden: List<String>,
+        adult: Boolean,
+        limit: Int,
+    ): List<ChannelWithNow> = searchChannelsRaw(
+        SqlArgs.query(
+            """
         SELECT i.id, i.name, i.logo, i.groupName, i.tvgId, i.number,
             p.title AS nowTitle, p.start AS nowStart, p.stop AS nowStop,
             (f.itemId IS NOT NULL) AS favourite
@@ -254,18 +348,25 @@ interface ItemDao {
         ORDER BY (f.itemId IS NULL), i.sortOrder
         LIMIT :limit
         """,
+            mapOf(
+                "query" to query,
+                "match" to match,
+                "now" to now,
+                "hidden" to hidden,
+                "adult" to adult,
+                "limit" to limit,
+            ),
+        ),
     )
-    suspend fun searchChannels(
-        query: String,
+
+    suspend fun searchMovies(
         match: String,
-        now: Long,
         hidden: List<String>,
         adult: Boolean,
         limit: Int,
-    ): List<ChannelWithNow>
-
-    @Query(
-        """
+    ): List<ItemEntity> = searchMoviesRaw(
+        SqlArgs.query(
+            """
         SELECT * FROM items i
         WHERE i.kind = 1 AND i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match)
             AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:' || i.kind || ':' || i.groupName) NOT IN (:hidden)
@@ -276,52 +377,58 @@ interface ItemDao {
         ORDER BY i.sortOrder
         LIMIT :limit
         """,
+            mapOf("match" to match, "hidden" to hidden, "adult" to adult, "limit" to limit),
+        ),
     )
-    suspend fun searchMovies(
-        match: String,
-        hidden: List<String>,
-        adult: Boolean,
-        limit: Int,
-    ): List<ItemEntity>
 
     /**
      * Highest rated films For you already has a TMDB score for, hidden countries and groups left out. [genreMask] 0
      * keeps every film; a non-zero mask keeps films in every chosen genre ([GENRES_I]) — a single favourite-genre bit
      * is enough for "Because you like Comedy".
      */
-    @Query(
-        "SELECT * FROM items i WHERE i.kind = 1 AND i.topRating IS NOT NULL " +
-            "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
-            "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
-            "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I $GENRES_I " +
-            "ORDER BY i.topRating DESC, i.sortOrder LIMIT $HOME_SHELF",
-    )
     fun homeTopMovies(
         hidden: List<String>,
         adult: Boolean,
         /** The genres chosen ([GENRES_I]); 0 for any. */
         genreMask: Int,
-    ): Flow<List<ItemEntity>>
+    ): Flow<List<ItemEntity>> = homeTopMoviesRaw(
+        SqlArgs.query(
+            "SELECT * FROM items i WHERE i.kind = 1 AND i.topRating IS NOT NULL " +
+                "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
+                "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+                "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I $GENRES_I " +
+                "ORDER BY i.topRating DESC, i.sortOrder LIMIT $HOME_SHELF",
+            mapOf("hidden" to hidden, "adult" to adult, "genreMask" to genreMask),
+        ),
+    )
 
     /**
      * Films for Search everything's empty TV grid: highest TMDB score first, unrated last, so the right panel fills
      * even before Top rated has scores. Hidden countries, groups and adult rules match [homeTopMovies].
      */
-    @Query(
-        "SELECT * FROM items i WHERE i.kind = 1 " +
-            "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
-            "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
-            "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
-            "ORDER BY i.topRating DESC, i.sortOrder LIMIT :limit",
-    )
     suspend fun discoverMovies(
         hidden: List<String>,
         adult: Boolean,
         limit: Int,
-    ): List<ItemEntity>
+    ): List<ItemEntity> = discoverMoviesRaw(
+        SqlArgs.query(
+            "SELECT * FROM items i WHERE i.kind = 1 " +
+                "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
+                "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
+                "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+                "ORDER BY i.topRating DESC, i.sortOrder LIMIT :limit",
+            mapOf("hidden" to hidden, "adult" to adult, "limit" to limit),
+        ),
+    )
 
-    @Query(
-        """
+    suspend fun searchShows(
+        match: String,
+        hidden: List<String>,
+        adult: Boolean,
+        limit: Int,
+    ): List<ShowSummary> = searchShowsRaw(
+        SqlArgs.query(
+            """
         SELECT showKey, MIN(showName) AS showName, MAX(logo) AS logo, MIN(groupName) AS groupName, COUNT(*) AS episodes,
             SUM(CASE WHEN i.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME)
                 AND i.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)
@@ -337,13 +444,9 @@ interface ItemDao {
         ORDER BY MIN(sortOrder)
         LIMIT :limit
         """,
+            mapOf("match" to match, "hidden" to hidden, "adult" to adult, "limit" to limit),
+        ),
     )
-    suspend fun searchShows(
-        match: String,
-        hidden: List<String>,
-        adult: Boolean,
-        limit: Int,
-    ): List<ShowSummary>
 
     @Query("SELECT * FROM items WHERE kind = 2 AND showKey = :showKey ORDER BY season, episode, sortOrder")
     fun episodes(showKey: String): Flow<List<ItemEntity>>
@@ -361,8 +464,13 @@ interface ItemDao {
     )
     suspend fun realEpisodesForShow(showKey: String): List<ItemEntity>
 
-    @Query(
-        """
+    suspend fun channelsInGroup(
+        group: String,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<ItemEntity> = channelsInGroupRaw(
+        SqlArgs.query(
+            """
         SELECT * FROM items
         WHERE kind = 0 AND groupName = :group AND COALESCE(region, 'none') NOT IN (:hidden) AND ('g:' || kind || ':' || groupName) NOT IN (:hidden)
             AND NOT ('scan:dead' IN (:hidden) AND id IN (SELECT itemId FROM channel_scan WHERE hidden = 1))
@@ -371,19 +479,20 @@ interface ItemDao {
             $TAGGED_HIDDEN
         ORDER BY sortOrder
         """,
+            mapOf("group" to group, "hidden" to hidden, "adult" to adult),
+        ),
     )
-    suspend fun channelsInGroup(
-        group: String,
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<ItemEntity>
 
-    @Query(GROUP_COUNTS)
     fun groups(
         kind: Int,
         hidden: List<String>,
         adult: Boolean,
-    ): Flow<List<GroupCount>>
+    ): Flow<List<GroupCount>> = groupsRaw(
+        SqlArgs.query(
+            GROUP_COUNTS,
+            mapOf("kind" to kind, "hidden" to hidden, "adult" to adult),
+        ),
+    )
 
     /**
      * Auto-tune's candidates: live channels whose name has every word of the search ([com.tunedplayer.app.core.Tuner.words], in
@@ -392,8 +501,17 @@ interface ItemDao {
      * Channels hidden as dead or as "No event" placeholders come back marked `held`: the caller keeps the sports, PPV
      * and event ones ([EventChannels][com.tunedplayer.app.core.EventChannels]), since an empty slot can carry the next event.
      */
-    @Query(
-        """
+    suspend fun tuneCandidates(
+        w1: String,
+        w2: String,
+        w3: String,
+        from: Long,
+        to: Long,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<TuneRow> = tuneCandidatesRaw(
+        SqlArgs.query(
+            """
         SELECT i.id, i.name, i.groupName, i.region,
             (i.searchName LIKE '%' || :w1 || '%' AND i.searchName LIKE '%' || :w2 || '%'
                 AND i.searchName LIKE '%' || :w3 || '%') AS nameMatch,
@@ -416,24 +534,23 @@ interface ItemDao {
         ORDER BY i.sortOrder
         LIMIT 500
         """,
+            mapOf("w1" to w1, "w2" to w2, "w3" to w3, "from" to from, "to" to to, "hidden" to hidden, "adult" to adult),
+        ),
     )
-    suspend fun tuneCandidates(
-        w1: String,
-        w2: String,
-        w3: String,
-        from: Long,
-        to: Long,
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<TuneRow>
 
     /**
      * Possible backup copies of a live channel: other live channels whose name has every word of the channel's
      * [ChannelCopies][com.tunedplayer.app.core.ChannelCopies] key, through the full-text index. The caller keeps only exact key
      * matches. Hidden channels are left out like everywhere else.
      */
-    @Query(
-        """
+    suspend fun copyCandidates(
+        exclude: Long,
+        match: String,
+        hidden: List<String>,
+        adult: Boolean,
+    ): List<TuneRow> = copyCandidatesRaw(
+        SqlArgs.query(
+            """
         SELECT i.id, i.name, i.groupName, i.region, 1 AS nameMatch, 0 AS guideMatch, h.okAt, h.deadAt, h.height, 0 AS held
         FROM items i
         LEFT JOIN channel_health h ON h.itemId = i.id
@@ -448,17 +565,148 @@ interface ItemDao {
         ORDER BY i.sortOrder
         LIMIT 200
         """,
+            mapOf("exclude" to exclude, "match" to match, "hidden" to hidden, "adult" to adult),
+        ),
     )
-    suspend fun copyCandidates(
-        exclude: Long,
-        match: String,
-        hidden: List<String>,
-        adult: Boolean,
-    ): List<TuneRow>
 
     /** Each region and its stream count; streams with no region count under [com.tunedplayer.app.core.Regions.NONE]. */
     @Query("SELECT COALESCE(region, 'none') AS region, COUNT(*) AS count FROM items GROUP BY region ORDER BY count DESC")
     fun regions(): Flow<List<RegionCount>>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+        ],
+    )
+    fun channelsRaw(query: SupportSQLiteQuery): PagingSource<Int, ChannelWithNow>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+            FavouriteEntity::class,
+        ],
+    )
+    fun favouriteChannelsRaw(query: SupportSQLiteQuery): PagingSource<Int, ChannelWithNow>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+            FavouriteEntity::class,
+        ],
+    )
+    fun homeFavouriteChannelsRaw(query: SupportSQLiteQuery): Flow<List<ChannelWithNow>>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+        ],
+    )
+    fun homeRecentChannelsRaw(query: SupportSQLiteQuery): Flow<List<ChannelWithNow>>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+        ],
+    )
+    fun homeOnNowChannelsRaw(query: SupportSQLiteQuery): Flow<List<ChannelWithNow>>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+        ],
+    )
+    fun recentChannelsRaw(query: SupportSQLiteQuery): PagingSource<Int, ChannelWithNow>
+
+    @RawQuery(observedEntities = [ItemEntity::class, ChannelScanEntity::class, HistoryEntity::class, CurrentProfileEntity::class])
+    fun continueWatchingRaw(query: SupportSQLiteQuery): Flow<List<ContinueRow>>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            LibraryCopyFilmEntity::class,
+            FavouriteEntity::class,
+            CurrentProfileEntity::class,
+            ListItemEntity::class,
+        ],
+    )
+    fun titlePage(query: SupportSQLiteQuery): PagingSource<Int, ItemEntity>
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            ShowGroupEntity::class,
+            SeenEpisodeEntity::class,
+            CurrentProfileEntity::class,
+            FavouriteEntity::class,
+            LibraryCopyShowEntity::class,
+        ],
+    )
+    fun showPage(query: SupportSQLiteQuery): PagingSource<Int, ShowSummary>
+
+    @RawQuery
+    suspend fun searchChannelsRaw(query: SupportSQLiteQuery): List<ChannelWithNow>
+
+    @RawQuery
+    suspend fun searchMoviesRaw(query: SupportSQLiteQuery): List<ItemEntity>
+
+    @RawQuery(observedEntities = [ItemEntity::class, ChannelScanEntity::class])
+    fun homeTopMoviesRaw(query: SupportSQLiteQuery): Flow<List<ItemEntity>>
+
+    @RawQuery
+    suspend fun discoverMoviesRaw(query: SupportSQLiteQuery): List<ItemEntity>
+
+    @RawQuery
+    suspend fun searchShowsRaw(query: SupportSQLiteQuery): List<ShowSummary>
+
+    @RawQuery
+    suspend fun channelsInGroupRaw(query: SupportSQLiteQuery): List<ItemEntity>
+
+    @RawQuery(observedEntities = [ItemEntity::class, ChannelScanEntity::class, HiddenChannelEntity::class])
+    fun groupsRaw(query: SupportSQLiteQuery): Flow<List<GroupCount>>
+
+    @RawQuery
+    suspend fun tuneCandidatesRaw(query: SupportSQLiteQuery): List<TuneRow>
+
+    @RawQuery
+    suspend fun copyCandidatesRaw(query: SupportSQLiteQuery): List<TuneRow>
 }
 
 /** How many titles a For you shelf keeps. */

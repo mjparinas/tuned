@@ -11,3 +11,7 @@ internal fun AppSettings.asksProfileAtStart(): Boolean = profileCount > 1 && ask
  * types its PIN, so a kids profile could open on a grown-up's channel.
  */
 internal fun AppSettings.startsOnLastChannel(): Boolean = startOnLastChannel && !asksProfileAtStart()
+
+/** A remote shortcut cannot open settings or profile management from a kids profile. */
+internal fun AppSettings.allowsShortcut(name: String): Boolean =
+    !kidsProfile || name !in setOf(RemoteShortcutKeys.SETTINGS, RemoteShortcutKeys.PROFILES)

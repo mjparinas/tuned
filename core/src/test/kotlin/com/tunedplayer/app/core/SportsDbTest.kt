@@ -35,6 +35,7 @@ class SportsDbTest {
             )
         assertTrue(SportsDb.matchScore(event, sides) >= 2)
         assertEquals(0, SportsDb.matchScore(event, SportsDb.Sides("Lakers", "Celtics")))
+        assertEquals(0, SportsDb.matchScore(event, SportsDb.Sides("Toronto Maple Leafs", "Boston Bruins")))
     }
 
     @Test

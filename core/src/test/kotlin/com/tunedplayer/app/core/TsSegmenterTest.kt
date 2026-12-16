@@ -113,6 +113,19 @@ class TsSegmenterTest {
     }
 
     @Test
+    fun ignoresCorruptPatAdaptationAndSmallBackwardPcrJump() {
+        val sink = Pieces()
+        val seg = TsSegmenter(4.0, sink)
+        val corruptPat = header(0, start = true, adaptation = true)
+        corruptPat[4] = 200.toByte()
+        seg.feed(corruptPat)
+        seg.feed(video(10.0, key = true))
+        seg.feed(video(9.9, key = false))
+        assertTrue(sink.done.isEmpty())
+        assertTrue(seg.pending < 1.0)
+    }
+
+    @Test
     fun writesALivePlaylist() {
         val text =
             LocalHls.playlist(

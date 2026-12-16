@@ -39,8 +39,8 @@ object LanguagePriority {
     fun primary(stored: String): String = primary(decode(stored))
 
     /**
-     * First item whose language matches the earliest preferred code (BCP-47 prefix). Null when there is no preferred
-     * language or nothing matches.
+     * First item whose language matches the earliest preferred code (exact BCP-47 tag first, then base ISO-639
+     * language equivalence). Null when there is no preferred language or nothing matches.
      */
     fun <T> firstMatch(
         codes: List<String>,
@@ -48,18 +48,78 @@ object LanguagePriority {
         languageOf: (T) -> String?,
     ): T? {
         for (pref in preferredCodes(codes)) {
+            val exact =
+                items.firstOrNull { item ->
+                    val lang = languageOf(item)?.trim()?.lowercase().orEmpty()
+                    lang.isNotEmpty() && lang == pref
+                }
+            if (exact != null) return exact
+            val prefBase = canonicalBase(pref)
             val hit =
                 items.firstOrNull { item ->
-                    val lang =
-                        languageOf(item)
-                            ?.trim()
-                            ?.lowercase()
-                            ?.substringBefore('-')
-                            .orEmpty()
-                    lang.isNotEmpty() && (lang == pref || lang.startsWith(pref) || pref.startsWith(lang))
+                    val lang = languageOf(item)?.trim()?.lowercase().orEmpty()
+                    lang.isNotEmpty() && canonicalBase(lang) == prefBase
                 }
             if (hit != null) return hit
         }
         return null
     }
+
+    private fun canonicalBase(tag: String): String {
+        val base = tag.substringBefore('-').substringBefore('_')
+        return iso639ToTwo[base] ?: base
+    }
+
+    private val iso639ToTwo =
+        mapOf(
+            "ara" to "ar",
+            "arg" to "an",
+            "ces" to "cs",
+            "cze" to "cs",
+            "chi" to "zh",
+            "zho" to "zh",
+            "dan" to "da",
+            "deu" to "de",
+            "ger" to "de",
+            "dut" to "nl",
+            "nld" to "nl",
+            "ell" to "el",
+            "gre" to "el",
+            "eng" to "en",
+            "est" to "et",
+            "fin" to "fi",
+            "fra" to "fr",
+            "fre" to "fr",
+            "fry" to "fy",
+            "heb" to "he",
+            "hin" to "hi",
+            "hrv" to "hr",
+            "hun" to "hu",
+            "ind" to "id",
+            "ita" to "it",
+            "jav" to "jv",
+            "jpn" to "ja",
+            "kor" to "ko",
+            "may" to "ms",
+            "msa" to "ms",
+            "nob" to "nb",
+            "nor" to "no",
+            "pol" to "pl",
+            "por" to "pt",
+            "ron" to "ro",
+            "rum" to "ro",
+            "rus" to "ru",
+            "slk" to "sk",
+            "slo" to "sk",
+            "slv" to "sl",
+            "spa" to "es",
+            "srp" to "sr",
+            "swe" to "sv",
+            "tgl" to "tl",
+            "tha" to "th",
+            "tur" to "tr",
+            "ukr" to "uk",
+            "vie" to "vi",
+            "zha" to "za",
+        )
 }

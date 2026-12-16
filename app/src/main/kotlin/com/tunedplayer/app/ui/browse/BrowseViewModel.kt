@@ -662,6 +662,8 @@ class BrowseViewModel(
         }
     }
 
+    private var warmJob: kotlinx.coroutines.Job? = null
+
     /** Home has drawn: the work held for a quiet start can begin ([com.tunedplayer.app.work.QuietStart]). */
     fun homeShown() {
         container.quietStart.homeShown()
@@ -675,22 +677,24 @@ class BrowseViewModel(
      * switch does not wait on the first Room answer (docs/decisions/speed.md › Speculative warm).
      */
     private fun warmSiblingCollectors() {
-        viewModelScope.launchSafely("BrowseViewModel") {
-            if (!container.settings.settings
-                    .first()
-                    .warmNextScreens
-            ) {
-                return@launchSafely
+        if (warmJob?.isActive == true) return
+        warmJob =
+            viewModelScope.launchSafely("BrowseViewModel") {
+                if (!container.settings.settings
+                        .first()
+                        .warmNextScreens
+                ) {
+                    return@launchSafely
+                }
+                ContentKind.entries.forEach { kind ->
+                    groups(kind)
+                    if (kind != ContentKind.LIVE) continueWatching(kind)
+                    if (kind != ContentKind.SERIES) lists(kind)
+                }
+                // WhileSubscribed probes: keep a collector so Filters opens at once even before the Live chip is open.
+                launchSafely("BrowseViewModel") { liveOffers.collect { } }
+                launchSafely("BrowseViewModel") { liveRegions.collect { } }
             }
-            ContentKind.entries.forEach { kind ->
-                groups(kind)
-                if (kind != ContentKind.LIVE) continueWatching(kind)
-                if (kind != ContentKind.SERIES) lists(kind)
-            }
-            // WhileSubscribed probes: keep a collector so Filters opens at once even before the Live chip is open.
-            launchSafely("BrowseViewModel") { liveOffers.collect { } }
-            launchSafely("BrowseViewModel") { liveRegions.collect { } }
-        }
     }
 
     /** A first download is queued or running; null until known, which counts as yes so the spinner shows first. */

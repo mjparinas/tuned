@@ -3,8 +3,10 @@ package com.tunedplayer.app.data.db
 import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /** The person's own lists beside Favourites ([ListEntity]), each for the profile in use ([ME]). */
@@ -21,7 +23,6 @@ interface ListDao {
 
     /** The channels in one of the person's own lists, in the list's order, with Live TV's filters. */
     @Suppress("LongParameterList") // Every Live TV filter is a parameter of the one query, so the list stays one read.
-    @Query("$LIVE_LIST $LIVE_LIST_ORDER")
     fun listChannels(
         listId: Long,
         now: Long,
@@ -34,7 +35,9 @@ interface ListDao {
         quick: List<String>,
         quality: String,
         genre: Int,
-    ): PagingSource<Int, ChannelWithNow>
+    ): PagingSource<Int, ChannelWithNow> = listChannelsRaw(
+        QuickLists.channels(LiveSource.OwnList(listId), now, hidden, adult, group, query, match, topic, quick, quality, genre).bound(),
+    )
 
     /** The lists with a channel (kind 0) or film (kind 1) in them, for that tab's row of chips. */
     @Query(
@@ -125,4 +128,18 @@ interface ListDao {
         val ids = lists.map { it.id }.toSet()
         items.filter { it.listId in ids }.forEach { addItem(it) }
     }
+
+    @RawQuery(
+        observedEntities = [
+            ItemEntity::class,
+            ChannelScanEntity::class,
+            HiddenChannelEntity::class,
+            ProgrammeEntity::class,
+            CatchUpItemEntity::class,
+            HistoryEntity::class,
+            CurrentProfileEntity::class,
+            ListItemEntity::class,
+        ],
+    )
+    fun listChannelsRaw(query: SupportSQLiteQuery): PagingSource<Int, ChannelWithNow>
 }

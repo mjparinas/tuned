@@ -36,5 +36,22 @@ class XtreamCompactUrlTest {
                 "secret",
             )
         assertEquals("http://cdn.example/series/alice/secret/7.mp4", full)
+        assertEquals(
+            "http://cdn.example/live/alice/secret/42.m3u8",
+            XtreamCompactUrl.expand("xtream://live/42.m3u8", "http://cdn.example", "alice", "secret"),
+        )
+    }
+
+    @Test
+    fun `rejects query params, headers, or mismatched host when compacting`() {
+        assertNull(XtreamCompactUrl.compact("http://cdn.example/live/u/p/42.ts?token=abc"))
+        assertNull(XtreamCompactUrl.compact("http://cdn.example/live/u/p/42.ts|User-Agent=VLC"))
+        assertEquals(
+            "xtream://live/42.ts",
+            XtreamCompactUrl.compact("http://cdn.example/live/alice/secret/42.ts", "http://cdn.example", "alice", "secret"),
+        )
+        assertNull(
+            XtreamCompactUrl.compact("http://other.example/live/alice/secret/42.ts", "http://cdn.example", "alice", "secret"),
+        )
     }
 }
