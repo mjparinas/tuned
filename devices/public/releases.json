@@ -1,6 +1,16 @@
 {
   "releases": [
     {
+      "version": "2.51.3",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Clear Resuming note when video is already playing"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
