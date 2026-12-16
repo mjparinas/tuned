@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "2.53.0",
+      "date": "2026-12-16",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add Watch/Stop bar for Android TV mini player preview"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep movie titles unselectable on Android TV playback controls"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide the play controls on the first Back"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drop the poster placeholder once a cover fills the tile"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep guide titles, channel ids, seasons and live pause on the right item"
+        },
+        {
+          "kind": "fixed",
+          "text": "Read decimal panel numbers for catch-up, episodes and adult flags"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
