@@ -1,23 +1,15 @@
 package com.tunedplayer.app.core
 
 /**
- * How a film's or show's picture fills its 2:3 tile. A real poster is cropped to fill it; a channel logo or a wide
- * still (which providers often send as the "poster" of a channel filed under films) is shown whole and no bigger than
- * the tile allows, because cropping a 300 px wide logo to a tall tile blows its middle up two or three times and
- * looks blurry (Melvin, 2026-11-18).
- *
- * A show is different: its card always shows the show's cover, filling the tile (Melvin, 2026-11-20: "TV Shows use
- * an episode thumbnail but it should use the TV show cover"). TMDB's poster comes first, then the provider's cover,
- * and a wide picture (an episode still or banner some providers send as the show's picture) is shown whole over a
- * blurred copy of itself that fills the rest of the tile, rather than floating small in the middle of it or being
- * cropped, which zoomed it two or three times and cut off any title written on it (2026-11-20).
+ * How a film's or show's picture fills its 2:3 tile. A real poster is cropped to fill it. A wide still or a square
+ * logo used to sit whole in the middle, because cropping a small logo blew its middle up (Melvin, 2026-11-18). That
+ * left the placeholder showing around it and kept a second bitmap on screen, so those pictures are now one blurred
+ * fill (Melvin, 2026-12-16). A show's card still prefers the show's cover (Melvin, 2026-11-20): TMDB's poster first,
+ * then the provider's cover.
  */
 object PosterArt {
     /** Pictures this tall or taller (width ÷ height up to 0.8) are posters; 2:3 is 0.67. */
     private const val POSTER_MAX_RATIO = 0.8f
-
-    /** Logos get a little room around them inside the tile. */
-    const val LOGO_FILL = 0.8f
 
     fun isPoster(
         width: Float,
@@ -29,10 +21,10 @@ object PosterArt {
         /** A real poster, cropped to fill the tile. */
         CROP,
 
-        /** A show's wide or square picture: whole, across the tile, over a blurred copy of itself that fills the rest. */
+        /** A show's wide or square picture. The tile paints one blurred fill ([draw]), not a sharp copy as well. */
         WHOLE_ON_BACKDROP,
 
-        /** A channel logo filed under films: whole, centred, with a little room around it. */
+        /** A channel logo filed under films. The tile paints one blurred fill ([draw]), not a sharp thumbnail. */
         LOGO,
     }
 
@@ -44,6 +36,32 @@ object PosterArt {
         isPoster(width, height) -> Fit.CROP
         show -> Fit.WHOLE_ON_BACKDROP
         else -> Fit.LOGO
+    }
+
+    /**
+     * What a tile paints once the picture's size is known. One bitmap either way: a cover that fills the tile, or a
+     * blurred fill when the picture would otherwise sit small and leave the placeholder showing around it. An unknown
+     * size is treated as a cover so a loaded picture doesn't keep the placeholder underneath.
+     */
+    enum class Draw {
+        /** Cropped to the tile. The placeholder is not drawn. */
+        COVER,
+
+        /** Blurred to fill the tile. No sharp thumbnail, and the placeholder is not drawn. */
+        BLUR,
+    }
+
+    fun draw(
+        width: Float,
+        height: Float,
+        show: Boolean,
+    ): Draw = when {
+        // NaN compares false with <=, so an unknown size is named on its own and still counts as a cover.
+        width <= 0f || height <= 0f || width.isNaN() || height.isNaN() -> Draw.COVER
+
+        fit(width, height, show) == Fit.CROP -> Draw.COVER
+
+        else -> Draw.BLUR
     }
 
     /** A show card's picture: TMDB's poster when the device knows one, otherwise the provider's cover. */
