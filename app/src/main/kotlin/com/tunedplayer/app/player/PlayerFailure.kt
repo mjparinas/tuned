@@ -10,6 +10,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.StringRes
 import androidx.core.view.isVisible
 import androidx.media3.common.MediaItem
@@ -100,11 +101,20 @@ internal class PlayerFailure(
 
     val shown: Boolean get() = view.isVisible
 
+    /** While the message is up, Back leaves, the same as the button. Registered after the controls, so it wins. */
+    private val leave =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                activity.finish()
+            }
+        }
+
     fun attach(root: FrameLayout) {
         // A set width, so the message wraps to as many lines as it needs; never wider than the screen less a margin.
         val screen = activity.resources.displayMetrics.widthPixels
         val width = minOf((MAX_WIDTH_DP * density).toInt(), screen - (2 * EDGE_DP * density).toInt())
         root.addView(view, FrameLayout.LayoutParams(width, WRAP, Gravity.CENTER))
+        activity.onBackPressedDispatcher.addCallback(activity, leave)
     }
 
     /**
@@ -127,6 +137,7 @@ internal class PlayerFailure(
             }
         message.setText(trouble.words)
         view.visibility = View.VISIBLE
+        leave.isEnabled = true
         view.bringToFront()
         // A TV remote lands on Try again, so OK alone does it.
         retry.requestFocus()
@@ -141,6 +152,7 @@ internal class PlayerFailure(
 
     fun hide() {
         view.visibility = View.GONE
+        leave.isEnabled = false
     }
 
     /**

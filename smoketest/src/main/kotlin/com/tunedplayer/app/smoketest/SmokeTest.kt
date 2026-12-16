@@ -185,6 +185,7 @@ class SmokeTest {
     private fun leavePlayer(): Boolean {
         repeat(BACK_TRIES) {
             dismissFullScreenNote()
+            // The first Back only hides the play controls; this presses again until Live TV is back.
             device.pressBack()
             if (device.wait(Until.hasObject(By.textStartsWith("Channel ")), BACK_MS)) return true
         }
