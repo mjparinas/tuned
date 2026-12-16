@@ -35,9 +35,12 @@ class AccountRepository(
     private val state = MutableStateFlow<Snapshot?>(null)
     val snapshot: StateFlow<Snapshot?> = state
 
-    /** When Tuned last closed its own stream (or 0 if it hasn't opened one); set by the player and downloads. */
+    /**
+     * When Tuned last closed its own stream. Starts at process birth so a leftover `active_cons` from the previous
+     * process is not treated as another device the moment Live TV asks the server (2026-12-15).
+     */
     @Volatile
-    var noStreamSince: Long = 0
+    var noStreamSince: Long = System.currentTimeMillis()
 
     /** Asks the server again if the last answer is older than [FRESH_MS]. Plain M3U logins have no account call. */
     suspend fun refreshIfOld() {
@@ -88,6 +91,18 @@ class AccountRepository(
         return s.info.takeIf { s.withoutOwnStream && it.full && now - s.at < FRESH_MS }
     }
 
+    /**
+     * Before the player blocks on [fullElsewhere]: ask again when the cache would wait. A three-minute-old "full"
+     * answer used to stop play even after the seat had freed, and the player marks itself open before any stream
+     * starts, so the confirm ignores that flag and only trusts [noStreamSince] (2026-12-15).
+     */
+    suspend fun fullElsewhereBeforePlay(now: Long = System.currentTimeMillis()): XtreamAccount.Info? {
+        if (fullElsewhere(now) == null) return null
+        refresh()
+        val s = state.value ?: return null
+        return confirmFullElsewhere(s.info, noStreamSince, now)
+    }
+
     fun clear() {
         state.value = null
     }
@@ -106,8 +121,21 @@ class AccountRepository(
             now: Long,
         ): Boolean = !ownStreamOpen && now - noStreamSince >= OWN_STREAM_GONE_MS
 
-        /** Servers take a little while to stop counting a closed stream. */
-        const val OWN_STREAM_GONE_MS = 60_000L
+        /**
+         * After a fresh account ask from the player: still full, and Tuned's last stream closed long enough ago that
+         * the count is not our own ghost. [ownStreamOpen] is ignored — the player activity is already marked open.
+         */
+        fun confirmFullElsewhere(
+            info: XtreamAccount.Info?,
+            noStreamSince: Long,
+            now: Long,
+        ): XtreamAccount.Info? {
+            info ?: return null
+            return info.takeIf { it.full && withoutOwnStream(ownStreamOpen = false, noStreamSince = noStreamSince, now = now) }
+        }
+
+        /** Servers take a while to stop counting a closed stream; one minute was often too short for a 1-conn panel. */
+        const val OWN_STREAM_GONE_MS = 2 * 60_000L
         private const val TAG = "Account"
         private const val MAX_ANSWER = 64 * 1024
     }

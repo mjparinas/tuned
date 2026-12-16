@@ -560,8 +560,14 @@ class PlayerActivity : FragmentActivity() {
         exo.setMediaItems(mediaItems, index, resumeAt)
         val castNow = cast?.takeIf { it.casting }
         // Every connection on the account is in use on another device: opening one more could go over the limit, so
-        // wait for the person to press play. A saved file opens no connection, so it never waits.
-        val full = if (castNow == null && !PlayerRemote.playsFromDevice(queue[index], local)) container.account.fullElsewhere() else null
+        // wait for the person to press play. A saved file opens no connection, so it never waits. Re-asks when the
+        // cache would block, so a freed seat (or Tuned's own ghost) is not stuck behind a three-minute-old answer.
+        val full =
+            if (castNow == null && !PlayerRemote.playsFromDevice(queue[index], local)) {
+                container.account.fullElsewhereBeforePlay()
+            } else {
+                null
+            }
         loading.openStream(
             resumeAt = resumeAt,
             castLoad = castNow?.let { c -> { c.load(queue[index], live, resumeAt) } },
