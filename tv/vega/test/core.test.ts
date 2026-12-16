@@ -131,6 +131,7 @@ describe("Xtream movies and shows", () => {
                     container_extension: "mkv",
                 },
                 { stream_id: 8, name: "No Year (2019)", rating: 0, stream_icon: "", container_extension: "../x" },
+                { stream_id: 10, name: "After Dark", is_adult: "1.0", container_extension: "mp4" },
                 { stream_id: "x", name: "Broken" },
                 { stream_id: 9, name: "" },
             ],
@@ -148,6 +149,7 @@ describe("Xtream movies and shows", () => {
                 url: "http://tv.example/movie/u/p/7.mkv",
             },
             expect.objectContaining({ id: "m8", year: 2019, rating: null, poster: null, url: "http://tv.example/movie/u/p/8.mp4" }),
+            expect.objectContaining({ id: "m10", name: "After Dark", adult: true }),
         ]);
     });
 
@@ -405,7 +407,7 @@ describe("the guide's data on the stick", () => {
             login,
         );
         expect(kept.catchUp).toEqual({ mode: "xc", days: 3, source: null });
-        expect(kept.adult).toBe(false);
+        expect(kept.adult).toBeUndefined();
         expect(none.catchUp).toBeUndefined();
         const flagged = parseLiveStreams(
             [{ stream_id: 12, name: "After Dark", tv_archive: "1.0", tv_archive_duration: "3.0", is_adult: "1.0" }],
