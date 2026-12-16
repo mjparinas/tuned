@@ -30,4 +30,11 @@ class PlayerLoadingTest {
         assertTrue(PlayerLoading.clearWhenOnAir(pictured = false, isPlaying = true))
         assertTrue(PlayerLoading.clearWhenOnAir(pictured = true, isPlaying = true))
     }
+
+    @Test
+    fun showOpeningOnHeldStart_onlyBeforeOnAir() {
+        // After Resuming/Loading has cleared, play must not put the note back over the picture.
+        assertTrue(PlayerLoading.Policy.showOpeningOnHeldStart(pictured = false))
+        assertFalse(PlayerLoading.Policy.showOpeningOnHeldStart(pictured = true))
+    }
 }
