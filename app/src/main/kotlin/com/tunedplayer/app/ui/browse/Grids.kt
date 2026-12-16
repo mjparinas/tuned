@@ -1,7 +1,6 @@
 package com.tunedplayer.app.ui.browse
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -67,7 +65,6 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.FastScroll
 import com.tunedplayer.app.core.HomeRows
-import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.core.PosterLayout
 import com.tunedplayer.app.core.Titles
 import com.tunedplayer.app.data.FavouriteShows
@@ -560,20 +557,8 @@ internal fun ContinueCard(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
-            Image(
-                painterResource(R.drawable.placeholder_poster),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            PosterArt.coverUrl(row.logo)?.let { cover ->
-                AsyncImage(
-                    model = cover,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            // Already cropped to the tile: drop the placeholder once that one picture has drawn.
+            PosterPicture(row.logo, Modifier.fillMaxSize(), blurWhenSmall = false)
             LinearProgressIndicator(
                 progress = { row.fraction },
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
