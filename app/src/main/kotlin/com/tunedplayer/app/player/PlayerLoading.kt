@@ -2,6 +2,7 @@ package com.tunedplayer.app.player
 
 import android.content.Context
 import android.view.View
+import androidx.core.view.isVisible
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import com.tunedplayer.app.R
@@ -114,7 +115,7 @@ internal class PlayerLoading(
         watchJob =
             scope.launchSafely("PlayerLoading") {
                 var armed: Long? = null
-                while (isActive && ownNote && note.visibility == View.VISIBLE) {
+                while (isActive && ownNote && note.isVisible) {
                     delay(WATCH_MS)
                     val p = player() ?: continue
                     if (!p.playWhenReady || !Policy.bufferingOrReady(p.playbackState)) {
