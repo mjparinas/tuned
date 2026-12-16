@@ -70,6 +70,7 @@ interface LibraryDao {
             $TAGGED_HIDDEN_I
             AND (:adult OR i.adult = 0)
             $KIDS_ONLY_I
+            $HIDDEN_FILM_COPY
         ORDER BY i.added DESC, i.sortOrder
         LIMIT 24
         """,

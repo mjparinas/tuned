@@ -397,7 +397,7 @@ interface ItemDao {
             "SELECT * FROM items i WHERE i.kind = 1 AND i.topRating IS NOT NULL " +
                 "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
                 "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
-                "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I $GENRES_I " +
+                "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I $GENRES_I $HIDDEN_FILM_COPY " +
                 "ORDER BY i.topRating DESC, i.sortOrder LIMIT $HOME_SHELF",
             mapOf("hidden" to hidden, "adult" to adult, "genreMask" to genreMask),
         ),
@@ -416,7 +416,7 @@ interface ItemDao {
             "SELECT * FROM items i WHERE i.kind = 1 " +
                 "AND COALESCE(i.region, 'none') NOT IN (:hidden) AND ('g:1:' || i.groupName) NOT IN (:hidden) " +
                 "AND NOT ('scan:dead' IN (:hidden) AND i.id IN (SELECT itemId FROM channel_scan WHERE hidden = 1)) " +
-                "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I " +
+                "$TAGGED_HIDDEN_I AND (:adult OR i.adult = 0) $KIDS_ONLY_I $HIDDEN_FILM_COPY " +
                 "ORDER BY i.topRating DESC, i.sortOrder LIMIT :limit",
             mapOf("hidden" to hidden, "adult" to adult, "limit" to limit),
         ),
@@ -433,6 +433,7 @@ interface ItemDao {
         SELECT showKey, MIN(showName) AS showName, MAX(logo) AS logo, MIN(groupName) AS groupName, COUNT(*) AS episodes,
             SUM(CASE WHEN i.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME)
                 AND i.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)
+                $NOT_STAND_IN_I
                 THEN 1 ELSE 0 END) AS newEpisodes
         FROM items i
         WHERE i.kind = 2 AND i.showKey IS NOT NULL AND i.id IN (SELECT docid FROM items_fts WHERE items_fts MATCH :match)

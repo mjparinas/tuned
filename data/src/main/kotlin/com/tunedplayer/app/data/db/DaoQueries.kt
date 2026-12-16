@@ -17,6 +17,28 @@ internal const val NOT_STAND_IN =
         "AND url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
         "AND url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
 
+/** [NOT_STAND_IN] for queries that name the items row `i` or `e`. A collapsed show's stand-in is not a new episode. */
+internal const val NOT_STAND_IN_I =
+    "AND i.url NOT LIKE '${StandIns.M3U_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.XTREAM_SERIES}%' " +
+        "AND i.url NOT LIKE '${StandIns.STALKER_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.PLEX_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.JELLYFIN_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
+        "AND i.url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
+
+internal const val NOT_STAND_IN_E =
+    "AND e.url NOT LIKE '${StandIns.M3U_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.XTREAM_SERIES}%' " +
+        "AND e.url NOT LIKE '${StandIns.STALKER_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.PLEX_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.JELLYFIN_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.EMBY_SHOW}%' " +
+        "AND e.url NOT LIKE '${StandIns.TUNED_CATALOG}%'"
+
+/** Extra quality copies ([library_copy_films] / [library_copy_shows]) stay off shelves that show one card per title. */
+internal const val HIDDEN_FILM_COPY = "AND i.id NOT IN (SELECT itemId FROM library_copy_films WHERE hidden = 1)"
+
 /** The profile in use; 1 (the first profile) when none is set, as in a fresh test database. */
 internal const val ME = "COALESCE((SELECT profileId FROM current_profile), 1)"
 
@@ -254,6 +276,7 @@ internal const val SHOW_SUMMARY = """
         SELECT showKey, MIN(showName) AS showName, MAX(logo) AS logo, MIN(groupName) AS groupName, COUNT(*) AS episodes,
             SUM(CASE WHEN i.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME)
                 AND i.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)
+                $NOT_STAND_IN_I
                 THEN 1 ELSE 0 END) AS newEpisodes
         FROM items i
 """

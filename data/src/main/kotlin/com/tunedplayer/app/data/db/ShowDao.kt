@@ -234,6 +234,7 @@ interface ShowDao {
         WHERE COALESCE(region, 'none') NOT IN (:hidden) AND ('g:2:' || groupName) NOT IN (:hidden) AND (:adult OR adult = 0)
             $KIDS_ONLY_GROUPS
             $ROUND_THE_CLOCK_GROUPS
+            AND showKey NOT IN (SELECT showKey FROM library_copy_shows WHERE hidden = 1)
         GROUP BY showKey
         ORDER BY MAX(added) DESC, MIN(sortOrder)
         LIMIT 24
@@ -316,7 +317,8 @@ private const val DETAILS_BATCH = 500
 internal const val SHOWS_NEW_COUNT =
     "CASE WHEN s.showKey IN (SELECT showKey FROM seen_episodes WHERE profileId = $ME) THEN (" +
         "SELECT COUNT(*) FROM items e WHERE e.kind = 2 AND e.showKey = s.showKey " +
-        "AND e.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME)" +
+        "AND e.id NOT IN (SELECT itemId FROM seen_episodes WHERE profileId = $ME) " +
+        NOT_STAND_IN_E +
         ") ELSE 0 END"
 
 /** [SHOWS_NEW_COUNT] as the Shows-tab / shelf column. */

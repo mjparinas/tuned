@@ -94,10 +94,22 @@ class SeriesRecordings(
             }
         val wanted = planned.filter { it.skip == null && !it.byHand }.associateBy { it.slot.key }
         // What a rule set before and no longer wants goes first, so its place is free for what replaces it.
-        mine.filter { wanted[it.slot.key]?.slot != it.slot }.forEach { scheduled.cancel(it.slot.key) }
+        // Cancel is asynchronous: the clash check has to ignore those keys or a moved programme looks taken by itself.
+        val dropping = mine.filter { wanted[it.slot.key]?.slot != it.slot }.map { it.slot.key }.toSet()
+        dropping.forEach { scheduled.cancel(it) }
         val kept = mine.filter { wanted[it.slot.key]?.slot == it.slot }.map { it.slot.key }.toSet()
         for (p in wanted.values.filter { it.slot.key !in kept }) {
-            val clash = scheduled.set(p.airing.channelId, p.airing.title, p.airing.start, p.airing.stop, padding, p.rule.id, p.episode)
+            val clash =
+                scheduled.set(
+                    p.airing.channelId,
+                    p.airing.title,
+                    p.airing.start,
+                    p.airing.stop,
+                    padding,
+                    p.rule.id,
+                    p.episode,
+                    ignoreKeys = dropping,
+                )
             if (clash != null) AppLog.w(TAG, "A series recording found its time taken after all")
         }
         AppLog.i(TAG) { "Series rules: ${rules.size} rules, ${wanted.size} set, ${planned.count { it.skip != null }} skipped" }

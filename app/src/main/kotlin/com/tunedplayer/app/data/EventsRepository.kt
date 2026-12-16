@@ -98,10 +98,14 @@ class EventsRepository(
     /** After each guide refresh: an alert for every upcoming event about something followed. */
     suspend fun scheduleAlerts(now: Long = System.currentTimeMillis()) {
         val followed = settings.settings.first().followedEvents
-        if (followed.isEmpty()) return
-        events(now)
-            .filter { it.start > now && Events.follows(it, followed) }
-            .forEach { setAlert(it, on = true) }
+        val upcoming =
+            if (followed.isEmpty()) {
+                emptyList()
+            } else {
+                events(now).filter { it.start > now && Events.follows(it, followed) }
+            }
+        reminders.cancelEventsExcept(upcoming.map { alertKey(it) }.toSet())
+        upcoming.forEach { setAlert(it, on = true) }
     }
 
     companion object {
