@@ -1,6 +1,7 @@
 package com.tunedplayer.app.player
 
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +30,23 @@ class PlayerLoadingTest {
         assertTrue(PlayerLoading.clearWhenOnAir(pictured = true, isPlaying = false))
         assertTrue(PlayerLoading.clearWhenOnAir(pictured = false, isPlaying = true))
         assertTrue(PlayerLoading.clearWhenOnAir(pictured = true, isPlaying = true))
+    }
+
+    @Test
+    fun alreadyOnAir_readyAndAskedToPlayWithoutIsPlaying() {
+        // Some TVs draw video while isPlaying stays false and first-frame never arrives.
+        assertFalse(PlayerLoading.Policy.alreadyOnAir(isPlaying = false, playWhenReady = true, playbackState = Player.STATE_BUFFERING))
+        assertFalse(PlayerLoading.Policy.alreadyOnAir(isPlaying = false, playWhenReady = false, playbackState = Player.STATE_READY))
+        assertTrue(PlayerLoading.Policy.alreadyOnAir(isPlaying = false, playWhenReady = true, playbackState = Player.STATE_READY))
+        assertTrue(PlayerLoading.Policy.alreadyOnAir(isPlaying = true, playWhenReady = true, playbackState = Player.STATE_BUFFERING))
+    }
+
+    @Test
+    fun positionMoved_onlyAfterThePlayheadAdvances() {
+        assertFalse(PlayerLoading.Policy.positionMoved(positionMs = 30_000, armedPositionMs = 30_000))
+        assertFalse(PlayerLoading.Policy.positionMoved(positionMs = 30_200, armedPositionMs = 30_000))
+        assertTrue(PlayerLoading.Policy.positionMoved(positionMs = 30_000 + PlayerLoading.Policy.MOVE_MS + 1, armedPositionMs = 30_000))
+        assertFalse(PlayerLoading.Policy.positionMoved(positionMs = C.TIME_UNSET, armedPositionMs = 0))
     }
 
     @Test

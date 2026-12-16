@@ -81,8 +81,12 @@ internal class PlayerPlaybackListener(
     override fun onPlaybackStateChanged(playbackState: Int) {
         if (playbackState == Player.STATE_READY) {
             hooks.setLiveRetries(0)
-            val playing = hooks.player()?.isPlaying == true
-            if (PlayerLoading.clearWhenOnAir(hooks.onAir.pictured, playing)) clearLoadingWhenOnAir()
+            val p = hooks.player()
+            val playing = p?.isPlaying == true
+            // playWhenReady + READY is on air even when isPlaying never becomes true (Melvin: Loading… text stayed).
+            if (PlayerLoading.clearWhenOnAir(hooks.onAir.pictured, playing) || p?.playWhenReady == true) {
+                clearLoadingWhenOnAir()
+            }
         }
     }
 

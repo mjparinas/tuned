@@ -112,6 +112,13 @@ internal class StatusNote(
         spinner.visibility = if (busy) View.VISIBLE else View.GONE
         visibility = View.VISIBLE
     }
+
+    /** Hide the note and drop its words, so a later visibility change cannot bring "Loading…" back. */
+    fun dismiss() {
+        words.text = ""
+        spinner.visibility = View.GONE
+        visibility = View.GONE
+    }
 }
 
 /**
