@@ -286,14 +286,17 @@ object Stalker {
         order = order,
     )
 
-    /** A season's number from its name ("Season 2", "S02", "Сезон 3"), or its place in the list. */
+    /**
+     * A season's number from its name ("Season 2", "S02", "Сезон 3"), or its place in the list.
+     * The first number in range wins, so "Season 2 Disc 1" is season 2 rather than disc 1.
+     */
     fun seasonNumber(
         name: String,
         index: Int,
     ): Int = Regex("\\d+")
         .findAll(name)
         .mapNotNull { it.value.toIntOrNull()?.takeIf { n -> n in 1..MAX_SEASON } }
-        .lastOrNull() ?: (index + 1)
+        .firstOrNull() ?: (index + 1)
 
     private fun pad(n: Int) = n.toString().padStart(2, '0')
 

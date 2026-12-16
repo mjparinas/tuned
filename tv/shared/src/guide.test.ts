@@ -125,6 +125,7 @@ test("builds each mode's link", () => {
     assert.equal(link("http://h/a.ts", { mode: "shift" }), `http://h/a.ts?utc=${s}&lutc=${now / 1000}`);
     assert.equal(link("http://h/a.ts?t=1", { mode: "shift" }), `http://h/a.ts?t=1&utc=${s}&lutc=${now / 1000}`);
     assert.equal(link("http://h/a.ts", { mode: "append", source: "?start={utc}" }), `http://h/a.ts?start=${s}`);
+    assert.equal(link("http://h/a.ts?token=1", { mode: "append", source: "?utc={utc}" }), `http://h/a.ts?token=1&utc=${s}`);
     assert.equal(link("http://h/ch/index.m3u8?token=x", { mode: "flussonic" }), `http://h/ch/index-${s}-3600.m3u8?token=x`);
     assert.equal(link("http://h/ch/mpegts", { mode: "flussonic" }), `http://h/ch/timeshift_abs-${s}.ts`);
     assert.equal(link("http://h:8080/live/u/p/42.ts", { mode: "xc" }), "http://h:8080/timeshift/u/p/60/2026-11-17:20-00/42.ts");

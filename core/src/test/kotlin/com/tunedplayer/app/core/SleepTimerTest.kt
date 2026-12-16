@@ -1,7 +1,9 @@
 package com.tunedplayer.app.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SleepTimerTest {
@@ -52,5 +54,12 @@ class SleepTimerTest {
         assertNull(SleepTimer.afterMinutes(0, 1_000L))
         assertNull(SleepTimer.afterMinutes(-5, 1_000L))
         assertEquals(SleepTimer.State.At(1_000L + 45 * minute), SleepTimer.afterMinutes(45, 1_000L))
+    }
+
+    @Test
+    fun `end of episode still pauses at the end after a manual skip`() {
+        assertTrue(SleepTimer.pauseAtEnd(endOfItem = true, series = true, autoPlayNext = true))
+        assertTrue(SleepTimer.pauseAtEnd(endOfItem = false, series = true, autoPlayNext = false))
+        assertFalse(SleepTimer.pauseAtEnd(endOfItem = false, series = true, autoPlayNext = true))
     }
 }

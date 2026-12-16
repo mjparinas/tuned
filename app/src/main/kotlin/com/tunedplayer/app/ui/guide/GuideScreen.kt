@@ -115,16 +115,24 @@ class GuideViewModel(
     private val db = app.container.db
     private val seriesRules = app.container.seriesRules
     val channel = MutableStateFlow<ItemEntity?>(null)
+    private val loads = GuideChannelLoads()
 
     fun load(id: Long) {
-        if (channel.value?.id == id) return
-        viewModelScope.launchSafely("Guide") { channel.value = db.items().get(id) }
+        val token = loads.begin(channel.value?.id, id) ?: return
+        viewModelScope.launchSafely("Guide") {
+            val item = db.items().get(id)
+            if (loads.accept(token)) channel.value = item
+        }
     }
 
     /** After a guide fix: the channel's guide id may have changed, so read it again. */
     fun reload() {
         val id = channel.value?.id ?: return
-        viewModelScope.launchSafely("Guide") { channel.value = db.items().get(id) }
+        val token = loads.reload(id)
+        viewModelScope.launchSafely("Guide") {
+            val item = db.items().get(id)
+            if (loads.accept(token)) channel.value = item
+        }
     }
 
     /** Switches the guide to another catch-up channel from the logo strip without a new navigation entry. */

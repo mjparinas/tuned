@@ -130,9 +130,11 @@ class DetailsViewModel(
     val similar = MutableStateFlow<List<SimilarTitle>>(emptyList())
 
     private var loaded: String? = null
+    private var loadedTv: Boolean? = null
     private var similarFor: Long? = null
 
     private var movieJob: Job? = null
+    private var detailsJob: Job? = null
 
     fun loadItem(id: Long) {
         movieJob?.cancel()
@@ -154,17 +156,24 @@ class DetailsViewModel(
         name: String,
         tv: Boolean,
     ) {
-        if (loaded == name) return
+        if (loaded == name && loadedTv == tv) return
         loaded = name
+        loadedTv = tv
         similar.value = emptyList()
         similarFor = null
-        viewModelScope.launchSafely("Details") {
-            details.value = container.metadata.cached(name, tv)
-            hasKey.value = container.metadata.hasKey()
-            container.metadata.details(name, tv)?.let { details.value = it }
-            val tmdbId = details.value?.tmdbId?.takeIf { it > 0 } ?: return@launchSafely
-            fillSimilar(tmdbId, tv, name)
-        }
+        detailsJob?.cancel()
+        detailsJob =
+            viewModelScope.launchSafely("Details") {
+                val cached = container.metadata.cached(name, tv)
+                if (loaded != name || loadedTv != tv) return@launchSafely
+                details.value = cached
+                hasKey.value = container.metadata.hasKey()
+                val fetched = container.metadata.details(name, tv)
+                if (loaded != name || loadedTv != tv) return@launchSafely
+                if (fetched != null) details.value = fetched
+                val tmdbId = details.value?.tmdbId?.takeIf { it > 0 } ?: return@launchSafely
+                fillSimilar(tmdbId, tv, name)
+            }
     }
 
     /**
