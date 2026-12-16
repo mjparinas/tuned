@@ -4,6 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import androidx.annotation.OptIn
+import androidx.core.view.isVisible
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
@@ -62,7 +63,7 @@ internal class PipChrome(
     private fun leave() {
         active = false
         unlisten()
-        toRestore.forEach { it.visibility = View.VISIBLE }
+        toRestore.forEach { it.isVisible = true }
         toRestore.clear()
         if (!locked()) playerView.useController = true
     }
@@ -113,9 +114,9 @@ internal class PipChrome(
         view: View,
         track: Boolean,
     ) {
-        if (view.visibility == View.VISIBLE) {
+        if (view.isVisible) {
             if (track && view !in toRestore) toRestore.add(view)
-            view.visibility = View.GONE
+            view.isVisible = false
         }
     }
 
