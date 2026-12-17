@@ -69,6 +69,24 @@ object IntroSkip {
         return shownForMs < AUTO_HIDE_MS
     }
 
+    /**
+     * Auto-hide clock for the intro offer. Keeps [previous] across a brief stop (rebuffer / stall) while the playhead is
+     * still in the intro window; only clears when that window is left. Starts once [wantPlay] is true in the window so a
+     * pause before the first frame does not burn the six seconds, and a rebuffer after the offer opened does not restart
+     * them (which would flash Skip intro — or free Skip recap's corner — again).
+     */
+    fun offerSinceElapsed(
+        inWindow: Boolean,
+        wantPlay: Boolean,
+        previous: Long?,
+        nowElapsed: Long,
+    ): Long? = when {
+        !inWindow -> null
+        previous != null -> previous
+        wantPlay -> nowElapsed
+        else -> null
+    }
+
     /** Taps of the skip-forward button a few seconds apart count as one skip. */
     const val CHAIN_MS = 5_000L
 
