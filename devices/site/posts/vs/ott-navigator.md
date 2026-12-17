@@ -2,7 +2,7 @@
 title: "Tuned vs OTT Navigator"
 description: "OTT Navigator and Tuned compared: fold-duplicate failover, Sports Center, Live events Tune, guide, multi-window and price. A fair IPTV player comparison, with sources."
 date: 2026-11-19
-updated: 2026-12-14
+updated: 2026-12-16
 kind: compare
 ---
 
@@ -68,9 +68,9 @@ Tuned's prices are what Google Play charges in the United States; Play shows the
 
 Premium **series recording rules** can schedule matching programmes after guide refreshes, skip repeats and keep only recent recordings. Scheduled recordings yield to watching and never open a second stream.
 
-Tuned's Android app also has a **sleep timer**, playback speed for on-demand video, skip intro and credits, and a mini player for browsing while the same video continues. Film and show pages keep their details on the device, with age ratings, title artwork and IMDb, Tomatometer and Popcornmeter scores where available. Image subtitles keep their original artwork; font and colour settings apply to text captions.
+Tuned's Android app also has a **For you** home with custom shelves, a **sleep timer**, playback speed for on-demand video, skip intro, skip recap and skip credits, and a mini player for browsing while the same video continues. Film and show pages keep their details on the device, with similar titles, age ratings, title artwork and IMDb, Tomatometer and Popcornmeter scores where available. Image subtitles keep their original artwork; font and colour settings apply to text captions.
 
-**Make the playlist yours:** reorder or hide groups, lock individual channels or groups with a parental PIN, and keep browse filters per profile. Premium adds custom lists, channel names and logos, and merging duplicate Live TV groups. Phones and tablets can export supported playlists as M3U. Plex, Jellyfin and Emby are supported alongside IPTV, and MAC portals can supply films and shows as well as Live TV.
+**Make the playlist yours:** reorder or hide groups, hide individual channels, lock individual channels or groups with a parental PIN, and keep browse filters per profile. Premium adds custom lists, channel names and logos, and merging duplicate Live TV groups. Phones and tablets can export supported playlists as M3U. Plex, Jellyfin and Emby are supported alongside IPTV, and MAC portals can supply films and shows as well as Live TV.
 
 **Use your own VPN:** Tuned shows connection status and can require a connected VPN before opening a provider stream. Your separate VPN app makes the connection; Tuned has no built-in VPN client. The switch does not stop a stream already playing if the VPN drops.
 

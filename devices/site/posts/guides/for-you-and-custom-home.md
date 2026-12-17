@@ -3,6 +3,7 @@ title: "Make Tuned's For you page your own"
 seoTitle: "Tuned For you: recommendations, collections and custom Home shelves"
 description: "Resume a film, find new episodes and build shelves from your lists, Trakt, TMDB or live events. A guide to Tuned's personal Home page."
 date: 2026-12-14
+updated: 2026-12-16
 kind: guide
 ---
 
@@ -59,8 +60,18 @@ For example, a Weekend films collection can gather titles from different categor
 
 You can edit, hide, reorder or remove these shelves later. Suitable movie and show shelves also appear above their browse grids on the full list. None of this downloads films in the background or uses an extra stream connection.
 
+## Channels for this time of day
+
+On Android, For you can show an on-now shelf for morning, afternoon, evening or late night. It draws from your guide, favourites and recent channels, so the row stays useful without opening a second stream.
+
+## Favourite genres and a quieter Featured
+
+**Settings › Channels and lists › Favourite genres** lets each Android profile pick genres for **Because you like…** shelves, with family-safe choices for kids profiles.
+
+In **Home rows**, **Show Featured** and **Auto-advance Featured** turn the hero off or stop its automatic slide changes while you keep browsing by hand. Genre, year, runtime and age rating appear on Featured when available.
+
 ## Prefer to open somewhere else?
 
-**Settings › Channels and lists › Open on** can start on Live TV, Favourites, Movies, Shows or where you left off instead. If **Start on the last channel** is enabled, that takes priority.
+**Settings › Channels and lists › Open on** can start on For you, Live TV, Favourites, Movies, Shows or where you left off. That choice is **per device**, so a phone can open For you while a TV opens Live TV without account sync changing either one. If **Start on the last channel** is enabled, that takes priority.
 
 For you is a starting point you can change. For more ways to shape the library, see [organizing a huge playlist](/blog/guides/organize-a-huge-iptv-playlist/) and [finding movies and shows](/blog/guides/find-movies-and-shows/). To connect your watch history, see [Trakt and Simkl](/blog/guides/trakt-and-simkl/).
