@@ -164,35 +164,92 @@ class MetadataRepository(
     }
 
     /**
-     * Fills the device from Tuned's shared cache for [names] that have no Room row yet. Returns how many keys were
-     * answered (found or miss). Used by [TitleRatings] before the TMDB loop. Stops on a 429 so a huge movie library
-     * doesn't burn the hour asking for empty answers (Melvin, 2026-11-30).
+     * Fills the device from Tuned's shared cache in batches of [SharedMetadata.MAX_BATCH]. Returns how many keys were
+     * answered. Used by [TitleRatings] and [TitleGenres] before the TMDB loop. Stops on a 429 so a huge movie library
+     * doesn't burn the hour asking for empty answers (Melvin, 2026-11-30). A down or unreachable server yields empty
+     * batches so the caller falls back to TMDB.
+     *
+     * Without [needGenres], only titles with no Room row yet are asked (Top rated). With [needGenres], every name is
+     * asked (genre fill already listed titles missing a mask), and genres are merged into an existing full row so cast
+     * and details aren't wiped by a search-only shared answer.
      */
     suspend fun fillFromShared(
         names: List<String>,
         tv: Boolean,
+        needGenres: Boolean = false,
     ): Int {
         val store = shared ?: return 0
         if (!store.enabled() || names.isEmpty()) return 0
         var answered = 0
+        val label = if (needGenres) "genres" else "ratings"
         for (chunk in names.chunked(SharedMetadata.MAX_BATCH)) {
             val keys = chunk.map { cacheKey(it, tv) }
-            val known = dao.knownKeys(keys).toHashSet()
-            val missing = keys.filterNot { it in known }
+            val missing =
+                if (needGenres) {
+                    keys
+                } else {
+                    val known = dao.knownKeys(keys).toHashSet()
+                    keys.filterNot { it in known }
+                }
             if (missing.isEmpty()) continue
             when (val result = store.lookup(missing)) {
                 SharedLookup.RateLimited -> {
-                    AppLog.i(TAG) { "Shared cache rate-limited after $answered ratings; asking TMDB for the rest" }
+                    AppLog.i(TAG) { "Shared cache rate-limited after $answered $label; asking TMDB for the rest" }
                     break
                 }
 
                 is SharedLookup.Ok -> {
                     if (result.rows.isEmpty()) continue
-                    dao.upsertAll(result.rows.map { it.toEntity() })
-                    answered += result.rows.size
+                    answered +=
+                        if (needGenres) {
+                            applySharedGenres(result.rows)
+                        } else {
+                            dao.upsertAll(result.rows.map { it.toEntity() })
+                            result.rows.size
+                        }
                 }
             }
         }
+        return answered
+    }
+
+    /**
+     * Writes shared rows for a genre fill. New keys are upserted as usual; an existing found row that still lacks a
+     * [MetadataEntity.genreMask] only gains genres / mask from the shared answer so a search-only cache hit doesn't
+     * drop cast. Returns how many titles are now answered for genres (found with a mask, or a shared miss).
+     */
+    private suspend fun applySharedGenres(rows: List<SharedMetadata.Row>): Int {
+        val toUpsert = ArrayList<MetadataEntity>(rows.size)
+        var answered = 0
+        for (row in rows) {
+            val existing = dao.get(row.key)
+            if (existing != null && (!existing.found || existing.genreMask != null)) continue
+            val fromShared = row.toEntity()
+            when {
+                existing == null -> {
+                    toUpsert += fromShared
+                    if (!fromShared.found || fromShared.genreMask != null) answered++
+                }
+
+                !row.found -> {
+                    // Shared miss while the device has a found row without genres: leave for TMDB.
+                }
+
+                fromShared.genreMask != null -> {
+                    toUpsert +=
+                        existing.copy(
+                            genreMask = fromShared.genreMask,
+                            genres = fromShared.genres.ifBlank { existing.genres },
+                        )
+                    answered++
+                }
+
+                else -> {
+                    // Shared found but no genre ids yet — TMDB will fill.
+                }
+            }
+        }
+        if (toUpsert.isNotEmpty()) dao.upsertAll(toUpsert)
         return answered
     }
 
