@@ -4,7 +4,7 @@ seoTitle: "Tuned IPTV player on Android TV: set-up and remote tips"
 description: Install Tuned on an Android TV, sign in with your phone, and get the most out of the remote, from channel numbers to flip back.
 date: 2026-11-19
 kind: guide
-updated: 2026-12-02
+updated: 2026-12-16
 ---
 
 <figure class="cover"><img src="/blog/img/posts/android-tv.jpg" alt="Tuned's Live TV on an Android TV, with the channel list, filters and the Show the TV guide grid button" width="1200" height="760"></figure>
@@ -51,6 +51,14 @@ Holding a channel button changes channel once, so you never flip through a strin
 - Page up and down, and channel up and down, jump a screenful through long lists.
 - **Back** while scrolled down goes to the top first; the next Back leaves.
 - Tuned remembers the last item you were on in each tab.
+
+## Search without a phone keyboard
+
+Search uses Tuned's own D-pad keyboard, with a **Popular** titles grid beside it so you can jump to something you are likely to want without typing. Inline voice works where the TV offers speech. There is no "use a keyboard on your device" strip.
+
+## Remap the remote
+
+**Settings › Remote** (Android TV and Fire OS) remaps double-press Play/Pause and live D-pad actions. Each TV keeps its own map on the device; it is not synced in the Tuned account backup. Defaults keep today's behaviour.
 
 ## Settings worth a look on a TV
 

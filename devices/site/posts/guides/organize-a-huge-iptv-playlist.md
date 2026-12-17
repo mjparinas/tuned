@@ -3,7 +3,7 @@ title: "Taming a 50,000-channel playlist: how to organize IPTV so you can find t
 seoTitle: "How to organize a huge IPTV playlist: hide countries, filter, favourites and lists"
 description: Big IPTV playlists come with tens of thousands of channels from dozens of countries. Hide what you never watch, filter the rest, and build favourites and lists, step by step.
 date: 2026-11-27
-updated: 2026-12-14
+updated: 2026-12-16
 kind: guide
 ---
 
@@ -39,6 +39,7 @@ How does Tuned know a channel's country? From the tag providers put in front of 
 Next, the groups that are in a language you watch but still not for you: a whole "Radio" group, a "Religious" one, local channels from a region you've never lived in.
 
 - On **Live TV**, choose a group; two chips appear beside it: **Pin to the front** and **Hide this group**. Hide it and it's gone, everywhere.
+- On Android, hide **one channel** without hiding its whole group from the channel's menu. Undo it there, or show hidden channels again in Settings.
 - In **Settings › Channels and lists**, **Hide 24/7 channels** removes the endless reruns of a single show ("24/7 Friends"), from Live TV, search, films and shows.
 - **Adult categories** are hidden from the start, behind a PIN. See [parental controls](/blog/guides/parental-controls-iptv/).
 

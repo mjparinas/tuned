@@ -3,7 +3,7 @@ title: "Never miss a game: today's events, teams you follow and alerts"
 seoTitle: "How to find live sports on your IPTV playlist: today's games, follow teams and get alerts"
 description: Find tonight's games and fights in your own IPTV playlist without scrolling through dozens of event channels, follow your teams, and get a tap-to-watch alert before kick-off.
 date: 2026-11-26
-updated: 2026-12-05
+updated: 2026-12-16
 kind: guide
 ---
 
@@ -33,6 +33,8 @@ Event channels come and go, and the first one you try is often dead or in anothe
 That is different from a sports hub that jumps to a mapped channel or asks you to pick from a list: Tune keeps trying until something actually plays.
 
 Tune shows when the event is live or starts within the hour. Before that, the row has a bell instead, so you can set a reminder.
+
+On Android, sport filters and a **match sheet** list the ranked broadcasts for an event, with team badges and league names when available. After Tune finds a working stream, you can **save that channel** to Favourites, or to one of your own lists with Premium, so the next game is one tap away.
 
 ## Follow your teams, get an alert
 
