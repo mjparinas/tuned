@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "2.53.1",
+      "date": "2026-12-16",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Double pause-to-buffer wait after each mid-playback stall"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Skip recap from flashing back on rebuffer"
+        },
+        {
+          "kind": "fixed",
+          "text": "Leave from the title back button while controls are up"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep the sharp picture over the blurred poster fill"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
