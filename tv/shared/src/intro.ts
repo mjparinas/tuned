@@ -52,6 +52,16 @@ export function showOffer(positionMs: number, offer: Intro | null | undefined, s
 }
 
 /**
+ * Auto-hide clock for the intro offer (Android `IntroSkip.offerSinceElapsed`). Keeps `previous` across a brief stop
+ * while still in the window; only clears when the window is left. Starts once `wantPlay` is true.
+ */
+export function offerSinceElapsed(inWindow: boolean, wantPlay: boolean, previous: number | null, nowElapsed: number): number | null {
+    if (!inWindow) return null;
+    if (previous != null) return previous;
+    return wantPlay ? nowElapsed : null;
+}
+
+/**
  * A seek by hand from `fromMs` to `toMs`, read as the intro it skipped, or null when it doesn't look like one. A seek
  * that starts where `previous` ended extends it, so three taps of +30 s read as one 90 s intro.
  */

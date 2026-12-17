@@ -60,4 +60,16 @@ internal class PlayControlsBack(
     fun sync() {
         back.isEnabled = locked() || guideOpen() || (controlsVisible && !casting())
     }
+
+    /**
+     * The back button beside the title leaves at once. System Back still hides the controls first.
+     * The guide and the lock keep Back when they are the thing on screen.
+     */
+    fun leaveFromTitle() {
+        if (!locked() && !guideOpen()) {
+            controlsVisible = false
+            sync()
+        }
+        activity.onBackPressedDispatcher.onBackPressed()
+    }
 }

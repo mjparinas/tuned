@@ -2,14 +2,16 @@ package com.tunedplayer.app.core
 
 /**
  * How a film's or show's picture fills its 2:3 tile. A real poster is cropped to fill it. A wide still or a square
- * logo used to sit whole in the middle, because cropping a small logo blew its middle up (Melvin, 2026-11-18). That
- * left the placeholder showing around it and kept a second bitmap on screen, so those pictures are now one blurred
- * fill (Melvin, 2026-12-16). A show's card still prefers the show's cover (Melvin, 2026-11-20): TMDB's poster first,
- * then the provider's cover.
+ * logo sits whole in the middle, because cropping a small logo blew its middle up (Melvin, 2026-11-18). Behind that
+ * sharp copy, the same picture is blurred to fill the tile, and the placeholder is not drawn (Melvin, 2026-12-16).
+ * A show's card still prefers the show's cover (Melvin, 2026-11-20): TMDB's poster first, then the provider's cover.
  */
 object PosterArt {
     /** Pictures this tall or taller (width ÷ height up to 0.8) are posters; 2:3 is 0.67. */
     private const val POSTER_MAX_RATIO = 0.8f
+
+    /** Logos get a little room around them inside the tile. */
+    const val LOGO_FILL = 0.8f
 
     fun isPoster(
         width: Float,
@@ -21,10 +23,10 @@ object PosterArt {
         /** A real poster, cropped to fill the tile. */
         CROP,
 
-        /** A show's wide or square picture. The tile paints one blurred fill ([draw]), not a sharp copy as well. */
+        /** A show's wide or square picture: sharp, whole, over a blurred fill of itself ([draw]). */
         WHOLE_ON_BACKDROP,
 
-        /** A channel logo filed under films. The tile paints one blurred fill ([draw]), not a sharp thumbnail. */
+        /** A channel logo filed under films: sharp and centred, over a blurred fill of itself ([draw]). */
         LOGO,
     }
 
@@ -39,15 +41,16 @@ object PosterArt {
     }
 
     /**
-     * What a tile paints once the picture's size is known. One bitmap either way: a cover that fills the tile, or a
-     * blurred fill when the picture would otherwise sit small and leave the placeholder showing around it. An unknown
-     * size is treated as a cover so a loaded picture doesn't keep the placeholder underneath.
+     * What a tile paints once the picture's size is known. A cover that fills the tile is one crop, and the placeholder
+     * is dropped. A picture that would sit small is that same bitmap twice: a blurred fill, and a sharp copy in the
+     * middle. The placeholder is not under either. An unknown size counts as a cover so a loaded picture doesn't keep
+     * the placeholder underneath.
      */
     enum class Draw {
         /** Cropped to the tile. The placeholder is not drawn. */
         COVER,
 
-        /** Blurred to fill the tile. No sharp thumbnail, and the placeholder is not drawn. */
+        /** Blurred fill, with the sharp picture whole in the middle. The placeholder is not drawn. */
         BLUR,
     }
 

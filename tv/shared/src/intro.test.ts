@@ -11,6 +11,7 @@ import {
     learn,
     Lesson,
     loadIntros,
+    offerSinceElapsed,
     replaceIntros,
     setLearnedIntro,
     showButton,
@@ -44,6 +45,14 @@ test("auto-hides like Netflix then returns with controls", () => {
     assert.equal(showOffer(1_000, offer, 6_000, false), false);
     assert.equal(showOffer(1_000, offer, 30_000, true), true);
     assert.equal(showOffer(90_000, offer, 0, true), false);
+});
+
+test("auto-hide clock survives a rebuffer in the window", () => {
+    assert.equal(offerSinceElapsed(true, false, null, 1_000), null);
+    assert.equal(offerSinceElapsed(true, true, null, 2_000), 2_000);
+    assert.equal(offerSinceElapsed(true, false, 2_000, 5_000), 2_000);
+    assert.equal(offerSinceElapsed(true, true, 2_000, 8_000), 2_000);
+    assert.equal(offerSinceElapsed(false, true, 2_000, 90_000), null);
 });
 
 test("learns a skip near the start", () => {

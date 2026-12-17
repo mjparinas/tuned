@@ -133,18 +133,18 @@ class SkipIntro(
         val p = player()
         val offer = IntroSkip.intro(intro, settings().skipIntroMs)
         val positionMs = p?.currentPosition ?: -1L
+        // Position-only: a rebuffer clears isPlaying, but the playhead is still in the intro — keep the auto-hide clock
+        // and keep Skip recap stepped aside so it does not flash back when buffering ends.
         val inWindow =
-            key != null && !lesson.skipped && p != null && p.isPlaying &&
+            key != null && !lesson.skipped && p != null &&
                 !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(positionMs, offer)
-        if (!inWindow) {
-            offerSinceElapsed = null
-        } else if (offerSinceElapsed == null) {
-            offerSinceElapsed = SystemClock.elapsedRealtime()
-        }
-        val shownForMs = offerSinceElapsed?.let { SystemClock.elapsedRealtime() - it } ?: 0L
-        val introShow = inWindow && IntroSkip.showOffer(positionMs, offer, shownForMs, controlsVisible)
+        val wantPlay = p?.playWhenReady == true
+        val now = SystemClock.elapsedRealtime()
+        offerSinceElapsed = IntroSkip.offerSinceElapsed(inWindow, wantPlay, offerSinceElapsed, now)
+        val shownForMs = offerSinceElapsed?.let { now - it } ?: 0L
+        val introShow = inWindow && wantPlay && IntroSkip.showOffer(positionMs, offer, shownForMs, controlsVisible)
         button.setSkipVisible(introShow)
-        // Recap steps aside for the whole intro window, even after the button auto-hides.
+        // Recap steps aside for the whole intro window, even after the button auto-hides or a rebuffer.
         val recapShow = recap.update(inWindow)
         // Credits steps aside while intro or recap is up (they don't overlap in time, but the guard keeps one corner).
         credits.update(inWindow || recapShow)

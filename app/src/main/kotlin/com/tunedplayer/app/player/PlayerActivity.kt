@@ -363,8 +363,11 @@ class PlayerActivity :
                 setShowSubtitleButton(true)
                 wireBitmapCaptionPicker(this)
             }
-        // Back sits with the title. The first press hides the controls; the next one leaves the show.
-        val back = backButton(this) { onBackPressedDispatcher.onBackPressed() }
+        // System Back hides the controls first. On a phone or tablet the button beside the title leaves.
+        val back =
+            backButton(this) {
+                if (TvHome.isTv(this)) onBackPressedDispatcher.onBackPressed() else tools.onTitleBack()
+            }
         val titles = extras.title.view
         overlay = topBar(this, back, titles)
         // Before the tools: opening the player mid-cast shows its note as the cast button is set up.

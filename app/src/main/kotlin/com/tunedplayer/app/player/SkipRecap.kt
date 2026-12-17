@@ -84,8 +84,9 @@ internal class SkipRecap(
         }
         val p = player()
         val offer = RecapSkip.recap(learned, lengthMs(), introEndMs())
+        // playWhenReady (not isPlaying): a rebuffer pauses isPlaying and used to hide then re-show Skip recap.
         val show =
-            !introShowing && key != null && !lesson.skipped && p != null && p.isPlaying &&
+            !introShowing && key != null && !lesson.skipped && p != null && p.playWhenReady &&
                 !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && RecapSkip.showButton(p.currentPosition, offer)
         button.setSkipVisible(show)
         return show
