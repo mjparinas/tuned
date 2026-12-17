@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.SharedMetadata
 import com.tunedplayer.app.core.TitleGenre
 import com.tunedplayer.app.core.TitleSort
 import com.tunedplayer.app.data.db.ItemEntity
@@ -22,11 +23,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 
 /**
- * The genre filters look up TMDB genres in the background while a genre is chosen: from the search answer's ids, so a
- * summary is enough, and again for an answer kept before genres were.
+ * The genre filters look up TMDB genres in the background while a genre is chosen: Tuned's shared cache in batches
+ * first, then TMDB from the search answer's ids when the cache misses or the server is down, and again for an answer
+ * kept before genres were.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -55,7 +58,23 @@ class TitleGenresTest {
                         .build(),
                 )
             }.build()
-    private val metadata = MetadataRepository(http, "key", db.metadata(), CoroutineScope(SupervisorJob()), online = { true })
+    private val sharedCalls = AtomicInteger(0)
+    private var sharedDown = false
+    private val sharedRows = mutableMapOf<String, SharedMetadata.Row>()
+    private val shared =
+        object : SharedMetadataStore {
+            override fun enabled() = true
+
+            override suspend fun lookup(keys: List<String>): SharedLookup {
+                sharedCalls.incrementAndGet()
+                if (sharedDown) error("Tuned cache unreachable")
+                return SharedLookup.Ok(keys.mapNotNull { sharedRows[it] })
+            }
+
+            override suspend fun contribute(rows: List<SharedMetadata.Row>) = Unit
+        }
+    private val metadata =
+        MetadataRepository(http, "key", db.metadata(), CoroutineScope(SupervisorJob()), online = { true }, shared = shared)
     private val genres = TitleGenres(db, metadata)
 
     @After
@@ -103,6 +122,58 @@ class TitleGenresTest {
 
         assertEquals(TitleGenre.ANIMATION.bit, db.items().get(1)?.genreMask)
         assertEquals(1, server.requestCount, "TMDB's earlier 'nothing matched' isn't asked again")
+    }
+
+    @Test
+    fun aFillPrefersTheTunedCacheInBatchesBeforeTmdb() = runTest {
+        db.items().insertAll(listOf(film(1, "Toy Raid"), film(2, "Car Chase")))
+        sharedRows["movie|Toy Raid"] =
+            SharedMetadata.Row(
+                key = "movie|Toy Raid",
+                found = true,
+                fetchedAt = 1,
+                tmdbId = 1,
+                title = "Toy Raid",
+                genreIds = listOf(28, 16, 35),
+            )
+        sharedRows["movie|Car Chase"] =
+            SharedMetadata.Row(
+                key = "movie|Car Chase",
+                found = true,
+                fetchedAt = 1,
+                tmdbId = 2,
+                title = "Car Chase",
+                genreIds = listOf(28, 35),
+            )
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = MockResponse.Builder().body("""{"results":[]}""").build()
+            }
+
+        genres.fill(tv = false)
+
+        val all = TitleGenre.maskOf(setOf(TitleGenre.ACTION, TitleGenre.ANIMATION, TitleGenre.COMEDY))
+        assertEquals(all, db.items().get(1)?.genreMask)
+        assertEquals(TitleGenre.ACTION.bit or TitleGenre.COMEDY.bit, db.items().get(2)?.genreMask)
+        assertEquals(1, sharedCalls.get(), "one batch lookup for both titles")
+        assertEquals(0, server.requestCount, "warm Tuned cache must not scrape TMDB")
+    }
+
+    @Test
+    fun aDownTunedCacheFallsBackToTmdb() = runTest {
+        db.items().insertAll(listOf(film(1, "Toy Raid")))
+        sharedDown = true
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    MockResponse.Builder().body("""{"results":[{"id":1,"title":"Toy Raid","genre_ids":[16]}]}""").build()
+            }
+
+        genres.fill(tv = false)
+
+        assertEquals(TitleGenre.ANIMATION.bit, db.items().get(1)?.genreMask)
+        assertEquals(1, sharedCalls.get(), "tried the Tuned cache once")
+        assertEquals(1, server.requestCount, "TMDB fills when Tuned is unreachable")
     }
 
     /** A row kept before genres existed: [MetadataEntity.genreMask] stays null so [TitleGenres] asks again. */
