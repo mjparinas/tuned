@@ -32,6 +32,9 @@ import kotlin.math.roundToInt
  * quiet bottom progress bar instead of a choppy picture with sound cutting in and out. Opening Loading… / Resuming…
  * and reconnect / backup notes stay on [PlayerLoading]; this only covers stalls once a picture has shown.
  *
+ * Repeated stalls on the same item double the refill target each time (capped at the buffering mode's max) so a weak
+ * stream builds a larger cushion instead of a pause–play–pause loop. A stretch of healthy play resets the backoff.
+ *
  * Lives outside [PlayerActivity] so that activity stays under detekt's LargeClass limit.
  */
 @OptIn(UnstableApi::class)
@@ -68,7 +71,17 @@ internal class StallBuffer(
     /** The person paused; do not auto-resume. */
     private var userPaused = false
 
+    /**
+     * How many mid-playback stalls have already started on this item since the last healthy stretch.
+     * The next hold uses [Policy.resumeTargetMs] with this count (0 → base, 1 → 2×, …).
+     */
+    private var consecutiveStalls = 0
+
+    /** Refill target captured when the current hold began, so the bar doesn't jump if the streak increments. */
+    private var activeTargetMs = 0L
+
     private var tick: Job? = null
+    private var healthy: Job? = null
 
     val listener =
         object : Player.Listener {
@@ -77,6 +90,8 @@ internal class StallBuffer(
                 reason: Int,
             ) {
                 pictured = false
+                consecutiveStalls = 0
+                cancelHealthy()
                 releaseHold(resume = false)
                 hide()
             }
@@ -99,7 +114,11 @@ internal class StallBuffer(
                     // Person took control during a refill: honour play or pause and drop the hold.
                     holding = false
                     userPaused = !playWhenReady
-                    if (!playWhenReady) hide()
+                    if (!playWhenReady) {
+                        hide()
+                    } else {
+                        scheduleHealthyReset()
+                    }
                     return
                 }
                 userPaused = !playWhenReady
@@ -150,7 +169,7 @@ internal class StallBuffer(
         if (!Policy.active(pictured, casting(), holdOpen(), userPaused, p.playWhenReady || holding, p.playbackState)) {
             return
         }
-        val target = Policy.resumeTargetMs(buffer())
+        val target = targetMs()
         val buffered = bufferedMs(p)
         show(Policy.progress(buffered, target))
         if (Policy.shouldHold(buffered, target, p.duration, p.currentPosition) && p.playWhenReady) beginHold(p)
@@ -163,7 +182,7 @@ internal class StallBuffer(
             hide()
             return
         }
-        val target = Policy.resumeTargetMs(buffer())
+        val target = targetMs()
         val buffered = bufferedMs(p)
         if (holding && Policy.shouldHold(buffered, target, p.duration, p.currentPosition)) {
             show(Policy.progress(buffered, target))
@@ -189,7 +208,7 @@ internal class StallBuffer(
     /** One poll of the refill; returns true when the stall UI should stop. */
     private fun tickOnce(): Boolean {
         val p = player() ?: return true
-        val target = Policy.resumeTargetMs(buffer())
+        val target = targetMs()
         val buffered = bufferedMs(p)
         val idle =
             !Policy.active(pictured, casting(), holdOpen(), userPaused, p.playWhenReady || holding, p.playbackState) && !holding
@@ -207,6 +226,9 @@ internal class StallBuffer(
         }
         return false
     }
+
+    /** Target for the bar and hold: the active hold's captured value, else the next stall's backoff level. */
+    private fun targetMs(): Long = if (holding || settingHold) activeTargetMs else Policy.resumeTargetMs(buffer(), consecutiveStalls)
 
     private fun show(fraction: Float) {
         if (pip()) {
@@ -234,6 +256,9 @@ internal class StallBuffer(
 
     private fun beginHold(p: ExoPlayer) {
         if (holding) return
+        cancelHealthy()
+        activeTargetMs = Policy.resumeTargetMs(buffer(), consecutiveStalls)
+        consecutiveStalls = (consecutiveStalls + 1).coerceAtMost(Policy.MAX_STREAK)
         holding = true
         settingHold = true
         try {
@@ -254,7 +279,25 @@ internal class StallBuffer(
             } finally {
                 settingHold = false
             }
+            scheduleHealthyReset()
         }
+    }
+
+    /** After a clean stretch of play with no new stall, drop the backoff so the next hitch stays snappy. */
+    private fun scheduleHealthyReset() {
+        cancelHealthy()
+        if (consecutiveStalls == 0) return
+        val scope = (activity as? ComponentActivity)?.lifecycleScope ?: return
+        healthy =
+            scope.launchSafely("StallBufferHealthy") {
+                delay(HEALTHY_RESET_MS)
+                consecutiveStalls = 0
+            }
+    }
+
+    private fun cancelHealthy() {
+        healthy?.cancel()
+        healthy = null
     }
 
     private fun pip(): Boolean = activity.isInPictureInPictureMode
@@ -266,9 +309,12 @@ internal class StallBuffer(
 
     /**
      * Pure stall rules: how much to refill after a mid-playback starve, and when to hold play until that fills.
-     * Matches Settings › Buffering (Fast start / Balanced / Smooth).
+     * Matches Settings › Buffering (Fast start / Balanced / Smooth). [resumeTargetMs] doubles per consecutive stall.
      */
     internal object Policy {
+        /** Caps how many times we double; beyond this the target is already at [BufferMode.maxMs] for every mode. */
+        const val MAX_STREAK = 8
+
         /** Media3 [bufferForPlaybackAfterRebufferMs]: wait longer on Balanced/Smooth so resume isn't a 1–2 s stutter loop. */
         fun afterRebufferMs(mode: BufferMode): Int = when (mode) {
             BufferMode.FAST_START -> mode.startMs * 2
@@ -276,8 +322,25 @@ internal class StallBuffer(
             BufferMode.SMOOTH -> max(mode.startMs * 2, mode.minMs / 2)
         }
 
-        /** Pause-to-buffer target shown on the bar; same as after-rebuffer so the fill matches when playback resumes. */
-        fun resumeTargetMs(mode: BufferMode): Long = afterRebufferMs(mode).toLong()
+        /**
+         * Pause-to-buffer target shown on the bar. [consecutiveStalls] is how many stalls already started this item
+         * (0 = first hitch → base after-rebuffer; each later hitch doubles, capped at the mode's max buffer).
+         */
+        fun resumeTargetMs(
+            mode: BufferMode,
+            consecutiveStalls: Int = 0,
+        ): Long {
+            val base = afterRebufferMs(mode).toLong()
+            if (base <= 0L) return 0L
+            val cap = mode.maxMs.toLong()
+            var target = base
+            repeat(consecutiveStalls.coerceIn(0, MAX_STREAK)) {
+                if (target >= cap) return cap
+                val doubled = target * 2L
+                target = if (doubled < target || doubled > cap) cap else doubled
+            }
+            return target
+        }
 
         fun progress(
             bufferedMs: Long,
@@ -313,6 +376,9 @@ internal class StallBuffer(
         private const val BAR_MARGIN_DP = 8f
         private const val BAR_INSET_DP = 24f
         private const val TICK_MS = 100L
+
+        /** Clean play this long without another stall resets the exponential backoff. */
+        private const val HEALTHY_RESET_MS = 30_000L
         private const val TRACK = 0x66FFFFFF
     }
 }
