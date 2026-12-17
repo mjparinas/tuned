@@ -118,6 +118,7 @@ import {
     isSkipIntroMs,
     Lesson,
     loadIntros,
+    offerSinceElapsed,
     replaceIntros,
     setLearnedIntro,
     showButton,
@@ -3267,28 +3268,22 @@ export class AppModel {
 
     skipIntroVisible(atSec: number, lengthSec: number, paused: boolean, controlsVisible = false): boolean {
         const vod = this.state.vod;
-        if (!vod?.titleId || vod.replay || paused || this.introLesson.skipped) {
-            this.introOfferSinceMs = null;
-            return false;
-        }
-        if (this.nextEpisodeVisible(atSec, lengthSec)) {
-            this.introOfferSinceMs = null;
-            return false;
-        }
+        const inWindow = this.skipIntroInWindow(atSec, lengthSec, paused);
+        const now = Date.now();
+        this.introOfferSinceMs = offerSinceElapsed(inWindow, !paused, this.introOfferSinceMs, now);
+        if (!inWindow || paused || !vod?.titleId) return false;
         const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
-        const positionMs = atSec * 1000;
-        if (!showButton(positionMs, offer)) {
-            this.introOfferSinceMs = null;
-            return false;
-        }
-        if (this.introOfferSinceMs == null) this.introOfferSinceMs = Date.now();
-        return showOffer(positionMs, offer, Date.now() - this.introOfferSinceMs, controlsVisible);
+        const since = this.introOfferSinceMs ?? now;
+        return showOffer(atSec * 1000, offer, now - since, controlsVisible);
     }
 
-    /** True while the playhead is in the intro window, even after the button auto-hides. */
-    skipIntroInWindow(atSec: number, lengthSec: number, paused: boolean): boolean {
+    /**
+     * True while the playhead is in the intro window, even after the button auto-hides. Position-only (paused is
+     * ignored): Skip recap must stay aside across a pause or rebuffer so it does not flash back.
+     */
+    skipIntroInWindow(atSec: number, lengthSec: number, _paused: boolean): boolean {
         const vod = this.state.vod;
-        if (!vod?.titleId || vod.replay || paused || this.introLesson.skipped) return false;
+        if (!vod?.titleId || vod.replay || this.introLesson.skipped) return false;
         if (this.nextEpisodeVisible(atSec, lengthSec)) return false;
         const offer = intro(this.learnedIntro, this.state.prefs.skipIntroMs);
         return showButton(atSec * 1000, offer);

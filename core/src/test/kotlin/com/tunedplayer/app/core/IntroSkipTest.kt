@@ -41,6 +41,25 @@ class IntroSkipTest {
     }
 
     @Test
+    fun autoHideClockSurvivesARebufferInTheWindow() {
+        // Melvin: Skip recap (and Skip intro) flashed back when a show paused to buffer — isPlaying went false and the
+        // offer clock / intro-window guard reset.
+        assertNull(IntroSkip.offerSinceElapsed(inWindow = true, wantPlay = false, previous = null, nowElapsed = 1_000))
+        assertEquals(2_000L, IntroSkip.offerSinceElapsed(inWindow = true, wantPlay = true, previous = null, nowElapsed = 2_000))
+        // Still in the window while not playing (rebuffer): keep the original start.
+        assertEquals(
+            2_000L,
+            IntroSkip.offerSinceElapsed(inWindow = true, wantPlay = false, previous = 2_000L, nowElapsed = 5_000),
+        )
+        assertEquals(
+            2_000L,
+            IntroSkip.offerSinceElapsed(inWindow = true, wantPlay = true, previous = 2_000L, nowElapsed = 8_000),
+        )
+        // Left the intro window: clear so a later episode (or a seek back) can offer again.
+        assertNull(IntroSkip.offerSinceElapsed(inWindow = false, wantPlay = true, previous = 2_000L, nowElapsed = 90_000))
+    }
+
+    @Test
     fun learnsASkipNearTheStart() {
         assertEquals(Intro(60_000, 120_000), IntroSkip.learn(60_000, 120_000))
         assertNull(IntroSkip.learn(60_000, 65_000)) // a nudge, not an intro

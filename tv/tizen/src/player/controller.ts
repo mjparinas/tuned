@@ -20,7 +20,7 @@ import { cycleSpeed, hasNextEpisode, nearEpisodeEnd, nextInQueue, PLAYBACK_SPEED
 import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { creditsLength, getLearnedCredits, learnCredits, setLearnedCredits, showCreditsButton } from "@tuned/shared/credits";
-import { getLearnedIntro, intro, Lesson, setLearnedIntro, showButton, showOffer, type Intro } from "@tuned/shared/intro";
+import { getLearnedIntro, intro, Lesson, offerSinceElapsed, setLearnedIntro, showButton, showOffer, type Intro } from "@tuned/shared/intro";
 import { AFTER_INTRO_MS, getLearnedRecap, introEndMs, recap, RecapLesson, setLearnedRecap, showRecapButton } from "@tuned/shared/recap";
 import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
 import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
@@ -571,10 +571,13 @@ export function seekBy(ms: number): void {
     }
 }
 
-/** Whether the playhead is in the intro window (even after the button auto-hides). */
+/**
+ * Whether the playhead is in the intro window (even after the button auto-hides). Position-only: paused / buffering
+ * must not free Skip recap's corner.
+ */
 export function skipIntroInWindow(): boolean {
     const p = playback.get();
-    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || lesson.skipped) {
+    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || lesson.skipped) {
         return false;
     }
     const at = player.position();
@@ -586,17 +589,18 @@ export function skipIntroInWindow(): boolean {
 
 /**
  * Whether Skip intro should show (series, Settings on, not past the intro by hand, not in the next-episode window).
- * On a bare picture it stays for six seconds, then only with the controls (Netflix mobile).
+ * On a bare picture it stays for six seconds, then only with the controls (Netflix mobile). The auto-hide clock
+ * survives a pause or rebuffer while still in the window.
  */
 export function skipIntroVisible(controlsVisible = false): boolean {
-    if (!player || !skipIntroInWindow()) {
-        introOfferSinceMs = null;
-        return false;
-    }
+    const p = playback.get();
+    const inWindow = !!player && skipIntroInWindow();
+    const now = Date.now();
+    introOfferSinceMs = offerSinceElapsed(inWindow, !p.paused, introOfferSinceMs, now);
+    if (!player || !inWindow || p.paused) return false;
     const offer = intro(learnedIntro, settings.get().skipIntroMs);
-    const at = player.position();
-    if (introOfferSinceMs == null) introOfferSinceMs = Date.now();
-    return showOffer(at, offer, Date.now() - introOfferSinceMs, controlsVisible);
+    const since = introOfferSinceMs ?? now;
+    return showOffer(player.position(), offer, now - since, controlsVisible);
 }
 
 /** Seeks to the end of the offered intro; one connection, same stream. */
