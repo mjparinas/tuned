@@ -26,7 +26,7 @@ class PosterArtTest {
     }
 
     @Test
-    fun `a picture that fills the tile is one cover and a small one is one blur`() {
+    fun `a picture that fills the tile is a cover and a small one is a blur with the sharp picture`() {
         assertEquals(PosterArt.Draw.COVER, PosterArt.draw(500f, 750f, show = true))
         assertEquals(PosterArt.Draw.COVER, PosterArt.draw(500f, 750f, show = false))
         assertEquals(PosterArt.Draw.BLUR, PosterArt.draw(400f, 225f, show = true))
