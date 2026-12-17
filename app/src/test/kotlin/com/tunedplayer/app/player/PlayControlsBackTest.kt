@@ -105,6 +105,18 @@ class PlayControlsBackTest {
     }
 
     @Test
+    fun `the title back button leaves while the controls are up`() {
+        val back = controls()
+        show()
+        back.onControls(View.VISIBLE)
+
+        back.leaveFromTitle()
+
+        assertEquals(View.VISIBLE, controller())
+        assertEquals(1, left)
+    }
+
+    @Test
     fun `a hidden controller leaves on the first back`() {
         val back = controls()
         view.hideController()

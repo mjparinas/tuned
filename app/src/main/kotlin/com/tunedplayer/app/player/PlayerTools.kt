@@ -104,6 +104,9 @@ class PlayerTools(
             closeGuide = { guide.close() },
         )
 
+    /** The button beside the title leaves. System Back still hides the controls first. */
+    fun onTitleBack() = controlsBack.leaveFromTitle()
+
     val toolbar: LinearLayout =
         LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
