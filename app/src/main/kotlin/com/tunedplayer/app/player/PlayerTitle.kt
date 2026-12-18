@@ -19,14 +19,20 @@ import kotlinx.coroutines.Job
 
 /**
  * The title opens cached details while playback is paused and the controls are up.
- * A film on Android TV stays plain text: selecting it only repeated the description.
+ * On Android TV a film or show title stays plain text — never a remote target for details
+ * (Melvin: selecting it only repeated the description; do not bring that back).
  */
 internal fun titleOpensDetails(
     onTv: Boolean,
     kind: Int,
     paused: Boolean,
     controlsVisible: Boolean,
-): Boolean = paused && controlsVisible && !(onTv && kind == ContentKind.MOVIE.code)
+): Boolean {
+    if (!paused || !controlsVisible) return false
+    if (!onTv) return true
+    // Live programme summary only. Films and shows: never reopen from the player title on TV.
+    return kind == ContentKind.LIVE.code
+}
 
 /** The player title and subtitle, with a focusable details action while paused. */
 internal class PlayerTitle(
@@ -81,7 +87,7 @@ internal class PlayerTitle(
     private fun applySelection() {
         val item = current
         val onTv = TvHome.isTv(activity)
-        if (item != null && onTv && item.kind == ContentKind.MOVIE.code) details?.close()
+        if (item != null && onTv && item.kind != ContentKind.LIVE.code) details?.close()
         val clickable = item != null && titleOpensDetails(onTv, item.kind, playbackPaused, controlsVisible)
         if (title.isClickable == clickable && title.isFocusable == clickable) return
         title.isClickable = clickable
