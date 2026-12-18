@@ -1,4 +1,4 @@
-// POST /api/sports/contribute: a signed-in device shares TheSportsDB schedule + badge rows it already fetched
+// POST /api/sports/contribute: a signed-in device shares schedule, score and badge rows it already fetched
 // (docs/decisions/events.md) when Tuned was down or rate-limited. Body `{ rows: [...] }`; answer `{ status: "ok", saved: N }`.
 import { body, deviceCaller, guarded, json } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";

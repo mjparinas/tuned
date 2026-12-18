@@ -12,8 +12,8 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * On-device TheSportsDB schedules + badges so Live events survives a process death without re-asking the free key
- * (docs/decisions/events.md). Tuned's shared cache and TheSportsDB still fill misses; this is the local layer between
+ * On-device schedules, scores and badges so Live events survives a process death without re-asking ESPN
+ * (docs/decisions/events.md). Tuned's shared cache and ESPN still fill misses; this is the local layer between
  * process memory and the network.
  */
 class SportsLocalCache(
@@ -85,6 +85,9 @@ class SportsLocalCache(
         venue = venue,
         thumb = thumb,
         sport = sport,
+        homeScore = homeScore,
+        awayScore = awayScore,
+        scoreState = scoreState,
     )
 
     private fun DiskRow.toRow() = SharedSports.Row(
@@ -103,6 +106,9 @@ class SportsLocalCache(
         venue = venue,
         thumb = thumb,
         sport = sport,
+        homeScore = homeScore,
+        awayScore = awayScore,
+        scoreState = scoreState,
     )
 
     @Serializable
@@ -127,6 +133,9 @@ class SportsLocalCache(
         val venue: String? = null,
         val thumb: String? = null,
         val sport: String? = null,
+        val homeScore: String? = null,
+        val awayScore: String? = null,
+        val scoreState: String? = null,
     )
 
     companion object {

@@ -1,9 +1,8 @@
 package com.tunedplayer.app.core
 
 /**
- * IPTV Live events often name only the nickname ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT"). TheSportsDB lists
- * full names and needs a sport on free-tier day queries, so these maps turn nicknames into a sport + searchable name
- * (docs/decisions/events.md).
+ * IPTV Live events often name only the nickname ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT"). ESPN lists full
+ * names on a league scoreboard, so these maps turn nicknames into a sport + searchable name (docs/decisions/events.md).
  */
 object TeamNicknames {
     /** "MIA - HEAT", "GSW - WARRIORS", "TOR - RAPTORS" → the nickname after the dash. */

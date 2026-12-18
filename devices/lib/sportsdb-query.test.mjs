@@ -1,15 +1,10 @@
-// TheSportsDB query helpers (lib/sportsdb-query.mjs) and fill matching (lib/sportsdb-fill.mjs).
+// Guide-title matching (lib/sportsdb-query.mjs) and ESPN fill (lib/sportsdb-fill.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractPayload } from "./sportsdb-extract.mjs";
-import { fetchForKey, inferSport, keysToFill } from "./sportsdb-fill.mjs";
+import { fetchForKey, fillKeys, inferSport, keysToFill } from "./sportsdb-fill.mjs";
 import { expandSide, expandSides, sportFromTitle } from "./sportsdb-nicknames.mjs";
-import { FREE_KEY, matchScore, parseSides, sportParam, sportsDbKey } from "./sportsdb-query.mjs";
-
-test("sportsDbKey falls back to the public free key", () => {
-    assert.equal(sportsDbKey({}), FREE_KEY);
-    assert.equal(sportsDbKey({ THESPORTSDB_API_KEY: "  abc  " }), "abc");
-});
+import { matchScore, parseSides, sportParam } from "./sportsdb-query.mjs";
 
 test("sportParam maps Tuned sports", () => {
     assert.equal(sportParam("SOCCER"), "Soccer");
@@ -73,45 +68,93 @@ test("keysToFill only picks misses", () => {
     assert.deepEqual(keysToFill(["event|a vs b|2026-12-13", "event|c vs d|2026-12-13"], known, { limit: 5 }), ["event|c vs d|2026-12-13"]);
 });
 
-test("fetchForKey picks the best day event and stores a miss", async () => {
+test("fetchForKey picks the scoreboard game and stores a miss", async () => {
     const calls = [];
     const fetcher = async (url) => {
         calls.push(url);
-        if (url.includes("eventsday")) {
-            return {
-                ok: true,
-                status: 200,
-                json: async () => ({
-                    events: [
-                        {
-                            idEvent: "9",
-                            strHomeTeam: "Toronto Maple Leafs",
-                            strAwayTeam: "Vancouver Canucks",
-                            strHomeTeamBadge: "https://example.com/h.png",
-                            strAwayTeamBadge: "https://example.com/a.png",
-                            strLeague: "NHL",
-                            dateEvent: "2026-12-13",
-                            strTime: "19:00:00",
-                            strSport: "Ice Hockey",
-                        },
-                    ],
-                }),
-            };
-        }
-        return { ok: true, status: 200, json: async () => ({ event: null }) };
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                leagues: [{ abbreviation: "NHL", season: { year: 2026 } }],
+                events: [
+                    {
+                        id: "9",
+                        date: "2026-12-13T19:00:00Z",
+                        competitions: [
+                            {
+                                id: "9",
+                                status: { type: { state: "post" } },
+                                competitors: [
+                                    {
+                                        homeAway: "home",
+                                        score: "4",
+                                        team: { displayName: "Toronto Maple Leafs", logo: "https://example.com/h.png" },
+                                    },
+                                    {
+                                        homeAway: "away",
+                                        score: "2",
+                                        team: { displayName: "Vancouver Canucks", logo: "https://example.com/a.png" },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        id: "10",
+                        date: "2026-12-13T19:00:00Z",
+                        competitions: [
+                            {
+                                id: "10",
+                                status: { type: { state: "pre" } },
+                                competitors: [
+                                    {
+                                        homeAway: "home",
+                                        score: "0",
+                                        team: { displayName: "Boston Bruins", logo: "https://example.com/b.png" },
+                                    },
+                                    {
+                                        homeAway: "away",
+                                        score: "0",
+                                        team: { displayName: "Montreal Canadiens", logo: "https://example.com/m.png" },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            }),
+        };
     };
     const hit = await fetchForKey("event|toronto maple leafs vs vancouver canucks nhl|2026-12-13", {
-        key: "123",
         fetcher,
         now: () => 1_000,
     });
     assert.equal(hit.found, true);
     assert.equal(hit.payload.homeTeam, "Toronto Maple Leafs");
-    assert.ok(calls.some((u) => u.includes("eventsday") && u.includes("Ice_Hockey")));
+    assert.equal(hit.payload.homeScore, "4");
+    assert.equal(hit.payload.scoreState, "post");
+    assert.equal(calls.length, 1);
+    assert.match(calls[0], /hockey\/nhl\/scoreboard\?dates=20261213/);
+
+    const calls2 = [];
+    const both = await fillKeys(
+        ["event|toronto maple leafs vs vancouver canucks nhl|2026-12-13", "event|boston bruins vs montreal canadiens nhl|2026-12-13"],
+        {
+            fetcher: async (url) => {
+                calls2.push(url);
+                return fetcher(url);
+            },
+            now: () => 1_000,
+        },
+    );
+    assert.equal(calls2.length, 1, "one board covers both fixtures");
+    assert.equal(both.filter((r) => r.found).length, 2);
 
     const miss = await fetchForKey("event|zzzz vs qqqq|2026-12-13", {
-        key: "123",
-        fetcher: async () => ({ ok: true, status: 200, json: async () => ({ events: null }) }),
+        fetcher: async () => {
+            throw new Error("no league, so ESPN is not asked");
+        },
         now: () => 2_000,
     });
     assert.equal(miss.found, false);

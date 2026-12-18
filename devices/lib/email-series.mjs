@@ -87,6 +87,7 @@ export const SERIES = [
             "Tuned finds events in the guide, and even in pay-per-view slots whose guide is empty.",
             "Tap Tune and Tuned finds a working English stream for you, trying one channel at a time until one plays.",
             "Times show in your own time zone, split into Later today and Tomorrow.",
+            "Team badges sit on each match, and the score shows once the game has started.",
         ],
         cta: { label: "See what Tuned does on Live TV", path: "/#fg-live" },
     },

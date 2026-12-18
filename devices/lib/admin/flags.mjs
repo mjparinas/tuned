@@ -14,7 +14,7 @@ export const FLAGS = [
     },
     {
         key: "sportsdb_cache",
-        label: "Shared TheSportsDB schedules and team badges between accounts",
+        label: "Shared sports schedules, scores and team badges between accounts",
         group: "Services",
         type: "bool",
         default: true,

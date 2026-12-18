@@ -95,6 +95,9 @@ internal object SharedCacheWire {
         venue = venue,
         thumb = thumb,
         sport = sport,
+        homeScore = homeScore,
+        awayScore = awayScore,
+        scoreState = scoreState,
     )
 
     private fun SportsRow.toRow() = SharedSports.Row(
@@ -113,6 +116,9 @@ internal object SharedCacheWire {
         venue = venue,
         thumb = thumb,
         sport = sport,
+        homeScore = homeScore,
+        awayScore = awayScore,
+        scoreState = scoreState,
     )
 
     @Serializable
@@ -193,5 +199,8 @@ internal object SharedCacheWire {
         val venue: String? = null,
         val thumb: String? = null,
         val sport: String? = null,
+        val homeScore: String? = null,
+        val awayScore: String? = null,
+        val scoreState: String? = null,
     )
 }
