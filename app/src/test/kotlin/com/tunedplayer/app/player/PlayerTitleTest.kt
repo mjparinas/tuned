@@ -19,8 +19,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * On Android TV the movie title in the playback controls used to take focus and open its description.
- * The remote skips it. A paused episode, and a paused film on a phone, still open details.
+ * On Android TV the film or show title in the playback controls must never take focus or open details.
+ * Do not bring that back. A paused live channel, and a paused title on a phone, still can.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -38,11 +38,13 @@ class PlayerTitleTest {
     fun phone() = television(false)
 
     @Test
-    fun `a film on a television never opens details from the title`() {
+    fun `a film or show on a television never opens details from the title`() {
         assertFalse(titleOpensDetails(onTv = true, ContentKind.MOVIE.code, paused = true, controlsVisible = true))
+        assertFalse(titleOpensDetails(onTv = true, ContentKind.SERIES.code, paused = true, controlsVisible = true))
         assertFalse(titleOpensDetails(onTv = true, ContentKind.MOVIE.code, paused = false, controlsVisible = true))
+        assertFalse(titleOpensDetails(onTv = true, ContentKind.SERIES.code, paused = false, controlsVisible = true))
         assertTrue(titleOpensDetails(onTv = false, ContentKind.MOVIE.code, paused = true, controlsVisible = true))
-        assertTrue(titleOpensDetails(onTv = true, ContentKind.SERIES.code, paused = true, controlsVisible = true))
+        assertTrue(titleOpensDetails(onTv = false, ContentKind.SERIES.code, paused = true, controlsVisible = true))
         assertTrue(titleOpensDetails(onTv = true, ContentKind.LIVE.code, paused = true, controlsVisible = true))
         assertFalse(titleOpensDetails(onTv = false, ContentKind.MOVIE.code, paused = false, controlsVisible = true))
     }
@@ -61,6 +63,15 @@ class PlayerTitleTest {
     }
 
     @Test
+    fun `a show on tv stays plain text while paused`() {
+        television(true)
+        title.show(item(ContentKind.SERIES, "Pilot"))
+        title.paused(paused = true, controls = true)
+        assertFalse(heading().isFocusable)
+        assertFalse(heading().isClickable)
+    }
+
+    @Test
     fun `a paused movie on a phone can still be selected`() {
         television(false)
         title.show(item(ContentKind.MOVIE))
@@ -70,8 +81,8 @@ class PlayerTitleTest {
     }
 
     @Test
-    fun `a paused episode on tv can still be selected`() {
-        television(true)
+    fun `a paused episode on a phone can still be selected`() {
+        television(false)
         title.show(item(ContentKind.SERIES, "Pilot"))
         title.paused(paused = true, controls = true)
         assertTrue(heading().isFocusable)
@@ -81,20 +92,20 @@ class PlayerTitleTest {
     @Test
     fun `playing with the controls up does not select the title`() {
         television(true)
-        title.show(item(ContentKind.SERIES, "Pilot"))
+        title.show(item(ContentKind.LIVE))
         title.paused(paused = false, controls = true)
         assertFalse(heading().isFocusable)
         assertFalse(heading().isClickable)
     }
 
     @Test
-    fun `moving from an episode to a movie on tv drops the title from the remote`() {
+    fun `moving from a live channel to a show on tv drops the title from the remote`() {
         television(true)
-        title.show(item(ContentKind.SERIES, "Pilot"))
+        title.show(item(ContentKind.LIVE))
         title.paused(paused = true, controls = true)
         assertTrue(heading().isFocusable)
 
-        title.show(item(ContentKind.MOVIE).copy(id = 2))
+        title.show(item(ContentKind.SERIES, "Pilot").copy(id = 2))
         assertFalse(heading().isFocusable)
         assertFalse(heading().isClickable)
     }
