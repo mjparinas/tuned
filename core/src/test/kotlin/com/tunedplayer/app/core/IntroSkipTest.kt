@@ -24,7 +24,7 @@ class IntroSkipTest {
         assertFalse(IntroSkip.showButton(148_000, intro))
         assertFalse(IntroSkip.showButton(5_000, null))
         assertTrue(IntroSkip.showButton(0, Intro(0, 85_000)))
-        // Default 85 s intro is gone by 1:33; Skip recap can take the corner after that.
+        // Default 85 s intro is gone by 1:33.
         assertFalse(IntroSkip.showButton(93_000, Intro(0, 85_000)))
     }
 
@@ -42,8 +42,8 @@ class IntroSkipTest {
 
     @Test
     fun autoHideClockSurvivesARebufferInTheWindow() {
-        // Melvin: Skip recap (and Skip intro) flashed back when a show paused to buffer — isPlaying went false and the
-        // offer clock / intro-window guard reset.
+        // Melvin: Skip intro flashed back when a show paused to buffer — isPlaying went false and the offer clock /
+        // intro-window guard reset.
         assertNull(IntroSkip.offerSinceElapsed(inWindow = true, wantPlay = false, previous = null, nowElapsed = 1_000))
         assertEquals(2_000L, IntroSkip.offerSinceElapsed(inWindow = true, wantPlay = true, previous = null, nowElapsed = 2_000))
         // Still in the window while not playing (rebuffer): keep the original start.

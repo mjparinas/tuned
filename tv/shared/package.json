@@ -61,7 +61,6 @@
     "./history-import": "./src/history-import.ts",
     "./history-import-runner": "./src/history-import-runner.ts",
     "./intro": "./src/intro.ts",
-    "./recap": "./src/recap.ts",
     "./credits": "./src/credits.ts",
     "./episode-queue": "./src/episode-queue.ts",
     "./reminders": "./src/reminders.ts",

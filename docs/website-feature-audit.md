@@ -13,7 +13,7 @@ The source of the landing page's Everything in Tuned and `/features.json` is [fe
 | [x]     | Playlist search, merge groups, order groups, cancel refresh, clearer switcher                                                                   | `playlists`: Search all your playlists; Merge duplicate Live TV groups; Order your groups; Cancel a refresh; A clearer playlist switcher                              | `playlist.md`, `premium.md`, `onboarding.md`    |
 | [x]     | Separate playlist and guide refresh intervals                                                                                                   | `playlists`: Kept fresh in the background (wording updated 2026-12-16)                                                                                                | `playlist.md`, `settings.md`                    |
 | [x]     | Live timeline, catch-up strip, Live events hub, match sheet, Tune save, hide channels, radio, empty guide                                       | `live`: Swipe through now and next; Catch-up TV; Live events; Find a match, choose a channel; Keep the channel Tune found; Hide individual channels; Radio; guide tip | `playlist.md`, `events.md`, `auto-tune.md`      |
-| [x]     | Genres/languages, unified library, similar titles, download speed, skip recap                                                                   | `library`: Genres and languages; One title, your choice of source; Similar titles; Download speed at a glance; Skip recap                                             | `playlist.md`, `player.md`, `offline.md`        |
+| [x]     | Genres/languages, unified library, similar titles, download speed (Skip recap removed 2026-12-17)                                               | `library`: Genres and languages; One title, your choice of source; Similar titles; Download speed at a glance                                                         | `playlist.md`, `player.md`, `offline.md`        |
 | [x]     | Image captions, caption presets, remember OpenSubtitles, language priority, seek previews, live start mode, clearer errors, channel-change cues | `player`: Image-based captions; Caption presets; Remember subtitle picks; Languages in your order; Preview while seeking; Choose how live TV starts; errors; changes  | `player.md`, `settings.md`                      |
 | [x]     | Cinematic title pages, remappable remote keys, Netflix-style TV search + Popular                                                                | `screens`: Cinematic title pages; Your remote, your shortcuts; Search with the remote (wording updated 2026-12-16)                                                    | `home.md`, `tv.md`, `large-screens.md`          |
 | [x]     | List picker, tidy names (single entry), multi-select, profile menu + Incognito                                                                  | `family`: A quicker list picker; Tidy channel names; Save several channels together; Profile shortcuts and Incognito                                                  | `lists.md`, `profiles.md`                       |
@@ -21,13 +21,13 @@ The source of the landing page's Everything in Tuned and `/features.json` is [fe
 
 ## Guides and comparisons (2026-12-16)
 
-| Covered | Surface                                                                                                                                                        |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [x]     | Guides updated: For you / Custom Home, find movies and shows, subtitles, never miss a game, Android TV, organize a huge playlist, profiles                     |
-| [x]     | All 24 `posts/vs/` comparisons: shared "More of Tuned today" mentions For you, skip recap and similar titles; hide individual channels in playlist polish line |
-| [x]     | Duplicate "Tidy channel names" removed from `features.mjs`                                                                                                     |
-| [ ]     | Optional later: short SEO post for `/simulator` (product page already exists; not required for feature coverage)                                               |
-| [ ]     | Competitor source rechecks when a post is about six months old (`website.md`)                                                                                  |
+| Covered | Surface                                                                                                                                            |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [x]     | Guides updated: For you / Custom Home, find movies and shows, subtitles, never miss a game, Android TV, organize a huge playlist, profiles         |
+| [x]     | All 24 `posts/vs/` comparisons: shared "More of Tuned today" mentions For you and similar titles; hide individual channels in playlist polish line |
+| [x]     | Duplicate "Tidy channel names" removed from `features.mjs`                                                                                         |
+| [ ]     | Optional later: short SEO post for `/simulator` (product page already exists; not required for feature coverage)                                   |
+| [ ]     | Competitor source rechecks when a post is about six months old (`website.md`)                                                                      |
 
 ## Availability and promotion checklist
 

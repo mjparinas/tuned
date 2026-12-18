@@ -182,8 +182,10 @@ export const LESSONS = [
             { t: "season-1", say: "Real episode names and pictures, never just S1 E1. Tap <b>Season 2</b> to see what's new." },
             { t: "epw-1-0", say: "Tap the tick on <b>Breakwater</b> to mark it watched. Seasons and whole shows work too." },
             { t: "ep-1-1", say: "Play <b>The Night Ferry</b>." },
-            { t: "skip-recap", say: "Tap <b>Skip recap</b>. Tuned learns each show's recap and intro from your skips." },
-            { t: "skip-intro", say: "And <b>Skip intro</b>. On a TV, the remote lands on the button so OK alone skips." },
+            {
+                t: "skip-intro",
+                say: "Tap <b>Skip intro</b>. Tuned learns each show's intro from your skips. On a TV, the remote lands on the button so OK alone skips.",
+            },
             { t: "next-episode", say: "When the credits roll, Next episode counts down. Tap it." },
         ],
     },

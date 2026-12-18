@@ -53,7 +53,8 @@ class SettingsRestoreTest {
 
     @Test
     fun openOnSeedsOnceFromALegacyBackupThenStaysLocal() = runBlocking {
-        // Fresh device: no local Open on yet; an older backup still carries the synced value.
+        // Another test's update() may have left start_tab as the HOME default; that is not a local Open on choice.
+        // An older backup that still carries the synced value seeds once.
         settings.restore(mapOf("start_tab" to StartTab.LIVE.name, "movie_sort" to TitleSort.Order.TITLE.name))
         assertEquals(StartTab.LIVE, settings.settings.first().startTab)
         assertEquals(TitleSort.Order.TITLE, settings.settings.first().movieSort)
@@ -67,8 +68,18 @@ class SettingsRestoreTest {
 
     @Test
     fun openOnKeepsAnExistingLocalChoiceInsteadOfReseeding() = runBlocking {
+        // Changing Open on marks it chosen on this device, so a legacy backup value stays out.
         settings.update { it.copy(startTab = StartTab.FAVOURITES) }
         settings.restore(mapOf("start_tab" to StartTab.LIVE.name))
         assertEquals(StartTab.FAVOURITES, settings.settings.first().startTab)
+    }
+
+    @Test
+    fun openOnStillSeedsWhenAPriorSaveLeftOnlyTheDefault() = runBlocking {
+        // update() writes every field, including start_tab = HOME; that must not block the one-shot seed.
+        settings.update { it.copy(movieSort = TitleSort.Order.TITLE) }
+        assertEquals(StartTab.HOME, settings.settings.first().startTab)
+        settings.restore(mapOf("start_tab" to StartTab.LIVE.name))
+        assertEquals(StartTab.LIVE, settings.settings.first().startTab)
     }
 }

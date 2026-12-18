@@ -381,7 +381,7 @@ ${S.toast ? `<div class="s-toast" aria-hidden="true">${esc(S.toast.text)}${S.toa
             ep,
             dur: 2400 + ep * 60,
             pos: Math.round((S.progress[key] ?? 0) * 2400),
-            skip: ep > 0 || season > 0 ? "recap" : "intro",
+            skip: "intro",
         });
         if (!x) S.player = null;
     };
@@ -924,14 +924,9 @@ ${S.toast ? `<div class="s-toast" aria-hidden="true">${esc(S.toast.text)}${S.toa
                 nextEpisode();
                 break;
             case "skip":
-                if (p.skip === "recap") {
-                    p.skip = "intro";
-                    p.pos = 75;
-                } else {
-                    p.skip = null;
-                    p.pos = 140;
-                    p.creditsIn = tick + 5;
-                }
+                p.skip = null;
+                p.pos = 140;
+                p.creditsIn = tick + 5;
                 break;
             case "retry":
                 p.error = null;
