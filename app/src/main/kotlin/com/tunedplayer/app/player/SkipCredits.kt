@@ -87,7 +87,7 @@ internal class SkipCredits(
         // the countdown to it is ([NextEpisodeCountdown]).
         val counting = p != null && !p.pauseAtEndOfMediaItems && p.inNextCountdown()
         val nextShown = counting || (playerView?.isControllerFullyVisible == true && p?.nearEpisodeEnd() == true)
-        // playWhenReady (not isPlaying): same as Skip recap — do not flicker the offer across a rebuffer.
+        // playWhenReady (not isPlaying): do not flicker the offer across a rebuffer.
         val show =
             !otherShowing && key != null && p != null && p.playWhenReady && p.hasNextMediaItem() && !nextShown &&
                 CreditsSkip.showButton(p.currentPosition, durationMs, length)

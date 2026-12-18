@@ -4,7 +4,6 @@ import type { Item } from "@tuned/shared";
 import { visible, type Hiding } from "@tuned/shared/filters";
 import { DEFAULT_SKIP_CREDITS_MS, isSkipCreditsMs } from "@tuned/shared/credits";
 import { DEFAULT_SKIP_INTRO_MS, isSkipIntroMs } from "@tuned/shared/intro";
-import { DEFAULT_SKIP_RECAP_MS, isSkipRecapMs } from "@tuned/shared/recap";
 import { firstOfEachTitle } from "@tuned/shared/library-copies";
 import { blocks, isLocked, locksFromWire } from "@tuned/shared/locks";
 import { forKids } from "@tuned/shared/profiles";
@@ -39,8 +38,6 @@ export interface BrowsePrefs extends SmallSettings {
     autoSubtitles: boolean;
     /** Settings › Skip intro button length in ms (0 = Off); Android default 85 s. */
     skipIntroMs: number;
-    /** Settings › Skip recap button length in ms (0 = Off); Android default 75 s. */
-    skipRecapMs: number;
     /** Settings › Skip credits button length in ms (0 = Off); Android default 30 s. */
     skipCreditsMs: number;
     /** Settings › Play next episode automatically. */
@@ -74,7 +71,6 @@ export const DEFAULT_BROWSE: BrowsePrefs = {
     captionLanguage: "",
     autoSubtitles: true,
     skipIntroMs: DEFAULT_SKIP_INTRO_MS,
-    skipRecapMs: DEFAULT_SKIP_RECAP_MS,
     skipCreditsMs: DEFAULT_SKIP_CREDITS_MS,
     autoPlayNext: true,
     pinnedGroups: "",
@@ -105,7 +101,6 @@ export function browsePrefs(saved: Partial<BrowsePrefs> | null | undefined): Bro
         captionLanguage: typeof saved?.captionLanguage === "string" ? saved.captionLanguage : DEFAULT_BROWSE.captionLanguage,
         autoSubtitles: saved?.autoSubtitles !== false,
         skipIntroMs: isSkipIntroMs(saved?.skipIntroMs) ? saved.skipIntroMs : DEFAULT_BROWSE.skipIntroMs,
-        skipRecapMs: isSkipRecapMs(saved?.skipRecapMs) ? saved.skipRecapMs : DEFAULT_BROWSE.skipRecapMs,
         skipCreditsMs: isSkipCreditsMs(saved?.skipCreditsMs) ? saved.skipCreditsMs : DEFAULT_BROWSE.skipCreditsMs,
         autoPlayNext: saved?.autoPlayNext !== false,
         pinnedGroups: typeof saved?.pinnedGroups === "string" ? saved.pinnedGroups : DEFAULT_BROWSE.pinnedGroups,

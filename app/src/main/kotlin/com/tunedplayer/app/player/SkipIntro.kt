@@ -16,7 +16,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.ContentKind
 import com.tunedplayer.app.core.IntroSkip
-import com.tunedplayer.app.core.RecapSkip
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.db.ItemEntity
@@ -29,9 +28,9 @@ import kotlinx.coroutines.isActive
  * The "Skip intro" button on episodes (see [IntroSkip]): it shows near the start, at the bottom right, and jumps past
  * the intro. On a bare picture it stays for [IntroSkip.AUTO_HIDE_MS] (Netflix's six seconds), then only with the player
  * controls while the intro is still playing. A skip forward by hand near the start hides it for the rest of the episode
- * and teaches Tuned where this show's intro is, for its next episodes ([IntroSkip.Lesson]). It also owns [SkipRecap] and
- * [SkipCredits], the same button for the mid-open and the end of an episode, so the player wires up one feature for all
- * three and they never fight for the corner.
+ * and teaches Tuned where this show's intro is, for its next episodes ([IntroSkip.Lesson]). It also owns [SkipCredits],
+ * the same button for the end of an episode, so the player wires up one feature for both and they never fight for the
+ * corner.
  */
 class SkipIntro(
     private val activity: ComponentActivity,
@@ -57,13 +56,9 @@ class SkipIntro(
     private var controlsVisible = false
 
     private val button = skipButton(activity, R.string.skip_intro, ::focusColour, ::skip)
-    private val recap =
-        SkipRecap(activity, player, current, ::focusColour, { settings().skipRecapMs }) {
-            RecapSkip.introEndMs(intro, settings().skipIntroMs)
-        }
     private val credits = SkipCredits(activity, player, current, ::focusColour) { settings().skipCreditsMs }
 
-    /** Learns from seeks the person makes; the button's own jump doesn't count. Mid-open seeks go to [SkipRecap]. */
+    /** Learns from seeks the person makes; the button's own jump doesn't count. */
     val listener =
         object : Player.Listener {
             override fun onPositionDiscontinuity(
@@ -81,10 +76,6 @@ class SkipIntro(
                 if (player()?.playbackState == Player.STATE_IDLE) return
                 val from = oldPosition.positionMs
                 val to = newPosition.positionMs
-                val introEnd = RecapSkip.introEndMs(intro, settings().skipIntroMs)
-                // Mid-open (after the intro we know, or past the 15 s gap when none) teaches recap, not intro.
-                val afterIntro = from >= introEnd + if (introEnd == 0L) RecapSkip.AFTER_INTRO_MS else 0L
-                if (afterIntro && recap.onSeek(from, to)) return
                 val key = showKey ?: return
                 if (!lesson.seek(from, to)) return
                 val keep = lesson.intro ?: intro
@@ -94,7 +85,6 @@ class SkipIntro(
 
     fun attach(root: FrameLayout) {
         root.addSkipButton(button)
-        recap.attach(root)
         credits.attach(root)
         activity.lifecycleScope.launchSafely("SkipIntro") {
             while (isActive) {
@@ -109,7 +99,6 @@ class SkipIntro(
         val raised = visibility == View.VISIBLE
         controlsVisible = raised
         button.setSkipBottom(raised)
-        recap.setSkipBottom(raised)
         credits.setSkipBottom(raised)
     }
 
@@ -133,8 +122,7 @@ class SkipIntro(
         val p = player()
         val offer = IntroSkip.intro(intro, settings().skipIntroMs)
         val positionMs = p?.currentPosition ?: -1L
-        // Position-only: a rebuffer clears isPlaying, but the playhead is still in the intro — keep the auto-hide clock
-        // and keep Skip recap stepped aside so it does not flash back when buffering ends.
+        // Position-only: a rebuffer clears isPlaying, but the playhead is still in the intro — keep the auto-hide clock.
         val inWindow =
             key != null && !lesson.skipped && p != null &&
                 !(p.hasNextMediaItem() && p.nearEpisodeEnd()) && IntroSkip.showButton(positionMs, offer)
@@ -144,10 +132,8 @@ class SkipIntro(
         val shownForMs = offerSinceElapsed?.let { now - it } ?: 0L
         val introShow = inWindow && wantPlay && IntroSkip.showOffer(positionMs, offer, shownForMs, controlsVisible)
         button.setSkipVisible(introShow)
-        // Recap steps aside for the whole intro window, even after the button auto-hides or a rebuffer.
-        val recapShow = recap.update(inWindow)
-        // Credits steps aside while intro or recap is up (they don't overlap in time, but the guard keeps one corner).
-        credits.update(inWindow || recapShow)
+        // Credits steps aside while intro is up (they don't overlap in time, but the guard keeps one corner).
+        credits.update(inWindow)
     }
 
     private fun skip() {
@@ -168,8 +154,8 @@ class SkipIntro(
 private const val SKIP_BACKGROUND = 0x99000000.toInt()
 
 /**
- * Where Skip intro / Skip recap / Skip credits sit. Low on a bare picture (Melvin, 2026-12-15: the old mid-height
- * placement looked odd); raised above the seek bar when the player chrome is up.
+ * Where Skip intro / Skip credits sit. Low on a bare picture (Melvin, 2026-12-15: the old mid-height placement looked
+ * odd); raised above the seek bar when the player chrome is up.
  */
 internal object SkipPlacement {
     const val BOTTOM_BARE_DP = 32
@@ -178,7 +164,7 @@ internal object SkipPlacement {
     fun bottomDp(controlsVisible: Boolean): Int = if (controlsVisible) BOTTOM_CONTROLS_DP else BOTTOM_BARE_DP
 }
 
-/** The look Skip intro, Skip recap and Skip credits share: a quiet outlined label over the picture, hidden until it applies. */
+/** The look Skip intro and Skip credits share: a quiet outlined label over the picture, hidden until it applies. */
 internal fun skipButton(
     activity: ComponentActivity,
     label: Int,
