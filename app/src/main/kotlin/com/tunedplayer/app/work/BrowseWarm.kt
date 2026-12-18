@@ -49,6 +49,10 @@ class BrowseWarm(
     private var focusJob: Job? = null
     private var pickJob: Job? = null
     private var homeJob: Job? = null
+
+    /** Until this time, [warmHome] skips Movies/Shows Room+TMDB work that [warmPick] already did. */
+    @Volatile
+    private var vodWarmedUntilMs = 0L
     private val artSlots = Semaphore(ART_PARALLEL)
     private val lightArtSlots = Semaphore(ART_PARALLEL_LIGHTER)
 
@@ -107,6 +111,7 @@ class BrowseWarm(
                                     .getOrDefault(emptyList())
                             }
                         enqueueArt(logos + posters)
+                        vodWarmedUntilMs = System.currentTimeMillis() + VOD_WARM_TTL_MS
                         if (!Lighter.on.value && deps.online()) {
                             deps.quietStart.await()
                             if (deps.watching() || !enabled()) return@coroutineScope
@@ -122,7 +127,7 @@ class BrowseWarm(
 
     /**
      * Home has drawn: keep warming sibling tabs' Room pages and (after Quiet start) fill missing TMDB for the first
-     * Movies/Shows pages when Lighter is off.
+     * Movies/Shows pages when Lighter is off. Skips Movies/Shows work that [warmPick] just did.
      */
     fun warmHome() {
         homeJob?.cancel()
@@ -131,27 +136,35 @@ class BrowseWarm(
                 if (!enabled()) return@launchSafely
                 attempt(TAG, "Couldn't warm Home's sibling tabs") {
                     val db = deps.db()
+                    val skipVod = System.currentTimeMillis() < vodWarmedUntilMs
                     coroutineScope {
                         val warm = db.browseWarm()
-                        val movies = async { warm.warmArt(ContentKind.MOVIE.code, PAGE) }
-                        val shows = async { warm.warmShowArt(PAGE) }
+                        val movies = if (skipVod) null else async { warm.warmArt(ContentKind.MOVIE.code, PAGE) }
+                        val shows = if (skipVod) null else async { warm.warmShowArt(PAGE) }
                         val live = async { warm.warmArt(ContentKind.LIVE.code, PAGE) }
-                        async { warm.warmGroups(ContentKind.MOVIE.code, CHIP_LIMIT) }.await()
-                        async { warm.warmShowGroups(CHIP_LIMIT) }.await()
+                        if (!skipVod) {
+                            async { warm.warmGroups(ContentKind.MOVIE.code, CHIP_LIMIT) }.await()
+                            async { warm.warmShowGroups(CHIP_LIMIT) }.await()
+                        }
                         async { warm.warmGroups(ContentKind.LIVE.code, CHIP_LIMIT) }.await()
-                        val filmRows = movies.await()
-                        val showRows = shows.await()
+                        val filmRows = movies?.await().orEmpty()
+                        val showRows = shows?.await().orEmpty()
                         val liveRows = live.await()
                         val logos =
                             filmRows.mapNotNull { it.logo } + showRows.mapNotNull { it.logo } + liveRows.mapNotNull { it.logo }
                         val keys =
                             filmRows.map { "movie|${it.name}" } + showRows.map { "tv|${it.showName}" }
                         val posters =
-                            keys.chunked(POSTER_BATCH).flatMap { batch ->
-                                attempt(TAG, "Couldn't read cached posters") { db.metadata().posters(batch) }
-                                    .getOrDefault(emptyList())
+                            if (keys.isEmpty()) {
+                                emptyList()
+                            } else {
+                                keys.chunked(POSTER_BATCH).flatMap { batch ->
+                                    attempt(TAG, "Couldn't read cached posters") { db.metadata().posters(batch) }
+                                        .getOrDefault(emptyList())
+                                }
                             }
                         enqueueArt(logos + posters)
+                        if (skipVod) return@coroutineScope
                         deps.quietStart.await()
                         if (deps.watching() || Lighter.on.value || !deps.online() || !enabled()) return@coroutineScope
                         fillTmdb(
@@ -235,6 +248,9 @@ class BrowseWarm(
         private const val TAG = "BrowseWarm"
         const val PAGE = 120
         private const val CHIP_LIMIT = 80
+
+        /** How long after [warmPick] that [warmHome] skips repeating Movies/Shows warm. */
+        private const val VOD_WARM_TTL_MS = 60_000L
         private const val POSTER_BATCH = 40
         private const val TMDB_CAP = 40
         private const val TMDB_PARALLEL = 2

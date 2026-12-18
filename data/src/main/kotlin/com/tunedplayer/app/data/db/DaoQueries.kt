@@ -92,31 +92,11 @@ internal const val HIDDEN_CHANNEL_I = "AND i.id NOT IN (SELECT itemId FROM hidde
 internal const val HIDDEN_CHANNEL = "AND id NOT IN (SELECT itemId FROM hidden_channels)"
 
 /**
- * Live Events: sports and pay-per-view channels by name or category, a quick first cut that
- * [com.tunedplayer.app.core.EventChannels] then decides on.
+ * Live Events: sports and pay-per-view channels tagged at import ([ItemTags.SPORTY]), a quick first cut that
+ * [com.tunedplayer.app.core.EventChannels] then decides on. Caches that predate the bit get it from
+ * [ItemTagsFill.fillSportyIfMissing] after Quiet start.
  */
-internal const val SPORTY_I =
-    "AND (" +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*sport*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*ppv*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*event*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*ufc*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*espn*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*dazn*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*tsn*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*bein*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*nfl*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*nba*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*nhl*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*mlb*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*f1*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*fight*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*boxing*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*wwe*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*golf*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*tennis*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*cricket*' OR " +
-        "(lower(i.groupName) || ' ' || i.searchName) GLOB '*rugby*')"
+internal const val SPORTY_I = "AND (i.tags & ${ItemTags.SPORTY}) != 0"
 
 /** [KIDS_ONLY_I] for the per-show table, which has groups but no channel names. */
 internal const val KIDS_ONLY_S =

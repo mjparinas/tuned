@@ -2,6 +2,7 @@ package com.tunedplayer.app.data
 
 import com.tunedplayer.app.core.StableId
 import com.tunedplayer.app.data.db.TunedDatabase
+import com.tunedplayer.app.data.db.offMain
 
 /**
  * Whole shows as favourites (Melvin, 2026-11-27: "I can't seem to add actual full TV shows to the favorites list … I'm
@@ -13,15 +14,26 @@ import com.tunedplayer.app.data.db.TunedDatabase
 object FavouriteShows {
     fun id(showKey: String): Long = StableId.show(showKey)
 
-    /** The keys of the shows among [favourites] (favourite ids of any kind), for the Shows tab's Favourites. */
+    /**
+     * The keys of the shows among [favourites] (favourite ids of any kind), for the Shows tab's Favourites.
+     * Streams show keys and stops once every favourite id is matched, so a small favourites set never materialises
+     * every show key first.
+     */
     suspend fun keys(
         db: TunedDatabase,
         favourites: Set<Long>,
     ): List<String> {
         if (favourites.isEmpty()) return emptyList()
-        return db
-            .shows()
-            .showKeys()
-            .filter { id(it) in favourites }
+        return offMain {
+            val want = favourites.toMutableSet()
+            val found = ArrayList<String>(minOf(want.size, 64))
+            db.openHelper.readableDatabase.query("SELECT DISTINCT showKey FROM show_groups").use { c ->
+                while (c.moveToNext() && want.isNotEmpty()) {
+                    val key = c.getString(0)
+                    if (want.remove(id(key))) found += key
+                }
+            }
+            found
+        }
     }
 }

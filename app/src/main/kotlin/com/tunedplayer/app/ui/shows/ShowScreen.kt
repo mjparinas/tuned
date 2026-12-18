@@ -100,6 +100,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -160,6 +161,13 @@ class ShowViewModel(
             .flatMapLatest { k -> if (k == null) MutableStateFlow(emptyList()) else db.items().episodes(k) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    private val visibleSeason = MutableStateFlow<Int?>(null)
+
+    /** Which season tab is on screen — progress is loaded for that season only. */
+    fun selectSeason(season: Int?) {
+        visibleSeason.value = season
+    }
+
     private val seasonInfo = MutableStateFlow<Map<String, Map<Int, EpisodeInfo>>>(emptyMap())
     private val askedSeasons = mutableSetOf<String>()
 
@@ -184,8 +192,9 @@ class ShowViewModel(
     }
 
     val progress: StateFlow<Map<Long, HistoryEntity>> =
-        episodes
-            .flatMapLatest { list -> db.library().progressFor(list.map { it.id }) }
+        combine(episodes, visibleSeason) { list, season ->
+            list.filter { season == null || (it.season ?: 1) == season }.map { it.id }
+        }.flatMapLatest { ids -> db.library().progressFor(ids) }
             .map { rows -> rows.associateBy { it.itemId } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 }
@@ -216,6 +225,7 @@ fun ShowScreen(
     val seasons = episodes.map { it.season ?: 1 }.distinct().sorted()
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val season = seasons.getOrNull(selected.coerceAtMost((seasons.size - 1).coerceAtLeast(0)))
+    LaunchedEffect(season) { vm.selectSeason(season) }
 
     val tmdbId = metadata?.tmdbId
     LaunchedEffect(tmdbId, season) {

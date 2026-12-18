@@ -47,21 +47,21 @@ export function POST(request) {
                 fillScores: full && Boolean(keys.mdblist),
             });
             if (todo.length && !(await hitLimit("rl:meta-upstream", UPSTREAM_PER_HOUR))) {
-                const filled = [];
-                for (const item of todo) {
-                    try {
-                        if (item.kind === "miss") {
-                            const row = await fetchForKey(item.key, keys, { full });
-                            if (row) filled.push(row);
-                        } else if (item.kind === "incomplete") {
-                            const row = await enrichIncomplete(item.row, keys);
-                            if (row) filled.push(row);
-                        }
-                    } catch (e) {
-                        if (e?.status === 429) break;
-                        await reportError(e, "metadata/lookup fill");
-                    }
-                }
+                // Small todo set (≤ MAX_FILL_PER_LOOKUP): fill in parallel so a cold Top rated batch isn't
+                // strictly sequential on the upstream.
+                const filled = (
+                    await Promise.all(
+                        todo.map(async (item) => {
+                            try {
+                                if (item.kind === "miss") return await fetchForKey(item.key, keys, { full });
+                                if (item.kind === "incomplete") return await enrichIncomplete(item.row, keys);
+                            } catch (e) {
+                                if (e?.status !== 429) await reportError(e, "metadata/lookup fill");
+                            }
+                            return null;
+                        }),
+                    )
+                ).filter(Boolean);
                 if (filled.length) {
                     await contributeRows(filled);
                     for (const row of await lookupRows(filled.map((r) => r.key))) byKey.set(row.key, row);

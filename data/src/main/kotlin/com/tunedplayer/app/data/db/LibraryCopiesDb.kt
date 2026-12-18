@@ -120,24 +120,39 @@ object LibraryCopiesDb {
 
     private fun refillFilms(db: TunedDatabase) {
         val sql = db.openHelper.writableDatabase
-        val rows =
-            sql
-                .query("SELECT id, name, year, sortOrder FROM items WHERE kind = 1")
-                .use { c ->
-                    buildList {
-                        while (c.moveToNext()) {
-                            add(
-                                Film(
-                                    c.getLong(0),
-                                    c.getString(1),
-                                    if (c.isNull(2)) null else c.getInt(2),
-                                    c.getInt(3),
-                                ),
-                            )
-                        }
-                    }
-                }
-        val groups = LibraryCopies.qualityGroups(rows, Film::name, Film::year, Film::sortOrder, Film::id)
+        // Pass 1: count titles that share a quality key. Singletons never enter the Film heap.
+        val counts = HashMap<String, Int>()
+        sql.query("SELECT name, year FROM items WHERE kind = 1").use { c ->
+            while (c.moveToNext()) {
+                val key = LibraryCopies.key(c.getString(0), if (c.isNull(1)) null else c.getInt(1))
+                if (key.isEmpty()) continue
+                counts[key] = (counts[key] ?: 0) + 1
+            }
+        }
+        val multi = counts.filterValues { it > 1 }.keys
+        if (multi.isEmpty()) {
+            db.runInTransaction { sql.execSQL("DELETE FROM `$FILMS`") }
+            AppLog.i(TAG) { "Grouped 0 film quality sets" }
+            return
+        }
+        // Pass 2: load only films whose key has siblings.
+        val byKey = LinkedHashMap<String, MutableList<Film>>()
+        sql.query("SELECT id, name, year, sortOrder FROM items WHERE kind = 1").use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1)
+                val year = if (c.isNull(2)) null else c.getInt(2)
+                val key = LibraryCopies.key(name, year)
+                if (key !in multi) continue
+                byKey.getOrPut(key) { mutableListOf() }.add(Film(c.getLong(0), name, year, c.getInt(3)))
+            }
+        }
+        val groups =
+            byKey.values.mapNotNull { group ->
+                val unique = group.distinctBy { it.id }
+                if (unique.size < 2) return@mapNotNull null
+                val rep = LibraryCopies.pickRep(unique, Film::name, Film::sortOrder) ?: return@mapNotNull null
+                listOf(rep) + unique.filter { it.id != rep.id }
+            }
         db.runInTransaction {
             sql.execSQL("DELETE FROM `$FILMS`")
             sql.compileStatement("INSERT INTO `$FILMS` (itemId, groupKey, picture, hidden) VALUES (?, ?, ?, ?)").use { insert ->

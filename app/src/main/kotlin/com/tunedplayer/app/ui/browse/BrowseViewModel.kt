@@ -33,6 +33,7 @@ import com.tunedplayer.app.data.db.GroupCount
 import com.tunedplayer.app.data.db.GuideSearchIndex
 import com.tunedplayer.app.data.db.HiddenChannelEntity
 import com.tunedplayer.app.data.db.ItemEntity
+import com.tunedplayer.app.data.db.ItemTagsFill
 import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ListCounts
 import com.tunedplayer.app.data.db.ListEntity
@@ -149,10 +150,16 @@ class BrowseViewModel(
     private val items = container.db.items()
 
     init {
-        // The account's status (connections in use, expiry), so the player and Settings never wait for it.
-        viewModelScope.launchSafely("BrowseViewModel") { container.account.refreshIfOld() }
-        // Sports, PPV and event channels are never hidden as dead: bring back any hidden before that rule, or renamed since.
-        viewModelScope.launchSafely("BrowseViewModel") { container.channelScan.releaseEventChannels() }
+        // Account status and scan unhide wait for Quiet start so they never compete with the first frame's Room reads.
+        viewModelScope.launchSafely("BrowseViewModel") {
+            container.quietStart.await()
+            container.account.refreshIfOld()
+        }
+        viewModelScope.launchSafely("BrowseViewModel") {
+            container.quietStart.await()
+            // Sports, PPV and event channels are never hidden as dead: bring back any hidden before that rule, or renamed since.
+            container.channelScan.releaseEventChannels()
+        }
         // Catching up an old cache, once, in the background, after the first screen is up (Quiet start). Each helper
         // runs its SQL off the screen thread itself (data/db/OffMain.kt).
         viewModelScope.launchSafely("BrowseViewModel") {
@@ -161,6 +168,8 @@ class BrowseViewModel(
             attempt("BrowseViewModel", "Watch later into Favourites failed") { WatchLaterFold.fold(container.db) }
             // A cache from before channel numbers: number it.
             ChannelNumbers.fillIfMissing(container.db)
+            // Live Events sporty bit for caches that predate ItemTags.SPORTY.
+            ItemTagsFill.fillSportyIfMissing(container.db)
             // A cache from before the Movies and Shows sorts: work out its titles and years.
             SortFields.fillIfMissing(container.db)
             // A sort chosen before its times and ratings were read: read them now rather than at the next refresh.

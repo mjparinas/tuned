@@ -17,13 +17,14 @@ import kotlinx.coroutines.yield
  * Shared batch TMDB lookup runner for [TitleRatings] and [TitleGenres]: holds the single-flight [Mutex], publishes
  * [progress], looks up titles [AT_ONCE] at a time, backs off on 429s, retries a mixed chunk briefly before skipping
  * titles that refuse to answer (so a flaky title never freezes the bar mid-count), and applies results to SQLite
- * periodically and on finish.
+ * periodically and on finish — only for titles that answered since the last apply, so a huge catalogue is not
+ * rewritten every few seconds.
  */
 internal class MetadataBatchFiller(
     private val tag: String,
     private val lookupError: String,
     private val stopLabel: String,
-    private val applyAll: suspend () -> Unit,
+    private val applyNames: suspend (names: List<String>, tv: Boolean) -> Unit,
     private val ask: suspend (name: String, tv: Boolean) -> RatingAsk,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
@@ -70,6 +71,7 @@ internal class MetadataBatchFiller(
         var failedInARow = 0
         var rateLimitedInARow = 0
         var applied = startedAt
+        val dirty = ArrayList<String>()
         running.value = TitleRatings.Progress(tv, 0, names.size, startedAt)
         var index = 0
         while (index < names.size) {
@@ -87,10 +89,17 @@ internal class MetadataBatchFiller(
             val rateLimited = results.any { it == RatingAsk.RATE_LIMITED }
             val allAnswered = results.all { it == RatingAsk.ANSWERED }
             val anyAnswered = results.any { it == RatingAsk.ANSWERED }
+
+            fun noteAnswered() {
+                for (i in chunk.indices) {
+                    if (results[i] == RatingAsk.ANSWERED) dirty += chunk[i]
+                }
+            }
             when {
                 allAnswered -> {
                     failedInARow = 0
                     rateLimitedInARow = 0
+                    noteAnswered()
                     index = end
                     done = index
                     running.value = TitleRatings.Progress(tv, done, names.size, startedAt)
@@ -118,6 +127,7 @@ internal class MetadataBatchFiller(
                         AppLog.i(tag) {
                             "Skipping $skipped title(s) that aren't answering; resume at $end of ${names.size}"
                         }
+                        noteAnswered()
                         index = end
                         done = index
                         running.value = TitleRatings.Progress(tv, done, names.size, startedAt)
@@ -140,12 +150,13 @@ internal class MetadataBatchFiller(
             }
             // The list updates as answers land, every few seconds rather than with each one, so it doesn't jump.
             val now = nowMs()
-            if (now - applied >= APPLY_EVERY_MS) {
-                applyAll()
+            if (dirty.isNotEmpty() && now - applied >= APPLY_EVERY_MS) {
+                applyNames(dirty.toList(), tv)
+                dirty.clear()
                 applied = now
             }
         }
-        applyAll()
+        if (dirty.isNotEmpty()) applyNames(dirty, tv)
     }
 
     companion object {

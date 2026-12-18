@@ -75,6 +75,7 @@ interface ShowDao {
             langs,
             genreMask,
             "HAVING MAX(s.rating) IS NOT NULL ORDER BY MAX(s.rating) DESC, MIN(s.sortOrder)",
+            withNewCount = false,
         ),
     )
 
@@ -345,6 +346,11 @@ internal const val SHOWS_TAB =
     "SELECT s.showKey, MIN(s.showName) AS showName, MAX(s.logo) AS logo, MIN(s.groupName) AS groupName, " +
         "SUM(s.episodes) AS episodes, $SHOWS_TAB_NEW FROM show_groups s $SHOWS_TAB_WHERE GROUP BY s.showKey"
 
+/** [SHOWS_TAB] without the unseen-episode count — For you popular / genre shelves. */
+internal const val SHOWS_SHELF =
+    "SELECT s.showKey, MIN(s.showName) AS showName, MAX(s.logo) AS logo, MIN(s.groupName) AS groupName, " +
+        "SUM(s.episodes) AS episodes, 0 AS newEpisodes FROM show_groups s $SHOWS_TAB_WHERE GROUP BY s.showKey"
+
 /**
  * [SHOWS_TAB] when every show has one row in [ShowGroupEntity] (one category, one country), as in most playlists: the
  * same rows without grouping, so each sort reads its index and stops at the page instead of grouping every show.
@@ -352,7 +358,10 @@ internal const val SHOWS_TAB =
 internal const val SHOWS_TAB_FLAT =
     "SELECT s.showKey, s.showName, s.logo, s.groupName, s.episodes, $SHOWS_TAB_NEW FROM show_groups s $SHOWS_TAB_WHERE"
 
-/** Use the same binding as browse so each shelf can handle large hidden lists on older TVs. */
+/**
+ * Use the same binding as browse so each shelf can handle large hidden lists on older TVs.
+ * [withNewCount] false skips the correlated unseen-episode count (popular / genre shelves don't need it).
+ */
 private fun shelfQuery(
     hidden: List<String>,
     adult: Boolean,
@@ -360,7 +369,9 @@ private fun shelfQuery(
     langs: List<String>,
     genreMask: Int,
     order: String,
+    withNewCount: Boolean = true,
 ): SupportSQLiteQuery {
     val args = mapOf("hidden" to hidden, "adult" to adult, "group" to group, "langs" to langs, "genreMask" to genreMask)
-    return SqlArgs.query("$SHOWS_TAB $order LIMIT $HOME_SHELF", args)
+    val select = if (withNewCount) SHOWS_TAB else SHOWS_SHELF
+    return SqlArgs.query("$select $order LIMIT $HOME_SHELF", args)
 }
