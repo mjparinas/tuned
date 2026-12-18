@@ -1,5 +1,6 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.Espn
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.SharedSports
 import kotlinx.coroutines.test.runTest
@@ -16,8 +17,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Live events falls through to TheSportsDB when Tuned's cache misses. Day lists are reused, answers stay on disk, and a
- * 429 pauses upstream asks rather than logging hundreds of 429s (device log 2026-12-14).
+ * Live events falls through to ESPN when Tuned's cache misses. One league board is reused, answers stay on disk, and a
+ * 429 pauses upstream asks rather than logging hundreds of failures (device log 2026-12-14).
  */
 class SportsRepositoryTest {
     private var clock = 1_000L
@@ -89,7 +90,7 @@ class SportsRepositoryTest {
         val sports = repo()
         val events = (1..40).map { event("Leafs vs Canucks $it", start = START) }
         val rows = sports.enrich(events)
-        assertTrue(hits.get() in 1..2, "one day-list ask before pause, got ${hits.get()}")
+        assertTrue(hits.get() in 1..2, "one scoreboard ask before pause, got ${hits.get()}")
         assertEquals(0, rows.size, "429 is not cached as a miss")
         val after = hits.get()
         sports.enrich(events)
@@ -107,10 +108,10 @@ class SportsRepositoryTest {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     hits.incrementAndGet()
                     val path = request.url.encodedPath
-                    if (path.contains("eventsday")) {
-                        return MockResponse.Builder().body(nhlDay(date)).build()
+                    if (path.contains("scoreboard")) {
+                        return MockResponse.Builder().body(nhlBoard(date)).build()
                     }
-                    return MockResponse.Builder().body("""{"events":null}""").build()
+                    return MockResponse.Builder().body("""{"events":[]}""").build()
                 }
             }
         val events =
@@ -119,8 +120,12 @@ class SportsRepositoryTest {
                 event("Boston Bruins vs Montreal Canadiens", start = START + 60_000L),
             )
         val rows = repo().enrich(events)
-        assertEquals(1, hits.get(), "one eventsday ask for both NHL fixtures")
+        assertEquals(1, hits.get(), "one scoreboard ask for both NHL fixtures")
         assertEquals(2, rows.values.count { it.found })
+        val leafs = rows.values.first { it.homeTeam == "Toronto Maple Leafs" }
+        assertEquals("4", leafs.homeScore)
+        assertEquals("2", leafs.awayScore)
+        assertEquals("4–2", leafs.scoreText())
     }
 
     @Test
@@ -130,7 +135,7 @@ class SportsRepositoryTest {
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     hits.incrementAndGet()
-                    return MockResponse.Builder().body(nhlDay(date)).build()
+                    return MockResponse.Builder().body(nhlBoard(date)).build()
                 }
             }
         val file = File.createTempFile("sports", ".json").also { it.deleteOnExit() }
@@ -141,7 +146,7 @@ class SportsRepositoryTest {
         val afterFirst = hits.get()
         assertTrue(afterFirst >= 1)
         val second = repo(SportsLocalCache(file)).enrich(listOf(e))
-        assertEquals(afterFirst, hits.get(), "disk hit skips TheSportsDB")
+        assertEquals(afterFirst, hits.get(), "disk hit skips ESPN")
         assertEquals(first[key]?.homeBadge, second[key]?.homeBadge)
     }
 
@@ -151,35 +156,65 @@ class SportsRepositoryTest {
             object : Dispatcher() {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     hits.incrementAndGet()
-                    return MockResponse.Builder().body("""{"events":null}""").build()
+                    return MockResponse.Builder().body("""{"events":[]}""").build()
                 }
             }
-        // Different calendar days so each fixture needs its own day list.
-        val events = (1..40).map { event("Arsenal vs Chelsea $it", start = START + it * 86_400_000L) }
+        // Different calendar days, one league each, so each fixture needs its own board (and the day before).
+        val events = (1..40).map { event("Arsenal vs Chelsea Premier League $it", start = START + it * 86_400_000L) }
         repo().enrich(events)
         assertTrue(
             hits.get() <= SportsRepository.MAX_UPSTREAM_PER_ENRICH * 2,
-            "at most day + search per capped fixture, got ${hits.get()}",
+            "primary day and the day before, capped, got ${hits.get()}",
         )
         assertTrue(hits.get() >= SportsRepository.MAX_UPSTREAM_PER_ENRICH, "fills up to the cap")
     }
 
-    private fun nhlDay(date: String): String =
+    @Test
+    fun aGameFiledOnTheUsDateIsFoundOnTheDayBefore() = runTest {
+        val date = SharedSports.cacheKey("x", START).substringAfterLast("|")
+        val prev = Espn.dayBefore(date)!!.replace("-", "")
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    hits.incrementAndGet()
+                    val body =
+                        if (request.url.queryParameter("dates") == prev) {
+                            nhlBoard(date)
+                        } else {
+                            """{"events":[]}"""
+                        }
+                    return MockResponse.Builder().body(body).build()
+                }
+            }
+        val rows = repo().enrich(listOf(event("Toronto Maple Leafs vs Vancouver Canucks", start = START)))
+        assertEquals(2, hits.get(), "empty UTC day, then the previous ESPN day")
+        assertEquals(true, rows.values.single().found)
+    }
+
+    private fun nhlBoard(date: String): String =
         """
-        {"events":[
+        {"leagues":[{"abbreviation":"NHL","season":{"year":2026}}],"events":[
           {
-            "idEvent":"1","strLeague":"NHL","strSeason":"2026",
-            "strHomeTeam":"Toronto Maple Leafs","strAwayTeam":"Vancouver Canucks",
-            "strHomeTeamBadge":"https://example/leafs.png","strAwayTeamBadge":"https://example/canucks.png",
-            "strTime":"19:00:00","strTimestamp":"${date}T19:00:00","strVenue":"Arena",
-            "strThumb":null,"strSport":"Ice Hockey","dateEvent":"$date"
+            "id":"1","date":"${date}T19:00:00Z",
+            "competitions":[{
+              "id":"1",
+              "status":{"type":{"state":"post","name":"STATUS_FINAL"}},
+              "competitors":[
+                {"homeAway":"home","score":"4","team":{"displayName":"Toronto Maple Leafs","logo":"https://example/leafs.png"}},
+                {"homeAway":"away","score":"2","team":{"displayName":"Vancouver Canucks","logo":"https://example/canucks.png"}}
+              ]
+            }]
           },
           {
-            "idEvent":"2","strLeague":"NHL","strSeason":"2026",
-            "strHomeTeam":"Boston Bruins","strAwayTeam":"Montreal Canadiens",
-            "strHomeTeamBadge":"https://example/bruins.png","strAwayTeamBadge":"https://example/habs.png",
-            "strTime":"19:00:00","strTimestamp":"${date}T19:00:00","strVenue":"Arena",
-            "strThumb":null,"strSport":"Ice Hockey","dateEvent":"$date"
+            "id":"2","date":"${date}T19:00:00Z",
+            "competitions":[{
+              "id":"2",
+              "status":{"type":{"state":"in","name":"STATUS_IN_PROGRESS"}},
+              "competitors":[
+                {"homeAway":"home","score":"1","team":{"displayName":"Boston Bruins","logo":"https://example/bruins.png"}},
+                {"homeAway":"away","score":"0","team":{"displayName":"Montreal Canadiens","logo":"https://example/habs.png"}}
+              ]
+            }]
           }
         ]}
         """.trimIndent()

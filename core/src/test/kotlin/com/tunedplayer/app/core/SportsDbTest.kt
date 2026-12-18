@@ -91,11 +91,4 @@ class SportsDbTest {
         assertTrue(SharedSports.isKey(key))
         assertEquals(false, SharedSports.isKey("movie|Dune"))
     }
-
-    @Test
-    fun `sportParam maps Events sports`() {
-        assertEquals("Soccer", SportsDb.sportParam(Events.Sport.SOCCER))
-        assertEquals("Ice_Hockey", SportsDb.sportParam(Events.Sport.HOCKEY))
-        assertNull(SportsDb.sportParam(Events.Sport.OTHER))
-    }
 }

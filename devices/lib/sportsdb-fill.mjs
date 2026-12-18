@@ -1,17 +1,20 @@
-// Fills shared sports schedules + badges from TheSportsDB when Tuned's cache misses
-// (docs/decisions/events.md). Free key by default; Premium later via THESPORTSDB_API_KEY.
+// Fills shared sports schedules, scores and badges from ESPN when Tuned's cache misses
+// (docs/decisions/events.md). One league scoreboard is reused across every fixture on that day.
+import { boardsFor, dayBefore, parseScoreboard, scoreboardUrl } from "./espn.mjs";
 import { extractPayload } from "./sportsdb-extract.mjs";
 import { parseKey } from "./sportsdb-cache.mjs";
 import { expandSides, sportFromTitle } from "./sportsdb-nicknames.mjs";
-import { eventsDayUrl, matchScore, parseSides, searchEventsUrl, sportParam, sportsDbKey } from "./sportsdb-query.mjs";
+import { matchScore, parseSides, sportParam } from "./sportsdb-query.mjs";
 
-/** Most upstream fills one lookup may start. */
+/** Most keys one lookup may fill. */
 export const MAX_FILL_PER_LOOKUP = 12;
-/** Shared TheSportsDB asks per hour across every account (Redis). */
+/** Most ESPN scoreboards one lookup may fetch. Seven soccer leagues plus the day before still fit. */
+export const MAX_BOARD_FETCHES = 16;
+/** Shared upstream lookups per hour across every account (Redis). */
 export const UPSTREAM_PER_HOUR = 800;
 
 /**
- * Infer a TheSportsDB `s=` sport from a guide title (mirrors Events.sportKind + TeamNicknames).
+ * Infer a sport name from a guide title (mirrors Events.sportKind + TeamNicknames).
  * @param {string} title
  * @returns {string | null}
  */
@@ -39,52 +42,72 @@ export function inferSport(title) {
 }
 
 /**
- * Fills one cache key from TheSportsDB (schedules + badges only — no live scores on free tier).
+ * Fills every [keys] entry from ESPN league scoreboards. A 403 or 429 stops the rest of the batch
+ * and does not store those keys as misses.
  *
- * @param {string} key
- * @param {{ key?: string, fetcher?: typeof fetch, now?: () => number }} [opts]
+ * @param {string[]} keys
+ * @param {{ fetcher?: typeof fetch, now?: () => number, budget?: number, cache?: Map<string, object[]> }} [opts]
  */
-export async function fetchForKey(key, opts = {}) {
+export async function fillKeys(keys, opts = {}) {
     const fetcher = opts.fetcher ?? fetch;
     const now = opts.now ?? Date.now;
-    const apiKey = opts.key ?? sportsDbKey();
-    const parsed = parseKey(key);
-    if (!parsed) return null;
+    const cache = opts.cache ?? new Map();
+    let budget = opts.budget ?? MAX_BOARD_FETCHES;
     const fetchedAt = Math.floor(now());
-    const rawSides = parseSides(parsed.title);
-    const sides = rawSides ? expandSides(rawSides) : null;
-    const sport = inferSport(parsed.title) || sportParam(null);
-    let best = null;
-    let bestScore = 0;
+    /** @type {Map<string, object[]>} */
+    const byDate = new Map();
+    for (const key of keys) {
+        const parsed = parseKey(key);
+        if (!parsed) continue;
+        const list = byDate.get(parsed.date) ?? [];
+        list.push({ key, title: parsed.title, date: parsed.date, sport: inferSport(parsed.title) });
+        byDate.set(parsed.date, list);
+    }
 
-    if (sport) {
-        const day = await loadEvents(eventsDayUrl(apiKey, parsed.date, sport), fetcher);
-        for (const event of day) {
-            const score = Math.max(matchScore(event, rawSides), matchScore(event, sides));
-            if (score > bestScore) {
-                bestScore = score;
-                best = event;
-            }
+    const rows = [];
+    let limited = false;
+    for (const [date, group] of byDate) {
+        if (limited || budget <= 0) break;
+        const boards = uniqueBoards(group);
+        if (boards.length === 0) {
+            for (const item of group) rows.push(miss(item.key, fetchedAt));
+            continue;
+        }
+        const primary = await pull(boards, date, fetcher, cache, budget);
+        budget = primary.budget;
+        limited = primary.limited;
+        let events = primary.events;
+        let askedAll = primary.finished && !limited;
+        let left = unmatched(group, date, events);
+        const prev = dayBefore(date);
+        if (left.length && askedAll && prev && budget > 0 && !limited) {
+            const second = await pull(boards, prev, fetcher, cache, budget);
+            budget = second.budget;
+            limited = second.limited;
+            events = events.concat(second.events);
+            askedAll = second.finished && !limited;
+            left = unmatched(left, date, events);
+        }
+        for (const item of group) {
+            if (left.includes(item)) continue;
+            const hit = best(item.title, date, events);
+            if (hit) rows.push(found(item.key, hit, fetchedAt));
+        }
+        if (askedAll && !limited) {
+            for (const item of left) rows.push(miss(item.key, fetchedAt));
         }
     }
+    return rows;
+}
 
-    if ((!best || bestScore < 2) && sides) {
-        const searched = await loadEvents(searchEventsUrl(apiKey, sides.left, sides.right), fetcher);
-        for (const event of searched) {
-            if (event.dateEvent && event.dateEvent !== parsed.date) continue;
-            const score = Math.max(matchScore(event, rawSides), matchScore(event, sides));
-            if (score > bestScore) {
-                bestScore = score;
-                best = event;
-            }
-        }
-    }
-
-    if (!best || bestScore < 1) {
-        return { key, found: false, fetchedAt, payload: { found: false } };
-    }
-    const payload = extractPayload(best, fetchedAt);
-    return { key, found: true, fetchedAt, payload };
+/**
+ * One key. Tests and a single miss use this; a lookup uses [fillKeys] so boards are shared.
+ * @param {string} key
+ * @param {{ fetcher?: typeof fetch, now?: () => number, key?: string }} [opts]
+ */
+export async function fetchForKey(key, opts = {}) {
+    const rows = await fillKeys([key], opts);
+    return rows[0] ?? null;
 }
 
 /**
@@ -102,20 +125,80 @@ export function keysToFill(requested, known, opts = {}) {
     return out;
 }
 
-async function loadEvents(url, fetcher) {
-    try {
-        const res = await fetcher(url, { headers: { Accept: "application/json" } });
-        if (res.status === 429) {
-            const err = new Error("TheSportsDB rate limited");
-            err.status = 429;
-            throw err;
+function uniqueBoards(group) {
+    const seen = new Set();
+    const boards = [];
+    for (const item of group) {
+        for (const b of boardsFor(item.sport, item.title)) {
+            const id = `${b.sport}/${b.league}`;
+            if (seen.has(id)) continue;
+            seen.add(id);
+            boards.push(b);
         }
-        if (!res.ok) return [];
-        const body = await res.json();
-        const list = body?.events ?? body?.event ?? null;
-        return Array.isArray(list) ? list : [];
-    } catch (e) {
-        if (e?.status === 429) throw e;
-        return [];
     }
+    return boards;
+}
+
+async function pull(boards, date, fetcher, cache, budget) {
+    const events = [];
+    let left = budget;
+    for (const b of boards) {
+        const url = scoreboardUrl(b, date);
+        if (cache.has(url)) {
+            events.push(...cache.get(url));
+            continue;
+        }
+        if (left <= 0) return { events, budget: left, finished: false, limited: false };
+        left -= 1;
+        try {
+            const list = await loadEvents(url, fetcher);
+            cache.set(url, list);
+            events.push(...list);
+        } catch (e) {
+            if (e?.status === 429 || e?.status === 403) {
+                return { events, budget: left, finished: false, limited: true };
+            }
+            cache.set(url, []);
+        }
+    }
+    return { events, budget: left, finished: true, limited: false };
+}
+
+function unmatched(group, date, events) {
+    return group.filter((item) => !best(item.title, date, events));
+}
+
+function best(title, date, events) {
+    const raw = parseSides(title);
+    const sides = raw ? expandSides(raw) : null;
+    let winner = null;
+    let winnerScore = 0;
+    for (const event of events) {
+        if (event.dateEvent !== date) continue;
+        const score = Math.max(matchScore(event, raw), matchScore(event, sides));
+        if (score > winnerScore) {
+            winnerScore = score;
+            winner = event;
+        }
+    }
+    return winnerScore >= 1 ? winner : null;
+}
+
+function found(key, event, fetchedAt) {
+    return { key, found: true, fetchedAt, payload: extractPayload(event, fetchedAt) };
+}
+
+function miss(key, fetchedAt) {
+    return { key, found: false, fetchedAt, payload: { found: false } };
+}
+
+async function loadEvents(url, fetcher) {
+    const res = await fetcher(url, { headers: { Accept: "application/json" } });
+    if (res.status === 429 || res.status === 403) {
+        const err = new Error("ESPN rate limited");
+        err.status = res.status;
+        throw err;
+    }
+    if (!res.ok) return [];
+    return parseScoreboard(await res.json());
 }

@@ -1,15 +1,14 @@
-// POST /api/sports/lookup: a signed-in device asks for shared TheSportsDB schedule + badge rows
+// POST /api/sports/lookup: a signed-in device asks for shared schedule, score and badge rows
 // by cache key (docs/decisions/events.md). Body `{ keys: string[] }`; answer `{ status: "ok", rows: [...] }`.
-// Misses are filled from TheSportsDB (free key by default) and stored for every account.
+// Misses and stale rows are filled from ESPN and stored for every account.
 import { body, deviceCaller, guarded, json } from "../../lib/auth.mjs";
 import { flagRows } from "../../lib/admin/data.mjs";
 import { flagsFor } from "../../lib/admin/flags.mjs";
 import { hitLimit } from "../../lib/rate-limit.mjs";
 import { reportError } from "../../lib/sentry.mjs";
-import { readLookup } from "../../lib/sportsdb-cache.mjs";
+import { readLookup, rowIsFresh } from "../../lib/sportsdb-cache.mjs";
 import { contributeRows, lookupRows } from "../../lib/sportsdb-cache-store.mjs";
-import { fetchForKey, keysToFill, MAX_FILL_PER_LOOKUP, UPSTREAM_PER_HOUR } from "../../lib/sportsdb-fill.mjs";
-import { sportsDbKey } from "../../lib/sportsdb-query.mjs";
+import { fillKeys, keysToFill, MAX_FILL_PER_LOOKUP, UPSTREAM_PER_HOUR } from "../../lib/sportsdb-fill.mjs";
 
 const READS_PER_HOUR = 600;
 
@@ -26,25 +25,21 @@ export function POST(request) {
         const read = readLookup(await body(request));
         if (read.error) return json({ status: read.error }, read.error === "too many" ? 429 : 400);
         const known = await lookupRows(read.keys);
-        const byKey = new Map(known.map((r) => [r.key, r]));
-        const apiKey = sportsDbKey();
-        if (apiKey) {
-            const todo = keysToFill(read.keys, byKey, { limit: MAX_FILL_PER_LOOKUP });
-            if (todo.length && !(await hitLimit("rl:sports-upstream", UPSTREAM_PER_HOUR))) {
-                const filled = [];
-                for (const key of todo) {
-                    try {
-                        const row = await fetchForKey(key, { key: apiKey });
-                        if (row) filled.push(row);
-                    } catch (e) {
-                        if (e?.status === 429) break;
-                        await reportError(e, "sports/lookup fill");
-                    }
-                }
+        const now = Date.now();
+        const byKey = new Map();
+        for (const row of known) {
+            if (rowIsFresh(row, now)) byKey.set(row.key, row);
+        }
+        const todo = keysToFill(read.keys, byKey, { limit: MAX_FILL_PER_LOOKUP });
+        if (todo.length && !(await hitLimit("rl:sports-upstream", UPSTREAM_PER_HOUR))) {
+            try {
+                const filled = await fillKeys(todo);
                 if (filled.length) {
                     await contributeRows(filled);
                     for (const row of await lookupRows(filled.map((r) => r.key))) byKey.set(row.key, row);
                 }
+            } catch (e) {
+                await reportError(e, "sports/lookup fill");
             }
         }
         const rows = read.keys.map((key) => byKey.get(key)).filter(Boolean);

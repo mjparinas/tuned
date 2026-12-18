@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * [SharedSportsStore] backed by the Tuned account APIs. Offline, signed out, with the `sportsdb_cache` flag off, or
- * paused after a 429, lookups and contributes are no-ops so Live events falls through to TheSportsDB directly.
+ * paused after a 429, lookups and contributes are no-ops so Live events falls through to ESPN directly.
  */
 class AccountSportsCache(
     private val account: TunedAccount,

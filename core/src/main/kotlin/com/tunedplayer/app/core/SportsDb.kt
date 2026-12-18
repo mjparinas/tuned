@@ -1,10 +1,8 @@
 package com.tunedplayer.app.core
 
-import java.net.URLEncoder
-
 /**
- * TheSportsDB free API helpers for Live events schedules + badges (docs/decisions/events.md). Parsing stays in :core
- * so JVM tests cover matching without Android or the network.
+ * Matching a guide title to a scoreboard game (docs/decisions/events.md). Parsing stays in :core so JVM tests cover
+ * it without Android or the network. The scoreboard itself is ESPN ([Espn]).
  */
 object SportsDb {
     private val match = Regex("""\S.*\s(vs?\.?|@|at)\s.*\S""", RegexOption.IGNORE_CASE)
@@ -29,6 +27,9 @@ object SportsDb {
         val thumb: String?,
         val sport: String?,
         val dateEvent: String?,
+        val homeScore: String? = null,
+        val awayScore: String? = null,
+        val scoreState: String? = null,
     )
 
     fun parseSides(title: String): Sides? {
@@ -39,18 +40,6 @@ object SportsDb {
         val right = t.substring(m.range.last + 1).trim()
         if (left.isEmpty() || right.isEmpty()) return null
         return Sides(left, right)
-    }
-
-    fun sportParam(sport: Events.Sport): String? = when (sport) {
-        Events.Sport.SOCCER -> "Soccer"
-        Events.Sport.BASKETBALL -> "Basketball"
-        Events.Sport.HOCKEY -> "Ice_Hockey"
-        Events.Sport.AMERICAN_FOOTBALL -> "American_Football"
-        Events.Sport.BASEBALL -> "Baseball"
-        Events.Sport.TENNIS -> "Tennis"
-        Events.Sport.BOXING, Events.Sport.COMBAT -> "Fighting"
-        Events.Sport.MOTORSPORT -> "Motorsport"
-        Events.Sport.OTHER -> null
     }
 
     /** How well [event] matches [sides]; 0 means no match. Tries both orientations and nickname expansions. */
@@ -84,26 +73,9 @@ object SportsDb {
         )
     }
 
-    fun eventsDayUrl(
-        apiKey: String,
-        date: String,
-        sport: String?,
-    ): String {
-        val base = "https://www.thesportsdb.com/api/v1/json/${enc(apiKey)}/eventsday.php?d=${enc(date)}"
-        return if (sport.isNullOrBlank()) base else "$base&s=${enc(sport)}"
-    }
-
-    fun searchEventsUrl(
-        apiKey: String,
-        left: String,
-        right: String,
-    ): String {
-        val e = "${left}_vs_$right".replace(Regex("""\s+"""), "_")
-        return "https://www.thesportsdb.com/api/v1/json/${enc(apiKey)}/searchevents.php?e=${enc(e)}"
-    }
-
     /**
-     * Picks the best matching event from [events] for [title] on [date], or null.
+     * Picks the best matching event from [events] for [title] on [date] (the UTC day of the guide start), or null.
+     * An event with no day never matches: an undated board can be next season.
      */
     fun bestMatch(
         title: String,
@@ -114,7 +86,7 @@ object SportsDb {
         var best: UpstreamEvent? = null
         var score = 0
         for (event in events) {
-            if (!event.dateEvent.isNullOrBlank() && event.dateEvent != date) continue
+            if (event.dateEvent != date) continue
             val s = matchScore(event, sides)
             if (s > score) {
                 score = s
@@ -146,6 +118,9 @@ object SportsDb {
             venue = event.venue,
             thumb = event.thumb,
             sport = event.sport,
+            homeScore = event.homeScore,
+            awayScore = event.awayScore,
+            scoreState = event.scoreState,
         )
     }
 
@@ -165,6 +140,4 @@ object SportsDb {
         a: Set<String>,
         b: Set<String>,
     ): Int = a.count { it in b }
-
-    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 }
