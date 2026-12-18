@@ -105,24 +105,19 @@ object ChannelShare {
     fun fingerprint(
         playlistId: String,
         channels: List<Channel>,
-    ): String = sha256(
-        buildString {
-            append(FORMAT).append('\n').append(playlistId)
-            for (c in channels) {
-                append('\n')
-                    .append(c.id)
-                    .append('\t')
-                    .append(c.name)
-                    .append('\t')
-                    .append(c.group)
-                    .append('\t')
-                    .append(c.url)
-                    .append('\t')
-                    .append(c.region.orEmpty())
-                    .append(if (c.adult) "\t1" else "\t0")
-            }
-        },
-    )
+    ): String {
+        // Stream into the digest so a 40k-channel list does not also allocate a multi-megabyte StringBuilder.
+        val md = MessageDigest.getInstance("SHA-256")
+
+        fun add(text: String) = md.update(text.toByteArray(Charsets.UTF_8))
+        add("$FORMAT\n")
+        add(playlistId)
+        for (c in channels) {
+            add("\n${c.id}\t${c.name}\t${c.group}\t${c.url}\t${c.region.orEmpty()}")
+            add(if (c.adult) "\t1" else "\t0")
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
 
     /** The copy as JSON, the guide limited to [channels]' guide ids from [now] less an hour to [GUIDE_AFTER_MS] ahead. */
     fun payload(

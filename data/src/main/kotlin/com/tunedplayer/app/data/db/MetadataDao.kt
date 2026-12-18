@@ -15,6 +15,12 @@ interface MetadataDao {
     @Query("SELECT * FROM metadata WHERE cacheKey = :cacheKey")
     suspend fun get(cacheKey: String): MetadataEntity?
 
+    /** Batch read for shared-cache genre merges (avoids one query per key). */
+    suspend fun getAll(keys: List<String>): List<MetadataEntity> = keys.distinct().chunked(SQL_ID_BATCH).flatMap { getAllBatch(it) }
+
+    @Query("SELECT * FROM metadata WHERE cacheKey IN (:keys)")
+    suspend fun getAllBatch(keys: List<String>): List<MetadataEntity>
+
     suspend fun knownKeys(keys: List<String>): List<String> = keys.distinct().chunked(SQL_ID_BATCH).flatMap { knownKeysBatch(it) }
 
     @Query("SELECT cacheKey FROM metadata WHERE cacheKey IN (:keys)")

@@ -37,7 +37,7 @@ class TitleRatings(
             tag = TAG,
             lookupError = "Rating lookup failed",
             stopLabel = "ratings",
-            applyAll = { TitleRatingsSql.applyAll(db) },
+            applyNames = { names, tv -> TitleRatingsSql.applyNames(db, names, tv) },
             // Shared cache already ran in fill(); skip one-key shared asks here.
             ask = { name, tv -> metadata.ask(name, tv, useShared = false) },
         )

@@ -133,3 +133,16 @@ A big M3U can hold over a million episode rows in `items` (Melvin's dump: ~1.2M 
 - Long browse and guide filters share bound chunks of keys through a recursive SQLite query so older devices stay within 999 parameters. A large set of favourites or categories keeps its last entry.
 - Opening a show updates its summaries, genres, ratings and affected quality groups. The show quality index includes singletons so an episode that corrects a show's year can join an existing group. A playlist import shares one set of opened show keys and reads retained episodes in pages of 500.
 - Measured on a synthetic catalogue of 100,000 films and 20,000 shows (desktop SQLite, median of 13 runs): a search matching one film went from 4.48 ms (about 1.3 million SQLite steps) to 0.02 ms, and updating one show's summary instead of all of them went from 32.1 ms to under 0.01 ms, before the writes and quality grouping that also no longer cover the whole catalogue.
+
+## Performance audit follow-up (2026-12-17)
+
+Audit of high-impact bottlenecks on large catalogues (Top rated / genre fills, For you, share, import):
+
+- **Dirty rating and genre apply.** Top rated and genre fills used to run a full-table correlated `UPDATE` on every film and show every ~4 s while TMDB answered. They now copy only the titles that answered since the last apply (`TitleRatingsSql.applyNames` / `TitleGenresSql.applyNames`); the whole-catalogue apply still runs once when applying the shared cache or after a refresh.
+- **Quality-copy film refill.** `LibraryCopiesDb.refillFilms` counts title keys first and only loads films that share a key, so singletons never enter the Film heap on an 80k–150k movie library.
+- **Shared VOD catalog.** `SharedCatalog` fingerprints and uploads movies then shows separately (`CatalogShare.packPart`) so both lists are never held together; channel-share fingerprints stream into SHA-256 without a giant intermediate string.
+- **Live Events sporty bit.** The old leading-wildcard `GLOB` cut on every Live Events query is replaced by [ItemTags.SPORTY](../../data/src/main/kotlin/com/tunedplayer/app/data/db/ItemTags.kt), set at import; caches that predate the bit are retagged once after Quiet start (`ItemTagsFill.fillSportyIfMissing`).
+- **For you.** Shelf collectors use `WhileSubscribed` instead of `Eagerly`; favourites / recent / on-now share one Room join; popular show shelves skip the unseen-episode count; hero blurbs batch cache hits before Quiet start.
+- **Sort fill and history import.** `SortFields.fillIfMissing` pages by id; Trakt/Simkl history import fetches watched titles first and only keeps matching playlist rows while streaming the cursor.
+- **Quiet start.** Home's account refresh and event-channel unhide wait on Quiet start like the other catch-up work. `BrowseWarm.warmHome` skips Movies/Shows work that `warmPick` just did.
+- **Show progress.** Resume positions load for the visible season only. Shared-cache genre merges batch-read metadata keys instead of one `get` per row. Tuned's metadata lookup fills its small miss set in parallel.

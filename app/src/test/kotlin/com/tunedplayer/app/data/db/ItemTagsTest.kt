@@ -76,7 +76,11 @@ class ItemTagsTest {
         assertEquals(ItemTags.ROUND_THE_CLOCK, byName.getValue("All/Movies 24/7"))
         assertEquals(0, byName.getValue("All/Channel 1247"))
         assertEquals(ItemTags.KIDS, byName.getValue("US| ENT/Disney Junior"))
-        assertEquals(ItemTags.PLACEHOLDER, byName.getValue("PPV/ESPN+ 03: No Event"))
+        assertEquals(
+            ItemTags.PLACEHOLDER or ItemTags.SPORTY,
+            byName.getValue("PPV/ESPN+ 03: No Event"),
+        )
+        assertEquals(ItemTags.SPORTY, byName.getValue("PPV/Main Event"))
     }
 
     @Test

@@ -68,27 +68,24 @@ internal class ForYouViewModel(
             .map { it.hiddenKeys() to it.showAdult }
             .distinctUntilChanged()
 
+    private val shelfStarted = SharingStarted.WhileSubscribed(5_000)
+
     private val now =
         flow {
             while (true) {
                 emit(System.currentTimeMillis())
                 delay(MINUTE_MS)
             }
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, System.currentTimeMillis())
+        }.stateIn(viewModelScope, shelfStarted, System.currentTimeMillis())
 
-    /** Null until Room has answered, so an empty shelf is not mistaken for one still loading. */
-    val favouriteChannels: StateFlow<List<ChannelWithNow>?> =
-        filters
-            .combine(now) { (hidden, adult), at -> Triple(hidden, adult, at) }
-            .flatMapLatest { (hidden, adult, at) ->
-                items.homeFavouriteChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0)
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private data class LiveBundle(
+        val favourites: List<ChannelWithNow>,
+        val recent: List<ChannelWithNow>,
+        val onNow: List<ChannelWithNow>,
+    )
 
-    /**
-     * Live channels with a programme on now for this daypart (favourites, then recent, then other on-now live).
-     * Guide + Room only — never a stream preview (docs/decisions/home.md).
-     */
-    val timeOfDayChannels: StateFlow<List<ChannelWithNow>?> =
+    /** One Room join for favourites + recent + on-now, shared by the Live shelves (avoids a duplicate favourites query). */
+    private val liveBundle: StateFlow<LiveBundle?> =
         filters
             .combine(now) { (hidden, adult), at -> Triple(hidden, adult, at) }
             .flatMapLatest { (hidden, adult, at) ->
@@ -96,22 +93,36 @@ internal class ForYouViewModel(
                     items.homeFavouriteChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0),
                     items.homeRecentChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0),
                     items.homeOnNowChannels(at, hidden, adult, null, "", "", "", listOf(ANY_COUNTRY), "", 0),
-                ) { favs, recent, popular ->
+                ) { favs, recent, popular -> LiveBundle(favs, recent, popular) }
+            }.stateIn(viewModelScope, shelfStarted, null)
+
+    /** Null until Room has answered, so an empty shelf is not mistaken for one still loading. */
+    val favouriteChannels: StateFlow<List<ChannelWithNow>?> =
+        liveBundle.map { it?.favourites }.stateIn(viewModelScope, shelfStarted, null)
+
+    /**
+     * Live channels with a programme on now for this daypart (favourites, then recent, then other on-now live).
+     * Guide + Room only — never a stream preview (docs/decisions/home.md).
+     */
+    val timeOfDayChannels: StateFlow<List<ChannelWithNow>?> =
+        liveBundle
+            .map { bundle ->
+                bundle?.let {
                     TimeOfDayChannels.pick(
-                        favourites = favs,
-                        recent = recent,
-                        popular = popular,
+                        favourites = it.favourites,
+                        recent = it.recent,
+                        popular = it.onNow,
                         id = ChannelWithNow::id,
-                        onNow = { it.nowTitle != null },
+                        onNow = { row -> row.nowTitle != null },
                     )
                 }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            }.stateIn(viewModelScope, shelfStarted, null)
 
     /** Daypart for the time-of-day shelf title; ticks with [now]. */
     val timeOfDayBucket: StateFlow<TimeOfDayChannels.Bucket> =
         now
             .map { TimeOfDayChannels.bucketAt(it) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, TimeOfDayChannels.bucketAt(System.currentTimeMillis()))
+            .stateIn(viewModelScope, shelfStarted, TimeOfDayChannels.bucketAt(System.currentTimeMillis()))
 
     private fun watchingRows(
         hidden: List<String>,
@@ -138,10 +149,10 @@ internal class ForYouViewModel(
     val continueRows: StateFlow<List<ContinueRow>?> =
         filters
             .flatMapLatest { (hidden, adult) -> watchingRows(hidden, adult) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(viewModelScope, shelfStarted, null)
 
-    val favouriteFilms: StateFlow<List<ShelfTitle>?> = filmRows.stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val favouriteShows: StateFlow<List<ShelfTitle>?> = showRows.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val favouriteFilms: StateFlow<List<ShelfTitle>?> = filmRows.stateIn(viewModelScope, shelfStarted, null)
+    val favouriteShows: StateFlow<List<ShelfTitle>?> = showRows.stateIn(viewModelScope, shelfStarted, null)
 
     /** Shows opened before that gained episodes after a refresh (docs/decisions/home.md § New for you). */
     val newForYou: StateFlow<List<ShelfTitle>?> =
@@ -149,19 +160,19 @@ internal class ForYouViewModel(
             .flatMapLatest { (hidden, adult) ->
                 shows.homeNewShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0)
             }.map { rows -> rows.map { it.toShowShelf() } }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(viewModelScope, shelfStarted, null)
 
     val popularMovies: StateFlow<List<ShelfTitle>?> =
         filters
             .flatMapLatest { (hidden, adult) -> items.homeTopMovies(hidden, adult, genreMask = 0) }
             .map { rows -> rows.map { it.toFilmShelf() } }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(viewModelScope, shelfStarted, null)
 
     val popularShows: StateFlow<List<ShelfTitle>?> =
         filters
             .flatMapLatest { (hidden, adult) -> shows.homeTopShows(hidden, adult, null, listOf(QuickLists.ANY_LANG), genreMask = 0) }
             .map { rows -> rows.map { it.toShowShelf() } }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+            .stateIn(viewModelScope, shelfStarted, null)
 
     /**
      * One Room shelf per favourite genre ("Because you like Comedy"), films and shows interleaved by rating. Empty
@@ -199,7 +210,7 @@ internal class ForYouViewModel(
                         }
                     combine(shelfFlows) { shelves -> shelves.filter { it.titles.isNotEmpty() }.toList() }
                 }
-            }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            }.stateIn(viewModelScope, shelfStarted, emptyList())
 
     private var definitions = emptyList<HomeCarousels.Carousel>()
     val events = MutableStateFlow<List<Events.Event>?>(null)
@@ -241,7 +252,7 @@ internal class ForYouViewModel(
         ) { sources, art ->
             sources?.let { buildSlides(it, art) }.orEmpty()
         }.distinctUntilChanged()
-            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            .stateIn(viewModelScope, shelfStarted, emptyList())
 
     private val episodeNames = MutableStateFlow<Map<Long, String>>(emptyMap())
     private val askedNames = mutableSetOf<Long>()
@@ -286,13 +297,17 @@ internal class ForYouViewModel(
         }
         viewModelScope.launchSafely("ForYou") {
             hero.collect { slides ->
-                for (slide in slides) {
-                    if (!askedArt.add(slide.key)) continue
+                val need = slides.filter { askedArt.add(it.key) }
+                if (need.isEmpty()) return@collect
+                // Batch cache hits into one map write so hero does not recombine per slide.
+                val fromCache = linkedMapOf<String, Metadata>()
+                for (slide in need) {
+                    container.metadata.cached(slide.lookupName, slide.tv)?.let { fromCache[slide.key] = it }
+                }
+                if (fromCache.isNotEmpty()) blurbs.value += fromCache
+                container.quietStart.await()
+                for (slide in need) {
                     launchSafely("ForYou") {
-                        // Device cache first so year, genre, runtime and age rating paint without waiting on the network.
-                        container.metadata.cached(slide.lookupName, slide.tv)?.let { blurbs.value += slide.key to it }
-                        // Network / shared-cache fill waits on QuietStart so the first frame never stalls.
-                        container.quietStart.await()
                         val meta = container.metadata.details(slide.lookupName, slide.tv) ?: return@launchSafely
                         blurbs.value += slide.key to meta
                     }

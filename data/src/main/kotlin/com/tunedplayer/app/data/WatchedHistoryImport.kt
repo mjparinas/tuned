@@ -73,13 +73,20 @@ class WatchedHistoryImport(
         try {
             val ended =
                 attempt(tag, "$tag: history import failed") {
-                    progressFlow.value = Progress.ReadingPlaylist
-                    val filmsLocal = playlistFilms()
-                    val episodesLocal = playlistEpisodes()
+                    // Fetch history first, then stream only playlist rows that could match — never load the whole
+                    // catalogue into heap on a 100k+ film library.
                     progressFlow.value = Progress.FetchingFilms
                     val watchedFilms = account.watchedFilms() ?: return@attempt Progress.Failed
                     progressFlow.value = Progress.FetchingShows
                     val watchedEpisodes = account.watchedEpisodes() ?: return@attempt Progress.Failed
+                    progressFlow.value = Progress.ReadingPlaylist
+                    val filmTitles = watchedFilms.mapTo(HashSet()) { Trakt.cleanKey(it.title) }
+                    val episodeKeys =
+                        watchedEpisodes.mapTo(HashSet()) {
+                            Trakt.episodeKey(Trakt.cleanKey(it.show), it.season, it.number)
+                        }
+                    val filmsLocal = playlistFilms(filmTitles)
+                    val episodesLocal = playlistEpisodes(episodeKeys)
                     val filmMatches = Trakt.matchFilms(filmsLocal, watchedFilms)
                     val episodeMatches = Trakt.matchEpisodes(episodesLocal, watchedEpisodes)
                     val all = filmMatches + episodeMatches
@@ -118,26 +125,34 @@ class WatchedHistoryImport(
         }
     }
 
-    /** Films in the playlist as matching rows (openHelper so ItemDao stays under detekt's function limit). */
-    private suspend fun playlistFilms(): List<Trakt.LocalFilm> = offMain {
+    /**
+     * Films in the playlist whose cleaned title is in [wantedTitles] (openHelper so ItemDao stays under detekt's
+     * function limit). Streams the cursor so non-matching rows never stay on the heap.
+     */
+    private suspend fun playlistFilms(wantedTitles: Set<String>): List<Trakt.LocalFilm> = offMain {
+        if (wantedTitles.isEmpty()) return@offMain emptyList()
         db.openHelper.readableDatabase.query(FILMS_SQL).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     attempt(tag, "Skipping a film row for the history import") {
-                        add(Trakt.localFilm(c.getLong(0), c.getString(1), c.intOrNull(2)))
+                        val film = Trakt.localFilm(c.getLong(0), c.getString(1), c.intOrNull(2))
+                        if (film.title in wantedTitles) add(film)
                     }
                 }
             }
         }
     }
 
-    /** Episodes with a show name, season and number, as matching rows. */
-    private suspend fun playlistEpisodes(): List<Trakt.LocalEpisode> = offMain {
+    /** Episodes whose show/season/number key is in [wantedKeys]. */
+    private suspend fun playlistEpisodes(wantedKeys: Set<String>): List<Trakt.LocalEpisode> = offMain {
+        if (wantedKeys.isEmpty()) return@offMain emptyList()
         db.openHelper.readableDatabase.query(EPISODES_SQL).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     attempt(tag, "Skipping an episode row for the history import") {
-                        add(Trakt.localEpisode(c.getLong(0), c.getString(1), c.intOrNull(2), c.getInt(3), c.getInt(4)))
+                        val episode =
+                            Trakt.localEpisode(c.getLong(0), c.getString(1), c.intOrNull(2), c.getInt(3), c.getInt(4))
+                        if (Trakt.episodeKey(episode.show, episode.season, episode.number) in wantedKeys) add(episode)
                     }
                 }
             }
