@@ -511,11 +511,12 @@ class SettingsRepository(
     ) {
         context.dataStore.edit { prefs ->
             val now = prefs.asMap().mapKeys { it.key.name }
-            // Open on used to sync; seed once from a backup that still carries it when this device has no local choice.
+            // Open on used to sync; seed once from a backup that still carries it when this device has never chosen it.
+            // [update] writes every field, so a prior save can leave start_tab as the HOME default without that being a
+            // real choice — only [K.startTabSeeded] (set here, or when Open on actually changes in [update]) blocks seeding.
             if (prefs[K.startTabSeeded] != true) {
-                val local = prefs[stringPreferencesKey("start_tab")]
                 val fromBackup = values["start_tab"] as? String
-                if (local == null && fromBackup != null && StartTab.entries.any { it.name == fromBackup }) {
+                if (fromBackup != null && StartTab.entries.any { it.name == fromBackup }) {
                     prefs[stringPreferencesKey("start_tab")] = fromBackup
                 }
                 prefs[K.startTabSeeded] = true
@@ -535,7 +536,13 @@ class SettingsRepository(
     }
 
     suspend fun update(change: (AppSettings) -> AppSettings) {
-        context.dataStore.edit { prefs -> write(prefs, change(read(prefs))) }
+        context.dataStore.edit { prefs ->
+            val before = read(prefs)
+            val next = change(before)
+            write(prefs, next)
+            // Picking Open on on this device counts as a local choice; later backups must not overwrite it.
+            if (before.startTab != next.startTab) prefs[K.startTabSeeded] = true
+        }
     }
 
     private fun read(p: Preferences): AppSettings {
