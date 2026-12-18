@@ -72,7 +72,6 @@ export const SIM_TARGETS = {
     "One title, your choice of source": "source-picker",
     "Similar titles": "title-similar",
     "Download speed at a glance": "downloads",
-    "Skip recap": "player-recap",
     // The player
     "Fast start": "player",
     "Captions your way": "player-captions",

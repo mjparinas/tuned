@@ -149,11 +149,9 @@ ${bottom}
     const skip =
         p.skip === "intro"
             ? btn("skip", null, `${ic("skip", 18)} Skip intro`, { cls: "skip-btn", t: "skip-intro" })
-            : p.skip === "recap"
-              ? btn("skip", null, `${ic("skip", 18)} Skip recap`, { cls: "skip-btn", t: "skip-recap" })
-              : p.skip === "next"
-                ? btn("nextEpisode", null, `${ic("next", 18)} Next episode in ${p.countdown ?? 10}`, { cls: "skip-btn", t: "next-episode" })
-                : "";
+            : p.skip === "next"
+              ? btn("nextEpisode", null, `${ic("next", 18)} Next episode in ${p.countdown ?? 10}`, { cls: "skip-btn", t: "next-episode" })
+              : "";
     const rec = p.recording ? `<span class="rec-badge"><span class="rec-dot"></span>REC ${duration(p.recSec ?? 0)}</span>` : "";
     const reconnect = p.reconnect
         ? `<div class="banner"><span class="s-spinner" aria-hidden="true"></span>The stream dropped. Trying backup copy ${p.reconnect.copy} of ${p.reconnect.of}…</div>`

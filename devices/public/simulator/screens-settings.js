@@ -86,7 +86,6 @@ export const ROWS = {
         L("captionSettings", "Captions", "Size, font, colours, edges and presets", { t: "row-captions" }),
         T("resumePrompt", "Ask before resuming", "Or always pick up where you left off"),
         T("skipIntro", "Skip intro button", "Learns each show's intro"),
-        T("skipRecap", "Skip recap button", "Learns from your manual skips"),
         T("skipCredits", "Skip credits", "Next episode when the credits start"),
         N("seekStep", "Seek step", "s", 5, 5, 30),
         C("liveStart", "How live TV starts", ["Wait for the buffer", "Start sooner"]),

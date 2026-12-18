@@ -21,7 +21,6 @@ import { catchUpLink, decodeCatchUp } from "@tuned/shared/guide";
 import { clampLiveSeek, goLivePosition, isBehindLive, type LiveWindow } from "@tuned/shared/live-window";
 import { creditsLength, getLearnedCredits, learnCredits, setLearnedCredits, showCreditsButton } from "@tuned/shared/credits";
 import { getLearnedIntro, intro, Lesson, offerSinceElapsed, setLearnedIntro, showButton, showOffer, type Intro } from "@tuned/shared/intro";
-import { AFTER_INTRO_MS, getLearnedRecap, introEndMs, recap, RecapLesson, setLearnedRecap, showRecapButton } from "@tuned/shared/recap";
 import { resumeFrom, type VideoFit } from "@tuned/shared/player-prefs";
 import { EMPTY_STREAM_PILLS, type StreamPills } from "@tuned/shared/stream-info";
 import { firstLanguageMatch, primaryLanguage } from "@tuned/shared/language-priority";
@@ -159,12 +158,8 @@ const PROGRESS_SYNC_EVERY_MS = 45_000;
 let learnedIntro: Intro | null = null;
 /** How long this show's credits run, learned from going to the next episode by hand. */
 let learnedCredits: number | null = null;
-/** This show's learned recap window, from a mid-open skip by hand. */
-let learnedRecap: Intro | null = null;
 let lesson = new Lesson();
-let recapLesson = new RecapLesson();
 let skippingIntro = false;
-let skippingRecap = false;
 /** When the intro window opened for this episode (Date.now), for Netflix-style auto-hide. */
 let introOfferSinceMs: number | null = null;
 let showKey: string | null = null;
@@ -375,13 +370,10 @@ export async function play(item: Item, list: readonly Item[] = [item], startAt =
     resetReconnect(item, before.item?.id ?? null);
     showKey = showKeyOf(item);
     lesson = new Lesson();
-    recapLesson = new RecapLesson();
     skippingIntro = false;
-    skippingRecap = false;
     introOfferSinceMs = null;
     learnedIntro = await loadLearned(showKey);
     learnedCredits = showKey ? await getLearnedCredits(kv, showKey).catch(() => null) : null;
-    learnedRecap = showKey ? await getLearnedRecap(kv, showKey).catch(() => null) : null;
     if (mine !== ticket) return;
     playback.set({ ...IDLE, item, list, state: "opening", previous, note });
     rememberLastChannel(item);
@@ -552,20 +544,7 @@ export function seekBy(ms: number): void {
         skippingIntro = false;
         return;
     }
-    if (skippingRecap) {
-        skippingRecap = false;
-        return;
-    }
     if (p.item.kind !== "series") return;
-    const introEnd = introEndMs(learnedIntro, settings.get().skipIntroMs);
-    // Mid-open (after the intro we know, or past the 15 s gap when none) teaches recap, not intro.
-    const afterIntro = from >= introEnd + (introEnd === 0 ? AFTER_INTRO_MS : 0);
-    if (afterIntro) {
-        if (recapLesson.seek(from, clamped, introEnd) && showKey) {
-            void setLearnedRecap(kv, showKey, recapLesson.spoiled ? null : recapLesson.recap).catch(() => undefined);
-        }
-        return;
-    }
     if (lesson.seek(from, clamped)) {
         saveLearned(showKey, lesson.spoiled ? null : lesson.intro);
     }
@@ -573,7 +552,7 @@ export function seekBy(ms: number): void {
 
 /**
  * Whether the playhead is in the intro window (even after the button auto-hides). Position-only: paused / buffering
- * must not free Skip recap's corner.
+ * must not restart the auto-hide clock.
  */
 export function skipIntroInWindow(): boolean {
     const p = playback.get();
@@ -610,33 +589,6 @@ export function skipIntro(): void {
     const offer = intro(learnedIntro, settings.get().skipIntroMs);
     if (!offer || !showButton(player.position(), offer)) return;
     skippingIntro = true;
-    clearCue();
-    player.seek(offer.endMs);
-}
-
-/** Whether Skip recap should show: after the intro window, Settings on, not past the recap by hand. */
-export function skipRecapVisible(): boolean {
-    const p = playback.get();
-    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || recapLesson.skipped) {
-        return false;
-    }
-    // Step aside for the whole intro window, even after Skip intro auto-hides.
-    if (skipIntroInWindow()) return false;
-    const at = player.position();
-    const length = player.duration();
-    if (nextEpisodeItem() && nearEpisodeEnd(length, at)) return false;
-    const introEnd = introEndMs(learnedIntro, settings.get().skipIntroMs);
-    return showRecapButton(at, recap(learnedRecap, settings.get().skipRecapMs, introEnd));
-}
-
-/** Seeks to the end of the offered recap; one connection, same stream. */
-export function skipRecap(): void {
-    const p = playback.get();
-    if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing") return;
-    const introEnd = introEndMs(learnedIntro, settings.get().skipIntroMs);
-    const offer = recap(learnedRecap, settings.get().skipRecapMs, introEnd);
-    if (!offer || !showRecapButton(player.position(), offer)) return;
-    skippingRecap = true;
     clearCue();
     player.seek(offer.endMs);
 }
@@ -687,7 +639,7 @@ export function nextEpisodeVisible(): boolean {
 export function skipCreditsVisible(controlsUp: boolean): boolean {
     const p = playback.get();
     if (!player || !p.item || p.item.kind !== "series" || p.state !== "playing" || p.paused || !nextEpisodeItem()) return false;
-    if (skipIntroInWindow() || skipRecapVisible()) return false;
+    if (skipIntroInWindow()) return false;
     const at = player.position();
     const length = player.duration();
     if (controlsUp && nearEpisodeEnd(length, at)) return false;

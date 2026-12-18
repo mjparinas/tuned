@@ -6,15 +6,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.tunedplayer.app.core.CreditsSkip
 import com.tunedplayer.app.core.IntroSkip
-import com.tunedplayer.app.core.RecapSkip
 import kotlinx.coroutines.flow.first
 
 private val Context.intros by preferencesDataStore(name = "intros")
 
 /**
- * Each show's learned intro ([IntroSkip.learn]), by show key; its learned recap ([RecapSkip.learn]) under
- * [RecapSkip.key] as `startMs:endMs`; and its learned credits ([CreditsSkip.learn]) under [CreditsSkip.key] as
- * `0:<lengthMs>`. Small, and kept apart from the settings.
+ * Each show's learned intro ([IntroSkip.learn]), by show key; and its learned credits ([CreditsSkip.learn]) under
+ * [CreditsSkip.key] as `0:<lengthMs>`. Small, and kept apart from the settings. Older backups may still carry unused
+ * `recap|<showKey>` rows; [all] / [replaceAll] leave them alone so a round-trip does not rewrite them.
  */
 class IntroStore(
     private val context: Context,
@@ -33,24 +32,6 @@ class IntroStore(
         context.intros.edit { it.remove(stringPreferencesKey(showKey)) }
     }
 
-    /** The show's learned recap window, from a skip forward by hand after the intro. */
-    suspend fun recap(showKey: String): IntroSkip.Intro? {
-        val raw = context.intros.data.first()[stringPreferencesKey(RecapSkip.key(showKey))]
-        return RecapSkip.decode(raw)
-    }
-
-    suspend fun setRecap(
-        showKey: String,
-        recap: IntroSkip.Intro,
-    ) {
-        context.intros.edit { it[stringPreferencesKey(RecapSkip.key(showKey))] = RecapSkip.encode(recap) }
-    }
-
-    /** Forgets one show's recap, when an episode's mid-open skips turn out to be fast-forwarding. */
-    suspend fun removeRecap(showKey: String) {
-        context.intros.edit { it.remove(stringPreferencesKey(RecapSkip.key(showKey))) }
-    }
-
     /** How long the show's credits run, learned from going to the next episode by hand. */
     suspend fun credits(showKey: String): Long? {
         val raw = context.intros.data.first()[stringPreferencesKey(CreditsSkip.key(showKey))]
@@ -64,12 +45,12 @@ class IntroStore(
         context.intros.edit { it[stringPreferencesKey(CreditsSkip.key(showKey))] = CreditsSkip.encode(lengthMs) }
     }
 
-    /** Signing out: every learned intro, recap and credits length is forgotten. */
+    /** Signing out: every learned intro and credits length is forgotten. */
     suspend fun clear() {
         context.intros.edit { it.clear() }
     }
 
-    /** Every learned intro, recap and credits length as stored, by key, for sync between devices ([SyncCopyRepository]). */
+    /** Every learned intro and credits length as stored, by key, for sync between devices ([SyncCopyRepository]). */
     suspend fun all(): Map<String, String> = context.intros.data
         .first()
         .asMap()

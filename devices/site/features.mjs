@@ -302,10 +302,6 @@ export const FEATURE_GROUPS = [
                 title: "Download speed at a glance",
                 body: "Live speed, percentage and clearer pause and resume controls on download posters on phones and tablets.",
             },
-            {
-                title: "Skip recap",
-                body: "Skip a show’s recap with its own button and adjustable skip length, learning from your manual skips.",
-            },
         ],
     },
     {

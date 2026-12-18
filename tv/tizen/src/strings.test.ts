@@ -61,8 +61,6 @@ test("every line reads in every language, with Tuned and Premium left as they ar
             t.speedLabel(1.5),
             t.autoPlayNext,
             t.skipIntroSetting,
-            t.skipRecap,
-            t.skipRecapSetting,
             t.skipCredits,
             t.upNextIn(8),
             t.playNow,
