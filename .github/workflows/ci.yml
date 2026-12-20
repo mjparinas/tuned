@@ -488,7 +488,7 @@ jobs:
     name: Apple TunedCore
     needs: changes
     if: needs.changes.outputs.apple == 'true'
-    # ubuntu-latest is 26.04, which setup-swift v2 rejects; 24.04 still installs Swift 6.0.
+    # ubuntu-latest is 26.04, which setup-swift v3's Swiftly 1.1.0 still cannot install on.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -496,6 +496,10 @@ jobs:
         working-directory: apple/TunedCore
     steps:
       - uses: actions/checkout@v7
+      # setup-swift v3 verifies Swiftly without importing Swift's keys first
+      # (https://github.com/swift-actions/setup-swift/issues/798).
+      - name: Import Swift signing keys
+        run: curl -fsSL --compressed https://swift.org/keys/all-keys.asc | gpg --import
       - uses: swift-actions/setup-swift@v3
         with:
           swift-version: "6.0"
