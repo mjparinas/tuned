@@ -1,6 +1,32 @@
 {
   "releases": [
     {
+      "version": "3.0.0",
+      "date": "2026-12-20",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Fill Live events scores and badges from ESPN"
+        },
+        {
+          "kind": "new",
+          "text": "Remove Skip recap"
+        },
+        {
+          "kind": "fixed",
+          "text": "Cut home Room churn and large catalog share heap use"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep show titles plain on Android TV while paused"
+        },
+        {
+          "kind": "fixed",
+          "text": "One remote press per For you gallery slide"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
