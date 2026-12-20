@@ -172,9 +172,11 @@ object Trakt {
     /** Shows page size for `/sync/watched/shows?extended=progress` (Trakt caps progress pages at 100). */
     const val WATCHED_PROGRESS_PAGE = 100
 
-    private fun cleanKey(title: String): String = title.trim().lowercase(Locale.ROOT)
+    /** Title key for matching playlist rows to a watched history (also used to stream only candidates). */
+    fun cleanKey(title: String): String = title.trim().lowercase(Locale.ROOT)
 
-    private fun episodeKey(
+    /** Season/episode key for matching playlist rows to a watched history. */
+    fun episodeKey(
         show: String,
         season: Int,
         number: Int,

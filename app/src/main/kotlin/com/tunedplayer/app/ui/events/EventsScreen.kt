@@ -125,7 +125,7 @@ class EventsViewModel(
     /** null while the first look through the guide runs. */
     val sections = MutableStateFlow<EventSections?>(null)
 
-    /** TheSportsDB schedules + badges by [SharedSports.cacheKey]; filled after the guide list is up. */
+    /** ESPN schedules, scores and badges by [SharedSports.cacheKey]; filled after the guide list is up. */
     val sportsRows = MutableStateFlow<Map<String, SharedSports.Row>>(emptyMap())
 
     val followed: StateFlow<Set<String>> =
@@ -445,6 +445,7 @@ private fun EventRow(
     val sports = row.sports[SharedSports.cacheKey(event.title, event.start)]
     val detail =
         listOfNotNull(
+            sports?.scoreText(),
             sports?.league?.takeIf { it.isNotBlank() },
             pluralStringResource(R.plurals.events_channels, event.channels.size, event.channels.size),
         ).joinToString(" · ")

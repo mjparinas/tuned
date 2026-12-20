@@ -24,7 +24,7 @@ class TitleGenres(
             tag = TAG,
             lookupError = "Genre lookup failed",
             stopLabel = "genres",
-            applyAll = { TitleGenresSql.applyAll(db) },
+            applyNames = { names, tv -> TitleGenresSql.applyNames(db, names, tv) },
             // Shared cache already ran in fill(); skip one-key shared asks here.
             ask = { name, tv -> metadata.ask(name, tv, useShared = false, genres = true) },
         )

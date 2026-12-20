@@ -72,7 +72,6 @@ export function freshState(device = "phone") {
             numbers: true,
             requireVpn: false,
             skipIntro: true,
-            skipRecap: true,
             skipCredits: true,
             resumePrompt: true,
             seekStep: 10,

@@ -3,6 +3,7 @@ title: "Find the film you meant to watch"
 seoTitle: "Find movies and shows in Tuned: genres, ratings, search and sources"
 description: "Combine genre and language filters, choose a poster layout, compare ratings and search your saved playlists without opening extra streams."
 date: 2026-12-14
+updated: 2026-12-16
 kind: guide
 ---
 
@@ -45,6 +46,8 @@ Poster stars and Top rated sorting use **TMDB**, so their number need not match 
 <figure><img src="/blog/img/guides/browse-movie.webp" alt="A film's details in Tuned, with its poster and playback actions" width="270" height="586" loading="lazy"><figcaption>Open a title for its synopsis, cast and available ratings; older screenshots may show fewer score badges.</figcaption></figure>
 
 Tap an actor to browse their other films and shows, with titles in your playlist marked. For you can also bring back related titles through **Because you watched…** and **More with…** shelves.
+
+On a film or show page, **Similar titles** lists related titles below Cast when Tuned can match them to your playlist. Empty shelves mean there are no matches yet or the details have not loaded — not that the playlist failed.
 
 ## One title, with a choice of sources
 

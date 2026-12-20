@@ -112,23 +112,49 @@ object CatalogShare {
         shows: List<Show>,
         now: Long,
     ): List<Pair<Part, ByteArray>> {
-        fun tryPack(
-            part: Part,
-            m: List<Movie>,
-            s: List<Show>,
-        ): ByteArray? {
-            var bytes = gzipped(playlistId, m, s, now, part)
-            if (bytes.size <= MAX_GZIPPED_BYTES) return bytes
-            bytes = gzipped(playlistId, m, s, now, part, withArt = false)
-            if (bytes.size <= MAX_GZIPPED_BYTES) return bytes
-            bytes = gzipped(playlistId, m, s, now, part, withArt = false, withDetails = false)
-            return bytes.takeIf { it.size <= MAX_GZIPPED_BYTES }
-        }
-        tryPack(Part.ALL, movies, shows)?.let { return listOf(Part.ALL to it) }
+        tryPack(playlistId, movies, shows, now, Part.ALL)?.let { return listOf(Part.ALL to it) }
         val out = ArrayList<Pair<Part, ByteArray>>(2)
-        tryPack(Part.MOVIES, movies, emptyList())?.let { out += Part.MOVIES to it }
-        tryPack(Part.SHOWS, emptyList(), shows)?.let { out += Part.SHOWS to it }
+        tryPack(playlistId, movies, emptyList(), now, Part.MOVIES)?.let { out += Part.MOVIES to it }
+        tryPack(playlistId, emptyList(), shows, now, Part.SHOWS)?.let { out += Part.SHOWS to it }
         return out
+    }
+
+    /**
+     * One half of a large catalog (movies or shows only), for callers that never hold both lists in memory at once.
+     * Empty when [movies]/[shows] is empty or still too big after stripping art and details.
+     */
+    fun packPart(
+        playlistId: String,
+        movies: List<Movie>,
+        shows: List<Show>,
+        now: Long,
+        part: Part,
+    ): ByteArray? {
+        require(part != Part.ALL) { "packPart is for MOVIES or SHOWS" }
+        if (part == Part.MOVIES && movies.isEmpty()) return null
+        if (part == Part.SHOWS && shows.isEmpty()) return null
+        return tryPack(
+            playlistId,
+            if (part == Part.MOVIES) movies else emptyList(),
+            if (part == Part.SHOWS) shows else emptyList(),
+            now,
+            part,
+        )
+    }
+
+    private fun tryPack(
+        playlistId: String,
+        m: List<Movie>,
+        s: List<Show>,
+        now: Long,
+        part: Part,
+    ): ByteArray? {
+        var bytes = gzipped(playlistId, m, s, now, part)
+        if (bytes.size <= MAX_GZIPPED_BYTES) return bytes
+        bytes = gzipped(playlistId, m, s, now, part, withArt = false)
+        if (bytes.size <= MAX_GZIPPED_BYTES) return bytes
+        bytes = gzipped(playlistId, m, s, now, part, withArt = false, withDetails = false)
+        return bytes.takeIf { it.size <= MAX_GZIPPED_BYTES }
     }
 
     fun payload(

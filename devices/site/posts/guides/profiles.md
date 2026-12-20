@@ -2,6 +2,7 @@
 title: How to set up profiles, kids profiles and PINs in Tuned
 description: Give everyone their own favourites and Continue Watching, make a kids profile, and lock profiles and adult categories with a PIN.
 date: 2026-11-19
+updated: 2026-12-16
 kind: guide
 ---
 
@@ -37,6 +38,10 @@ Any profile can have its own PIN of 4 to 8 digits. Switching to it, or editing i
 Adult categories are hidden until you unlock them with the parental PIN (**Settings › Profiles and parental controls**). The unlock ends 5 minutes after Tuned leaves the screen, or when you switch profile, so a phone handed over later shows nothing adult. Five wrong PINs in a row wait 30 seconds.
 
 The same rules apply everywhere a channel can be opened: widgets, Android TV home screen cards and the quick-settings tile included.
+
+## Profile menu and Incognito
+
+On Android, the profile picture opens a quick menu that brings switching and playlist refresh together. **Incognito** is a session mode that skips watch history and Trakt or Simkl scrobbles for that session. Kids profiles only offer profile switching from that menu.
 
 ## Profiles on every device
 

@@ -178,7 +178,6 @@ export const GO = {
     "player-fit": (s) => live(s, 11, { panel: "fit" }),
     "player-gestures": (s) => live(s, 7, { controls: false, gestures: true }),
     "player-intro": (s) => episode(s, { pos: 62, controls: false, skip: "intro" }),
-    "player-recap": (s) => episode(s, { pos: 8, controls: false, skip: "recap" }),
     "player-seek": (s) => episode(s, { seekPreview: true, pos: 1240 }),
     "player-error": (s) =>
         live(s, 9, {

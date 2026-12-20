@@ -2,7 +2,7 @@
 title: "Tuned vs GridStreamr"
 description: "GridStreamr and Tuned compared: Smart Collections, Apple and Android devices, Home DVR, live events, downloads and price, using official sources."
 date: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-16
 kind: compare
 ---
 
@@ -67,9 +67,9 @@ Tuned is free with no ads and one playlist covering Live TV, Movies and Shows. P
 
 Premium **series recording rules** can schedule matching programmes after guide refreshes, skip repeats and keep only recent recordings. Scheduled recordings yield to watching and never open a second stream.
 
-Tuned's Android app also has a **sleep timer**, playback speed for on-demand video, skip intro and credits, and a mini player for browsing while the same video continues. Film and show pages keep their details on the device, with age ratings, title artwork and IMDb, Tomatometer and Popcornmeter scores where available. Image subtitles keep their original artwork; font and colour settings apply to text captions.
+Tuned's Android app also has a **For you** home with custom shelves, a **sleep timer**, playback speed for on-demand video, skip intro and skip credits, and a mini player for browsing while the same video continues. Film and show pages keep their details on the device, with similar titles, age ratings, title artwork and IMDb, Tomatometer and Popcornmeter scores where available. Image subtitles keep their original artwork; font and colour settings apply to text captions.
 
-**Make the playlist yours:** reorder or hide groups, lock individual channels or groups with a parental PIN, and keep browse filters per profile. Premium adds custom lists, channel names and logos, and merging duplicate Live TV groups. Phones and tablets can export supported playlists as M3U. Plex, Jellyfin and Emby are supported alongside IPTV, and MAC portals can supply films and shows as well as Live TV.
+**Make the playlist yours:** reorder or hide groups, hide individual channels, lock individual channels or groups with a parental PIN, and keep browse filters per profile. Premium adds custom lists, channel names and logos, and merging duplicate Live TV groups. Phones and tablets can export supported playlists as M3U. Plex, Jellyfin and Emby are supported alongside IPTV, and MAC portals can supply films and shows as well as Live TV.
 
 **Use your own VPN:** Tuned shows connection status and can require a connected VPN before opening a provider stream. Your separate VPN app makes the connection; Tuned has no built-in VPN client. The switch does not stop a stream already playing if the VPN drops.
 
@@ -81,7 +81,7 @@ GridStreamr suits people who want to curate and share multiple sources, use both
 
 ## Sources
 
-Checked on 14 December 2026. Features and prices can change; confirm the current offer on your device before buying.
+Checked on 16 December 2026. Features and prices can change; confirm the current offer on your device before buying.
 
 - [GridStreamr official features and pricing](https://gridstreamr.com/)
 - [GridStreamr Home DVR installation and limits](https://gridstreamr.com/download/dvr)

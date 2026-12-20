@@ -18,14 +18,16 @@ class HomeShelfTest {
     }
 
     @Test
-    fun remoteCanMoveBetweenButtonsAndLeaveTheHero() {
-        assertNull(heroRemotePage(0, 3, true, true, Key.DirectionLeft))
-        assertNull(heroRemotePage(1, 3, true, true, Key.DirectionRight))
-        assertNull(heroRemotePage(1, 3, true, false, Key.DirectionLeft))
-        assertEquals(2, heroRemotePage(1, 3, true, false, Key.DirectionRight))
-        assertEquals(0, heroRemotePage(1, 3, true, true, Key.DirectionLeft))
-        assertEquals(0, heroRemotePage(1, 3, false, false, Key.DirectionLeft))
-        assertNull(heroRemotePage(2, 3, false, false, Key.DirectionRight))
+    fun remotePagesOneSlidePerPressRegardlessOfButton() {
+        // Left/right always change the slide; which CTA is focused (Play vs More info) does not add a press.
+        assertEquals(1, heroRemotePage(0, 3, Key.DirectionRight))
+        assertEquals(2, heroRemotePage(1, 3, Key.DirectionRight))
+        assertEquals(0, heroRemotePage(1, 3, Key.DirectionLeft))
+        assertEquals(1, heroRemotePage(2, 3, Key.DirectionLeft))
+        // Edges leave the gallery (rail on the left, shelves below) instead of wrapping.
+        assertNull(heroRemotePage(0, 3, Key.DirectionLeft))
+        assertNull(heroRemotePage(2, 3, Key.DirectionRight))
+        assertNull(heroRemotePage(1, 3, Key.DirectionUp))
     }
 
     @Test

@@ -13,21 +13,29 @@ import kotlinx.coroutines.withContext
 object SortFields {
     suspend fun fillIfMissing(db: TunedDatabase) = offMain {
         val sql = db.openHelper.writableDatabase
-        val missing =
-            sql.query("SELECT id, COALESCE(showName, name), year FROM items WHERE kind != 0 AND sortTitle = ''").use { c ->
-                val rows = ArrayList<Row>(c.count.coerceAtLeast(0))
-                while (c.moveToNext()) rows += Row(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getInt(2))
-                rows
-            }
-        if (missing.isEmpty()) {
-            // Sort titles already filled: still group quality copies for unified library cards.
-            LibraryCopiesDb.refill(db)
-            return@offMain
-        }
-        missing.chunked(CHUNK).forEach { chunk ->
+        var filledAny = false
+        // Keyset pages: never preload every missing id into one ArrayList on a huge cache.
+        var afterId = 0L
+        while (true) {
+            val page =
+                sql
+                    .query(
+                        "SELECT id, COALESCE(showName, name), year FROM items " +
+                            "WHERE kind != 0 AND sortTitle = '' AND id > ? ORDER BY id LIMIT ?",
+                        arrayOf(afterId.toString(), CHUNK.toString()),
+                    ).use { c ->
+                        buildList {
+                            while (c.moveToNext()) {
+                                add(Row(c.getLong(0), c.getString(1), if (c.isNull(2)) null else c.getInt(2)))
+                            }
+                        }
+                    }
+            if (page.isEmpty()) break
+            filledAny = true
+            afterId = page.last().id
             val filled =
                 withContext(Dispatchers.Default) {
-                    chunk.map { Filled(it.id, TitleSort.title(it.name), it.year ?: TitleSort.yearInName(it.name)) }
+                    page.map { Filled(it.id, TitleSort.title(it.name), it.year ?: TitleSort.yearInName(it.name)) }
                 }
             db.withTransaction {
                 sql.compileStatement("UPDATE items SET sortTitle = ?, year = ? WHERE id = ?").use { update ->
@@ -40,6 +48,11 @@ object SortFields {
                     }
                 }
             }
+        }
+        if (!filledAny) {
+            // Sort titles already filled: still group quality copies for unified library cards.
+            LibraryCopiesDb.refill(db)
+            return@offMain
         }
         ShowGroups.rebuild(db)
     }

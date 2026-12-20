@@ -37,7 +37,7 @@ The Live events chip, first in the Live TV tab's row of categories, opens it (it
 
 ## For you glyphs (2026-12-13)
 
-Live events on For you (Android, Samsung, Vega) show a **coloured** soft tile with a matching sport glyph inferred from the event title (`Events.sportKind` / `@tuned/shared/events` `sportKind` + `SPORT_COLOURS` / `Events.Sport.palette`): each kind gets its own glyph and tile colour so the shelf isn't a wall of one accent. Material sport icons for soccer, basketball, hockey and the rest; **boxing** uses closed gloves (`ic_sport_boxing` / Tuned path); **other combat** (UFC, MMA, wrestling, …) uses open MMA gloves (`SportsMma`). Unknown titles get a trophy. Channel logos stay off that shelf (one stream rule — no live previews). Team badges on the Live events list come from TheSportsDB when matched (below).
+Live events on For you (Android, Samsung, Vega) show a **coloured** soft tile with a matching sport glyph inferred from the event title (`Events.sportKind` / `@tuned/shared/events` `sportKind` + `SPORT_COLOURS` / `Events.Sport.palette`): each kind gets its own glyph and tile colour so the shelf isn't a wall of one accent. Material sport icons for soccer, basketball, hockey and the rest; **boxing** uses closed gloves (`ic_sport_boxing` / Tuned path); **other combat** (UFC, MMA, wrestling, …) uses open MMA gloves (`SportsMma`). Unknown titles get a trophy. Channel logos stay off that shelf (one stream rule — no live previews). Team badges on the Live events list come from ESPN when matched (below).
 
 **Custom Home Live events carousels** (2026-12-13, Chillio UX borrow). Beside the built-in Live events shelf on For you, Settings › Custom Home can add several carousels that each filter today's events with a whole-word query (`Events.matching`, the same rules as Follow — "hockey", "boxing"; blank keeps every event). They share the guide-built list; nothing opens a stream until Tune. Definitions ride with the other custom shelves (`homeCarousels`); see [For you](home.md#build-your-own-carousels-melvin-2026-12-12).
 
@@ -51,7 +51,7 @@ Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the mat
 
 - The screen keeps the title **Live events** (not "Sports Hub"). A short hub hint (pick a match → matching channels → Tune one at a time) shows with the **empty** state; when fixtures are on screen, the list and match sheet carry that job so the first viewport stays fixtures.
 - **Chrome distilled (2026-12-14):** timezone line is quiet metadata at the top; sport chips and fixture sections follow; **Follow** is a chip that expands the type field (phone) or TV phone/website hint, with followed names as chips — never a full text field above the list.
-- **Fixture row layout (2026-12-14):** each row stacks Live/time above the title (For you hierarchy), with a fixed leading slot — TheSportsDB badge pair when matched, otherwise the same coloured soft sport tile + glyph as For you — so the list scans as a sports hub before Tune. Row opens matching channels (TalkBack: “See matching channels”); the radar still Tunes. On a TV, start focus lands on the first fixture (or Follow when the list is empty); the match sheet’s Tune button takes start focus and dismisses with Back (no Cancel after Tune). Type roles: fixture **titleMedium**, Live/time **label**, league·channels **bodySmall**, section **labelLarge** — Roboto/Material only.
+- **Fixture row layout (2026-12-14):** each row stacks Live/time above the title (For you hierarchy), with a fixed leading slot — team badges when matched, otherwise the same coloured soft sport tile + glyph as For you — so the list scans as a sports hub before Tune. Once a game has started, the line under the title leads with the score (home–away, same order as the badges). Row opens matching channels (TalkBack: “See matching channels”); the radar still Tunes. On a TV, start focus lands on the first fixture (or Follow when the list is empty); the match sheet’s Tune button takes start focus and dismisses with Back (no Cancel after Tune). Type roles: fixture **titleMedium**, Live/time **label**, score·league·channels **bodySmall**, section **labelLarge** — Roboto/Material only.
 - **Width classes (2026-12-14):** `ScreenLayout` drives the list — compact phones stay full-bleed; medium caps at 720 dp and slightly larger badges; expanded (tablet/TV) caps at 840 dp with larger sport art and a touch more row padding on TV. Match sheet body caps at 560 dp on phone/tablet and stays full-bleed inside `TvSafeArea` on TV ([large screens](large-screens.md)).
 - **Copy clarify (2026-12-14):** helper text uses the same name as the button (`Auto-tune` / local `tune_button`), not a shorthand “Tune”; empty/match-empty states name the recovery; nameless start times read **Time unknown**; sport-filter empty points at All / another sport; loading spinners announce for TalkBack.
 - Sport filter chips (All + kinds present on screen) use `Events.sportKind` labels — Soccer, Boxing, Combat sports, and so on.
@@ -59,36 +59,30 @@ Borrowed the **fixture-first** clarity of GridStreamr's Sports Hub (pick the mat
 - After Tune lands on a working channel, the player offers **Save for next time?** — Add to favourites or Add to list — opt-in only, never auto-star.
 - TV shared parity for the match sheet / post-Tune save can follow; Android ships first. Samsung/Vega already seed Tune with known channels.
 
-## Schedules and team badges from TheSportsDB (2026-12-13)
+## Schedules, scores and team badges from ESPN (2026-12-18)
 
-Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule stays for **store screenshots and listings only**), and ship schedules + badges from TheSportsDB — free for now, Premium key later if needed. No live scores on the free tier.
+Melvin, 2026-12-13: drop the in-app ban on sports brands / team logos (that rule stays for **store screenshots and listings only**), and ship schedules + badges. TheSportsDB's free day list was the first source. Melvin, 2026-12-18: it isn't reliable enough — switch to ESPN.
 
-- Devices ask Tuned's shared cache first (`POST /api/sports/lookup`, flag `sportsdb_cache`), keyed `event|<normalized title>|<yyyy-MM-dd>` — the same fill-on-miss + contribute pattern as TMDB / MDBList ([player](player.md)).
-- On a cache miss Tuned fills from TheSportsDB (public free key `123`, or `THESPORTSDB_API_KEY` when set), stores the row, and answers. Clients that fetched TheSportsDB themselves (Tuned down, overloaded, or signed out) contribute back via `POST /api/sports/contribute` when Tuned recovers.
-- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. The leading art slot is a fixed width (two badges), so "Live" and titles stay vertically aligned when some rows have logos and others don't (Melvin, 2026-12-14). Process memory keeps recent answers so a minute refresh does not re-hit the API.
-- Scores / results stay out until a paid SportsDB (or other) tier is decided.
+The free day list returned three events for a sport, and on 16–18 December 2026 those were other leagues (NBL, EuroLeague, the Swedish league) while ESPN's NBA and NHL boards had the full slate. ESPN's site scoreboard needs no key. It is undocumented and Disney's terms forbid scripted collection, so Tuned caches it the same way as TMDB and does not poll per fixture.
 
-## TheSportsDB caching and 429 pause on the device (2026-12-14)
-
-Device log 2026-12-14: Live events fell through to TheSportsDB (shared cache miss or paused) and a 429 was logged once per fixture ask — hundreds in about ten seconds — because the client treated rate limits like empty answers and kept going, and each fixture re-fetched the same sport/day list.
-
-- Lookup order: process memory → **on-device** `sportsdb-cache.json` → Tuned shared cache → TheSportsDB (free key `123`, or server `THESPORTSDB_API_KEY`).
-- One **eventsday** answer is reused for every fixture that shares that sport and date; search is only the fallback when the day list has no match.
-- Found rows stay on disk for six hours (misses thirty minutes), capped at 500 rows, so a restart does not re-hammer the free key.
-- On TheSportsDB **429**, Android pauses upstream asks for five minutes (same window as the shared sports-cache pause), stops the current enrich, and does **not** cache the failure as a miss.
-- Each enrich starts at most **12** upstream day/search asks (matching Tuned's server `MAX_FILL_PER_LOOKUP`).
+- Devices ask Tuned's shared cache first (`POST /api/sports/lookup`, flag `sportsdb_cache` — the flag id is unchanged), keyed `event|<normalized title>|<yyyy-MM-dd>` — the same fill-on-miss + contribute pattern as TMDB / MDBList ([player](player.md)).
+- On a miss or a stale row Tuned fills from `site.api.espn.com` league scoreboards (`basketball/nba`, `hockey/nhl`, `football/nfl`, `baseball/mlb`, `mma/ufc`, and soccer by league — `eng.1`, `esp.1`, `ger.1`, `ita.1`, `fra.1`, `usa.1`, `uefa.champions`, or the one league named in the title). `soccer/all` is not used; it stops at 50 games. A US evening game is filed on the US date and often starts after midnight UTC, so a miss on the key's date is retried on the day before. An event whose start isn't that UTC day never matches, which keeps an off-season board (it jumps to next season) off today's list.
+- Clients that fetched ESPN themselves (Tuned down, overloaded, or signed out) contribute back via `POST /api/sports/contribute`.
+- Live events rows show home/away badges when matched, and the league name under the title; otherwise the sport glyph stays. The leading art slot is a fixed width (two badges), so "Live" and titles stay vertically aligned when some rows have logos and others don't (Melvin, 2026-12-14). Once the game has started or finished, that line leads with the score, home then away, the same order as the badges. A 0–0 that hasn't started stays hidden.
+- A finished row is kept six hours. A game that hasn't started is refreshed within two minutes so the score shows up after tip-off. A live score is kept 45 seconds, shorter than the screen's one-minute reload. A miss is kept 30 minutes. The same windows apply on the device and on the server, so a stale shared row is filled again instead of being served forever.
+- One league board is reused for every fixture that shares it. Each enrich starts at most **16** scoreboard asks. On ESPN **403** or **429**, Android pauses upstream asks for five minutes, stops the current enrich, and does **not** cache the failure as a miss.
 
 ## Nickname titles get badges too (2026-12-14)
 
-Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT") with no NFL/NBA word, so free-tier day queries skipped the sport and search against the nickname failed — the list fell back to the trophy glyph.
+Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars", "BULLS VS MIA - HEAT") with no NFL/NBA word, so the list fell back to the trophy glyph.
 
-- `TeamNicknames` (Android `:core`; mirrored in `devices/lib/sportsdb-nicknames.mjs` and `@tuned/shared/team-nicknames`) maps nicknames → sport + TheSportsDB-ish full name; `MIA - HEAT`-style sides strip the city abbrev first.
-- Android `Events.sportKind` and server `inferSport` use that map when league keywords are absent, so the day query gets `American_Football` / `Basketball` / …
-- Upstream search expands both sides to full names; match scoring also accepts nickname tokens against full SportsDB team names. Shared nicknames across leagues (Panthers, Jets, Giants, …) only resolve when the opponent locks the sport.
-- TV `sportKind` stays keyword-only so Tizen's first-paint `index-*` chunk keeps the Chromium 69 budget; `sportKindWithNicknames` is ready for lazy Live events / SportsDB enrichment on TV.
+- `TeamNicknames` (Android `:core`; mirrored in `devices/lib/sportsdb-nicknames.mjs` and `@tuned/shared/team-nicknames`) maps nicknames → sport + full club name; `MIA - HEAT`-style sides strip the city abbrev first.
+- Android `Events.sportKind` and server `inferSport` use that map when league keywords are absent, so the ask is the NBA board, the NHL board, and so on.
+- Match scoring accepts nickname tokens against the full team name. Shared nicknames across leagues (Panthers, Jets, Giants, …) only resolve when the opponent locks the sport.
+- TV `sportKind` stays keyword-only so Tizen's first-paint `index-*` chunk keeps the Chromium 69 budget; `sportKindWithNicknames` is ready for lazy Live events enrichment on TV.
 
 ## Not done
 
-- Live scores and results (need a paid sports data tier).
 - Match sheet and post-Tune save on Samsung/Vega (shared ranking helpers already exist; UI polish is Android-first this cut).
-- TheSportsDB enrichment on Samsung/Vega (Android ships the shared cache + client fallback first).
+- ESPN enrichment on Samsung/Vega (Android ships the shared cache + client fallback first).
+- Tennis, boxing and Formula 1 don't get a crest. College boards are asked only when the title says college or NCAA. Smaller soccer leagues are asked only when the title names them.

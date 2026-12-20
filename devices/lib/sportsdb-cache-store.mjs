@@ -1,4 +1,4 @@
-// Postgres store for the shared TheSportsDB schedules + badges cache.
+// Postgres store for the shared sports schedules, scores and badges cache.
 import { query, time, transaction } from "./db.mjs";
 import { publicRow } from "./sportsdb-cache.mjs";
 

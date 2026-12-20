@@ -32,7 +32,7 @@
         },
         {
           "title": "Kept fresh in the background",
-          "body": "Channels and the guide refresh on a schedule, on Wi-Fi only if you like. A quiet Updating cue and Last refreshed show where things stand."
+          "body": "Channels and the guide refresh on their own schedules, on Wi-Fi only if you like. A quiet Updating cue and Last refreshed show where things stand."
         },
         {
           "title": "Real progress while it loads",
@@ -297,10 +297,6 @@
         {
           "title": "Download speed at a glance",
           "body": "Live speed, percentage and clearer pause and resume controls on download posters on phones and tablets."
-        },
-        {
-          "title": "Skip recap",
-          "body": "Skip a show’s recap with its own button and adjustable skip length, learning from your manual skips."
         }
       ]
     },
@@ -414,7 +410,7 @@
         },
         {
           "title": "Search with the remote",
-          "body": "Tuned's own D-pad keyboard and inline voice, with no \"use a keyboard on your device\" strip."
+          "body": "Tuned's own D-pad keyboard with a Popular titles grid beside it, and inline voice — no \"use a keyboard on your device\" strip."
         },
         {
           "title": "Sign in on the TV with your phone",
@@ -473,7 +469,7 @@
         },
         {
           "title": "Tidy channel names",
-          "body": "Review suggested names from country tags and quality marks in the playlist — rules only, no AI.",
+          "body": "Review suggested names from country tags and quality marks on phones and tablets — approve one or apply the set. Rules only, no AI.",
           "premium": true
         },
         {
@@ -488,11 +484,6 @@
         {
           "title": "A quicker list picker",
           "body": "Choose Favourites or a Premium list on Android with the last-used list first; optional double-tap to favourite on phones and tablets."
-        },
-        {
-          "title": "Tidy channel names",
-          "body": "Review local rename suggestions on phones and tablets, approve one or apply the set. No AI service needed.",
-          "premium": true
         },
         {
           "title": "Save several channels together",

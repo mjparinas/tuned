@@ -3,20 +3,21 @@ package com.tunedplayer.app.data
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MetadataBatchFillerTest {
     @Test
     fun mixedChunkRetriesThenSkipsInsteadOfStalling() = runTest {
         val sleeps = mutableListOf<Long>()
-        var applies = 0
+        val applied = mutableListOf<List<String>>()
         val seen = mutableListOf<String>()
         val filler =
             MetadataBatchFiller(
                 tag = "TestFiller",
                 lookupError = "Lookup failed",
                 stopLabel = "test",
-                applyAll = { applies++ },
+                applyNames = { names, _ -> applied += names },
                 ask = { name, _ ->
                     seen += name
                     if (name == "Flaky") RatingAsk.FAILED else RatingAsk.ANSWERED
@@ -32,7 +33,9 @@ class MetadataBatchFillerTest {
         assertEquals(listOf(MetadataBatchFiller.RETRY_CHUNK_MS, MetadataBatchFiller.RETRY_CHUNK_MS), sleeps)
         assertEquals(1, seen.count { it == "NextChunk" })
         assertEquals(3, seen.count { it == "Flaky" })
-        assertEquals(1, applies)
+        assertEquals(1, applied.size)
+        assertTrue(applied.single().containsAll(listOf("Good1", "Good2", "Good3", "Good4", "Good5", "NextChunk")))
+        assertTrue("Flaky" !in applied.single())
     }
 
     @Test
@@ -44,7 +47,7 @@ class MetadataBatchFillerTest {
                 tag = "TestFiller",
                 lookupError = "Lookup failed",
                 stopLabel = "test",
-                applyAll = {},
+                applyNames = { _, _ -> },
                 ask = { name, _ ->
                     seen += name
                     RatingAsk.FAILED

@@ -219,10 +219,12 @@ class MetadataRepository(
      * drop cast. Returns how many titles are now answered for genres (found with a mask, or a shared miss).
      */
     private suspend fun applySharedGenres(rows: List<SharedMetadata.Row>): Int {
+        if (rows.isEmpty()) return 0
+        val existingByKey = dao.getAll(rows.map { it.key }).associateBy { it.cacheKey }
         val toUpsert = ArrayList<MetadataEntity>(rows.size)
         var answered = 0
         for (row in rows) {
-            val existing = dao.get(row.key)
+            val existing = existingByKey[row.key]
             if (existing != null && (!existing.found || existing.genreMask != null)) continue
             val fromShared = row.toEntity()
             when {

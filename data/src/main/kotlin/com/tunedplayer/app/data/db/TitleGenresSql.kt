@@ -36,10 +36,37 @@ object TitleGenresSql {
         }
     }
 
+    /**
+     * Copies genre masks for [names] only (films when [tv] is false, shows when true). Used while a genre fill runs so
+     * the whole catalogue is not rewritten every few seconds.
+     */
+    suspend fun applyNames(
+        db: TunedDatabase,
+        names: List<String>,
+        tv: Boolean,
+    ) = offMain {
+        val distinct = names.distinct().filter { it.isNotEmpty() }
+        if (distinct.isEmpty()) return@offMain
+        db.withTransaction {
+            val sql = db.openHelper.writableDatabase
+            for (chunk in distinct.chunked(APPLY_CHUNK)) {
+                val marks = chunk.joinToString(",") { "?" }
+                val args = chunk.toTypedArray<Any>()
+                if (tv) {
+                    sql.execSQL("$SHOWS AND showName IN ($marks)", args)
+                } else {
+                    sql.execSQL("$FILMS AND name IN ($marks)", args)
+                }
+            }
+        }
+    }
+
     /** Films only: after a refresh, whose rewritten rows start without them. */
     suspend fun applyFilms(db: TunedDatabase) = offMain {
         db.withTransaction { db.openHelper.writableDatabase.execSQL(FILMS) }
     }
+
+    private const val APPLY_CHUNK = 400
 
     /** Reads [NAMED]'s English names into masks; how many answers gained one. */
     suspend fun fromNames(db: TunedDatabase): Int = offMain {

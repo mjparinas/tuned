@@ -195,7 +195,7 @@ class TunedAccount(
     }
 
     /**
-     * Shared TheSportsDB schedule + badge rows for [keys] from Tuned's cache. Empty when none are known or the cache is
+     * Shared schedule, score and badge rows for [keys] from Tuned's cache. Empty when none are known or the cache is
      * off. Throws [IOException] when the server can't be asked.
      */
     suspend fun lookupSports(keys: List<String>): List<SharedSports.Row> {
@@ -208,7 +208,7 @@ class TunedAccount(
         return SharedCacheWire.sportsRows(text)
     }
 
-    /** Shares TheSportsDB rows this device already fetched. Throws [IOException] when it wasn't saved. */
+    /** Shares scoreboard rows this device already fetched. Throws [IOException] when it wasn't saved. */
     suspend fun contributeSports(rows: List<SharedSports.Row>) {
         if (rows.isEmpty()) return
         val body = SharedCacheWire.sportsContributeBody(rows)

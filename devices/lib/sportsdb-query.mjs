@@ -1,21 +1,8 @@
-// TheSportsDB URL helpers and title parsing for guide events (docs/decisions/events.md).
-// Free API key defaults to "123"; Premium keys come from THESPORTSDB_API_KEY when set.
+// Title parsing for guide events matched against an ESPN scoreboard (docs/decisions/events.md).
 
 const MATCH = /\S.*\s(vs?\.?|@|at)\s.*\S/i;
 
-/** Public free test key TheSportsDB documents; used when no env key is set. */
-export const FREE_KEY = "123";
-
-/**
- * @param {object} [env]
- * @returns {string} API key (free `123` when unset)
- */
-export function sportsDbKey(env = process.env) {
-    const k = String(env.THESPORTSDB_API_KEY ?? "").trim();
-    return k || FREE_KEY;
-}
-
-/** Map Tuned / Events.Sport-ish labels to TheSportsDB `s=` sport names. */
+/** Map Tuned / Events.Sport-ish labels to the sport names inferSport returns. */
 export function sportParam(sport) {
     const s = String(sport ?? "")
         .trim()
@@ -93,15 +80,4 @@ function overlap(a, b) {
     let n = 0;
     for (const t of a) if (set.has(t)) n += 1;
     return n;
-}
-
-export function eventsDayUrl(key, date, sport) {
-    const q = new URLSearchParams({ d: date });
-    if (sport) q.set("s", sport);
-    return `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/eventsday.php?${q}`;
-}
-
-export function searchEventsUrl(key, left, right) {
-    const e = `${left}_vs_${right}`.replace(/\s+/g, "_");
-    return `https://www.thesportsdb.com/api/v1/json/${encodeURIComponent(key)}/searchevents.php?e=${encodeURIComponent(e)}`;
 }

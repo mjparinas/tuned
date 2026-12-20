@@ -1,7 +1,16 @@
 // Shared TheSportsDB cache (lib/sportsdb-cache.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_CONTRIBUTE_ROWS, MAX_LOOKUP_KEYS, parseKey, publicRow, readContribute, readLookup, readRow } from "./sportsdb-cache.mjs";
+import {
+    MAX_CONTRIBUTE_ROWS,
+    MAX_LOOKUP_KEYS,
+    parseKey,
+    publicRow,
+    readContribute,
+    readLookup,
+    readRow,
+    rowIsFresh,
+} from "./sportsdb-cache.mjs";
 
 test("a lookup lists its keys once", () => {
     assert.deepEqual(
@@ -39,12 +48,22 @@ test("a found contribute row keeps schedule and badge fields", () => {
         venue: "Scotiabank Arena",
         thumb: "https://www.thesportsdb.com/images/media/event/thumb/x.jpg",
         sport: "Ice Hockey",
+        homeScore: "4",
+        awayScore: "2",
+        scoreState: "post",
     });
     assert.equal(row.key, "event|leafs vs canucks|2026-12-13");
     assert.equal(row.found, true);
     assert.equal(row.payload.homeTeam, "Toronto Maple Leafs");
     assert.equal(row.payload.awayBadge, "https://www.thesportsdb.com/images/media/team/badge/canucks.png");
     assert.equal(row.payload.league, "NHL");
+    assert.equal(row.payload.homeScore, "4");
+    assert.equal(row.payload.scoreState, "post");
+    const pub = publicRow(row.key, true, row.fetchedAt, row.payload);
+    assert.equal(pub.homeScore, "4");
+    assert.equal(rowIsFresh(pub, row.fetchedAt + 60_000), true);
+    assert.equal(rowIsFresh({ ...pub, scoreState: "in" }, row.fetchedAt + 60_000), false);
+    assert.equal(rowIsFresh({ ...pub, scoreState: "pre" }, row.fetchedAt + 3 * 60_000), false);
 });
 
 test("a miss is stored without team names", () => {

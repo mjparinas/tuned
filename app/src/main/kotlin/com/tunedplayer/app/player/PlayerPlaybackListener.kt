@@ -92,7 +92,7 @@ internal class PlayerPlaybackListener(
 
     /**
      * Some devices (notably certain Fire / Android TVs) draw and play without ever firing [onRenderedFirstFrame],
-     * which left "Loading…" over a picture that was already moving (and Skip intro / Skip recap still appeared).
+     * which left "Loading…" over a picture that was already moving (and Skip intro still appeared).
      * Treat real playback as on air the same way a first frame does.
      */
     override fun onIsPlayingChanged(isPlaying: Boolean) {

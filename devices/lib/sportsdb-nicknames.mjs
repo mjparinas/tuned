@@ -1,5 +1,5 @@
 // IPTV Live events often name only the nickname ("Steelers vs. Jaguars").
-// Maps nicknames → sport + TheSportsDB-ish full name (mirrors core/TeamNicknames.kt).
+// Maps nicknames → sport + full club name (mirrors core/TeamNicknames.kt).
 
 const ABBR_DASH = /^[A-Z]{2,4}\s*[-–—]\s*(.+)$/i;
 

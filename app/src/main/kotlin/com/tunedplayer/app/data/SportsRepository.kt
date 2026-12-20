@@ -1,5 +1,6 @@
 package com.tunedplayer.app.data
 
+import com.tunedplayer.app.core.Espn
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.SharedSports
 import com.tunedplayer.app.core.SportsDb
@@ -9,12 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -22,23 +17,21 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Live events schedules + team badges: device disk and Tuned's shared cache first, TheSportsDB on a miss
- * (docs/decisions/events.md). Free TheSportsDB key for now. Day lists are reused across fixtures for the same sport
- * and date, and a 429 pauses upstream asks so a busy Live events list cannot hammer the free key.
+ * Live events schedules, scores and team badges: device disk and Tuned's shared cache first, ESPN on a miss
+ * (docs/decisions/events.md). One league scoreboard is reused for every fixture on that day. A 403 or 429 pauses
+ * upstream asks so a busy Live events list cannot hammer the host.
  */
 class SportsRepository(
     private val http: OkHttpClient,
     private val shared: SharedSportsStore?,
     private val online: () -> Boolean,
     private val local: SportsLocalCache? = null,
-    private val apiKey: String = SharedSports.FREE_API_KEY,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val memory = ConcurrentHashMap<String, SharedSports.Row>()
-    private val dayLists = ConcurrentHashMap<String, CachedDay>()
+    private val boards = ConcurrentHashMap<String, CachedBoard>()
     private val inflight = ConcurrentHashMap<String, Mutex>()
     private val pausedUntil = AtomicLong(0)
-    private val json = Json { ignoreUnknownKeys = true }
 
     /** Known enrichment for [events], keyed by [SharedSports.cacheKey]. Missing keys are fetched in the background path. */
     suspend fun enrich(events: List<Events.Event>): Map<String, SharedSports.Row> {
@@ -49,15 +42,15 @@ class SportsRepository(
         val missing = ArrayList<String>()
         for (key in keys) {
             val cached = memory[key]
-            if (cached != null && now() - cached.fetchedAt < keepMs(cached)) {
+            if (cached != null && fresh(cached)) {
                 out[key] = cached
             } else {
                 missing += key
             }
         }
         if (missing.isEmpty()) return out
-        val fromShared = lookupShared(missing)
-        for (row in fromShared) {
+        for (row in lookupShared(missing)) {
+            if (!fresh(row)) continue
             remember(row)
             out[row.key] = row
         }
@@ -66,61 +59,94 @@ class SportsRepository(
             persist()
             return out
         }
-        val pending = still.toMutableList()
         val budget = intArrayOf(MAX_UPSTREAM_PER_ENRICH)
-        fillFromDayLists(pending, out, budget)
-        fillFromSearches(pending, out, budget)
-        val contributed = still.mapNotNull { out[it] }
-        shared?.shareValidRows(contributed)
+        fillFromBoards(still.toMutableList(), out, budget)
+        shared?.shareValidRows(still.mapNotNull { out[it] })
         persist()
         return out
     }
 
-    /** One eventsday ask covers every fixture that shares that sport and date. */
-    private suspend fun fillFromDayLists(
+    /** One scoreboard covers every fixture that shares that league and date. The day before covers a US evening. */
+    private suspend fun fillFromBoards(
         pending: MutableList<String>,
         out: MutableMap<String, SharedSports.Row>,
         budget: IntArray,
     ) {
-        val byDay = LinkedHashMap<String, MutableList<String>>()
+        val grouped = LinkedHashMap<String, MutableList<Pending>>()
         for (key in pending) {
             val parts = key.split("|")
             if (parts.size != 3 || parts[0] != "event") continue
-            val sport = SportsDb.sportParam(Events.sportKind(parts[1])) ?: continue
-            byDay.getOrPut("${parts[2]}|$sport") { ArrayList() }.add(key)
+            grouped.getOrPut(parts[2]) { ArrayList() }.add(Pending(key, parts[1], parts[2]))
         }
-        for ((dayKey, group) in byDay) {
+        for ((date, group) in grouped) {
             if (upstreamPaused() || budget[0] <= 0) return
-            val bar = dayKey.indexOf('|')
-            val date = dayKey.substring(0, bar)
-            val sport = dayKey.substring(bar + 1)
-            val list = loadDayList(date, sport) ?: continue
-            budget[0]--
-            for (key in group) {
-                if (key !in pending) continue
-                val title = key.split("|")[1]
-                val best = SportsDb.bestMatch(title, date, list) ?: continue
-                val row = SportsDb.toRow(key, best, now())
-                remember(row)
-                out[key] = row
-                pending.remove(key)
+            val wanted = LinkedHashSet<Espn.Board>()
+            for (item in group) wanted += Espn.boards(Events.sportKind(item.title), item.title)
+            if (wanted.isEmpty()) {
+                for (item in group) storeMiss(item.key, out, pending)
+                continue
+            }
+            val events = ArrayList<SportsDb.UpstreamEvent>()
+            val asked = ask(wanted, date, events, budget)
+            val left = group.filter { it.key in pending }.toMutableList()
+            takeMatches(left, date, events, out, pending)
+            val prev = Espn.dayBefore(date)
+            var askedAll = asked.finished
+            if (left.isNotEmpty() && prev != null && asked.finished && !upstreamPaused()) {
+                val second = ask(wanted, prev, events, budget)
+                takeMatches(left, date, events, out, pending)
+                askedAll = second.finished
+            }
+            if (askedAll && !upstreamPaused()) {
+                for (item in left) storeMiss(item.key, out, pending)
             }
         }
     }
 
-    private suspend fun fillFromSearches(
-        pending: MutableList<String>,
-        out: MutableMap<String, SharedSports.Row>,
+    private suspend fun ask(
+        wanted: Set<Espn.Board>,
+        date: String,
+        into: MutableList<SportsDb.UpstreamEvent>,
         budget: IntArray,
-    ) {
-        for (key in pending.toList()) {
-            if (upstreamPaused() || budget[0] <= 0) return
-            val row = fetchUpstreamSearch(key) ?: continue
-            remember(row)
-            out[key] = row
-            pending.remove(key)
-            budget[0]--
+    ): Ask {
+        for (board in wanted) {
+            if (upstreamPaused() || budget[0] <= 0) return Ask(finished = false)
+            val list = loadBoard(board, date, budget) ?: return Ask(finished = false)
+            into += list
         }
+        return Ask(finished = true)
+    }
+
+    private fun takeMatches(
+        left: MutableList<Pending>,
+        date: String,
+        events: List<SportsDb.UpstreamEvent>,
+        out: MutableMap<String, SharedSports.Row>,
+        pending: MutableList<String>,
+    ) {
+        for (item in left.toList()) {
+            val best = SportsDb.bestMatch(item.title, date, events) ?: continue
+            rememberAndKeep(SportsDb.toRow(item.key, best, now()), out, pending)
+            left.remove(item)
+        }
+    }
+
+    private fun storeMiss(
+        key: String,
+        out: MutableMap<String, SharedSports.Row>,
+        pending: MutableList<String>,
+    ) {
+        rememberAndKeep(SportsDb.toRow(key, null, now()), out, pending)
+    }
+
+    private fun rememberAndKeep(
+        row: SharedSports.Row,
+        out: MutableMap<String, SharedSports.Row>,
+        pending: MutableList<String>,
+    ) {
+        remember(row)
+        out[row.key] = row
+        pending.remove(row.key)
     }
 
     private suspend fun lookupShared(keys: List<String>): List<SharedSports.Row> {
@@ -136,68 +162,37 @@ class SportsRepository(
         return rows
     }
 
-    /** Search-only fallback when the day list had no match (or the title has no sport). */
-    private suspend fun fetchUpstreamSearch(key: String): SharedSports.Row? {
-        if (upstreamPaused()) return null
-        val lock = inflight.getOrPut(key) { Mutex() }
-        return lock
-            .withLock {
-                if (upstreamPaused()) return@withLock null
-                memory[key]?.takeIf { now() - it.fetchedAt < keepMs(it) }?.let { return@withLock it }
-                attempt(TAG, "Couldn't ask TheSportsDB") {
-                    withContext(Dispatchers.IO) {
-                        try {
-                            val parts = key.split("|")
-                            if (parts.size != 3 || parts[0] != "event") return@withContext null
-                            val title = parts[1]
-                            val date = parts[2]
-                            val sides =
-                                SportsDb.parseSides(title)?.let { SportsDb.expandSides(it) }
-                                    ?: return@withContext SportsDb.toRow(key, null, now())
-                            val best =
-                                SportsDb.bestMatch(
-                                    title,
-                                    date,
-                                    loadList(SportsDb.searchEventsUrl(apiKey, sides.left, sides.right)),
-                                )
-                            if (upstreamPaused()) return@withContext null
-                            SportsDb.toRow(key, best, now())
-                        } catch (_: TooManyRequests) {
-                            null
-                        }
-                    }
-                }.getOrNull()
-            }.also { inflight.remove(key, lock) }
-    }
-
-    private suspend fun loadDayList(
+    private suspend fun loadBoard(
+        board: Espn.Board,
         date: String,
-        sport: String,
+        budget: IntArray,
     ): List<SportsDb.UpstreamEvent>? {
         if (upstreamPaused()) return null
-        val cacheKey = "$date|$sport"
-        dayLists[cacheKey]?.takeIf { now() - it.fetchedAt < DAY_LIST_KEEP_MS }?.let { return it.events }
-        val lock = inflight.getOrPut("day|$cacheKey") { Mutex() }
+        val cacheKey = "${board.sport}/${board.league}|$date"
+        boards[cacheKey]?.takeIf { now() - it.fetchedAt < BOARD_KEEP_MS }?.let { return it.events }
+        val lock = inflight.getOrPut("board|$cacheKey") { Mutex() }
         return lock
             .withLock {
                 if (upstreamPaused()) return@withLock null
-                dayLists[cacheKey]?.takeIf { now() - it.fetchedAt < DAY_LIST_KEEP_MS }?.let { return@withLock it.events }
-                attempt(TAG, "Couldn't ask TheSportsDB") {
+                boards[cacheKey]?.takeIf { now() - it.fetchedAt < BOARD_KEEP_MS }?.let { return@withLock it.events }
+                if (budget[0] <= 0) return@withLock null
+                budget[0]--
+                attempt(TAG, "Couldn't ask ESPN") {
                     withContext(Dispatchers.IO) {
                         try {
-                            val events = loadList(SportsDb.eventsDayUrl(apiKey, date, sport))
+                            val events = request(Espn.url(board, date))
                             if (upstreamPaused()) return@withContext null
-                            dayLists[cacheKey] = CachedDay(events, now())
+                            boards[cacheKey] = CachedBoard(events, now())
                             events
                         } catch (_: TooManyRequests) {
                             null
                         }
                     }
                 }.getOrNull()
-            }.also { inflight.remove("day|$cacheKey", lock) }
+            }.also { inflight.remove("board|$cacheKey", lock) }
     }
 
-    private fun loadList(url: String): List<SportsDb.UpstreamEvent> {
+    private fun request(url: String): List<SportsDb.UpstreamEvent> {
         http
             .newCall(
                 Request
@@ -207,43 +202,15 @@ class SportsRepository(
                     .build(),
             ).execute()
             .use { response ->
-                if (response.code == HTTP_TOO_MANY) {
-                    pauseUpstream()
+                if (response.code == HTTP_TOO_MANY || response.code == HTTP_FORBIDDEN) {
+                    pauseUpstream(response.code)
                     throw TooManyRequests()
                 }
                 if (!response.isSuccessful) {
-                    AppLog.w(TAG, "TheSportsDB answered ${response.code}")
+                    AppLog.w(TAG, "ESPN answered ${response.code}")
                     return emptyList()
                 }
-                val text = response.body.string()
-                val root = json.parseToJsonElement(text).jsonObject
-                val list = root["events"] ?: root["event"]
-                val arr =
-                    when (list) {
-                        is JsonArray -> list
-                        is JsonObject -> JsonArray(listOf(list))
-                        else -> return emptyList()
-                    }
-                return arr.mapNotNull { el ->
-                    val o = el as? JsonObject ?: return@mapNotNull null
-                    val home = o.str("strHomeTeam") ?: return@mapNotNull null
-                    val away = o.str("strAwayTeam") ?: return@mapNotNull null
-                    SportsDb.UpstreamEvent(
-                        id = o.str("idEvent"),
-                        league = o.str("strLeague"),
-                        season = o.str("strSeason"),
-                        homeTeam = home,
-                        awayTeam = away,
-                        homeBadge = o.str("strHomeTeamBadge"),
-                        awayBadge = o.str("strAwayTeamBadge"),
-                        startTime = o.str("strTime") ?: o.str("strTimestamp"),
-                        startTimeUtc = o.str("strTimestamp"),
-                        venue = o.str("strVenue"),
-                        thumb = o.str("strThumb") ?: o.str("strPoster"),
-                        sport = o.str("strSport"),
-                        dateEvent = o.str("dateEvent"),
-                    )
-                }
+                return EspnScoreboard.parse(response.body.string())
             }
     }
 
@@ -255,38 +222,48 @@ class SportsRepository(
         local?.save(memory, keepMs = ::keepMs, now = now())
     }
 
+    private fun fresh(row: SharedSports.Row): Boolean = now() - row.fetchedAt < keepMs(row)
+
+    private fun keepMs(row: SharedSports.Row): Long = SharedSports.keepMs(row)
+
     private fun upstreamPaused(): Boolean = now() < pausedUntil.get()
 
-    private fun pauseUpstream() {
+    private fun pauseUpstream(code: Int) {
         val until = now() + PAUSE_MS
         val previous = pausedUntil.getAndUpdate { current -> maxOf(current, until) }
         if (previous < now()) {
-            AppLog.w(TAG, "TheSportsDB rate-limited; pausing for ${PAUSE_MS / 1_000}s")
+            AppLog.w(TAG, "ESPN answered $code; pausing for ${PAUSE_MS / 1_000}s")
         }
     }
 
-    private fun keepMs(row: SharedSports.Row): Long = if (row.found) KEEP_FOUND_MS else KEEP_MISSING_MS
+    private data class Pending(
+        val key: String,
+        val title: String,
+        val date: String,
+    )
 
-    private fun JsonObject.str(name: String): String? =
-        (this[name] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+    private data class Ask(
+        val finished: Boolean,
+    )
 
-    private data class CachedDay(
+    private data class CachedBoard(
         val events: List<SportsDb.UpstreamEvent>,
         val fetchedAt: Long,
     )
 
-    private class TooManyRequests : IOException("TheSportsDB answered 429")
+    private class TooManyRequests : IOException("ESPN rate-limited")
 
     companion object {
         const val TAG = "Sports"
-        const val KEEP_FOUND_MS = 6 * 3_600_000L
-        const val KEEP_MISSING_MS = 30 * 60_000L
-        const val DAY_LIST_KEEP_MS = 30 * 60_000L
 
-        /** Match Tuned's server fill cap so one Live events open cannot burn the free key. */
-        const val MAX_UPSTREAM_PER_ENRICH = 12
+        /** How long a league board stays in memory. Shorter than a minute so a live score can move on the next reload. */
+        const val BOARD_KEEP_MS = SharedSports.KEEP_LIVE_MS
+
+        /** One Live events open. Seven soccer leagues plus the day before still fit. */
+        const val MAX_UPSTREAM_PER_ENRICH = 16
         const val PAUSE_MS = 5 * 60_000L
         const val HTTP_TOO_MANY = 429
+        const val HTTP_FORBIDDEN = 403
     }
 }
 

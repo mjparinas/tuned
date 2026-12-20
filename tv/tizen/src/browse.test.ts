@@ -39,7 +39,6 @@ test("browse settings fall back to the defaults", () => {
         captionLanguage: "",
         autoSubtitles: true,
         skipIntroMs: 85_000,
-        skipRecapMs: 75_000,
         skipCreditsMs: 30_000,
         autoPlayNext: true,
         pinnedGroups: "",
@@ -69,8 +68,6 @@ test("browse settings fall back to the defaults", () => {
     assert.equal(browsePrefs({ skipIntroMs: 99 as never }).skipIntroMs, 85_000);
     assert.equal(browsePrefs({ skipCreditsMs: 60_000 }).skipCreditsMs, 60_000);
     assert.equal(browsePrefs({ skipCreditsMs: 99 as never }).skipCreditsMs, 30_000);
-    assert.equal(browsePrefs({ skipRecapMs: 60_000 }).skipRecapMs, 60_000);
-    assert.equal(browsePrefs({ skipRecapMs: 99 as never }).skipRecapMs, 75_000);
 });
 
 test("saved locks keep only lock keys, and survive a settings round-trip", () => {

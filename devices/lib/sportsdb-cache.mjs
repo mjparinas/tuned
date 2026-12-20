@@ -1,7 +1,15 @@
-// Shared TheSportsDB schedules + badges cache (docs/decisions/events.md). Keys are
-// `event|<normalized title>|<yyyy-MM-dd>`. Devices ask Tuned first; Tuned fills misses from TheSportsDB
-// (free key by default). No live scores on the free tier — schedules and team badges only.
+// Shared sports schedules, scores and badges cache (docs/decisions/events.md). Keys are
+// `event|<normalized title>|<yyyy-MM-dd>`. Devices ask Tuned first; Tuned fills misses from ESPN.
 // Plain functions, so they are tested without a server.
+
+/** A finished game. Badges and the final score don't move. Mirrors SharedSports.KEEP_FINAL_MS. */
+export const KEEP_FINAL_MS = 6 * 3_600_000;
+/** Not started yet. Mirrors SharedSports.KEEP_PRE_MS. */
+export const KEEP_PRE_MS = 2 * 60_000;
+/** In progress. The Live events screen reloads once a minute. Mirrors SharedSports.KEEP_LIVE_MS. */
+export const KEEP_LIVE_MS = 45_000;
+/** Mirrors SharedSports.KEEP_MISS_MS. */
+export const KEEP_MISS_MS = 30 * 60_000;
 
 /** Most keys one lookup may ask for. */
 export const MAX_LOOKUP_KEYS = 80;
@@ -69,6 +77,9 @@ export function readRow(row) {
             venue: textOrNull(row.venue, 200),
             thumb: urlOrNull(row.thumb),
             sport: textOrNull(row.sport, 64),
+            homeScore: scoreOrNull(row.homeScore),
+            awayScore: scoreOrNull(row.awayScore),
+            scoreState: stateOrNull(row.scoreState),
         },
     };
 }
@@ -111,7 +122,24 @@ export function publicRow(key, found, fetchedAt, payload) {
         venue: p.venue ?? null,
         thumb: p.thumb ?? null,
         sport: p.sport ?? null,
+        homeScore: p.homeScore ?? null,
+        awayScore: p.awayScore ?? null,
+        scoreState: p.scoreState ?? null,
     };
+}
+
+/**
+ * Whether a stored row is still worth serving. A live score goes stale in under a minute; a final stays for hours.
+ * @param {{ found?: boolean, fetchedAt?: number, scoreState?: string | null }} row
+ * @param {number} now
+ */
+export function rowIsFresh(row, now) {
+    if (!row || !isNum(row.fetchedAt)) return false;
+    const age = now - row.fetchedAt;
+    if (!row.found) return age < KEEP_MISS_MS;
+    if (row.scoreState === "in") return age < KEEP_LIVE_MS;
+    if (row.scoreState === "pre") return age < KEEP_PRE_MS;
+    return age < KEEP_FINAL_MS;
 }
 
 /** Splits `event|<title>|<yyyy-MM-dd>` into parts, or null. */
@@ -126,6 +154,16 @@ function textOrNull(v, max) {
     if (v == null || v === "") return null;
     if (!isText(v) || v.length > max) return null;
     return v;
+}
+
+function scoreOrNull(v) {
+    if (v == null || v === "") return null;
+    if (!isText(v) || !/^[0-9]{1,8}$/.test(v)) return null;
+    return v;
+}
+
+function stateOrNull(v) {
+    return v === "pre" || v === "in" || v === "post" ? v : null;
 }
 
 function urlOrNull(v) {

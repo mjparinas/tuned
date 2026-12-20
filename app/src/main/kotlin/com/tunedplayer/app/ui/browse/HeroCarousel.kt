@@ -41,6 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -269,12 +272,25 @@ private fun HeroCopy(
     // A clear stream: Continue watching's episode or film, or a favourite/popular film. A show-only slide keeps
     // More info as the only button (episode pick still needs the title page).
     val playable = slide.itemId != null
+    val playFocus = remember { FocusRequester() }
+    val moreFocus = remember { FocusRequester() }
+    // After a remote page change, land on Play (or More info alone) so a show-only slide never drops focus to the rail.
+    var pendingPrimaryFocus by remember { mutableStateOf(false) }
 
-    fun Modifier.navigateHero(play: Boolean): Modifier = onPreviewKeyEvent { event ->
+    fun Modifier.navigateHero(): Modifier = onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        val next = heroRemotePage(page, count, playable, play, event.key) ?: return@onPreviewKeyEvent false
+        val next = heroRemotePage(page, count, event.key) ?: return@onPreviewKeyEvent false
+        pendingPrimaryFocus = true
         onPage(next)
         true
+    }
+
+    // Keyed on page only: pending is set before the pager moves, so waiting for page avoids focusing the old slide.
+    LaunchedEffect(page) {
+        if (!pendingPrimaryFocus) return@LaunchedEffect
+        pendingPrimaryFocus = false
+        val target = if (playable) playFocus else moreFocus
+        target.requestFocus()
     }
 
     val resume = playable && slide.badge == R.string.for_you_hero_continue
@@ -315,50 +331,20 @@ private fun HeroCopy(
                 Text(it, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (playable) {
-                Button(
-                    onClick = onPlay,
-                    modifier =
-                        Modifier
-                            .navigateHero(play = true)
-                            .focusGrow()
-                            .startFocus(start)
-                            .focusRing(CircleShape, MaterialTheme.colorScheme.primary)
-                            .testTag("for_you_hero_play"),
-                ) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(if (resume) R.string.details_resume else R.string.details_play))
-                }
-                TextButton(
-                    onClick = onMore,
-                    colors = ButtonDefaults.textButtonColors(contentColor = ink),
-                    modifier =
-                        Modifier
-                            .navigateHero(play = false)
-                            .focusGrow()
-                            .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
-                ) {
-                    Text(stringResource(R.string.for_you_more_info))
-                }
-            } else {
-                Button(
-                    onClick = onMore,
-                    modifier =
-                        Modifier
-                            .navigateHero(play = false)
-                            .focusGrow()
-                            .startFocus(start)
-                            .focusRing(CircleShape, MaterialTheme.colorScheme.primary),
-                ) {
-                    Text(stringResource(R.string.for_you_more_info))
-                }
-            }
-        }
+        // Left/right always change slides (one press). On a TV, up/down move between Play and More info so the rail
+        // is only reached after the first slide — not by an extra left from More info mid-gallery.
+        HeroActions(
+            playable = playable,
+            resume = resume,
+            television = television,
+            ink = ink,
+            onPlay = onPlay,
+            onMore = onMore,
+            start = start,
+            playFocus = playFocus,
+            moreFocus = moreFocus,
+            navigateHero = { navigateHero() },
+        )
         if (count > 1) {
             val dots = stringResource(R.string.for_you_hero_page, page + 1, count)
             Row(
@@ -376,6 +362,84 @@ private fun HeroCopy(
                     )
                 }
             }
+        }
+    }
+}
+
+/** Play / Resume and More info side by side; on a TV, up/down move between them while left/right page the gallery. */
+@Composable
+private fun HeroActions(
+    playable: Boolean,
+    resume: Boolean,
+    television: Boolean,
+    ink: Color,
+    onPlay: () -> Unit,
+    onMore: () -> Unit,
+    start: StartFocus,
+    playFocus: FocusRequester,
+    moreFocus: FocusRequester,
+    navigateHero: Modifier.() -> Modifier,
+) {
+    if (!playable) {
+        Button(
+            onClick = onMore,
+            modifier =
+                Modifier
+                    .focusRequester(moreFocus)
+                    .navigateHero()
+                    .focusGrow()
+                    .startFocus(start)
+                    .focusRing(CircleShape, MaterialTheme.colorScheme.primary)
+                    .testTag("for_you_hero_more"),
+        ) {
+            Text(stringResource(R.string.for_you_more_info))
+        }
+        return
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Button(
+            onClick = onPlay,
+            modifier =
+                Modifier
+                    .focusRequester(playFocus)
+                    .then(
+                        if (television) {
+                            // Left/right page the gallery; down is how the remote reaches More info.
+                            Modifier.focusProperties { down = moreFocus }
+                        } else {
+                            Modifier
+                        },
+                    ).navigateHero()
+                    .focusGrow()
+                    .startFocus(start)
+                    .focusRing(CircleShape, MaterialTheme.colorScheme.primary)
+                    .testTag("for_you_hero_play"),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (resume) R.string.details_resume else R.string.details_play))
+        }
+        TextButton(
+            onClick = onMore,
+            colors = ButtonDefaults.textButtonColors(contentColor = ink),
+            modifier =
+                Modifier
+                    .focusRequester(moreFocus)
+                    .then(
+                        if (television) {
+                            Modifier.focusProperties { up = playFocus }
+                        } else {
+                            Modifier
+                        },
+                    ).navigateHero()
+                    .focusGrow()
+                    .focusRing(CircleShape, MaterialTheme.colorScheme.primary)
+                    .testTag("for_you_hero_more"),
+        ) {
+            Text(stringResource(R.string.for_you_more_info))
         }
     }
 }
@@ -481,15 +545,17 @@ internal fun heroNextPage(
     slideCount: Int,
 ): Int = (settled + 1) % slideCount
 
-/** Let Compose move between buttons and back to the rail at the first page. */
+/**
+ * One press of left or right always changes the hero slide. Left on the first slide (and right on the last) returns
+ * null so Compose can leave the gallery — to the rail on the left, or down into shelves. Which button is focused does
+ * not matter; Play and More info use up/down on a TV.
+ */
 internal fun heroRemotePage(
     page: Int,
     count: Int,
-    playable: Boolean,
-    playFocused: Boolean,
     key: Key,
 ): Int? = when {
-    key == Key.DirectionLeft && (!playable || playFocused) && page > 0 -> page - 1
-    key == Key.DirectionRight && !playFocused && page < count - 1 -> page + 1
+    key == Key.DirectionLeft && page > 0 -> page - 1
+    key == Key.DirectionRight && page < count - 1 -> page + 1
     else -> null
 }
