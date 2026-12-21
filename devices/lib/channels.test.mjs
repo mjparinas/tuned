@@ -1,6 +1,7 @@
 // The channel list's rules (public/account/channels/core.mjs, docs/decisions/web.md › The channel list).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
     ago,
     applyFilters,
@@ -411,6 +412,15 @@ test("a playlist with no channels in the account says so, why, and what to do", 
     // Our own server failing isn't "not backed up".
     assert.doesNotMatch(noCopyText("error").title, /backed up for/);
     assert.equal(noCopyText("too many").fix, "Try again later.");
+});
+
+test("Channels and guide defines probe before handing it to cinema", () => {
+    const src = readFileSync(new URL("../public/account/channels/channels.js", import.meta.url), "utf8");
+    const probe = src.search(/\nconst probe = /);
+    const cinema = src.search(/\nconst cinema = wireCinema\(/);
+    assert.ok(probe >= 0, "channels.js defines probe");
+    assert.ok(cinema >= 0, "channels.js wires cinema");
+    assert.ok(probe < cinema, "probe must be initialized before wireCinema, or the page stays on the loading skeleton");
 });
 
 test("the app's copy keeps its 64-bit channel ids whole", () => {
