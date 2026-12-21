@@ -1,6 +1,144 @@
 {
   "releases": [
     {
+      "version": "3.0.0",
+      "date": "2026-12-20",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Fill Live events scores and badges"
+        },
+        {
+          "kind": "new",
+          "text": "Remove Skip recap"
+        },
+        {
+          "kind": "fixed",
+          "text": "Cut home Room churn and large catalog share heap use"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep show titles plain on Android TV while paused"
+        },
+        {
+          "kind": "fixed",
+          "text": "One remote press per For you gallery slide"
+        }
+      ]
+    },
+    {
+      "version": "2.53.2",
+      "date": "2026-12-16",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Batch genre fills from Tuned cache before TMDB"
+        }
+      ]
+    },
+    {
+      "version": "2.53.1",
+      "date": "2026-12-16",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Double pause-to-buffer wait after each mid-playback stall"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Skip recap from flashing back on rebuffer"
+        },
+        {
+          "kind": "fixed",
+          "text": "Leave from the title back button while controls are up"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep the sharp picture over the blurred poster fill"
+        }
+      ]
+    },
+    {
+      "version": "2.53.0",
+      "date": "2026-12-16",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add Watch/Stop bar for Android TV mini player preview"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep movie titles unselectable on Android TV playback controls"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide the play controls on the first Back"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drop the poster placeholder once a cover fills the tile"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep guide titles, channel ids, seasons and live pause on the right item"
+        },
+        {
+          "kind": "fixed",
+          "text": "Read decimal panel numbers for catch-up, episodes and adult flags"
+        }
+      ]
+    },
+    {
+      "version": "2.52.0",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Auto-hide Skip intro after six seconds like Netflix"
+        },
+        {
+          "kind": "fixed",
+          "text": "Drop Loading text once playback is actually moving"
+        },
+        {
+          "kind": "fixed",
+          "text": "Hide centre spinner while video is already playing"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep catch-up, resume and playback from acting on the wrong state"
+        }
+      ]
+    },
+    {
+      "version": "2.51.3",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Clear Resuming note when video is already playing"
+        }
+      ]
+    },
+    {
+      "version": "2.51.2",
+      "date": "2026-12-15",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Stop false \"connections in use\" wait on a free seat"
+        },
+        {
+          "kind": "fixed",
+          "text": "Clear Loading when playing and lower skip buttons"
+        },
+        {
+          "kind": "fixed",
+          "text": "Resolve Android playback, playlist, profile and browsing regressions"
+        }
+      ]
+    },
+    {
       "version": "2.51.1",
       "date": "2026-12-15",
       "changes": [
