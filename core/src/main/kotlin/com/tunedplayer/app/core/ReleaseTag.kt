@@ -82,4 +82,34 @@ object ReleaseTag {
 
     /** The APK release.yml attaches to every release. */
     const val APK = "tuned.apk"
+
+    /**
+     * The tag in GitHub's `…/releases/latest` redirect ([Location]), or null when it isn't one of ours. Used when the
+     * API is rate-limited: the web page still answers with a 302 to `/releases/tag/v…` outside that quota. Absolute
+     * locations must be on github.com so a redirect elsewhere can't become a version.
+     */
+    fun tagFromLatestRedirect(
+        location: String,
+        repo: String,
+    ): String? {
+        val cleaned = location.substringBefore('#').substringBefore('?')
+        val path =
+            when {
+                cleaned.startsWith("https://", ignoreCase = true) || cleaned.startsWith("http://", ignoreCase = true) -> {
+                    val afterScheme = cleaned.substringAfter("://")
+                    val host = afterScheme.substringBefore('/')
+                    if (!host.equals("github.com", ignoreCase = true)) return null
+                    "/" + afterScheme.substringAfter('/', missingDelimiterValue = "")
+                }
+
+                else -> {
+                    cleaned
+                }
+            }
+        val marker = "/$repo/releases/tag/"
+        val at = path.indexOf(marker)
+        if (at < 0) return null
+        val tag = path.substring(at + marker.length).trim('/').substringBefore('/')
+        return tag.takeIf { versionCode(it) != null }
+    }
 }
