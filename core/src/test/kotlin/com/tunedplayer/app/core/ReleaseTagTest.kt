@@ -96,4 +96,19 @@ class ReleaseTagTest {
         assertEquals("tuned.apk", ReleaseTag.apkToInstall(release, installedCode = 4))
         assertEquals("other.APK", ReleaseTag.apkToInstall(v120.copy(apks = listOf("other.APK")), installedCode = 4))
     }
+
+    @Test
+    fun readsTheTagFromGitHubsLatestRedirect() {
+        assertEquals(
+            "v3.1.0",
+            ReleaseTag.tagFromLatestRedirect("https://github.com/mjparinas/tuned/releases/tag/v3.1.0", "mjparinas/tuned"),
+        )
+        assertEquals(
+            "v1.2.0",
+            ReleaseTag.tagFromLatestRedirect("/mjparinas/tuned/releases/tag/v1.2.0?foo=1#x", "mjparinas/tuned"),
+        )
+        assertNull(ReleaseTag.tagFromLatestRedirect("https://github.com/other/repo/releases/tag/v1.0.0", "mjparinas/tuned"))
+        assertNull(ReleaseTag.tagFromLatestRedirect("https://github.com/mjparinas/tuned/releases/tag/nightly", "mjparinas/tuned"))
+        assertNull(ReleaseTag.tagFromLatestRedirect("https://evil.example/mjparinas/tuned/releases/tag/v1.0.0", "mjparinas/tuned"))
+    }
 }

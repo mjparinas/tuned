@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -40,6 +41,10 @@ import java.security.MessageDigest
  * signed APK on every promotion; this asks GitHub for the latest release, downloads a newer APK in the background,
  * and offers it with one tap. Android itself checks the new APK is signed with the same key as the installed app.
  *
+ * The API is tried first (size and checksum). When it refuses — most often the unauthenticated 60/hour rate limit on a
+ * shared Wi‑Fi or VPN IP — the same check reads the tag from `github.com/…/releases/latest`'s redirect, which sits
+ * outside that quota, and downloads `tuned.apk` from the release URL.
+ *
  * Copies installed from Play use Play's own updates instead ([com.tunedplayer.app.ui.AppUpdates]).
  */
 class GitHubUpdates(
@@ -47,6 +52,8 @@ class GitHubUpdates(
     private val http: OkHttpClient,
     /** Tests point these at a local server and an older installed copy. */
     private val api: String = "https://api.github.com",
+    /** GitHub's website, for the rate-limit-safe `…/releases/latest` redirect when [api] refuses. */
+    private val web: String = "https://github.com",
     private val installedCode: Int = BuildConfig.VERSION_CODE,
     private val enabled: Boolean = !BuildConfig.DEBUG && BuildConfig.GITHUB_UPDATES,
     private val downloader: Downloader = Downloader(http),
@@ -129,6 +136,15 @@ class GitHubUpdates(
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** One request that must not follow redirects, so `…/releases/latest` leaves the tag in [Location]. */
+    private val noRedirect by lazy {
+        http
+            .newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
+
     /** What a check found, for Settings › Check for updates. */
     enum class Outcome { UP_TO_DATE, READY, FAILED }
 
@@ -181,7 +197,8 @@ class GitHubUpdates(
                 // Cut short, not answered: the next chance asks again straight away.
                 lastCheck = 0L
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Couldn't check for updates", e)
                 Outcome.FAILED
             } finally {
                 if (_state.value is State.Checking) _state.value = State.Idle
@@ -190,7 +207,18 @@ class GitHubUpdates(
         outcome
     }
 
-    private suspend fun fetch(): Outcome {
+    private suspend fun fetch(): Outcome = try {
+        fetchOnce()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        // A short blip on Wi‑Fi or DNS: try once more before Settings says GitHub is unreachable.
+        AppLog.w(TAG, "Update check failed; trying once more", e)
+        delay(RETRY_MS)
+        fetchOnce()
+    }
+
+    private suspend fun fetchOnce(): Outcome {
         val release = withContext(Dispatchers.IO) { latest() } ?: return Outcome.FAILED
         val info = ReleaseTag.Release(release.tag, release.draft, release.prerelease, release.assets.map { it.name })
         val name = ReleaseTag.apkToInstall(info, installedCode) ?: return Outcome.UP_TO_DATE
@@ -201,7 +229,8 @@ class GitHubUpdates(
             download(asset, ReleaseTag.versionCode(release.tag) ?: 0) { bytes ->
                 _state.value = State.Checking(versionName, bytes, asset.size)
             }
-        _state.value = State.Ready(versionName, apk, asset.size, asset.digest, asset.url)
+        val size = if (asset.size > 0) asset.size else apk.length()
+        _state.value = State.Ready(versionName, apk, size, asset.digest, asset.url)
         return Outcome.READY
     }
 
@@ -220,22 +249,105 @@ class GitHubUpdates(
         installer == PLAY_STORE
     }.getOrDefault(false)
 
-    private fun latest(): Release? {
+    /**
+     * The latest release: API first (size and `sha256:` digest), then the website redirect when the API is down or
+     * rate-limited. Never throws: a failure here is [Outcome.FAILED] after both paths have been tried.
+     */
+    private fun latest(): Release? = latestFromApi() ?: latestFromWeb()
+
+    private fun latestFromApi(): Release? {
         val request =
             Request
                 .Builder()
                 .url("$api/repos/$REPO/releases/latest")
                 .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", userAgent())
                 .build()
-        return http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) null else json.decodeFromString<Release>(response.body.string())
+        return try {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    AppLog.w(TAG, "GitHub API answered ${response.code} for the latest release")
+                    return null
+                }
+                try {
+                    json.decodeFromString<Release>(response.body.string())
+                } catch (e: SerializationException) {
+                    AppLog.w(TAG, "GitHub's latest release wasn't readable", e)
+                    null
+                }
+            }
+        } catch (e: IOException) {
+            AppLog.w(TAG, "Couldn't ask GitHub's API for the latest release", e)
+            null
+        }
+    }
+
+    /**
+     * Reads the newest tag from `GET {web}/{repo}/releases/latest` without following the 302, then builds a release
+     * whose APK URL is the usual `/releases/download/<tag>/tuned.apk`. Size comes from a HEAD when GitHub says; the
+     * digest is unknown on this path, so [matches] only checks the size.
+     */
+    private fun latestFromWeb(): Release? {
+        val tag = latestTagFromWeb() ?: return null
+        val url = "$web/$REPO/releases/download/$tag/${ReleaseTag.APK}"
+        val size = assetSize(url) ?: -1L
+        AppLog.i(TAG) { "Using GitHub's release page for $tag (API unavailable)" }
+        return Release(tag = tag, assets = listOf(Asset(ReleaseTag.APK, size, url, digest = null)))
+    }
+
+    private fun latestTagFromWeb(): String? {
+        val request =
+            Request
+                .Builder()
+                .url("$web/$REPO/releases/latest")
+                .header("Accept", "text/html")
+                .header("User-Agent", userAgent())
+                .get()
+                .build()
+        return try {
+            noRedirect.newCall(request).execute().use { response ->
+                val location = response.header("Location")
+                if (!response.isRedirect || location.isNullOrBlank()) {
+                    AppLog.w(TAG, "GitHub release page answered ${response.code} without a tag redirect")
+                    return null
+                }
+                ReleaseTag.tagFromLatestRedirect(location, REPO).also { tag ->
+                    if (tag == null) AppLog.w(TAG, "GitHub release page redirected somewhere unexpected")
+                }
+            }
+        } catch (e: IOException) {
+            AppLog.w(TAG, "Couldn't open GitHub's release page", e)
+            null
+        }
+    }
+
+    /** Content-Length of [url] after redirects; null when GitHub doesn't say. */
+    private fun assetSize(url: String): Long? {
+        val request =
+            Request
+                .Builder()
+                .url(url)
+                .head()
+                .header("User-Agent", userAgent())
+                .build()
+        return try {
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    AppLog.w(TAG, "Couldn't measure the update (${response.code})")
+                    return null
+                }
+                response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 }
+            }
+        } catch (e: IOException) {
+            AppLog.w(TAG, "Couldn't measure the update", e)
+            null
         }
     }
 
     /**
      * Downloads the APK, resuming over dropped connections ([Downloader]). A copy already downloaded is reused, and
      * anything but the exact size (and checksum, when GitHub lists one) is thrown away, so a cut-short or damaged file
-     * is never offered.
+     * is never offered. When the website path couldn't learn the size, only the checksum (if any) is checked.
      */
     private suspend fun download(
         asset: Asset,
@@ -244,10 +356,12 @@ class GitHubUpdates(
     ): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val apk = File(dir, "tuned-$code.apk")
-        if (apk.length() == asset.size && matches(apk, asset.digest)) return apk
+        val sizeKnown = asset.size > 0
+        if (sizeKnown && apk.length() == asset.size && matches(apk, asset.digest)) return apk
         dir.listFiles()?.forEach { it.delete() }
         downloader.download(asset.url, apk, progress = { bytes, _ -> progress(bytes) })
-        if (apk.length() != asset.size || !matches(apk, asset.digest)) {
+        val sizeOk = !sizeKnown || apk.length() == asset.size
+        if (!sizeOk || !matches(apk, asset.digest)) {
             apk.delete()
             throw IOException("The update download was incomplete or damaged")
         }
@@ -535,7 +649,10 @@ class GitHubUpdates(
         private const val BUFFER = 64 * 1024
         private const val PLAY_STORE = "com.android.vending"
         private const val INSTALLER_TIMEOUT_MS = 30_000L
+        private const val RETRY_MS = 1_500L
         private const val MS_PER_SECOND = 1000
+
+        private fun userAgent() = "Tuned/${BuildConfig.VERSION_NAME}"
     }
 }
 

@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * The whole GitHub path, from asking for the latest release to an APK ready to install, against a local server that
@@ -57,15 +58,20 @@ class GitHubUpdatesTest {
     private fun updates(
         installedCode: Int,
         installerTimeoutMs: Long = WAIT_MS * 2,
-    ) = GitHubUpdates(
-        context,
-        OkHttpClient(),
-        api = server.url("/").toString().trimEnd('/'),
-        installedCode = installedCode,
-        enabled = true,
-        downloader = Downloader(OkHttpClient(), backoffMs = { 0 }),
-        installerTimeoutMs = installerTimeoutMs,
-    )
+    ): GitHubUpdates {
+        val root = server.url("/").toString().trimEnd('/')
+        return GitHubUpdates(
+            context,
+            OkHttpClient(),
+            api = root,
+            // Same host as the API in tests: the website fallback is served beside it.
+            web = root,
+            installedCode = installedCode,
+            enabled = true,
+            downloader = Downloader(OkHttpClient(), backoffMs = { 0 }),
+            installerTimeoutMs = installerTimeoutMs,
+        )
+    }
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
         (it.toInt() and 0xff).toString(16).padStart(2, '0')
@@ -89,6 +95,8 @@ class GitHubUpdatesTest {
     private fun serve(
         latest: () -> MockResponse,
         dropApkTimes: Int = 0,
+        /** When set, `GET /mjparinas/tuned/releases/latest` redirects to this tag (website fallback). */
+        webLatestTag: String? = null,
     ) {
         var drops = dropApkTimes
         server.dispatcher =
@@ -96,13 +104,21 @@ class GitHubUpdatesTest {
                 override fun dispatch(request: RecordedRequest): MockResponse {
                     val path = request.url.encodedPath
                     paths += path
-                    return when (path) {
-                        "/repos/mjparinas/tuned/releases/latest" -> {
+                    return when {
+                        path == "/repos/mjparinas/tuned/releases/latest" -> {
                             latest()
                         }
 
-                        // GitHub redirects the download to its file host; OkHttp has to follow it.
-                        "/download/tuned.apk" -> {
+                        path == "/mjparinas/tuned/releases/latest" && webLatestTag != null -> {
+                            // Relative Location: absolute ones must be on github.com (ReleaseTag.tagFromLatestRedirect).
+                            MockResponse
+                                .Builder()
+                                .code(302)
+                                .addHeader("Location", "/mjparinas/tuned/releases/tag/$webLatestTag")
+                                .build()
+                        }
+
+                        path.matches(Regex("/mjparinas/tuned/releases/download/[^/]+/tuned\\.apk")) -> {
                             MockResponse
                                 .Builder()
                                 .code(302)
@@ -110,12 +126,28 @@ class GitHubUpdatesTest {
                                 .build()
                         }
 
-                        "/files/tuned.apk" -> {
+                        // GitHub redirects the download to its file host; OkHttp has to follow it.
+                        path == "/download/tuned.apk" -> {
                             MockResponse
                                 .Builder()
-                                .body(okio.Buffer().write(apk))
-                                .apply { if (drops-- > 0) onResponseBody(SocketEffect.CloseSocket()) }
+                                .code(302)
+                                .addHeader("Location", server.url("/files/tuned.apk").toString())
                                 .build()
+                        }
+
+                        path == "/files/tuned.apk" -> {
+                            if (request.method == "HEAD") {
+                                MockResponse
+                                    .Builder()
+                                    .addHeader("Content-Length", apk.size.toString())
+                                    .build()
+                            } else {
+                                MockResponse
+                                    .Builder()
+                                    .body(okio.Buffer().write(apk))
+                                    .apply { if (drops-- > 0) onResponseBody(SocketEffect.CloseSocket()) }
+                                    .build()
+                            }
                         }
 
                         else -> {
@@ -181,15 +213,41 @@ class GitHubUpdatesTest {
 
     @Test
     fun githubTroubleSaysCouldNotCheckAndLeavesTheButtonWorking() = runBlocking<Unit> {
+        // No website fallback here: both the rate-limited API and unreadable JSON must leave the button working.
         val answers = ArrayDeque(listOf(MockResponse.Builder().code(403).build(), json("{\"message\":")))
         serve({ answers.removeFirstOrNull() ?: json(release("v1.2.1")) })
         val updates = updates(installed120)
 
-        assertEquals(GitHubUpdates.Outcome.FAILED, updates.check(force = true)) // rate limited
+        assertEquals(GitHubUpdates.Outcome.FAILED, updates.check(force = true)) // rate limited, no web page
         assertIs<GitHubUpdates.State.Idle>(updates.state.value)
-        assertEquals(GitHubUpdates.Outcome.FAILED, updates.check(force = true)) // cut-off JSON
+        assertEquals(GitHubUpdates.Outcome.FAILED, updates.check(force = true)) // cut-off JSON, no web page
         assertIs<GitHubUpdates.State.Idle>(updates.state.value)
         assertEquals(GitHubUpdates.Outcome.READY, updates.check(force = true))
+    }
+
+    @Test
+    fun aRateLimitedApiStillFindsTheReleaseFromTheWebPage() = runBlocking<Unit> {
+        serve({ MockResponse.Builder().code(403).build() }, webLatestTag = "v1.2.1")
+        val updates = updates(installed120)
+
+        assertEquals(GitHubUpdates.Outcome.READY, updates.check(force = true))
+
+        val ready = assertIs<GitHubUpdates.State.Ready>(updates.state.value)
+        assertEquals("1.2.1", ready.versionName)
+        assertContentEquals(apk, ready.apk.readBytes())
+        assertEquals(apk.size.toLong(), ready.size)
+        assertTrue(paths.any { it == "/repos/mjparinas/tuned/releases/latest" })
+        assertTrue(paths.any { it == "/mjparinas/tuned/releases/latest" })
+        assertTrue(paths.any { it.endsWith("/releases/download/v1.2.1/tuned.apk") })
+    }
+
+    @Test
+    fun anUnreadableApiAnswerStillFindsTheReleaseFromTheWebPage() = runBlocking<Unit> {
+        serve({ json("{\"message\":") }, webLatestTag = "v1.2.1")
+        val updates = updates(installed120)
+
+        assertEquals(GitHubUpdates.Outcome.READY, updates.check(force = true))
+        assertEquals("1.2.1", assertIs<GitHubUpdates.State.Ready>(updates.state.value).versionName)
     }
 
     @Test
