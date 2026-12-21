@@ -590,11 +590,11 @@ const SECTIONS = {
                 ),
                 costs.length
                     ? ""
-                    : h("div", { class: "empty" }, "No running costs yet. Vercel Pro, Neon and the Play developer fee are worth adding."),
+                    : h("div", { class: "empty" }, "No running costs yet. Cloudflare and the Play developer fee are worth adding."),
             );
         };
         drawCosts();
-        const name = h("input", { class: "plain", placeholder: "Vercel Pro", "aria-label": "Cost name", style: "flex:2;min-width:120px" });
+        const name = h("input", { class: "plain", placeholder: "Cloudflare", "aria-label": "Cost name", style: "flex:2;min-width:120px" });
         const amount = h("input", {
             class: "plain",
             placeholder: "US$20.00",
@@ -1321,7 +1321,11 @@ const SECTIONS = {
                     "div",
                     {},
                     !d.mailReady
-                        ? h("div", { class: "notice" }, "Set RESEND_API_KEY (and ADMIN_FROM, a verified address) on Vercel to send these.")
+                        ? h(
+                              "div",
+                              { class: "notice" },
+                              "Set RESEND_API_KEY (and ADMIN_FROM, a verified address) on the Worker to send these.",
+                          )
                         : null,
                     h(
                         "div",
@@ -1408,7 +1412,7 @@ const SECTIONS = {
             "div",
             { class: "cards" },
             card(
-                "Database (Neon)",
+                "Database (D1)",
                 d.database.error
                     ? h("p", { class: "faint" }, d.database.error)
                     : h(
@@ -1418,7 +1422,7 @@ const SECTIONS = {
                           h(
                               "div",
                               { class: "faint" },
-                              `${Math.round((d.database.bytes / d.database.limitBytes) * 100)}% of Neon's free 0.5 GB · answered in ${d.database.ms} ms`,
+                              `${Math.round((d.database.bytes / d.database.limitBytes) * 100)}% of D1's 10 GB · answered in ${d.database.ms} ms`,
                           ),
                       ),
                 { iconName: "system", note: dot(d.database.state) },
@@ -1470,7 +1474,7 @@ const SECTIONS = {
                 { note: dot(d.security.state) },
             ),
             card(
-                "Settings on Vercel",
+                "Settings on Cloudflare",
                 table(
                     [{ label: "Name" }, { label: "What it powers" }, { label: "State" }],
                     settings.map((s) => [
@@ -2006,7 +2010,7 @@ async function gate() {
                 h(
                     "p",
                     {},
-                    `${s.refused} isn't an admin address. Add it to ADMIN_EMAILS or SUPPORT_EMAILS on Vercel, or sign in with another Google account.`,
+                    `${s.refused} isn't an admin address. Add it to ADMIN_EMAILS or SUPPORT_EMAILS on the Worker, or sign in with another Google account.`,
                 ),
                 h("a", { class: "btn primary", href: "/api/admin/signin" }, "Use another account"),
             );
@@ -2017,7 +2021,7 @@ async function gate() {
                 {},
                 s.ready
                     ? "Sign in with the Google account on the admin list."
-                    : "Sign-in isn't set up yet: it needs Neon, Google's web client and ADMIN_EMAILS on Vercel.",
+                    : "Sign-in isn't set up yet: it needs D1, Google's web client and ADMIN_EMAILS on the Worker.",
             ),
             h(
                 "a",

@@ -33,7 +33,7 @@ export function systemHealth({ data, redis, env = process.env, fetcher = fetch }
         const [database, cache, ci, releases] = await Promise.all([
             timed(async () => {
                 const h = await data.databaseHealth();
-                return { state: h.ms > 1500 ? "amber" : "green", bytes: h.bytes, limitBytes: 512 * 1024 * 1024 };
+                return { state: h.ms > 1500 ? "amber" : "green", bytes: h.bytes, limitBytes: 10 * 1024 * 1024 * 1024 };
             }),
             timed(async () => ({ state: (await redis.command("PING")) === "PONG" ? "green" : "red" })),
             timed(async () => {
@@ -67,10 +67,10 @@ export function systemHealth({ data, redis, env = process.env, fetcher = fetch }
             releases,
             deploy: {
                 state: "green",
-                env: env.VERCEL_ENV ?? "local",
-                commit: (env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) || null,
-                branch: env.VERCEL_GIT_COMMIT_REF ?? null,
-                region: env.VERCEL_REGION ?? null,
+                env: env.TUNED_ENV ?? env.VERCEL_ENV ?? "local",
+                commit: (env.TUNED_COMMIT ?? env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) || null,
+                branch: env.TUNED_BRANCH ?? env.VERCEL_GIT_COMMIT_REF ?? null,
+                region: env.TUNED_REGION ?? env.VERCEL_REGION ?? null,
             },
             security: {
                 state: failures >= 5 ? "amber" : "green",

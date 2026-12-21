@@ -1,5 +1,5 @@
 // /api/backup (docs/decisions/accounts.md): the account's backup, the app's sync copy as JSON, not encrypted
-// (Melvin, 2026-11-19: "i dont want to encrypt backups"). Kept gzipped in Postgres, the last few versions.
+// (Melvin, 2026-11-19: "i dont want to encrypt backups"). Kept gzipped in R2, the last few versions.
 //   GET            a signed-in device: the newest copy (or `?version=N`), with its version in X-Backup-Version and ETag
 //                  (Vercel weakens the ETag of a compressed answer to W/"N", so the app reads X-Backup-Version first)
 //   PUT            a signed-in device: a new copy on top of the version in If-Match ("0" for the first);

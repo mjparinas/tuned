@@ -1,12 +1,13 @@
 {
   "name": "tuned",
   "private": true,
-  "description": "Tuned's website and server: accounts, device seats, backups, payments and TV sign-in (docs/decisions/accounts.md, premium.md). One dependency, Neon's driver for Postgres.",
+  "description": "Tuned's website and server: accounts, device seats, backups, payments and TV sign-in (docs/decisions/accounts.md, premium.md). D1 and R2 on the Worker; Wrangler deploys it.",
   "type": "module",
   "engines": {
     "node": "26.x"
   },
-  "dependencies": {
-    "@neondatabase/serverless": "1.2.2"
+  "dependencies": {},
+  "devDependencies": {
+    "wrangler": "4.176.0"
   }
 }

@@ -1,4 +1,4 @@
-// GET /api/cron/emails, every hour from Vercel (vercel.json): the welcome and the daily "Getting to know Tuned" emails
+// GET /api/cron/emails, every hour from a Cloudflare Cron Trigger: the welcome and the daily "Getting to know Tuned" emails
 // (docs/decisions/emails.md). Each account gets at most one email a day, about the hour it signed up, and only while
 // it hasn't unsubscribed. Does nothing until RESEND_API_KEY, MAIL_FROM, MAIL_POSTAL_ADDRESS and EMAIL_SECRET are set.
 import { candidates, recordSends } from "../../lib/email-store.mjs";

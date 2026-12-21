@@ -3,8 +3,32 @@
 // never a stream, a playlist, a guide or a login. Guarded against being turned on our own network (private
 // addresses refused at every redirect), on anything but a picture (SVG refused, it can carry script), and on size.
 // Plain functions, so they are tested without a server.
-import { lookup } from "node:dns/promises";
+import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
+
+/** Workers may not resolve through node:dns; Cloudflare's DNS-over-HTTPS answers the same `{ address }` rows. */
+async function dohLookup(hostname) {
+    const answers = [];
+    for (const type of ["A", "AAAA"]) {
+        const response = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(hostname)}&type=${type}`, {
+            headers: { accept: "application/dns-json" },
+        });
+        if (!response.ok) continue;
+        const body = await response.json();
+        for (const row of body.Answer ?? []) {
+            if (row.type === 1 || row.type === 28) answers.push({ address: row.data });
+        }
+    }
+    return answers;
+}
+
+async function lookup(hostname, options) {
+    try {
+        return await dnsLookup(hostname, options);
+    } catch {
+        return dohLookup(hostname);
+    }
+}
 
 /** The most read: a logo is a few KB, so this is far more than any needs. */
 export const MAX_LOGO_BYTES = 1_000_000;

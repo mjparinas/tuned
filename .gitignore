@@ -14,6 +14,10 @@ node_modules/
 *.m3u8
 *.xmltv
 .env
+.dev.vars
+**/.dev.vars
+.wrangler/
+**/.wrangler/
 # Built in CI from androidx/media (.github/actions/ffmpeg-decoder), never committed.
 app/libs/*.aar
 # Local store/TV package builds; listing assets live under docs/amazon-store/.

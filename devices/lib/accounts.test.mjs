@@ -156,7 +156,18 @@ test("Apple's client secret is an ES256 JWT for our Services ID", () => {
         aud: "https://appleid.apple.com",
         sub: "com.tuned.web",
     });
+    const signature = Buffer.from(secret.split(".")[2], "base64url");
+    assert.equal(signature.length, 64);
     assert.equal(appleClientSecret({ teamId: "", clientId: "x", keyId: "y", privateKey: pem }), null);
+    assert.ok(
+        appleClientSecret({
+            teamId: "TEAM123456",
+            clientId: "com.tuned.web",
+            keyId: "KEY1234567",
+            privateKey: pem.replace(/\n/g, "\\n"),
+            nowSeconds: 1_000,
+        }),
+    );
 });
 
 test("a device needs a hashed id; the rest has safe defaults", () => {

@@ -1,5 +1,5 @@
 // Who is asking (docs/decisions/accounts.md): a signed-in browser (a session cookie, kept in Redis) or a signed-in
-// device (a bearer token, kept hashed in Postgres). Also Google/Apple sign-in and the one-time link codes that turn a
+// device (a bearer token, kept hashed in D1). Also Google/Apple sign-in and the one-time link codes that turn a
 // website sign-in into a device sign-in.
 import { createHash, randomBytes } from "node:crypto";
 import { command } from "./redis.mjs";
@@ -119,8 +119,8 @@ const appleConfig = () => {
     return secret ? { id, secret } : null;
 };
 
-export const signInReady = () => googleConfig() !== null && Boolean(process.env.DATABASE_URL);
-export const appleSignInReady = () => appleConfig() !== null && Boolean(process.env.DATABASE_URL);
+export const signInReady = () => googleConfig() !== null && Boolean(process.env.TUNED_DB);
+export const appleSignInReady = () => appleConfig() !== null && Boolean(process.env.TUNED_DB);
 
 /** Parses `?app=`, `?tv=`, and `?then=check|watch` into the `after` target, or null when invalid. */
 export function oauthAfter(url) {
