@@ -1,0 +1,60 @@
+# Deploys Tuned's website and API to Cloudflare Workers when devices/ changes on staging or main.
+# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. Skips with a notice until they exist.
+# Production is `main` (www.tunedplayer.com); `staging` is the tuned-staging Worker.
+name: Website
+
+on:
+  push:
+    branches: [main, staging]
+    paths:
+      - "devices/**"
+      - ".github/workflows/website.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Deploy to Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: devices/package-lock.json
+      - name: Skip until Cloudflare is connected
+        id: ready
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$ACCOUNT" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing, so the website isn't deployed."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install
+        if: steps.ready.outputs.ok == 'true'
+        working-directory: devices
+        run: npm ci --no-audit --no-fund
+      - name: Deploy
+        if: steps.ready.outputs.ok == 'true'
+        working-directory: devices
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            npx wrangler deploy
+          else
+            npx wrangler deploy --env staging
+          fi

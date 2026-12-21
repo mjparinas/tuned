@@ -49,7 +49,7 @@ let stopCurrent = () => {};
 
 // ---------- the flag ----------
 
-/** Production follows the admin's web_player flag; preview deployments (signed in to Vercel) and localhost always show it. */
+/** Production follows the admin's web_player flag; preview deployments and localhost always show it. */
 const enabled = () => flagOn("web_player");
 
 // ---------- small helpers ----------

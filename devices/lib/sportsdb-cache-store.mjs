@@ -1,4 +1,4 @@
-// Postgres store for the shared sports schedules, scores and badges cache.
+// D1 store for the shared sports schedules, scores and badges cache.
 import { query, time, transaction } from "./db.mjs";
 import { publicRow } from "./sportsdb-cache.mjs";
 
@@ -6,10 +6,10 @@ let ready = null;
 function ensure() {
     ready ??= query(
         `CREATE TABLE IF NOT EXISTS sportsdb_cache (
-            cache_key text PRIMARY KEY,
-            found boolean NOT NULL,
-            payload jsonb NOT NULL,
-            fetched_at timestamptz NOT NULL
+            cache_key TEXT PRIMARY KEY,
+            found INTEGER NOT NULL,
+            payload TEXT NOT NULL,
+            fetched_at TEXT NOT NULL
         )`,
     ).catch((e) => {
         ready = null;
@@ -24,10 +24,13 @@ function ensure() {
 export async function lookupRows(keys) {
     if (!keys.length) return [];
     await ensure();
-    const rows = await query(`SELECT cache_key, found, payload, fetched_at FROM sportsdb_cache WHERE cache_key = ANY($1::text[])`, [keys]);
+    const rows = await query(
+        `SELECT cache_key, found, payload, fetched_at FROM sportsdb_cache WHERE cache_key IN (SELECT value FROM json_each($1))`,
+        [keys],
+    );
     return rows.map((r) => {
         const payload = typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
-        return publicRow(r.cache_key, r.found, time(r.fetched_at), payload);
+        return publicRow(r.cache_key, Boolean(r.found), time(r.fetched_at), payload);
     });
 }
 
@@ -40,12 +43,12 @@ export async function contributeRows(rows) {
     await ensure();
     const statements = rows.map((row) => [
         `INSERT INTO sportsdb_cache (cache_key, found, payload, fetched_at)
-         VALUES ($1, $2, $3::jsonb, to_timestamp($4 / 1000.0))
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (cache_key) DO UPDATE
-         SET found = EXCLUDED.found, payload = EXCLUDED.payload, fetched_at = EXCLUDED.fetched_at
-         WHERE sportsdb_cache.fetched_at < EXCLUDED.fetched_at`,
-        [row.key, row.found, JSON.stringify(row.payload), row.fetchedAt],
+         SET found = excluded.found, payload = excluded.payload, fetched_at = excluded.fetched_at
+         WHERE sportsdb_cache.fetched_at < excluded.fetched_at`,
+        [row.key, row.found, JSON.stringify(row.payload), new Date(row.fetchedAt).toISOString()],
     ]);
-    await transaction(statements);
+    for (let i = 0; i < statements.length; i += 50) await transaction(statements.slice(i, i + 50));
     return rows.length;
 }

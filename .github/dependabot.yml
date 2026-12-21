@@ -11,7 +11,7 @@ updates:
     directory: /
     target-branch: staging
     schedule: { interval: weekly }
-  # The server on Vercel (devices/): Neon's driver.
+  # The website and API on Cloudflare Workers (devices/): Wrangler.
   - package-ecosystem: npm
     directory: /devices
     target-branch: staging

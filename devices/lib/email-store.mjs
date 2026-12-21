@@ -1,23 +1,23 @@
 // What the daily emails keep (docs/decisions/emails.md): whether an account wants them, and which ones it has had.
 // Nothing about what anyone watches. The tables are made the first time they're needed (as channel_lists is), so the
 // emails work before schema.sql is run again; deleting an account deletes both.
-import { query } from "./db.mjs";
+import { NOW, query } from "./db.mjs";
 
 let ready = null;
 function ensure() {
     ready ??= query(
         `CREATE TABLE IF NOT EXISTS email_prefs (
-            account_id uuid PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
-            tips boolean NOT NULL DEFAULT true,
-            changed_at timestamptz NOT NULL DEFAULT now()
+            account_id TEXT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+            tips INTEGER NOT NULL DEFAULT 1,
+            changed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         )`,
     )
         .then(() =>
             query(
                 `CREATE TABLE IF NOT EXISTS email_sends (
-                    account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-                    key text NOT NULL,
-                    sent_at timestamptz NOT NULL DEFAULT now(),
+                    account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+                    key TEXT NOT NULL,
+                    sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
                     PRIMARY KEY (account_id, key)
                 )`,
             ),
@@ -36,27 +36,48 @@ function ensure() {
 export async function candidates({ since, total, gapMs, now = Date.now(), limit = 500 }) {
     await ensure();
     const rows = await query(
-        `SELECT a.id, a.email, a.created_at,
-                COALESCE((SELECT json_agg(json_build_object('key', s.key, 'at', s.sent_at)) FROM email_sends s WHERE s.account_id = a.id), '[]') AS sent,
-                EXISTS (SELECT 1 FROM entitlements e WHERE e.account_id = a.id AND e.status = 'active'
-                        AND e.product IN ('premium_yearly', 'premium_lifetime') AND (e.expires_at IS NULL OR e.expires_at > $4)) AS premium,
-                COALESCE((SELECT array_agg(DISTINCT d.build) FROM devices d WHERE d.account_id = a.id), '{}') AS builds
+        `SELECT a.id, a.email, a.created_at
          FROM accounts a
          LEFT JOIN email_prefs p ON p.account_id = a.id
-         WHERE a.created_at >= $1 AND a.email <> '' AND COALESCE(p.tips, true)
+         WHERE a.created_at >= $1 AND a.email <> '' AND COALESCE(p.tips, 1)
            AND (SELECT count(*) FROM email_sends s WHERE s.account_id = a.id) < $2
            AND NOT EXISTS (SELECT 1 FROM email_sends s WHERE s.account_id = a.id AND s.sent_at > $3)
          ORDER BY a.created_at
-         LIMIT $5`,
-        [new Date(since), total, new Date(now - gapMs), new Date(now), limit],
+         LIMIT $4`,
+        [new Date(since).toISOString(), total, new Date(now - gapMs).toISOString(), limit],
     );
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.id);
+    const [sends, premium, builds] = await Promise.all([
+        query(`SELECT account_id, key, sent_at FROM email_sends WHERE account_id IN (SELECT value FROM json_each($1))`, [ids]),
+        query(
+            `SELECT DISTINCT account_id FROM entitlements
+             WHERE account_id IN (SELECT value FROM json_each($1)) AND status = 'active'
+               AND product IN ('premium_yearly', 'premium_lifetime') AND (expires_at IS NULL OR expires_at > $2)`,
+            [ids, new Date(now).toISOString()],
+        ),
+        query(`SELECT DISTINCT account_id, build FROM devices WHERE account_id IN (SELECT value FROM json_each($1))`, [ids]),
+    ]);
+    const sentBy = new Map();
+    for (const s of sends) {
+        const list = sentBy.get(s.account_id) ?? [];
+        list.push({ key: s.key, at: new Date(s.sent_at).getTime() });
+        sentBy.set(s.account_id, list);
+    }
+    const premiumIds = new Set(premium.map((p) => p.account_id));
+    const buildsBy = new Map();
+    for (const b of builds) {
+        const list = buildsBy.get(b.account_id) ?? [];
+        if (b.build) list.push(b.build);
+        buildsBy.set(b.account_id, list);
+    }
     return rows.map((r) => ({
         id: r.id,
         email: r.email,
         createdAt: new Date(r.created_at).getTime(),
-        sent: (typeof r.sent === "string" ? JSON.parse(r.sent) : r.sent).map((s) => ({ key: s.key, at: new Date(s.at).getTime() })),
-        premium: r.premium === true,
-        builds: r.builds ?? [],
+        sent: sentBy.get(r.id) ?? [],
+        premium: premiumIds.has(r.id),
+        builds: buildsBy.get(r.id) ?? [],
     }));
 }
 
@@ -64,10 +85,9 @@ export async function candidates({ since, total, gapMs, now = Date.now(), limit 
 export async function recordSends(list) {
     if (!list.length) return;
     await ensure();
-    await query(`INSERT INTO email_sends (account_id, key) SELECT * FROM unnest($1::uuid[], $2::text[]) ON CONFLICT DO NOTHING`, [
-        list.map((s) => s.account),
-        list.map((s) => s.key),
-    ]);
+    for (const s of list) {
+        await query(`INSERT INTO email_sends (account_id, key) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [s.account, s.key]);
+    }
 }
 
 /** Whether the account gets the daily emails (on unless turned off). */
@@ -81,7 +101,7 @@ export async function setTips(accountId, on) {
     await ensure();
     await query(
         `INSERT INTO email_prefs (account_id, tips) VALUES ($1, $2)
-         ON CONFLICT (account_id) DO UPDATE SET tips = $2, changed_at = now()`,
+         ON CONFLICT (account_id) DO UPDATE SET tips = $2, changed_at = ${NOW}`,
         [accountId, on],
     );
 }
@@ -93,9 +113,9 @@ let thanksReady = null;
 function ensureThanks() {
     thanksReady ??= query(
         `CREATE TABLE IF NOT EXISTS premium_thanks (
-            key text PRIMARY KEY,
-            account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-            sent_at timestamptz NOT NULL DEFAULT now()
+            key TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+            sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         )`,
     ).catch((e) => {
         thanksReady = null;
@@ -136,14 +156,14 @@ let retentionReady = null;
 function ensureRetention() {
     retentionReady ??= query(
         `CREATE TABLE IF NOT EXISTS premium_retention (
-            key text PRIMARY KEY,
-            account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-            sent_at timestamptz NOT NULL DEFAULT now()
+            key TEXT PRIMARY KEY,
+            account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+            sent_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
         )`,
     )
         .then(() =>
-            query(`ALTER TABLE entitlements ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz`).catch((e) => {
-                if (!/already exists/i.test(String(e?.message ?? e))) throw e;
+            query(`ALTER TABLE entitlements ADD COLUMN trial_ends_at TEXT`).catch((e) => {
+                if (!/duplicate column|already exists/i.test(String(e?.message ?? e))) throw e;
             }),
         )
         .catch((e) => {
@@ -193,7 +213,7 @@ export const retentionStore = {
         const hi = new Date(now + 2 * 86_400_000).toISOString();
         const lo = new Date(now + 86_400_000).toISOString();
         const rows = await query(
-            `SELECT e.source, e.ref, e.account_id AS account, e.product, e.status, e.expires_at, e.trial_ends_at
+            `SELECT e.source, e.ref, e.account_id AS account, e.product, e.status, e.expires_at, e.trial_ends_at, a.email
              FROM entitlements e
              JOIN accounts a ON a.id = e.account_id
              WHERE e.source = 'stripe' AND e.product = 'premium_yearly' AND e.status = 'active'

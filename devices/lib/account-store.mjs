@@ -1,7 +1,8 @@
-// Where accounts live in Postgres (schema.sql). Everything that reads or writes the tables is here, so the
+// Where accounts live in D1 (schema.sql). Everything that reads or writes the tables is here, so the
 // endpoints stay short and the rules in accounts.mjs stay free of SQL.
 import { EXPIRY_DAYS, BACKUP_VERSIONS, sha } from "./accounts.mjs";
-import { query, time, transaction } from "./db.mjs";
+import { dropAccountBlobs, dropBlob, getBlob, putBlob } from "./blobs.mjs";
+import { NOW, query, sinceDays, time, transaction } from "./db.mjs";
 
 /**
  * The account for a Google or Apple sign-in, made the first time. `provider` is `google` or `apple`. A later Apple
@@ -23,34 +24,28 @@ export async function accountFor({ provider, subject, email, name }) {
         [provider, subject, mail, label],
     );
     if (found.length) return found[0].id;
-    const lock = `${provider}:${subject}`;
-    const [, , made] = await transaction([
-        [`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [lock]],
+    const id = crypto.randomUUID();
+    await transaction([
         [
-            `WITH existing AS (
-                SELECT account_id FROM identities WHERE provider = $1 AND subject = $2
-             ), linked AS (
-                SELECT id AS account_id FROM accounts
-                WHERE $3 <> '' AND lower(email) = lower($3)
-                  AND NOT EXISTS (SELECT 1 FROM existing)
-                ORDER BY created_at ASC
-                LIMIT 1
-             ), a AS (
-                INSERT INTO accounts (email, name)
-                SELECT $3, $4
-                WHERE $3 <> ''
-                  AND NOT EXISTS (SELECT 1 FROM existing)
-                  AND NOT EXISTS (SELECT 1 FROM linked)
-                RETURNING id AS account_id
-             ), pick AS (
-                SELECT account_id FROM existing
-                UNION ALL SELECT account_id FROM linked
-                UNION ALL SELECT account_id FROM a
+            `INSERT INTO accounts (id, email, name)
+             SELECT $5, $3, $4
+             WHERE $3 <> ''
+               AND NOT EXISTS (SELECT 1 FROM identities WHERE provider = $1 AND subject = $2)
+               AND NOT EXISTS (SELECT 1 FROM accounts WHERE lower(email) = lower($3))`,
+            [provider, subject, mail, label, id],
+        ],
+        [
+            `INSERT INTO identities (provider, subject, account_id)
+             SELECT $1, $2, COALESCE(
+                 (SELECT account_id FROM identities WHERE provider = $1 AND subject = $2),
+                 (SELECT id FROM accounts WHERE $3 <> '' AND lower(email) = lower($3) ORDER BY created_at ASC LIMIT 1)
              )
-             INSERT INTO identities (provider, subject, account_id)
-             SELECT $1, $2, account_id FROM pick
+             WHERE COALESCE(
+                 (SELECT account_id FROM identities WHERE provider = $1 AND subject = $2),
+                 (SELECT id FROM accounts WHERE $3 <> '' AND lower(email) = lower($3) ORDER BY created_at ASC LIMIT 1)
+             ) IS NOT NULL
              ON CONFLICT DO NOTHING`,
-            [provider, subject, mail, label],
+            [provider, subject, mail],
         ],
         [
             `UPDATE accounts SET
@@ -62,24 +57,25 @@ export async function accountFor({ provider, subject, email, name }) {
             [provider, subject, mail, label],
         ],
     ]);
-    return made[0]?.id ?? null;
+    const again = await query(`SELECT account_id AS id FROM identities WHERE provider = $1 AND subject = $2`, [provider, subject]);
+    return again[0]?.id ?? null;
 }
 
 /** Signs a device in to an account: a new token, replacing any the same device had. Returns the token. */
 export async function signInDevice(account, { device, kind, build, name }, token) {
     await query(
-        `INSERT INTO devices (account_id, device_hash, token_hash, name, kind, build)
-         VALUES ($1, $2, $3, $4, $5, $6)
+        `INSERT INTO devices (id, account_id, device_hash, token_hash, name, kind, build)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (account_id, device_hash)
-         DO UPDATE SET token_hash = $3, name = $4, kind = $5, build = $6, last_seen = now()`,
-        [account, device, sha(token), name, kind, build],
+         DO UPDATE SET token_hash = $4, name = $5, kind = $6, build = $7, last_seen = ${NOW}`,
+        [crypto.randomUUID(), account, device, sha(token), name, kind, build],
     );
 }
 
 /** The device a token belongs to, marked as used now; null for a token that was signed out or removed. */
 export async function deviceFor(token) {
     const rows = await query(
-        `UPDATE devices SET last_seen = now() WHERE token_hash = $1
+        `UPDATE devices SET last_seen = ${NOW} WHERE token_hash = $1
          RETURNING id, account_id AS account, name, kind, build, seated`,
         [sha(token)],
     );
@@ -107,26 +103,23 @@ export async function devices(accountId) {
 }
 
 /**
- * Gives `deviceId` a seat if it has one or one is free under `limit`, in one transaction that holds the account's
- * lock, so two devices asking at once can't both take the last seat. True when the device holds a seat after.
+ * Gives `deviceId` a seat if it has one or one is free under `limit`. D1 runs one write at a time on the database,
+ * so two devices asking at once can't both take the last seat. True when the device holds a seat after.
  */
 export async function takeSeat(accountId, deviceId, limit) {
-    const [, rows] = await transaction([
-        [`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [accountId]],
-        [
-            `UPDATE devices d SET seated = true WHERE d.id = $2 AND d.account_id = $1 AND (
-                (d.seated AND d.last_seen > now() - make_interval(days => $4))
-                OR (SELECT count(*) FROM devices o WHERE o.account_id = $1 AND o.id <> $2 AND o.seated
-                    AND o.last_seen > now() - make_interval(days => $4)) < $3)
-             RETURNING id`,
-            [accountId, deviceId, limit, EXPIRY_DAYS],
-        ],
-    ]);
+    const rows = await query(
+        `UPDATE devices SET seated = 1 WHERE id = $2 AND account_id = $1 AND (
+            (seated AND last_seen > ${sinceDays(EXPIRY_DAYS)})
+            OR (SELECT count(*) FROM devices o WHERE o.account_id = $1 AND o.id <> $2 AND o.seated
+                AND o.last_seen > ${sinceDays(EXPIRY_DAYS)}) < $3)
+         RETURNING id`,
+        [accountId, deviceId, limit],
+    );
     return rows.length > 0;
 }
 
 export async function releaseSeat(accountId, deviceId) {
-    await query(`UPDATE devices SET seated = false WHERE id = $2 AND account_id = $1`, [accountId, deviceId]);
+    await query(`UPDATE devices SET seated = 0 WHERE id = $2 AND account_id = $1`, [accountId, deviceId]);
 }
 
 /** Removes a device from the account, which signs it out (its token stops working). */
@@ -141,9 +134,9 @@ export async function renameDevice(accountId, deviceId, name) {
 
 let trialColumnReady = null;
 function ensureTrialColumn() {
-    trialColumnReady ??= query(`ALTER TABLE entitlements ADD COLUMN IF NOT EXISTS trial_ends_at timestamptz`).catch((e) => {
+    trialColumnReady ??= query(`ALTER TABLE entitlements ADD COLUMN trial_ends_at TEXT`).catch((e) => {
         trialColumnReady = null;
-        if (!/already exists/i.test(String(e?.message ?? e))) throw e;
+        if (!/duplicate column|already exists/i.test(String(e?.message ?? e))) throw e;
     });
     return trialColumnReady;
 }
@@ -170,8 +163,8 @@ export async function saveEntitlement({ source, ref, account: accountId, product
     await ensureTrialColumn();
     await query(
         `INSERT INTO entitlements (source, ref, account_id, product, quantity, status, expires_at, trial_ends_at, checked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
-         ON CONFLICT (source, ref) DO UPDATE SET quantity = $5, status = $6, expires_at = $7, trial_ends_at = $8, checked_at = now()`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, ${NOW})
+         ON CONFLICT (source, ref) DO UPDATE SET quantity = $5, status = $6, expires_at = $7, trial_ends_at = $8, checked_at = ${NOW}`,
         [
             source,
             ref,
@@ -186,7 +179,7 @@ export async function saveEntitlement({ source, ref, account: accountId, product
 }
 
 export async function markRefunded(source, ref) {
-    await query(`UPDATE entitlements SET status = 'refunded', checked_at = now() WHERE source = $1 AND ref = $2`, [source, ref]);
+    await query(`UPDATE entitlements SET status = 'refunded', checked_at = ${NOW} WHERE source = $1 AND ref = $2`, [source, ref]);
 }
 
 export async function setStripeCustomer(accountId, customer) {
@@ -214,7 +207,9 @@ export async function backup(accountId, version) {
             : `SELECT version, data, saved_at FROM backups WHERE account_id = $1 AND version = $2`,
         version == null ? [accountId] : [accountId, version],
     );
-    return rows[0] ? { version: rows[0].version, data: rows[0].data, savedAt: time(rows[0].saved_at) } : null;
+    if (!rows[0]) return null;
+    const data = await getBlob(rows[0].data);
+    return data == null ? null : { version: rows[0].version, data, savedAt: time(rows[0].saved_at) };
 }
 
 /**
@@ -222,29 +217,43 @@ export async function backup(accountId, version) {
  * can't overwrite each other unseen; keeps the last few versions. The new version, or null when `base` is stale.
  */
 export async function saveBackup(accountId, base, data, size, deviceName) {
-    const [, saved] = await transaction([
-        [`SELECT pg_advisory_xact_lock(hashtextextended($1, 1))`, [accountId]],
-        [
-            `INSERT INTO backups (account_id, version, data, size, device_name)
-             SELECT $1, $2 + 1, $3, $4, $5
-             WHERE COALESCE((SELECT max(version) FROM backups WHERE account_id = $1), 0) = $2
-             RETURNING version`,
-            [accountId, base, data, size, deviceName],
-        ],
-        [
-            `DELETE FROM backups WHERE account_id = $1
-             AND version <= (SELECT max(version) FROM backups WHERE account_id = $1) - $2`,
-            [accountId, BACKUP_VERSIONS],
-        ],
-    ]);
-    return saved[0]?.version ?? null;
+    const stored = await putBlob("backups", [accountId, String(Number(base) + 1)], data);
+    const saved = await query(
+        `INSERT INTO backups (account_id, version, data, size, device_name)
+         SELECT $1, $2 + 1, $3, $4, $5
+         WHERE COALESCE((SELECT max(version) FROM backups WHERE account_id = $1), 0) = $2
+         RETURNING version`,
+        [accountId, base, stored, size, deviceName],
+    );
+    if (!saved.length) {
+        await dropBlob(stored);
+        return null;
+    }
+    const stale = await query(
+        `SELECT version, data FROM backups WHERE account_id = $1
+         AND version <= (SELECT max(version) FROM backups WHERE account_id = $1) - $2`,
+        [accountId, BACKUP_VERSIONS],
+    );
+    for (const row of stale) await dropBlob(row.data);
+    await query(
+        `DELETE FROM backups WHERE account_id = $1
+         AND version <= (SELECT max(version) FROM backups WHERE account_id = $1) - $2`,
+        [accountId, BACKUP_VERSIONS],
+    );
+    return saved[0].version;
 }
 
 export async function deleteBackups(accountId) {
+    const rows = await query(`SELECT data FROM backups WHERE account_id = $1`, [accountId]);
+    for (const row of rows) await dropBlob(row.data);
     await query(`DELETE FROM backups WHERE account_id = $1`, [accountId]);
+    await dropAccountBlobs("backups", accountId);
     // The channel lists the app shares come from the same playlists, so they go with the backup.
     await ensureChannelLists();
+    const lists = await query(`SELECT data FROM channel_lists WHERE account_id = $1`, [accountId]);
+    for (const row of lists) await dropBlob(row.data);
     await query(`DELETE FROM channel_lists WHERE account_id = $1`, [accountId]);
+    await dropAccountBlobs("channel_lists", accountId);
     // VOD catalogs too (movies and show cards).
     const { deleteCatalogs } = await import("./catalog-store.mjs");
     await deleteCatalogs(accountId);
@@ -255,13 +264,13 @@ let channelListsReady = null;
 function ensureChannelLists() {
     channelListsReady ??= query(
         `CREATE TABLE IF NOT EXISTS channel_lists (
-            account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
-            playlist_id text NOT NULL,
-            data text NOT NULL,
-            size integer NOT NULL,
-            channels integer NOT NULL,
-            device_name text NOT NULL,
-            saved_at timestamptz NOT NULL DEFAULT now(),
+            account_id TEXT NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+            playlist_id TEXT NOT NULL,
+            data TEXT NOT NULL,
+            size INTEGER NOT NULL,
+            channels INTEGER NOT NULL,
+            device_name TEXT NOT NULL,
+            saved_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
             PRIMARY KEY (account_id, playlist_id)
         )`,
     ).catch((e) => {
@@ -277,21 +286,24 @@ function ensureChannelLists() {
  */
 export async function saveChannelList(accountId, playlistId, data, size, channels, deviceName, keep) {
     await ensureChannelLists();
-    await transaction([
-        [
-            `INSERT INTO channel_lists (account_id, playlist_id, data, size, channels, device_name, saved_at)
-             VALUES ($1, $2, $3, $4, $5, $6, now())
-             ON CONFLICT (account_id, playlist_id) DO UPDATE
-             SET data = EXCLUDED.data, size = EXCLUDED.size, channels = EXCLUDED.channels,
-                 device_name = EXCLUDED.device_name, saved_at = EXCLUDED.saved_at`,
-            [accountId, playlistId, data, size, channels, deviceName],
-        ],
-        [
-            `DELETE FROM channel_lists WHERE account_id = $1 AND playlist_id NOT IN
-             (SELECT playlist_id FROM channel_lists WHERE account_id = $1 ORDER BY saved_at DESC LIMIT $2)`,
-            [accountId, keep],
-        ],
-    ]);
+    const stored = await putBlob("channel_lists", [accountId, playlistId], data);
+    await query(
+        `INSERT INTO channel_lists (account_id, playlist_id, data, size, channels, device_name, saved_at)
+         VALUES ($1, $2, $3, $4, $5, $6, ${NOW})
+         ON CONFLICT (account_id, playlist_id) DO UPDATE
+         SET data = excluded.data, size = excluded.size, channels = excluded.channels,
+             device_name = excluded.device_name, saved_at = excluded.saved_at`,
+        [accountId, playlistId, stored, size, channels, deviceName],
+    );
+    const stale = await query(
+        `SELECT playlist_id, data FROM channel_lists WHERE account_id = $1 AND playlist_id NOT IN
+         (SELECT playlist_id FROM channel_lists WHERE account_id = $1 ORDER BY saved_at DESC LIMIT $2)`,
+        [accountId, keep],
+    );
+    for (const row of stale) {
+        await dropBlob(row.data);
+        await query(`DELETE FROM channel_lists WHERE account_id = $1 AND playlist_id = $2`, [accountId, row.playlist_id]);
+    }
 }
 
 /** A playlist's channel list from the app (gzipped JSON in base64), with when and where it was saved, or null. */
@@ -302,10 +314,13 @@ export async function channelList(accountId, playlistId) {
         playlistId,
     ]);
     const r = rows[0];
-    return r ? { data: r.data, channels: r.channels, device: r.device_name, savedAt: time(r.saved_at) } : null;
+    if (!r) return null;
+    const data = await getBlob(r.data);
+    return data == null ? null : { data, channels: r.channels, device: r.device_name, savedAt: time(r.saved_at) };
 }
 
 /** Deletes the account and, through the foreign keys, its devices, entitlements, backups and channel lists. */
 export async function deleteAccount(accountId) {
+    await deleteBackups(accountId);
     await query(`DELETE FROM accounts WHERE id = $1`, [accountId]);
 }

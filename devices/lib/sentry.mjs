@@ -1,6 +1,6 @@
 // Error reports to Sentry (docs/decisions/diagnostics.md#sentry-melvin-2026-12-11), with no Sentry SDK: the server's
 // own failures, and the Android app's, the TV apps' and the website's through POST /api/errors, which cleans each one
-// and sends it on with that platform's key. The keys live only in Vercel (SENTRY_DSN_WEB, SENTRY_DSN_ANDROID,
+// and sends it on with that platform's key. The keys live only on the Worker (SENTRY_DSN_WEB, SENTRY_DSN_ANDROID,
 // SENTRY_DSN_TV); without one, that platform's reports are dropped. Nothing personal goes: no addresses (an
 // address can carry a login or name a provider), no login-shaped text, no quoted names, no IP and no account.
 
@@ -149,8 +149,11 @@ export function serverEvent(error, where, now = Date.now()) {
         timestamp: Math.round(now / 1000),
         platform: "node",
         level: "error",
-        release: process.env.VERCEL_GIT_COMMIT_SHA ? `tuned-web@${process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)}` : undefined,
-        environment: process.env.VERCEL_ENV ?? "development",
+        release:
+            (process.env.TUNED_COMMIT ?? process.env.VERCEL_GIT_COMMIT_SHA)
+                ? `tuned-web@${String(process.env.TUNED_COMMIT ?? process.env.VERCEL_GIT_COMMIT_SHA).slice(0, 7)}`
+                : undefined,
+        environment: process.env.TUNED_ENV ?? process.env.VERCEL_ENV ?? "development",
         tags: { kind: "error", where: word(where, 40), handled: "yes" },
         exception: { values: chain.filter(Boolean).reverse() },
     };

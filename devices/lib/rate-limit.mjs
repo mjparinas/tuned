@@ -4,8 +4,9 @@ import { command } from "./redis.mjs";
 
 const defaultRedis = { command };
 
-/** The visitor's address from Vercel's x-forwarded-for header (never stored raw). */
-export const clientIp = (request) => (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
+/** The visitor's address from Cloudflare's CF-Connecting-IP, then x-forwarded-for (never stored raw). */
+export const clientIp = (request) =>
+    (request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
 
 /**
  * Increments `key` and sets its TTL on the first hit; returns true once the count exceeds `max`.

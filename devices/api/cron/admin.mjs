@@ -1,5 +1,5 @@
-// GET /api/cron/admin, every hour from Vercel (vercel.json): alerts, the morning digest, and pruning old rows.
-// Vercel sends CRON_SECRET as a bearer token; anything else is refused.
+// GET /api/cron/admin, every hour from a Cloudflare Cron Trigger: alerts, the morning digest, and pruning old rows.
+// The Worker sends CRON_SECRET as a bearer token; anything else is refused.
 import * as data from "../../lib/admin/data.mjs";
 import { command } from "../../lib/redis.mjs";
 import { alertsToSend, resendMailer } from "../../lib/admin/automations.mjs";

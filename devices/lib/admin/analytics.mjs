@@ -127,9 +127,9 @@ export const LOG_HEADING = "==== Log ====";
 
 export const storedLog = (report) => (report.details ? `${DETAILS_HEADING}\n${report.details}\n${LOG_HEADING}\n${report.log}` : report.log);
 
-/** Countries come from Vercel's geo header, never from the address. */
+/** Countries come from Cloudflare's CF-IPCountry (or the old Vercel header), never from the address. */
 export const countryOf = (request) => {
-    const c = request.headers.get("x-vercel-ip-country") ?? "";
+    const c = (request.headers.get("cf-ipcountry") ?? request.headers.get("x-vercel-ip-country") ?? "").toUpperCase();
     return /^[A-Z]{2}$/.test(c) ? c : null;
 };
 
