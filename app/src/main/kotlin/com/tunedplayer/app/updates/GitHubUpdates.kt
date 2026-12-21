@@ -17,10 +17,14 @@ import com.tunedplayer.app.diagnostics.startActivitySafely
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -182,6 +186,12 @@ class GitHubUpdates(
                 lastCheck = 0L
                 throw e
             } catch (_: Exception) {
+                // A cancelled blocking OkHttp call surfaces as an IOException, not CancellationException.
+                // Treat that as cut short too, so the next check is not held off as a failed one.
+                if (!currentCoroutineContext().isActive) {
+                    lastCheck = 0L
+                    currentCoroutineContext().ensureActive()
+                }
                 Outcome.FAILED
             } finally {
                 if (_state.value is State.Checking) _state.value = State.Idle
@@ -191,7 +201,7 @@ class GitHubUpdates(
     }
 
     private suspend fun fetch(): Outcome {
-        val release = withContext(Dispatchers.IO) { latest() } ?: return Outcome.FAILED
+        val release = latest() ?: return Outcome.FAILED
         val info = ReleaseTag.Release(release.tag, release.draft, release.prerelease, release.assets.map { it.name })
         val name = ReleaseTag.apkToInstall(info, installedCode) ?: return Outcome.UP_TO_DATE
         val asset = release.assets.first { it.name == name }
@@ -220,15 +230,21 @@ class GitHubUpdates(
         installer == PLAY_STORE
     }.getOrDefault(false)
 
-    private fun latest(): Release? {
+    private suspend fun latest(): Release? = withContext(Dispatchers.IO) {
         val request =
             Request
                 .Builder()
                 .url("$api/repos/$REPO/releases/latest")
                 .header("Accept", "application/vnd.github+json")
                 .build()
-        return http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) null else json.decodeFromString<Release>(response.body.string())
+        val call = http.newCall(request)
+        val cancel = coroutineContext[Job]?.invokeOnCompletion { cause -> if (cause != null) call.cancel() }
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) null else json.decodeFromString<Release>(response.body.string())
+            }
+        } finally {
+            cancel?.dispose()
         }
     }
 
