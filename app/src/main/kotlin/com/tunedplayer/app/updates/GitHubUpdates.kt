@@ -17,10 +17,14 @@ import com.tunedplayer.app.diagnostics.startActivitySafely
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,6 +34,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -198,6 +203,12 @@ class GitHubUpdates(
                 lastCheck = 0L
                 throw e
             } catch (e: Exception) {
+                // A cancelled blocking OkHttp call surfaces as an IOException, not CancellationException.
+                // Treat that as cut short too, so the next check is not held off as a failed one.
+                if (!currentCoroutineContext().isActive) {
+                    lastCheck = 0L
+                    currentCoroutineContext().ensureActive()
+                }
                 AppLog.w(TAG, "Couldn't check for updates", e)
                 Outcome.FAILED
             } finally {
@@ -212,6 +223,8 @@ class GitHubUpdates(
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
+        // Cancelled OkHttp calls also land here; don't retry those as a network blip.
+        currentCoroutineContext().ensureActive()
         // A short blip on Wi‑Fi or DNS: try once more before Settings says GitHub is unreachable.
         AppLog.w(TAG, "Update check failed; trying once more", e)
         delay(RETRY_MS)
@@ -219,7 +232,7 @@ class GitHubUpdates(
     }
 
     private suspend fun fetchOnce(): Outcome {
-        val release = withContext(Dispatchers.IO) { latest() } ?: return Outcome.FAILED
+        val release = latest() ?: return Outcome.FAILED
         val info = ReleaseTag.Release(release.tag, release.draft, release.prerelease, release.assets.map { it.name })
         val name = ReleaseTag.apkToInstall(info, installedCode) ?: return Outcome.UP_TO_DATE
         val asset = release.assets.first { it.name == name }
@@ -253,9 +266,9 @@ class GitHubUpdates(
      * The latest release: API first (size and `sha256:` digest), then the website redirect when the API is down or
      * rate-limited. Never throws: a failure here is [Outcome.FAILED] after both paths have been tried.
      */
-    private fun latest(): Release? = latestFromApi() ?: latestFromWeb()
+    private suspend fun latest(): Release? = latestFromApi() ?: latestFromWeb()
 
-    private fun latestFromApi(): Release? {
+    private suspend fun latestFromApi(): Release? {
         val request =
             Request
                 .Builder()
@@ -264,10 +277,10 @@ class GitHubUpdates(
                 .header("User-Agent", userAgent())
                 .build()
         return try {
-            http.newCall(request).execute().use { response ->
+            executeCancellable(http, request) { response ->
                 if (!response.isSuccessful) {
                     AppLog.w(TAG, "GitHub API answered ${response.code} for the latest release")
-                    return null
+                    return@executeCancellable null
                 }
                 try {
                     json.decodeFromString<Release>(response.body.string())
@@ -287,7 +300,7 @@ class GitHubUpdates(
      * whose APK URL is the usual `/releases/download/<tag>/tuned.apk`. Size comes from a HEAD when GitHub says; the
      * digest is unknown on this path, so [matches] only checks the size.
      */
-    private fun latestFromWeb(): Release? {
+    private suspend fun latestFromWeb(): Release? {
         val tag = latestTagFromWeb() ?: return null
         val url = "$web/$REPO/releases/download/$tag/${ReleaseTag.APK}"
         val size = assetSize(url) ?: -1L
@@ -295,7 +308,7 @@ class GitHubUpdates(
         return Release(tag = tag, assets = listOf(Asset(ReleaseTag.APK, size, url, digest = null)))
     }
 
-    private fun latestTagFromWeb(): String? {
+    private suspend fun latestTagFromWeb(): String? {
         val request =
             Request
                 .Builder()
@@ -305,11 +318,11 @@ class GitHubUpdates(
                 .get()
                 .build()
         return try {
-            noRedirect.newCall(request).execute().use { response ->
+            executeCancellable(noRedirect, request) { response ->
                 val location = response.header("Location")
                 if (!response.isRedirect || location.isNullOrBlank()) {
                     AppLog.w(TAG, "GitHub release page answered ${response.code} without a tag redirect")
-                    return null
+                    return@executeCancellable null
                 }
                 ReleaseTag.tagFromLatestRedirect(location, REPO).also { tag ->
                     if (tag == null) AppLog.w(TAG, "GitHub release page redirected somewhere unexpected")
@@ -322,7 +335,7 @@ class GitHubUpdates(
     }
 
     /** Content-Length of [url] after redirects; null when GitHub doesn't say. */
-    private fun assetSize(url: String): Long? {
+    private suspend fun assetSize(url: String): Long? {
         val request =
             Request
                 .Builder()
@@ -331,16 +344,34 @@ class GitHubUpdates(
                 .header("User-Agent", userAgent())
                 .build()
         return try {
-            http.newCall(request).execute().use { response ->
+            executeCancellable(http, request) { response ->
                 if (!response.isSuccessful) {
                     AppLog.w(TAG, "Couldn't measure the update (${response.code})")
-                    return null
+                    return@executeCancellable null
                 }
                 response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0 }
             }
         } catch (e: IOException) {
             AppLog.w(TAG, "Couldn't measure the update", e)
             null
+        }
+    }
+
+    /**
+     * Runs a blocking OkHttp call on [Dispatchers.IO] and cancels it when the coroutine is cancelled, so a mid-check
+     * cancel doesn't leave the call hanging and surfaces as a cut-short check rather than a failed one.
+     */
+    private suspend fun <T> executeCancellable(
+        client: OkHttpClient,
+        request: Request,
+        block: (Response) -> T,
+    ): T = withContext(Dispatchers.IO) {
+        val call = client.newCall(request)
+        val cancel = coroutineContext[Job]?.invokeOnCompletion { cause -> if (cause != null) call.cancel() }
+        try {
+            call.execute().use(block)
+        } finally {
+            cancel?.dispose()
         }
     }
 
