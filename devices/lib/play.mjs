@@ -1,5 +1,5 @@
 // Checks a purchase with the Google Play Developer API, as a service account with "View financial data" in Play
-// Console. The key is the Vercel environment variable GOOGLE_PLAY_SERVICE_ACCOUNT (the JSON file's contents).
+// Console. The key is the Worker secret GOOGLE_PLAY_SERVICE_ACCOUNT (the JSON file's contents).
 import { createSign } from "node:crypto";
 
 export const PACKAGE = "com.tunedplayer.app";

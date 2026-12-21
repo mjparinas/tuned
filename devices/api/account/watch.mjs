@@ -12,7 +12,8 @@ import { command } from "../../lib/redis.mjs";
 import { claimLease, holdsLease, LEASE_SECONDS, validBrowserId } from "../../lib/watch-lease.mjs";
 
 async function watchOn() {
-    if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") return true;
+    const deploy = process.env.TUNED_ENV ?? process.env.VERCEL_ENV;
+    if (deploy && deploy !== "production") return true;
     return flagsFor(await flagRows(), null).web_player === true;
 }
 

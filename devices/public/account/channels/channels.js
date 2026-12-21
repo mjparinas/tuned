@@ -100,6 +100,31 @@ edits = wireEdits({
     redraw: () => draw(),
 });
 
+// ---------- reading the provider ----------
+// Defined before cinema is wired: `const probe` is in the temporal dead zone until this line, and handing it to
+// wireCinema earlier threw, which left Channels and guide on the loading skeleton.
+
+const timed = (url, init = {}, ms = LIST_TIMEOUT_MS) => timedFetch(url, init, { ms, signal: state.abort?.signal });
+
+/** A request, and when it fails an opaque one, to tell a missing CORS answer from a provider that isn't there. */
+const probe = (url, ms) =>
+    probeUrl(url, { ms: ms ?? LIST_TIMEOUT_MS, opaqueMs: 8000, signal: state.abort?.signal, cacheInsecure: true, checkStatus: true });
+
+const reasons = {
+    insecure: "Your provider's address is http, and this browser blocks http from an https page.",
+    cors: "Your provider answered, but doesn't allow web pages to read it (no CORS). Only a relay could get round that, and Tuned doesn't relay.",
+    unreachable: "Your provider didn't answer this browser. It may be down, or it may block this network.",
+    refused: "Your provider turned the login down. Check it in the Tuned app or on the Playlists page.",
+};
+
+/** The https twin first (a web page can read it without a setting), then the address as saved. */
+function candidates(base) {
+    const server = parseServer(base);
+    if (!server) return [];
+    const twin = httpsVariant(server, null);
+    return twin ? [twin, server.base] : [server.base];
+}
+
 const cinema = wireCinema({
     $,
     getState: () => ({
@@ -132,29 +157,6 @@ const kindNames = {
     emby: "Emby",
     file: "File",
 };
-
-// ---------- reading the provider ----------
-
-const timed = (url, init = {}, ms = LIST_TIMEOUT_MS) => timedFetch(url, init, { ms, signal: state.abort?.signal });
-
-/** A request, and when it fails an opaque one, to tell a missing CORS answer from a provider that isn't there. */
-const probe = (url, ms) =>
-    probeUrl(url, { ms: ms ?? LIST_TIMEOUT_MS, opaqueMs: 8000, signal: state.abort?.signal, cacheInsecure: true, checkStatus: true });
-
-const reasons = {
-    insecure: "Your provider's address is http, and this browser blocks http from an https page.",
-    cors: "Your provider answered, but doesn't allow web pages to read it (no CORS). Only a relay could get round that, and Tuned doesn't relay.",
-    unreachable: "Your provider didn't answer this browser. It may be down, or it may block this network.",
-    refused: "Your provider turned the login down. Check it in the Tuned app or on the Playlists page.",
-};
-
-/** The https twin first (a web page can read it without a setting), then the address as saved. */
-function candidates(base) {
-    const server = parseServer(base);
-    if (!server) return [];
-    const twin = httpsVariant(server, null);
-    return twin ? [twin, server.base] : [server.base];
-}
 
 async function readXtream(login) {
     const saved = parseServer(login.server);

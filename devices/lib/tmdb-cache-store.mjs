@@ -1,4 +1,4 @@
-// Postgres store for the shared TMDB metadata cache (lib/tmdb-cache.mjs, docs/decisions/player.md).
+// D1 store for the shared TMDB metadata cache (lib/tmdb-cache.mjs, docs/decisions/player.md).
 import { query, time, transaction } from "./db.mjs";
 import { publicRow } from "./tmdb-cache.mjs";
 
@@ -6,10 +6,10 @@ let ready = null;
 function ensure() {
     ready ??= query(
         `CREATE TABLE IF NOT EXISTS tmdb_cache (
-            cache_key text PRIMARY KEY,
-            found boolean NOT NULL,
-            payload jsonb NOT NULL,
-            fetched_at timestamptz NOT NULL
+            cache_key TEXT PRIMARY KEY,
+            found INTEGER NOT NULL,
+            payload TEXT NOT NULL,
+            fetched_at TEXT NOT NULL
         )`,
     ).catch((e) => {
         ready = null;
@@ -25,10 +25,13 @@ function ensure() {
 export async function lookupRows(keys) {
     if (!keys.length) return [];
     await ensure();
-    const rows = await query(`SELECT cache_key, found, payload, fetched_at FROM tmdb_cache WHERE cache_key = ANY($1::text[])`, [keys]);
+    const rows = await query(
+        `SELECT cache_key, found, payload, fetched_at FROM tmdb_cache WHERE cache_key IN (SELECT value FROM json_each($1))`,
+        [keys],
+    );
     return rows.map((r) => {
         const payload = typeof r.payload === "string" ? JSON.parse(r.payload) : r.payload;
-        return publicRow(r.cache_key, r.found, time(r.fetched_at), payload);
+        return publicRow(r.cache_key, Boolean(r.found), time(r.fetched_at), payload);
     });
 }
 
@@ -43,21 +46,20 @@ export async function contributeRows(rows) {
     const known = await lookupRows(rows.map((r) => r.key));
     const byKey = new Map(known.map((r) => [r.key, r]));
     const merged = rows.map((row) => mergePreserved(row, byKey.get(row.key)));
-    // One statement per row keeps Neon HTTP simple; batches stay under MAX_CONTRIBUTE_ROWS.
     const statements = merged.map((row) => [
         `INSERT INTO tmdb_cache (cache_key, found, payload, fetched_at)
-         VALUES ($1, $2, $3::jsonb, to_timestamp($4 / 1000.0))
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (cache_key) DO UPDATE
-         SET found = EXCLUDED.found, payload = EXCLUDED.payload, fetched_at = EXCLUDED.fetched_at
-         WHERE tmdb_cache.fetched_at < EXCLUDED.fetched_at
+         SET found = excluded.found, payload = excluded.payload, fetched_at = excluded.fetched_at
+         WHERE tmdb_cache.fetched_at < excluded.fetched_at
             OR (
-                tmdb_cache.found AND EXCLUDED.found
-                AND COALESCE((tmdb_cache.payload->>'scoresFetchedAt')::bigint, 0)
-                  < COALESCE((EXCLUDED.payload->>'scoresFetchedAt')::bigint, 0)
+                tmdb_cache.found AND excluded.found
+                AND COALESCE(json_extract(tmdb_cache.payload, '$.scoresFetchedAt'), 0)
+                  < COALESCE(json_extract(excluded.payload, '$.scoresFetchedAt'), 0)
             )`,
-        [row.key, row.found, JSON.stringify(row.payload), row.fetchedAt],
+        [row.key, row.found, JSON.stringify(row.payload), new Date(row.fetchedAt).toISOString()],
     ]);
-    await transaction(statements);
+    for (let i = 0; i < statements.length; i += 50) await transaction(statements.slice(i, i + 50));
     return rows.length;
 }
 

@@ -1,5 +1,5 @@
-// Shared HTTP helpers for Vercel endpoints (JSON responses, safe JSON body parsing, same-origin checks, error guards,
-// cron authorization, and Play seat requests).
+// Shared HTTP helpers for the Worker endpoints (JSON responses, safe JSON body parsing, same-origin checks, error
+// guards, cron authorization, and Play seat requests).
 import { list, parse } from "./seats.mjs";
 import { PRODUCTS } from "./play.mjs";
 import { load, save, sha, valid } from "./store.mjs";
@@ -35,7 +35,7 @@ export async function guarded(work, { scope = "http", env, fetcher } = {}) {
 }
 
 /**
- * Wraps a Vercel cron GET handler: requires `Authorization: Bearer <CRON_SECRET>`, reports unexpected errors under
+ * Wraps a cron GET handler: requires `Authorization: Bearer <CRON_SECRET>`, reports unexpected errors under
  * `scope`, and answers 500 on failure.
  */
 export function cronGet(scope, work) {

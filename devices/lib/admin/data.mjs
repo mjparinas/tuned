@@ -1,20 +1,31 @@
-// The admin's reads and writes in Postgres (docs/decisions/admin.md). The arithmetic is in metrics.mjs; this file is
+// The admin's reads and writes in D1 (docs/decisions/admin.md). The arithmetic is in metrics.mjs; this file is
 // only SQL. Test installs (the owner's devices, CI's emulator) are left out of every number.
-import { query, transaction } from "../db.mjs";
+import { NOW, query, sinceDays, transaction } from "../db.mjs";
 import { checkoutAllowed, seatPlan } from "../accounts.mjs";
 import { entitlements as accountEntitlements } from "../account-store.mjs";
 import { change, fillDays, funnel, biggestDrop, monthlyCosts, mrr, revenue as sumRevenue } from "./metrics.mjs";
 import { KINDS, redeemProblem } from "./codes.mjs";
 import { storedLog } from "./analytics.mjs";
 
-const since = (n) => `now() - make_interval(days => ${n})`;
+const since = (n) => sinceDays(n);
 const real = `NOT i.test`;
 const int = (rows, key = "count") => Number(rows[0]?.[key] ?? 0);
 const top = async (sql, params = []) => (await query(sql, params)).map((r) => ({ label: r.label ?? "Unknown", count: Number(r.count) }));
+const day = (col) => `substr(${col}, 1, 10)`;
+const lang = `CASE WHEN language IS NULL THEN NULL WHEN instr(language, '-') = 0 THEN language ELSE substr(language, 1, instr(language, '-') - 1) END`;
+
+/** D1 LIKE patterns are at most 50 bytes. */
+function like(value) {
+    const inner = String(value ?? "")
+        .trim()
+        .toLowerCase()
+        .slice(0, 24);
+    return `%${inner}%`;
+}
 
 /** Counts in one window and the window before it, as `{ now, before, change }`. */
 async function window(sqlFor, days) {
-    const [a, b] = await Promise.all([query(sqlFor(since(days), "now()")), query(sqlFor(since(days * 2), since(days)))]);
+    const [a, b] = await Promise.all([query(sqlFor(since(days), NOW)), query(sqlFor(since(days * 2), since(days)))]);
     return { now: int(a), before: int(b), change: change(int(a), int(b)) };
 }
 
@@ -23,9 +34,7 @@ const activeIn = (days) =>
            WHERE e.at > ${since(days)} AND ${real}`).then(int);
 
 const installsByDay = (days) =>
-    query(
-        `SELECT to_char(first_seen, 'YYYY-MM-DD') AS day, count(*) FROM installs i WHERE first_seen > ${since(days)} AND ${real} GROUP BY 1`,
-    );
+    query(`SELECT ${day("first_seen")} AS day, count(*) FROM installs i WHERE first_seen > ${since(days)} AND ${real} GROUP BY 1`);
 
 // --- Overview ---
 
@@ -68,9 +77,7 @@ export async function traffic(days) {
     const [visitors, views, byDay, pages, referrers, sources, campaigns, countries, browsers, os, devices, clicks] = await Promise.all([
         window((from, to) => `SELECT count(DISTINCT visitor) FROM page_views WHERE kind = 'view' AND at > ${from} AND at <= ${to}`, days),
         window((from, to) => `SELECT count(*) FROM page_views WHERE kind = 'view' AND at > ${from} AND at <= ${to}`, days),
-        query(
-            `SELECT to_char(at, 'YYYY-MM-DD') AS day, count(DISTINCT visitor) AS count FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1`,
-        ),
+        query(`SELECT ${day("at")} AS day, count(DISTINCT visitor) AS count FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1`),
         top(`SELECT path AS label, count(*) FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`),
         top(
             `SELECT coalesce(referrer, 'Direct') AS label, count(DISTINCT visitor) AS count FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`,
@@ -116,7 +123,7 @@ export async function acquisition(days) {
             `SELECT utm_campaign AS label, count(*) FROM installs i WHERE utm_campaign IS NOT NULL AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`,
         ),
         top(`SELECT country AS label, count(*) FROM installs i WHERE ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 20`),
-        top(`SELECT split_part(language, '-', 1) AS label, count(*) FROM installs i WHERE ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`),
+        top(`SELECT ${lang} AS label, count(*) FROM installs i WHERE ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`),
         top(`SELECT build AS label, count(*) FROM installs i WHERE ${w} GROUP BY 1 ORDER BY 2 DESC`),
         installsByDay(days),
     ]);
@@ -135,7 +142,7 @@ async function reached(days, names, build) {
     }
     const rows = await query(
         `SELECT e.name, count(DISTINCT e.install_id) AS count FROM app_events e JOIN installs i ON i.id = e.install_id
-         WHERE i.first_seen > ${since(days)} AND ${real} ${filter} AND e.name = ANY($1) GROUP BY 1`,
+         WHERE i.first_seen > ${since(days)} AND ${real} ${filter} AND e.name IN (SELECT value FROM json_each($1)) GROUP BY 1`,
         params,
     );
     return Object.fromEntries(rows.map((r) => [r.name, Number(r.count)]));
@@ -206,7 +213,7 @@ export async function revenueData(days) {
     const recent = rows.filter((r) => inWindow(r, days));
     const before = rows.filter((r) => inWindow(r, days * 2) && !inWindow(r, days));
     const byDay = await query(
-        `SELECT to_char(created_at, 'YYYY-MM-DD') AS day, count(*) FROM entitlements WHERE source <> 'grant' AND created_at > ${since(days)} GROUP BY 1`,
+        `SELECT ${day("created_at")} AS day, count(*) FROM entitlements WHERE source <> 'grant' AND created_at > ${since(days)} GROUP BY 1`,
     );
     const costs = (await getSetting("costs")) ?? [];
     const refunds14 = rows.filter((r) => r.status === "refunded" && new Date(r.checked_at).getTime() > Date.now() - 14 * 86_400_000).length;
@@ -241,12 +248,16 @@ export async function codes() {
     );
 }
 
+function expiresFromDays(days) {
+    return days == null ? null : new Date(Date.now() + Number(days) * 86_400_000).toISOString();
+}
+
 export async function createCode(c, actor) {
     const rows = await query(
         `INSERT INTO codes (code, kind, quantity, max_uses, expires_at, note, created_by)
-         VALUES ($1, $2, $3, $4, CASE WHEN $5::int IS NULL THEN NULL ELSE now() + make_interval(days => $5::int) END, $6, $7)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT DO NOTHING RETURNING code`,
-        [c.code, c.kind, c.quantity, c.maxUses, c.days, c.note, actor],
+        [c.code, c.kind, c.quantity, c.maxUses, expiresFromDays(c.days), c.note, actor],
     );
     return rows.length > 0;
 }
@@ -255,10 +266,10 @@ export async function createCode(c, actor) {
 export async function ensureComebackCode({ code, kind, quantity, maxUses, days, note, createdBy }) {
     const rows = await query(
         `INSERT INTO codes (code, kind, quantity, max_uses, expires_at, note, created_by)
-         VALUES ($1, $2, $3, $4, CASE WHEN $5::int IS NULL THEN NULL ELSE now() + make_interval(days => $5::int) END, $6, $7)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (code) DO NOTHING
          RETURNING code`,
-        [code, kind, quantity, maxUses, days ?? null, note, createdBy],
+        [code, kind, quantity, maxUses, expiresFromDays(days ?? null), note, createdBy],
     );
     return rows.length > 0 ? { status: "created", code } : { status: "exists", code };
 }
@@ -287,48 +298,48 @@ export async function redeem(code, accountId) {
     }
     const allowed = checkoutAllowed(plan, product, quantity);
     if (allowed !== "ok") return { status: allowed };
-    const granted = await query(redeemSql(product === "seat_yearly" || product === "premium_yearly"), [
+    const yearly = product === "seat_yearly" || product === "premium_yearly";
+    const expires = yearly ? new Date(Date.now() + 365 * 86_400_000).toISOString() : null;
+    const ref = `code:${code}:${accountId}`;
+    const bumped = await query(`UPDATE codes SET uses = uses + 1 WHERE code = $1 AND uses < max_uses AND NOT disabled RETURNING code`, [
         code,
-        accountId,
-        product,
-        quantity,
-        `code:${code}:${accountId}`,
     ]);
-    return granted.length ? { status: "ok", product, quantity } : { status: "used up" };
+    if (!bumped.length) return { status: "used up" };
+    try {
+        const [, granted] = await transaction([
+            [`INSERT INTO code_redemptions (code, account_id) VALUES ($1, $2)`, [code, accountId]],
+            [redeemSql(), [ref, accountId, product, quantity, expires]],
+        ]);
+        return granted.length ? { status: "ok", product, quantity } : { status: "used up" };
+    } catch (error) {
+        await query(`DELETE FROM code_redemptions WHERE code = $1 AND account_id = $2`, [code, accountId]);
+        await query(`UPDATE codes SET uses = uses - 1 WHERE code = $1 AND uses > 0`, [code]);
+        throw error;
+    }
 }
 
-/**
- * One statement: the use is counted first and the grant made only if a use was left, so two accounts redeeming the
- * last use at once can't both get it (separate statements in a transaction would both commit). `$2`, the account, is
- * cast in each place: `code_redemptions.account_id` is text and `entitlements.account_id` a uuid, and Postgres gives a
- * parameter one type for the whole statement, so without the casts the grant failed with "is of type uuid but
- * expression is of type text" and every code gave "Something went wrong" (2026-11-20).
- */
-export function redeemSql(yearly) {
-    const expires = yearly ? `now() + interval '1 year'` : "NULL";
-    return `WITH used AS (UPDATE codes SET uses = uses + 1 WHERE code = $1 AND uses < max_uses AND NOT disabled RETURNING code),
-              redeemed AS (INSERT INTO code_redemptions (code, account_id) SELECT code, $2::text FROM used RETURNING code)
-         INSERT INTO entitlements (source, ref, account_id, product, quantity, status, expires_at)
-         SELECT 'grant', $5, $2::uuid, $3, $4, 'active', ${expires} FROM redeemed RETURNING ref`;
+/** The grant after a code's use is counted. Account ids are text on D1, so no uuid casts. */
+export function redeemSql() {
+    return `INSERT INTO entitlements (source, ref, account_id, product, quantity, status, expires_at)
+         VALUES ('grant', $1, $2, $3, $4, 'active', $5) RETURNING ref`;
 }
 
 // --- Users (accounts) ---
 
 export async function users(search) {
-    const like = `%${String(search ?? "")
-        .trim()
-        .toLowerCase()}%`;
+    const pattern = like(search);
     const [list, totals] = await Promise.all([
         query(
             `SELECT a.id, a.email, a.name, a.created_at,
                 (SELECT max(last_seen) FROM devices d WHERE d.account_id = a.id) AS last_seen,
                 (SELECT count(*) FROM devices d WHERE d.account_id = a.id) AS devices,
-                (SELECT string_agg(DISTINCT product, ',') FROM entitlements e WHERE e.account_id = a.id AND e.status = 'active') AS products
-             FROM accounts a WHERE lower(a.email) LIKE $1 OR a.id::text = $2 ORDER BY a.created_at DESC LIMIT 100`,
-            [like, String(search ?? "").trim()],
+                (SELECT group_concat(DISTINCT product) FROM entitlements e WHERE e.account_id = a.id AND e.status = 'active') AS products
+             FROM accounts a WHERE lower(a.email) LIKE $1 OR a.id = $2 ORDER BY a.created_at DESC LIMIT 100`,
+            [pattern, String(search ?? "").trim()],
         ),
         query(
-            `SELECT count(*) AS total, count(*) FILTER (WHERE created_at > ${since(30)}) AS new30,
+            `SELECT count(*) AS total,
+                SUM(CASE WHEN created_at > ${since(30)} THEN 1 ELSE 0 END) AS new30,
                 (SELECT count(DISTINCT account_id) FROM devices WHERE last_seen > ${since(30)}) AS seen30,
                 (SELECT count(DISTINCT account_id) FROM entitlements WHERE status = 'active' AND product LIKE 'premium%') AS premium
              FROM accounts`,
@@ -347,7 +358,7 @@ export async function users(search) {
 }
 
 export async function user(id) {
-    const [account] = await query(`SELECT id, email, name, stripe_customer, created_at FROM accounts WHERE id::text = $1`, [id]);
+    const [account] = await query(`SELECT id, email, name, stripe_customer, created_at FROM accounts WHERE id = $1`, [id]);
     if (!account) return null;
     const [devices, ents, backups, redemptions] = await Promise.all([
         query(`SELECT id, name, kind, build, seated, first_seen, last_seen FROM devices WHERE account_id = $1 ORDER BY last_seen DESC`, [
@@ -371,7 +382,7 @@ export async function user(id) {
 export async function grantPremium(accountId, actor) {
     await query(
         `INSERT INTO entitlements (source, ref, account_id, product, quantity, status) VALUES ('grant', $1, $2, 'premium_lifetime', 1, 'active')
-         ON CONFLICT (source, ref) DO UPDATE SET status = 'active', checked_at = now()`,
+         ON CONFLICT (source, ref) DO UPDATE SET status = 'active', checked_at = ${NOW}`,
         [`admin:${accountId}`, accountId],
     );
     return { actor };
@@ -379,13 +390,13 @@ export async function grantPremium(accountId, actor) {
 
 export async function revokeGrant(accountId, ref) {
     await query(
-        `UPDATE entitlements SET status = 'expired', checked_at = now() WHERE account_id = $1 AND source = 'grant' AND ref LIKE $2 || '%'`,
+        `UPDATE entitlements SET status = 'expired', checked_at = ${NOW} WHERE account_id = $1 AND source = 'grant' AND ref LIKE $2 || '%'`,
         [accountId, ref],
     );
 }
 
 export async function freeSeat(accountId, deviceId) {
-    await query(`UPDATE devices SET seated = false WHERE id::text = $2 AND account_id = $1`, [accountId, deviceId]);
+    await query(`UPDATE devices SET seated = 0 WHERE id = $2 AND account_id = $1`, [accountId, deviceId]);
 }
 
 // --- Installs ---
@@ -401,7 +412,7 @@ export async function installs({ search = "", build = "", country = "", tests = 
     if (search)
         add(
             "(id LIKE ? OR lower(coalesce(model, '')) LIKE ? OR lower(coalesce(utm_source, source, '')) LIKE ? OR lower(coalesce(utm_campaign, '')) LIKE ?)",
-            `%${search.toLowerCase()}%`,
+            like(search),
         );
     if (build) add("build = ?", build);
     if (country) add("country = ?", country.toUpperCase());
@@ -438,7 +449,7 @@ export async function saveBatch(batch, country) {
         [
             `INSERT INTO installs (id, build, version, version_code, android, sdk, maker, model, kind, language, time_zone, country, source, utm_source, utm_medium, utm_campaign, test)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
-             ON CONFLICT (id) DO UPDATE SET last_seen = now(),
+             ON CONFLICT (id) DO UPDATE SET last_seen = ${NOW},
                 build = coalesce($2, installs.build), version = coalesce($3, installs.version), version_code = coalesce($4, installs.version_code),
                 android = coalesce($5, installs.android), sdk = coalesce($6, installs.sdk), maker = coalesce($7, installs.maker),
                 model = coalesce($8, installs.model), kind = coalesce($9, installs.kind), language = coalesce($10, installs.language),
@@ -465,14 +476,13 @@ export async function saveBatch(batch, country) {
             ],
         ],
     ];
-    if (batch.events.length) {
+    for (const event of batch.events) {
         statements.push([
-            `INSERT INTO app_events (install_id, at, name, props)
-             SELECT $1, to_timestamp(t.at / 1000.0), t.name, t.props FROM jsonb_to_recordset($2::jsonb) AS t(at double precision, name text, props jsonb)`,
-            [batch.install, JSON.stringify(batch.events)],
+            `INSERT INTO app_events (install_id, at, name, props) VALUES ($1, $2, $3, $4)`,
+            [batch.install, new Date(event.at).toISOString(), event.name, JSON.stringify(event.props ?? {})],
         ]);
     }
-    await transaction(statements);
+    for (let i = 0; i < statements.length; i += 50) await transaction(statements.slice(i, i + 50));
 }
 
 export async function savePageView(view, visitor, country) {
@@ -519,7 +529,7 @@ export async function saveReport(report) {
 
 export async function reports(status = "open") {
     const rows = await query(
-        `SELECT id, at, install_id, build, version, model, android, what, crash, left(log, 200000) AS log, contact, status, note, handled_by, handled_at
+        `SELECT id, at, install_id, build, version, model, android, what, crash, substr(log, 1, 200000) AS log, contact, status, note, handled_by, handled_at
          FROM problem_reports WHERE ($1 = 'all' OR status = $1) ORDER BY at DESC LIMIT 100`,
         [status],
     );
@@ -528,7 +538,7 @@ export async function reports(status = "open") {
 }
 
 export async function setReport(id, status, note, actor) {
-    await query(`UPDATE problem_reports SET status = $2, note = coalesce($3, note), handled_by = $4, handled_at = now() WHERE id = $1`, [
+    await query(`UPDATE problem_reports SET status = $2, note = coalesce($3, note), handled_by = $4, handled_at = ${NOW} WHERE id = $1`, [
         id,
         status,
         note,
@@ -543,8 +553,8 @@ export const flagRows = () => query(`SELECT key, value, share, updated_by, updat
 export async function setFlag(key, value, share, actor) {
     if (value === null) return query(`DELETE FROM feature_flags WHERE key = $1`, [key]);
     await query(
-        `INSERT INTO feature_flags (key, value, share, updated_by) VALUES ($1, $2::jsonb, $3, $4)
-         ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, share = $3, updated_by = $4, updated_at = now()`,
+        `INSERT INTO feature_flags (key, value, share, updated_by) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (key) DO UPDATE SET value = $2, share = $3, updated_by = $4, updated_at = ${NOW}`,
         [key, JSON.stringify(value), share, actor],
     );
 }
@@ -576,12 +586,12 @@ export const hideTodo = (key, until) =>
 
 export const tasks = () =>
     query(
-        `SELECT id, title, note, due, done_at, created_by, created_at FROM admin_tasks WHERE done_at IS NULL OR done_at > ${since(7)} ORDER BY done_at NULLS FIRST, due NULLS LAST, id`,
+        `SELECT id, title, note, due, done_at, created_by, created_at FROM admin_tasks WHERE done_at IS NULL OR done_at > ${since(7)} ORDER BY done_at IS NOT NULL, done_at, due IS NULL, due, id`,
     );
 export const addTask = (title, note, due, actor) =>
     query(`INSERT INTO admin_tasks (title, note, due, created_by) VALUES ($1, $2, $3, $4) RETURNING id`, [title, note, due || null, actor]);
 export const finishTask = (id, done) =>
-    query(`UPDATE admin_tasks SET done_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1`, [id, done]);
+    query(`UPDATE admin_tasks SET done_at = CASE WHEN $2 THEN ${NOW} ELSE NULL END WHERE id = $1`, [id, done]);
 
 // --- Settings, audit, two-step ---
 
@@ -591,13 +601,13 @@ export async function getSetting(key) {
 }
 
 export const setSetting = (key, value) =>
-    query(
-        `INSERT INTO admin_settings (key, value) VALUES ($1, $2::jsonb) ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = now()`,
-        [key, JSON.stringify(value)],
-    );
+    query(`INSERT INTO admin_settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = $2, updated_at = ${NOW}`, [
+        key,
+        JSON.stringify(value),
+    ]);
 
 export const audit = (actor, action, detail = {}) =>
-    query(`INSERT INTO admin_audit (actor, action, detail) VALUES ($1, $2, $3::jsonb)`, [actor, action, JSON.stringify(detail)]);
+    query(`INSERT INTO admin_audit (actor, action, detail) VALUES ($1, $2, $3)`, [actor, action, JSON.stringify(detail)]);
 
 export async function auditLog({ before = null, actor = "", action = "" } = {}) {
     const params = [];
@@ -633,7 +643,7 @@ export const saveTwoFactor = (email, secret) =>
     );
 
 export const enableTwoFactor = (email, step, recovery) =>
-    query(`UPDATE admin_two_factor SET enabled_at = now(), last_step = $2, recovery = $3::jsonb WHERE email = $1`, [
+    query(`UPDATE admin_two_factor SET enabled_at = ${NOW}, last_step = $2, recovery = $3 WHERE email = $1`, [
         email,
         step,
         JSON.stringify(recovery),
@@ -642,12 +652,12 @@ export const enableTwoFactor = (email, step, recovery) =>
 export const useTwoFactorStep = (email, step) =>
     query(`UPDATE admin_two_factor SET last_step = $2 WHERE email = $1 AND last_step < $2 RETURNING email`, [email, step]);
 export const setRecovery = (email, recovery) =>
-    query(`UPDATE admin_two_factor SET recovery = $2::jsonb WHERE email = $1`, [email, JSON.stringify(recovery)]);
+    query(`UPDATE admin_two_factor SET recovery = $2 WHERE email = $1`, [email, JSON.stringify(recovery)]);
 
-/** For the System tab: whether Postgres answers, how long it took, and how big it is. */
+/** For the System tab: whether D1 answers, how long it took, and how big it is. */
 export async function databaseHealth() {
     const started = Date.now();
-    const [row] = await query(`SELECT pg_database_size(current_database()) AS bytes`);
+    const [row] = await query(`SELECT page_count * page_size AS bytes FROM pragma_page_count(), pragma_page_size()`);
     return { ms: Date.now() - started, bytes: Number(row.bytes) };
 }
 
@@ -656,10 +666,11 @@ export async function databaseHealth() {
  * Open reports stay until an admin marks them done or dismissed. Run by the daily job.
  */
 export function pruneSql() {
+    const cutoff = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-25 months')`;
     return [
-        `DELETE FROM app_events WHERE at < now() - interval '25 months'`,
-        `DELETE FROM page_views WHERE at < now() - interval '25 months'`,
-        `DELETE FROM problem_reports WHERE status IN ('done', 'dismissed') AND at < now() - interval '25 months'`,
+        `DELETE FROM app_events WHERE at < ${cutoff}`,
+        `DELETE FROM page_views WHERE at < ${cutoff}`,
+        `DELETE FROM problem_reports WHERE status IN ('done', 'dismissed') AND at < ${cutoff}`,
     ];
 }
 
@@ -681,13 +692,13 @@ export async function happenedSince(fromMs) {
 
 /** Yesterday's numbers for the morning email. */
 export async function digest() {
-    const day = `now() - interval '1 day'`;
+    const dayAgo = since(1);
     const [r] = await query(
-        `SELECT (SELECT count(*) FROM installs WHERE first_seen > ${day} AND NOT test) AS installs,
-                (SELECT count(*) FROM accounts WHERE created_at > ${day}) AS accounts,
-                (SELECT count(*) FROM entitlements WHERE created_at > ${day} AND source <> 'grant') AS purchases,
-                (SELECT count(*) FROM problem_reports WHERE at > ${day}) AS reports,
-                (SELECT count(DISTINCT visitor) FROM page_views WHERE at > ${day}) AS visitors`,
+        `SELECT (SELECT count(*) FROM installs WHERE first_seen > ${dayAgo} AND NOT test) AS installs,
+                (SELECT count(*) FROM accounts WHERE created_at > ${dayAgo}) AS accounts,
+                (SELECT count(*) FROM entitlements WHERE created_at > ${dayAgo} AND source <> 'grant') AS purchases,
+                (SELECT count(*) FROM problem_reports WHERE at > ${dayAgo}) AS reports,
+                (SELECT count(DISTINCT visitor) FROM page_views WHERE at > ${dayAgo}) AS visitors`,
     );
     return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)]));
 }

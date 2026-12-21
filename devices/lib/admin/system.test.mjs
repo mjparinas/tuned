@@ -4,11 +4,12 @@ import { freshness, roleOf, SETTINGS, settingsState } from "./system.mjs";
 import { derive, snoozeUntil } from "./todo.mjs";
 
 test("a pair is only set when whole, and the Marketplace's other names count", () => {
-    const state = settingsState({ STRIPE_SECRET_KEY: "x", UPSTASH_REDIS_REST_URL: "u", UPSTASH_REDIS_REST_TOKEN: "t" });
+    const state = settingsState({ STRIPE_SECRET_KEY: "x", TUNED_REDIS: "durable-object" });
     const by = Object.fromEntries(state.map((s) => [s.names[0], s.state]));
     assert.equal(by.STRIPE_SECRET_KEY, "partly set");
-    assert.equal(by.KV_REST_API_URL, "set");
-    assert.equal(by.DATABASE_URL, "missing");
+    assert.equal(by.TUNED_REDIS, "set");
+    assert.equal(settingsState({ KV_REST_API_URL: "u" }).find((s) => s.names[0] === "TUNED_REDIS").state, "set");
+    assert.equal(by.TUNED_DB, "missing");
     assert.equal(state.length, SETTINGS.length);
     assert.ok(!JSON.stringify(state).includes('"x"'));
 });
@@ -24,11 +25,11 @@ test("roles come from the two lists, admins first", () => {
 
 test("to-dos come back when their data changes, and after a snooze", () => {
     const now = Date.parse("2026-11-19T20:00:00Z");
-    const facts = { openReports: 2, oldestReportDays: 3, missingSettings: [{ names: ["DATABASE_URL"], powers: "Neon" }] };
+    const facts = { openReports: 2, oldestReportDays: 3, missingSettings: [{ names: ["TUNED_DB"], powers: "D1" }] };
     const all = derive(facts, {}, now);
     assert.deepEqual(
         all.map((i) => i.key),
-        ["reports:2", "setup:DATABASE_URL"],
+        ["reports:2", "setup:TUNED_DB"],
     );
     assert.equal(derive(facts, { "reports:2": null }, now).length, 1);
     assert.equal(derive({ ...facts, openReports: 3 }, { "reports:2": null }, now).length, 2);

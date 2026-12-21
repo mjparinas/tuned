@@ -1,5 +1,5 @@
 // Web payments through Stripe (docs/decisions/accounts.md), over its REST API with no client library. Premium and
-// extra seats are Stripe prices whose ids are Vercel environment variables; the webhook turns Stripe's events into
+// extra seats are Stripe prices whose ids are Worker secrets; the webhook turns Stripe's events into
 // rows in `entitlements`.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PREMIUM_LIFETIME, PREMIUM_YEARLY, SEAT_ONCE, SEAT_YEARLY } from "./accounts.mjs";

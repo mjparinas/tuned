@@ -170,9 +170,9 @@ const AUDIT = [
 const get = (k) =>
     ({
         costs: [
-            { name: "Vercel Pro", cents: 2000, every: "month" },
+            { name: "Cloudflare", cents: 500, every: "month" },
             { name: "Google Play developer fee", cents: 2500, every: "year" },
-            { name: "Neon", cents: 0, every: "month" },
+            { name: "Cloudflare D1", cents: 0, every: "month" },
         ],
         automations: { signin_failures: true },
         cron_last_run: now - 40 * 60_000,
@@ -510,9 +510,8 @@ export const sampleSystem = async () => ({
     settings: {
         state: "amber",
         list: (await import("./system.mjs")).settingsState({
-            KV_REST_API_URL: 1,
-            KV_REST_API_TOKEN: 1,
-            DATABASE_URL: 1,
+            TUNED_REDIS: 1,
+            TUNED_DB: 1,
             GOOGLE_WEB_CLIENT_ID: 1,
             GOOGLE_WEB_CLIENT_SECRET: 1,
             ADMIN_EMAILS: 1,

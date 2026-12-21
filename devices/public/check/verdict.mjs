@@ -53,11 +53,11 @@ export function playlistUrl(base, username, password) {
 }
 
 /**
- * Preview deployments (team-scoped *.vercel.app addresses, behind Vercel sign-in) and localhost always show the
+ * Preview deployments (`*.workers.dev`, the old `*.vercel.app` addresses) and localhost always show the
  * check; production addresses follow the admin's web_player flag.
  */
 export function isPreviewHost(host) {
-    return host === "localhost" || host === "127.0.0.1" || /-projects-[a-z0-9]+\.vercel\.app$/.test(host);
+    return host === "localhost" || host === "127.0.0.1" || host.endsWith(".workers.dev") || /-projects-[a-z0-9]+\.vercel\.app$/.test(host);
 }
 
 export function liveUrl(base, username, password, id, ext) {

@@ -147,8 +147,10 @@ export function appleClientSecret({ teamId, clientId, keyId, privateKey, nowSeco
     ).toString("base64url");
     const data = `${header}.${payload}`;
     try {
-        const key = createPrivateKey(pem);
-        const sig = sign("SHA256", Buffer.from(data), { key, dsaEncoding: "ieee-p1363" });
+        // Workers' node:crypto accepts a KeyObject for sign() only as the key argument itself.
+        // `{ key }` options must be a PEM string, or Apple sign-in looks unconfigured.
+        createPrivateKey(pem);
+        const sig = sign("SHA256", Buffer.from(data), { key: pem, dsaEncoding: "ieee-p1363" });
         return `${data}.${sig.toString("base64url")}`;
     } catch {
         return null;

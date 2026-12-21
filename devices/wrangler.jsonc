@@ -1,0 +1,47 @@
+{
+    "name": "tuned",
+    "main": "./worker.mjs",
+    "compatibility_date": "2026-12-20",
+    "compatibility_flags": ["nodejs_compat"],
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": [
+        { "pattern": "www.tunedplayer.com", "custom_domain": true },
+        { "pattern": "tunedplayer.com", "custom_domain": true },
+    ],
+    "assets": {
+        "directory": "./public",
+        "binding": "ASSETS",
+        "html_handling": "drop-trailing-slash",
+        "not_found_handling": "404-page",
+        "run_worker_first": true,
+    },
+    "durable_objects": {
+        "bindings": [{ "name": "REDIS", "class_name": "RedisStore" }],
+    },
+    "d1_databases": [{ "binding": "DB", "database_name": "tuned", "database_id": "6df94eca-5fcb-4c1e-81e0-22c20815303f" }],
+    "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "tuned-blobs" }],
+    "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RedisStore"] }],
+    "triggers": {
+        "crons": ["5 * * * *", "20 * * * *", "35 * * * *"],
+    },
+    "vars": {
+        "TUNED_ENV": "production",
+    },
+    "observability": { "enabled": true },
+    "env": {
+        "staging": {
+            "name": "tuned-staging",
+            "routes": [],
+            "vars": { "TUNED_ENV": "preview" },
+            "durable_objects": {
+                "bindings": [{ "name": "REDIS", "class_name": "RedisStore" }],
+            },
+            "d1_databases": [{ "binding": "DB", "database_name": "tuned-staging", "database_id": "3d7292c3-e548-4de5-a4e5-37ee71eed877" }],
+            "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "tuned-staging-blobs" }],
+            "triggers": {
+                "crons": ["5 * * * *", "20 * * * *", "35 * * * *"],
+            },
+        },
+    },
+}

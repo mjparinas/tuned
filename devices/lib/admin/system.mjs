@@ -4,15 +4,15 @@
 export const SETTINGS = [
     {
         group: "Storage",
-        names: ["KV_REST_API_URL", "KV_REST_API_TOKEN"],
-        alt: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
-        powers: "Upstash Redis: seats, TV codes, sessions, rate limits",
+        names: ["TUNED_REDIS"],
+        alt: ["KV_REST_API_URL"],
+        powers: "Durable Object (or Upstash while cutting over): seats, TV codes, sessions, rate limits",
         required: true,
     },
     {
         group: "Storage",
-        names: ["DATABASE_URL"],
-        powers: "Neon Postgres: accounts, purchases, backups, the admin's numbers",
+        names: ["TUNED_DB"],
+        powers: "D1: accounts, purchases, backups, the admin's numbers",
         required: true,
     },
     {
@@ -24,7 +24,7 @@ export const SETTINGS = [
     { group: "Admin", names: ["ADMIN_EMAILS"], powers: "Who may sign in to the admin with full access", required: true },
     { group: "Admin", names: ["SUPPORT_EMAILS"], powers: "Who may read the admin without changing anything", required: false },
     { group: "Admin", names: ["ANALYTICS_SECRET"], powers: "Salt for the website's once-a-day visitor count", required: true },
-    { group: "Admin", names: ["CRON_SECRET"], powers: "Lets Vercel's daily job run the digest and alerts", required: true },
+    { group: "Admin", names: ["CRON_SECRET"], powers: "Lets the hourly Cron Triggers run the digest and alerts", required: true },
     {
         group: "Email",
         names: ["RESEND_API_KEY"],
