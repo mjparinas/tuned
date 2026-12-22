@@ -31,7 +31,7 @@ object AutoReportRules {
         uploaded: Set<String>,
     ): List<String> = names.filter { it !in uploaded }.sortedBy { timeOf(it) ?: Long.MAX_VALUE }
 
-    fun whatFor(fileName: String): String = if (fileName.startsWith("freeze-")) WHAT_FREEZE else WHAT_CRASH
+    fun whatFor(fileName: String): String = if (FreezeReportFiles.isFreeze(fileName)) WHAT_FREEZE else WHAT_CRASH
 
     /**
      * Whether to send one ERROR digest when the app backgrounds: setting on, ERROR lines this session, no crash or
@@ -44,11 +44,14 @@ object AutoReportRules {
         roomLeft: Int,
     ): Boolean = enabled && hadErrors && !uploadedCrashOrFreezeThisSession && roomLeft > 0
 
-    /** The millisecond stamp in `crash-<ms>.txt` / `freeze-<ms>.txt`, or null if the name is odd. */
-    fun timeOf(fileName: String): Long? = fileName
-        .substringAfter('-', missingDelimiterValue = "")
-        .removeSuffix(".txt")
-        .toLongOrNull()
+    /**
+     * The millisecond stamp in `crash-<ms>.txt`, `freeze-<ms>.txt` or `freeze-startup-<ms>.txt`, or null if the name
+     * is odd.
+     */
+    fun timeOf(fileName: String): Long? = fileName.removeSuffix(".txt").substringAfterLast('-').toLongOrNull()
+
+    /** A failed automatic upload is tried once more in the same sitting, still under [DAY_CAP]. */
+    fun shouldRetryUpload(alreadyRetried: Boolean): Boolean = !alreadyRetried
 
     /**
      * How many automatic reports already went on [today] (`yyyy-MM-dd`), from the `day=count` line kept on the device.

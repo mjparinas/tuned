@@ -1,8 +1,10 @@
 package com.tunedplayer.app
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import android.os.StrictMode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -69,6 +71,7 @@ class TunedApp :
         }
         container = AppContainer(this)
         SpeedTrace.mark("App built")
+        watchScreens()
         // Background work waits until the first screen is up (docs/decisions/speed.md › Quiet start).
         container.quietStart.begin()
         // Crash and error digests wait on QuietStart too (docs/decisions/diagnostics.md › Automatic reports).
@@ -124,6 +127,40 @@ class TunedApp :
                     if (container.credentials.load() != null) container.scheduler.schedule(playlist, guide, unmetered)
                 }
         }
+    }
+
+    /**
+     * Any Activity counts as a screen coming, so Quiet start does not treat a slow first launch as background-only
+     * work. The first resume is when a freeze is a hang of a screen that was already up.
+     */
+    private fun watchScreens() {
+        registerActivityLifecycleCallbacks(
+            object : ActivityLifecycleCallbacks {
+                override fun onActivityCreated(
+                    activity: Activity,
+                    savedInstanceState: Bundle?,
+                ) {
+                    container.quietStart.screenStarting()
+                }
+
+                override fun onActivityResumed(activity: Activity) {
+                    FreezeWatch.markScreenDrawn()
+                }
+
+                override fun onActivityStarted(activity: Activity) = Unit
+
+                override fun onActivityPaused(activity: Activity) = Unit
+
+                override fun onActivityStopped(activity: Activity) = Unit
+
+                override fun onActivitySaveInstanceState(
+                    activity: Activity,
+                    outState: Bundle,
+                ) = Unit
+
+                override fun onActivityDestroyed(activity: Activity) = Unit
+            },
+        )
     }
 
     /** Adult categories lock again five minutes after the app leaves the screen (a PIN unlock is for one sitting). */
