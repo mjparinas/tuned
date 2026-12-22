@@ -422,8 +422,6 @@
         <item quantity="many">%1$d strumieni</item>
         <item quantity="other">%1$d strumienie</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s jest gotowy do instalacji</string>
-    <string name="update_install">Zainstaluj</string>
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">Wszystko, czego potrzebujesz do oglądania, jest za darmo. Premium dodaje dodatki dla tych, którzy żyją w Tuned.</string>
     <string name="premium_on">Premium jest włączone. Dziękujemy za wspieranie Tuned.</string>
@@ -490,8 +488,6 @@
     <string name="premium_more_buy_once">Dodaj urządzenia · %1$s za każde</string>
     <string name="premium_more_buy_yearly">Dodaj urządzenie · %1$s rocznie</string>
     <string name="premium_devices_unreachable">Nie udało się wczytać listy urządzeń. Spróbuj za chwilę.</string>
-    <string name="settings_check_updates">Automatycznie sprawdzaj aktualizacje</string>
-    <string name="settings_check_updates_summary">Sprawdzaj nowe wersje na GitHubie przy otwarciu Tuned (najwyżej co godzinę) i podczas odświeżania w tle</string>
     <string name="settings_gestures">Gesty</string>
     <string name="settings_gestures_summary">Przeciągnij po lewej, aby zmienić jasność, po prawej, aby zmienić głośność. Stuknij dwukrotnie boki, aby przeskoczyć. Przesuń, aby zmienić kanał.</string>
     <string name="settings_vod_scrub_preview">Podglądy podczas przewijania</string>

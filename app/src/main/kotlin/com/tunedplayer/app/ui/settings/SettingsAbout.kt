@@ -30,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.data.AppSettings
@@ -53,15 +52,10 @@ internal fun AboutPage(
     onOpen: (Any) -> Unit,
 ) {
     PremiumRow()
-    // Store builds update through their store, so there is nothing to turn on or off here.
-    if (BuildConfig.GITHUB_UPDATES) {
-        SwitchRow(
-            stringResource(R.string.settings_check_updates),
-            settings.checkUpdates,
-            stringResource(R.string.settings_check_updates_summary),
-        ) { on -> vm.update { it.copy(checkUpdates = on) } }
-        UpdateCheckRow()
-    }
+    // Play listing check (Melvin, 2026-12-22). Amazon copies are updated by the Amazon Appstore.
+    UpdateCheckRow()
+    // Sideloaded copies move to Google Play. Store builds already update through their store.
+    PlayMoveRow()
     SectionHeader(stringResource(R.string.settings_advanced))
     UserAgentRow(settings.userAgent) { ua -> vm.update { it.copy(userAgent = ua) } }
     SectionHeader(stringResource(R.string.settings_header_privacy))

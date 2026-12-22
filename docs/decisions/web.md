@@ -105,7 +105,7 @@ The plan (lift the 2026-11-19 deferral for a Mac-only helper on the person's own
 
 **Shipping.**
 
-- **The download:** a Developer ID-signed, notarized `TunedHelper.dmg`, published by hand from the Tuned Helper release workflow (`.github/workflows/mac-helper-release.yml`) as the GitHub release `helper-v<desktop/mac/VERSION>`. It's never marked latest, because the Android updater reads the latest release.
+- **The download:** a Developer ID-signed, notarized `TunedHelper.dmg`, published by hand from the Tuned Helper release workflow (`.github/workflows/mac-helper-release.yml`) as the GitHub release `helper-v<desktop/mac/VERSION>`. It's never marked latest.
 - **Secrets it needs:** `MAC_DEVELOPER_ID_P12_B64` (the Developer ID Application certificate and key, base64), `MAC_DEVELOPER_ID_P12_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID` and `APPLE_APP_PASSWORD` (an app-specific password for notarization). Without them the workflow builds the unsigned `.dmg` as an artifact and publishes nothing, since Gatekeeper blocks an unsigned download.
 - **Versions:** `HELPER_LATEST` in `helper.mjs` must equal `desktop/mac/VERSION` (a website test checks it), and a release raises both.
 - **CI:** a `mac` job on a macOS runner (`swift test`, then the unsigned `.dmg` from `desktop/mac/scripts/package.sh`) runs only when `desktop/mac/` changes (`scripts/ci-changes.mjs`).

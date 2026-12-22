@@ -448,8 +448,6 @@
         <item quantity="one">%1$d stream</item>
         <item quantity="other">%1$d streams</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s is ready to install</string>
-    <string name="update_install">Install</string>
     <!-- Premium (docs/decisions/premium.md) -->
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">Everything you need to watch is free. Premium adds the extras for people who live in Tuned.</string>
@@ -511,8 +509,6 @@
     <string name="premium_more_buy_once">Add devices · %1$s each</string>
     <string name="premium_more_buy_yearly">Add a device · %1$s a year</string>
     <string name="premium_devices_unreachable">Couldn\'t reach the device list. Try again in a moment.</string>
-    <string name="settings_check_updates">Look for updates automatically</string>
-    <string name="settings_check_updates_summary">Check GitHub for new versions when Tuned opens (at most hourly) and during background refreshes</string>
     <string name="settings_gestures">Gestures</string>
     <string name="settings_gestures_summary">Drag left for brightness, right for volume. Double-tap the sides to skip. Swipe to change channel.</string>
     <string name="settings_vod_scrub_preview">Scrubbing previews</string>

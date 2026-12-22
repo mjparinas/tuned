@@ -28,6 +28,7 @@ class AutoReportRulesTest {
     fun whatForNamesCrashAndFreeze() {
         assertEquals(AutoReportRules.WHAT_CRASH, AutoReportRules.whatFor("crash-1.txt"))
         assertEquals(AutoReportRules.WHAT_FREEZE, AutoReportRules.whatFor("freeze-1.txt"))
+        assertEquals(AutoReportRules.WHAT_FREEZE, AutoReportRules.whatFor("freeze-startup-1.txt"))
     }
 
     @Test
@@ -42,7 +43,14 @@ class AutoReportRulesTest {
     @Test
     fun timeOfReadsStampFromFileName() {
         assertEquals(1_700_000_000_000L, AutoReportRules.timeOf("crash-1700000000000.txt"))
+        assertEquals(1_700_000_000_000L, AutoReportRules.timeOf("freeze-startup-1700000000000.txt"))
         assertEquals(null, AutoReportRules.timeOf("odd.txt"))
+    }
+
+    @Test
+    fun aFailedUploadIsRetriedOnce() {
+        assertTrue(AutoReportRules.shouldRetryUpload(alreadyRetried = false))
+        assertFalse(AutoReportRules.shouldRetryUpload(alreadyRetried = true))
     }
 
     @Test

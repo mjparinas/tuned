@@ -1,7 +1,7 @@
 name: Promote staging
 
 # Copied from Liftsmith (Melvin, 2026-11-17: same dev tooling). Pull requests merge into `staging`; this job lands
-# them on `main` when run by hand, which starts Release (a Play internal build that installed copies update to). It
+# them on `main` when run by hand, which starts Release (a Play production build that installed copies update to). It
 # promotes only when CI passed on staging's latest commit, and merges `main` back into `staging` afterwards.
 # Run it from the Actions tab (Run workflow) once Melvin says to release.
 #

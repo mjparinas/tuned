@@ -37,6 +37,16 @@ class QuietStartTest {
     }
 
     @Test
+    fun aSlowFirstScreenStillHoldsBackgroundWork() = withScope { scope ->
+        val gate = quiet(scope)
+        gate.begin()
+        delay(NO_SCREEN / 2)
+        gate.screenStarting()
+        delay(NO_SCREEN)
+        assertFalse("Background work ran because the first screen was slow", gate.isOpen.value)
+    }
+
+    @Test
     fun workStartsShortlyAfterHome() = withScope { scope ->
         val gate = quiet(scope)
         gate.begin()

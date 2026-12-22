@@ -2,19 +2,18 @@ name: Release
 
 # On every promotion to main (by hand; promote-staging.yml dispatches this, because a merge made with
 # GITHUB_TOKEN doesn't fire `push`) and on demand (Actions › Release › Run workflow, from any branch):
-#   - builds a signed APK and publishes it as a GitHub release tagged v<version> (for example v1.2.0). Installed
-#     copies find it and offer to update (docs/decisions/updates.md);
-#   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to the Play internal track;
+#   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to Play's production track
+#     (internal when bundle_only). Android updates ship on Google Play only (Melvin, 2026-12-22);
+#   - tags the commit v<version> so the next version and the What's new post can find this release. No GitHub
+#     release and no APK are published;
 #   - builds a signed Fire TV APK for the Amazon Appstore, kept as the tuned-amazon-apk artifact.
 # Version name: the last release's version, bumped by the commits since (scripts/next-version.mjs); version code: made
 # from the version (1.2.3 -> 1002003), so every release is newer than the last for Android and the in-app updater. Skips itself with a notice until the
 # signing secrets exist.
 #
-# The APKs and the bundle build side by side, one runner each (2026-11-21, Melvin: "Is it possible to speed up ci without
-# affecting safety"). On one runner the two variants' Kotlin, release lint and R8 shared 4 cores and took about 13
-# minutes. They are the same signed builds with the same checks (release lint included) as before. The version is
-# worked out once, before either starts, and nothing is published (GitHub release, blog post, Play) until both have
-# built, as when they were one job.
+# The Play bundle and the Amazon APK build side by side, one runner each (2026-11-21, Melvin: "Is it possible to speed
+# up ci without affecting safety"). The version is worked out once, before either starts, and nothing is published
+# (the version tag, the blog post, Play) until both have built.
 
 on:
   push:
@@ -22,9 +21,9 @@ on:
   workflow_dispatch:
     inputs:
       bundle_only:
-        # Builds the signed store bundle (and APK) as artifacts without a GitHub release, for an upload to a Play testing
-        # track. Nothing reaches production or installed copies (docs/decisions/premium.md).
-        description: "Signed store bundle only: no GitHub release"
+        # Builds the signed store bundle as an artifact and uploads it to Play internal, without a production release
+        # or a version tag (docs/decisions/premium.md).
+        description: "Signed store bundle only: Play internal, no production release"
         type: boolean
         default: false
 
@@ -74,10 +73,6 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - name: GitHub APK
-            variant: githubRelease
-            task: :app:assembleGithubRelease
-            output: app/build/outputs/apk/github/release/app-github-release.apk
           - name: Play bundle
             variant: playRelease
             task: :app:bundlePlayRelease
@@ -146,7 +141,7 @@ jobs:
           retention-days: 1
 
   publish:
-    name: Android · GitHub release and Play
+    name: Android · Play release
     needs: [version, build]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -162,29 +157,19 @@ jobs:
           pattern: build-*
           path: app/build/outputs
           merge-multiple: true
-      - name: Name the files
-        run: |
-          ls -R app/build/outputs
-          cp app/build/outputs/apk/github/release/app-github-release.apk "$RUNNER_TEMP/tuned.apk"
-          cp app/build/outputs/mapping/githubRelease/mapping.txt "$RUNNER_TEMP/tuned-$VERSION-mapping.txt"
-      - name: GitHub release
+      - name: Tag the version
         if: ${{ !inputs.bundle_only }}
         env:
-          GH_TOKEN: ${{ github.token }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
-          gh release create "$TAG" "$RUNNER_TEMP/tuned.apk" "$RUNNER_TEMP/tuned-$VERSION-mapping.txt" \
-            --target "$GITHUB_SHA" \
-            --title "Tuned $VERSION" \
-            --generate-notes \
-            --latest
-          echo "::notice::Released $TAG: https://github.com/${{ github.repository }}/releases/tag/$TAG"
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "$TAG"
+          echo "::notice::Tagged $TAG for the next version and the What's new post."
       - uses: actions/upload-artifact@v7
-        # The R8 mappings of both builds, also kept when no GitHub release is made (bundle_only).
+        # The R8 mappings, kept so a crash or freeze trace from this release can be decoded.
         with:
           name: tuned-r8-mapping
           path: |
-            app/build/outputs/mapping/githubRelease/mapping.txt
             app/build/outputs/mapping/playRelease/mapping.txt
             app/build/outputs/mapping/amazonRelease/mapping.txt
           retention-days: 90
@@ -199,17 +184,18 @@ jobs:
           name: tuned-amazon-apk
           path: app/build/outputs/apk/amazon/release/app-amazon-release.apk
           retention-days: 30
-      - name: Upload to Play (internal)
+      - name: Upload to Play
         if: env.HAS_PLAY == 'true'
         # Pinned to a commit (v1.1.5): this third-party action is handed the Play service account, so a moved tag can't
-        # swap in other code. Dependabot still offers updates.
+        # swap in other code. Dependabot still offers updates. A version code can be uploaded once, so a full release
+        # goes to production (Melvin, 2026-12-21) and bundle_only stays on the internal testing track.
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.tunedplayer.app
           releaseFiles: app/build/outputs/bundle/playRelease/app-play-release.aab
           mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
-          track: internal
+          track: ${{ inputs.bundle_only && 'internal' || 'production' }}
           status: completed
           # Play's in-app updates read this: 5 makes installed copies update at once (docs/decisions/updates.md).
           inAppUpdatePriority: 5
@@ -217,7 +203,7 @@ jobs:
         run: echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so the bundle was built (see artifacts) but not uploaded to Play."
       - name: Blog post for the release
         # The website's "What's new" post for this release (docs/decisions/website.md#the-blog-melvin-2026-11-19), from
-        # the commits since the last tag. Last in the job, and it never waits: the GitHub release, the artifacts and Play
+        # the commits since the last tag. Last in the job, and it never waits: the version tag, the artifacts and Play
         # are done before it starts, and a post that can't land is a warning, not a failed release (2026-12-15: it used
         # to wait 15 minutes for a pull request whose CI never started, and the job's time limit cancelled the steps
         # after it).

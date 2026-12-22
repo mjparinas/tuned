@@ -44,6 +44,13 @@ class DeviceDetailsTest {
     }
 
     @Test
+    fun `running for stays in seconds until the first minute`() {
+        assertEquals("6 s", DeviceDetails.runningFor(6_400))
+        assertEquals("0 s", DeviceDetails.runningFor(400))
+        assertEquals("1 min", DeviceDetails.runningFor(60_000))
+    }
+
+    @Test
     fun `masks the login in use the way the log does`() {
         AppLog.setSecrets("hunter22", "bob")
         val text = DeviceDetails.render(listOf(DeviceDetails.Section("X", listOf("Error" to "Failed for bob with hunter22"))), emptyList())

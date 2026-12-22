@@ -392,8 +392,6 @@
         <item quantity="one">%1$d yayın</item>
         <item quantity="other">%1$d yayın</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s yüklenmeye hazır</string>
-    <string name="update_install">Yükle</string>
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">İzlemek için gereken her şey ücretsiz. Premium, Tuned\'da yaşayanlar için ekstralar ekler.</string>
     <string name="premium_on">Premium açık. Tuned\'ı desteklediğin için teşekkürler.</string>
@@ -452,8 +450,6 @@
     <string name="premium_more_buy_once">Cihaz ekle · tanesi %1$s</string>
     <string name="premium_more_buy_yearly">Bir cihaz ekle · yılda %1$s</string>
     <string name="premium_devices_unreachable">Cihaz listesine ulaşılamadı. Birazdan tekrar dene.</string>
-    <string name="settings_check_updates">Güncellemeleri otomatik ara</string>
-    <string name="settings_check_updates_summary">Tuned açıldığında (en fazla saatte bir) ve arka plan yenilemeleri sırasında GitHub\'da yeni sürümleri ara</string>
     <string name="settings_gestures">Hareketler</string>
     <string name="settings_gestures_summary">Parlaklık için solda, ses için sağda sürükle. Atlamak için kenarlara iki kez dokun. Kanal değiştirmek için kaydır.</string>
     <string name="settings_vod_scrub_preview">Kaydırma önizlemeleri</string>

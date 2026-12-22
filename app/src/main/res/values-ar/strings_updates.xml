@@ -1,22 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_check_now">البحث عن تحديثات</string>
-    <string name="update_checking">جارٍ التحقق من GitHub…</string>
+    <string name="update_checking">جارٍ التحقق من Google Play…</string>
     <string name="update_up_to_date">Tuned %1$s محدّث</string>
-    <string name="update_check_failed">تعذّر الوصول إلى GitHub. حاول مرة أخرى بعد قليل.</string>
+    <string name="update_check_failed">تعذّر الوصول إلى Google Play. حاول مرة أخرى بعد قليل.</string>
+    <string name="update_on_play">Tuned %1$s متوفر على Google Play</string>
     <string name="update_channel">التحديثات</string>
-    <string name="update_notification_text">افتح Tuned وانقر «تثبيت»</string>
-    <string name="update_installing">جارٍ تثبيت Tuned %1$s</string>
-    <string name="update_busy">جارٍ التثبيت…</string>
-    <string name="update_downloading">جارٍ تنزيل Tuned %1$s</string>
-    <string name="update_step_download">جارٍ تنزيل التحديث</string>
-    <string name="update_step_check">جارٍ التحقق من التنزيل</string>
-    <string name="update_step_prepare">جارٍ التحضير للتثبيت</string>
-    <string name="update_step_open">جارٍ فتح مثبّت Android</string>
-    <string name="update_step_confirm">في انتظار تأكيدك</string>
-    <string name="update_problem_download">تعذّر تنزيل التحديث. تحقق من اتصالك وحاول مرة أخرى.</string>
-    <string name="update_problem_space">لا توجد مساحة كافية للتحديث. أفرغ بعض المساحة وحاول مرة أخرى.</string>
-    <string name="update_problem_other">لم يُثبَّت التحديث. حاول مرة أخرى.</string>
-    <string name="update_problem_permission">لا يُسمح لـ Tuned بتثبيت التحديثات بعد. فعّل Tuned ضمن «تثبيت التطبيقات غير المعروفة» في إعدادات Android (على التلفزيون: الأمان والقيود › مصادر غير معروفة)، ثم حاول مرة أخرى.</string>
-    <string name="update_problem_installer">لم يُفتح مُثبِّت Android. حاول مرة أخرى.</string>
+    <string name="update_notification_text">افتح Google Play للتحديث</string>
+    <string name="play_move_banner">إصدارات Android الجديدة على Google Play. أزل هذه النسخة، وثبّت Tuned من Play، ثم استعد من حساب Tuned.</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">احصل على Tuned من Google Play</string>
+    <string name="play_move_settings_summary">أزل هذه النسخة، وثبّت من Google Play، ثم استعد من حساب Tuned للاحتفاظ بقوائم التشغيل والمفضلة.</string>
+    <string name="play_move_unavailable">Google Play غير موجود على هذا الجهاز.</string>
 </resources>

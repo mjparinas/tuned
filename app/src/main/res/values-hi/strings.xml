@@ -392,8 +392,6 @@
         <item quantity="one">%1$d स्ट्रीम</item>
         <item quantity="other">%1$d स्ट्रीम</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s इंस्टॉल के लिए तैयार है</string>
-    <string name="update_install">इंस्टॉल करें</string>
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">देखने के लिए आपको जो चाहिए वह सब मुफ़्त है। Premium उन लोगों के लिए अतिरिक्त सुविधाएं जोड़ता है जो Tuned में ही रहते हैं।</string>
     <string name="premium_on">Premium चालू है। Tuned का साथ देने के लिए धन्यवाद।</string>
@@ -452,8 +450,6 @@
     <string name="premium_more_buy_once">डिवाइस जोड़ें · %1$s प्रति डिवाइस</string>
     <string name="premium_more_buy_yearly">एक डिवाइस जोड़ें · %1$s प्रति वर्ष</string>
     <string name="premium_devices_unreachable">डिवाइस सूची तक नहीं पहुंच सके। थोड़ी देर में फिर कोशिश करें।</string>
-    <string name="settings_check_updates">अपडेट अपने आप खोजें</string>
-    <string name="settings_check_updates_summary">Tuned खुलने पर (ज़्यादा से ज़्यादा हर घंटे) और बैकग्राउंड रीफ़्रेश के दौरान नए वर्ज़न के लिए GitHub जांचें</string>
     <string name="settings_gestures">जेस्चर</string>
     <string name="settings_gestures_summary">चमक के लिए बाईं ओर, आवाज़ के लिए दाईं ओर खींचें। छोड़ने के लिए किनारों पर दो बार टैप करें। चैनल बदलने के लिए स्वाइप करें।</string>
     <string name="settings_vod_scrub_preview">स्क्रब पूर्वावलोकन</string>

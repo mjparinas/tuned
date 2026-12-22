@@ -31,9 +31,6 @@
     <!-- Keep playing in the background (docs/decisions/player.md). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Updates from GitHub Releases (docs/decisions/updates.md). A Play build would drop this: Play doesn't allow it. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
     <!-- The phone's speech recogniser, for the mic in search (package visibility, Android 11+). -->
     <queries>
         <intent>
@@ -139,10 +136,6 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-        <receiver
-            android:name=".updates.InstallResultReceiver"
-            android:exported="false" />
-
         <!-- Home screen widget: favourite channels' logos with what's on now. -->
         <receiver
             android:name=".widget.FavouritesWidgetReceiver"
