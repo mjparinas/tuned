@@ -9,7 +9,9 @@ import android.os.Process
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.tunedplayer.app.BuildConfig
+import com.tunedplayer.app.core.AutoReportRules
 import com.tunedplayer.app.core.CrashPolicy
+import com.tunedplayer.app.core.FreezeReportFiles
 import com.tunedplayer.app.ui.MainActivity
 import java.io.File
 import java.time.Instant
@@ -138,15 +140,13 @@ object CrashReporter {
         attempt(TAG, "Couldn't read a crash report") { CrashReport(file.lastModified(), file.readText()) }.getOrNull()
     }
 
-    /** When each saved freeze happened, from the file names, without reading them. Lists a folder: off the main thread. */
+    /**
+     * When each saved freeze after the first screen happened, from the file names, without reading them. Startup
+     * stalls (`freeze-startup-`) stay in Logs but do not turn Lighter mode on. Lists a folder: off the main thread.
+     */
     fun freezeTimes(context: Context): List<Long> = files(File(context.filesDir, DIR))
-        .filter { it.name.startsWith("freeze-") }
-        .mapNotNull {
-            it.name
-                .removePrefix("freeze-")
-                .removeSuffix(".txt")
-                .toLongOrNull()
-        }
+        .filter { FreezeReportFiles.countsTowardLighter(it.name) }
+        .mapNotNull { AutoReportRules.timeOf(it.name) }
 
     /**
      * Crashes and freezes saved after [sinceMs], as ("crash" or "freeze", when), from the file names, for the usage
@@ -156,12 +156,8 @@ object CrashReporter {
         context: Context,
         sinceMs: Long,
     ): List<Pair<String, Long>> = files(File(context.filesDir, DIR)).mapNotNull { file ->
-        val kind = file.name.substringBefore('-')
-        val time =
-            file.name
-                .substringAfter('-')
-                .removeSuffix(".txt")
-                .toLongOrNull()
+        val kind = if (FreezeReportFiles.isFreeze(file.name)) "freeze" else "crash"
+        val time = AutoReportRules.timeOf(file.name)
         if (time != null && time > sinceMs) kind to time else null
     }
 
@@ -191,11 +187,15 @@ object CrashReporter {
         timeMs: Long,
         what: String,
         stack: String,
-    ) = write(File(context.filesDir, DIR), "freeze", timeMs) {
+        firstScreenDrawn: Boolean? = null,
+        uptimeMs: Long? = null,
+    ) = write(File(context.filesDir, DIR), FreezeReportFiles.kind(firstScreenDrawn != false), timeMs) {
         buildString {
             appendLine("Tuned ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}): $what")
             appendLine("Time: ${TIME.format(Instant.ofEpochMilli(timeMs))}")
             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            if (uptimeMs != null) appendLine("Running for: ${uptimeMs / 1_000} s")
+            if (firstScreenDrawn != null) appendLine("First screen drawn: ${if (firstScreenDrawn) "yes" else "no"}")
             appendLine()
             appendLine(AppLog.scrub(stack))
             appendLine("Recent log:")

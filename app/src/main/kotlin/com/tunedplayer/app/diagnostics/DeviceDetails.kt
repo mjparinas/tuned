@@ -20,6 +20,7 @@ import android.view.Display
 import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.DeviceIdentity
 import com.tunedplayer.app.data.db.offMain
 import com.tunedplayer.app.work.TvHome
 import kotlinx.coroutines.flow.first
@@ -127,7 +128,7 @@ object DeviceDetails {
         add("Installed by") { installer(context) ?: "unknown (side-loaded)" }
         add("First installed") { date(packageInfo(context).firstInstallTime) }
         add("Last updated") { date(packageInfo(context).lastUpdateTime) }
-        add("Running for") { minutes(SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) }
+        add("Running for") { runningFor(SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) }
         add("Premium") { context.container.premium.unlocked.value }
         add("Crash and freeze reports saved") { CrashReporter.reports(context).size }
     }
@@ -147,6 +148,22 @@ object DeviceDetails {
         add("Security patch") { Build.VERSION.SECURITY_PATCH }
         add("Android build") { Build.DISPLAY }
         add("Fingerprint") { Build.FINGERPRINT }
+        add("Fingerprint Android") {
+            val fromFingerprint = DeviceIdentity.fingerprintRelease(Build.FINGERPRINT)
+            when {
+                fromFingerprint == null -> {
+                    null
+                }
+
+                DeviceIdentity.fingerprintReleaseMismatch(Build.FINGERPRINT, Build.VERSION.RELEASE) -> {
+                    "$fromFingerprint (does not match ${Build.VERSION.RELEASE})"
+                }
+
+                else -> {
+                    fromFingerprint
+                }
+            }
+        }
         add("WebView") {
             android.webkit.WebView
                 .getCurrentWebViewPackage()
@@ -327,6 +344,9 @@ object DeviceDetails {
     private fun mb(bytes: Long): String = "${bytes / MB} MB"
 
     private fun minutes(ms: Long): String = "${ms / 60_000} min"
+
+    /** Seconds until the first minute, so a freeze on a cold start isn't reported as "0 min". */
+    internal fun runningFor(ms: Long): String = if (ms < 60_000) "${ms / 1_000} s" else minutes(ms)
 
     private fun date(ms: Long): String = java.text.DateFormat
         .getDateTimeInstance()

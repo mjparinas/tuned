@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
  * - [AFTER_HOME_MS] after Home first draws (the person is past "Who's watching?", or there wasn't one),
  * - [LIMIT_MS] after the app started, so someone sitting on "Who's watching?" or the welcome screen still syncs,
  * - [NO_SCREEN_MS] after the app started with no screen coming up (Android started it only for background work).
+ *   A slow first launch can take several seconds to reach the first Activity, so this wait is longer than that.
  */
 class QuietStart(
     private val scope: CoroutineScope,
@@ -79,6 +80,6 @@ class QuietStart(
     companion object {
         const val AFTER_HOME_MS = 3_000L
         const val LIMIT_MS = 20_000L
-        const val NO_SCREEN_MS = 2_000L
+        const val NO_SCREEN_MS = 10_000L
     }
 }

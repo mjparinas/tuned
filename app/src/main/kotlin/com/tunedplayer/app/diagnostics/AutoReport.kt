@@ -6,6 +6,7 @@ import com.tunedplayer.app.data.SettingsRepository
 import com.tunedplayer.app.work.QuietStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -81,15 +82,7 @@ class AutoReport(
                 for (name in pending) {
                     if (room <= 0) break
                     val what = AutoReportRules.whatFor(name)
-                    val ok =
-                        ProblemReport.sendToTuned(
-                            context = context,
-                            http = http(),
-                            base = base(),
-                            what = what,
-                            contact = "",
-                            install = installId(),
-                        )
+                    val ok = sendCrashOrFreeze(what)
                     if (!ok) {
                         AppLog.w(TAG, "Couldn't send $what; will try again later")
                         break
@@ -112,15 +105,7 @@ class AutoReport(
                     AppLog.snapshot().any { it.level == LogLevel.ERROR && it.timeMs >= sessionStartMs }
                 val room = AutoReportRules.roomLeft(sentToday())
                 if (!AutoReportRules.shouldDigest(enabled(), hadErrors, uploadedCrashThisSession, room)) return@withContext
-                val ok =
-                    ProblemReport.sendToTuned(
-                        context = context,
-                        http = http(),
-                        base = base(),
-                        what = AutoReportRules.WHAT_ERROR,
-                        contact = "",
-                        install = installId(),
-                    )
+                val ok = sendCrashOrFreeze(AutoReportRules.WHAT_ERROR)
                 if (!ok) {
                     AppLog.w(TAG, "Couldn't send ${AutoReportRules.WHAT_ERROR}; will try again later")
                     return@withContext
@@ -131,6 +116,23 @@ class AutoReport(
             }
         }
     }
+
+    /** Sends one automatic report; a failure is tried once more after [RETRY_MS]. */
+    private suspend fun sendCrashOrFreeze(what: String): Boolean {
+        if (post(what)) return true
+        if (!AutoReportRules.shouldRetryUpload(alreadyRetried = false)) return false
+        delay(RETRY_MS)
+        return post(what)
+    }
+
+    private suspend fun post(what: String): Boolean = ProblemReport.sendToTuned(
+        context = context,
+        http = http(),
+        base = base(),
+        what = what,
+        contact = "",
+        install = installId(),
+    )
 
     private fun readUploaded(): Set<String> {
         val file = dir.resolve(UPLOADED)
@@ -175,5 +177,6 @@ class AutoReport(
         const val DIR = "auto-report"
         const val UPLOADED = "uploaded"
         const val DAY = "day"
+        const val RETRY_MS = 10_000L
     }
 }
