@@ -18,7 +18,7 @@ Melvin, 2026-11-18: "is there a quick way to get screenshots in this app without
 
 Measured 2026-11-19 on GitHub's standard runner: about 7 minutes from start to pictures, of which drawing all 25 screens is about 40 seconds. The rest is setting up and compiling the app, which a pull request that changes app code can't skip. The full CI pipeline with its emulator takes longer, and no APK has to be installed. Locally, with the app already compiled, a run is the drawing plus a few seconds.
 
-**Wait for something only the finished screen has.** A shot waits for its text before drawing; text that a placeholder or another part of the screen already shows (a film that is also under Continue watching) gives a picture of a half-loaded screen.
+**Wait for something only the finished screen has.** A shot waits for its text before drawing; text that a placeholder or another part of the screen already shows (a film that is also under Continue watching) gives a picture of a half-loaded screen. A title that is not on the first screen is a fragile wait: a Lazy list may leave it out of the tree, so the shot times out even when the screen has loaded (Shows › Recently added waits for the sort chip and the newest show).
 
 ## Bugs they catch
 

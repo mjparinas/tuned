@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">Аккаунт Tuned</string>
     <string name="tuned_account_sign_in">Войдите в аккаунт Tuned</string>
-    <string name="tuned_account_sign_in_summary">Сохраняйте копию плейлистов, настроек и профилей и держите телефон и ТВ одинаковыми</string>
+    <string name="tuned_account_sign_in_summary">Включите Premium из аккаунта Tuned и сохраните плейлисты, настройки и профили</string>
     <string name="tuned_account_asking">Получаем код…</string>
     <string name="tuned_account_enter_code">Отсканируйте код или на любом телефоне или компьютере откройте %1$s, войдите через Google и введите этот код в разделе «Подключить ТВ»:</string>
     <string name="tuned_account_open_or_enter">Нажмите «Открыть сайт» и войдите через Google. Или на компьютере откройте %1$s, войдите и введите этот код в разделе «Подключить ТВ»:</string>

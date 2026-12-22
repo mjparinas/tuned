@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">حساب Tuned</string>
     <string name="tuned_account_sign_in">تسجيل الدخول إلى حسابك في Tuned</string>
-    <string name="tuned_account_sign_in_summary">انسخ قوائم التشغيل والإعدادات والملفات الشخصية احتياطيًا، وأبقِ هاتفك وتلفزيونك متطابقين</string>
+    <string name="tuned_account_sign_in_summary">اجلب Premium من حساب Tuned، وانسخ قوائم التشغيل والإعدادات والملفات الشخصية احتياطيًا</string>
     <string name="tuned_account_asking">جارٍ الحصول على رمز…</string>
     <string name="tuned_account_enter_code">امسح الرمز، أو على أي هاتف أو كمبيوتر اذهب إلى %1$s، وسجّل الدخول بحساب Google وأدخل هذا الرمز تحت Pair a TV:</string>
     <string name="tuned_account_open_or_enter">انقر «فتح الموقع» وسجّل الدخول بحساب Google. أو على كمبيوتر اذهب إلى %1$s، وسجّل الدخول وأدخل هذا الرمز تحت Pair a TV:</string>

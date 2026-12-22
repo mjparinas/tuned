@@ -459,6 +459,34 @@ class SettingsScreenshots : Screenshots() {
         },
     )
 
+    /** Tuned Premium on Play: store prices, then sign in so website Premium can turn on. */
+    @Test
+    fun premiumAccountPlay() = shot(
+        "premium-account-play",
+        SettingsPageRoute(SettingsPage.ABOUT.name),
+        wait = text(R.string.premium_account_play),
+        overlay = {
+            Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.premium_lead), style = MaterialTheme.typography.titleMedium)
+                    AccountOnlyOffer(
+                        checking = false,
+                        note = null,
+                        lead = R.string.premium_account_play,
+                        account = {
+                            SettingRow(
+                                stringResource(R.string.tuned_account_sign_in),
+                                stringResource(R.string.tuned_account_sign_in_summary),
+                                onClick = {},
+                            )
+                        },
+                        onCheck = {},
+                    )
+                }
+            }
+        },
+    )
+
     /** Tuned Premium on Fire TV (docs/decisions/tv.md#fire-tv): no prices, only the Tuned account's sign-in. */
     @Test
     @Config(qualifiers = TV)

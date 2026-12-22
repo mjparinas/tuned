@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">Conta Tuned</string>
     <string name="tuned_account_sign_in">Entre na sua conta Tuned</string>
-    <string name="tuned_account_sign_in_summary">Faça backup das suas listas, configurações e perfis, e mantenha celular e TV iguais</string>
+    <string name="tuned_account_sign_in_summary">Traga o Premium da sua conta Tuned e faça backup de listas, configurações e perfis</string>
     <string name="tuned_account_asking">Pegando um código…</string>
     <string name="tuned_account_enter_code">Escaneie o código, ou em qualquer celular ou computador acesse %1$s, entre com o Google e digite este código em Parear uma TV:</string>
     <string name="tuned_account_open_or_enter">Toque em Abrir o site e entre com o Google. Ou num computador acesse %1$s, entre e digite este código em Parear uma TV:</string>

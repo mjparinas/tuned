@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,8 +51,9 @@ import com.tunedplayer.app.ui.settings.TunedAccountRows
 import com.tunedplayer.app.ui.theme.TunedTheme
 
 /**
- * The one Premium screen (docs/decisions/premium.md): what's included, the two prices from the store, the trial, and
- * Restore purchase. It opens only when someone taps a locked feature or Settings › Tuned Premium; nothing else asks.
+ * The one Premium screen (docs/decisions/premium.md): what's included, the two prices from the store, the trial,
+ * Restore purchase, and Sign in to your Tuned account so a purchase already on that account turns on here. It opens
+ * only when someone taps a locked feature or Settings › Tuned Premium; nothing else asks.
  */
 class PremiumActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,6 +170,9 @@ private fun PremiumScreen(
                 note?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
                 Text(stringResource(R.string.premium_fine_print), style = MaterialTheme.typography.bodySmall)
             }
+            // Play still sells Premium in the app. Signing in is how a purchase already on the Tuned account
+            // (the website included) turns on here, without pointing anyone at another way to pay.
+            if (!unlocked && Premium.SOLD_IN_APP) AccountOnPlay(premium)
         }
     }
 }
@@ -185,27 +190,64 @@ private fun offerLabel(offer: Offer): String = when {
  */
 @Composable
 private fun AccountOnly(premium: Premium) {
+    AccountCheck(premium, lead = R.string.premium_account_only)
+}
+
+/**
+ * The Play Premium screen, under the store's prices: sign in so a Tuned-account purchase (the website included)
+ * can turn Premium on. Buying stays in Google Play.
+ */
+@Composable
+private fun AccountOnPlay(premium: Premium) {
+    AccountCheck(premium, lead = R.string.premium_account_play)
+}
+
+@Composable
+private fun AccountCheck(
+    premium: Premium,
+    lead: Int,
+) {
     var checking by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    AccountOnlyOffer(checking, note, account = { TunedAccountRows() }) {
-        if (!checking) {
-            checking = true
-            note = null
-            scope.launchSafely(TAG, onError = {
-                checking = false
-                note = R.string.premium_account_unreachable
-            }) {
-                note =
-                    when (premium.restore()) {
-                        true -> null
-                        false -> R.string.premium_account_none
-                        null -> R.string.premium_account_unreachable
-                    }
-                checking = false
+    val signedIn by LocalContext.current.container.cloudSync.signedIn
+        .collectAsStateWithLifecycle()
+    AccountOnlyOffer(
+        checking,
+        note,
+        lead = lead,
+        account = { TunedAccountRows() },
+        onCheck = {
+            if (!checking) {
+                checking = true
+                note = null
+                scope.launchSafely(TAG, onError = {
+                    checking = false
+                    note = R.string.premium_account_unreachable
+                }) {
+                    note =
+                        when (premium.restore()) {
+                            true -> {
+                                null
+                            }
+
+                            false -> {
+                                if (Premium.SOLD_IN_APP && !signedIn) {
+                                    R.string.premium_nothing_to_restore
+                                } else {
+                                    R.string.premium_account_none
+                                }
+                            }
+
+                            null -> {
+                                R.string.premium_account_unreachable
+                            }
+                        }
+                    checking = false
+                }
             }
-        }
-    }
+        },
+    )
 }
 
 /** [AccountOnly] as drawn: the lead, the account's rows ([account]), Check again (a spinner while [checking]) and [note]. */
@@ -215,8 +257,9 @@ internal fun AccountOnlyOffer(
     note: Int?,
     account: @Composable () -> Unit,
     onCheck: () -> Unit,
+    lead: Int = R.string.premium_account_only,
 ) {
-    Text(stringResource(R.string.premium_account_only), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(lead), style = MaterialTheme.typography.bodyMedium)
     account()
     TextButton(onClick = onCheck, modifier = Modifier.fillMaxWidth()) {
         if (checking) {

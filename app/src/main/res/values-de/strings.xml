@@ -416,6 +416,7 @@
     <string name="premium_loading">Preise werden bei Google Play abgefragt…</string>
     <string name="premium_fine_print">Das Jahresabo verlängert sich, bis du es in Google Play kündigst. Ein Kauf gilt für bis zu 3 Geräte in deinem Google-Konto, etwa ein Handy, einen Fernseher und ein weiteres.</string>
     <string name="premium_account_only">Premium auf diesem Fernseher kommt mit deinem Tuned-Konto. Du hast schon Premium? Melde dich unten an, dann ist es hier aktiv.</string>
+    <string name="premium_account_play">Du hast schon Premium auf deinem Tuned-Konto? Melde dich an, dann ist es hier aktiv.</string>
     <string name="premium_account_check">Erneut prüfen</string>
     <string name="premium_account_none">Dein Tuned-Konto hat noch kein Premium.</string>
     <string name="premium_account_unreachable">Dein Tuned-Konto ist nicht erreichbar. Versuche es gleich noch einmal.</string>
