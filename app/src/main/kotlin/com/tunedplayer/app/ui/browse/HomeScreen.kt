@@ -116,6 +116,7 @@ import com.tunedplayer.app.diagnostics.DeviceClock
 import com.tunedplayer.app.diagnostics.Lighter
 import com.tunedplayer.app.ui.common.LocalChannelLocks
 import com.tunedplayer.app.ui.common.LocalTvBrandShown
+import com.tunedplayer.app.ui.common.PlayMoveBanner
 import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
 import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
@@ -534,6 +535,7 @@ fun HomeScreen(
                         // The genre filters' TMDB fill, in the same place, while this tab has genres chosen.
                         GenreProgress(vm, kind)
                     }
+                    PlayMoveBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     // Catalogue tabs keep their category chips. For you does not: it is shelves, not a filterable list.
                     // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).

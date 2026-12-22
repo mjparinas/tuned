@@ -56,8 +56,9 @@ android {
         buildConfigField("String", "GIT_COMMIT", "\"${gitCommit.orEmpty().trim().take(7)}\"")
     }
 
-    // Three builds of the same app (docs/decisions/premium.md). `github` is what GitHub Releases ship: it updates itself
-    // from GitHub. `play` is for Google Play: no self-updater (stores don't allow REQUEST_INSTALL_PACKAGES). `amazon` is
+    // Three builds of the same app (docs/decisions/premium.md). `github` is the sideload GitHub Releases still ship for
+    // the Play migration: it no longer fetches later GitHub APKs. `play` is for Google Play: no self-updater (stores
+    // don't allow REQUEST_INSTALL_PACKAGES). `amazon` is
     // for the Amazon Appstore on Fire TV (docs/decisions/tv.md#fire-tv): no Google Play services, so no Play Billing
     // and no Play updates; Premium comes from the Tuned account. None fills in a server (Melvin, 2026-11-19).
     // STORE names the build to the server and the usage stats.

@@ -490,8 +490,6 @@
     <string name="premium_more_buy_once">Добавить устройства · %1$s за каждое</string>
     <string name="premium_more_buy_yearly">Добавить устройство · %1$s в год</string>
     <string name="premium_devices_unreachable">Не удалось загрузить список устройств. Попробуйте чуть позже.</string>
-    <string name="settings_check_updates">Проверять обновления автоматически</string>
-    <string name="settings_check_updates_summary">Искать новые версии на GitHub при открытии Tuned (не чаще раза в час) и во время фоновых обновлений</string>
     <string name="settings_gestures">Жесты</string>
     <string name="settings_gestures_summary">Проведите слева для яркости, справа для громкости. Дважды коснитесь краёв для перемотки. Смахните, чтобы сменить канал.</string>
     <string name="settings_vod_scrub_preview">Превью при перемотке</string>

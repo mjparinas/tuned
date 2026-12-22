@@ -19,4 +19,9 @@
     <string name="update_problem_other">The update didn’t install. Try again.</string>
     <string name="update_problem_permission">Tuned isn’t allowed to install updates yet. Turn Tuned on under Install unknown apps in Android’s settings (on a TV: Security &amp; restrictions › Unknown sources), then try again.</string>
     <string name="update_problem_installer">Android’s installer didn’t open. Try again.</string>
+    <string name="play_move_banner">New Android versions are on Google Play. Uninstall this copy, install Tuned from Play, then restore from your Tuned account.</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">Get Tuned on Google Play</string>
+    <string name="play_move_settings_summary">Uninstall this copy, install from Google Play, then restore from your Tuned account to keep playlists and favourites.</string>
+    <string name="play_move_unavailable">Google Play isn’t on this device.</string>
 </resources>

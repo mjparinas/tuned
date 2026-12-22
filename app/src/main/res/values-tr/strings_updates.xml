@@ -19,4 +19,9 @@
     <string name="update_problem_other">Güncelleme yüklenmedi. Tekrar deneyin.</string>
     <string name="update_problem_permission">Tuned\'ın henüz güncelleme yükleme izni yok. Android ayarlarında Bilinmeyen uygulamaları yükle altında Tuned\'ı açın (TV\'de: Güvenlik ve kısıtlamalar › Bilinmeyen kaynaklar), sonra tekrar deneyin.</string>
     <string name="update_problem_installer">Android\'in yükleyicisi açılmadı. Tekrar deneyin.</string>
+    <string name="play_move_banner">Yeni Android sürümleri Google Play\'de. Bu kopyayı kaldırın, Tuned\'ı Play\'den yükleyin, sonra Tuned hesabınızdan geri yükleyin.</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">Tuned\'ı Google Play\'den alın</string>
+    <string name="play_move_settings_summary">Bu kopyayı kaldırın, Google Play\'den yükleyin, sonra oynatma listelerini ve favorileri korumak için Tuned hesabınızdan geri yükleyin.</string>
+    <string name="play_move_unavailable">Bu cihazda Google Play yok.</string>
 </resources>

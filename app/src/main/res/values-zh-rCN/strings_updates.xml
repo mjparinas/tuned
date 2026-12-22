@@ -19,4 +19,9 @@
     <string name="update_problem_other">更新未能安装。请重试。</string>
     <string name="update_problem_permission">Tuned 尚未获准安装更新。请在 Android 设置的“安装未知应用”中为 Tuned 开启权限（电视上：安全和限制 › 未知来源），然后重试。</string>
     <string name="update_problem_installer">Android 安装程序未能打开。请重试。</string>
+    <string name="play_move_banner">新的 Android 版本在 Google Play 上提供。请卸载此副本，从 Play 安装 Tuned，然后通过 Tuned 帐户恢复。</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">从 Google Play 获取 Tuned</string>
+    <string name="play_move_settings_summary">请卸载此副本，从 Google Play 安装，然后通过 Tuned 帐户恢复，以保留播放列表和收藏。</string>
+    <string name="play_move_unavailable">此设备上没有 Google Play。</string>
 </resources>

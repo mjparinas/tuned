@@ -19,4 +19,9 @@
     <string name="update_problem_other">Обновление не установилось. Повторите попытку.</string>
     <string name="update_problem_permission">Tuned пока не может устанавливать обновления. Включите Tuned в разделе «Установка неизвестных приложений» в настройках Android (на телевизоре: Безопасность и ограничения › Неизвестные источники) и повторите попытку.</string>
     <string name="update_problem_installer">Установщик Android не открылся. Повторите попытку.</string>
+    <string name="play_move_banner">Новые версии для Android выходят в Google Play. Удалите эту копию, установите Tuned из Play и восстановите данные из аккаунта Tuned.</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">Установить Tuned из Google Play</string>
+    <string name="play_move_settings_summary">Удалите эту копию, установите из Google Play и восстановите данные из аккаунта Tuned, чтобы сохранить плейлисты и избранное.</string>
+    <string name="play_move_unavailable">На этом устройстве нет Google Play.</string>
 </resources>
