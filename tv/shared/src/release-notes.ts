@@ -52,7 +52,7 @@ const STORE_UNSAFE =
 
 /** Changes that only apply to the website, server admin, or Android phone/tablet features absent on Tizen and Vega. */
 const NON_TV_ONLY =
-    /(?:^|\s)\/(?:watch|account|admin)\b|\b(website|web\s+player|blog|footer\s+store\s+badges|vercel|neon\s+db|android\s+auto|google\s+play|play\s+store|play\s+billing|in-app\s+updates?|new\s+versions\s+offered\s+in\s+the\s+app|home\s+screen\s+widgets?|widgets?|picture-in-picture|pip|chromecast|google\s+cast|dlna|offline\s+downloads?|phone\s+only|tablets?|baseline\s+profile|roborazzi|smoke\s+test|decision\s+record)\b/i;
+    /(?:^|\s)\/(?:watch|account|admin)\b|\b(website|web\s+player|blog|footer\s+store\s+badges|cloudflare|wrangler|neon\s+db|android\s+auto|google\s+play|play\s+store|play\s+billing|in-app\s+updates?|new\s+versions\s+offered\s+in\s+the\s+app|home\s+screen\s+widgets?|widgets?|picture-in-picture|pip|chromecast|google\s+cast|dlna|offline\s+downloads?|phone\s+only|tablets?|baseline\s+profile|roborazzi|smoke\s+test|decision\s+record)\b/i;
 
 const MENTIONS_TIZEN = /\b(tizen|samsung)\b/i;
 const MENTIONS_VEGA = /\b(vega|fire\s*tv|fire\s*os)\b/i;

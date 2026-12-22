@@ -117,12 +117,9 @@ test("the playlist link built from an Xtream login reads back as the same login"
 });
 
 test("previews show the check, production follows the flag", () => {
-    assert.ok(isPreviewHost("tuned-git-staging-melvins-projects-b69f55c3.vercel.app"));
-    assert.ok(isPreviewHost("tuned-5jpbimrdf-melvins-projects-b69f55c3.vercel.app"));
     assert.ok(isPreviewHost("localhost"));
-    assert.ok(isPreviewHost("tuned-staging.example.workers.dev"));
-    assert.ok(!isPreviewHost("tuned-devices.vercel.app"));
-    assert.ok(!isPreviewHost("tuned.vercel.app"));
+    assert.ok(isPreviewHost("tuned-staging.mjparinas.workers.dev"));
+    assert.ok(isPreviewHost("tuned.mjparinas.workers.dev"));
     assert.ok(!isPreviewHost("www.tunedplayer.com"));
 });
 

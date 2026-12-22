@@ -1,7 +1,7 @@
 // Builds the public website from devices/site/ (docs/decisions/website.md): the landing page, the blog (one page per
 // Markdown post, an index per folder), sitemap.xml and features.json. Plain functions with no file access, so the test
 // can check them; devices/build-site.mjs reads the sources and writes devices/public/. No dependencies and no build step
-// on Vercel: the output is committed, and a test fails when it is out of date.
+// on Cloudflare: the output is committed, and a test fails when it is out of date.
 
 /** Escapes text for HTML. */
 export const esc = (s) =>
@@ -278,7 +278,7 @@ export const byDate = (a, b) =>
 const DROP_TYPES = new Set(["ci", "test", "docs", "chore", "build", "refactor", "style", "revert"]);
 // Work that only the developer or the server's admin sees.
 const BEHIND_THE_SCENES =
-    /\b(admin|vercel|github|ci|decision record|smoke test|lint|baseline profile|commit hash)\b|^promote |^bring main|^bump |^merge |first contribution/i;
+    /\b(admin|cloudflare|wrangler|github|ci|decision record|smoke test|lint|baseline profile|commit hash)\b|^promote |^bring main|^bump |^merge |first contribution/i;
 
 /** One line of GitHub's generated notes or `git log` ("* feat: x (#1) by @y in url") as { type, text }, or null. */
 export function noteLine(line) {
@@ -1110,7 +1110,7 @@ const NO_SIGNAL_ART = `<svg class="no-signal-art" viewBox="0 0 240 200" width="2
 <path class="feet" d="M64 178l-8 16M176 178l8 16" />
 </svg>`;
 
-/** /404.html, which Vercel serves for an address with no page: kept out of search, with a way back in. */
+/** /404.html, which the Worker serves for an address with no page: kept out of search, with a way back in. */
 export function notFoundPage(site) {
     const body = `<div class="wrap blog no-signal">
 ${NO_SIGNAL_ART}

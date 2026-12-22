@@ -1,5 +1,5 @@
-// Sessions, TV codes, seats and rate limits. On Cloudflare this is a Durable Object (`REDIS`); locally and on the
-// old Vercel project it is still Upstash Redis over its REST API.
+// Sessions, TV codes, seats and rate limits. On Cloudflare this is a Durable Object (`REDIS`); locally it is still
+// Upstash Redis over its REST API.
 import { redisBinding } from "./runtime.mjs";
 
 function upstash() {

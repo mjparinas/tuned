@@ -37,10 +37,10 @@ object CloudSync {
     }
 
     /**
-     * The backup's version from the server's answer: its own `X-Backup-Version` header first, then the ETag. Vercel
-     * compresses the answer and so turns the ETag `"5"` into the weak `W/"5"`; read as a plain number that was null, so
-     * every save went on top of version 0 and was turned down as a conflict, run after run (2026-11-21). Null when
-     * neither header holds a version.
+     * The backup's version from the server's answer: its own `X-Backup-Version` header first, then the ETag. A compressed
+     * answer may turn the ETag `"5"` into the weak `W/"5"`; read as a plain number that was null, so every save went on
+     * top of version 0 and was turned down as a conflict, run after run (2026-11-21). Null when neither header holds a
+     * version.
      */
     fun backupVersion(
         header: String?,

@@ -1,28 +1,26 @@
 # Website
 
-The public website at **www.tunedplayer.com** (Melvin registered it 2026-11-19; until DNS points there it is also `tuned-devices.vercel.app`), served by the Cloudflare Worker `tuned` from `devices/public/` and `devices/worker.mjs`. The account, TV sign-in, device list and admin pages live on the same site ([accounts](accounts.md), [premium](premium.md), [admin](admin.md)).
+The public website at **www.tunedplayer.com** (Melvin registered it 2026-11-19), served by the Cloudflare Worker `tuned` from `devices/public/` and `devices/worker.mjs`. The Worker's own address is `https://tuned.mjparinas.workers.dev`; staging is the Worker `tuned-staging` at `https://tuned-staging.mjparinas.workers.dev`. The account, TV sign-in, device list and admin pages live on the same site ([accounts](accounts.md), [premium](premium.md), [admin](admin.md)).
 
 ## Cloudflare (2026-12-20)
 
-The website and API move from Vercel to Cloudflare Workers, with the equivalent Cloudflare pieces:
+The website and API run on Cloudflare Workers:
 
-| Was                                                        | Now                                                                                                                                            |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vercel project `tuned`                                     | Worker `tuned` (`devices/wrangler.jsonc`, `devices/worker.mjs`) with static assets in `devices/public/`                                        |
-| Vercel env vars                                            | Worker secrets (same names; `devices/.dev.vars.example`)                                                                                       |
-| Vercel Cron (`vercel.json`)                                | Cron Triggers at :05, :20 and :35 on `tuned` only; `tuned-staging` has none (2026-12-22: it mailed a second admin digest)                      |
-| Upstash Redis                                              | Durable Object `RedisStore` (same Redis commands the server already used)                                                                      |
-| Neon Postgres                                              | D1 (`tuned` / `tuned-staging`) plus R2 for backups, channel lists and VOD copies that can pass D1's 2 MB row limit                             |
-| Resend, Stripe, Google, Apple, Play, Sentry, TMDB, MDBList | Unchanged; their keys move onto the Worker. Apple's JWT is signed with the PEM string: Workers' `crypto.sign` rejects a KeyObject in `{ key }` |
-| Vercel Git deploys                                         | `.github/workflows/website.yml` (`main` → `tuned`, `staging` → `tuned-staging`) once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` exist  |
-
-`tuned-devices.vercel.app` stays on the Vercel project until Tuned 1.13 is gone ([accounts](accounts.md#domain)): that host is baked into those installs. After www points at the Worker, Vercel should proxy `tuned-devices.vercel.app` to `https://www.tunedplayer.com` so Authorization is kept (a redirect would drop it).
+| Piece                                                      | Where                                                                                                                                         |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Worker `tuned`                                             | `devices/wrangler.jsonc`, `devices/worker.mjs`, static assets in `devices/public/`                                                            |
+| Secrets                                                    | Worker secrets (same names as `devices/.dev.vars.example`)                                                                                    |
+| Hourly jobs                                                | Cron Triggers at :05, :20 and :35 on `tuned` only; `tuned-staging` has none (2026-12-22: it mailed a second admin digest)                     |
+| Redis                                                      | Durable Object `RedisStore`                                                                                                                   |
+| Database                                                   | D1 (`tuned` / `tuned-staging`) plus R2 for backups, channel lists and VOD copies that can pass D1's 2 MB row limit                            |
+| Resend, Stripe, Google, Apple, Play, Sentry, TMDB, MDBList | Keys on the Worker. Apple's JWT is signed with the PEM string: Workers' `crypto.sign` rejects a KeyObject in `{ key }`                        |
+| Deploys                                                    | `.github/workflows/website.yml` (`main` → `tuned`, `staging` → `tuned-staging`) once `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` exist |
 
 **Cutover**
 
 1. Create the Worker, put every secret from `.dev.vars.example` on it (`node devices/put-secrets.mjs` with those names in the environment), and deploy.
-2. Copy Upstash into the Durable Object: `SITE=https://tuned.<account>.workers.dev node devices/import-upstash.mjs`.
-3. Point `www.tunedplayer.com` and `tunedplayer.com` at the Worker as custom domains (`devices/wrangler.jsonc`). Done 2026-12-20. Then proxy the old Vercel host.
+2. Copy Upstash into the Durable Object: `SITE=https://tuned.mjparinas.workers.dev node devices/import-upstash.mjs`.
+3. Point `www.tunedplayer.com` and `tunedplayer.com` at the Worker as custom domains (`devices/wrangler.jsonc`). Done 2026-12-20.
 4. Copy Neon into D1 and R2 (`node devices/import-neon.mjs`), apply `schema.sql` and `schema-admin.sql` with Wrangler, then deploy. Leave Neon running until the copy is checked.
 
 **The old GitHub Pages site is gone** (Melvin, 2026-11-20: "i dont think we need this build step anymore", "we have a full website now"). `mjparinas.github.io/tuned` was `docs/index.md` and `docs/privacy.md` published from `main`; `docs/index.md` is deleted and Pages is turned off in the repository's settings, so pushes to `main` no longer build it. `docs/privacy.md` stays as the source of `/privacy`. Every link, including the Google sign-in consent screen's privacy and home page, points at www.tunedplayer.com.
@@ -173,4 +171,4 @@ A delight audit found the website's good moments (buying Premium, signing a TV i
 - **The check** is `node devices/a11y-check.mjs`, run in CI's Formatting job whenever the website changes (about a minute, Chromium cached). It serves `devices/public` as the site does and opens every page in light and dark with reduced motion: axe-core's WCAG 2.2 A and AA rules and its best practices, the account page signed out and signed in (a made-up account), and every admin section with `admin-preview.mjs`'s sample data. At 320 px wide no page may scroll sideways (1.4.10), and everything Tab reaches must show a focus ring (2.4.7). Any finding fails CI. A new page is checked without being listed; a page that draws more when a button is pressed (like the admin's sections) has its states added to the check.
 - **What the 2026-11-20 audit fixed**: the admin's faint text, violet links and pills, and its green, teal and amber pills were below 4.5:1 and are darker in light and lighter in dark; white on the admin's violet in dark is now 4.5:1. Form fields on the site have an edge of 3:1 against their card (1.4.11) and the same focus ring as buttons, where focus used to show only as a faint border colour. Folder pages of the blog went from h1 straight to h3 (now h2), and comparison tables had an empty heading in their corner; their first column is now row headings, and a table that scrolls sideways can take focus so a keyboard can scroll it. The admin's button columns have a heading a screen reader hears ("Actions"), long names wrap on a phone instead of pushing the admin sideways, and its search box shows focus. Reduced motion turns off every transition on the site. The provider check's dark button text is dark on its light blue.
 - **Standards already met, kept**: `lang="en-CA"` on every page, one h1, landmarks (header, nav, main, footer) and a skip link, titles, descriptions, canonical addresses, Open Graph and Twitter cards and structured data on the public pages, `noindex` on the account, TV, device and admin pages, and Prettier-formatted HTML. Pages in `/account`, `/tv` and `/devices` get their headings filled in by script, which validators flag on the raw file; that is expected.
-- **Security headers** (`devices/public/_headers`, and `devices/vercel.json` while the old host still answers): `Strict-Transport-Security` (two years) and a `Permissions-Policy` that turns off camera, microphone, location, payment and USB were added beside the existing content security policy, `nosniff`, no referrer and no framing.
+- **Security headers** (`devices/public/_headers`, and the same set on every Worker response because `run_worker_first` skips that file): `Strict-Transport-Security` (two years) and a `Permissions-Policy` that turns off camera, microphone, location, payment and USB were added beside the existing content security policy, `nosniff`, no referrer and no framing.

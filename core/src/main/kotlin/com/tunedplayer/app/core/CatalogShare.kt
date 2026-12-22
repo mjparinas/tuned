@@ -13,7 +13,7 @@ object CatalogShare {
     /** Sent again at least this often, or when the catalog fingerprint changes. */
     const val REFRESH_MS = 6 * 60 * 60_000L
 
-    /** The most the server takes, gzipped (a Vercel function's request body is at most 4.5 MB). */
+    /** The most the server takes, gzipped (kept under the Worker's request body limit). */
     const val MAX_GZIPPED_BYTES = 4_000_000
 
     /** `all`, or a shard when the full copy is too big. */
