@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Debug
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
@@ -37,6 +38,12 @@ object FreezeWatch {
     private const val EXITS = 10
     private const val TRACE_CHARS = 20_000
     private val started = AtomicBoolean(false)
+    private val firstScreenDrawn = AtomicBoolean(false)
+
+    /** The first Activity has resumed: later freezes are hangs of a screen that was already up. */
+    fun markScreenDrawn() {
+        firstScreenDrawn.set(true)
+    }
 
     fun start(context: Context) {
         // Unit tests' simulated screen thread only answers when a test lets it, which would read as a freeze.
@@ -73,11 +80,15 @@ object FreezeWatch {
         val stack = trace.joinToString("\n") { "  at $it" }
         ErrorReports.current?.freeze(trace, "The screen stopped answering for ${LIMIT_MS / 1_000} seconds")
         AppLog.w(TAG, "The screen stopped answering for ${LIMIT_MS / 1_000} seconds")
+        val drawn = firstScreenDrawn.get()
+        val uptimeMs = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
         CrashReporter.saveFreeze(
             context,
             System.currentTimeMillis(),
             "the screen stopped answering for ${LIMIT_MS / 1_000} seconds or more",
             "Screen thread:\n$stack",
+            firstScreenDrawn = drawn,
+            uptimeMs = uptimeMs,
         )
     }
 
