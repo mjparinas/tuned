@@ -1,6 +1,6 @@
 // The admin's reads and writes in D1 (docs/decisions/admin.md). The arithmetic is in metrics.mjs; this file is
 // only SQL. Test installs (the owner's devices, CI's emulator) are left out of every number.
-import { NOW, query, sinceDays, transaction } from "../db.mjs";
+import { NOW, databaseProbe, query, sinceDays, transaction } from "../db.mjs";
 import { checkoutAllowed, seatPlan } from "../accounts.mjs";
 import { entitlements as accountEntitlements } from "../account-store.mjs";
 import { change, fillDays, funnel, biggestDrop, monthlyCosts, mrr, revenue as sumRevenue } from "./metrics.mjs";
@@ -657,8 +657,9 @@ export const setRecovery = (email, recovery) =>
 /** For the System tab: whether D1 answers, how long it took, and how big it is. */
 export async function databaseHealth() {
     const started = Date.now();
-    const [row] = await query(`SELECT page_count * page_size AS bytes FROM pragma_page_count(), pragma_page_size()`);
-    return { ms: Date.now() - started, bytes: Number(row.bytes) };
+    // D1 rejects pragma_page_count / pragma_page_size with SQLITE_AUTH; size_after on a plain SELECT is the size.
+    const probe = await databaseProbe();
+    return { ms: Date.now() - started, bytes: probe.sizeAfter ?? 0 };
 }
 
 /**
