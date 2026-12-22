@@ -481,7 +481,6 @@ ${link("/account", "Account")}
 <div class="nav-menu-panel">
 ${link("/#features", "Features")}
 ${link("/simulator/", "Simulator")}
-${link("/simulator/", "Simulator")}
 ${link("/blog/guides/", "Guides")}
 ${link("/blog/", "Blog")}
 ${link("/account", "Account")}
