@@ -286,7 +286,7 @@ jobs:
       - uses: ./.github/actions/ffmpeg-decoder
         with:
           required: "false"
-      # The GitHub release flavour only (2026-12-05). Play and Amazon repeat the same R8 pass and added about five
+      # The sideload release flavour only (2026-12-05). Play and Amazon repeat the same R8 pass and added about five
       # minutes; release.yml still builds all three signed. A keep rule shared by every flavour fails here. No debug
       # APK: Melvin (2026-11-18) installs only production releases, and lint and the unit tests already compile the
       # debug variant. Without the release lint pass (lintVital), which repeats Android Lint in Checks and took about
@@ -298,7 +298,7 @@ jobs:
 
   # Pull requests only read the Gradle cache. A merge into staging whose tree already passed runs nothing, so the
   # cache would miss a new Gradle build file and every pull request would resolve dependencies again. These jobs build
-  # what Checks, the GitHub release build, the smoke test and the Samsung TV :tvcore step build, under their cache
+  # what Checks, the sideload release build, the smoke test and the Samsung TV :tvcore step build, under their cache
   # names, only when such a file changed. "CI passed" doesn't wait for them; a failure here only means a colder cache.
   checks-cache:
     name: Gradle cache for the checks

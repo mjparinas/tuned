@@ -452,8 +452,6 @@
         <item quantity="many">%1$d بث</item>
         <item quantity="other">%1$d بث</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s جاهز للتثبيت</string>
-    <string name="update_install">تثبيت</string>
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">كل ما تحتاجه للمشاهدة مجاني. يضيف Premium ميزات إضافية لمن يقضون وقتهم في Tuned.</string>
     <string name="premium_on">Premium مفعّل. شكرًا لدعمك Tuned.</string>

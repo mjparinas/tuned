@@ -15,8 +15,8 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.premium.Premium
 
 /**
- * Keeps Tuned current. Copies installed from Play update through Play. Sideloaded GitHub copies no longer fetch
- * GitHub APKs (Melvin, 2026-12-21); [com.tunedplayer.app.ui.common.PlayMoveBanner] sends them to the Play Store.
+ * Keeps Tuned current. Copies installed from Play update through Play. Sideloaded copies check the Play listing
+ * ([com.tunedplayer.app.updates.PlayStoreUpdates]) and [com.tunedplayer.app.ui.common.PlayMoveBanner] sends them there.
  *
  * Play: keeps Tuned current through Google Play (Melvin, 2026-11-17: "auto android updates whenever a new version has
  * been uploaded"). On every start it asks Play; a newer build installs straight away (immediate update), or, where
@@ -45,7 +45,7 @@ class AppUpdates(
 
     fun check() {
         if (byAppstore) return
-        // Sideloaded GitHub copies used to download the next APK from GitHub. New Android versions go to Play only.
+        // Sideloaded copies cannot take a Play in-app update; the listing check sends them to Play.
         if (!fromPlay) return
         // Play is asked once per screen; it keeps its own update going from there.
         if (askedPlay) return

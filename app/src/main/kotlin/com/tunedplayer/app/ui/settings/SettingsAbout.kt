@@ -52,7 +52,9 @@ internal fun AboutPage(
     onOpen: (Any) -> Unit,
 ) {
     PremiumRow()
-    // Sideloaded copies move to Google Play (Melvin, 2026-12-21). Store builds already update through their store.
+    // Play listing check (Melvin, 2026-12-22). Amazon copies are updated by the Amazon Appstore.
+    UpdateCheckRow()
+    // Sideloaded copies move to Google Play. Store builds already update through their store.
     PlayMoveRow()
     SectionHeader(stringResource(R.string.settings_advanced))
     UserAgentRow(settings.userAgent) { ua -> vm.update { it.copy(userAgent = ua) } }

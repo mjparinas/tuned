@@ -407,8 +407,6 @@
         <item quantity="many">%1$d emisiones</item>
         <item quantity="other">%1$d emisiones</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s está listo para instalarse</string>
-    <string name="update_install">Instalar</string>
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">Todo lo que necesitas para ver es gratis. Premium añade extras para quien vive en Tuned.</string>
     <string name="premium_on">Premium está activado. Gracias por apoyar a Tuned.</string>

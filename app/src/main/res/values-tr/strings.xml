@@ -392,8 +392,6 @@
         <item quantity="one">%1$d yayın</item>
         <item quantity="other">%1$d yayın</item>
     </plurals>
-    <string name="update_ready">Tuned %1$s yüklenmeye hazır</string>
-    <string name="update_install">Yükle</string>
     <string name="premium_title">Tuned Premium</string>
     <string name="premium_lead">İzlemek için gereken her şey ücretsiz. Premium, Tuned\'da yaşayanlar için ekstralar ekler.</string>
     <string name="premium_on">Premium açık. Tuned\'ı desteklediğin için teşekkürler.</string>
