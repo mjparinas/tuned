@@ -264,15 +264,14 @@ class BrowseScreenshots : Screenshots() {
     )
 
     /**
-     * For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). Wait for a Room shelf
-     * that always paints, then scroll Harbour Town into frame (LazyColumn may compose Popular before Continue / New
-     * for you).
+     * For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). Wait for the tab
+     * (the Play move banner can push Popular movies below the first frame), then scroll Harbour Town into frame.
      */
     @Test
     fun forYouHeroHidden() = shot(
         "browse-for-you-hero-hidden",
         HomeRoute,
-        wait = text(R.string.for_you_popular_movies),
+        wait = text(R.string.tab_for_you),
         settings = DARK.copy(startTab = StartTab.HOME, showForYouHero = false),
         then = {
             compose.onNodeWithTag("for_you").performScrollToNode(hasText("Harbour Town"))

@@ -164,7 +164,7 @@ A delight audit found the website's good moments (buying Premium, signing a TV i
 
 ## Privacy page (Melvin, 2026-11-20)
 
-"Fix the privacy page": the footer's Privacy link opens `/privacy/`, built from `docs/privacy.md` (still the one policy) with the shared header and footer. A change to `docs/privacy.md` runs the website's tests in CI (`scripts/ci-changes.mjs`), so the page can't fall behind the file. The policy doesn't name GitHub either (Melvin, 2026-11-20: "Drop it"): the update check is described as going to the host of Tuned's download.
+"Fix the privacy page": the footer's Privacy link opens `/privacy/`, built from `docs/privacy.md` (still the one policy) with the shared header and footer. A change to `docs/privacy.md` runs the website's tests in CI (`scripts/ci-changes.mjs`), so the page can't fall behind the file. The policy doesn't name GitHub either (Melvin, 2026-11-20: "Drop it"): the update check is described as going to Google Play.
 
 ## Accessibility and standards (Melvin, 2026-11-20)
 

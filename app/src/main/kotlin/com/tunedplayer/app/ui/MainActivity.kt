@@ -26,6 +26,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
 import com.tunedplayer.app.core.RemoteRemap
@@ -33,6 +34,7 @@ import com.tunedplayer.app.core.TimeZones
 import com.tunedplayer.app.core.TvHandoff
 import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CastMember
+import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.data.lockedNow
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.player.FlipContext
@@ -327,10 +329,12 @@ class MainActivity : ComponentActivity() {
         UpdateNotice.clear(this)
         lifecycleScope.launchSafely("Updates") {
             container.quietStart.await()
-            if (container.settings.settings
+            val checkUpdates =
+                container.settings.settings
                     .first()
                     .checkUpdates
-            ) {
+            val tooOld = ServerFlags.now.value.tooOld(BuildConfig.VERSION_CODE)
+            if (checkUpdates || tooOld) {
                 container.updates.check()
             }
         }

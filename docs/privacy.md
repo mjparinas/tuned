@@ -1,6 +1,6 @@
 # Tuned privacy policy
 
-Last updated: November 29, 2026
+Last updated: December 22, 2026
 
 Tuned is an IPTV player for Android and Android TV. This policy explains what Tuned stores, what it sends and to whom. A Tuned account is optional. Tuned has no ads and no third-party analytics; its own usage stats are described below.
 

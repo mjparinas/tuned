@@ -9,8 +9,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.R
 import com.tunedplayer.app.container
+import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.ui.MainActivity
 import com.tunedplayer.app.work.NotificationChannels
 import kotlinx.coroutines.flow.first
@@ -26,10 +28,12 @@ object UpdateNotice {
     suspend fun checkInBackground(context: Context) {
         val container = context.container
         val updates = container.updates
-        if (!container.settings.settings
+        val checkUpdates =
+            container.settings.settings
                 .first()
                 .checkUpdates
-        ) {
+        val tooOld = ServerFlags.now.value.tooOld(BuildConfig.VERSION_CODE)
+        if (!checkUpdates && !tooOld) {
             return
         }
         val already = updates.state.value is PlayStoreUpdates.State.Available

@@ -32,13 +32,17 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class UpdateScreenshots : Screenshots() {
     @Test fun playMove() = part("play-move-banner", "Google Play") {
-        PlayMoveBannerContent(missing = false, onOpen = {}, Modifier.fillMaxWidth().padding(12.dp))
+        Column(Modifier.fillMaxWidth()) {
+            PlayMoveBannerContent(missing = false, onOpen = {}, Modifier.fillMaxWidth().padding(12.dp))
+        }
     }
 
     @Test
     @Config(qualifiers = TV)
     fun playMoveTv() = part("play-move-banner-tv", "Google Play") {
-        PlayMoveBannerContent(missing = false, onOpen = {}, Modifier.fillMaxWidth().padding(12.dp))
+        Column(Modifier.fillMaxWidth()) {
+            PlayMoveBannerContent(missing = false, onOpen = {}, Modifier.fillMaxWidth().padding(12.dp))
+        }
     }
 
     @Test fun settingsRows() = part("settings-busy-rows", "Backing up") { BusyRows() }
