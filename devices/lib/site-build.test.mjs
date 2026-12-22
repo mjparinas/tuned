@@ -315,8 +315,10 @@ test("the landing page links Google Play everywhere and shows coming soon badges
     assert.ok(!html.includes('id="download"'), "no dead #download section");
     assert.ok(!html.includes("See every feature"), "closing CTA is download-only");
     assert.ok(html.includes("feature-more"), "feature groups progressive-disclose after a short list");
-    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Guides, Blog and Account in a Menu");
+    assert.ok(html.includes("nav-menu"), "narrow nav keeps Features, Simulator, Guides, Blog and Account in a Menu");
     assert.match(html, /class="links"[\s\S]*href="\/blog\/guides\/">Guides<\/a>/);
+    const menu = html.slice(html.indexOf('class="nav-menu-panel"'), html.indexOf("</details>"));
+    assert.equal((menu.match(/>Simulator</g) || []).length, 1, "phone Menu lists Simulator once");
 });
 
 test("From the blog shows the chosen posts, then the newest that aren't release notes", async () => {

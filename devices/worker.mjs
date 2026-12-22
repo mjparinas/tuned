@@ -130,6 +130,11 @@ const BASE_PAGE = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 };
 
+// Cloudflare Web Analytics injects static.cloudflareinsights.com on the custom domain; Tuned's own /api/pv counter
+// stays first. script-src must name the host or the browser blocks it (docs/decisions/security.md).
+const SCRIPT_SRC = "script-src 'self' https://static.cloudflareinsights.com";
+const CONNECT_CF = "https://cloudflareinsights.com";
+
 /** Same headers `_headers` sets, because `run_worker_first` skips that file. */
 function withPageHeaders(pathname, response) {
     const headers = new Headers(response.headers);
@@ -138,23 +143,23 @@ function withPageHeaders(pathname, response) {
         headers.set("X-Robots-Tag", "noindex, nofollow");
         headers.set(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' * http: https:; media-src 'self' * http: https: blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            `default-src 'self'; ${SCRIPT_SRC}; style-src 'self'; img-src 'self' data:; connect-src 'self' ${CONNECT_CF} * http: https:; media-src 'self' * http: https: blob: data:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
         );
     } else if (pathname.startsWith("/watch")) {
         headers.set("X-Robots-Tag", "noindex, nofollow");
         headers.set(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; connect-src 'self' * http: https: https://127.0.0.1:* http://127.0.0.1:*; media-src 'self' * http: https: blob: data: https://127.0.0.1:* http://127.0.0.1:*; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            `default-src 'self'; ${SCRIPT_SRC}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; connect-src 'self' ${CONNECT_CF} * http: https: https://127.0.0.1:* http://127.0.0.1:*; media-src 'self' * http: https: blob: data: https://127.0.0.1:* http://127.0.0.1:*; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
         );
     } else if (pathname.startsWith("/account/channels")) {
         headers.set(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; connect-src 'self' http: https:; media-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            `default-src 'self'; ${SCRIPT_SRC}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; connect-src 'self' ${CONNECT_CF} http: https:; media-src 'none'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
         );
     } else {
         headers.set(
             "Content-Security-Policy",
-            "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            `default-src 'self'; style-src 'self' 'unsafe-inline'; ${SCRIPT_SRC}; connect-src 'self' ${CONNECT_CF}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`,
         );
     }
     if (pathname.startsWith("/admin")) headers.set("X-Robots-Tag", "noindex, nofollow");
