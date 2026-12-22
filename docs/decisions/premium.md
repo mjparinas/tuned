@@ -4,12 +4,12 @@ Tuned is free with no ads, and a Premium unlock covers the power features. Melvi
 
 ## Three builds
 
-- **`github`** is the sideload GitHub Releases still ship for one last migration APK (`release.yml` builds `assembleGithubRelease`). It no longer fetches later GitHub APKs; it points people at Google Play ([updates](updates.md)). It still has every Premium feature unlocked, so copies already on the sideload lose nothing until they move.
-- **`play`** is for Google Play (`release.yml` builds `bundlePlayRelease` for production, or internal when `bundle_only`). It drops `REQUEST_INSTALL_PACKAGES` and the GitHub updater, because stores update the app themselves and Play doesn't allow the permission. Neither build fills in a server (Melvin, 2026-11-19), so the two forms are the same. Android updates go to Play (Melvin, 2026-12-21).
+- **`github`** is the old sideload flavour. CI still builds it, and copies already installed keep working, with Premium unlocked. New Android versions are not published for it (Melvin, 2026-12-22). It checks the Google Play listing and points people at Play ([updates](updates.md)).
+- **`play`** is for Google Play (`release.yml` builds `bundlePlayRelease` for production, or internal when `bundle_only`). Play updates the app. Neither build fills in a server (Melvin, 2026-11-19), so the two forms are the same. Android updates go to Play only (Melvin, 2026-12-22).
 - **`amazon`** is for the Amazon Appstore on Fire TV ([TV](tv.md#fire-tv)): like `play` it has no updater or `REQUEST_INSTALL_PACKAGES`, and it has no Play Billing or Play updates, since Fire TV has no Google Play. It sells nothing; Premium comes from the Tuned account.
 - All three share the application id `com.tunedplayer.app` and the upload key, so one can replace another.
-- **Release › Run workflow › Signed store bundle only** builds the signed `play` bundle as the `tuned-release-aab` artifact without a GitHub release, so a build can go to a Play testing track without a production release. Play only lets you create in-app products once it has seen a build with Play Billing, and the first upload is by hand (2026-11-18).
-- `BuildConfig.STORE`, `GITHUB_UPDATES`, `PREMIUM_ALWAYS` and `DEVICES_URL` are the only differences in code; anything new that differs gets its own `BuildConfig` field in `app/build.gradle.kts`.
+- **Release › Run workflow › Signed store bundle only** builds the signed `play` bundle as the `tuned-release-aab` artifact and uploads it to Play internal, without a production release. Play only lets you create in-app products once it has seen a build with Play Billing, and the first upload is by hand (2026-11-18).
+- `BuildConfig.STORE`, `PREMIUM_ALWAYS` and `DEVICES_URL` are the only differences in code; anything new that differs gets its own `BuildConfig` field in `app/build.gradle.kts`.
 
 ## Store policy
 

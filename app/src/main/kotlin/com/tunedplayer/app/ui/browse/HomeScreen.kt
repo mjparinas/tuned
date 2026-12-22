@@ -120,7 +120,6 @@ import com.tunedplayer.app.ui.common.PlayMoveBanner
 import com.tunedplayer.app.ui.common.SearchBoxButtonsBeside
 import com.tunedplayer.app.ui.common.SearchBoxShape
 import com.tunedplayer.app.ui.common.SearchBoxVoiceBefore
-import com.tunedplayer.app.ui.common.UpdateBanner
 import com.tunedplayer.app.ui.common.VpnBadge
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
@@ -536,7 +535,6 @@ fun HomeScreen(
                         GenreProgress(vm, kind)
                     }
                     PlayMoveBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-                    UpdateBanner(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
                     // Catalogue tabs keep their category chips. For you does not: it is shelves, not a filterable list.
                     // On a TV the guide/list toggle sits here, since the search row is gone (Melvin, 2026-12-12).
                     val tvLiveInfo = tv && kind == ContentKind.LIVE && !settings.liveGrid

@@ -66,7 +66,7 @@ import com.tunedplayer.app.diagnostics.loggingHandler
 import com.tunedplayer.app.player.TvCasting
 import com.tunedplayer.app.premium.DeviceSeatsClient
 import com.tunedplayer.app.premium.Premium
-import com.tunedplayer.app.updates.GitHubUpdates
+import com.tunedplayer.app.updates.PlayStoreUpdates
 import com.tunedplayer.app.work.BrowseWarm
 import com.tunedplayer.app.work.CloudSyncWorker
 import com.tunedplayer.app.work.OfflineWorker
@@ -181,7 +181,7 @@ class AppContainer(
     }
     val scheduler = SyncScheduler(context) { quietStart.openNow() }
     val guideFixes by lazy { GuideFixRepository(db, sync, scheduler, credentials) }
-    val updates by lazy { GitHubUpdates(context, http, scope = appScope) }
+    val updates by lazy { PlayStoreUpdates(context, http) }
     val trakt by lazy { TraktAccount(context, http) }
     val simkl by lazy { SimklAccount(context, http) }
 

@@ -21,6 +21,19 @@ async function github(path, env, fetcher) {
     return response.json();
 }
 
+/** The version on Tuned's public Google Play listing. The page embeds it as `"141":[[["3.1.2"]]]`. */
+export function playVersionIn(html) {
+    return html.match(/"141":\[\[\["(\d+\.\d+\.\d+)"\]\]/)?.[1] ?? null;
+}
+
+async function playVersion(fetcher) {
+    const response = await fetcher("https://play.google.com/store/apps/details?id=com.tunedplayer.app&hl=en&gl=US", {
+        headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US" },
+    });
+    if (!response.ok) throw new Error(`Google Play answered ${response.status}`);
+    return playVersionIn(await response.text());
+}
+
 const run = (r) =>
     r
         ? { status: r.status, conclusion: r.conclusion, branch: r.head_branch, at: r.updated_at, url: r.html_url, title: r.display_title }
@@ -46,14 +59,14 @@ export function systemHealth({ data, redis, env = process.env, fetcher = fetch }
                 return { state, staging: run(staging), main: run(main) };
             }),
             timed(async () => {
-                const [release, runs] = await Promise.all([
-                    github(`/releases/latest`, env, fetcher).catch(() => null),
+                const [version, runs] = await Promise.all([
+                    playVersion(fetcher).catch(() => null),
                     github(`/actions/workflows/release.yml/runs?per_page=1`, env, fetcher).then((j) => j.workflow_runs?.[0]),
                 ]);
                 return {
                     state: runState(runs),
-                    version: release?.tag_name ?? null,
-                    publishedAt: release?.published_at ?? null,
+                    version,
+                    publishedAt: null,
                     last: run(runs),
                 };
             }),

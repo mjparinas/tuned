@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { playVersionIn } from "./health.mjs";
 import { freshness, roleOf, SETTINGS, settingsState } from "./system.mjs";
 import { derive, snoozeUntil } from "./todo.mjs";
 
@@ -39,4 +40,9 @@ test("to-dos come back when their data changes, and after a snooze", () => {
     assert.equal(derive(facts, { "reports:2": until }, until).length, 2);
     assert.equal(freshness(30, 26, 50), "amber");
     assert.equal(freshness(null, 1, 2), "red");
+});
+
+test("the Play listing version is the one the store page embeds", () => {
+    assert.equal(playVersionIn('"141":[[["3.1.2"]]]'), "3.1.2");
+    assert.equal(playVersionIn("<html>no version</html>"), null);
 });

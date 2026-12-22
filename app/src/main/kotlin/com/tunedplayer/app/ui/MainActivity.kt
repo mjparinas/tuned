@@ -325,6 +325,15 @@ class MainActivity : ComponentActivity() {
         updates.check()
         updates.resume()
         UpdateNotice.clear(this)
+        lifecycleScope.launchSafely("Updates") {
+            container.quietStart.await()
+            if (container.settings.settings
+                    .first()
+                    .checkUpdates
+            ) {
+                container.updates.check()
+            }
+        }
         // The app icon's shortcuts follow the last channel watched and the setting.
         lifecycleScope.launchSafely("Shortcuts") {
             container.quietStart.await()
