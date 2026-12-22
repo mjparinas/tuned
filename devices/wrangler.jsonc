@@ -39,8 +39,9 @@
             },
             "d1_databases": [{ "binding": "DB", "database_name": "tuned-staging", "database_id": "3d7292c3-e548-4de5-a4e5-37ee71eed877" }],
             "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "tuned-staging-blobs" }],
+            // No hourly jobs on staging: they sent a second copy of the admin mail alongside production.
             "triggers": {
-                "crons": ["5 * * * *", "20 * * * *", "35 * * * *"],
+                "crons": [],
             },
         },
     },

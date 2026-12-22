@@ -10,7 +10,7 @@ The website and API move from Vercel to Cloudflare Workers, with the equivalent 
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vercel project `tuned`                                     | Worker `tuned` (`devices/wrangler.jsonc`, `devices/worker.mjs`) with static assets in `devices/public/`                                        |
 | Vercel env vars                                            | Worker secrets (same names; `devices/.dev.vars.example`)                                                                                       |
-| Vercel Cron (`vercel.json`)                                | Cron Triggers at :05, :20 and :35                                                                                                              |
+| Vercel Cron (`vercel.json`)                                | Cron Triggers at :05, :20 and :35 on `tuned` only; `tuned-staging` has none (2026-12-22: it mailed a second admin digest)                      |
 | Upstash Redis                                              | Durable Object `RedisStore` (same Redis commands the server already used)                                                                      |
 | Neon Postgres                                              | D1 (`tuned` / `tuned-staging`) plus R2 for backups, channel lists and VOD copies that can pass D1's 2 MB row limit                             |
 | Resend, Stripe, Google, Apple, Play, Sentry, TMDB, MDBList | Unchanged; their keys move onto the Worker. Apple's JWT is signed with the PEM string: Workers' `crypto.sign` rejects a KeyObject in `{ key }` |
