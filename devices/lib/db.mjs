@@ -51,6 +51,18 @@ export async function query(text, params = []) {
     return (result.results ?? []).map(coerceRow);
 }
 
+/**
+ * A cheap D1 round-trip for health checks. D1 forbids `pragma_page_count` / `pragma_page_size` (SQLITE_AUTH), so size
+ * comes from the result meta Cloudflare returns after any query instead.
+ */
+export async function databaseProbe() {
+    const result = await prepare(d1(), "SELECT 1 AS ok", []).all();
+    return {
+        sizeAfter: result.meta?.size_after == null ? null : Number(result.meta.size_after),
+        durationMs: result.meta?.duration == null ? null : Number(result.meta.duration),
+    };
+}
+
 /** Several statements in one D1 batch (a transaction), run in order; the rows of each. */
 export async function transaction(statements) {
     const db = d1();
