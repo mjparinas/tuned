@@ -42,9 +42,9 @@ import java.io.OutputStream
 import java.security.MessageDigest
 
 /**
- * Updates from GitHub Releases (Melvin, 2026-11-17: "create github releases for now"). release.yml publishes a
- * signed APK on every promotion; this asks GitHub for the latest release, downloads a newer APK in the background,
- * and offers it with one tap. Android itself checks the new APK is signed with the same key as the installed app.
+ * Updates from GitHub Releases (Melvin, 2026-11-17: "create github releases for now"). The running app no longer
+ * asks GitHub (Melvin, 2026-12-21: exclusive Android updates on Play); the download and install path stays for tests
+ * and for a copy that still has a waiting APK. Android itself checks a new APK is signed with the same key.
  *
  * The API is tried first (size and checksum). When it refuses — most often the unauthenticated 60/hour rate limit on a
  * shared Wi‑Fi or VPN IP — the same check reads the tag from `github.com/…/releases/latest`'s redirect, which sits

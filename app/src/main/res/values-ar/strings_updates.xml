@@ -19,4 +19,9 @@
     <string name="update_problem_other">لم يُثبَّت التحديث. حاول مرة أخرى.</string>
     <string name="update_problem_permission">لا يُسمح لـ Tuned بتثبيت التحديثات بعد. فعّل Tuned ضمن «تثبيت التطبيقات غير المعروفة» في إعدادات Android (على التلفزيون: الأمان والقيود › مصادر غير معروفة)، ثم حاول مرة أخرى.</string>
     <string name="update_problem_installer">لم يُفتح مُثبِّت Android. حاول مرة أخرى.</string>
+    <string name="play_move_banner">إصدارات Android الجديدة على Google Play. أزل هذه النسخة، وثبّت Tuned من Play، ثم استعد من حساب Tuned.</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">احصل على Tuned من Google Play</string>
+    <string name="play_move_settings_summary">أزل هذه النسخة، وثبّت من Google Play، ثم استعد من حساب Tuned للاحتفاظ بقوائم التشغيل والمفضلة.</string>
+    <string name="play_move_unavailable">Google Play غير موجود على هذا الجهاز.</string>
 </resources>

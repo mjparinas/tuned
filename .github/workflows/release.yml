@@ -4,7 +4,8 @@ name: Release
 # GITHUB_TOKEN doesn't fire `push`) and on demand (Actions › Release › Run workflow, from any branch):
 #   - builds a signed APK and publishes it as a GitHub release tagged v<version> (for example v1.2.0). Installed
 #     copies find it and offer to update (docs/decisions/updates.md);
-#   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to the Play internal track;
+#   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to Play's production track
+#     (internal when bundle_only), so Android updates go to Google Play (Melvin, 2026-12-21);
 #   - builds a signed Fire TV APK for the Amazon Appstore, kept as the tuned-amazon-apk artifact.
 # Version name: the last release's version, bumped by the commits since (scripts/next-version.mjs); version code: made
 # from the version (1.2.3 -> 1002003), so every release is newer than the last for Android and the in-app updater. Skips itself with a notice until the
@@ -199,17 +200,18 @@ jobs:
           name: tuned-amazon-apk
           path: app/build/outputs/apk/amazon/release/app-amazon-release.apk
           retention-days: 30
-      - name: Upload to Play (internal)
+      - name: Upload to Play
         if: env.HAS_PLAY == 'true'
         # Pinned to a commit (v1.1.5): this third-party action is handed the Play service account, so a moved tag can't
-        # swap in other code. Dependabot still offers updates.
+        # swap in other code. Dependabot still offers updates. A version code can be uploaded once, so a full release
+        # goes to production (Melvin, 2026-12-21) and bundle_only stays on the internal testing track.
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.tunedplayer.app
           releaseFiles: app/build/outputs/bundle/playRelease/app-play-release.aab
           mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
-          track: internal
+          track: ${{ inputs.bundle_only && 'internal' || 'production' }}
           status: completed
           # Play's in-app updates read this: 5 makes installed copies update at once (docs/decisions/updates.md).
           inAppUpdatePriority: 5

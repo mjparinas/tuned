@@ -14,6 +14,7 @@ import com.tunedplayer.app.data.SyncProgress
 import com.tunedplayer.app.data.WatchedHistoryImport
 import com.tunedplayer.app.ui.SyncText
 import com.tunedplayer.app.ui.browse.RefreshStarting
+import com.tunedplayer.app.ui.common.PlayMoveBannerContent
 import com.tunedplayer.app.ui.common.UpdateBannerContent
 import com.tunedplayer.app.ui.common.UpdateInstallButton
 import com.tunedplayer.app.ui.common.UpdateText
@@ -39,6 +40,16 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 class UpdateScreenshots : Screenshots() {
+    @Test fun playMove() = part("play-move-banner", "Google Play") {
+        PlayMoveBannerContent(missing = false, onOpen = {}, Modifier.fillMaxWidth().padding(12.dp))
+    }
+
+    @Test
+    @Config(qualifiers = TV)
+    fun playMoveTv() = part("play-move-banner-tv", "Google Play") {
+        PlayMoveBannerContent(missing = false, onOpen = {}, Modifier.fillMaxWidth().padding(12.dp))
+    }
+
     @Test fun installSteps() = part("update-install-steps", "Waiting for you to confirm") { InstallSteps() }
 
     @Test

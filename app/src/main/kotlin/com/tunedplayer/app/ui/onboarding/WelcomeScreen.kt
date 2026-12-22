@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.data.Credentials
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.PlayMoveBanner
 import com.tunedplayer.app.ui.common.UpdateBanner
 import com.tunedplayer.app.ui.common.focusRing
 
@@ -62,9 +63,11 @@ fun WelcomeScreen(
 ) {
     Scaffold(topBar = { if (!firstRun) BackTopBar(stringResource(R.string.playlists_add), onBack) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-            // The GitHub build checks for a newer release on every start, signed in or not, so a first install that is
-            // already out of date offers the update here, before a playlist is added.
-            if (firstRun) UpdateBanner(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp))
+            // Sideloaded copies point at Google Play here, signed in or not, before a playlist is added.
+            if (firstRun) {
+                PlayMoveBanner(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp))
+                UpdateBanner(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp))
+            }
             WelcomeBody(firstRun, onPick, onRestored, onPhone, onMediaServer)
         }
     }

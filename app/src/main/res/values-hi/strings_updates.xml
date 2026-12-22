@@ -19,4 +19,9 @@
     <string name="update_problem_other">अपडेट इंस्टॉल नहीं हुआ। फिर से कोशिश करें।</string>
     <string name="update_problem_permission">Tuned को अभी अपडेट इंस्टॉल करने की अनुमति नहीं है। Android की सेटिंग में अनजान ऐप्लिकेशन इंस्टॉल करें के अंतर्गत Tuned चालू करें (टीवी पर: सुरक्षा और प्रतिबंध › अज्ञात स्रोत), फिर से कोशिश करें।</string>
     <string name="update_problem_installer">Android का इंस्टॉलर नहीं खुला। फिर से कोशिश करें।</string>
+    <string name="play_move_banner">Android के नए वर्ज़न Google Play पर हैं। इस कॉपी को अनइंस्टॉल करें, Play से Tuned इंस्टॉल करें, फिर अपने Tuned खाते से पुनर्स्थापित करें।</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">Google Play से Tuned लें</string>
+    <string name="play_move_settings_summary">इस कॉपी को अनइंस्टॉल करें, Google Play से इंस्टॉल करें, फिर प्लेलिस्ट और पसंदीदा रखने के लिए अपने Tuned खाते से पुनर्स्थापित करें।</string>
+    <string name="play_move_unavailable">इस डिवाइस पर Google Play नहीं है।</string>
 </resources>

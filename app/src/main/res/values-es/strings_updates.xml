@@ -19,4 +19,9 @@
     <string name="update_problem_other">La actualización no se instaló. Inténtalo de nuevo.</string>
     <string name="update_problem_permission">Tuned aún no tiene permiso para instalar actualizaciones. Activa Tuned en Instalar apps desconocidas en los ajustes de Android (en una TV: Seguridad y restricciones › Orígenes desconocidos) y vuelve a intentarlo.</string>
     <string name="update_problem_installer">El instalador de Android no se abrió. Inténtalo de nuevo.</string>
+    <string name="play_move_banner">Las versiones nuevas de Android están en Google Play. Desinstala esta copia, instala Tuned desde Play y restaura desde tu cuenta de Tuned.</string>
+    <string name="play_move_open">Google Play</string>
+    <string name="play_move_settings">Obtener Tuned en Google Play</string>
+    <string name="play_move_settings_summary">Desinstala esta copia, instala desde Google Play y restaura desde tu cuenta de Tuned para conservar las listas y los favoritos.</string>
+    <string name="play_move_unavailable">Google Play no está en este dispositivo.</string>
 </resources>

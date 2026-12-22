@@ -1,8 +1,18 @@
 # Updates
 
-Melvin first chose **Google Play in-app updates** (2026-11-17), then **GitHub Releases for now** (2026-11-17, "create github releases for now") so he can install real builds before the app is on Play. Both paths stay in the code; which one a copy uses depends on who installed it.
+Melvin first chose **Google Play in-app updates** (2026-11-17), then **GitHub Releases for now** (2026-11-17, "create github releases for now") so he can install real builds before the app is on Play. Play has been live since 2026-12-02. On 2026-12-21 he asked to **start deprecating the GitHub version and post exclusive Android updates to the Google Play Store**.
 
-## GitHub Releases (now)
+## Google Play (Android updates)
+
+`release.yml` builds the `play` App Bundle and, once `PLAY_SERVICE_ACCOUNT_JSON` exists, uploads it to Play's **production** track, with in-app update priority 5. A version code can be uploaded once, so `bundle_only` still goes to **internal**. Copies installed from Play ask Play on each start and update straight away (an immediate update), or, where Play allows only a flexible update, download in the background and restart into it. The very first Play upload had to be done by hand in Play Console. Play's public listing had stayed on the 2026-11-23 build while GitHub kept shipping; production uploads close that gap.
+
+The next promotion still publishes a last GitHub APK so copies already on the sideload can install the build that points them at Play. After that, new Android versions ship on Play only. A later change stops attaching `tuned.apk`.
+
+Play App Signing's key (`1B:D7…`) is not the GitHub release key (`AD:40…`), so Play cannot update a sideloaded copy in place ([onboarding](onboarding.md)). The `github` build therefore stops fetching GitHub APKs, shows a Home and welcome banner, and Settings › About › Get Tuned on Google Play: uninstall this copy, install from Play, restore from the Tuned account. Devices without Play (some Fire TVs until the Amazon listing is live) keep running the copy they have.
+
+## GitHub Releases (sideload, winding down)
+
+Copies already on the sideload still fetch the next GitHub APK until they install the migration build. That build stops asking GitHub. The bullets below are the path that last APK still uses, and that `GitHubUpdatesTest` still covers.
 
 - `release.yml` runs on every promotion to `main` and by hand. It builds a signed APK and publishes a GitHub release tagged `v<version>` (for example `v1.2.0`), with `tuned.apk` attached. There is no build number in the tag or title (Melvin, 2026-11-17: "get rid of build and just bump major minor patch"); releases before that were tagged `v<version>-build.<run>`, and the updater and `next-version.mjs` still read those. The version name is semver, bumped from the commits since the last release by `scripts/next-version.mjs` (Melvin, 2026-11-17): `feat:` titles bump the minor, everything else the patch, `!` or `BREAKING CHANGE` the major, and `package.json` is a floor for a hand bump. The version code is made from the version, major × 1,000,000 + minor × 1,000 + patch (1.2.3 is 1002003), so each release is newer than the last for Android and the updater, and it is far above the run numbers the old tags used. Minor and patch stay below 1,000. Copies installed from a `-build` release can't read the plain tags, so they need the first plain release installed by hand once.
 - A copy that Play didn't install asks GitHub for the latest release (`updates/GitHubUpdates.kt`) each time Tuned comes to the front, at most once an hour, and after each background refresh. Checking only on a cold start missed releases entirely while Tuned stayed open in the background (Melvin, 2026-11-17: "when a new release is up, i dont see it prompt in the app"). When the background refresh finds one, a notification says so. If its version code is higher, the APK downloads in the background, and a small "ready to install" bar appears on the home screen. One tap hands it to Android's installer, which asks to confirm. The first time, Android also asks to allow Tuned to install apps.
@@ -36,9 +46,9 @@ The application id and Kotlin package are **`com.tunedplayer.app`** (debug build
 - **The server accepts both.** `devices/public/.well-known/assetlinks.json` lists both ids with the same signing key, so the TV sign-in link (`/tv`) keeps opening 1.13 copies and opens the new one. Play purchase checks (`devices/lib/play.mjs`) use the new id only, since nothing was ever sold under the old one.
 - Stored key names (settings, DataStore files, the database) are unchanged; they live inside each app's own storage, so the rename doesn't touch them.
 
-## Google Play (later)
+## Google Play
 
-`release.yml` also builds the `play` App Bundle and uploads it to the Play internal track once `PLAY_SERVICE_ACCOUNT_JSON` exists, with in-app update priority 5. Copies installed from Play ask Play on each start and update straight away (an immediate update), or, where Play allows only a flexible update, download in the background and restart into it. The very first Play upload has to be done by hand in Play Console.
+Covered above: production uploads, in-app updates, and the sideload move.
 
 ## Signing secrets
 

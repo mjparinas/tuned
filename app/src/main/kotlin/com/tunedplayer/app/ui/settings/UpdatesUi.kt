@@ -17,6 +17,7 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.UpdateInstallButton
 import com.tunedplayer.app.ui.common.UpdateText
 import com.tunedplayer.app.updates.GitHubUpdates
+import com.tunedplayer.app.updates.PlayMove
 import com.tunedplayer.app.updates.pending
 
 /**
@@ -67,6 +68,26 @@ fun UpdateCheckRow() {
                     null
                 }
             },
+    )
+}
+
+/**
+ * Settings › About on a sideloaded copy: opens Google Play so the person can install the store build. Play cannot
+ * update this copy in place (different signing key), so the summary says to uninstall, install from Play, and restore.
+ */
+@Composable
+fun PlayMoveRow() {
+    if (!PlayMove.needed()) return
+    val context = LocalContext.current
+    var missing by remember { mutableStateOf(false) }
+    SettingRow(
+        stringResource(R.string.play_move_settings),
+        if (missing) {
+            stringResource(R.string.play_move_unavailable)
+        } else {
+            stringResource(R.string.play_move_settings_summary)
+        },
+        onClick = { missing = !PlayMove.open(context) },
     )
 }
 

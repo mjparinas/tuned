@@ -26,8 +26,9 @@ object UpdateNotice {
     suspend fun checkInBackground(context: Context) {
         val container = context.container
         val updates = container.updates
-        if (updates.fromPlay() ||
-            !container.settings.settings
+        // GitHub APKs are no longer offered; Play copies update through Play. Nothing to notify.
+        if (updates.fromPlay() || PlayMove.needed()) return
+        if (!container.settings.settings
                 .first()
                 .checkUpdates
         ) {

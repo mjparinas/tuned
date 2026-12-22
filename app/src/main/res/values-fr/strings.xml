@@ -471,8 +471,6 @@
     <string name="premium_more_buy_once">Ajouter des appareils · %1$s chacun</string>
     <string name="premium_more_buy_yearly">Ajouter un appareil · %1$s par an</string>
     <string name="premium_devices_unreachable">Impossible de charger la liste des appareils. Réessayez dans un instant.</string>
-    <string name="settings_check_updates">Rechercher les mises à jour automatiquement</string>
-    <string name="settings_check_updates_summary">Recherche de nouvelles versions sur GitHub à l\'ouverture de Tuned (au plus une fois par heure) et pendant les actualisations en arrière-plan</string>
     <string name="settings_gestures">Gestes</string>
     <string name="settings_gestures_summary">Glissez à gauche pour la luminosité, à droite pour le volume. Touchez deux fois les côtés pour sauter. Balayez pour changer de chaîne.</string>
     <string name="settings_vod_scrub_preview">Aperçus au scrubbing</string>

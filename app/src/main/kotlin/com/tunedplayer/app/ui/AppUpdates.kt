@@ -12,17 +12,11 @@ import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.container
-import com.tunedplayer.app.data.ServerFlags
 import com.tunedplayer.app.premium.Premium
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /**
- * Keeps Tuned current. Copies installed from Play update through Play; every other copy (GitHub Releases, for
- * now) through [com.tunedplayer.app.updates.GitHubUpdates].
- *
- * GitHub: checked each time Tuned comes to the front (at most hourly, see [com.tunedplayer.app.core.ReleaseTag.checkDue]) and
- * after background refreshes, so a copy left running still hears about a new release.
+ * Keeps Tuned current. Copies installed from Play update through Play. Sideloaded GitHub copies no longer fetch
+ * GitHub APKs (Melvin, 2026-12-21); [com.tunedplayer.app.ui.common.PlayMoveBanner] sends them to the Play Store.
  *
  * Play: keeps Tuned current through Google Play (Melvin, 2026-11-17: "auto android updates whenever a new version has
  * been uploaded"). On every start it asks Play; a newer build installs straight away (immediate update), or, where
@@ -51,24 +45,8 @@ class AppUpdates(
 
     fun check() {
         if (byAppstore) return
-        if (!fromPlay) {
-            // The app's scope, not this screen's: leaving the screen mid-download (Back, the player) must not cut
-            // the check short. The check never throws.
-            val container = activity.container
-            container.appScope.launch {
-                container.quietStart.await()
-                // A version older than the admin's `min_version_code` looks for an update even with the setting off.
-                val tooOld = ServerFlags.now.value.tooOld(BuildConfig.VERSION_CODE)
-                if (tooOld ||
-                    container.settings.settings
-                        .first()
-                        .checkUpdates
-                ) {
-                    container.updates.check()
-                }
-            }
-            return
-        }
+        // Sideloaded GitHub copies used to download the next APK from GitHub. New Android versions go to Play only.
+        if (!fromPlay) return
         // Play is asked once per screen; it keeps its own update going from there.
         if (askedPlay) return
         askedPlay = true
@@ -88,11 +66,7 @@ class AppUpdates(
     /** An immediate update interrupted (app left mid-install) must be resumed, as Play's docs require. */
     fun resume() {
         if (byAppstore) return
-        if (!fromPlay) {
-            // Back from the installer's confirm window, or from allowing Tuned to install apps.
-            activity.container.updates.onReturned(activity)
-            return
-        }
+        if (!fromPlay) return
         manager.appUpdateInfo.addOnSuccessListener { info ->
             when {
                 info.updateAvailability() == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS -> {
