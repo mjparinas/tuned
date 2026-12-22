@@ -32,7 +32,7 @@ object ChannelShare {
     /** Sent again at least this often, so the website's guide stays ahead of the clock. */
     const val REFRESH_MS = 6 * 60 * 60_000L
 
-    /** The most the server takes, gzipped (a Vercel function's request body is at most 4.5 MB). */
+    /** The most the server takes, gzipped (kept under the Worker's request body limit). */
     const val MAX_GZIPPED_BYTES = 4_000_000
 
     data class Channel(

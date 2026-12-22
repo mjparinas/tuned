@@ -355,7 +355,7 @@ class TunedAccount(
     private data class Answer(
         val status: Int,
         val text: String,
-        /** The backup's version, from its own header or the ETag, which Vercel weakens to `W/"5"` ([CloudSync.backupVersion]). */
+        /** The backup's version, from its own header or the ETag, which may be weak (`W/"5"`) ([CloudSync.backupVersion]). */
         val version: Int?,
     )
 

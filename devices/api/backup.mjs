@@ -1,7 +1,7 @@
 // /api/backup (docs/decisions/accounts.md): the account's backup, the app's sync copy as JSON, not encrypted
 // (Melvin, 2026-11-19: "i dont want to encrypt backups"). Kept gzipped in R2, the last few versions.
 //   GET            a signed-in device: the newest copy (or `?version=N`), with its version in X-Backup-Version and ETag
-//                  (Vercel weakens the ETag of a compressed answer to W/"N", so the app reads X-Backup-Version first)
+//                  (a compressed answer may weaken the ETag to W/"N", so the app reads X-Backup-Version first)
 //   PUT            a signed-in device: a new copy on top of the version in If-Match ("0" for the first);
 //                  409 with the newest version when another device saved since
 //   DELETE         the website or a device: deletes every version

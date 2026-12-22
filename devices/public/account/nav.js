@@ -62,7 +62,7 @@ export function drawNav(nav, page, subsections = []) {
     watch(nav);
 }
 
-const PREVIEW = /^(localhost|127\.0\.0\.1)$|\.workers\.dev$|-projects-[a-z0-9]+\.vercel\.app$/;
+const PREVIEW = /^(localhost|127\.0\.0\.1)$|\.workers\.dev$/;
 let flags = null;
 
 /** Whether an admin flag is on for this browser (check/verdict.mjs isPreviewHost: previews always). Off when unsure. */

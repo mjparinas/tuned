@@ -61,7 +61,7 @@ The plan (lift the 2026-11-19 deferral for a Mac-only helper on the person's own
 
 - It only answers this Mac: the listener is bound to loopback, and the far end is checked again.
 - The Host header must be `127.0.0.1:<port>` or `localhost:<port>`, so a DNS-rebinding page can't reach it.
-- Opening a session needs an allowed Origin: `https://www.tunedplayer.com`, `https://tunedplayer.com` and `https://tuned-devices.vercel.app`. Preview deployments of the `tuned` Vercel project only count with the Allow Tuned preview sites switch, never any `*.vercel.app`.
+- Opening a session needs an allowed Origin: `https://www.tunedplayer.com`, `https://tunedplayer.com` and `https://tuned.mjparinas.workers.dev`. Staging and preview Workers (`tuned-staging.mjparinas.workers.dev` and versioned `*.tuned.mjparinas.workers.dev` / `*.tuned-staging.mjparinas.workers.dev`) only count with the Allow Tuned preview sites switch, never any other `*.workers.dev`.
 - Provider addresses must be public: this Mac, link-local and multicast are always refused, and the home network only with its switch. This is checked before the first request and at each of up to three redirects, as the logo relay does.
 - Only media and HLS playlists come back. HTML, JSON, XML, scripts and other text are refused, so it can't be used to read pages on the person's network.
 

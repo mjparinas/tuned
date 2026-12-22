@@ -7,7 +7,7 @@ final class GateTests: XCTestCase {
     func testOnlyTunedOriginsAreAllowed() {
         let gate = Gate()
         XCTAssertEqual(gate.origin("https://www.tunedplayer.com"), .allowed("https://www.tunedplayer.com"))
-        XCTAssertEqual(gate.origin("https://tuned-devices.vercel.app"), .allowed("https://tuned-devices.vercel.app"))
+        XCTAssertEqual(gate.origin("https://tuned.mjparinas.workers.dev"), .allowed("https://tuned.mjparinas.workers.dev"))
         XCTAssertEqual(gate.origin(nil), .absent)
         XCTAssertEqual(gate.origin("https://evil.example"), .refused)
         XCTAssertEqual(gate.origin("http://www.tunedplayer.com"), .refused)
@@ -15,12 +15,15 @@ final class GateTests: XCTestCase {
         XCTAssertEqual(gate.origin("null"), .refused)
     }
 
-    func testPreviewsOnlyWithTheSwitchAndOnlyTunedsProject() {
-        let preview = "https://tuned-git-staging-melvins-projects-b69f55c3.vercel.app"
+    func testPreviewsOnlyWithTheSwitchAndOnlyTunedsWorkers() {
+        let preview = "https://tuned-staging.mjparinas.workers.dev"
         XCTAssertEqual(Gate().origin(preview), .refused)
         XCTAssertEqual(Gate(allowPreviews: true).origin(preview), .allowed(preview))
-        XCTAssertEqual(Gate(allowPreviews: true).origin("https://evil-git-main-someone-projects-abc.vercel.app"), .refused)
-        XCTAssertEqual(Gate(allowPreviews: true).origin("https://tuned-x-melvins-projects-b69f55c3.vercel.app.evil.example"), .refused)
+        let versioned = "https://abc12345-tuned-staging.mjparinas.workers.dev"
+        XCTAssertEqual(Gate(allowPreviews: true).origin(versioned), .allowed(versioned))
+        XCTAssertEqual(Gate(allowPreviews: true).origin("https://evil.mjparinas.workers.dev"), .refused)
+        XCTAssertEqual(Gate(allowPreviews: true).origin("https://tuned-staging.other.workers.dev"), .refused)
+        XCTAssertEqual(Gate(allowPreviews: true).origin("https://tuned-staging.mjparinas.workers.dev.evil.example"), .refused)
     }
 
     func testHostMustNameLoopbackAndThePort() {

@@ -28,7 +28,7 @@ function world(env = { ANALYTICS_SECRET: "salt" }) {
 const post = (path, body, headers = {}) =>
     new Request(`https://tuned.example${path}`, {
         method: "POST",
-        headers: { "x-vercel-ip-country": "CA", ...headers },
+        headers: { "cf-ipcountry": "CA", ...headers },
         body: JSON.stringify(body),
     });
 const install = "0123456789abcdef0123456789abcdef";

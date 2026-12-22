@@ -3,7 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { deviceCaller, deviceOrPageAccount, guarded, json } from "./auth.mjs";
 import { hitLimit } from "./rate-limit.mjs";
 
-/** Gzipped, the most the app sends (a Vercel function takes at most 4.5 MB). */
+/** Gzipped, the most the app sends (kept under the Worker's request body limit). */
 export const MAX_GZIPPED_BYTES = 4_000_000;
 /** Unzipped, the most read, so a small upload can't unpack into something huge. */
 export const MAX_JSON_BYTES = 64 * 1024 * 1024;

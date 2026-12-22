@@ -67,10 +67,10 @@ export function systemHealth({ data, redis, env = process.env, fetcher = fetch }
             releases,
             deploy: {
                 state: "green",
-                env: env.TUNED_ENV ?? env.VERCEL_ENV ?? "local",
-                commit: (env.TUNED_COMMIT ?? env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7) || null,
-                branch: env.TUNED_BRANCH ?? env.VERCEL_GIT_COMMIT_REF ?? null,
-                region: env.TUNED_REGION ?? env.VERCEL_REGION ?? null,
+                env: env.TUNED_ENV ?? "local",
+                commit: (env.TUNED_COMMIT ?? "").slice(0, 7) || null,
+                branch: env.TUNED_BRANCH ?? null,
+                region: env.TUNED_REGION ?? null,
             },
             security: {
                 state: failures >= 5 ? "amber" : "green",
