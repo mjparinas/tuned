@@ -19,11 +19,11 @@ public struct Gate {
     public static let productionOrigins: Set<String> = [
         "https://www.tunedplayer.com",
         "https://tunedplayer.com",
-        "https://tuned-devices.vercel.app",
+        "https://tuned.mjparinas.workers.dev",
     ]
 
-    /// Preview deployments of the Vercel project `tuned` only, never any `*.vercel.app` site.
-    static let previewPattern = #"^https://tuned-[a-z0-9-]+-melvins-projects-b69f55c3\.vercel\.app$"#
+    /// Preview and staging Workers on Tuned's Cloudflare account only, never any `*.workers.dev` site.
+    static let previewPattern = #"^https://(?:[a-z0-9-]+-)?tuned(?:-staging)?\.mjparinas\.workers\.dev$"#
 
     public var allowPreviews: Bool
 

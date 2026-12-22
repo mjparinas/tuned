@@ -29,8 +29,8 @@ export function decide(
 }
 
 /**
- * The backup's version from the server's answer: its own `X-Backup-Version` header first, then the ETag. Vercel
- * compresses the answer and so turns the ETag `"5"` into the weak `W/"5"`.
+ * The backup's version from the server's answer: its own `X-Backup-Version` header first, then the ETag. A compressed
+ * answer may turn the ETag `"5"` into the weak `W/"5"`.
  */
 export function backupVersion(header: string | null | undefined, etag: string | null | undefined): number | null {
     for (const value of [header, etag]) {

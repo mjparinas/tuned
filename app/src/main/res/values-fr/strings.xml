@@ -432,6 +432,7 @@
     <string name="premium_loading">Demande des prix à Google Play…</string>
     <string name="premium_fine_print">L\'abonnement annuel se renouvelle jusqu\'à ce que vous l\'annuliez dans Google Play. Un achat couvre jusqu\'à 3 appareils de votre compte Google, comme un téléphone, une TV et un autre.</string>
     <string name="premium_account_only">Premium sur ce téléviseur vient avec votre compte Tuned. Vous avez déjà Premium ? Connectez-vous ci-dessous et il s\'active ici.</string>
+    <string name="premium_account_play">Vous avez déjà Premium sur votre compte Tuned ? Connectez-vous et il s\'active ici.</string>
     <string name="premium_account_check">Vérifier à nouveau</string>
     <string name="premium_account_none">Votre compte Tuned n\'a pas encore Premium.</string>
     <string name="premium_account_unreachable">Impossible de joindre votre compte Tuned. Réessayez dans un instant.</string>

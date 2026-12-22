@@ -149,11 +149,8 @@ export function serverEvent(error, where, now = Date.now()) {
         timestamp: Math.round(now / 1000),
         platform: "node",
         level: "error",
-        release:
-            (process.env.TUNED_COMMIT ?? process.env.VERCEL_GIT_COMMIT_SHA)
-                ? `tuned-web@${String(process.env.TUNED_COMMIT ?? process.env.VERCEL_GIT_COMMIT_SHA).slice(0, 7)}`
-                : undefined,
-        environment: process.env.TUNED_ENV ?? process.env.VERCEL_ENV ?? "development",
+        release: process.env.TUNED_COMMIT ? `tuned-web@${String(process.env.TUNED_COMMIT).slice(0, 7)}` : undefined,
+        environment: process.env.TUNED_ENV ?? "development",
         tags: { kind: "error", where: word(where, 40), handled: "yes" },
         exception: { values: chain.filter(Boolean).reverse() },
     };

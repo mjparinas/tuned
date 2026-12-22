@@ -8,7 +8,7 @@ import { bindWorkerEnv } from "./runtime.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-test("every Vercel API file is on the Worker route table", () => {
+test("every API file is on the Worker route table", () => {
     const source = readFileSync(join(here, "../worker.mjs"), "utf8");
     for (const path of [
         "/api/backup",

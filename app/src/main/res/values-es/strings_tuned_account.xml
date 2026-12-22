@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">Cuenta de Tuned</string>
     <string name="tuned_account_sign_in">Inicia sesión en tu cuenta de Tuned</string>
-    <string name="tuned_account_sign_in_summary">Guarda una copia de tus listas, ajustes y perfiles, y mantén iguales tu móvil y tu TV</string>
+    <string name="tuned_account_sign_in_summary">Trae Premium de tu cuenta de Tuned, y guarda listas, ajustes y perfiles</string>
     <string name="tuned_account_asking">Obteniendo un código…</string>
     <string name="tuned_account_enter_code">Escanea el código, o en cualquier móvil u ordenador ve a %1$s, inicia sesión con Google e introduce este código en Vincular una TV:</string>
     <string name="tuned_account_open_or_enter">Toca Abrir la web e inicia sesión con Google. O en un ordenador ve a %1$s, inicia sesión e introduce este código en Vincular una TV:</string>

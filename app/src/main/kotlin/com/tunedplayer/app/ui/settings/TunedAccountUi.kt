@@ -35,7 +35,6 @@ import com.tunedplayer.app.data.TvRelay
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.diagnostics.startActivitySafely
 import com.tunedplayer.app.premium.LockedRow
-import com.tunedplayer.app.premium.Premium
 import com.tunedplayer.app.premium.premiumUnlocked
 import com.tunedplayer.app.ui.common.DialogMaxWidth
 import com.tunedplayer.app.ui.common.DialogWideMaxWidth
@@ -164,8 +163,8 @@ class TunedAccountViewModel(
     val email = sync.account.email
     val status = sync.status
 
-    // Signed in: the dialog closes and the first backup starts.
-    private val accountSignIn = AccountSignIn(viewModelScope, app.container.tvRelay, sync.account) { backUpNow() }
+    // Signed in: the dialog closes. Premium is asked again so a website purchase can turn on, then the first backup.
+    private val accountSignIn = AccountSignIn(viewModelScope, app.container.tvRelay, sync.account) { afterSignIn() }
     val signIn: StateFlow<AccountSignIn.State?> = accountSignIn.state
 
     fun startSignIn() = accountSignIn.start()
@@ -179,6 +178,17 @@ class TunedAccountViewModel(
     val backupResult: StateFlow<BackupResult?> = backupResultFlow.asStateFlow()
 
     /**
+     * After sign-in: ask the account for Premium (a website purchase is unknown until then), share the channel list,
+     * and back up only when Premium is on.
+     */
+    private suspend fun afterSignIn() {
+        val container = app.container
+        withContext(Dispatchers.IO) { container.premium.restore() }
+        shareAccountCopies()
+        if (canBackUpAccount(container.premium.unlockedNow())) backUpNow()
+    }
+
+    /**
      * Backs up straight away rather than through WorkManager, which could wait minutes before starting, so the row can
      * say "Backing up…" and then how it went (Melvin, 2026-11-21: "it doesn't seem like anything is happening"). A
      * save that met another device's at the same moment joins it and saves again; a failure is logged, said under the
@@ -188,21 +198,26 @@ class TunedAccountViewModel(
         if (sync.status.value.running) return
         backupResultFlow.value = null
         viewModelScope.launchSafely(TAG, onError = { backupResultFlow.value = BackupResult.FAILED }) {
+            if (!canBackUpAccount(app.container.premium.unlockedNow())) return@launchSafely
             if (!ServerFlags.now.value.accountBackup) {
                 backupResultFlow.value = BackupResult.PAUSED
                 return@launchSafely
             }
             val saved = withContext(Dispatchers.IO) { sync.run() || sync.run() }
             backupResultFlow.value = if (saved) BackupResult.DONE else BackupResult.FAILED
-            val container = app.container
-            // The website's channel list, as the background run does, whether or not the backup went through; nobody waits on it.
-            container.appScope.launchSafely(TAG) {
-                container.sharedChannels.run()
-                container.sharedCatalog.run()
-            }
+            shareAccountCopies()
             if (!saved) CloudSyncWorker.schedule(app)
             delay(RESULT_SHOWN_MS)
             backupResultFlow.value = null
+        }
+    }
+
+    /** The website's channel list, as the background run does; nobody waits on it. */
+    private fun shareAccountCopies() {
+        val container = app.container
+        container.appScope.launchSafely(TAG) {
+            container.sharedChannels.run()
+            container.sharedCatalog.run()
         }
     }
 
@@ -218,9 +233,8 @@ class TunedAccountViewModel(
 
 /**
  * Settings › Playlists and account › Tuned account: sign in with a code, see when it last backed up, back up now, sign
- * out. Backing up between devices is Premium in the Play build, as Drive sync was (docs/decisions/premium.md). The
- * Fire TV build sells nothing in the app, so signing in is how Premium gets there and is never locked
- * (docs/decisions/tv.md#fire-tv).
+ * out. Signing in is never locked, on Play or Fire TV: website Premium arrives only after the account signs in
+ * (docs/decisions/accounts.md). Backing up between devices stays Premium (docs/decisions/premium.md).
  */
 @Composable
 fun TunedAccountRows(vm: TunedAccountViewModel = viewModel()) {
@@ -231,10 +245,6 @@ fun TunedAccountRows(vm: TunedAccountViewModel = viewModel()) {
     val backupResult by vm.backupResult.collectAsStateWithLifecycle()
     SectionHeader(stringResource(R.string.tuned_account))
     when {
-        !signedIn && !premiumUnlocked() && Premium.SOLD_IN_APP -> {
-            LockedRow(stringResource(R.string.tuned_account_sign_in))
-        }
-
         !signedIn -> {
             SettingRow(
                 stringResource(R.string.tuned_account_sign_in),
@@ -244,8 +254,8 @@ fun TunedAccountRows(vm: TunedAccountViewModel = viewModel()) {
         }
 
         else -> {
-            // On Fire TV anyone can sign in, since that's how Premium arrives; backing up stays Premium, as on Play.
-            if (!Premium.SOLD_IN_APP && !premiumUnlocked()) {
+            // Anyone can sign in, since that's how website Premium arrives; backing up stays Premium.
+            if (!canBackUpAccount(premiumUnlocked())) {
                 LockedRow(stringResource(R.string.tuned_account_backup_now))
             } else {
                 SettingRow(
@@ -278,6 +288,9 @@ fun TunedAccountRows(vm: TunedAccountViewModel = viewModel()) {
         AccountSignInDialog(it, stringResource(R.string.tuned_account_sign_in), onRetry = vm::startSignIn, onClose = vm::closeSignIn)
     }
 }
+
+/** Backup in the Tuned account is Premium; signing in is how a website purchase turns Premium on. */
+internal fun canBackUpAccount(premiumUnlocked: Boolean): Boolean = premiumUnlocked
 
 /** "Backing up…" while it runs, then how Back up now went, then when it last backed up. */
 @Composable

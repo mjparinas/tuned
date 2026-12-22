@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">Tuned-Konto</string>
     <string name="tuned_account_sign_in">Bei deinem Tuned-Konto anmelden</string>
-    <string name="tuned_account_sign_in_summary">Playlists, Einstellungen und Profile sichern und Handy und Fernseher gleich halten</string>
+    <string name="tuned_account_sign_in_summary">Premium vom Tuned-Konto holen und Playlists, Einstellungen und Profile sichern</string>
     <string name="tuned_account_asking">Code wird abgerufen…</string>
     <string name="tuned_account_enter_code">Scanne den Code, oder geh auf einem beliebigen Handy oder Computer zu %1$s, melde dich mit Google an und gib diesen Code unter Fernseher koppeln ein:</string>
     <string name="tuned_account_open_or_enter">Tippe auf Website öffnen und melde dich mit Google an. Oder geh am Computer zu %1$s, melde dich an und gib diesen Code unter Fernseher koppeln ein:</string>

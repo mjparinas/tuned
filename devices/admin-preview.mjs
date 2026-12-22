@@ -1,6 +1,6 @@
 // The admin with made-up data, for a look and for screenshots: `node devices/admin-preview.mjs`, then open
 // http://localhost:4173/admin. Signed in as an admin who has passed the second step. Changes are accepted and
-// forgotten. Not deployed: Vercel only serves public/ and api/.
+// forgotten. Not deployed: the Worker only serves public/ and the API routes.
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";

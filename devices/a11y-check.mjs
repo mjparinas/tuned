@@ -1,6 +1,6 @@
 // The website's accessibility check (docs/decisions/website.md › Accessibility and standards; Melvin, 2026-11-20:
 // "check the website for wcag, accessability, and other web standards"). CI runs it on every change to devices/:
-// `node devices/a11y-check.mjs`. It serves devices/public as Vercel does, opens every page in Chromium in light and
+// `node devices/a11y-check.mjs`. It serves devices/public as the Worker does, opens every page in Chromium in light and
 // dark with reduced motion, and runs axe-core's WCAG 2.2 A and AA rules and its best practices. The account page is
 // checked signed out and signed in (with a made-up account and library), and the admin with admin-preview.mjs's sample data.
 // It also checks that no page scrolls sideways at 320 px wide (WCAG 1.4.10) and that everything Tab reaches shows a
@@ -135,7 +135,7 @@ function sampleGuide() {
     return `<?xml version="1.0"?><tv>${rows.join("")}</tv>`;
 }
 
-/** devices/public as Vercel serves it: folders to index.html, `/tv` to tv/index.html, the API answering signed out. */
+/** devices/public as the Worker serves it: folders to index.html, `/tv` to tv/index.html, the API answering signed out. */
 function serve(port, { signedIn, copy = false }) {
     return new Promise((resolve) => {
         const server = createServer(async (req, res) => {

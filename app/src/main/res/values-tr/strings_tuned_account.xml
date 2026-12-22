@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">Tuned hesabı</string>
     <string name="tuned_account_sign_in">Tuned hesabına giriş yap</string>
-    <string name="tuned_account_sign_in_summary">Listelerini, ayarlarını ve profillerini yedekle; telefonunu ve TV\'ni aynı tut</string>
+    <string name="tuned_account_sign_in_summary">Tuned hesabındaki Premium\'u getir; listeleri, ayarları ve profilleri yedekle</string>
     <string name="tuned_account_asking">Kod alınıyor…</string>
     <string name="tuned_account_enter_code">Kodu tara ya da herhangi bir telefon veya bilgisayarda %1$s adresine git, Google ile giriş yap ve bu kodu TV eşleştir bölümüne gir:</string>
     <string name="tuned_account_open_or_enter">Web sitesini aç\'a dokun ve Google ile giriş yap. Ya da bir bilgisayarda %1$s adresine git, giriş yap ve bu kodu TV eşleştir bölümüne gir:</string>

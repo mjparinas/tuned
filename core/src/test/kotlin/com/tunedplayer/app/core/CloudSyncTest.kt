@@ -46,7 +46,7 @@ class CloudSyncTest {
 
     @Test
     fun aWeakEtagStillGivesTheBackupsVersion() {
-        // Vercel weakens the ETag of a compressed answer; read as 0, every save was a conflict (2026-11-21).
+        // A compressed answer may weaken the ETag; read as 0, every save was a conflict (2026-11-21).
         assertEquals(5, CloudSync.backupVersion(null, "W/\"5\""))
         assertEquals(5, CloudSync.backupVersion(null, "\"5\""))
         assertEquals(7, CloudSync.backupVersion("7", "W/\"5\""))

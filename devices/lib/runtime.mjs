@@ -16,9 +16,9 @@ export function bindWorkerEnv(env = {}) {
         if (meta.id) process.env.TUNED_COMMIT = String(meta.id);
         if (meta.tag) process.env.TUNED_COMMIT = String(meta.tag);
     }
-    if (!process.env.TUNED_ENV) process.env.TUNED_ENV = process.env.VERCEL_ENV ?? "production";
+    if (!process.env.TUNED_ENV) process.env.TUNED_ENV = "production";
     if (!process.env.TUNED_BRANCH) {
-        process.env.TUNED_BRANCH = process.env.TUNED_ENV === "production" ? "main" : (process.env.VERCEL_GIT_COMMIT_REF ?? "staging");
+        process.env.TUNED_BRANCH = process.env.TUNED_ENV === "production" ? "main" : "staging";
     }
     process.env.TUNED_REGION = process.env.TUNED_REGION ?? "cloudflare";
 }

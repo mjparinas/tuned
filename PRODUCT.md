@@ -36,7 +36,7 @@ Speed first and a quiet UI that gets out of your way: fully native Media3 (not a
 - Live TV (grid guide, filters, flip), Movies and Shows (posters, TMDB details, real episode names), Favourites and custom lists, Continue watching, offline downloads, casting, picture-in-picture / mini player, profiles (incl. kids + PIN on Premium), Trakt and Simkl, Live Events, channel scan, auto-tune.
 - Two app builds: `github` (self-updater, everything unlocked) and `play` (Play Billing for Premium). Store builds never name a provider, channel or sports brand.
 - One stream connection ever; no multi-view, live preview, second-channel inset, sleep timer, or AirPlay. No fabricating channels or programmes.
-- Stack is established: Kotlin, Jetpack Compose (Material 3), Navigation Compose, Room + Paging 3, WorkManager, DataStore, Media3 ExoPlayer, OkHttp, Coil 3; website is plain Node on Vercel. Not a greenfield stack choice.
+- Stack is established: Kotlin, Jetpack Compose (Material 3), Navigation Compose, Room + Paging 3, WorkManager, DataStore, Media3 ExoPlayer, OkHttp, Coil 3; website is plain Node on Cloudflare Workers. Not a greenfield stack choice.
 - Binding product and engineering rules live in AGENTS.md and `docs/decisions/` — treat those as product authority alongside this file.
 - Undecided / open: none raised in init beyond what decision docs already mark as paused or not decided (e.g. local web relay helper paused).
 

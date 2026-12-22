@@ -265,7 +265,8 @@ class BrowseScreenshots : Screenshots() {
 
     /**
      * For you with Featured (hero) hidden — shelves start at the top (Home density, 2026-12-13). Wait for the tab
-     * (the Play move banner can push Popular movies below the first frame), then scroll Harbour Town into frame.
+     * (the Play move banner can push Popular movies below the first frame). Shelves fill after the tab name, so
+     * keep scrolling until Harbour Town is in the list, the same wait Live TV chips use.
      */
     @Test
     fun forYouHeroHidden() = shot(
@@ -274,7 +275,11 @@ class BrowseScreenshots : Screenshots() {
         wait = text(R.string.tab_for_you),
         settings = DARK.copy(startTab = StartTab.HOME, showForYouHero = false),
         then = {
-            compose.onNodeWithTag("for_you").performScrollToNode(hasText("Harbour Town"))
+            compose.waitUntil(15_000L) {
+                runCatching {
+                    compose.onNodeWithTag("for_you").performScrollToNode(hasText("Harbour Town"))
+                }.isSuccess
+            }
         },
     )
 
@@ -504,13 +509,21 @@ class BrowseScreenshots : Screenshots() {
         settings = DARK.copy(startTab = StartTab.MOVIES, movieSort = TitleSort.Order.RATING),
     )
 
-    /** Shows newest first, apart from the Movies sort. */
+    /**
+     * Shows newest first, apart from the Movies sort. Snowline is not on the first screen once Continue watching,
+     * Favourites and the Play move banner sit above the grid, so wait for the Recently added chip and the newest show.
+     */
     @Test
     fun showsRecentlyAdded() = shot(
         "browse-shows-recently-added",
         HomeRoute,
-        wait = "Snowline",
+        wait = text(R.string.sort_added),
         settings = DARK.copy(startTab = StartTab.SHOWS, showSort = TitleSort.Order.ADDED),
+        then = {
+            compose.waitUntil(15_000L) {
+                compose.onAllNodes(hasText("Signal & Noise")).fetchSemanticsNodes().isNotEmpty()
+            }
+        },
     )
 
     @Test
