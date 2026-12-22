@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "version": "3.2.0",
+      "date": "2026-12-22",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Ship Android updates from Google Play only"
+        },
+        {
+          "kind": "new",
+          "text": "Ship Android updates on Google Play and start retiring the sideload"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep Quiet start closed through a slow first launch"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop the staging Worker from running hourly jobs"
+        }
+      ]
+    },
+    {
       "version": "3.0.0",
       "date": "2026-12-20",
       "changes": [
