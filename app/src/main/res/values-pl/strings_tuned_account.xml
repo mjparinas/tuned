@@ -2,7 +2,7 @@
 <resources>
     <string name="tuned_account">Konto Tuned</string>
     <string name="tuned_account_sign_in">Zaloguj się na konto Tuned</string>
-    <string name="tuned_account_sign_in_summary">Twórz kopię playlist, ustawień i profili i utrzymuj telefon i telewizor w zgodzie</string>
+    <string name="tuned_account_sign_in_summary">Przenieś Premium z konta Tuned i twórz kopię playlist, ustawień i profili</string>
     <string name="tuned_account_asking">Pobieramy kod…</string>
     <string name="tuned_account_enter_code">Zeskanuj kod lub na dowolnym telefonie albo komputerze wejdź na %1$s, zaloguj się przez Google i wpisz ten kod w sekcji Połącz telewizor:</string>
     <string name="tuned_account_open_or_enter">Stuknij Otwórz stronę i zaloguj się przez Google. Albo na komputerze wejdź na %1$s, zaloguj się i wpisz ten kod w sekcji Połącz telewizor:</string>

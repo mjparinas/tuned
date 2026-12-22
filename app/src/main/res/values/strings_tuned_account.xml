@@ -3,7 +3,7 @@
     <!-- Settings › Playlists and account: the Tuned account and its backup (docs/decisions/accounts.md) -->
     <string name="tuned_account">Tuned account</string>
     <string name="tuned_account_sign_in">Sign in to your Tuned account</string>
-    <string name="tuned_account_sign_in_summary">Back up your playlists, settings and profiles, and keep your phone and TV the same</string>
+    <string name="tuned_account_sign_in_summary">Bring Premium from your Tuned account, and back up playlists, settings and profiles</string>
     <string name="tuned_account_asking">Getting a code…</string>
     <!-- %1$s: the website's address, such as "www.tunedplayer.com/account". -->
     <string name="tuned_account_enter_code">Scan the code, or on any phone or computer go to %1$s, sign in with Google and enter this code under Pair a TV:</string>
