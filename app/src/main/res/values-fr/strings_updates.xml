@@ -1,24 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_check_now">Rechercher des mises à jour</string>
-    <string name="update_checking">Vérification sur GitHub…</string>
+    <string name="update_checking">Vérification sur Google Play…</string>
     <string name="update_up_to_date">Tuned %1$s est à jour</string>
-    <string name="update_check_failed">Impossible de joindre GitHub. Réessayez dans un instant.</string>
+    <string name="update_check_failed">Impossible de joindre Google Play. Réessayez dans un instant.</string>
+    <string name="update_on_play">Tuned %1$s est sur Google Play</string>
     <string name="update_channel">Mises à jour</string>
-    <string name="update_notification_text">Ouvrez Tuned et touchez Installer</string>
-    <string name="update_installing">Installation de Tuned %1$s</string>
-    <string name="update_busy">Installation…</string>
-    <string name="update_downloading">Téléchargement de Tuned %1$s</string>
-    <string name="update_step_download">Téléchargement de la mise à jour</string>
-    <string name="update_step_check">Vérification du téléchargement</string>
-    <string name="update_step_prepare">Préparation de l’installation</string>
-    <string name="update_step_open">Ouverture du programme d’installation d’Android</string>
-    <string name="update_step_confirm">En attente de votre confirmation</string>
-    <string name="update_problem_download">Impossible de télécharger la mise à jour. Vérifiez votre connexion et réessayez.</string>
-    <string name="update_problem_space">Pas assez d’espace libre pour la mise à jour. Libérez de l’espace et réessayez.</string>
-    <string name="update_problem_other">La mise à jour ne s’est pas installée. Réessayez.</string>
-    <string name="update_problem_permission">Tuned n’est pas encore autorisé à installer des mises à jour. Activez Tuned dans Installer des applis inconnues, dans les paramètres d’Android (sur un téléviseur : Sécurité et restrictions › Sources inconnues), puis réessayez.</string>
-    <string name="update_problem_installer">Le programme d’installation d’Android ne s’est pas ouvert. Réessayez.</string>
+    <string name="update_notification_text">Ouvrez Google Play pour mettre à jour</string>
     <string name="play_move_banner">Les nouvelles versions Android sont sur Google Play. Désinstallez cette copie, installez Tuned depuis Play, puis restaurez depuis votre compte Tuned.</string>
     <string name="play_move_open">Google Play</string>
     <string name="play_move_settings">Obtenir Tuned sur Google Play</string>

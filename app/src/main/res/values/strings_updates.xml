@@ -1,24 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_check_now">Check for updates</string>
-    <string name="update_checking">Checking GitHub…</string>
+    <string name="update_checking">Checking Google Play…</string>
     <string name="update_up_to_date">Tuned %1$s is up to date</string>
-    <string name="update_check_failed">Couldn’t reach GitHub. Try again in a moment.</string>
+    <string name="update_check_failed">Couldn’t reach Google Play. Try again in a moment.</string>
+    <string name="update_on_play">Tuned %1$s is on Google Play</string>
     <string name="update_channel">Updates</string>
-    <string name="update_notification_text">Open Tuned and tap Install</string>
-    <string name="update_installing">Installing Tuned %1$s</string>
-    <string name="update_busy">Installing…</string>
-    <string name="update_downloading">Downloading Tuned %1$s</string>
-    <string name="update_step_download">Downloading the update</string>
-    <string name="update_step_check">Checking the download</string>
-    <string name="update_step_prepare">Preparing to install</string>
-    <string name="update_step_open">Opening Android’s installer</string>
-    <string name="update_step_confirm">Waiting for you to confirm</string>
-    <string name="update_problem_download">Couldn’t download the update. Check your connection and try again.</string>
-    <string name="update_problem_space">Not enough free space for the update. Free some space and try again.</string>
-    <string name="update_problem_other">The update didn’t install. Try again.</string>
-    <string name="update_problem_permission">Tuned isn’t allowed to install updates yet. Turn Tuned on under Install unknown apps in Android’s settings (on a TV: Security &amp; restrictions › Unknown sources), then try again.</string>
-    <string name="update_problem_installer">Android’s installer didn’t open. Try again.</string>
+    <string name="update_notification_text">Open Google Play to update</string>
     <string name="play_move_banner">New Android versions are on Google Play. Uninstall this copy, install Tuned from Play, then restore from your Tuned account.</string>
     <string name="play_move_open">Google Play</string>
     <string name="play_move_settings">Get Tuned on Google Play</string>

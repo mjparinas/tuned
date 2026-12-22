@@ -556,8 +556,7 @@ private fun CaptionsRow(
 
 /**
  * The version, the commit the build came from (plain text with no link, Melvin, 2026-11-18; empty when the build had no
- * git), and a What's new button that shows this version's changes from its GitHub release notes. Store builds have no
- * GitHub release to read, so they show the version alone.
+ * git), and a What's new button that shows this version's bundled changes.
  */
 @Composable
 private fun VersionRow() {

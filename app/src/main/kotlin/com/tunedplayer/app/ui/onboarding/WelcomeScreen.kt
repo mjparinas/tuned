@@ -41,7 +41,6 @@ import com.tunedplayer.app.R
 import com.tunedplayer.app.data.Credentials
 import com.tunedplayer.app.ui.common.BackTopBar
 import com.tunedplayer.app.ui.common.PlayMoveBanner
-import com.tunedplayer.app.ui.common.UpdateBanner
 import com.tunedplayer.app.ui.common.focusRing
 
 /**
@@ -66,7 +65,6 @@ fun WelcomeScreen(
             // Sideloaded copies point at Google Play here, signed in or not, before a playlist is added.
             if (firstRun) {
                 PlayMoveBanner(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp))
-                UpdateBanner(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp))
             }
             WelcomeBody(firstRun, onPick, onRestored, onPhone, onMediaServer)
         }

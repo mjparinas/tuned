@@ -98,7 +98,7 @@ const PRODUCTS = {
     seat_once: "Extra seat",
     seat_yearly: "Extra seat, yearly",
 };
-const SOURCES = { play: "Google Play", web: "Website (Stripe)", grant: "Given away", github: "GitHub", sideload: "Sideloaded" };
+const SOURCES = { play: "Google Play", web: "Website (Stripe)", grant: "Given away", github: "Sideload", sideload: "Sideloaded" };
 
 function toast(text) {
     const t = h("div", { class: "toast", role: "status" }, text);
@@ -501,7 +501,7 @@ const SECTIONS = {
                 ["amazon", "Fire TV"],
                 ["vega", "Fire TV (Vega)"],
                 ["tizen", "Samsung TV"],
-                ["github", "GitHub"],
+                ["github", "Sideload"],
             ].map(([v, l]) =>
                 h(
                     "button",
@@ -890,7 +890,7 @@ const SECTIONS = {
                 h("option", { value: "amazon", selected: filters.build === "amazon" }, "Fire TV (Amazon)"),
                 h("option", { value: "vega", selected: filters.build === "vega" }, "Fire TV (Vega OS)"),
                 h("option", { value: "tizen", selected: filters.build === "tizen" }, "Samsung TV"),
-                h("option", { value: "github", selected: filters.build === "github" }, "GitHub"),
+                h("option", { value: "github", selected: filters.build === "github" }, "Sideload"),
             ),
             h("input", {
                 class: "plain",
