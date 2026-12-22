@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "3.1.2",
+      "date": "2026-12-21",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Clear website regression findings from the Cloudflare cutover"
+        },
+        {
+          "kind": "fixed",
+          "text": "Read D1 size without forbidden page-count pragmas"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop concurrent backup saves from wiping the winner's R2 blob"
+        }
+      ]
+    },
+    {
       "version": "3.0.0",
       "date": "2026-12-20",
       "changes": [
