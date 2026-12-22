@@ -203,21 +203,32 @@ export async function backupInfo(accountId) {
 export async function backup(accountId, version) {
     const rows = await query(
         version == null
-            ? `SELECT version, data, saved_at FROM backups WHERE account_id = $1 ORDER BY version DESC LIMIT 1`
+            ? // Walk newest first: a concurrent save can leave a version row whose R2 object was deleted (below).
+              `SELECT version, data, saved_at FROM backups WHERE account_id = $1 ORDER BY version DESC`
             : `SELECT version, data, saved_at FROM backups WHERE account_id = $1 AND version = $2`,
         version == null ? [accountId] : [accountId, version],
     );
-    if (!rows[0]) return null;
-    const data = await getBlob(rows[0].data);
-    return data == null ? null : { version: rows[0].version, data, savedAt: time(rows[0].saved_at) };
+    for (const row of rows) {
+        const data = await getBlob(row.data);
+        if (data != null) return { version: row.version, data, savedAt: time(row.saved_at) };
+    }
+    return null;
 }
+
+/**
+ * R2 key parts for one backup attempt. The version alone is not enough: two devices that both aim for the same next
+ * version would write the same key, and the loser used to `dropBlob` that key after a failed insert — wiping the
+ * winner's bytes while D1 still pointed at them (2026-12-21).
+ */
+export const backupBlobParts = (accountId, version) => [accountId, `${Number(version)}-${crypto.randomUUID()}`];
 
 /**
  * Saves a new version on top of `base`, only if `base` is still the newest (0 when there is none), so two devices
  * can't overwrite each other unseen; keeps the last few versions. The new version, or null when `base` is stale.
  */
 export async function saveBackup(accountId, base, data, size, deviceName) {
-    const stored = await putBlob("backups", [accountId, String(Number(base) + 1)], data);
+    const next = Number(base) + 1;
+    const stored = await putBlob("backups", backupBlobParts(accountId, next), data);
     const saved = await query(
         `INSERT INTO backups (account_id, version, data, size, device_name)
          SELECT $1, $2 + 1, $3, $4, $5

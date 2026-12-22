@@ -1427,7 +1427,7 @@ const SECTIONS = {
                       ),
                 { iconName: "system", note: dot(d.database.state) },
             ),
-            card("Redis (Upstash)", h("p", { class: "faint", style: "margin:0" }, d.redis.error ?? `Answered in ${d.redis.ms} ms`), {
+            card("Redis", h("p", { class: "faint", style: "margin:0" }, d.redis.error ?? `Answered in ${d.redis.ms} ms`), {
                 note: dot(d.redis.state),
             }),
             card(

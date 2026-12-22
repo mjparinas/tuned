@@ -42,6 +42,18 @@ test("download redirects to Google Play and unknown API paths 404", async () => 
     assert.equal(await asset.text(), "account");
 });
 
+test("page CSP allows Cloudflare Web Analytics and refuses inline scripts", async () => {
+    bindWorkerEnv({ TUNED_ENV: "preview" });
+    const page = await worker.fetch(new Request("https://www.tunedplayer.com/"), {
+        ASSETS: { fetch: async () => new Response("<html></html>") },
+    });
+    const csp = page.headers.get("content-security-policy") ?? "";
+    assert.match(csp, /script-src 'self' https:\/\/static\.cloudflareinsights\.com/);
+    assert.match(csp, /connect-src 'self' https:\/\/cloudflareinsights\.com/);
+    assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp), "inline scripts stay refused");
+    assert.match(csp, /object-src 'none'/);
+});
+
 test("cron import refuses a missing secret", async () => {
     bindWorkerEnv({ CRON_SECRET: "secret" });
     const denied = await worker.fetch(new Request("https://www.tunedplayer.com/api/cron/redis-import", { method: "POST", body: "{}" }), {});
