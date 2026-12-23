@@ -3,12 +3,7 @@
     {
       "version": "3.2.3",
       "date": "2026-12-22",
-      "changes": [
-        {
-          "kind": "fixed",
-          "text": "Skip Release when a push to main is only blog posts (#800)"
-        }
-      ]
+      "changes": []
     },
     {
       "version": "3.2.2",
