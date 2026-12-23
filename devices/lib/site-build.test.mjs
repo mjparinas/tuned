@@ -155,6 +155,7 @@ test("release notes become a post with only what people see", () => {
     assert.equal(noteLine("* feat: admin at /admin with reports by @mjparinas in https://x"), null);
     assert.equal(noteLine("* @dependabot[bot] made their first contribution in https://x"), null);
     assert.equal(noteLine("* Merge pull request #99 from mjparinas/staging"), null);
+    assert.equal(noteLine("* Bring the What's new post for 3.2.0 into staging"), null);
     const md = releasePost({
         tag: "v1.14.0",
         date: "2026-11-20",
