@@ -1,7 +1,8 @@
 name: Release
 
 # On every promotion to main (by hand; promote-staging.yml dispatches this, because a merge made with
-# GITHUB_TOKEN doesn't fire `push`) and on demand (Actions › Release › Run workflow, from any branch):
+# GITHUB_TOKEN doesn't fire `push`) and on demand (Actions › Release › Run workflow, from any branch).
+# A push to main that only lands blog posts does not start a release (scripts/release-needed.mjs).
 #   - builds a signed App Bundle and, once PLAY_SERVICE_ACCOUNT_JSON exists, uploads it to Play's production track
 #     (internal when bundle_only). Android updates ship on Google Play only (Melvin, 2026-12-22);
 #   - tags the commit v<version> so the next version and the What's new post can find this release. No GitHub
@@ -18,6 +19,13 @@ name: Release
 on:
   push:
     branches: [main]
+    # Keep in sync with scripts/release-needed.mjs. A push that only touches these files is a blog landing.
+    paths-ignore:
+      - "devices/site/posts/**"
+      - "devices/public/blog/**"
+      - "devices/public/index.html"
+      - "devices/public/sitemap.xml"
+      - "devices/public/releases.json"
   workflow_dispatch:
     inputs:
       bundle_only:
@@ -44,18 +52,34 @@ jobs:
     env:
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
     outputs:
-      has_key: ${{ env.HAS_KEY }}
+      has_key: ${{ steps.gate.outputs.has_key }}
       version: ${{ steps.v.outputs.version }}
       code: ${{ steps.v.outputs.code }}
     steps:
-      - if: env.HAS_KEY != 'true'
-        run: echo "::notice::ANDROID_KEYSTORE_B64 is not set, so the Android release is skipped."
       - uses: actions/checkout@v7
-        if: env.HAS_KEY == 'true'
         with:
           fetch-depth: 0 # the tags and history, to work out the next version
+      - id: gate
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            skip=$(git diff --name-only "$BEFORE" HEAD | node scripts/release-needed.mjs)
+            if [ "$skip" = skip=true ]; then
+              echo "has_key=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::Only blog posts changed, so this push does not start a Play release."
+              exit 0
+            fi
+          fi
+          if [ "$HAS_KEY" != true ]; then
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::ANDROID_KEYSTORE_B64 is not set, so the Android release is skipped."
+            exit 0
+          fi
+          echo "has_key=true" >> "$GITHUB_OUTPUT"
       - id: v
-        if: env.HAS_KEY == 'true'
+        if: steps.gate.outputs.has_key == 'true'
         # Semver from the commits since the last release: feat -> minor, anything else -> patch, ! -> major.
         run: |
           version=$(node scripts/next-version.mjs)
@@ -143,6 +167,7 @@ jobs:
   publish:
     name: Android · Play release
     needs: [version, build]
+    if: needs.version.outputs.has_key == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
