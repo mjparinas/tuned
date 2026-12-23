@@ -26,7 +26,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.util.zip.GZIPInputStream
 
 /**
  * What the account says about Premium on its devices (docs/decisions/accounts.md): this device's [seat] ("active",
@@ -169,8 +171,8 @@ class TunedAccount(
 
     /**
      * The copy of a playlist's channels and guide kept in the account ([com.tunedplayer.app.core.ChannelShare], JSON),
-     * or null when there is none. For a device whose first download from the provider failed. Throws [IOException]
-     * when the server can't be asked.
+     * or null when there is none. For a device whose first download from the provider failed. The server sends the
+     * copy gzipped; [call] unpacks it when the body is still gzip. Throws [IOException] when the server can't be asked.
      */
     suspend fun channelList(playlistId: String): String? {
         val request = signedIn(Request.Builder().url(url("api/account/channels?playlist=$playlistId")).get())
@@ -250,8 +252,8 @@ class TunedAccount(
     }
 
     /**
-     * A playlist's VOD catalog part kept in the account (gzipped JSON bytes decoded to text by OkHttp when the server
-     * sends Content-Encoding), or null when there is none.
+     * A playlist's VOD catalog part kept in the account, or null when there is none. The server sends the copy
+     * gzipped; [call] unpacks it when the body is still gzip.
      */
     suspend fun catalogList(
         playlistId: String,
@@ -365,7 +367,7 @@ class TunedAccount(
             val answer =
                 Answer(
                     response.code,
-                    response.body.string(),
+                    accountAnswerText(response.body.bytes()),
                     CloudSync.backupVersion(response.header("X-Backup-Version"), response.header("ETag")),
                 )
             if (answer.status == HTTP_UNAUTHORIZED && request.header("Authorization") != null) {
@@ -482,3 +484,22 @@ class TunedAccount(
         val GZIP = "application/gzip".toMediaType()
     }
 }
+
+/**
+ * An account answer as text. The channel list and VOD catalog are stored gzipped and sent with
+ * `Content-Encoding: gzip`; OkHttp unpacks that when the header arrives. Some paths leave the gzip
+ * bytes in the body, and reading those as UTF-8 made the first download log "Couldn't read the
+ * account's channel list". Unpack by the gzip magic, as guides already are ([com.tunedplayer.app.core.Streams]).
+ */
+internal fun accountAnswerText(bytes: ByteArray): String {
+    val plain =
+        if (bytes.size >= 2 && bytes[0] == GZIP_MAGIC_0 && bytes[1] == GZIP_MAGIC_1) {
+            GZIPInputStream(ByteArrayInputStream(bytes)).use { it.readBytes() }
+        } else {
+            bytes
+        }
+    return plain.decodeToString()
+}
+
+private const val GZIP_MAGIC_0 = 0x1f.toByte()
+private const val GZIP_MAGIC_1 = 0x8b.toByte()
