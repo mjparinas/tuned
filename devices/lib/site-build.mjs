@@ -278,7 +278,7 @@ export const byDate = (a, b) =>
 const DROP_TYPES = new Set(["ci", "test", "docs", "chore", "build", "refactor", "style", "revert"]);
 // Work that only the developer or the server's admin sees.
 const BEHIND_THE_SCENES =
-    /\b(admin|cloudflare|wrangler|github|ci|decision record|smoke test|lint|baseline profile|commit hash)\b|^promote |^bring main|^bump |^merge |first contribution/i;
+    /\b(admin|cloudflare|wrangler|github|ci|decision record|smoke test|lint|baseline profile|commit hash)\b|^promote |^bring main|^bring the what's new|^bump |^merge |first contribution/i;
 
 /** One line of GitHub's generated notes or `git log` ("* feat: x (#1) by @y in url") as { type, text }, or null. */
 export function noteLine(line) {

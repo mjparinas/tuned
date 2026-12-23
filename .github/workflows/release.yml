@@ -211,14 +211,18 @@ jobs:
         # The one post commit lands on main and on staging, so both histories share it and a later promotion merges
         # cleanly. staging gets it too, so a change to the site's header or footer there regenerates the post's page
         # with every other page (2026-12-15: posts that were only on main kept the old header and failed the site check
-        # after a promotion). With an admin PROMOTE_TOKEN both are direct pushes. Without it, each is a pull request
-        # that auto-merges when "CI passed" is green, and this step starts that CI itself (workflow_dispatch), because a
-        # pull request opened with GITHUB_TOKEN starts none, as promote-staging.yml does. Only for releases from main.
+        # after a promotion). With an admin PROMOTE_TOKEN both can be direct pushes that bypass the ruleset. When that
+        # push is refused, each is a pull request that auto-merges when "CI passed" is green, and this step starts that
+        # CI itself (workflow_dispatch), because a pull request opened with GITHUB_TOKEN starts none, as
+        # promote-staging.yml does. The pull request, the merge and the CI dispatch use GITHUB_TOKEN: PROMOTE_TOKEN is
+        # a PAT that can bypass the ruleset and cannot createPullRequest (2026-12-22: 3.2.1 and 3.2.2's posts stayed on
+        # their branches). Only for releases from main.
         if: ${{ !inputs.bundle_only && github.ref == 'refs/heads/main' }}
         continue-on-error: true
         env:
-          # Admin PAT bypasses the ruleset; GITHUB_TOKEN falls back to pull requests.
-          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
+          # PAT is only for the ruleset-bypass push. Pull requests use GITHUB_TOKEN.
+          GH_TOKEN: ${{ github.token }}
+          PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
           HAS_PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN != '' }}
           TAG: v${{ needs.version.outputs.version }}
         run: |
@@ -237,9 +241,12 @@ jobs:
 
           # Lands the branch checked out now on $1 (main or staging): a direct push with PROMOTE_TOKEN, otherwise a
           # pull request with auto-merge (a merge commit, so the post commit itself reaches the branch) and its CI.
+          # origin is GITHUB_TOKEN from checkout, which the ruleset refuses on main and staging.
           land() {
             local base=$1 branch=$2 title=$3
-            if [ "$HAS_PROMOTE_TOKEN" = true ] && git push origin "HEAD:$base"; then
+            if [ "$HAS_PROMOTE_TOKEN" = true ] && \
+              git -c http.https://github.com/.extraheader= \
+                push "https://x-access-token:${PROMOTE_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:$base"; then
               echo "::notice::Pushed the What's new post to $base."
               return 0
             fi
