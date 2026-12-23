@@ -6,6 +6,8 @@ import com.tunedplayer.app.BuildConfig
 import com.tunedplayer.app.core.ReleaseTag
 import com.tunedplayer.app.diagnostics.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -97,7 +100,12 @@ class PlayStoreUpdates(
         return if (code > installedCode) State.Available(version) else State.UpToDate
     }
 
-    private fun download(): String? {
+    /**
+     * Settings and coming to the front call [check] from the screen thread. A blocking OkHttp call there is
+     * `NetworkOnMainThreadException` on a phone, which this used to treat as Play being unreachable. The listing
+     * request runs on [Dispatchers.IO], and leaving the screen cancels it.
+     */
+    private suspend fun download(): String? = withContext(Dispatchers.IO) {
         val request =
             Request
                 .Builder()
@@ -105,8 +113,10 @@ class PlayStoreUpdates(
                 .header("User-Agent", "Mozilla/5.0")
                 .header("Accept-Language", "en-US")
                 .build()
-        return try {
-            http.newCall(request).execute().use { response ->
+        val call = http.newCall(request)
+        val cancel = coroutineContext[Job]?.invokeOnCompletion { cause -> if (cause != null) call.cancel() }
+        try {
+            call.execute().use { response ->
                 if (!response.isSuccessful) {
                     AppLog.w(TAG, "Google Play answered ${response.code}")
                     null
@@ -115,8 +125,11 @@ class PlayStoreUpdates(
                 }
             }
         } catch (e: IOException) {
+            currentCoroutineContext().ensureActive()
             AppLog.w(TAG, "Couldn't reach Google Play", e)
             null
+        } finally {
+            cancel?.dispose()
         }
     }
 

@@ -1,6 +1,7 @@
 package com.tunedplayer.app.updates
 
 import android.app.Application
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -12,9 +13,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The Play listing check: a newer version on the page, the same version, and a page that doesn't name one. */
 @RunWith(RobolectricTestRunner::class)
@@ -55,9 +59,30 @@ class PlayStoreUpdatesTest {
         assertEquals(PlayStoreUpdates.State.Failed, updates.check(force = true))
     }
 
-    private fun updates(installedCode: Int) = PlayStoreUpdates(
+    @Test
+    fun theListingRequestLeavesTheScreenThread() {
+        assertEquals(Looper.getMainLooper(), Looper.myLooper(), "the test runs on the screen thread")
+        val onMain = AtomicBoolean(false)
+        val http =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    if (Looper.myLooper() == Looper.getMainLooper()) onMain.set(true)
+                    chain.proceed(chain.request())
+                }.build()
+        server.enqueue(MockResponse(body = page("3.2.0")))
+        val updates = updates(installedCode = 3_001_002, http = http)
+        runBlocking { assertIs<PlayStoreUpdates.State.Available>(updates.check(force = true)) }
+        assertFalse(onMain.get(), "the Play listing was asked on the screen thread")
+        assertTrue(updates.state.value is PlayStoreUpdates.State.Available)
+    }
+
+    private fun updates(
+        installedCode: Int,
+        http: OkHttpClient = OkHttpClient(),
+    ) = PlayStoreUpdates(
         app,
-        OkHttpClient(),
+        http,
         listing = server.url("/store").toString(),
         installedCode = installedCode,
         enabled = true,
