@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -86,6 +87,7 @@ import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.details.BackdropTitleLogo
 import com.tunedplayer.app.ui.details.DetailsBackdrop
 import com.tunedplayer.app.ui.details.DetailsBody
+import com.tunedplayer.app.ui.details.DetailsCredits
 import com.tunedplayer.app.ui.details.DetailsViewModel
 import com.tunedplayer.app.ui.details.MetaLine
 import com.tunedplayer.app.ui.details.ScoreBadges
@@ -326,9 +328,8 @@ private fun PhoneShowDetails(
 ) {
     val poster = metadata?.poster ?: episodes.firstOrNull()?.logo
     val shown = episodes.filter { season == null || (it.season ?: 1) == season }
-    // Hero, summary, cast and similar titles first; season tabs sit under them so episodes follow the details
-    // (Melvin, 2026-12-12).
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+    // Hero and summary first, then seasons and episodes, then cast and similar titles so picking an episode comes first.
+    LazyColumn(modifier.fillMaxSize().testTag(SHOW_PAGE_TAG), contentPadding = PaddingValues(vertical = 8.dp)) {
         item(key = "details") {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))) {
@@ -350,14 +351,7 @@ private fun PhoneShowDetails(
                     ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
                 }
                 Spacer(Modifier.height(12.dp))
-                DetailsBody(
-                    metadata,
-                    hasKey,
-                    similar = similar,
-                    onOpenSimilarMovie = onOpenMovie,
-                    onOpenSimilarShow = onOpenShow,
-                    onOpenPerson = onOpenPerson,
-                )
+                DetailsBody(metadata, hasKey, credits = false)
             }
         }
         if (seasons.size > 1) {
@@ -388,6 +382,16 @@ private fun PhoneShowDetails(
                 onToggleWatched = { done -> onToggleWatched(listOf(ep.id), done) },
                 // With one season, the remote starts on its first episode.
                 modifier = if (seasons.size <= 1 && ep.id == shown.first().id) Modifier.startFocus(start) else Modifier,
+            )
+        }
+        item(key = "credits") {
+            DetailsCredits(
+                metadata,
+                similar = similar,
+                onOpenSimilarMovie = onOpenMovie,
+                onOpenSimilarShow = onOpenShow,
+                onOpenPerson = onOpenPerson,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             )
         }
     }
@@ -428,14 +432,14 @@ private fun TvShowPage(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            modifier = Modifier.fillMaxSize().navigationBarsPadding().testTag(SHOW_PAGE_TAG),
         ) {
             // Hero, season tabs and season actions stay one column so the film-style overlap works, then the grid
             // of episode cards begins.
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth()) {
                     // Poster and title sit on the hero's lower edge (not below a full-screen 16:10 band), so the
-                    // name, summary and cast stay above the fold on a short TV.
+                    // name and summary stay above the fold on a short TV.
                     Box(Modifier.fillMaxWidth()) {
                         DetailsBackdrop(metadata?.backdrop ?: metadata?.poster ?: poster, onBack)
                         Row(
@@ -481,14 +485,7 @@ private fun TvShowPage(
                             ShowFavouriteButton(showKey)
                             ShowWatchedButton(episodes.map { it.id }, onToggleWatched)
                         }
-                        DetailsBody(
-                            metadata,
-                            hasKey,
-                            similar = similar,
-                            onOpenSimilarMovie = onOpenMovie,
-                            onOpenSimilarShow = onOpenShow,
-                            onOpenPerson = onOpenPerson,
-                        )
+                        DetailsBody(metadata, hasKey, credits = false)
                         if (seasons.size > 1) {
                             PrimaryScrollableTabRow(
                                 selectedTabIndex = selected.coerceIn(0, seasons.size - 1),
@@ -524,6 +521,16 @@ private fun TvShowPage(
                         } else {
                             Modifier
                         },
+                )
+            }
+            item(key = "credits", span = { GridItemSpan(maxLineSpan) }) {
+                DetailsCredits(
+                    metadata,
+                    similar = similar,
+                    onOpenSimilarMovie = onOpenMovie,
+                    onOpenSimilarShow = onOpenShow,
+                    onOpenPerson = onOpenPerson,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
         }
@@ -743,6 +750,9 @@ private fun EpisodeStill(
 
 private val STILL_WIDTH = 112.dp
 private val TV_EPISODE_CARD_WIDTH = 210.dp
+
+/** The show page's scrolling list of episodes, then Cast. */
+internal const val SHOW_PAGE_TAG = "show_page"
 
 private fun seasonKey(
     tmdbId: Long,

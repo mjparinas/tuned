@@ -393,6 +393,11 @@ function ShowPage({
                     getItemLayout={(_, index) => ({ length: dp(EPISODE_ROW), offset: dp(EPISODE_ROW) * index, index })}
                     initialNumToRender={8}
                     windowSize={5}
+                    ListFooterComponent={
+                        <View style={{ marginTop: dp(8) }}>
+                            <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
+                        </View>
+                    }
                     renderItem={({ item, index }) => (
                         <EpisodeRow
                             episode={item}
@@ -440,10 +445,12 @@ function ShowPage({
                 ) : null}
                 <DetailsStatus state={state} title={title} />
             </View>
-            <View style={{ marginTop: dp(4) }}>
-                <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
-            </View>
             <View style={{ flex: 1, marginTop: dp(4) }}>{list}</View>
+            {!episodes?.length ? (
+                <View style={{ marginTop: dp(4) }}>
+                    <Cast details={details} onOpen={(person) => model.openPerson(person.id, person.name)} />
+                </View>
+            ) : null}
         </View>
     );
 }

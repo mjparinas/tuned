@@ -519,8 +519,9 @@ private fun RatingChip(text: String) {
 }
 
 /**
- * Genres, summary, cast and similar titles in the playlist; in a build without a ratings key, one line saying so.
- * Tapping someone in the cast opens their films and shows; a similar poster opens that title's page.
+ * Genres and summary; on a film page, also the cast and similar titles. A show page leaves [credits] off and draws
+ * [DetailsCredits] after the episodes, so picking an episode comes first. In a build without a ratings key, one line
+ * saying so. Tapping someone in the cast opens their films and shows; a similar poster opens that title's page.
  */
 @Composable
 fun DetailsBody(
@@ -531,6 +532,7 @@ fun DetailsBody(
     onOpenSimilarMovie: (Long) -> Unit = {},
     onOpenSimilarShow: (String, String) -> Unit = { _, _ -> },
     onOpenPerson: (CastMember) -> Unit = {},
+    credits: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (details == null) {
@@ -553,6 +555,31 @@ fun DetailsBody(
             }
         }
         details.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (credits) {
+            DetailsCredits(
+                details,
+                similar = similar,
+                onOpenSimilarMovie = onOpenSimilarMovie,
+                onOpenSimilarShow = onOpenSimilarShow,
+                onOpenPerson = onOpenPerson,
+            )
+        }
+    }
+}
+
+/** Cast, then similar titles in the playlist. A show page puts this after its episodes. */
+@Composable
+fun DetailsCredits(
+    details: Metadata?,
+    modifier: Modifier = Modifier,
+    similar: List<SimilarTitle> = emptyList(),
+    onOpenSimilarMovie: (Long) -> Unit = {},
+    onOpenSimilarShow: (String, String) -> Unit = { _, _ -> },
+    onOpenPerson: (CastMember) -> Unit = {},
+) {
+    if (details == null) return
+    if (details.cast.isEmpty() && similar.isEmpty()) return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (details.cast.isNotEmpty()) {
             Text(stringResource(R.string.details_cast), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             CastRow(details.cast, onOpenPerson)

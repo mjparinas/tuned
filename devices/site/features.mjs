@@ -296,7 +296,7 @@ export const FEATURE_GROUPS = [
             },
             {
                 title: "Similar titles",
-                body: "Related films and shows below Cast on Android, matched to titles in your playlist.",
+                body: "Related films and shows below Cast on Android, after a show's episodes, matched to titles in your playlist.",
             },
             {
                 title: "Download speed at a glance",
