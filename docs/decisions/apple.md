@@ -59,7 +59,7 @@ Shipable on TestFlight for iPhone, iPad and Apple TV:
 4. Movies and Shows browse.
 5. Tuned account (Google + Sign in with Apple) and Premium (StoreKit + account honour).
 
-Then, in order, walk the parity table: guide grid and catch-up, favourites and profiles, search, continue watching, settings sync / backup, MAC portals, media servers, sleep timer, reminders, Trakt/Simkl, OpenSubtitles, and the rest. Apple TV follows the same TV rules as Android TV: focus on the likely choice, overscan margin, up/down between rows, Tuned mark upper left ([TV](tv.md)).
+Then, in order, walk the parity table: guide grid and catch-up, favourites and profiles, search, continue watching, settings sync / backup, MAC portals, media servers, sleep timer, reminders, Trakt/Simkl, OpenSubtitles, and the rest. Apple TV follows the same TV rules as Android TV: focus on the likely choice, overscan margin, up/down between rows, Tuned mark on Home, and on title bars Back and the page title left with the mark on the right ([TV](tv.md)).
 
 ## CI (decided)
 
