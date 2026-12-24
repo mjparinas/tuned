@@ -34,6 +34,16 @@ object AutoReportRules {
     fun whatFor(fileName: String): String = if (FreezeReportFiles.isFreeze(fileName)) WHAT_FREEZE else WHAT_CRASH
 
     /**
+     * After one freeze has already gone up this sitting, later freeze files stay on the device (and in the next
+     * report's last-three list if another send happens) but are not posted again. Each freeze report already carries
+     * the log and the last three saved reports; posting every file filled Reports and used up [DAY_CAP] (2026-12-23).
+     */
+    fun skipFreezeUpload(
+        fileName: String,
+        freezeUploadedThisSession: Boolean,
+    ): Boolean = freezeUploadedThisSession && FreezeReportFiles.isFreeze(fileName)
+
+    /**
      * Whether to send one ERROR digest when the app backgrounds: setting on, ERROR lines this session, no crash or
      * freeze already uploaded this session (those already carry the log), and room under the daily cap.
      */

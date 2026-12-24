@@ -11,6 +11,7 @@ import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
+import com.tunedplayer.app.core.FreezeScreenRules
 import com.tunedplayer.app.core.FreezeWatchdog
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -24,7 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - **After Android closed the app for it.** On Android 11 and newer, Android keeps the reasons the app's last
  *   processes ended. Each "not responding" ending not yet seen is saved on the next start, with Android's own trace.
  *
- * Neither runs while a debugger holds the app paused, which would look like a freeze.
+ * Neither runs while a debugger holds the app paused, which would look like a freeze. After the first screen, a stall
+ * is saved only while Tuned is on screen ([com.tunedplayer.app.core.FreezeScreenRules]).
  */
 object FreezeWatch {
     private const val TAG = "Freeze"
@@ -39,10 +41,16 @@ object FreezeWatch {
     private const val TRACE_CHARS = 20_000
     private val started = AtomicBoolean(false)
     private val firstScreenDrawn = AtomicBoolean(false)
+    private val onScreen = AtomicBoolean(false)
 
     /** The first Activity has resumed: later freezes are hangs of a screen that was already up. */
     fun markScreenDrawn() {
         firstScreenDrawn.set(true)
+    }
+
+    /** Tuned came to the front or left the screen ([FreezeScreenRules]). */
+    fun setOnScreen(on: Boolean) {
+        onScreen.set(on)
     }
 
     fun start(context: Context) {
@@ -66,7 +74,14 @@ object FreezeWatch {
                 } catch (_: InterruptedException) {
                     return@Thread
                 }
-                if (dog.check(SystemClock.uptimeMillis()) && !Debug.isDebuggerConnected()) report(app)
+                val now = SystemClock.uptimeMillis()
+                if (!dog.check(now) || Debug.isDebuggerConnected()) continue
+                if (FreezeScreenRules.shouldReport(firstScreenDrawn.get(), onScreen.get())) {
+                    report(app)
+                } else {
+                    // Leaving the screen can stall the GPU for seconds; that is not a hang of a screen the person sees.
+                    dog.answered(now)
+                }
             }
         }, "freeze-watch")
             .apply {

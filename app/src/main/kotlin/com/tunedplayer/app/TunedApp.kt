@@ -200,6 +200,7 @@ class TunedApp :
             LifecycleEventObserver { _, event ->
                 when (event) {
                     Lifecycle.Event.ON_START -> {
+                        FreezeWatch.setOnScreen(true)
                         container.usage.opened(cold)
                         cold = false
                         container.appScope.launchSafely("Flags") {
@@ -210,6 +211,7 @@ class TunedApp :
                     }
 
                     Lifecycle.Event.ON_STOP -> {
+                        FreezeWatch.setOnScreen(false)
                         container.appScope.launchSafely("Usage") { container.usage.flush() }
                         container.autoReport.onBackground()
                     }
