@@ -47,18 +47,21 @@ class ShowScreenTest {
         val season = app.getString(R.string.season, 1)
         val episode = app.getString(R.string.episode_label, 1)
         val castHeading = app.getString(R.string.details_cast)
+        // Built here, not inside setContent: Lint forbids constructing a ViewModel in a composable, and Compose's
+        // default factory can keep an earlier test's Application, so the page would read that empty database.
+        val vm = ShowViewModel(app)
+        val details = DetailsViewModel(app)
+        val library = LibraryViewModel(app)
         compose.setContent {
             TunedTheme {
-                // Pass this test's Application: Compose's default factory can keep an earlier test's, and the page
-                // would then read that empty database.
                 ShowScreen(
                     showKey = Episodes.showKey("Harbour Town"),
                     title = "Harbour Town",
                     onPlay = {},
                     onBack = {},
-                    vm = ShowViewModel(app),
-                    details = DetailsViewModel(app),
-                    library = LibraryViewModel(app),
+                    vm = vm,
+                    details = details,
+                    library = library,
                 )
             }
         }
