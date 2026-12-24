@@ -543,6 +543,7 @@ export function showPage(s) {
     const all = x.seasons.every((eps, si) => eps.every((_, ei) => s.watched.has(`${x.id}:${si}:${ei}`)));
     const eps = x.seasons[season];
     const newFrom = x.newEpisodes ? x.seasons[x.seasons.length - 1].length - x.newEpisodes : Infinity;
+    const similar = SHOWS.filter((s) => s.id !== x.id && s.genres.some((g) => x.genres.includes(g))).slice(0, 5);
     return `<div class="title-page scroll" data-scroll style="--a:${x.art[0]};--b:${x.art[1]}">
 <div class="backdrop" aria-hidden="true"></div>
 ${btn("back", null, ic("back"), { label: "Back", t: "back", cls: "icon-btn float-back" })}
@@ -568,6 +569,7 @@ ${s.device === "tv" ? "" : btn("downloadSeason", `${x.id}:${season}`, ic("downlo
         })
         .join("")}</ol>
 ${castRow(x)}
+${similar.length ? `<section class="shelf" data-shelf="similar" aria-label="Similar titles"><div class="shelf-head"><span class="shelf-title">Similar titles</span></div><div class="shelf-row">${similar.map((x) => titleCard(s, x, "show", { shelf: "sim", t: `similar-${x.id}` })).join("")}</div></section>` : ""}
 </div>
 </div>`;
 }
