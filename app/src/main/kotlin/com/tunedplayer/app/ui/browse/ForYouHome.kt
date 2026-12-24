@@ -27,11 +27,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -637,13 +640,15 @@ private fun EventCard(
         }
     val sport = Events.sportKind(event.title)
     val palette = sport.palette()
+    var lit by remember { mutableStateOf(false) }
     Column(
         Modifier
             .width(220.dp)
-            .focusGrow()
+            .onFocusChanged { lit = it.hasFocus }
+            .clickable(onClick = onClick)
+            .focusGrow(lit)
             .clip(EventCardShape)
-            .focusRing(EventCardShape, MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick),
+            .focusRing(EventCardShape, MaterialTheme.colorScheme.primary, focused = lit),
     ) {
         Box(
             Modifier

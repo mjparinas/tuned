@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -537,18 +538,19 @@ internal fun ContinueCard(
     val rating = rememberTitleRating(showName ?: row.name, tv = showName != null)
     val hasMenu = !isTelevision()
     var menu by remember { mutableStateOf(false) }
+    var lit by remember { mutableStateOf(false) }
     Column(
         Modifier
             .width(132.dp)
-            .focusGrow()
-            .clip(RoundedCornerShape(12.dp))
-            .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary)
+            .onFocusChanged { lit = it.hasFocus }
             .combinedClickable(
                 onClickLabel = stringResource(R.string.a11y_play),
                 onClick = onClick,
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,
-            ),
+            ).focusGrow(lit)
+            .clip(RoundedCornerShape(12.dp))
+            .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary, focused = lit),
     ) {
         Box(
             Modifier
