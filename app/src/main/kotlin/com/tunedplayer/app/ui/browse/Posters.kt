@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -260,18 +261,20 @@ fun Poster(
     // A TV never opens a long-press menu: OK opens the film or show page, where every action already sits.
     val hasMenu =
         !isTelevision() && (onToggleFavourite != null || onPlayNow != null || extraMenu.isNotEmpty())
+    var lit by remember { mutableStateOf(false) }
     Column(
         modifier
-            .focusGrow()
-            .clip(RoundedCornerShape(10.dp))
-            .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
+            // Clickable outside the grow, so TV bring-into-view reads the layout box, not the 4% grown outline.
+            .onFocusChanged { lit = it.hasFocus }
             .browseClickable(
                 onClick = onClick,
                 hapticFeedbackEnabled = hapticsOn(),
                 onLongClickLabel = if (hasMenu) stringResource(R.string.a11y_more_options) else null,
                 onLongClick = if (hasMenu) ({ menu = true }) else null,
                 onDoubleClick = onDoubleFavourite,
-            ),
+            ).focusGrow(lit)
+            .clip(RoundedCornerShape(10.dp))
+            .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary, focused = lit),
     ) {
         Box {
             val tile =

@@ -43,12 +43,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -571,12 +574,14 @@ private fun TvEpisodeCard(
     modifier: Modifier = Modifier,
 ) {
     val watched = history.isWatched()
+    var lit by remember { mutableStateOf(false) }
     Column(
         modifier
-            .focusGrow()
-            .clip(RoundedCornerShape(10.dp))
-            .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
+            .onFocusChanged { lit = it.hasFocus }
             .clickable(onClick = onClick)
+            .focusGrow(lit)
+            .clip(RoundedCornerShape(10.dp))
+            .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary, focused = lit)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(6.dp),
     ) {
