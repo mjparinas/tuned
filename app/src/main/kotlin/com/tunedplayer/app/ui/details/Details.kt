@@ -571,8 +571,8 @@ fun DetailsBody(
 @Composable
 fun DetailsCredits(
     details: Metadata?,
-    similar: List<SimilarTitle> = emptyList(),
     modifier: Modifier = Modifier,
+    similar: List<SimilarTitle> = emptyList(),
     onOpenSimilarMovie: (Long) -> Unit = {},
     onOpenSimilarShow: (String, String) -> Unit = { _, _ -> },
     onOpenPerson: (CastMember) -> Unit = {},

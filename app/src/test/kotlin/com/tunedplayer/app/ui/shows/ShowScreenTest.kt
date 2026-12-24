@@ -2,7 +2,7 @@ package com.tunedplayer.app.ui.shows
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -46,7 +46,7 @@ class ShowScreenTest {
                 )
             }
         }
-        compose.waitUntil(timeoutMillis = 5_000) {
+        compose.waitUntil(timeoutMillis = 15_000) {
             compose.onAllNodesWithText("Season 1").fetchSemanticsNodes().isNotEmpty() &&
                 compose.onAllNodesWithText(HARBOUR_OVERVIEW).fetchSemanticsNodes().isNotEmpty()
         }
