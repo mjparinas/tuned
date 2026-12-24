@@ -27,9 +27,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -223,13 +227,15 @@ internal fun FavouriteCardView(
     row: FavouriteCard,
     onClick: () -> Unit,
 ) {
+    var lit by remember { mutableStateOf(false) }
     Column(
         Modifier
             .width(112.dp)
-            .focusGrow()
+            .onFocusChanged { lit = it.hasFocus }
+            .clickable(onClick = onClick)
+            .focusGrow(lit)
             .clip(RoundedCornerShape(10.dp))
-            .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick),
+            .focusRing(RoundedCornerShape(10.dp), MaterialTheme.colorScheme.primary, focused = lit),
     ) {
         Box(
             Modifier
