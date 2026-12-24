@@ -258,7 +258,7 @@ Soft, modern-web rounding throughout (Melvin: rounded inputs and buttons). Field
 
 ### Navigation
 
-- Phone: Material bottom bar / tabs for browse. Large screens: rail. TV: focus rings + start focus on the likely action; Tuned mark/name upper-left (`TvBrand` / `BackTopBar`). Website: brand row (channel stack + name) then centred main.
+- Phone: Material bottom bar / tabs for browse. Large screens: rail. TV: focus rings + start focus on the likely action; Tuned mark and name upper-left on Home's rail; title bars keep Back and the page title on the left and the mark alone on the right (`TvBrand` / `BackTopBar`). Website: brand row (channel stack + name) then centred main.
 
 ### Dialogs & Sheets
 

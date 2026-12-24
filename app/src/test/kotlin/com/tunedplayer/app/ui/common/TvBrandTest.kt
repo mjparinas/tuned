@@ -8,7 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import com.tunedplayer.app.data.ThemeMode
 import com.tunedplayer.app.ui.theme.TunedTheme
 import org.junit.Rule
@@ -21,8 +24,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * On a TV, Tuned's mark leads a title bar in the upper left, but only once a screen (Melvin, 2026-11-21), and the
- * system theme there is dark, while an explicit Light still gives light.
+ * On a TV, a title bar keeps Back and the page title on the left and Tuned's mark on the right, but only once a screen
+ * (Melvin, 2026-12-23), and the system theme there is dark, while an explicit Light still gives light.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w853dp-h480dp-land-television-xhdpi")
@@ -31,9 +34,13 @@ class TvBrandTest {
     val compose = createComposeRule()
 
     @Test
-    fun aTitleBarOnATvShowsTheMark() {
+    fun aTitleBarOnATvPutsTheMarkOnTheRight() {
         compose.setContent { MaterialTheme { BackTopBar("Settings", onBack = {}) } }
-        assertEquals(1, compose.onAllNodesWithText("Tuned").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Tuned").fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodesWithContentDescription("Tuned").fetchSemanticsNodes().size)
+        val title = compose.onNodeWithText("Settings").fetchSemanticsNode().boundsInRoot
+        val mark = compose.onNodeWithContentDescription("Tuned").fetchSemanticsNode().boundsInRoot
+        assertTrue(mark.left > title.right, "the mark sits to the right of the page title")
     }
 
     @Test
@@ -44,6 +51,7 @@ class TvBrandTest {
             }
         }
         assertEquals(0, compose.onAllNodesWithText("Tuned").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithContentDescription("Tuned").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -75,6 +83,7 @@ class TvBrandPhoneTest {
     fun aPhoneTitleBarHasNoMark() {
         compose.setContent { MaterialTheme { BackTopBar("Settings", onBack = {}) } }
         assertEquals(0, compose.onAllNodesWithText("Tuned").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithContentDescription("Tuned").fetchSemanticsNodes().size)
     }
 
     @Test
