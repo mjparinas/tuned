@@ -8,9 +8,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.tunedplayer.app.R
 import com.tunedplayer.app.TunedApp
 import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.screenshots.SampleData
+import com.tunedplayer.app.ui.details.DetailsViewModel
+import com.tunedplayer.app.ui.library.LibraryViewModel
 import com.tunedplayer.app.ui.theme.TunedTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -28,35 +34,44 @@ import org.robolectric.annotation.Config
 class ShowScreenTvTest {
     @get:Rule val compose = createComposeRule()
 
+    private val app: TunedApp = ApplicationProvider.getApplicationContext()
+
     @Before
     fun seed() {
-        val app = ApplicationProvider.getApplicationContext<TunedApp>()
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
         runBlocking(Dispatchers.IO) { SampleData.seed(app.container.db) }
     }
 
     @Test
     fun castFollowsTheEpisodesOnATv() {
+        val season = app.getString(R.string.season, 1)
+        val castHeading = app.getString(R.string.details_cast)
         compose.setContent {
             TunedTheme {
+                // Pass this test's Application: Compose's default factory can keep an earlier test's, and the page
+                // would then read that empty database.
                 ShowScreen(
                     showKey = Episodes.showKey("Harbour Town"),
                     title = "Harbour Town",
                     onPlay = {},
                     onBack = {},
+                    vm = ShowViewModel(app),
+                    details = DetailsViewModel(app),
+                    library = LibraryViewModel(app),
                 )
             }
         }
         compose.waitUntil(timeoutMillis = 15_000) {
-            compose.onAllNodesWithText("Season 1").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(season).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Season 1").assertIsDisplayed()
-        val seasons = compose.onNodeWithText("Season 1").fetchSemanticsNode().boundsInRoot
-        val cast = compose.onAllNodesWithText("Cast").fetchSemanticsNodes()
+        compose.onNodeWithText(season).assertIsDisplayed()
+        val seasons = compose.onNodeWithText(season).fetchSemanticsNode().boundsInRoot
+        val cast = compose.onAllNodesWithText(castHeading).fetchSemanticsNodes()
         if (cast.isNotEmpty()) {
             assertTrue(cast.first().boundsInRoot.top >= seasons.bottom)
         }
         compose.onNodeWithTag(SHOW_PAGE_TAG).performScrollToNode(hasText("Mara Ellison"))
-        compose.onNodeWithText("Cast").assertIsDisplayed()
+        compose.onNodeWithText(castHeading).assertIsDisplayed()
         compose.onNodeWithText("Mara Ellison").assertIsDisplayed()
     }
 }
