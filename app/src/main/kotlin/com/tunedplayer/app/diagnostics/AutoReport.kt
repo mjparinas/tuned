@@ -2,6 +2,7 @@ package com.tunedplayer.app.diagnostics
 
 import android.content.Context
 import com.tunedplayer.app.core.AutoReportRules
+import com.tunedplayer.app.core.FreezeReportFiles
 import com.tunedplayer.app.data.SettingsRepository
 import com.tunedplayer.app.work.QuietStart
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ class AutoReport(
 
     @Volatile private var uploadedCrashThisSession = false
 
+    @Volatile private var uploadedFreezeThisSession = false
+
     @Volatile private var digestSentThisSession = false
 
     /** Wire the crash-folder listener and upload anything waiting once the first screen is up. */
@@ -66,6 +69,7 @@ class AutoReport(
     fun forget() {
         attempt(TAG, "Couldn't clear auto-report state") { dir.deleteRecursively() }
         uploadedCrashThisSession = false
+        uploadedFreezeThisSession = false
         digestSentThisSession = false
     }
 
@@ -80,6 +84,10 @@ class AutoReport(
                 if (pending.isEmpty()) return@withContext
                 var room = AutoReportRules.roomLeft(sentToday())
                 for (name in pending) {
+                    if (AutoReportRules.skipFreezeUpload(name, uploadedFreezeThisSession)) {
+                        markUploaded(name)
+                        continue
+                    }
                     if (room <= 0) break
                     val what = AutoReportRules.whatFor(name)
                     val ok = sendCrashOrFreeze(what)
@@ -90,6 +98,7 @@ class AutoReport(
                     markUploaded(name)
                     noteSent()
                     uploadedCrashThisSession = true
+                    if (FreezeReportFiles.isFreeze(name)) uploadedFreezeThisSession = true
                     room--
                     AppLog.i(TAG) { "Sent $what ($name)" }
                 }
