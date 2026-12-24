@@ -23,9 +23,9 @@ const wide = (s) => s.device !== "phone";
 const chName = (s, c) => s.renamed[`c${c.id}`] ?? c.name;
 const profile = (s) => PROFILES.find((p) => p.id === s.profile) ?? PROFILES[0];
 
-/** A screen's top bar with Back, as BackTopBar draws it; on a TV, Tuned's mark leads it. */
+/** A screen's top bar with Back, as BackTopBar draws it; on a TV, Tuned's mark sits on the right. */
 export function topBar(s, title, extra = "") {
-    return `<div class="topbar">${tv(s) ? `<span class="tvbrand"><img src="/icon.svg" alt="" width="22" height="22">Tuned</span>` : ""}${btn("back", null, ic("back"), { label: "Back", t: "back", cls: "icon-btn" })}<span class="topbar-title">${esc(title)}</span>${extra}</div>`;
+    return `<div class="topbar">${btn("back", null, ic("back"), { label: "Back", t: "back", cls: "icon-btn" })}<span class="topbar-title">${esc(title)}</span>${extra}${tv(s) ? `<span class="tvbrand"><img src="/icon.svg" alt="Tuned" width="22" height="22"></span>` : ""}</div>`;
 }
 
 // ---------------------------------------------------------------- Onboarding
