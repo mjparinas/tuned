@@ -1,4 +1,4 @@
-// GET /api/review/playlist — also rewritten from /review/playlist.m3u (docs/decisions/premium.md).
+// GET /api/review/playlist — also rewritten from /review/playlist.m3u and the aliases in review-playlist.mjs.
 import { reviewPlaylistBody, reviewPlaylistHeaders } from "../../lib/review-playlist.mjs";
 
 export function GET() {
