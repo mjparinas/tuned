@@ -50,14 +50,17 @@ private fun Animatable<Float, *>.follow(
 
 /**
  * A clear outline in [color] while the clickable after it has focus, so a TV remote (or a keyboard) shows where it is.
- * Touch never focuses these items, so on a phone nothing changes. Put it before `clickable` in the chain. It fades in
- * and out over [FOCUS_ANIMATION_MS] with ease-out rather than snapping, and snaps in Lighter or reduced motion.
+ * Touch never focuses these items, so on a phone nothing changes. Put it before `clickable` in the chain, unless the
+ * clickable sits outside the grow: then pass [focused] from the clickable, because this node no longer sees that
+ * focus (2026-12-23). It fades in and out over [FOCUS_ANIMATION_MS] with ease-out rather than snapping, and snaps in
+ * Lighter or reduced motion.
  */
 fun Modifier.focusRing(
     shape: Shape,
     color: Color,
     width: Dp = 3.dp,
-): Modifier = this then FocusRingElement(shape, color, width, within = false)
+    focused: Boolean? = null,
+): Modifier = this then FocusRingElement(shape, color, width, within = false, focused = focused)
 
 /**
  * The same outline while anything inside has focus, for a row whose focusable is a child, such as a slider under its
@@ -67,21 +70,23 @@ fun Modifier.focusWithinRing(
     shape: Shape,
     color: Color,
     width: Dp = 3.dp,
-): Modifier = this then FocusRingElement(shape, color, width, within = true)
+): Modifier = this then FocusRingElement(shape, color, width, within = true, focused = null)
 
 private data class FocusRingElement(
     val shape: Shape,
     val color: Color,
     val width: Dp,
     val within: Boolean,
+    val focused: Boolean?,
 ) : ModifierNodeElement<FocusRingNode>() {
-    override fun create() = FocusRingNode(shape, color, width, within)
+    override fun create() = FocusRingNode(shape, color, width, within, focused)
 
     override fun update(node: FocusRingNode) {
         node.shape = shape
         node.color = color
         node.width = width
         node.within = within
+        node.setForced(focused)
         node.invalidateDraw()
     }
 
@@ -91,6 +96,7 @@ private data class FocusRingElement(
         properties["color"] = color
         properties["width"] = width
         properties["within"] = within
+        properties["focused"] = focused
     }
 }
 
@@ -99,21 +105,31 @@ private class FocusRingNode(
     var color: Color,
     var width: Dp,
     var within: Boolean,
+    forced: Boolean?,
 ) : Modifier.Node(),
     CompositionLocalConsumerModifierNode,
     FocusEventModifierNode,
     DrawModifierNode {
-    private var focused = false
+    private var forced = forced
+    private var focused = forced == true
 
     /** How much of the outline shows, 0 to 1; drawing reads it, so each step of the fade redraws. */
-    private var shown = Animatable(0f)
+    private var shown = Animatable(if (focused) 1f else 0f)
+
+    fun setForced(value: Boolean?) {
+        forced = value
+        if (value != null) apply(value)
+    }
 
     override fun onFocusEvent(focusState: FocusState) {
-        val now = if (within) focusState.hasFocus else focusState.isFocused
-        if (now != focused) {
-            focused = now
-            shown.follow(this, if (now) 1f else 0f)
-        }
+        if (forced != null) return
+        apply(if (within) focusState.hasFocus else focusState.isFocused)
+    }
+
+    private fun apply(now: Boolean) {
+        if (now == focused) return
+        focused = now
+        shown.follow(this, if (now) 1f else 0f)
     }
 
     // A list reuses the item for another row: it starts without the outline, not mid-fade.
@@ -139,29 +155,43 @@ private class FocusRingNode(
 /**
  * A poster or card grows a little while the remote is on anything inside it and settles back when it leaves, as a
  * profile's picture does on "Who's watching?", so a move of the remote feels answered (delight audit, 2026-12-05).
- * Put it first in the chain, before `clip`, so the whole card grows rather than its insides. Left off list rows, where
- * the neighbours sit too close. Nothing grows in Lighter or reduced motion, and touch never focuses, so phones are
+ * Put it after the clickable and before `clip`, so the whole card grows rather than its insides, and bring-into-view
+ * still reads the unscaled layout box rather than the grown outline. Pass [focused] from that clickable: this node
+ * sits inside the grow's layer and would otherwise miss the focus (2026-12-23). Left off list rows, where the
+ * neighbours sit too close. Nothing grows in Lighter or reduced motion, and touch never focuses, so phones are
  * unchanged.
  */
-fun Modifier.focusGrow(): Modifier = this then FocusGrowElement
+fun Modifier.focusGrow(focused: Boolean? = null): Modifier = this then FocusGrowElement(focused)
 
-private data object FocusGrowElement : ModifierNodeElement<FocusGrowNode>() {
-    override fun create() = FocusGrowNode()
+private data class FocusGrowElement(
+    val focused: Boolean?,
+) : ModifierNodeElement<FocusGrowNode>() {
+    override fun create() = FocusGrowNode(focused)
 
-    override fun update(node: FocusGrowNode) = Unit
+    override fun update(node: FocusGrowNode) {
+        node.setForced(focused)
+    }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "focusGrow"
+        properties["focused"] = focused
     }
 }
 
-private class FocusGrowNode :
-    Modifier.Node(),
+private class FocusGrowNode(
+    forced: Boolean?,
+) : Modifier.Node(),
     CompositionLocalConsumerModifierNode,
     FocusEventModifierNode,
     LayoutModifierNode {
-    private var focused = false
-    private var scale = Animatable(1f)
+    private var forced = forced
+    private var focused = forced == true
+    private var scale = Animatable(if (focused) FOCUS_GROW else 1f)
+
+    fun setForced(value: Boolean?) {
+        forced = value
+        if (value != null) apply(value)
+    }
 
     override fun onDetach() {
         focused = false
@@ -169,8 +199,13 @@ private class FocusGrowNode :
     }
 
     override fun onFocusEvent(focusState: FocusState) {
-        if (focusState.hasFocus == focused) return
-        focused = focusState.hasFocus
+        if (forced != null) return
+        apply(focusState.hasFocus)
+    }
+
+    private fun apply(now: Boolean) {
+        if (now == focused) return
+        focused = now
         val still = stillMotion(currentValueOf(LocalContext))
         val to = if (focused && !still) FOCUS_GROW else 1f
         scale.follow(this, to)

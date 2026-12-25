@@ -66,12 +66,12 @@ class SettingsScreenshots : Screenshots() {
     @Config(qualifiers = TABLET)
     fun settingsTablet() = shot("settings-tablet", SettingsRoute, wait = text(R.string.settings_playback))
 
-    /** Settings on a TV with the theme left at the system default, which is dark there, and Tuned's mark top left. */
+    /** Settings on a TV with the theme left at the system default, which is dark there, and Tuned's mark top right. */
     @Test
     @Config(qualifiers = TV)
     fun settingsOnTv() = shot("settings-tv", SettingsRoute, wait = text(R.string.settings_playback), settings = AppSettings())
 
-    /** The same with Light picked in Appearance: the mark and name still read. */
+    /** The same with Light picked in Appearance: the mark still reads. */
     @Test
     @Config(qualifiers = TV)
     fun settingsOnTvLight() = shot("settings-tv-light", SettingsRoute, wait = text(R.string.settings_playback), settings = LIGHT)

@@ -1,6 +1,5 @@
 package com.tunedplayer.app.ui.common
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -11,7 +10,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,17 +30,18 @@ fun BackTopBar(
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // On a TV, Tuned's mark leads the bar in the upper left, unless the screen already shows it (Home's rail).
-                if (isTelevision() && !LocalTvBrandShown.current) TvBrand(stacked = false)
-                if (onBack != null) {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
             }
         },
-        actions = actions,
+        actions = {
+            actions()
+            // On a TV the mark sits in the upper right, so Back and the title keep the left (Melvin, 2026-12-23).
+            // Home's rail already shows it, so a bar inside that screen leaves it out.
+            if (isTelevision() && !LocalTvBrandShown.current) TvBrand(stacked = false)
+        },
         colors =
             if (transparent) {
                 TopAppBarDefaults.topAppBarColors(

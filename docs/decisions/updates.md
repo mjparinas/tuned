@@ -12,7 +12,7 @@ Play App Signing's key (`1B:D7…`) is not the upload key that signed the old si
 
 ## Checking the Play Store
 
-Settings › About › **Check for updates** asks the public Play listing (`updates/PlayStoreUpdates.kt`) and says what it found: checking, up to date, a newer version on Google Play, or that Play could not be reached. A newer version opens the Play listing. The same check runs when Tuned comes to the front, at most once an hour, and after a background refresh, when a notification says a newer version is on Google Play. The listing page embeds the current version; the check reads that. `PlayStoreUpdatesTest` covers a newer listing, the same version, and a page that names none.
+Settings › About › **Check for updates** asks the public Play listing (`updates/PlayStoreUpdates.kt`) and says what it found: checking, up to date, a newer version on Google Play, or that Play could not be reached. A newer version opens the Play listing. The same check runs when Tuned comes to the front, at most once an hour, and after a background refresh, when a notification says a newer version is on Google Play. The listing page embeds the current version; the check reads that. The listing request runs off the screen thread: Settings and coming to the front call it from there, and Android refuses a network call on that thread, which used to show as Play being unreachable. `PlayStoreUpdatesTest` covers a newer listing, the same version, a page that names none, and that the request leaves the screen thread.
 
 Debug builds do not check on their own. The Amazon build does not ask Play. `min_version_code` from the admin still asks Play even when Check for updates is off.
 

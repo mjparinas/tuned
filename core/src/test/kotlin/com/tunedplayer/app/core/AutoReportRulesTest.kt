@@ -32,6 +32,14 @@ class AutoReportRulesTest {
     }
 
     @Test
+    fun laterFreezesThisSittingAreNotUploadedAgain() {
+        assertFalse(AutoReportRules.skipFreezeUpload("freeze-1.txt", freezeUploadedThisSession = false))
+        assertTrue(AutoReportRules.skipFreezeUpload("freeze-1.txt", freezeUploadedThisSession = true))
+        assertTrue(AutoReportRules.skipFreezeUpload("freeze-startup-1.txt", freezeUploadedThisSession = true))
+        assertFalse(AutoReportRules.skipFreezeUpload("crash-1.txt", freezeUploadedThisSession = true))
+    }
+
+    @Test
     fun shouldDigestNeedsErrorsRoomAndNoCrashThisSession() {
         assertTrue(AutoReportRules.shouldDigest(enabled = true, hadErrors = true, uploadedCrashOrFreezeThisSession = false, roomLeft = 1))
         assertFalse(AutoReportRules.shouldDigest(enabled = false, hadErrors = true, uploadedCrashOrFreezeThisSession = false, roomLeft = 1))

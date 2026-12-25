@@ -42,6 +42,21 @@ test("download redirects to Google Play and unknown API paths 404", async () => 
     assert.equal(await asset.text(), "account");
 });
 
+test("the Play review playlist answers on .m3u and the short aliases", async () => {
+    bindWorkerEnv({ TUNED_ENV: "preview" });
+    for (const path of ["/review/playlist.m3u", "/review/playlist.m3u8", "/review/playlist"]) {
+        const answer = await worker.fetch(new Request(`https://www.tunedplayer.com${path}`), {
+            ASSETS: { fetch: async () => new Response("asset") },
+        });
+        assert.equal(answer.status, 200, path);
+        assert.match(await answer.text(), /^#EXTM3U/);
+    }
+    const missing = await worker.fetch(new Request("https://www.tunedplayer.com/review/other"), {
+        ASSETS: { fetch: async () => new Response("asset") },
+    });
+    assert.equal(missing.status, 404);
+});
+
 test("page CSP allows Cloudflare Web Analytics and refuses inline scripts", async () => {
     bindWorkerEnv({ TUNED_ENV: "preview" });
     const page = await worker.fetch(new Request("https://www.tunedplayer.com/"), {

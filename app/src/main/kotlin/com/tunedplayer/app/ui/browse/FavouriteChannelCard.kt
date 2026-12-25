@@ -13,8 +13,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,13 +37,15 @@ internal fun FavouriteChannelCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var lit by remember { mutableStateOf(false) }
     Column(
         modifier
             .width(200.dp)
-            .focusGrow()
+            .onFocusChanged { lit = it.hasFocus }
+            .clickable(onClick = onClick)
+            .focusGrow(lit)
             .clip(CardShape)
-            .focusRing(CardShape, MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick),
+            .focusRing(CardShape, MaterialTheme.colorScheme.primary, focused = lit),
     ) {
         Box(
             Modifier

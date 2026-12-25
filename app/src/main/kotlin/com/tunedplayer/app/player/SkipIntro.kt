@@ -1,14 +1,19 @@
 package com.tunedplayer.app.player
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.annotation.VisibleForTesting
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
@@ -20,6 +25,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.IntroStore
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.diagnostics.launchSafely
+import com.tunedplayer.app.ui.common.stillMotion
 import com.tunedplayer.app.ui.theme.playerAccent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -155,13 +161,53 @@ private const val SKIP_BACKGROUND = 0x99000000.toInt()
 
 /**
  * Where Skip intro / Skip credits sit. Low on a bare picture (Melvin, 2026-12-15: the old mid-height placement looked
- * odd); raised above the seek bar when the player chrome is up.
+ * odd); raised above the seek bar when the player chrome is up. The move eases over [MOVE_MS] (Melvin, 2026-12-23),
+ * matching Media3's own 250 ms show and hide of the controls.
  */
 internal object SkipPlacement {
     const val BOTTOM_BARE_DP = 32
     const val BOTTOM_CONTROLS_DP = 112
 
+    /** Same as Media3's `DURATION_FOR_SHOWING_ANIMATION_MS` / `DURATION_FOR_HIDING_ANIMATION_MS`. */
+    const val MOVE_MS = 250L
+
+    /** CSS ease-out, the same curve as [com.tunedplayer.app.ui.common.FocusEase]. */
+    val MOVE_EASE = PathInterpolator(0f, 0f, 0.58f, 1f)
+
     fun bottomDp(controlsVisible: Boolean): Int = if (controlsVisible) BOTTOM_CONTROLS_DP else BOTTOM_BARE_DP
+}
+
+/** In-flight ease of a skip button's bottom margin, kept on the view so Skip intro and Skip credits share it. */
+private class SkipBottomMotion {
+    var target: Int? = null
+    var animator: ValueAnimator? = null
+}
+
+private fun View.skipMotion(): SkipBottomMotion {
+    val existing = getTag(R.id.skip_bottom_motion) as? SkipBottomMotion
+    if (existing != null) return existing
+    return SkipBottomMotion().also { setTag(R.id.skip_bottom_motion, it) }
+}
+
+private fun View.applySkipBottom(margin: Int) {
+    val params = layoutParams as? FrameLayout.LayoutParams ?: return
+    if (params.bottomMargin == margin) return
+    params.bottomMargin = margin
+    layoutParams = params
+}
+
+/** Jump to the last requested spot, so a hidden button appears already in place next time. */
+internal fun View.settleSkipBottom() {
+    val motion = getTag(R.id.skip_bottom_motion) as? SkipBottomMotion ?: return
+    motion.animator?.cancel()
+    motion.animator = null
+    motion.target?.let { applySkipBottom(it) }
+}
+
+/** Finish a running ease at once, for tests. */
+@VisibleForTesting
+internal fun View.finishSkipMove() {
+    (getTag(R.id.skip_bottom_motion) as? SkipBottomMotion)?.animator?.end()
 }
 
 /** The look Skip intro and Skip credits share: a quiet outlined label over the picture, hidden until it applies. */
@@ -202,15 +248,44 @@ internal fun skipButton(
  */
 internal fun View.setSkipVisible(show: Boolean) {
     val appearing = show && !isVisible
+    if (!show) settleSkipBottom()
     visibility = if (show) View.VISIBLE else View.GONE
     if (appearing) requestFocus()
 }
 
-/** Raise above the seek bar when [controlsVisible], otherwise sit low on the bare picture. */
+/**
+ * Raise above the seek bar when [controlsVisible], otherwise sit low on the bare picture. A visible button eases to
+ * the new spot; a hidden one, Lighter mode and Remove animations jump.
+ */
 internal fun View.setSkipBottom(controlsVisible: Boolean) {
     val params = layoutParams as? FrameLayout.LayoutParams ?: return
-    params.bottomMargin = (SkipPlacement.bottomDp(controlsVisible) * resources.displayMetrics.density).toInt()
-    layoutParams = params
+    val target = (SkipPlacement.bottomDp(controlsVisible) * resources.displayMetrics.density).toInt()
+    val motion = skipMotion()
+    motion.target = target
+    motion.animator?.cancel()
+    motion.animator = null
+    val from = params.bottomMargin
+    if (from == target || !isVisible || stillMotion(context)) {
+        applySkipBottom(target)
+        return
+    }
+    val animator =
+        ValueAnimator.ofInt(from, target).apply {
+            duration = SkipPlacement.MOVE_MS
+            interpolator = SkipPlacement.MOVE_EASE
+            addUpdateListener {
+                applySkipBottom(it.animatedValue as Int)
+            }
+            addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        if (motion.animator === animation) motion.animator = null
+                    }
+                },
+            )
+        }
+    motion.animator = animator
+    animator.start()
 }
 
 /** Bottom right; starts low until [SkipIntro.onControls] raises it with the chrome. */

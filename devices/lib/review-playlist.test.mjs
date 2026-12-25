@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewPlaylistBody, reviewPlaylistHeaders } from "./review-playlist.mjs";
+import { isReviewPlaylistPath, reviewPlaylistBody, reviewPlaylistHeaders } from "./review-playlist.mjs";
 
 test("the Play review playlist is a small public M3U with live and film demos", () => {
     const body = reviewPlaylistBody();
@@ -12,6 +12,14 @@ test("the Play review playlist is a small public M3U with live and film demos", 
     assert.match(body, /sintel\/trailer\.mp4/);
     assert.match(body, /tears-of-steel/);
     assert.equal((body.match(/^https:\/\//gm) || []).length, 4);
+});
+
+test("Play reviewers can open the review playlist without the .m3u suffix", () => {
+    for (const path of ["/review/playlist.m3u", "/review/playlist.m3u8", "/review/playlist", "/review/playlist.m3u/"]) {
+        assert.equal(isReviewPlaylistPath(path), true, path);
+    }
+    assert.equal(isReviewPlaylistPath("/review"), false);
+    assert.equal(isReviewPlaylistPath("/review/playlist.txt"), false);
 });
 
 test("the review playlist answer is cacheable M3U and not indexed", () => {

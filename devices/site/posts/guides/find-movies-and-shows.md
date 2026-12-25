@@ -47,7 +47,7 @@ Poster stars and Top rated sorting use **TMDB**, so their number need not match 
 
 Tap an actor to browse their other films and shows, with titles in your playlist marked. For you can also bring back related titles through **Because you watched…** and **More with…** shelves.
 
-On a film or show page, **Similar titles** lists related titles below Cast when Tuned can match them to your playlist. Empty shelves mean there are no matches yet or the details have not loaded — not that the playlist failed.
+On a film page, **Similar titles** lists related titles below Cast when Tuned can match them to your playlist. On a show page the same row sits under Cast, after the episodes. Empty shelves mean there are no matches yet or the details have not loaded — not that the playlist failed.
 
 ## One title, with a choice of sources
 

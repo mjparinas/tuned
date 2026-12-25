@@ -46,10 +46,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -515,8 +519,9 @@ private fun RatingChip(text: String) {
 }
 
 /**
- * Genres, summary, cast and similar titles in the playlist; in a build without a ratings key, one line saying so.
- * Tapping someone in the cast opens their films and shows; a similar poster opens that title's page.
+ * Genres and summary; on a film page, also the cast and similar titles. A show page leaves [credits] off and draws
+ * [DetailsCredits] after the episodes, so picking an episode comes first. In a build without a ratings key, one line
+ * saying so. Tapping someone in the cast opens their films and shows; a similar poster opens that title's page.
  */
 @Composable
 fun DetailsBody(
@@ -527,6 +532,7 @@ fun DetailsBody(
     onOpenSimilarMovie: (Long) -> Unit = {},
     onOpenSimilarShow: (String, String) -> Unit = { _, _ -> },
     onOpenPerson: (CastMember) -> Unit = {},
+    credits: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (details == null) {
@@ -549,6 +555,31 @@ fun DetailsBody(
             }
         }
         details.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        if (credits) {
+            DetailsCredits(
+                details,
+                similar = similar,
+                onOpenSimilarMovie = onOpenSimilarMovie,
+                onOpenSimilarShow = onOpenSimilarShow,
+                onOpenPerson = onOpenPerson,
+            )
+        }
+    }
+}
+
+/** Cast, then similar titles in the playlist. A show page puts this after its episodes. */
+@Composable
+fun DetailsCredits(
+    details: Metadata?,
+    modifier: Modifier = Modifier,
+    similar: List<SimilarTitle> = emptyList(),
+    onOpenSimilarMovie: (Long) -> Unit = {},
+    onOpenSimilarShow: (String, String) -> Unit = { _, _ -> },
+    onOpenPerson: (CastMember) -> Unit = {},
+) {
+    if (details == null) return
+    if (details.cast.isEmpty() && similar.isEmpty()) return
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (details.cast.isNotEmpty()) {
             Text(stringResource(R.string.details_cast), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             CastRow(details.cast, onOpenPerson)
@@ -565,13 +596,15 @@ internal fun CastRow(
     val shape = RoundedCornerShape(12.dp)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(cast) { person ->
+            var lit by remember { mutableStateOf(false) }
             Column(
                 Modifier
                     .width(84.dp)
-                    .focusGrow()
-                    .focusRing(shape, MaterialTheme.colorScheme.primary)
-                    .clip(shape)
+                    .onFocusChanged { lit = it.hasFocus }
                     .clickable(onClickLabel = stringResource(R.string.person_open, person.name)) { onOpen(person) }
+                    .focusGrow(lit)
+                    .focusRing(shape, MaterialTheme.colorScheme.primary, focused = lit)
+                    .clip(shape)
                     .padding(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

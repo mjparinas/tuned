@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -51,6 +53,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -58,12 +61,17 @@ import kotlinx.coroutines.withContext
  * a QR code of the website's page for it; the person signs in with Google there and the relay hands this device a
  * one-time code, which [TunedAccount.signIn] swaps for its own token. The same on a phone and a TV remote, with no
  * Google sign-in in the app. Shared by Settings and the welcome screen's Restore from your Tuned account.
+ *
+ * On a phone the person leaves for the browser to sign in, and Android 15 cuts a backgrounded app's network seconds
+ * later, so nothing is asked of the server until Tuned is back on screen ([onScreen]).
  */
 class AccountSignIn(
     private val scope: CoroutineScope,
     private val relay: TvRelay,
     private val account: TunedAccount,
-    /** Signed in: the dialog has closed. */
+    /** Returns once Tuned is on screen. */
+    private val onScreen: suspend () -> Unit = ::awaitOnScreen,
+    /** Signed in: the dialog has closed, and Tuned is on screen. */
     private val onSignedIn: suspend () -> Unit,
 ) {
     sealed interface State {
@@ -109,8 +117,10 @@ class AccountSignIn(
                         }
 
                         else -> {
+                            onScreen()
                             if (account.signIn(link)) {
                                 stateFlow.value = null
+                                onScreen()
                                 onSignedIn()
                             } else {
                                 stateFlow.value = State.Failed
@@ -128,6 +138,7 @@ class AccountSignIn(
         var misses = 0
         while (System.currentTimeMillis() < until) {
             delay(POLL_MS)
+            onScreen()
             when (val taken = relay.take(code)) {
                 is TvRelay.Taken.Linked -> return taken.link
 
@@ -153,6 +164,13 @@ class AccountSignIn(
         const val MARGIN_SECONDS = 5
         const val MAX_MISSES = 5
     }
+}
+
+private suspend fun awaitOnScreen() {
+    ProcessLifecycleOwner
+        .get()
+        .lifecycle.currentStateFlow
+        .first { it.isAtLeast(Lifecycle.State.STARTED) }
 }
 
 class TunedAccountViewModel(

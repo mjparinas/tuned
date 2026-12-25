@@ -247,7 +247,8 @@ object SampleData {
                     // Seeds the For you hero meta line (kind · genre · year · runtime · age badge).
                     genres = genre,
                     runtime = if (featured) "45m" else null,
-                    cast = "",
+                    // Harbour Town's page shows Cast after the episodes; the other shows keep an empty row.
+                    cast = if (featured) HARBOUR_CAST else "",
                     trailer = null,
                     fetchedAt = now,
                     // A drawn title logo over Harbour Town's hero, as TMDB's clearlogos are; the other shows keep text.
@@ -377,6 +378,10 @@ object SampleData {
             "Kitchen Rules" to "Home cooks trade kitchens and judge each other's weeknight dinners.",
             "Signal & Noise" to "Engineers race to decode a signal that should not exist.",
         )
+
+    /** Made-up Harbour Town cast, tab-separated like TMDB rows kept on the device. */
+    private const val HARBOUR_CAST =
+        "Mara Ellison\tHarbour master\t\t11\nJon Pell\tThe ferry man\t\t12\nAda Quinn\tNight clerk\t\t13"
 
     val schedule =
         listOf(
