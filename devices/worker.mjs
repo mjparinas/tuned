@@ -41,6 +41,7 @@ import * as tvCode from "./api/tv/code.mjs";
 import * as seatsDeactivate from "./api/seats/deactivate.mjs";
 import * as seatsActivate from "./api/seats/activate.mjs";
 import * as reviewPlaylist from "./api/review/playlist.mjs";
+import { isReviewPlaylistPath } from "./lib/review-playlist.mjs";
 import * as report from "./api/report.mjs";
 import * as pv from "./api/pv.mjs";
 import * as orderRemove from "./api/order/remove.mjs";
@@ -193,7 +194,7 @@ async function dispatch(request) {
     if (url.pathname === "/download") {
         return Response.redirect("https://play.google.com/store/apps/details?id=com.tunedplayer.app", 302);
     }
-    if (url.pathname === "/review/playlist.m3u") {
+    if (isReviewPlaylistPath(url.pathname)) {
         return withApiHeaders(await reviewPlaylist.GET());
     }
     if (url.pathname === "/api/cron/redis-import" && request.method === "POST") {

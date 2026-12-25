@@ -17,6 +17,24 @@ https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tear
 `;
 }
 
+/**
+ * Paths that serve the Play review playlist. Reviewers (and Play's lab) sometimes drop `.m3u` or type `.m3u8`;
+ * those used to 404 and leave the catalogue empty (open report, 2026-12-22).
+ */
+export const REVIEW_PLAYLIST_PATHS = new Set([
+    "/review/playlist.m3u",
+    "/review/playlist.m3u/",
+    "/review/playlist.m3u8",
+    "/review/playlist.m3u8/",
+    "/review/playlist",
+    "/review/playlist/",
+]);
+
+/** True when [pathname] should answer with the review M3U. */
+export function isReviewPlaylistPath(pathname) {
+    return REVIEW_PLAYLIST_PATHS.has(pathname);
+}
+
 /** Headers for GET /api/review/playlist (and the /review/playlist.m3u rewrite). */
 export function reviewPlaylistHeaders() {
     return {

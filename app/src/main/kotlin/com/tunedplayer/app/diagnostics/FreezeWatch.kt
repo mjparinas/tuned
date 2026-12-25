@@ -11,6 +11,7 @@ import android.os.Process
 import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
+import com.tunedplayer.app.core.FreezeGpuRules
 import com.tunedplayer.app.core.FreezeScreenRules
 import com.tunedplayer.app.core.FreezeWatchdog
 import java.util.concurrent.atomic.AtomicBoolean
@@ -26,7 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   processes ended. Each "not responding" ending not yet seen is saved on the next start, with Android's own trace.
  *
  * Neither runs while a debugger holds the app paused, which would look like a freeze. After the first screen, a stall
- * is saved only while Tuned is on screen ([com.tunedplayer.app.core.FreezeScreenRules]).
+ * is saved only while Tuned is on screen ([com.tunedplayer.app.core.FreezeScreenRules]). On an emulator, a stall whose
+ * screen thread is only waiting in `HardwareRenderer` is dropped too ([com.tunedplayer.app.core.FreezeGpuRules]).
  */
 object FreezeWatch {
     private const val TAG = "Freeze"
@@ -76,10 +78,10 @@ object FreezeWatch {
                 }
                 val now = SystemClock.uptimeMillis()
                 if (!dog.check(now) || Debug.isDebuggerConnected()) continue
-                if (FreezeScreenRules.shouldReport(firstScreenDrawn.get(), onScreen.get())) {
+                if (shouldSave()) {
                     report(app)
                 } else {
-                    // Leaving the screen can stall the GPU for seconds; that is not a hang of a screen the person sees.
+                    // Leaving the screen, or an emulator stuck in the GPU, can sit for seconds without a hung screen.
                     dog.answered(now)
                 }
             }
@@ -89,6 +91,18 @@ object FreezeWatch {
                 priority = Thread.MIN_PRIORITY
             }.start()
     }
+
+    private fun shouldSave(): Boolean {
+        if (!FreezeScreenRules.shouldReport(firstScreenDrawn.get(), onScreen.get())) return false
+        val frames =
+            Looper
+                .getMainLooper()
+                .thread.stackTrace
+                .map { it.toString() }
+        return !FreezeGpuRules.ignoreEmulatorGpuWait(emulator(), firstScreenDrawn.get(), frames)
+    }
+
+    private fun emulator(): Boolean = FreezeGpuRules.isEmulator(Build.HARDWARE, Build.BOARD, Build.FINGERPRINT, Build.PRODUCT)
 
     private fun report(context: Context) {
         val trace = Looper.getMainLooper().thread.stackTrace
