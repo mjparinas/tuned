@@ -1,6 +1,56 @@
 {
   "releases": [
     {
+      "version": "3.2.4",
+      "date": "2026-12-25",
+      "changes": [
+        {
+          "kind": "fixed",
+          "text": "Drop emulator GPU freeze reports and serve review playlist aliases"
+        },
+        {
+          "kind": "fixed",
+          "text": "Put Cast and similar titles after a show's episodes"
+        },
+        {
+          "kind": "fixed",
+          "text": "Put the TV title-bar mark on the right"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep the Shows grid still as TV focus moves between titles"
+        },
+        {
+          "kind": "fixed",
+          "text": "Ease Skip intro when the player controls show or hide"
+        },
+        {
+          "kind": "fixed",
+          "text": "Stop freeze reports from flooding when Tuned leaves the screen"
+        },
+        {
+          "kind": "fixed",
+          "text": "Skip Release when a push to main is only blog posts"
+        },
+        {
+          "kind": "fixed",
+          "text": "Land the missing What's new posts and let Release open their pull requests"
+        },
+        {
+          "kind": "fixed",
+          "text": "Unpack gzipped account copies by their magic bytes"
+        },
+        {
+          "kind": "fixed",
+          "text": "Ask the Play listing off the screen thread"
+        },
+        {
+          "kind": "fixed",
+          "text": "Wait until Tuned is on screen to finish signing in to the account"
+        }
+      ]
+    },
+    {
       "version": "3.2.3",
       "date": "2026-12-22",
       "changes": []
