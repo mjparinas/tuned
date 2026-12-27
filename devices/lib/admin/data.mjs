@@ -78,7 +78,16 @@ export async function traffic(days) {
         window((from, to) => `SELECT count(DISTINCT visitor) FROM page_views WHERE kind = 'view' AND at > ${from} AND at <= ${to}`, days),
         window((from, to) => `SELECT count(*) FROM page_views WHERE kind = 'view' AND at > ${from} AND at <= ${to}`, days),
         query(`SELECT ${day("at")} AS day, count(DISTINCT visitor) AS count FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1`),
-        top(`SELECT path AS label, count(*) FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`),
+        // Combine views recorded before and after public pages moved to their canonical trailing-slash addresses.
+        top(`SELECT CASE
+                WHEN rtrim(path, '/') = '' THEN '/'
+                WHEN rtrim(path, '/') IN ('/blog', '/privacy', '/simulator')
+                    OR substr(path, 1, 6) = '/blog/'
+                    OR substr(path, 1, 9) = '/privacy/'
+                    OR substr(path, 1, 11) = '/simulator/'
+                THEN rtrim(path, '/') || '/'
+                ELSE rtrim(path, '/')
+            END AS label, count(*) FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`),
         top(
             `SELECT coalesce(referrer, 'Direct') AS label, count(DISTINCT visitor) AS count FROM page_views WHERE kind = 'view' AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 15`,
         ),

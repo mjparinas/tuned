@@ -42,6 +42,7 @@ import * as seatsDeactivate from "./api/seats/deactivate.mjs";
 import * as seatsActivate from "./api/seats/activate.mjs";
 import * as reviewPlaylist from "./api/review/playlist.mjs";
 import { isReviewPlaylistPath } from "./lib/review-playlist.mjs";
+import { pageAssets } from "./lib/canonical-pages.mjs";
 import * as report from "./api/report.mjs";
 import * as pv from "./api/pv.mjs";
 import * as orderRemove from "./api/order/remove.mjs";
@@ -221,7 +222,7 @@ export default {
         if (path.startsWith("/api/") || path.startsWith("/review/")) {
             return withApiHeaders(new Response("Not found", { status: 404 }));
         }
-        if (env.ASSETS) return withPageHeaders(path, await env.ASSETS.fetch(request));
+        if (env.ASSETS) return withPageHeaders(path, await pageAssets(request, env.ASSETS));
         return new Response("Not found", { status: 404 });
     },
 
