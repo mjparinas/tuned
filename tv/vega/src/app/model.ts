@@ -1865,8 +1865,8 @@ export class AppModel {
     }
 
     /**
-     * An audio or caption track the person picked in the player: kept for the show's next episodes. Null is Auto for
-     * audio and Off for captions. A pick ends a replay with captions.
+     * An audio or caption track the person picked in the player: kept for the show's next episodes, or for the same
+     * film when Continue watching opens it again. Null is Auto for audio and Off for captions. A pick ends a replay.
      */
     async rememberTrack(kind: "audio" | "text", chosen: OfferedTrack | null): Promise<void> {
         if (kind === "text") this.replay.cancel();

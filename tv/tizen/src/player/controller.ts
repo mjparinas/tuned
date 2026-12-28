@@ -782,14 +782,19 @@ function resetOffset(): void {
     playback.set((x) => (x.offsetMs ? { ...x, offsetMs: 0 } : x));
 }
 
-// ---- Remembered tracks: per profile and show, episodes only (player.md › Remembered tracks) ----
+// ---- Remembered tracks: per profile and show or film (player.md › Remembered tracks) ----
 
 const memory = new PlaybackTrackMemory(kv);
 
 function showOf(item: Item): { profile: string; show: string } | null {
-    if (item.kind !== "series" || isReplay(item)) return null;
-    const show = m3uShowKey(item.url) ?? core.showKey(episodeShowName(item.showName, item.name));
-    return show ? { profile: currentProfile()?.id ?? "tv", show } : null;
+    if (item.kind === "live" || isReplay(item)) return null;
+    const profile = currentProfile()?.id ?? "tv";
+    if (item.kind === "series") {
+        const show = m3uShowKey(item.url) ?? core.showKey(episodeShowName(item.showName, item.name));
+        return show ? { profile, show } : null;
+    }
+    if (item.kind === "movie") return { profile, show: `movie|${item.id}` };
+    return null;
 }
 
 async function loadSaved(type: number, item: Item): Promise<SavedPlaybackTrack | null> {
