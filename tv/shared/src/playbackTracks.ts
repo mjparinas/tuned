@@ -1,5 +1,6 @@
-// Remembered audio/CC tracks per profile and show, matching Android's PlaybackTracks / PlaybackTrackMemory
-// (player.md › Remembered tracks). Device-local only — not in the Tuned account backup. Episodes only.
+// Remembered audio/CC tracks per profile and title, matching Android's PlaybackTracks / PlaybackTrackMemory
+// (player.md › Remembered tracks). Device-local only — not in the Tuned account backup. Shows share a key across
+// episodes; a film keeps its own, so Continue watching puts the same caption back.
 import { preferredLanguages } from "./language-priority.ts";
 import type { KeyValueStore } from "./platform.ts";
 

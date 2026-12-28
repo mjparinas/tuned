@@ -9,6 +9,7 @@ class OpenSubtitlePickTest {
     @Test
     fun keyIncludesProfileAndShow() {
         assertEquals("osub|3|the office", OpenSubtitlePick.key(3, Episodes.showKey("The Office")))
+        assertEquals("osub|3|movie|9", OpenSubtitlePick.key(3, "movie|9"))
     }
 
     @Test

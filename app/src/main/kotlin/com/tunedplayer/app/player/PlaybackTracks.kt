@@ -7,7 +7,27 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.data.db.ItemEntity
 import kotlinx.serialization.Serializable
+
+/**
+ * Where a caption or audio pick is kept: a show's episodes share one key, a film keeps its own, live TV keeps none.
+ * Continue watching reopens the same title, so the pick comes back even when Settings › Show captions is off.
+ */
+internal fun playbackTrackMemoryKey(
+    item: ItemEntity,
+    profileId: Long,
+): String? {
+    if (item.kind == ContentKind.LIVE.code) return null
+    val title =
+        item.showKey?.takeIf { item.kind == ContentKind.SERIES.code && it.isNotEmpty() }
+            ?: if (item.kind == ContentKind.MOVIE.code) "movie|${item.id}" else "item|${item.id}"
+    return "$profileId|$title"
+}
+
+/** Media3 track id on a kept OpenSubtitles SubRip file, so Continue watching can pick it again. */
+internal const val OPEN_SUBTITLES_TRACK_ID = "opensubtitles"
 
 /** Stable properties shared by the same audio or subtitle track on different episodes. */
 @Serializable
@@ -19,6 +39,7 @@ internal data class SavedPlaybackTrack(
     val speakers: Int = Format.NO_VALUE,
     val forced: Boolean = false,
     val off: Boolean = false,
+    val id: String? = null,
 ) {
     @OptIn(UnstableApi::class)
     fun match(
@@ -38,7 +59,8 @@ internal data class SavedPlaybackTrack(
             compareBy<PlayableTrack> { it.format.languageCode() == language }
                 .thenBy { it.format.trackLabel() == label }
                 .thenBy { it.format.channelCount == speakers }
-                .thenBy { it.format.sampleMimeType == mime },
+                .thenBy { it.format.sampleMimeType == mime }
+                .thenBy { id != null && it.format.id == id },
         )
 
     companion object {
@@ -54,6 +76,7 @@ internal data class SavedPlaybackTrack(
                 format.sampleMimeType,
                 format.channelCount,
                 format.forcedTrack(),
+                id = format.id,
             )
         }
 

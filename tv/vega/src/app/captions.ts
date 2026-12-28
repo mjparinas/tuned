@@ -91,15 +91,22 @@ export function captionsFromBackup(text: string): CaptionPrefs | null {
 
 export { DEFAULT_CAPTION_PREFS };
 
-/** Where a track choice is kept: episodes only, per profile, and per show on this playlist. */
+/** Where a track choice is kept: per profile, and per show or film on this playlist. Catch-up keeps none. */
 export interface TrackScope {
     readonly profile: string;
     readonly show: string;
 }
 
 export function trackScope(profileId: string | null, playlistId: string, vod: Playable | null): TrackScope | null {
-    if (!vod || vod.replay || vod.scrobble?.type !== "episode" || !vod.titleId) return null;
-    return { profile: profileId ?? "default", show: `${playlistId}:${vod.titleId}` };
+    if (!vod || vod.replay) return null;
+    const profile = profileId ?? "default";
+    if (vod.scrobble?.type === "episode" && vod.titleId) {
+        return { profile, show: `${playlistId}:${vod.titleId}` };
+    }
+    if (vod.scrobble?.type === "movie" || !vod.scrobble) {
+        return { profile, show: `${playlistId}:movie:${vod.id}` };
+    }
+    return null;
 }
 
 /**
