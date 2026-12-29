@@ -190,8 +190,8 @@ private fun RailItem(
     onClick: () -> Unit,
     label: String,
     compact: Boolean,
-    icon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
     iconContent: (@Composable () -> Unit)? = null,
 ) {
     if (!compact) {
