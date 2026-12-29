@@ -41,7 +41,7 @@ import com.tunedplayer.app.diagnostics.AppLog
         LibraryCopyShowEntity::class,
         HiddenChannelEntity::class,
     ],
-    version = 36,
+    version = 37,
     exportSchema = true,
 )
 abstract class TunedDatabase : RoomDatabase() {
@@ -149,6 +149,7 @@ abstract class TunedDatabase : RoomDatabase() {
                 MIGRATION_33_34,
                 MIGRATION_34_35,
                 MIGRATION_35_36,
+                MIGRATION_36_37,
             ).addCallback(OpenLog)
             .addCallback(FirstProfile)
             // Going back to an older release (installing an older APK) can't keep a newer database: start it afresh
@@ -646,6 +647,14 @@ abstract class TunedDatabase : RoomDatabase() {
                         "CREATE TABLE IF NOT EXISTS `hidden_channels` (`itemId` INTEGER NOT NULL, `name` TEXT NOT NULL, " +
                             "`groupName` TEXT NOT NULL, `logo` TEXT, `hiddenAt` INTEGER NOT NULL, PRIMARY KEY(`itemId`))",
                     )
+                }
+            }
+
+        /** Continue watching snapshots so a restore can put show episodes back before they are opened again. */
+        val MIGRATION_36_37 =
+            object : Migration(36, 37) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE `history` ADD COLUMN `resumeJson` TEXT NOT NULL DEFAULT ''")
                 }
             }
 

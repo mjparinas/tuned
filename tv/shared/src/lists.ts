@@ -342,6 +342,7 @@ export function applyListChange(copy: Row, change: ListChange, now: number, newI
             profile.history = [
                 ...rest,
                 {
+                    ...(existing ?? {}),
                     itemId: idValue(change.itemId),
                     positionMs: Math.max(0, Math.round(change.positionMs)),
                     durationMs: Math.max(0, Math.round(change.durationMs)),

@@ -113,9 +113,24 @@ interface LibraryDao {
      */
     @Transaction
     suspend fun saveProgress(history: HistoryEntity) {
-        upsertProgress(history.copy(profileId = currentProfile() ?: Profiles.FIRST))
+        val profileId = currentProfile() ?: Profiles.FIRST
+        val previous = progress(history.itemId)
+        val item = resumeItem(history.itemId) ?: resumeDeferred(history.itemId)?.toItem()
+        val resume =
+            item?.let {
+                com.tunedplayer.app.data.ContinueResume
+                    .encode(it)
+            }
+                ?: history.resumeJson.ifBlank { previous?.resumeJson.orEmpty() }
+        upsertProgress(history.copy(profileId = profileId, resumeJson = resume))
         zeroLiveResume(history.itemId)
     }
+
+    @Query("SELECT * FROM items WHERE id = :id")
+    suspend fun resumeItem(id: Long): ItemEntity?
+
+    @Query("SELECT * FROM deferred_episodes WHERE id = :id")
+    suspend fun resumeDeferred(id: Long): DeferredEpisodeEntity?
 
     /** If [itemId] is a live channel, drop any resume times so Recent stays visit-only. */
     @Query(

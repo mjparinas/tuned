@@ -46,6 +46,7 @@ class SyncCopyRepository(
     private val homeRows: HomeRowStore,
     private val homeCarousels: HomeCarouselStore,
     private val favouriteGenres: FavouriteGenreStore,
+    private val posterLayouts: PosterLayoutStore,
 ) {
     /** What taking a copy changed here. */
     data class Applied(
@@ -275,7 +276,7 @@ class SyncCopyRepository(
                         .all()
                         .map { GroupMerge(it.sourceGroup, it.targetGroup) }
                         .sortedBy { it.sourceGroup },
-                profiles = ProfileSync(db, homeRows, homeCarousels, favouriteGenres).profiles(),
+                profiles = ProfileSync(db, homeRows, homeCarousels, favouriteGenres, posterLayouts).profiles(),
                 guideFixes =
                     db
                         .sync()
@@ -325,7 +326,7 @@ class SyncCopyRepository(
         val refreshBefore = settings.snapshot()[REFRESH_KEY]
         settings.restore(contents.settings.decoded(), takenFrom?.let { decodeContents(it).settings.decoded() })
         if (contents.profiles.isNotEmpty()) {
-            ProfileSync(db, homeRows, homeCarousels, favouriteGenres).replace(contents.profiles)
+            ProfileSync(db, homeRows, homeCarousels, favouriteGenres, posterLayouts).replace(contents.profiles)
             profiles.sync()
         } else {
             applyLegacyLibrary(contents)

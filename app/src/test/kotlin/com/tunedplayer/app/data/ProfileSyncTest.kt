@@ -49,6 +49,8 @@ class ProfileSyncTest {
     private val tvCarousels = carouselStore("tv_home_carousels")
     private val phoneGenres = genreStore("phone_favourite_genres")
     private val tvGenres = genreStore("tv_favourite_genres")
+    private val phoneLayouts = layoutStore("phone_poster_layouts")
+    private val tvLayouts = layoutStore("tv_poster_layouts")
 
     private fun rowStore(name: String) = HomeRowStore(
         context,
@@ -71,12 +73,20 @@ class ProfileSyncTest {
         },
     )
 
+    private fun layoutStore(name: String) = PosterLayoutStore(
+        context,
+        PreferenceDataStoreFactory.create(scope = scope.backgroundScope) {
+            File(context.filesDir, "$name.preferences_pb")
+        },
+    )
+
     private fun sync(
         db: TunedDatabase,
         rows: HomeRowStore,
         carousels: HomeCarouselStore,
         genres: FavouriteGenreStore,
-    ) = ProfileSync(db, rows, carousels, genres)
+        layouts: PosterLayoutStore,
+    ) = ProfileSync(db, rows, carousels, genres, layouts)
 
     @After
     fun close() = runTest {
@@ -86,6 +96,8 @@ class ProfileSyncTest {
         tvCarousels.clear()
         phoneGenres.clear()
         tvGenres.clear()
+        phoneLayouts.clear()
+        tvLayouts.clear()
         phone.close()
         tv.close()
     }
@@ -129,7 +141,10 @@ class ProfileSyncTest {
         tv.sync().setCurrent(CurrentProfileEntity(profileId = 3))
         tv.sync().insertFavourites(listOf(FavouriteEntity(999, 1, 1, profileId = 3)))
 
-        sync(tv, tvRows, tvCarousels, tvGenres).replace(sync(phone, phoneRows, phoneCarousels, phoneGenres).profiles())
+        phoneLayouts.set(1, "COMPACT")
+        sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).replace(
+            sync(phone, phoneRows, phoneCarousels, phoneGenres, phoneLayouts).profiles(),
+        )
 
         val t = tv.sync()
         assertEquals(listOf("Melvin", "Kids"), t.profiles().map { it.name })
@@ -145,15 +160,17 @@ class ProfileSyncTest {
         assertEquals(carousels, tvCarousels.get(1))
         assertEquals(genres, tvGenres.get(1))
         assertEquals(FavouriteGenres.encode(setOf(TitleGenre.ANIMATION)), tvGenres.get(2))
+        assertEquals("COMPACT", tvLayouts.get(1))
         assertNull(tvRows.get(3))
         assertNull(tvCarousels.get(3))
         assertNull(tvGenres.get(3))
+        assertNull(tvLayouts.get(3))
         // Profile 3 is gone, so the first synced profile takes over on the TV.
         assertEquals(1L, t.currentProfile())
         // And the copy reads the same on both devices.
         assertEquals(
-            sync(phone, phoneRows, phoneCarousels, phoneGenres).profiles(),
-            sync(tv, tvRows, tvCarousels, tvGenres).profiles(),
+            sync(phone, phoneRows, phoneCarousels, phoneGenres, phoneLayouts).profiles(),
+            sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).profiles(),
         )
     }
 
@@ -163,7 +180,9 @@ class ProfileSyncTest {
         tv.sync().insertProfiles(listOf(ProfileEntity(2, "B", 0, false, null, 2)))
         tv.sync().setCurrent(CurrentProfileEntity(profileId = 2))
 
-        sync(tv, tvRows, tvCarousels, tvGenres).replace(sync(phone, phoneRows, phoneCarousels, phoneGenres).profiles())
+        sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).replace(
+            sync(phone, phoneRows, phoneCarousels, phoneGenres, phoneLayouts).profiles(),
+        )
 
         assertEquals(2L, tv.sync().currentProfile())
     }
@@ -173,9 +192,21 @@ class ProfileSyncTest {
         tv.sync().insertProfiles(listOf(ProfileEntity(1, "TV", 0, false, null, 1)))
         tv.sync().insertFavourites(listOf(FavouriteEntity(9, 1, 1, profileId = 1)))
 
-        sync(tv, tvRows, tvCarousels, tvGenres).replace(emptyList())
+        sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).replace(emptyList())
 
         assertEquals(listOf("TV"), tv.sync().profiles().map { it.name })
         assertEquals(listOf(9L), tv.sync().favourites().map { it.itemId })
+    }
+
+    @Test
+    fun aCopyFromBeforeLayoutSyncedLeavesCompactAlone() = runTest {
+        phone.sync().insertProfiles(listOf(ProfileEntity(1, "Me", 0, false, null, 1)))
+        tv.sync().insertProfiles(listOf(ProfileEntity(1, "Me", 0, false, null, 1)))
+        tvLayouts.set(1, "COMPACT")
+        val older = sync(phone, phoneRows, phoneCarousels, phoneGenres, phoneLayouts).profiles().map { it.copy(posterLayout = null) }
+
+        sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).replace(older)
+
+        assertEquals("COMPACT", tvLayouts.get(1))
     }
 }
