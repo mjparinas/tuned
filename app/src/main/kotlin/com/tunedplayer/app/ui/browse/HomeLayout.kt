@@ -1,26 +1,40 @@
 package com.tunedplayer.app.ui.browse
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +43,7 @@ import com.tunedplayer.app.data.db.LibraryCounts
 import com.tunedplayer.app.data.db.ProfileEntity
 import com.tunedplayer.app.ui.common.TvBrand
 import com.tunedplayer.app.ui.common.VpnBadge
+import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.guide.GuideScreen
 import com.tunedplayer.app.ui.settings.ProfileBadge
 
@@ -92,37 +107,43 @@ internal fun HomeRail(
     val header: (@Composable ColumnScope.() -> Unit)? =
         if (tvExtras != null) {
             {
-                TvBrand(stacked = true, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
-                VpnBadge(iconSize = 20.dp, modifier = Modifier.padding(bottom = 4.dp))
+                TvBrand(stacked = true, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
+                VpnBadge(iconSize = 20.dp, modifier = Modifier.padding(bottom = 2.dp))
             }
         } else {
             null
         }
-    NavigationRail(header = header) {
-        // A TV's rail holds up to seven items under the mark, more than fit on a short TV (480 dp), so it scrolls;
-        // the remote's focus brings the item it lands on into view.
+    val tv = tvExtras != null
+    NavigationRail(modifier = Modifier.fillMaxHeight(), header = header) {
+        // A TV's rail holds up to seven items under the mark. Compact rows fit a 1080p TV; on a short TV the
+        // tabs scroll, and the profile stays pinned at the bottom so its picture and name are never cut off.
+        val profile = tvExtras?.profile
         Column(
-            Modifier.verticalScroll(rememberScrollState()),
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (tv) 0.dp else 4.dp),
         ) {
-            Spacer(Modifier.height(8.dp))
+            if (!tv) Spacer(Modifier.height(8.dp))
             // On a TV, Search sits above Live TV so it is the first item under the mark (Melvin, 2026-12-12).
             if (tvExtras != null) {
-                NavigationRailItem(
+                RailItem(
                     selected = false,
                     onClick = tvExtras.onOpenSearch,
-                    icon = { Icon(Icons.Filled.TravelExplore, contentDescription = null) },
-                    label = { Text(stringResource(R.string.rail_search)) },
+                    icon = Icons.Filled.TravelExplore,
+                    label = stringResource(R.string.rail_search),
+                    compact = true,
                 )
             }
             tabs.forEachIndexed { index, t ->
                 if (hideEmptyCatalogueTab(t.kind, empty, counts)) return@forEachIndexed
-                NavigationRailItem(
+                RailItem(
                     selected = index == selected,
                     onClick = { onSelect(index) },
-                    icon = { Icon(t.icon, contentDescription = null) },
-                    label = { Text(stringResource(t.label)) },
+                    icon = t.icon,
+                    label = stringResource(t.label),
+                    compact = tv,
                 )
             }
             // Downloads are intentionally absent on Android TV; tablets keep the page in their rail.
@@ -136,30 +157,91 @@ internal fun HomeRail(
             }
             // Settings is in the rail on tablets and TV; phones keep it in the bottom bar.
             if (onOpenSettings != null) {
-                NavigationRailItem(
+                RailItem(
                     selected = false,
                     onClick = onOpenSettings,
-                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                    label = { Text(stringResource(R.string.settings)) },
-                )
-            }
-            // On a TV the profile is last, under its own name (Melvin, 2026-11-21: "move profile all the way to the bottom
-            // of the icons list. And instead of it saying profile on Android TV, it should actually say my name").
-            tvExtras?.profile?.let { profile ->
-                NavigationRailItem(
-                    selected = false,
-                    onClick = tvExtras.onOpenProfiles,
-                    icon = { ProfileBadge(profile, size = 32.dp, incognito = tvExtras.incognito) },
-                    label = {
-                        Text(
-                            profile.name.ifBlank { stringResource(R.string.rail_profile) },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
+                    icon = Icons.Filled.Settings,
+                    label = stringResource(R.string.settings),
+                    compact = tv,
                 )
             }
         }
+        // On a TV the profile is last, under its own name (Melvin, 2026-11-21: "move profile all the way to the bottom
+        // of the icons list. And instead of it saying profile on Android TV, it should actually say my name").
+        tvExtras?.let { extras ->
+            extras.profile?.let { watching ->
+                RailItem(
+                    selected = false,
+                    onClick = extras.onOpenProfiles,
+                    label = watching.name.ifBlank { stringResource(R.string.rail_profile) },
+                    compact = true,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                    iconContent = { ProfileBadge(watching, size = 28.dp, incognito = extras.incognito) },
+                )
+            }
+        }
+    }
+}
+
+/** One rail destination. A TV uses a shorter row so Search through the profile fit a 1080p screen. */
+@Composable
+private fun RailItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    compact: Boolean,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconContent: (@Composable () -> Unit)? = null,
+) {
+    if (!compact) {
+        NavigationRailItem(
+            selected = selected,
+            onClick = onClick,
+            icon = {
+                if (iconContent != null) {
+                    iconContent()
+                } else if (icon != null) {
+                    Icon(icon, contentDescription = null)
+                }
+            },
+            label = { Text(label) },
+            modifier = modifier,
+        )
+        return
+    }
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colour =
+        if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier
+            .width(80.dp)
+            .heightIn(min = 48.dp)
+            .focusRing(RoundedCornerShape(12.dp), MaterialTheme.colorScheme.primary, focused = focused)
+            .selectable(
+                selected = selected,
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick,
+            ).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        if (iconContent != null) {
+            iconContent()
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = colour)
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else colour,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
