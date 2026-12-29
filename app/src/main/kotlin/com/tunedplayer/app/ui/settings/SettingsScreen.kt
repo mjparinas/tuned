@@ -238,11 +238,11 @@ class SettingsViewModel(
         }
     }
 
-    val deferredEpisodeCount =
+    val hasDeferredM3uShows =
         container.db
             .deferred()
-            .countFlow()
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), 0)
+            .hasM3uShows()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
 
     private val loadAllBusy = MutableStateFlow(false)
     private val loadAllDone = MutableStateFlow(false)

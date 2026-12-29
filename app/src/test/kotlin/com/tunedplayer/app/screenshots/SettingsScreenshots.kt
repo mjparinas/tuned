@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.R
 import com.tunedplayer.app.core.AccountSeats
+import com.tunedplayer.app.core.Episodes
 import com.tunedplayer.app.core.HomeCarousels
 import com.tunedplayer.app.core.Locks
 import com.tunedplayer.app.core.ReleaseNotes
@@ -24,6 +25,7 @@ import com.tunedplayer.app.data.AppSettings
 import com.tunedplayer.app.data.CaptionStyle
 import com.tunedplayer.app.data.HomeCarouselStore
 import com.tunedplayer.app.data.LighterMode
+import com.tunedplayer.app.data.db.EpisodeCollapse
 import com.tunedplayer.app.premium.AccountOnlyOffer
 import com.tunedplayer.app.premium.MoreDevicesOffer
 import com.tunedplayer.app.premium.Offer
@@ -423,6 +425,18 @@ class SettingsScreenshots : Screenshots() {
                 lastGuideSync = System.currentTimeMillis() - 90 * 60 * 1000L,
             ),
     )
+
+    /** Load all episodes is available when a complete M3U show is waiting on the device. */
+    @Test
+    fun loadAllEpisodes() {
+        runBlocking(Dispatchers.IO) { EpisodeCollapse.collapseShow(app.container.db, Episodes.showKey("Harbour Town")) }
+        shot(
+            "settings-load-all-episodes",
+            SettingsPageRoute(SettingsPage.GUIDE.name),
+            wait = text(R.string.settings_load_all_episodes),
+            then = { compose.onNodeWithText(text(R.string.settings_load_all_episodes)).performScrollTo() },
+        )
+    }
 
     /** Settings › Guide and refresh › New episode notices and Notifications (icon-dot channels). */
     @Test

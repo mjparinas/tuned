@@ -53,6 +53,8 @@ internal const val TAGGED_HIDDEN_I =
     "AND NOT ('247' IN (:hidden) AND (i.tags & ${ItemTags.ROUND_THE_CLOCK}) != 0) " +
         "AND NOT ('placeholder' IN (:hidden) AND (i.tags & ${ItemTags.PLACEHOLDER}) != 0)"
 
+internal const val CONTINUE_PROGRESS = "h.durationMs > 0 AND h.positionMs > 30000 AND h.positionMs < h.durationMs * 95 / 100"
+
 /**
  * A film or episode that still belongs in Continue watching. [i] is `items` or `deferred_episodes` (a collapsed
  * episode is gone from `items` until the show opens, but its history id is the same).
@@ -65,7 +67,7 @@ internal const val CONTINUE_MATCH =
         $TAGGED_HIDDEN_I
         AND (:adult OR i.adult = 0)
         $KIDS_ONLY_I
-        AND h.durationMs > 0 AND h.positionMs > 30000 AND h.positionMs < h.durationMs * 95 / 100
+        AND $CONTINUE_PROGRESS
     """
 
 /** This history row is a movie or episode of [kind], including one held in `deferred_episodes`. */
