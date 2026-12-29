@@ -199,14 +199,33 @@ class ProfileSyncTest {
     }
 
     @Test
+    fun mixedBackupAppliesEachProfilesLayoutIndependently() = runTest {
+        val me = ProfileSync.Profile(1, "Me", 0, false, createdAt = 1)
+        val other = me.copy(id = 2, name = "Other", posterLayout = "")
+        val guest = me.copy(id = 3, name = "Guest", posterLayout = "COMPACT")
+        tvLayouts.set(1, "COMPACT\n-rating")
+        tvLayouts.set(2, "COMPACT")
+        tvLayouts.set(4, "COMPACT")
+
+        sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).replace(listOf(me, other, guest))
+
+        assertEquals("COMPACT\n-rating", tvLayouts.get(1))
+        assertNull(tvLayouts.get(2))
+        assertEquals("COMPACT", tvLayouts.get(3))
+        assertNull(tvLayouts.get(4))
+    }
+
+    @Test
     fun aCopyFromBeforeLayoutSyncedLeavesCompactAlone() = runTest {
         phone.sync().insertProfiles(listOf(ProfileEntity(1, "Me", 0, false, null, 1)))
         tv.sync().insertProfiles(listOf(ProfileEntity(1, "Me", 0, false, null, 1)))
         tvLayouts.set(1, "COMPACT")
+        tvLayouts.set(2, "COMPACT")
         val older = sync(phone, phoneRows, phoneCarousels, phoneGenres, phoneLayouts).profiles().map { it.copy(posterLayout = null) }
 
         sync(tv, tvRows, tvCarousels, tvGenres, tvLayouts).replace(older)
 
         assertEquals("COMPACT", tvLayouts.get(1))
+        assertNull(tvLayouts.get(2))
     }
 }
