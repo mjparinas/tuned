@@ -200,6 +200,7 @@ class AppContainer(
             homeRows,
             homeCarousels,
             favouriteGenres,
+            posterLayouts,
         )
     }
     val tunedAccount by lazy { TunedAccount(context, http) { tvSignInUrl } }

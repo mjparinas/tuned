@@ -214,6 +214,23 @@ test("history op writes 64-bit ids whole and never overwrites a newer watch time
     assert.deepEqual(historyFromBackup(saved)["1"], [{ itemId: big, positionMs: 300000, durationMs: 3600000, watchedAt: 5000 }]);
 });
 
+test("history op keeps a Continue watching snapshot on the row", () => {
+    const withSnap = parseKeepingIds(
+        `{"profiles":[{"id":1,"name":"Melvin","history":[{"itemId":${big},"positionMs":120000,"durationMs":3600000,"watchedAt":1000,"resumeJson":"{\\"kind\\":2}"}]}]}`,
+    ) as Record<string, unknown>;
+    assert.equal(
+        applyListChange(
+            withSnap,
+            { op: "history", profileId: "1", itemId: big, positionMs: 300000, durationMs: 3600000, watchedAt: 5000 },
+            5000,
+            () => "1",
+        ),
+        null,
+    );
+    const saved = stringifyKeepingIds(withSnap);
+    assert.ok(saved.includes(`"resumeJson":"{\\"kind\\":2}"`), "the snapshot stays when a TV writes a newer position");
+});
+
 test("WatchProgress.merge takes newer remote positions; finished ones leave Continue Watching but stay watched", async () => {
     const store = new MemoryStore();
     const wp = new WatchProgress(store, "progress.test", () => 2000);
