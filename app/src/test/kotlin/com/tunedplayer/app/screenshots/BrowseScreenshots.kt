@@ -221,7 +221,7 @@ class BrowseScreenshots : Screenshots() {
     @Config(qualifiers = "w853dp-h480dp-land-television-xhdpi")
     fun guideGridOnTv() = shot("browse-guide-grid-tv", HomeRoute, wait = "Maple News 24", settings = DARK.copy(liveGrid = true))
 
-    /** Melvin's TV (853 by 480 dp) with every rail item: the rail scrolls under the mark rather than cutting Settings off. */
+    /** Melvin's TV (853 by 480 dp) with every rail item: tabs scroll under the mark, and the profile stays at the bottom. */
     @Test
     @Config(qualifiers = "w853dp-h480dp-land-television-xhdpi")
     fun liveTvOnSmallTvWithProfiles() =
