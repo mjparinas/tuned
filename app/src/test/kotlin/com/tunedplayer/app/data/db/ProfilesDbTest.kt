@@ -126,9 +126,14 @@ class ProfilesDbTest {
         old.execSQL(
             "CREATE INDEX IF NOT EXISTS `index_history_profileId_watchedAt` ON `history` (`profileId`, `watchedAt`)",
         )
+        // 37 adds the Continue watching snapshot.
+        TunedDatabase.MIGRATION_36_37.migrate(old)
 
         assertEquals(listOf("7|500|3|1"), rows(old, "SELECT itemId, addedAt, position, profileId FROM favourites"))
-        assertEquals(listOf("8|1000|2000|50|1"), rows(old, "SELECT itemId, positionMs, durationMs, watchedAt, profileId FROM history"))
+        assertEquals(
+            listOf("8|1000|2000|50|1|"),
+            rows(old, "SELECT itemId, positionMs, durationMs, watchedAt, profileId, resumeJson FROM history"),
+        )
         assertEquals(listOf("s:abc|1"), rows(old, "SELECT `key`, profileId FROM watch_later"))
         assertEquals(listOf("11|abc|1"), rows(old, "SELECT itemId, showKey, profileId FROM seen_episodes"))
         assertEquals(listOf("1|0|null"), rows(old, "SELECT id, kids, avatar FROM profiles"))
