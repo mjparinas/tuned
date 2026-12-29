@@ -42,14 +42,16 @@ abstract class ProfileStringStore(
 
     /**
      * Puts [byProfile] in place of every profile's value (a backup restore). Profiles missing from the map are
-     * forgotten so a removed profile's entry doesn't linger.
+     * forgotten. A null value keeps that profile's local choice when an older backup omitted the field.
+     * A blank value explicitly resets it.
      */
-    suspend fun replaceAll(byProfile: Map<Long, String>) {
+    suspend fun replaceAll(byProfile: Map<Long, String?>) {
         withContext(Dispatchers.IO) {
             dataStore.edit { prefs ->
+                val restored = byProfile.mapValues { (id, encoded) -> encoded ?: prefs[key(id)] }
                 prefs.clear()
-                for ((id, encoded) in byProfile) {
-                    if (encoded.isNotBlank()) prefs[key(id)] = encoded
+                for ((id, encoded) in restored) {
+                    if (!encoded.isNullOrBlank()) prefs[key(id)] = encoded
                 }
             }
         }

@@ -190,10 +190,7 @@ class ProfileSync(
         homeRowStore.replaceAll(profiles.associate { it.id to it.homeRows })
         homeCarouselStore.replaceAll(profiles.associate { it.id to it.homeCarousels })
         favouriteGenreStore.replaceAll(profiles.associate { it.id to it.favouriteGenres })
-        // A copy from before layout synced leaves this device's Compact / Comfortable choice alone.
-        if (profiles.any { it.posterLayout != null }) {
-            posterLayoutStore.replaceAll(profiles.associate { it.id to it.posterLayout.orEmpty() })
-        }
+        posterLayoutStore.replaceAll(profiles.associate { it.id to it.posterLayout })
         ContinueResume.seed(db)
     }
 
