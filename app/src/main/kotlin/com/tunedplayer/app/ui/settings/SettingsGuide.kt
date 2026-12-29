@@ -156,8 +156,8 @@ private fun NetworkVpnRows(
 
 @Composable
 private fun LoadAllEpisodesRow(vm: SettingsViewModel) {
-    val deferred by vm.deferredEpisodeCount.collectAsStateWithLifecycle()
-    if (deferred <= 0) return
+    val deferred by vm.hasDeferredM3uShows.collectAsStateWithLifecycle()
+    if (!deferred) return
     val busy by vm.loadAllEpisodesBusy.collectAsStateWithLifecycle()
     val done by vm.loadAllEpisodesDone.collectAsStateWithLifecycle()
     SettingRow(

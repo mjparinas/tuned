@@ -8,6 +8,8 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.M3uShow
+import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.ProfileEntity
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,6 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -126,6 +130,72 @@ class ContinueResumeRestoreTest {
 
         assertEquals(emptyList(), continuing(tv))
         assertNull(tv.deferred().byId(10))
+    }
+
+    @Test
+    fun loadAllExpandsOnlyM3uShowsAndKeepsRestoredXtreamEpisodesPlayable() = runTest {
+        val other = episode(20).copy(showKey = "other")
+        val collapsed = standIn().copy(id = 2, showKey = "other", url = M3uShow.standInUrl("other"))
+        tv.items().insertAll(listOf(standIn(), collapsed))
+        tv.deferred().insertAll(listOf(requireNotNull(DeferredEpisodeEntity.from(other))))
+        restoreEpisode()
+        val sync = SyncRepository(tv, OkHttpClient(), { null }, SettingsRepository(context), context.cacheDir)
+
+        assertTrue(tv.deferred().hasM3uShows().first())
+        val progress = mutableListOf<Pair<Int, Int>>()
+        assertEquals(1, sync.loadAllDeferredEpisodes { done, total -> progress += done to total })
+        assertEquals(listOf(1 to 1), progress)
+        assertFalse(tv.deferred().hasM3uShows().first())
+        assertEquals(other, tv.items().get(20))
+        assertNull(tv.deferred().byId(20))
+        assertEquals(listOf(10L), continuing(tv))
+        assertNotNull(tv.deferred().byId(10))
+    }
+
+    @Test
+    fun restoreDoesNotAddMissingEpisodesToACollapsedM3uShow() = runTest {
+        tv.items().insertAll(listOf(standIn().copy(url = M3uShow.standInUrl("show"))))
+        tv.deferred().insertAll(listOf(requireNotNull(DeferredEpisodeEntity.from(episode(11)))))
+        restoreEpisode()
+
+        assertEquals(listOf(11L), tv.deferred().forShow("show").map { it.id })
+        assertEquals(emptyList(), continuing(tv))
+    }
+
+    @Test
+    fun syncAfterOpeningAShowDoesNotBringBackAnEpisodeTheProviderOmitted() = runTest {
+        tv.items().insertAll(listOf(standIn()))
+        restoreEpisode()
+        assertEquals(listOf(10L), continuing(tv))
+
+        tv.shows().replaceStandIn(1, listOf(episode(11)))
+        assertNull(tv.deferred().byId(10))
+        ContinueResume.seed(tv)
+
+        assertNull(tv.deferred().byId(10))
+        assertEquals(emptyList(), continuing(tv))
+    }
+
+    @Test
+    fun onlyEpisodesWithinTheContinueWatchingWindowNeedTemporaryRows() = runTest {
+        tv.items().insertAll(listOf(standIn()))
+        val times = listOf(30_000L, 30_001L, 94_999L, 95_000L, 100_000L)
+        val history =
+            times.mapIndexed { index, position ->
+                val id = 10L + index
+                HistoryEntity(id, position, 100_000, id, resumeJson = ContinueResume.encode(episode(id)))
+            }
+        tv.sync().insertHistory(history)
+        ContinueResume.seed(tv)
+
+        assertEquals(listOf(11L, 12L), tv.deferred().forShow("show").map { it.id })
+        assertEquals(listOf(12L, 11L), continuing(tv))
+        assertEquals(history.size, tv.sync().history().size)
+    }
+
+    private suspend fun restoreEpisode() {
+        tv.sync().insertHistory(listOf(HistoryEntity(10, 600_000, 2_400_000, 1, resumeJson = ContinueResume.encode(episode(10)))))
+        ContinueResume.seed(tv)
     }
 
     @Test

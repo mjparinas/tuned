@@ -1,7 +1,10 @@
 package com.tunedplayer.app.data
 
+import androidx.room.withTransaction
 import com.tunedplayer.app.core.ContentKind
+import com.tunedplayer.app.core.M3uShow
 import com.tunedplayer.app.core.Search
+import com.tunedplayer.app.core.StandIns
 import com.tunedplayer.app.data.db.DeferredEpisodeEntity
 import com.tunedplayer.app.data.db.HistoryEntity
 import com.tunedplayer.app.data.db.ItemEntity
@@ -84,28 +87,18 @@ object ContinueResume {
      * not bring the other list's Continue watching back. Films are imported as real rows, so they need no seed.
      * Safe to run after every restore and playlist import: a row already in the catalogue is left alone.
      */
-    suspend fun seed(db: TunedDatabase) {
-        val history = db.sync().history()
-        val episodes = ArrayList<DeferredEpisodeEntity>()
-        for (row in history) {
-            missingEpisode(db, row)?.let { episodes += it }
-        }
-        if (episodes.isNotEmpty()) db.deferred().insertAll(episodes)
-    }
-
-    /** The deferred row to put back for [row], or null when the catalogue already has it or the show is not here. */
-    private suspend fun missingEpisode(
-        db: TunedDatabase,
-        row: HistoryEntity,
-    ): DeferredEpisodeEntity? {
-        if (row.durationMs <= 0L) return null
-        if (db.items().get(row.itemId) != null) return null
-        if (db.deferred().byId(row.itemId) != null) return null
-        val snap = snapshotOf(row) ?: return null
-        if (snap.kind != ContentKind.SERIES.code) return null
-        val showKey = snap.showKey ?: return null
-        if (db.items().episodesNow(showKey).isEmpty()) return null
-        return DeferredEpisodeEntity.from(snap.toItem(row.itemId))
+    suspend fun seed(db: TunedDatabase) = db.withTransaction {
+        val deferred = db.deferred()
+        val episodes =
+            deferred.missingProgress().mapNotNull { row ->
+                val snap = snapshotOf(row) ?: return@mapNotNull null
+                val key = snap.showKey ?: return@mapNotNull null
+                if (snap.kind != ContentKind.SERIES.code) return@mapNotNull null
+                // M3U imports and expanded shows already have the full list. A missing episode there is stale.
+                val pending = deferred.showUrls(key).any { StandIns.isStandIn(it) && M3uShow.standInKey(it) == null }
+                if (pending) DeferredEpisodeEntity.from(snap.toItem(row.itemId)) else null
+            }
+        if (episodes.isNotEmpty()) deferred.insertAll(episodes)
     }
 
     private fun Snapshot.toItem(id: Long) = ItemEntity(

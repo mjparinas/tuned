@@ -136,7 +136,6 @@ internal class MediaServerSync(
         if (episodes.isEmpty()) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
         db.shows().replaceStandIn(standIn.id, episodes.map { host.toRow(it) })
-        db.deferred().deleteShow(showKey)
         ShowGroups.update(db, showKey)
     }
 
