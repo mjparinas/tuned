@@ -75,7 +75,7 @@ internal class ShowEpisodes(
         showKey: String,
         standIn: ItemEntity,
     ) {
-        val n = db.deferred().expandInto(showKey, standIn.id, db.shows())
+        val n = db.deferred().expandInto(showKey, db.shows())
         if (n == 0) return
         standIn.logo?.takeIf { it.isNotBlank() }?.let { db.shows().saveCovers(listOf(ShowCoverEntity(showKey, it))) }
         ShowGroups.update(db, showKey)
@@ -83,17 +83,12 @@ internal class ShowEpisodes(
 
     /** Expands every deferred show into `items` (Settings › Load all episodes). */
     suspend fun loadAllDeferred(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int {
-        val keys = db.deferred().showKeys()
+        val keys = db.deferred().m3uShowKeys()
         if (keys.isEmpty()) return 0
         var done = 0
         var episodes = 0
         for (key in keys) {
-            val standIn = db.items().episodesNow(key).firstOrNull { M3uShow.standInKey(it.url) != null }
-            if (standIn != null) {
-                episodes += db.deferred().expandInto(key, standIn.id, db.shows())
-            } else {
-                db.deferred().deleteShow(key)
-            }
+            episodes += db.deferred().expandInto(key, db.shows())
             done++
             onProgress(done, keys.size)
         }

@@ -1,0 +1,29 @@
+# Uploads Tuned's Play Console Android TV banner (the mark and the name) so Google TV and the Shield stop
+# showing the "Built for speed" feature graphic on the TV (docs/decisions/branding.md). Run by hand from
+# Actions; listing graphics are independent of an APK release. Skips with a notice until PLAY_SERVICE_ACCOUNT_JSON exists.
+name: Play TV banner
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: Upload TV banner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Upload the TV banner
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ "$HAS_PLAY" != true ]; then
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set, so the Play TV banner was not uploaded."
+            exit 0
+          fi
+          node scripts/upload-play-tv-banner.mjs

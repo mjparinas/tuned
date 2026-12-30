@@ -3,7 +3,7 @@ package com.tunedplayer.app.core
 /**
  * Movies and Shows poster grid density and chrome, per profile (Chillio-style Layout feel, 2026-12-12). Comfortable
  * matches today's sizes; Compact packs more posters with tighter gaps. Ratings stay TMDB only — never OMDb/IMDb.
- * Device-local like browse filters: phone and TV screens want different densities.
+ * Kept per profile and synced with the Tuned account backup, so restoring the account brings Compact back.
  */
 object PosterLayout {
     enum class Density {

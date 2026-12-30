@@ -3,6 +3,7 @@ package com.tunedplayer.app.player
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
@@ -57,6 +58,13 @@ internal class LocalPlaybackActions(
 
     override fun rememberSubtitle(language: String) {
         replay.manualSelection()
-        tracks.save(C.TRACK_TYPE_TEXT, SavedPlaybackTrack(language = language.lowercase().replace('_', '-')))
+        tracks.save(
+            C.TRACK_TYPE_TEXT,
+            SavedPlaybackTrack(
+                language = language.lowercase().replace('_', '-'),
+                mime = MimeTypes.APPLICATION_SUBRIP,
+                id = OPEN_SUBTITLES_TRACK_ID,
+            ),
+        )
     }
 }

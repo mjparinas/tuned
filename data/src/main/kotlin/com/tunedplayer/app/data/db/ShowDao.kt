@@ -279,9 +279,14 @@ interface ShowDao {
         standInId: Long,
         episodes: List<ItemEntity>,
     ) {
+        // Retire the deferred copies in the same transaction so Continue watching never sees both versions.
+        deleteDeferredForStandIn(standInId)
         insertEpisodes(episodes)
         deleteItem(standInId)
     }
+
+    @Query("DELETE FROM deferred_episodes WHERE showKey = (SELECT showKey FROM items WHERE id = :standInId)")
+    suspend fun deleteDeferredForStandIn(standInId: Long)
 
     @Upsert
     suspend fun insertEpisodes(items: List<ItemEntity>)

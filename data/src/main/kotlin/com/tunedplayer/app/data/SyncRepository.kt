@@ -807,6 +807,8 @@ class SyncRepository(
                 deferredWriter.clearLive()
             }
             filters.stats.savedItems = writer.count
+            // Xtream import leaves show stand-ins, so Continue watching episodes restored with history go back here.
+            ContinueResume.seed(db)
             AppLog.i(TAG_SYNC) {
                 "Playlist import: ${filters.stats.summary()} " +
                     "(database ${DatabaseVacuum.formatBytes(DatabaseVacuum.onDiskBytes(db))})"

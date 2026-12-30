@@ -16,15 +16,17 @@ import kotlinx.serialization.Serializable
 
 /**
  * The "Who's watching" profiles in the sync copy ([SyncCopyRepository]), each with what it keeps: favourites, watch
- * later, its own lists, where it left off, the episodes it has seen, its Home / browse row layout, its custom Home
- * carousels, and its favourite genres for For you (Melvin, 2026-11-19: "Does this also sync user accounts? It should
- * save All possible settings"). A profile's PIN travels as its salted hash, never the PIN.
+ * later, its own lists, where it left off (with a film or episode snapshot so Continue watching can come back after
+ * an Xtream restore), the episodes it has seen, its Home / browse row layout, its custom Home carousels, its
+ * favourite genres for For you, and its Movies/Shows Layout (Melvin, 2026-11-19: "Does this also sync user accounts?
+ * It should save All possible settings"; Layout 2026-12-29). A profile's PIN travels as its salted hash, never the PIN.
  */
 class ProfileSync(
     private val db: TunedDatabase,
     private val homeRowStore: HomeRowStore,
     private val homeCarouselStore: HomeCarouselStore,
     private val favouriteGenreStore: FavouriteGenreStore,
+    private val posterLayoutStore: PosterLayoutStore,
 ) {
     @Serializable
     data class Profile(
@@ -52,6 +54,11 @@ class ProfileSync(
          * Preferred genres for For you ([FavouriteGenres.encode]); blank in older copies means none (no genre shelves).
          */
         val favouriteGenres: String = "",
+        /**
+         * Movies/Shows poster density and chrome ([com.tunedplayer.app.core.PosterLayout.encode]). Null in a copy from
+         * before layout synced, which keeps this device's; blank means the default.
+         */
+        val posterLayout: String? = null,
     )
 
     @Serializable
@@ -93,6 +100,8 @@ class ProfileSync(
         val positionMs: Long,
         val durationMs: Long,
         val watchedAt: Long,
+        /** Film or episode snapshot for Continue watching after a restore ([ContinueResume]); blank in older copies. */
+        val resumeJson: String = "",
     )
 
     @Serializable
@@ -136,16 +145,17 @@ class ProfileSync(
                             items[l.id].orEmpty().map { OwnListItem(it.itemId, it.addedAt, it.position) }.sortedBy { it.itemId },
                         )
                     },
-                history =
-                    history[p.id]
-                        .orEmpty()
-                        .map { Progress(it.itemId, it.positionMs, it.durationMs, it.watchedAt) }
-                        .sortedBy { it.itemId },
+                history = historyProgress(history[p.id].orEmpty()),
                 seen = seen[p.id].orEmpty().map { Seen(it.itemId, it.showKey) }.sortedBy { it.itemId },
                 // Always the encoded layout (defaults when never customized) so devices agree after a join.
                 homeRows = HomeRows.encode(HomeRows.decode(homeRowStore.get(p.id))),
                 homeCarousels = HomeCarousels.encode(HomeCarousels.decode(homeCarouselStore.get(p.id))),
                 favouriteGenres = FavouriteGenres.encode(FavouriteGenres.decode(favouriteGenreStore.get(p.id))),
+                posterLayout =
+                    com.tunedplayer.app.core.PosterLayout.encode(
+                        com.tunedplayer.app.core.PosterLayout
+                            .decode(posterLayoutStore.get(p.id)),
+                    ),
             )
         }
     }
@@ -162,7 +172,9 @@ class ProfileSync(
                 profiles = profiles.map { ProfileEntity(it.id, it.name, it.colour, it.kids, it.pinHash, it.createdAt, it.avatar) },
                 favourites = profiles.flatMap { p -> p.favourites.map { FavouriteEntity(it.itemId, it.addedAt, it.position, p.id) } },
                 history =
-                    profiles.flatMap { p -> p.history.map { HistoryEntity(it.itemId, it.positionMs, it.durationMs, it.watchedAt, p.id) } },
+                    profiles.flatMap { p ->
+                        p.history.map { HistoryEntity(it.itemId, it.positionMs, it.durationMs, it.watchedAt, p.id, it.resumeJson) }
+                    },
                 watchLater =
                     profiles.flatMap { p ->
                         p.watchLater.map { WatchLaterEntity(it.key, it.itemId, it.showKey, it.title, it.image, it.addedAt, p.id) }
@@ -178,5 +190,20 @@ class ProfileSync(
         homeRowStore.replaceAll(profiles.associate { it.id to it.homeRows })
         homeCarouselStore.replaceAll(profiles.associate { it.id to it.homeCarousels })
         favouriteGenreStore.replaceAll(profiles.associate { it.id to it.favouriteGenres })
+        posterLayoutStore.replaceAll(profiles.associate { it.id to it.posterLayout })
+        ContinueResume.seed(db)
+    }
+
+    private suspend fun historyProgress(rows: List<HistoryEntity>): List<Progress> = rows
+        .map { row ->
+            Progress(row.itemId, row.positionMs, row.durationMs, row.watchedAt, resumeJson = resumeFor(row))
+        }.sortedBy { it.itemId }
+
+    /** Snapshot already on the history row, or one taken from the catalogue while the film or episode is still here. */
+    private suspend fun resumeFor(row: HistoryEntity): String {
+        if (row.resumeJson.isNotBlank()) return row.resumeJson
+        if (row.durationMs <= 0L) return ""
+        val item = db.items().get(row.itemId) ?: db.deferred().byId(row.itemId)?.toItem() ?: return ""
+        return ContinueResume.encode(item)
     }
 }

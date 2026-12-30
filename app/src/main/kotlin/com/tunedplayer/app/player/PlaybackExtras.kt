@@ -214,7 +214,9 @@ internal class PlaybackExtras(
             activity.lifecycleScope,
             container.appScope,
             player,
-            show = { currentEpisode()?.showKey?.let { "${settings().profileId}|$it" } },
+            show = {
+                playerView.player?.let(::currentItem)?.let { playbackTrackMemoryKey(it, settings().profileId) }
+            },
             settings = settings,
             casting = casting,
         )

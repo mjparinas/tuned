@@ -33,8 +33,9 @@ import java.util.Locale
  * Subtitle search (Melvin, 2026-11-17): for films and episodes whose stream has no subtitles, the player's subtitle
  * search button lists matching files from OpenSubtitles.com and adds the one picked. With captions on, a video that
  * has none fetches the best match by itself (Settings › Playback › Subtitles). The button shows only in builds with the key.
- * Downloaded files are kept by item, so the same film shows them again with no download. A manual pick on an episode is
- * remembered per profile and show so the next episode fetches a matching OpenSubtitles file (SWIPTV borrow, 2026-12-13).
+ * Downloaded files are kept by item, so Continue watching puts them back with no download. A manual pick is remembered
+ * per profile and title (a show, or a film) so the next play fetches a matching OpenSubtitles file (SWIPTV borrow,
+ * 2026-12-13; films on resume, 2026-12-27).
  */
 @OptIn(UnstableApi::class)
 class SubtitleSearch(
@@ -177,14 +178,20 @@ class SubtitleSearch(
         }
     }
 
-    /** Saves a manual pick for this show so the next episode can match it. */
+    /** Saves a manual pick for this show or film so the next play can match it. */
     private suspend fun rememberPick(
         item: ItemEntity,
         result: OpenSubtitles.Result,
     ) {
-        if (ContentKind.fromCode(item.kind) != ContentKind.SERIES) return
-        val showKey = item.showName?.let(Episodes::showKey)?.takeIf { it.isNotEmpty() } ?: return
-        picks.set(settings().profileId, showKey, OpenSubtitlePick.of(result))
+        val titleKey = subtitlePickKey(item) ?: return
+        picks.set(settings().profileId, titleKey, OpenSubtitlePick.of(result))
+    }
+
+    /** A show's episodes share one OpenSubtitles pick; a film keeps its own. Live TV has none. */
+    private fun subtitlePickKey(item: ItemEntity): String? = when (ContentKind.fromCode(item.kind)) {
+        ContentKind.SERIES -> item.showName?.let(Episodes::showKey)?.takeIf { it.isNotEmpty() }
+        ContentKind.MOVIE -> "movie|${item.id}"
+        ContentKind.LIVE -> null
     }
 
     /** Watches each video's tracks: with captions on and none in the stream, the best match is fetched by itself. */
@@ -194,20 +201,19 @@ class SubtitleSearch(
                 showButton()
                 if (tracks.groups.isEmpty()) return
                 val item = current()?.takeIf(::onDemand) ?: return
+                if (tracks.groups.any { it.type == C.TRACK_TYPE_TEXT }) {
+                    selectSavedSidecar(item, tracks)
+                    return
+                }
                 val s = settings()
                 if (!hasKey || !s.captions.enabled || casting() || item.id in tried) return
                 if (player()?.trackSelectionParameters?.disabledTrackTypes?.contains(C.TRACK_TYPE_TEXT) == true) return
-                if (tracks.groups.any { it.type == C.TRACK_TYPE_TEXT }) return
                 tried += item.id
                 activity.lifecycleScope.launchSafely(TAG) {
                     val search = repository.searchFor(item)
                     val results = attempt(TAG, "Subtitle search failed") { repository.search(search) }.getOrNull().orEmpty()
                     if (results.isEmpty()) return@launchSafely
-                    val showKey =
-                        item.showName
-                            ?.takeIf { ContentKind.fromCode(item.kind) == ContentKind.SERIES }
-                            ?.let(Episodes::showKey)
-                    val remembered = showKey?.let { picks.get(s.profileId, it) }
+                    val remembered = subtitlePickKey(item)?.let { picks.get(s.profileId, it) }
                     val match = remembered?.let { OpenSubtitlePick.pick(results, it) }
                     when {
                         match != null -> fetch(item, search, match, quiet = true, fromMemory = true)
@@ -239,6 +245,53 @@ class SubtitleSearch(
         },
     )
 
+    /**
+     * A kept OpenSubtitles file is a SubRip side track. When captions are on and nothing has overridden the text
+     * track yet, pick that file so Continue watching shows the same OpenSubtitles the last play used.
+     */
+    private fun selectSavedSidecar(
+        item: ItemEntity,
+        tracks: Tracks,
+    ) {
+        if (casting()) return
+        val p = player() ?: return
+        if (p.trackSelectionParameters
+                .selection(C.TRACK_TYPE_TEXT)
+                .overrides
+                .isNotEmpty()
+        ) {
+            return
+        }
+        if (C.TRACK_TYPE_TEXT in p.trackSelectionParameters.disabledTrackTypes) return
+        if (sidecarOf(tracks) == null) return
+        activity.lifecycleScope.launchSafely(TAG) {
+            if (repository.saved(listOf(item.id))[item.id] == null) return@launchSafely
+            val now = player() ?: return@launchSafely
+            if (current()?.id != item.id) return@launchSafely
+            if (now.trackSelectionParameters
+                    .selection(C.TRACK_TYPE_TEXT)
+                    .overrides
+                    .isNotEmpty()
+            ) {
+                return@launchSafely
+            }
+            if (C.TRACK_TYPE_TEXT in now.trackSelectionParameters.disabledTrackTypes) return@launchSafely
+            val chosen = sidecarOf(now.currentTracks) ?: return@launchSafely
+            now.trackSelectionParameters =
+                now.trackSelectionParameters
+                    .buildUpon()
+                    .setOverrideForType(chosen.selection)
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .build()
+        }
+    }
+
+    private fun sidecarOf(tracks: Tracks): PlayableTrack? {
+        val text = tracks.playable(C.TRACK_TYPE_TEXT)
+        return text.firstOrNull { it.format.id == OPEN_SUBTITLES_TRACK_ID }
+            ?: text.firstOrNull { it.format.sampleMimeType == MimeTypes.APPLICATION_SUBRIP }
+    }
+
     private fun onDemand(item: ItemEntity) = ContentKind.fromCode(item.kind) != ContentKind.LIVE
 
     companion object {
@@ -252,6 +305,7 @@ class SubtitleSearch(
             language: String = languageOf(file),
         ): MediaItem.SubtitleConfiguration = MediaItem.SubtitleConfiguration
             .Builder(file.toUri())
+            .setId(OPEN_SUBTITLES_TRACK_ID)
             .setMimeType(MimeTypes.APPLICATION_SUBRIP)
             .setLanguage(language)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)

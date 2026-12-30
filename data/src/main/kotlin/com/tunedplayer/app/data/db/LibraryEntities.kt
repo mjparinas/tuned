@@ -57,6 +57,11 @@ data class HistoryEntity(
     val durationMs: Long,
     val watchedAt: Long,
     @ColumnInfo(defaultValue = "1") val profileId: Long = Profiles.FIRST,
+    /**
+     * Snapshot of the film or episode this row belongs to ([ContinueResume]), so Continue watching can come back after
+     * a restore when Xtream has only the show's stand-in until the show is opened again. Blank in older rows.
+     */
+    @ColumnInfo(defaultValue = "") val resumeJson: String = "",
 )
 
 /** A movie or episode to pick up where it was left. */

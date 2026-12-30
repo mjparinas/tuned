@@ -14,7 +14,9 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.tunedplayer.app.core.Search
 import com.tunedplayer.app.data.CaptionStyle
+import com.tunedplayer.app.data.db.ItemEntity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -143,6 +145,39 @@ class PlaybackExtrasTest {
     }
 
     @Test
+    fun rememberedOpenSubtitlesPrefersTheSidecarOverAnInStreamTrack() {
+        val inStream =
+            group(
+                "stream-en",
+                Format
+                    .Builder()
+                    .setSampleMimeType(MimeTypes.APPLICATION_SUBRIP)
+                    .setLanguage("en")
+                    .build(),
+            )
+        val sidecar =
+            group(
+                "open-en",
+                Format
+                    .Builder()
+                    .setId(OPEN_SUBTITLES_TRACK_ID)
+                    .setSampleMimeType(MimeTypes.APPLICATION_SUBRIP)
+                    .setLanguage("en")
+                    .build(),
+            )
+        val saved =
+            SavedPlaybackTrack(
+                language = "en",
+                mime = MimeTypes.APPLICATION_SUBRIP,
+                id = OPEN_SUBTITLES_TRACK_ID,
+            )
+        assertEquals(
+            sidecar.mediaTrackGroup,
+            saved.match(Tracks(listOf(inStream, sidecar)), C.TRACK_TYPE_TEXT)?.selection?.mediaTrackGroup,
+        )
+    }
+
+    @Test
     fun carriesManualEpisodeChoicesWithoutReusingTrackIds() = runTest {
         val memory =
             PlaybackTrackMemory(
@@ -185,6 +220,113 @@ class PlaybackExtrasTest {
                 .isEmpty(),
         )
     }
+
+    @Test
+    fun filmAndShowKeysStayApartAndLiveHasNone() {
+        assertEquals("4|harbour", playbackTrackMemoryKey(episode(12, "harbour"), 4))
+        assertEquals("4|movie|9", playbackTrackMemoryKey(film(9), 4))
+        assertNull(playbackTrackMemoryKey(channel(1), 4))
+    }
+
+    @Test
+    fun rememberedFilmCaptionAppliesWhenSettingsHaveThemOff() = runTest {
+        val french = textGroup("film-fr", "fr")
+        player.episodeId = "film"
+        player.tracks = Tracks(listOf(french, textGroup("film-en", "en")))
+        player.trackSelectionParameters =
+            player.trackSelectionParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        val memory =
+            PlaybackTrackMemory(
+                activity,
+                backgroundScope,
+                backgroundScope,
+                player,
+                { "4|movie|9" },
+                { CaptionStyle(enabled = false) },
+                { false },
+            )
+        memory.itemChanged()
+        memory.save(C.TRACK_TYPE_TEXT, SavedPlaybackTrack.of(french.getTrackFormat(0)))
+        // A new play starts from Settings (captions off). Clearing the item lets restore run as it does on reopen.
+        player.episodeId = "film-again"
+        player.trackSelectionParameters =
+            player.trackSelectionParameters
+                .buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        memory.itemChanged()
+        memory.restore()
+        assertFalse(player.trackSelectionParameters.selection(C.TRACK_TYPE_TEXT).disabled)
+        assertEquals(
+            french.mediaTrackGroup,
+            player.trackSelectionParameters
+                .selection(C.TRACK_TYPE_TEXT)
+                .overrides
+                .single()
+                .mediaTrackGroup,
+        )
+    }
+
+    private fun episode(
+        id: Long,
+        showKey: String,
+    ) = ItemEntity(
+        id = id,
+        kind = 2,
+        name = "Show S01E01",
+        searchName = Search.normalize("Show S01E01"),
+        groupName = "Shows",
+        region = null,
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/ep/$id.mkv",
+        tvgId = null,
+        showKey = showKey,
+        showName = "Show",
+        season = 1,
+        episode = 1,
+        sortOrder = id.toInt(),
+    )
+
+    private fun film(id: Long) = ItemEntity(
+        id = id,
+        kind = 1,
+        name = "A Film",
+        searchName = Search.normalize("A Film"),
+        groupName = "Movies",
+        region = null,
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/film/$id.mkv",
+        tvgId = null,
+        showKey = null,
+        showName = null,
+        season = null,
+        episode = null,
+        sortOrder = id.toInt(),
+    )
+
+    private fun channel(id: Long) = ItemEntity(
+        id = id,
+        kind = 0,
+        name = "News",
+        searchName = Search.normalize("News"),
+        groupName = "News",
+        region = null,
+        adult = false,
+        logo = null,
+        url = "http://example.invalid/$id",
+        tvgId = null,
+        showKey = null,
+        showName = null,
+        season = null,
+        episode = null,
+        sortOrder = id.toInt(),
+    )
 
     private class SamplePlayer(
         private val exo: ExoPlayer,

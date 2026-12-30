@@ -26,7 +26,7 @@ internal suspend fun clearPlaybackTrackChoices(context: Context) {
     context.applicationContext.playbackTrackChoices.edit { it.clear() }
 }
 
-/** One show and profile at a time. Store deliberate picker changes and resolve them against each episode's tracks. */
+/** One title and profile at a time. Store deliberate picker changes and resolve them against the next play's tracks. */
 @OptIn(UnstableApi::class)
 internal class PlaybackTrackMemory(
     context: Context,

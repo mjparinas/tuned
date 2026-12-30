@@ -79,10 +79,10 @@ describe("captions on the stick", () => {
         expect(captionsFromBackup("not json")).toBeNull();
     });
 
-    it("keeps track choices for episodes only, per profile and show on the playlist", () => {
+    it("keeps track choices per profile and show or film on the playlist", () => {
         expect(trackScope(null, "current", episode)).toEqual({ profile: "default", show: "current:s1" });
         expect(trackScope("p2", "p9", episode)).toEqual({ profile: "p2", show: "p9:s1" });
-        expect(trackScope(null, "current", movie)).toBeNull();
+        expect(trackScope(null, "current", movie)).toEqual({ profile: "default", show: "current:movie:m1" });
         expect(trackScope(null, "current", { ...episode, replay: true })).toBeNull();
     });
 

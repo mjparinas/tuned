@@ -9,8 +9,8 @@ private val Context.posterLayouts by preferencesDataStore(name = "poster_layouts
 
 /**
  * Each profile's Movies/Shows poster density and chrome ([com.tunedplayer.app.core.PosterLayout]), kept until changed.
- * This device only: not in the Tuned account backup, because a phone and a TV want different densities. Signing out
- * ([AppReset]) clears them; a removed profile's go with it.
+ * Synced with the Tuned account backup through [ProfileSync] (`posterLayout` on each profile), so restoring the
+ * account brings Compact back. Signing out ([AppReset]) clears them; a removed profile's go with it.
  *
  * @param dataStore Override for tests that need two devices on one Application context.
  */
