@@ -33,8 +33,14 @@ class SportsRepository(
     private val inflight = ConcurrentHashMap<String, Mutex>()
     private val pausedUntil = AtomicLong(0)
 
-    /** Known enrichment for [events], keyed by [SharedSports.cacheKey]. Missing keys are fetched in the background path. */
-    suspend fun enrich(events: List<Events.Event>): Map<String, SharedSports.Row> {
+    /**
+     * Known enrichment for [events], keyed by [SharedSports.cacheKey]. Missing keys are fetched in the background path.
+     * Always off the screen thread, whoever calls: matching hundreds of fixtures to a day's games there froze Live
+     * events on a Chromecast until Android closed the app (Sentry TUNED-ANDROID-8).
+     */
+    suspend fun enrich(events: List<Events.Event>): Map<String, SharedSports.Row> = withContext(Dispatchers.Default) { fill(events) }
+
+    private suspend fun fill(events: List<Events.Event>): Map<String, SharedSports.Row> {
         if (events.isEmpty()) return emptyMap()
         local?.loadInto(memory)
         val keys = events.map { SharedSports.cacheKey(it.title, it.start) }.distinct()
@@ -60,7 +66,7 @@ class SportsRepository(
             return out
         }
         val budget = intArrayOf(MAX_UPSTREAM_PER_ENRICH)
-        fillFromBoards(still.toMutableList(), out, budget)
+        fillFromBoards(still.toMutableSet(), out, budget)
         shared?.shareValidRows(still.mapNotNull { out[it] })
         persist()
         return out
@@ -68,7 +74,7 @@ class SportsRepository(
 
     /** One scoreboard covers every fixture that shares that league and date. The day before covers a US evening. */
     private suspend fun fillFromBoards(
-        pending: MutableList<String>,
+        pending: MutableSet<String>,
         out: MutableMap<String, SharedSports.Row>,
         budget: IntArray,
     ) {
@@ -122,19 +128,20 @@ class SportsRepository(
         date: String,
         events: List<SportsDb.UpstreamEvent>,
         out: MutableMap<String, SharedSports.Row>,
-        pending: MutableList<String>,
+        pending: MutableSet<String>,
     ) {
-        for (item in left.toList()) {
-            val best = SportsDb.bestMatch(item.title, date, events) ?: continue
+        val games = SportsDb.Games(events, date)
+        left.removeAll { item ->
+            val best = games.best(item.title) ?: return@removeAll false
             rememberAndKeep(SportsDb.toRow(item.key, best, now()), out, pending)
-            left.remove(item)
+            true
         }
     }
 
     private fun storeMiss(
         key: String,
         out: MutableMap<String, SharedSports.Row>,
-        pending: MutableList<String>,
+        pending: MutableSet<String>,
     ) {
         rememberAndKeep(SportsDb.toRow(key, null, now()), out, pending)
     }
@@ -142,7 +149,7 @@ class SportsRepository(
     private fun rememberAndKeep(
         row: SharedSports.Row,
         out: MutableMap<String, SharedSports.Row>,
-        pending: MutableList<String>,
+        pending: MutableSet<String>,
     ) {
         remember(row)
         out[row.key] = row
@@ -210,7 +217,7 @@ class SportsRepository(
                     AppLog.w(TAG, "ESPN answered ${response.code}")
                     return emptyList()
                 }
-                return EspnScoreboard.parse(response.body.string())
+                return EspnScoreboard.parse(response.body.byteStream())
             }
     }
 

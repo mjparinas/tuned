@@ -54,18 +54,19 @@ data class CatchUpEntity(
     val source: String? = null,
 )
 
-/** A programme on a sports or pay-per-view channel, for Live Events ([EventDao.eventProgrammes]). */
-data class EventRow(
-    val itemId: Long,
-    val channelName: String,
-    val group: String,
-    val title: String,
-    val start: Long,
-    val stop: Long,
+/**
+ * What tells one state of the guide from another ([EventDao.guideMark]): moving the whole guide's times moves the first
+ * start, and a refresh or a channel given another guide adds rows. Both are null when there is no guide.
+ */
+data class GuideMark(
+    val firstStart: Long?,
+    val lastRow: Long?,
 )
 
-/** A sports or pay-per-view channel, for Live Events read from channel names ([EventDao.eventChannels]). */
+/** A sports or pay-per-view channel, for Live Events ([EventDao.eventChannels]). */
 data class EventChannelRow(
     val itemId: Long,
     val name: String,
+    val group: String,
+    val guideId: String?,
 )

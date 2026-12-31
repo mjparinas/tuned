@@ -81,6 +81,19 @@ Melvin, 2026-12-14: IPTV titles often name only nicknames ("Steelers vs. Jaguars
 - Match scoring accepts nickname tokens against the full team name. Shared nicknames across leagues (Panthers, Jets, Giants, …) only resolve when the opponent locks the sport.
 - TV `sportKind` stays keyword-only so Tizen's first-paint `index-*` chunk keeps the Chromium 69 budget; `sportKindWithNicknames` is ready for lazy Live events enrichment on TV.
 
+## Fast on a weak TV (2026-12-30)
+
+Melvin, 2026-12-30: "Loading live events on a lower powered Google chromecast device causes the app to stall and eventually crash. Can you please investigate, how to optimize that page for lower cpu and memory". His Chromecast with Google TV has 2 GB, a 32-bit chip and 14,803 channels with 56,303 guide entries. Sentry (TUNED-ANDROID-8) had the freeze: matching fixtures to ESPN's games on the screen thread, splitting every team name again, with newly built regexes, for every fixture and game pair. Android closes an app that doesn't answer for long enough, which was the crash. So:
+
+- **`SportsRepository.enrich` always works off the screen thread**, whoever calls it, with a test that fails when any of it runs on the caller's.
+- **A day's games are split into words once** (`SportsDb.Games`), and a title is scored only against games that share a word with it: 600 fixtures against 250 games went from 1,266 ms to 57 ms on a Mac.
+- **The title rules never run while drawing.** Each row's sport and cache key are worked out with the lists (`ListedEvent`, `EventSections.of`), off the screen thread. They used to run over every event each time the page changed.
+- **The guide is read once, not every minute** (`EventsRepository.events`). One reading serves Live events, For you and the alerts until the guide changes (a refresh, a playlist switch, an offset or a channel's guide fix; `EventDao.guideMark` tells without reading it), what's hidden, Guide days or the time zone changes, or 10 minutes pass; in between only the clock moves events along. Opening Live events from For you reuses its reading.
+- **Each programme is read once**, not once for every channel sharing its guide, and each different title and channel goes through the rules once (`Events.fromGuide`).
+- **A channel name that can't hold an event** ("Sky Sports 1") is passed over with one look (`ChannelEvents.hint`). A word added to `Events.eventWords` is added there too.
+- **ESPN's boards are read as they download**, keeping only the fields shown, instead of being held whole as text and again as a tree.
+- **Nothing refreshes while the page is off screen.** It stays alive under the player, where its minute-by-minute reload competed with the video. It catches up as soon as it shows again.
+
 ## Not done
 
 - Match sheet and post-Tune save on Samsung/Vega (shared ranking helpers already exist; UI polish is Android-first this cut).
