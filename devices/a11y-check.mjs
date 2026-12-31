@@ -388,7 +388,7 @@ try {
                 for (let i = 0; i < (await buttons.count()); i++) {
                     const label = (await buttons.nth(i).innerText()).split("\n")[0];
                     await buttons.nth(i).click();
-                    await page.waitForLoadState("networkidle");
+                    await page.waitForFunction((name) => (document.querySelector("h1")?.textContent || "").includes(name), label);
                     await reflowAndFocus(page, `${t.name} › ${label} (320px)`);
                     await adminLayout(page, `${t.name} › ${label} (320px)`);
                 }

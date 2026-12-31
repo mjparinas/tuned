@@ -1024,6 +1024,12 @@ code {
     outline: 2px solid var(--violet-ink);
     outline-offset: 2px;
 }
+/* A date field's calendar button is a later Tab stop; :focus-visible then drops on the input. */
+input[type="date"]:focus,
+input[type="date"]:focus-within {
+    outline: 2px solid var(--violet-ink);
+    outline-offset: 2px;
+}
 
 /* Google's own Sign in with Google button (its branding guidelines), dark here and white on the light theme. */
 .gsi {
