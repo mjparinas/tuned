@@ -1,6 +1,40 @@
 {
   "releases": [
     {
+      "version": "3.2.6",
+      "date": "2026-12-30",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add footer links to the other sites"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep restored Continue watching episodes separate from M3U lists"
+        },
+        {
+          "kind": "fixed",
+          "text": "Preserve each profile's layout when a backup omits it"
+        },
+        {
+          "kind": "fixed",
+          "text": "Keep the TV rail profile name on screen"
+        },
+        {
+          "kind": "fixed",
+          "text": "Restore Continue watching shows and Compact layout"
+        },
+        {
+          "kind": "fixed",
+          "text": "Put the Tuned logo on the Play TV banner"
+        },
+        {
+          "kind": "fixed",
+          "text": "Reuse a title's caption when Continue watching resumes it"
+        }
+      ]
+    },
+    {
       "version": "3.2.5",
       "date": "2026-12-27",
       "changes": [
