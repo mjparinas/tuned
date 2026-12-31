@@ -4,6 +4,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -18,9 +20,22 @@ import kotlin.test.assertTrue
  * thread's handler marked, and a plain thread's failure doesn't.
  */
 class CoroutineFailureMarkTest {
+    /**
+     * kotlinx-coroutines-test also keeps every unhandled failure and hands it to the next runTest in the JVM, which then
+     * fails whatever test that is. This empty one takes the failure made here on purpose.
+     */
+    @After
+    fun takeBackTheFailure() {
+        try {
+            runTest { }
+        } catch (e: IllegalStateException) {
+            if (e.suppressedExceptions.none { it.message == BUG }) throw e
+        }
+    }
+
     @Test
     fun anUnhandledCoroutineFailureArrivesMarked() {
-        val caught = catchOn { CoroutineScope(Job() + Dispatchers.Unconfined).launch { error("a bug in a coroutine") } }
+        val caught = catchOn { CoroutineScope(Job() + Dispatchers.Unconfined).launch { error(BUG) } }
         assertTrue(CoroutineFailureMark.isMarked(caught))
     }
 
@@ -41,5 +56,9 @@ class CoroutineFailureMarkTest {
         thread.start()
         done.await(5, TimeUnit.SECONDS)
         return assertNotNull(caught)
+    }
+
+    private companion object {
+        const val BUG = "a bug in a coroutine"
     }
 }

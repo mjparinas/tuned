@@ -109,4 +109,44 @@ class EventsTest {
         assertEquals(listOf("Canucks vs. Flames"), gone.map { it.title })
         assertEquals(emptyList(), Events.noLongerFollowed(events, "Raptors", followed = listOf("NHL")))
     }
+
+    @Test
+    fun oneGuideForSeveralChannelsListsThemAllInThePlaylistsOrder() {
+        val channels =
+            listOf(
+                Events.Channel(3, "US| ESPN 4K", "Sports", "espn"),
+                Events.Channel(9, "CA| Sportsnet", "Sports", "sn"),
+                Events.Channel(1, "US| ESPN HD", "Sports", "espn"),
+                Events.Channel(5, "PPV 1", "PPV", null),
+                Events.Channel(6, "Cooking", "Food", "food"),
+            )
+        val programmes =
+            listOf(
+                Events.Programme("sn", "Leafs vs. Canucks", 10 * hour, 13 * hour),
+                Events.Programme("espn", "LIVE: Leafs vs. Canucks", 10 * hour, 13 * hour),
+                Events.Programme("espn", "SportsCenter", 13 * hour, 14 * hour),
+                Events.Programme("espn", "Bills vs. Jets", 6 * hour, 9 * hour), // over
+                Events.Programme("food", "Chefs vs. Cooks", 10 * hour, 11 * hour), // not a sports channel
+                Events.Programme("gone", "Bulls vs. Heat", 10 * hour, 11 * hour), // on no channel
+            )
+        val event = Events.fromGuide(programmes, channels, now = 10 * hour).single()
+        assertEquals("Leafs vs. Canucks", event.title)
+        assertEquals(listOf(3L, 9L, 1L), event.channels)
+    }
+
+    @Test
+    fun aKeptListMovesWithTheClock() {
+        val events =
+            Events.group(
+                listOf(
+                    Row(1, "ESPN", "Sports", "Leafs vs. Canucks", 0, 2 * hour),
+                    Row(2, "ESPN 2", "Sports", "Bills vs. Jets", hour, 5 * hour),
+                    Row(3, "ESPN 3", "Sports", "Bulls vs. Heat", 4 * hour, 6 * hour),
+                ),
+                now = 0,
+            )
+        assertEquals(events, Events.at(events, 0))
+        assertEquals(listOf("Bills vs. Jets", "Bulls vs. Heat"), Events.at(events, 2 * hour).map { it.title })
+        assertEquals(emptyList(), Events.at(events, 6 * hour))
+    }
 }

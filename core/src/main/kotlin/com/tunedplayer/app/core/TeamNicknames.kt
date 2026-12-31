@@ -8,6 +8,11 @@ object TeamNicknames {
     /** "MIA - HEAT", "GSW - WARRIORS", "TOR - RAPTORS" → the nickname after the dash. */
     private val abbrDash = Regex("""^[A-Z]{2,4}\s*[-–—]\s*(.+)$""", RegexOption.IGNORE_CASE)
 
+    // Built once: these run for every title on Live events. Above [byNickname], which uses them.
+    private val notKey = Regex("""[^a-z0-9]+""")
+    private val notWord = Regex("""[^a-z0-9\s]""")
+    private val spaces = Regex("""\s+""")
+
     data class Entry(
         val sport: Events.Sport,
         val fullName: String,
@@ -26,7 +31,7 @@ object TeamNicknames {
             ) {
                 val entry = Entry(sport, full)
                 for (raw in names) {
-                    val n = raw.lowercase().replace(Regex("""[^a-z0-9]+"""), "")
+                    val n = raw.lowercase().replace(notKey, "")
                     if (n.isEmpty()) continue
                     getOrPut(n) { mutableListOf() }.let { list ->
                         if (list.none { it.sport == entry.sport && it.fullName == entry.fullName }) list += entry
@@ -171,14 +176,14 @@ object TeamNicknames {
 
     fun entriesFor(side: String): List<Entry> {
         val cleaned = cleanSide(side)
-        val key = cleaned.lowercase().replace(Regex("""[^a-z0-9]+"""), "")
+        val key = cleaned.lowercase().replace(notKey, "")
         if (key.isEmpty()) return emptyList()
         byNickname[key]?.let { return it }
         val words =
             cleaned
                 .lowercase()
-                .replace(Regex("""[^a-z0-9\s]"""), " ")
-                .split(Regex("""\s+"""))
+                .replace(notWord, " ")
+                .split(spaces)
                 .filter { it.isNotEmpty() }
         if (words.size >= 2) {
             byNickname[words.takeLast(2).joinToString("")]?.let { return it }

@@ -18,6 +18,22 @@ object Events {
         val stop: Long,
     )
 
+    /** A sports or pay-per-view channel, in the playlist's order. [guideId] is null when it has no guide. */
+    data class Channel(
+        val itemId: Long,
+        val name: String,
+        val group: String,
+        val guideId: String?,
+    )
+
+    /** One programme as the guide stores it, once for every channel that shares [guideId]. */
+    data class Programme(
+        val guideId: String,
+        val title: String,
+        val start: Long,
+        val stop: Long,
+    )
+
     data class Event(
         val key: String,
         val title: String,
@@ -98,6 +114,8 @@ object Events {
      */
     private val markers = Regex("""(?i)^\s*(live|en vivo|direct)\s*[|\-:]\s*|\s*[(\[](live|l|r|hd|fhd|4k|new)[)\]]\s*""")
 
+    private val spaces = Regex("""\s{2,}""")
+
     /** Whether a channel is sport or pay-per-view: the same list that keeps such channels from being hidden. */
     fun sportyChannel(
         name: String,
@@ -113,7 +131,7 @@ object Events {
     }
 
     /** The title without "LIVE:", "(L)" and similar, as shown. */
-    fun clean(title: String): String = markers.replace(title, " ").trim().replace(Regex("""\s{2,}"""), " ")
+    fun clean(title: String): String = markers.replace(title, " ").trim().replace(spaces, " ")
 
     /**
      * Which sport glyph an event title should wear. Combat (open gloves) is checked before boxing so "UFC" never
@@ -140,6 +158,41 @@ object Events {
     fun key(title: String): String = Search.normalize(clean(title))
 
     /**
+     * The guide's events on [channels]. A guide repeats itself (the same show all week, one guide for five copies of a
+     * channel), so each channel and each different title goes through the rules once, and only events are spread over
+     * their channels.
+     */
+    fun fromGuide(
+        programmes: List<Programme>,
+        channels: List<Channel>,
+        now: Long,
+    ): List<Event> {
+        val byGuide = HashMap<String, MutableList<IndexedValue<Channel>>>()
+        for (channel in channels.withIndex()) {
+            val guideId = channel.value.guideId ?: continue
+            if (sportyChannel(channel.value.name, channel.value.group)) byGuide.getOrPut(guideId) { ArrayList(1) }.add(channel)
+        }
+        val verdicts = HashMap<String, Boolean>()
+        val rows = ArrayList<IndexedValue<Row>>()
+        for (p in programmes) {
+            val on = byGuide[p.guideId] ?: continue
+            if (p.stop <= now || !verdicts.getOrPut(p.title) { isEvent(p.title) }) continue
+            for ((order, c) in on) rows += IndexedValue(order, Row(c.itemId, c.name, c.group, p.title, p.start, p.stop))
+        }
+        // By start, then the playlist's order: the order an event's channels are listed and tried in.
+        rows.sortWith(compareBy({ it.value.start }, { it.index }))
+        return group(rows.map { it.value }, now)
+    }
+
+    /** [events] as they stand at [now], for a list kept since it was read: ended ones go, live ones come first. */
+    fun at(
+        events: List<Event>,
+        now: Long,
+    ): List<Event> = events.filter { it.stop > now }.sortedWith(order(now))
+
+    private fun order(now: Long): Comparator<Event> = compareByDescending<Event> { it.liveAt(now) }.thenBy { it.start }
+
+    /**
      * Groups programmes into events: the same title on several channels, starting within [SAME_START_MS] of each other,
      * is one event. Events that ended before [now] are left out; the rest come live first, then by start time.
      */
@@ -149,9 +202,12 @@ object Events {
     ): List<Event> {
         val events = mutableListOf<Event>()
         val open = mutableMapOf<String, MutableList<Int>>()
+        // Each different title once: null when it's no event.
+        val keys = HashMap<String, String?>()
         for (row in rows.sortedBy { it.start }) {
-            if (row.stop <= now || !isEvent(row.title)) continue
-            val key = key(row.title)
+            if (row.stop <= now) continue
+            if (row.title !in keys) keys[row.title] = if (isEvent(row.title)) key(row.title) else null
+            val key = keys[row.title] ?: continue
             val candidates = open.getOrPut(key) { mutableListOf() }
             val at = candidates.firstOrNull { abs(events[it].start - row.start) <= SAME_START_MS }
             if (at == null) {
@@ -164,7 +220,7 @@ object Events {
                 }
             }
         }
-        return events.sortedWith(compareByDescending<Event> { it.liveAt(now) }.thenBy { it.start })
+        return events.sortedWith(order(now))
     }
 
     /**
@@ -179,21 +235,26 @@ object Events {
     ): List<Event> {
         if (named.isEmpty()) return events
         val all = events.toMutableList()
+        val byKey = HashMap<String, MutableList<Int>>()
+        all.forEachIndexed { at, e -> byKey.getOrPut(e.key) { ArrayList(1) }.add(at) }
         for ((itemId, n) in named) {
             val key = key(n.title)
+            val same = byKey.getOrPut(key) { ArrayList(1) }
             val at =
-                all.indexOfFirst { e ->
-                    e.key == key && (n.start == null || !e.timeKnown || abs(e.start - n.start) <= SAME_START_MS)
+                same.firstOrNull {
+                    val e = all[it]
+                    n.start == null || !e.timeKnown || abs(e.start - n.start) <= SAME_START_MS
                 }
-            if (at >= 0) {
+            if (at != null) {
                 val e = all[at]
                 if (itemId !in e.channels) all[at] = e.copy(channels = e.channels + itemId)
             } else {
                 val start = n.start ?: now
+                same += all.size
                 all += Event(key, n.title, start, start + ChannelEvents.LENGTH_MS, listOf(itemId), timeKnown = n.start != null)
             }
         }
-        return all.sortedWith(compareByDescending<Event> { it.liveAt(now) }.thenBy { it.start })
+        return all.sortedWith(order(now))
     }
 
     /** Whether the event is about something the person follows ("UFC", "Canucks", "Premier League"). */
