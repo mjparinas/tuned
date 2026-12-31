@@ -1,75 +1,109 @@
 package com.tunedplayer.app.work
 
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * The quiet start keeps background work off the first screen (Melvin, 2026-11-20: 2.2.0 took 20 to 30 seconds to reach
- * "Who's watching?" on his TV). On the test's own clock: in real time, a busy CI runner that stalled for 50 ms between two
- * steps let a timer go off early and failed the build.
+ * "Who's watching?" on his TV). On the test clock, not [kotlinx.coroutines.test.runTest]: runTest fails on a coroutine
+ * exception another test left in the same JVM ([com.tunedplayer.app.diagnostics.CoroutineFailureMarkTest] throws one on
+ * purpose). Real time is also unsafe here: a busy CI runner stalled for 50 ms and the no-screen timer opened the gate
+ * before the first screen started.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class QuietStartTest {
     private fun quiet(scope: CoroutineScope) = QuietStart(scope, afterHomeMs = AFTER_HOME, limitMs = LIMIT, noScreenMs = NO_SCREEN)
 
+    private fun quietTest(block: suspend TestScope.() -> Unit) {
+        val scope = TestScope()
+        try {
+            runBlocking { scope.block() }
+        } finally {
+            scope.cancel()
+        }
+    }
+
     @Test
-    fun workWaitsWhileTheFirstScreenComesUp() = runTest {
+    fun workWaitsWhileTheFirstScreenComesUp() = quietTest {
         val gate = quiet(backgroundScope)
         gate.begin()
+        runCurrent()
         gate.screenStarting()
-        delay(NO_SCREEN * 3)
+        advanceTimeBy(NO_SCREEN * 3)
+        runCurrent()
         assertFalse("Background work ran before Home was up", gate.isOpen.value)
     }
 
     @Test
-    fun aSlowFirstScreenStillHoldsBackgroundWork() = runTest {
+    fun aSlowFirstScreenStillHoldsBackgroundWork() = quietTest {
         val gate = quiet(backgroundScope)
         gate.begin()
-        delay(NO_SCREEN / 2)
+        runCurrent()
+        advanceTimeBy(NO_SCREEN / 2)
+        runCurrent()
         gate.screenStarting()
-        delay(NO_SCREEN)
+        advanceTimeBy(NO_SCREEN)
+        runCurrent()
         assertFalse("Background work ran because the first screen was slow", gate.isOpen.value)
     }
 
     @Test
-    fun workStartsShortlyAfterHome() = runTest {
+    fun workStartsShortlyAfterHome() = quietTest {
         val gate = quiet(backgroundScope)
         gate.begin()
+        runCurrent()
         gate.screenStarting()
         gate.homeShown()
+        runCurrent()
         assertFalse(gate.isOpen.value)
-        withTimeout(LIMIT / 2) { gate.await() }
+        advanceTimeBy(AFTER_HOME)
+        runCurrent()
         assertTrue(gate.isOpen.value)
     }
 
     @Test
-    fun someoneSittingOnWhosWatchingStillSyncs() = runTest {
+    fun someoneSittingOnWhosWatchingStillSyncs() = quietTest {
         val gate = quiet(backgroundScope)
         gate.begin()
+        runCurrent()
         gate.screenStarting()
-        withTimeout(LIMIT * 3) { gate.await() }
+        advanceTimeBy(LIMIT - 1)
+        runCurrent()
+        assertFalse(gate.isOpen.value)
+        advanceTimeBy(1)
+        runCurrent()
         assertTrue(gate.isOpen.value)
     }
 
     @Test
-    fun backgroundOnlyStartsDontWaitForAScreen() = runTest {
+    fun backgroundOnlyStartsDontWaitForAScreen() = quietTest {
         val gate = quiet(backgroundScope)
         gate.begin()
-        withTimeout(LIMIT / 2) { gate.await() }
+        runCurrent()
+        advanceTimeBy(NO_SCREEN - 1)
+        runCurrent()
+        assertFalse(gate.isOpen.value)
+        advanceTimeBy(1)
+        runCurrent()
         assertTrue(gate.isOpen.value)
     }
 
     @Test
-    fun aRefreshThePersonAskedForStartsAtOnce() = runTest {
+    fun aRefreshThePersonAskedForStartsAtOnce() = quietTest {
         val gate = quiet(backgroundScope)
         gate.begin()
+        runCurrent()
         gate.screenStarting()
         gate.openNow()
-        withTimeout(NO_SCREEN) { gate.await() }
+        assertTrue(gate.isOpen.value)
     }
 
     private companion object {
