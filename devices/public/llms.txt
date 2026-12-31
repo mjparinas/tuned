@@ -130,9 +130,9 @@ The best IPTV players for Android TV and the best TiviMate alternatives, each co
 Every release of Tuned, the IPTV player for Android phones, tablets and Android TV: what's new, what's faster and what was fixed, with dates.
 
 - [What's new](https://www.tunedplayer.com/blog/whats-new/): Every release, newest first.
+- [What's new in Tuned 3.3.0](https://www.tunedplayer.com/blog/whats-new/tuned-3-3-0/): Tuned 3.3.0, the IPTV player for Android and Android TV, is out. Add llms.txt so agents can discover the public website.
 - [What's new in Tuned 3.2.6](https://www.tunedplayer.com/blog/whats-new/tuned-3-2-6/): Tuned 3.2.6, the IPTV player for Android and Android TV, is out. Add footer links to the other sites.
 - [What's new in Tuned 3.2.5](https://www.tunedplayer.com/blog/whats-new/tuned-3-2-5/): Tuned 3.2.5, the IPTV player for Android and Android TV, is out. Serve public website pages at their canonical addresses.
-- [What's new in Tuned 3.2.4](https://www.tunedplayer.com/blog/whats-new/tuned-3-2-4/): Tuned 3.2.4, the IPTV player for Android and Android TV, is out. Drop emulator GPU freeze reports and serve review playlist aliases.
 
 ## Policies
 

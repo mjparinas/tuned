@@ -1,6 +1,20 @@
 {
   "releases": [
     {
+      "version": "3.3.0",
+      "date": "2026-12-31",
+      "changes": [
+        {
+          "kind": "new",
+          "text": "Add llms.txt so agents can discover the public website"
+        },
+        {
+          "kind": "fixed",
+          "text": "Live events no longer freezes a low-powered TV"
+        }
+      ]
+    },
+    {
       "version": "3.2.6",
       "date": "2026-12-30",
       "changes": [
