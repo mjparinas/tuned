@@ -4,8 +4,9 @@
 // dark with reduced motion, and runs axe-core's WCAG 2.2 A and AA rules and its best practices. The account page is
 // checked signed out and signed in (with a made-up account and library), and the admin with admin-preview.mjs's sample data.
 // It also checks that no page scrolls sideways at 320 px wide (WCAG 1.4.10) and that everything Tab reaches shows a
-// focus ring (2.4.7), and that the site's own dropdown works from the keyboard. Any finding fails, with the page, the
-// rule and the elements.
+// focus ring (2.4.7), and that the site's own dropdown works from the keyboard. At 320 px the admin's main column
+// fills the screen and a list title stays at least 96 px wide, so Overview, To do and Flags cannot squeeze a row to
+// one letter a line. Any finding fails, with the page, the rule and the elements.
 import { spawn } from "node:child_process";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -252,6 +253,24 @@ async function axe(page, where) {
     }
 }
 
+/** At 320 px the admin fills the screen and list titles stay readable, not one letter a line. */
+async function adminLayout(page, where) {
+    const issues = await page.evaluate(() => {
+        const found = [];
+        const main = document.querySelector(".main");
+        if (main && main.getBoundingClientRect().width < window.innerWidth - 2)
+            found.push(`main column is ${Math.round(main.getBoundingClientRect().width)}px wide`);
+        const tab = document.querySelector(".tabs-row .nav-label");
+        if (tab && tab.getBoundingClientRect().width < 20) found.push("section tabs hide their names");
+        for (const title of document.querySelectorAll(".item .title")) {
+            const width = title.getBoundingClientRect().width;
+            if (width > 0 && width < 96) found.push(`"${title.textContent.trim().slice(0, 40)}" is ${Math.round(width)}px wide`);
+        }
+        return found;
+    });
+    for (const issue of issues) note(where, issue);
+}
+
 /** At 320 px nothing scrolls sideways, and each element Tab reaches shows an outline or ring. */
 async function reflowAndFocus(page, where) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -361,7 +380,20 @@ try {
         const page = await context.newPage();
         try {
             await page.goto(t.url, { waitUntil: "networkidle" });
-            if (scheme === "320px") return await reflowAndFocus(page, `${t.name} (320px)`);
+            if (scheme === "320px") {
+                await reflowAndFocus(page, `${t.name} (320px)`);
+                if (!t.sections) return;
+                await adminLayout(page, `${t.name} (320px)`);
+                const buttons = page.locator(".tabs-row button");
+                for (let i = 0; i < (await buttons.count()); i++) {
+                    const label = (await buttons.nth(i).innerText()).split("\n")[0];
+                    await buttons.nth(i).click();
+                    await page.waitForLoadState("networkidle");
+                    await reflowAndFocus(page, `${t.name} › ${label} (320px)`);
+                    await adminLayout(page, `${t.name} › ${label} (320px)`);
+                }
+                return;
+            }
             await axe(page, `${t.name} (${scheme})`);
             // The admin draws each of its sections when its button in the side menu is pressed.
             if (t.sections) {

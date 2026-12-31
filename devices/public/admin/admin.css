@@ -127,54 +127,54 @@ textarea {
     height: 30px;
     border-radius: 8px;
 }
-/* Focus Overview: icon rail until you leave Overview. */
-.frame.focus-overview {
-    grid-template-columns: 72px 1fr;
-}
-.frame.focus-overview .rail {
-    padding: 16px 8px;
-}
-.frame.focus-overview .brand {
-    justify-content: center;
-    padding: 0 0 14px;
-}
-.frame.focus-overview .brand-text,
-.frame.focus-overview .brand .pill,
-.frame.focus-overview .nav-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
-.frame.focus-overview .nav-group {
-    height: 3px;
-    margin: 12px 8px 6px;
-    padding: 0;
-    border-radius: 999px;
-    font-size: 0;
-    letter-spacing: 0;
-    color: transparent;
-}
-.frame.focus-overview .nav button {
-    justify-content: center;
-    padding: 0;
-    min-height: 42px;
-}
-.frame.focus-overview .nav .count {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    min-width: 18px;
-    padding: 0 4px;
-    font-size: 10px;
-}
-.frame.focus-overview .nav button {
-    position: relative;
+/* Focus Overview: icon rail until you leave Overview, and only while the rail is on screen (from 1024 px). */
+@media (min-width: 1024px) {
+    .frame.focus-overview {
+        grid-template-columns: 72px 1fr;
+    }
+    .frame.focus-overview .rail {
+        padding: 16px 8px;
+    }
+    .frame.focus-overview .brand {
+        justify-content: center;
+        padding: 0 0 14px;
+    }
+    .frame.focus-overview .brand-text,
+    .frame.focus-overview .brand .pill,
+    .frame.focus-overview .nav-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+    .frame.focus-overview .nav-group {
+        height: 3px;
+        margin: 12px 8px 6px;
+        padding: 0;
+        border-radius: 999px;
+        font-size: 0;
+        letter-spacing: 0;
+        color: transparent;
+    }
+    .frame.focus-overview .nav button {
+        justify-content: center;
+        padding: 0;
+        min-height: 42px;
+        position: relative;
+    }
+    .frame.focus-overview .nav .count {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        min-width: 18px;
+        padding: 0 4px;
+        font-size: 10px;
+    }
 }
 .pill {
     display: inline-flex;
@@ -362,7 +362,8 @@ textarea {
     display: none;
 }
 @media (max-width: 1023px) {
-    .frame {
+    .frame,
+    .frame.focus-overview {
         grid-template-columns: 1fr;
     }
     .rail {
@@ -708,6 +709,7 @@ th.num {
     font-weight: 550;
     text-decoration: none;
     color: var(--text);
+    white-space: nowrap;
 }
 .btn:hover {
     border-color: var(--violet);
@@ -799,6 +801,7 @@ select.plain {
 }
 .item {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     align-items: flex-start;
     padding: 12px 0;
@@ -808,8 +811,9 @@ select.plain {
     border-bottom: 0;
 }
 .item .body {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 14rem;
+    /* Keep a readable title; actions wrap under it rather than squeezing it to one letter a line. */
+    min-width: min(14rem, 100%);
     /* Long names like KV_REST_API_TOKEN break rather than push the page sideways on a phone (WCAG 1.4.10). */
     overflow-wrap: anywhere;
 }
@@ -818,9 +822,24 @@ select.plain {
 }
 .item .actions {
     display: flex;
+    flex: 0 1 auto;
     gap: 6px;
     flex-wrap: wrap;
     justify-content: flex-end;
+    align-items: center;
+    max-width: 100%;
+    margin-left: auto;
+}
+.item > .btn {
+    flex: none;
+    margin-left: auto;
+}
+@media (max-width: 767px) {
+    .item > .actions {
+        flex: 1 1 100%;
+        justify-content: flex-start;
+        margin-left: 0;
+    }
 }
 .dot {
     width: 9px;
