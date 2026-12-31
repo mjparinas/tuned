@@ -175,6 +175,10 @@ function withPageHeaders(pathname, response) {
         headers.set("X-Robots-Tag", headers.get("X-Robots-Tag") ?? "noindex");
     }
     if (pathname.startsWith("/img/")) headers.set("Cache-Control", "public, max-age=604800");
+    // llmstxt.org: agents find /llms.txt from any page, including non-HTML files.
+    const describedBy = '</llms.txt>; rel="describedby"';
+    const link = headers.get("Link");
+    headers.set("Link", link ? `${link}, ${describedBy}` : describedBy);
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

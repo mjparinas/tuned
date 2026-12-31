@@ -19,6 +19,7 @@ devices/public/chrome.js
 devices/public/privacy/index.html
 devices/public/simulator/index.html
 devices/public/404.html
+devices/public/llms.txt
 devices/public/check/vendor/*.js
 
 # The Vega build generates this file from the reviewed TV notes.

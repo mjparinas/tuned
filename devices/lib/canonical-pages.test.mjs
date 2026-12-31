@@ -83,6 +83,7 @@ test("files, missing pages and private pages keep their existing addresses", asy
     for (const path of [
         "/",
         "/blog/feed.xml",
+        "/llms.txt",
         "/simulator/app.js",
         "/account",
         "/account/channels",
@@ -95,6 +96,7 @@ test("files, missing pages and private pages keep their existing addresses", asy
     ]) {
         const response = await get(path);
         assert.equal(response.status, 200, path);
+        assert.match(response.headers.get("link") ?? "", /<\/llms\.txt>; rel="describedby"/, `${path} points at llms.txt`);
         if (["/account", "/account/channels", "/tv", "/devices", "/watch", "/check", "/admin", "/app/signed-in"].includes(path)) {
             assert.match(response.headers.get("x-robots-tag") ?? "", /noindex/, path);
         }
