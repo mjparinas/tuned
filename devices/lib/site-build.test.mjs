@@ -30,6 +30,7 @@ import {
     releasePostPath,
     releasesJson,
     sitemap,
+    llmsTxt,
 } from "./site-build.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -284,6 +285,41 @@ test("no committed page outside /blog/vs/ names GitHub or says everything is unl
     }
 });
 
+test("llms.txt names Tuned, lists every public guide, and stays out of private pages", async () => {
+    const { expected } = await import("../build-site.mjs");
+    const { readFileSync } = await import("node:fs");
+    const files = expected();
+    const text = files["llms.txt"];
+    assert.ok(text.startsWith("# Tuned\n"), "H1 is the site name");
+    assert.match(text, /^> Tuned is a fast, quiet IPTV player/m);
+    assert.ok(text.includes(`Base URL: ${SITE.url}/`));
+    assert.ok(text.includes("does not sell or include channels"));
+    assert.ok(text.includes(`${SITE.url}/simulator/`));
+    assert.ok(text.includes(`${SITE.url}/features.json`));
+    assert.ok(text.includes(`${SITE.url}/privacy/`));
+    assert.ok(text.includes(SITE.stores.googlePlay));
+    for (const banned of ["/account", "/admin", "/api/", "/watch", "/review", "/devices"])
+        assert.ok(!text.includes(`${SITE.url}${banned}`), `llms.txt lists ${banned}`);
+    assert.ok(!/\bGitHub\b/.test(text), "llms.txt names GitHub");
+    const sitemap = files["sitemap.xml"];
+    for (const loc of sitemap.matchAll(/<loc>(https:\/\/www\.tunedplayer\.com\/blog\/(?:guides|vs|roundups)\/[^<]+)<\/loc>/g))
+        assert.ok(text.includes(loc[1]), loc[1]);
+    const sample = llmsTxt(SITE, {
+        posts: [
+            readPost("guides/start.md", "---\ntitle: Start\ndescription: How to start.\ndate: 2026-11-18\nkind: guide\n---\nHi"),
+            readPost(
+                "whats-new/tuned-1-0-0.md",
+                "---\ntitle: What's new in Tuned 1.0.0\ndescription: First release.\ndate: 2026-11-17\nkind: release\nversion: 1.0.0\n---\nHi",
+            ),
+        ],
+        simulator: true,
+    });
+    assert.ok(sample.includes("[Start](https://www.tunedplayer.com/blog/guides/start/): How to start."));
+    assert.equal(readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8"), text);
+    const robots = readFileSync(new URL("../public/robots.txt", import.meta.url), "utf8");
+    assert.ok(robots.includes("https://www.tunedplayer.com/llms.txt"));
+});
+
 test("the privacy policy is a page on the site, linked from every footer", async () => {
     const { expected } = await import("../build-site.mjs");
     const files = expected();
@@ -374,7 +410,10 @@ test("every generated page is ready for search", async () => {
         ])
             assert.ok(html.includes(tag), `${path}: ${tag}`);
         if (path === "404.html") assert.match(html, /<meta name="robots" content="noindex" \/>/);
-        else assert.ok(html.includes('<link rel="canonical" href="https://www.tunedplayer.com/'), `${path}: canonical`);
+        else {
+            assert.ok(html.includes('<link rel="canonical" href="https://www.tunedplayer.com/'), `${path}: canonical`);
+            assert.ok(html.includes('<link rel="describedby" href="/llms.txt" />'), `${path}: describedby llms.txt`);
+        }
         if (path.startsWith("blog/")) assert.ok(html.includes('"@type":"BreadcrumbList"'), `${path}: breadcrumbs`);
         for (const img of html.match(/<img\b[^>]*>/g) ?? []) {
             assert.match(img, /\salt="/, `${path}: ${img} needs alt`);

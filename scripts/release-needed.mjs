@@ -10,6 +10,7 @@ const BLOG_ONLY = [
     /^devices\/public\/blog\//,
     /^devices\/public\/index\.html$/,
     /^devices\/public\/sitemap\.xml$/,
+    /^devices\/public\/llms\.txt$/,
     /^devices\/public\/releases\.json$/,
 ];
 

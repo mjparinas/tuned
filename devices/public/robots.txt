@@ -8,3 +8,5 @@ Disallow: /api/
 Disallow: /review
 
 Sitemap: https://www.tunedplayer.com/sitemap.xml
+
+# Agents looking for a short map of the public site: https://www.tunedplayer.com/llms.txt
