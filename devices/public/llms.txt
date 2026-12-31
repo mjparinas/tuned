@@ -1,0 +1,139 @@
+# Tuned
+
+> Tuned is a fast, quiet IPTV player for Android phones, tablets, Android TV and Google TV. It plays the playlist you already have. It does not sell or include channels.
+
+Base URL: https://www.tunedplayer.com/
+
+Tuned is free, with no ads. Premium is an optional upgrade. The player opens one stream connection at a time. Install it from Google Play on Android 8.0 or later. Samsung TV, Fire TV and iOS apps are coming soon.
+
+Facts agents often get wrong:
+
+- Tuned is a player, not a TV provider. You bring an Xtream Codes login, an M3U link or file, a MAC (Stalker) portal, or Plex, Jellyfin or Emby.
+- The playlist login is encrypted on the device and stays there until you sign out.
+- Public pages on this site are HTML. Follow a link below when you need the full page. Account, sign-in, admin and API addresses are private.
+
+## Product
+
+Start here for what the product is and how to try it.
+
+- [Tuned home](https://www.tunedplayer.com/): What Tuned is, how it works, the feature list, questions, and the Google Play download.
+- [Simulator](https://www.tunedplayer.com/simulator/): Try Tuned in the browser on a practice phone, tablet and TV, with made-up channels and no stream.
+- [Feature list](https://www.tunedplayer.com/features.json): Every feature, grouped, with Premium marked.
+- [Release list](https://www.tunedplayer.com/releases.json): Structured What's new notes for every release.
+- [Blog](https://www.tunedplayer.com/blog/): Guides, What's new, comparisons and best picks.
+- [Blog RSS](https://www.tunedplayer.com/blog/feed.xml): The newest posts.
+- [Google Play](https://play.google.com/store/apps/details?id=com.tunedplayer.app): The Android app listing.
+
+## Getting started
+
+Step-by-step guides for Tuned: add an Xtream Codes, M3U or MAC portal playlist, set up the TV guide (EPG), fix buffering, and set up Android TV.
+
+- [Guides](https://www.tunedplayer.com/blog/guides/): Every setup and how-to guide.
+- [How to set up IPTV on your TV, step by step](https://www.tunedplayer.com/blog/guides/set-up-iptv-on-tv/): Everything you need to watch your IPTV playlist on a TV, from the box and the player to adding the playlist and the TV guide, with pictures of every step.
+- [How to add an Xtream Codes playlist to Tuned](https://www.tunedplayer.com/blog/guides/add-xtream-codes-playlist/): Sign in with the server address, username and password your provider sent, and get Live TV, Movies, Shows and the guide in one step.
+- [How to add an M3U playlist link or file to Tuned](https://www.tunedplayer.com/blog/guides/add-m3u-playlist/): Add any M3U or M3U8 link, with or without a guide link, or open an .m3u file saved on your device.
+- [How to add a MAC portal (Stalker) playlist to Tuned](https://www.tunedplayer.com/blog/guides/add-mac-portal/): Sign in the way a MAG set-top box does, with the portal address and the MAC address your provider registered.
+- [How to fix buffering in Tuned](https://www.tunedplayer.com/blog/guides/buffering/): Why IPTV streams stall, and the settings and checks that fix most buffering, from buffering modes to backup copies.
+- [How to sign in to Tuned on a TV with your phone](https://www.tunedplayer.com/blog/guides/sign-in-on-tv-with-phone/): Skip typing a server and password with a remote. Scan a QR code on the TV and fill it in on your phone instead.
+
+## Guides
+
+The rest of the help centre.
+
+- [Accessible IPTV: captions, TalkBack, large text and the remote](https://www.tunedplayer.com/blog/guides/accessible-iptv/): How to make IPTV easier to see, hear and control on Android phones and TVs. Caption styling, subtitle search, TalkBack, large text, reduced motion, languages and the remote.
+- [Find the film you meant to watch](https://www.tunedplayer.com/blog/guides/find-movies-and-shows/): Combine genre and language filters, choose a poster layout, compare ratings and search your saved playlists without opening extra streams.
+- [How IPTV TV guides work: XMLTV, channel IDs and time zones, explained](https://www.tunedplayer.com/blog/guides/how-iptv-tv-guides-work/): A deep dive into the IPTV TV guide (EPG). What an XMLTV file is, how a player matches it to channels, why times go wrong, and how to fix every common guide problem.
+- [How IPTV works, from your provider to your screen](https://www.tunedplayer.com/blog/guides/how-iptv-works/): A plain guide to what happens between your IPTV provider and your TV: the playlist, the login, streams, the TV guide, connections, buffering and what the player does.
+- [How many devices can I use IPTV on? Connections explained](https://www.tunedplayer.com/blog/guides/iptv-connections-explained/): Your IPTV plan counts streams playing at once, not devices. What a connection is, what uses one, why you get blocked, and how to watch on several TVs without going over.
+- [How much data does IPTV use? SD, HD and 4K per hour](https://www.tunedplayer.com/blog/guides/how-much-data-does-iptv-use/): IPTV uses roughly 1 GB an hour in SD, 2 to 3 GB in HD and up to 11 GB in 4K. What decides it, how to check yours, and how to watch on mobile data or a capped plan.
+- [How to add Plex, Jellyfin or Emby to Tuned](https://www.tunedplayer.com/blog/guides/add-media-server/): Connect a home media server to Tuned for Live TV, films and shows, with the server's own guide when it has one.
+- [How to cast from Tuned to a Chromecast or smart TV](https://www.tunedplayer.com/blog/guides/casting/): Send live TV, films and episodes to a Chromecast, a TV with Chromecast built in, or a DLNA TV, including what you downloaded.
+- [How to change the user agent in Tuned](https://www.tunedplayer.com/blog/guides/user-agent/): When a server refuses to play or load your playlist, sending another player's user agent often fixes it. Here's how.
+- [How to record live TV and download films and episodes in Tuned](https://www.tunedplayer.com/blog/guides/recordings-and-downloads/): Save films, episodes and whole seasons to watch offline, and record the live channel you're watching, all on one connection.
+- [How to set up profiles, kids profiles and PINs in Tuned](https://www.tunedplayer.com/blog/guides/profiles/): Give everyone their own favourites and Continue Watching, make a kids profile, and lock profiles and adult categories with a PIN.
+- [How to set up the TV guide (EPG) in Tuned](https://www.tunedplayer.com/blog/guides/tv-guide-epg/): Get what's on now and next on every channel, the full grid guide, reminders, and fixes for channels with the wrong times.
+- [How to use subtitles and captions in Tuned](https://www.tunedplayer.com/blog/guides/subtitles/): Turn captions on, style them, fix their timing, and find subtitles for films and episodes that don't have any.
+- [How to watch catch-up TV in Tuned](https://www.tunedplayer.com/blog/guides/catch-up/): Replay programmes from the past few days on channels your provider records, from the guide or the grid.
+- [How to watch your IPTV playlist on a Samsung or LG TV](https://www.tunedplayer.com/blog/guides/watch-iptv-on-samsung-lg-tv/): Samsung and LG TVs don't run Android apps, but you can still watch your own playlist on them. Cast from your phone, or add a small streaming box. Step by step.
+- [IPTV glossary: EPG, M3U, Xtream Codes, catch-up and more](https://www.tunedplayer.com/blog/guides/glossary/): Plain-English meanings of the IPTV terms you'll meet when setting up a player, from EPG and M3U to MAC portals and catch-up.
+- [IPTV not working? A 10-step fix list](https://www.tunedplayer.com/blog/guides/iptv-not-working/): Channels won't load, a stream won't start, the guide is empty or everything buffers. Ten checks, in order, that fix most IPTV problems on Android phones and TVs.
+- [Is IPTV legal? What a player does, and what to check before you pay a provider](https://www.tunedplayer.com/blog/guides/is-iptv-legal/): IPTV is a way of sending TV over the internet, not a kind of piracy. Here's the difference between a player and a provider, and the warning signs to check before you pay for a playlist.
+- [Is that IPTV app safe? Copycat apps, installing outside the store, and protecting your login](https://www.tunedplayer.com/blog/guides/is-my-iptv-app-safe/): Copycat IPTV players, "premium unlocked" downloads and pages that ask for your login. How to tell a real player from a risky one, install apps safely, and keep your account private.
+- [M3U, Xtream Codes or MAC portal: which should you use?](https://www.tunedplayer.com/blog/guides/m3u-vs-xtream-codes-vs-mac-portal/): Your provider may offer an M3U link, an Xtream Codes login or a MAC portal. What each one is, what you get with it, and which to pick in your player.
+- [Make Tuned's For you page your own](https://www.tunedplayer.com/blog/guides/for-you-and-custom-home/): Resume a film, find new episodes and build shelves from your lists, Trakt, TMDB or live events. A guide to Tuned's personal Home page.
+- [Never miss a game: today's events, teams you follow and alerts](https://www.tunedplayer.com/blog/guides/never-miss-a-game/): Find tonight's games and fights in your own IPTV playlist without scrolling through dozens of event channels, follow your teams, and get a tap-to-watch alert before kick-off.
+- [New phone or TV? Move your IPTV setup without starting over](https://www.tunedplayer.com/blog/guides/move-iptv-to-a-new-phone-or-tv/): A new phone, a new TV box or a second TV shouldn't mean typing logins and redoing favourites. Send everything from your phone, or restore it all from your Tuned account.
+- [Parental controls for IPTV: kids profiles, PINs and hiding adult channels](https://www.tunedplayer.com/blog/guides/parental-controls-iptv/): Big IPTV playlists come with adult categories and thousands of channels. How to hide adult content behind a PIN, make a kids profile, and lock profiles in Tuned.
+- [Pause, rewind and record live TV on Android, no DVR box needed](https://www.tunedplayer.com/blog/guides/pause-rewind-record-live-tv/): Turn your IPTV playlist's live channels into something you can pause, rewind up to an hour and record, on one connection, with no cloud DVR or extra box.
+- [Plex, Jellyfin or Emby plus IPTV in one app](https://www.tunedplayer.com/blog/guides/plex-jellyfin-emby-and-iptv/): Watch your own Plex, Jellyfin or Emby library and your IPTV provider's live channels in the same app, with one guide, one player and a tap to switch. Set-up, tips and limits.
+- [Provider errors in Tuned and what they mean](https://www.tunedplayer.com/blog/guides/provider-errors/): Sign-in refused, channels won't load, a stream won't play: what each message means and how to fix it.
+- [Switching from TiviMate or IPTV Smarters to Tuned in 5 minutes](https://www.tunedplayer.com/blog/guides/switch-from-tivimate-or-smarters/): Moving to a new IPTV player is quicker than you think. Bring the same login or link, your guide and your favourite channels, and set Tuned up the way you like it.
+- [Taming a 50,000-channel playlist: how to organize IPTV so you can find things](https://www.tunedplayer.com/blog/guides/organize-a-huge-iptv-playlist/): Big IPTV playlists come with tens of thousands of channels from dozens of countries. Hide what you never watch, filter the rest, and build favourites and lists, step by step.
+- [The best picture and sound for IPTV on Android TV and Google TV](https://www.tunedplayer.com/blog/guides/best-picture-and-sound-android-tv/): Smooth sport, sharp 4K, sound in sync and nothing cut off at the edges. The settings that matter on an Android TV or Google TV box, in the TV, the box and the player.
+- [The TV guide is empty or wrong: how to fix it](https://www.tunedplayer.com/blog/guides/blank-tv-guide/): Why channels show no programmes or the wrong times, and how to fix it with guide links, time zones and per-channel fixes.
+- [Track what you watch from your IPTV playlist with Trakt and Simkl](https://www.tunedplayer.com/blog/guides/trakt-and-simkl/): Connect Trakt or Simkl to Tuned and every film and episode you watch from your playlist lands in your history, on every device. Import what you've already watched, too.
+- [Tuned on Android TV: set-up and remote tips](https://www.tunedplayer.com/blog/guides/android-tv/): Install Tuned on an Android TV, sign in with your phone, and get the most out of the remote, from channel numbers to flip back.
+- [Tuned on Fire TV: what works today and what's coming](https://www.tunedplayer.com/blog/guides/fire-tv/): Tuned for Fire TV is coming soon to the Amazon Appstore. See what works on Fire TV today, the difference between Fire OS and Vega OS, and how to watch now.
+- [Tuned on Google TV and Chromecast with Google TV](https://www.tunedplayer.com/blog/guides/google-tv/): Set up Tuned on a Google TV, get your shows into Continue watching, and use voice and the remote.
+- [Tuned on Nvidia Shield TV: the best settings](https://www.tunedplayer.com/blog/guides/nvidia-shield/): Get smooth 4K and sport on a Shield with frame rate matching, tunnelled playback and the right buffering, plus casting tips.
+- [Tuned on tablets, foldables and Chromebooks](https://www.tunedplayer.com/blog/guides/tablets/): How Tuned uses a bigger screen: a navigation rail, lists and details side by side, and the guide beside the video.
+- [Use your own VPN with Tuned](https://www.tunedplayer.com/blog/guides/use-your-own-vpn/): Tuned works with whatever VPN app you already use. See when a VPN is connected, open Android's VPN settings, and optionally play only while it is up — without embedding a VPN client.
+- [Watch on a plane: download films and shows from your IPTV playlist](https://www.tunedplayer.com/blog/guides/watch-iptv-offline/): Save films, episodes and whole seasons from your own IPTV playlist to your phone or tablet, and watch them on a plane, a train or anywhere without internet.
+- [What Tuned Premium gets you, and how seats and devices work](https://www.tunedplayer.com/blog/guides/premium/): What's free, what Premium adds, what it costs, and how the three devices, extra seats and the Tuned account work.
+- [What Tuned stores, and what it never sees](https://www.tunedplayer.com/blog/guides/privacy/): Where your login, playlists and history live, who Tuned talks to and why, and what the optional Tuned account keeps.
+- [Your channels and TV guide on your computer](https://www.tunedplayer.com/blog/guides/channels-and-guide-on-your-computer/): Browse your IPTV playlist's full grid guide in a web browser, filter it like the app, and open any channel in VLC on your Mac, PC, iPhone or Android, straight from your provider.
+
+## Comparisons
+
+Tuned compared with TiviMate, IPTV Smarters Pro, OTT Navigator, Kodi and 16 more IPTV players: platforms, guide, recording, casting and price, with sources.
+
+- [Comparisons](https://www.tunedplayer.com/blog/vs/): Every comparison with another IPTV player.
+- [Tuned vs TiviMate: features and price compared](https://www.tunedplayer.com/blog/vs/tivimate/): TiviMate and Tuned compared: platforms, guide, recording, multi-view, downloads and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs IPTV Smarters Pro: features and price compared](https://www.tunedplayer.com/blog/vs/iptv-smarters-pro/): IPTV Smarters Pro and Tuned compared: platforms, playlists, guide, casting and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs OTT Navigator: features and price compared](https://www.tunedplayer.com/blog/vs/ott-navigator/): OTT Navigator and Tuned compared: fold-duplicate failover, Sports Center, Live events Tune, guide, multi-window and price. A fair IPTV player comparison, with sources.
+- [Tuned vs Kodi: features and price compared](https://www.tunedplayer.com/blog/vs/kodi/): Kodi with the IPTV Simple Client and Tuned compared: setup, guide, catch-up and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs IPTV Pro: features and price compared](https://www.tunedplayer.com/blog/vs/iptv-pro/): IPTV Pro and Tuned compared: playlists, guide, multicast, parental control and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs UHF: features and price compared](https://www.tunedplayer.com/blog/vs/uhf/): UHF and Tuned compared: Apple devices against Android, guide, recording, Trakt and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Duplecast: features and price compared](https://www.tunedplayer.com/blog/vs/duplecast/): Duplecast and Tuned compared: smart TVs, playlist types, trial and licence. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Flix IPTV: features and price compared](https://www.tunedplayer.com/blog/vs/flix-iptv/): Flix IPTV and Tuned compared: devices, activation and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs GridStreamr: features and price compared](https://www.tunedplayer.com/blog/vs/gridstreamr/): GridStreamr and Tuned compared: Smart Collections, Apple and Android devices, Home DVR, live events, downloads and price, using official sources.
+- [Tuned vs GSE Smart IPTV: features and price compared](https://www.tunedplayer.com/blog/vs/gse-smart-iptv/): GSE Smart IPTV and Tuned compared: Android and Apple, guide, casting, recording and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs IBO Player: features and price compared](https://www.tunedplayer.com/blog/vs/ibo-player/): IBO Player Pro and Tuned compared: platforms, activation, playlists and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs iMPlayer: features and price compared](https://www.tunedplayer.com/blog/vs/implayer/): iMPlayer and Tuned compared: Android and Apple TV, guide, multi-view, Trakt and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs IPTVX: features and price compared](https://www.tunedplayer.com/blog/vs/iptvx/): IPTVX and Tuned compared: Apple and Android availability, media servers, server recording, offline downloads, live TV and current US pricing.
+- [Tuned vs OttPlayer: features and price compared](https://www.tunedplayer.com/blog/vs/ottplayer/): OttPlayer and Tuned compared: Apple devices, playlists, protocols and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Perfect Player: features and price compared](https://www.tunedplayer.com/blog/vs/perfect-player/): Perfect Player and Tuned compared: set-top box style, guide, playlists and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Purple Playlist Player: features and price compared](https://www.tunedplayer.com/blog/vs/purple-player/): Purple Playlist Player and Tuned compared: Apple devices, profiles, cloud recording and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs SET IPTV: features and price compared](https://www.tunedplayer.com/blog/vs/set-iptv/): SET IPTV and Tuned compared: smart TVs, Xtream support, trial and lifetime price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Smart IPTV: features and price compared](https://www.tunedplayer.com/blog/vs/smart-iptv/): Smart IPTV (SIPTV) and Tuned compared: smart TVs, playlists, guide and the one-time fee. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Sparkle TV: features and price compared](https://www.tunedplayer.com/blog/vs/sparkle-tv/): Sparkle TV and Tuned compared: Android TV, sources, recording, timeshift and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs Swiptv: features and price compared](https://www.tunedplayer.com/blog/vs/swiptv/): Swiptv and Tuned compared: Apple and Android support, downloads, TV guide, profiles, Trakt and price, with official sources and current Tuned features.
+- [Tuned vs Televizo: features and price compared](https://www.tunedplayer.com/blog/vs/televizo/): Televizo and Tuned compared: playlists, guide, catch-up, casting, ads and price. A side-by-side IPTV player comparison, with sources.
+- [Tuned vs TiviMax: features and price compared](https://www.tunedplayer.com/blog/vs/tivimax/): TiviMax and Tuned compared: Apple and Android devices, Stalker portals, guide, catch-up, recording and price, with official App Store sources.
+- [Tuned vs VLC: features and price compared](https://www.tunedplayer.com/blog/vs/vlc/): VLC and Tuned compared: a general media player against an IPTV player. A side-by-side comparison, with sources.
+- [Tuned vs XCIPTV: features and price compared](https://www.tunedplayer.com/blog/vs/xciptv/): XCIPTV Player and Tuned compared: Xtream support, recording, multi-screen, ads and price. A side-by-side IPTV player comparison, with sources.
+
+## Best picks
+
+The best IPTV players for Android TV and the best TiviMate alternatives, each compared feature by feature.
+
+- [Best picks](https://www.tunedplayer.com/blog/roundups/): The best-player and alternatives roundups.
+- [The best free IPTV player with no ads](https://www.tunedplayer.com/blog/roundups/best-free-iptv-player-no-ads/): Which IPTV players are really free, which show ads, and which stop after a trial. A plain table of popular players, and what you get free in Tuned.
+- [The best IPTV player for Android phones in 2026](https://www.tunedplayer.com/blog/roundups/best-iptv-player-android-phone/): What makes a good IPTV app on an Android phone, from instant start and a real TV guide to casting and downloads, and how Tuned does each.
+- [The best IPTV player for Android TV in 2026](https://www.tunedplayer.com/blog/roundups/best-iptv-player-android-tv/): What to look for in an IPTV player for Android TV and Google TV, how Tuned approaches it, and how the popular alternatives compare.
+- [The best IPTV Smarters alternatives for Android phones and TVs](https://www.tunedplayer.com/blog/roundups/iptv-smarters-alternatives/): Want something other than IPTV Smarters Pro? What to look for in a replacement, the players worth trying, and how to move your login over in minutes.
+- [The best streaming box for IPTV in 2026](https://www.tunedplayer.com/blog/roundups/best-streaming-box-for-iptv/): Which Android TV or Google TV box to buy for your IPTV playlist, what actually matters (Ethernet, frame rate matching, memory, sound), and the settings to change on day one.
+- [The best TiviMate alternatives for Android TV](https://www.tunedplayer.com/blog/roundups/tivimate-alternatives/): Looking for something other than TiviMate? What to look for in a replacement, and how Tuned and other popular players compare.
+
+## What's new
+
+Every release of Tuned, the IPTV player for Android phones, tablets and Android TV: what's new, what's faster and what was fixed, with dates.
+
+- [What's new](https://www.tunedplayer.com/blog/whats-new/): Every release, newest first.
+- [What's new in Tuned 3.2.6](https://www.tunedplayer.com/blog/whats-new/tuned-3-2-6/): Tuned 3.2.6, the IPTV player for Android and Android TV, is out. Add footer links to the other sites.
+- [What's new in Tuned 3.2.5](https://www.tunedplayer.com/blog/whats-new/tuned-3-2-5/): Tuned 3.2.5, the IPTV player for Android and Android TV, is out. Serve public website pages at their canonical addresses.
+- [What's new in Tuned 3.2.4](https://www.tunedplayer.com/blog/whats-new/tuned-3-2-4/): Tuned 3.2.4, the IPTV player for Android and Android TV, is out. Drop emulator GPU freeze reports and serve review playlist aliases.
+
+## Policies
+
+- [Privacy policy](https://www.tunedplayer.com/privacy/): What Tuned stores, what it sends and to whom: logins stay encrypted on the device, and nothing is sold or used for ads.

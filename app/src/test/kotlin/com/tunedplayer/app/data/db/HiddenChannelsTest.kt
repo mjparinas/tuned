@@ -117,7 +117,7 @@ class HiddenChannelsTest {
         assertTrue(copies.isEmpty())
 
         val events = db.events().eventProgrammes(now, now + 3_600_000, emptyList(), adult = true)
-        assertEquals(listOf(keep.id), events.map { it.itemId })
+        assertEquals(listOf(keep.tvgId), events.map { it.channelId })
 
         val eventCh = db.events().eventChannels(emptyList(), adult = true)
         assertEquals(listOf(keep.id), eventCh.map { it.itemId })

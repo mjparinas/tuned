@@ -1,7 +1,7 @@
 // Builds the public website from devices/site/ (docs/decisions/website.md): the landing page, the blog (one page per
-// Markdown post, an index per folder), sitemap.xml and features.json. Plain functions with no file access, so the test
-// can check them; devices/build-site.mjs reads the sources and writes devices/public/. No dependencies and no build step
-// on Cloudflare: the output is committed, and a test fails when it is out of date.
+// Markdown post, an index per folder), sitemap.xml, llms.txt and features.json. Plain functions with no file access, so
+// the test can check them; devices/build-site.mjs reads the sources and writes devices/public/. No dependencies and no
+// build step on Cloudflare: the output is committed, and a test fails when it is out of date.
 
 /** Escapes text for HTML. */
 export const esc = (s) =>
@@ -603,7 +603,7 @@ export function layout(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${esc(pageTitle)}</title>
 <meta name="description" content="${esc(description)}" />
-${noindex ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${url}" />`}
+${noindex ? '<meta name="robots" content="noindex" />' : `<link rel="canonical" href="${url}" />\n<link rel="describedby" href="/llms.txt" />`}
 <meta property="og:type" content="${type}" />
 <meta property="og:site_name" content="${site.name}" />
 <meta property="og:locale" content="en_CA" />
@@ -1034,6 +1034,131 @@ export function sitemap(site, { posts, folders, simulator = false }) {
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join("\n")}\n</urlset>\n`;
 }
 
+/** Markdown-safe link text: square brackets would close the `[name](url)` early. */
+const llmsLabel = (s) => String(s).replaceAll("[", "").replaceAll("]", "");
+
+const llmsItem = (site, title, path, note) => {
+    const href = /^https?:\/\//.test(path) ? path : `${site.url}${path}`;
+    return `- [${llmsLabel(title)}](${href})${note ? `: ${note}` : ""}`;
+};
+
+const llmsPosts = (posts, kind) => {
+    const list = posts.filter((p) => p.kind === kind);
+    const prefer = INDEX_PREVIEW[kind]?.prefer ?? [];
+    return [...list].sort((a, b) => {
+        const ai = prefer.indexOf(a.path);
+        const bi = prefer.indexOf(b.path);
+        if (ai !== -1 || bi !== -1) return (ai === -1 ? prefer.length : ai) - (bi === -1 ? prefer.length : bi);
+        return a.title.localeCompare(b.title);
+    });
+};
+
+/**
+ * /llms.txt (llmstxt.org): a short, curated map of the public site for agents. Sitemap lists every URL; this file names
+ * what Tuned is, which pages to read first, and every guide, comparison and best-picks post, so a new post appears here
+ * on the next site build. Account, admin and API pages stay out.
+ */
+export function llmsTxt(site, { posts, simulator = false }) {
+    const releases = posts.filter((p) => p.kind === "release").sort(byDate);
+    const lines = [
+        `# ${site.name}`,
+        "",
+        `> ${site.name} is a fast, quiet IPTV player for Android phones, tablets, Android TV and Google TV. It plays the playlist you already have. It does not sell or include channels.`,
+        "",
+        `Base URL: ${site.url}/`,
+        "",
+        `${site.name} is free, with no ads. Premium is an optional upgrade. The player opens one stream connection at a time. Install it from Google Play on Android 8.0 or later. Samsung TV, Fire TV and iOS apps are coming soon.`,
+        "",
+        "Facts agents often get wrong:",
+        "",
+        `- ${site.name} is a player, not a TV provider. You bring an Xtream Codes login, an M3U link or file, a MAC (Stalker) portal, or Plex, Jellyfin or Emby.`,
+        "- The playlist login is encrypted on the device and stays there until you sign out.",
+        "- Public pages on this site are HTML. Follow a link below when you need the full page. Account, sign-in, admin and API addresses are private.",
+        "",
+        "## Product",
+        "",
+        "Start here for what the product is and how to try it.",
+        "",
+        llmsItem(site, `${site.name} home`, "/", "What Tuned is, how it works, the feature list, questions, and the Google Play download."),
+    ];
+    if (simulator)
+        lines.push(
+            llmsItem(
+                site,
+                "Simulator",
+                "/simulator/",
+                "Try Tuned in the browser on a practice phone, tablet and TV, with made-up channels and no stream.",
+            ),
+        );
+    lines.push(
+        llmsItem(site, "Feature list", "/features.json", "Every feature, grouped, with Premium marked."),
+        llmsItem(site, "Release list", "/releases.json", "Structured What's new notes for every release."),
+        llmsItem(site, "Blog", "/blog/", "Guides, What's new, comparisons and best picks."),
+        llmsItem(site, "Blog RSS", "/blog/feed.xml", "The newest posts."),
+        llmsItem(site, "Google Play", site.stores.googlePlay, "The Android app listing."),
+        "",
+        "## Getting started",
+        "",
+        KINDS.find((k) => k.kind === "guide").description,
+        "",
+        llmsItem(site, "Guides", "/blog/guides/", "Every setup and how-to guide."),
+    );
+    const start = INDEX_PREVIEW.guide.prefer.map((path) => posts.find((p) => p.path === path)).filter(Boolean);
+    for (const p of start) lines.push(llmsItem(site, p.title, p.url, p.description));
+    const startPaths = new Set(start.map((p) => p.path));
+    const restGuides = llmsPosts(posts, "guide").filter((p) => !startPaths.has(p.path));
+    if (restGuides.length) {
+        lines.push("", "## Guides", "", "The rest of the help centre.", "");
+        for (const p of restGuides) lines.push(llmsItem(site, p.title, p.url, p.description));
+    }
+    const comparisons = llmsPosts(posts, "compare");
+    if (comparisons.length) {
+        lines.push(
+            "",
+            "## Comparisons",
+            "",
+            KINDS.find((k) => k.kind === "compare").description,
+            "",
+            llmsItem(site, "Comparisons", "/blog/vs/", "Every comparison with another IPTV player."),
+        );
+        for (const p of comparisons) lines.push(llmsItem(site, postTitle(p), p.url, p.description));
+    }
+    const picks = llmsPosts(posts, "roundup");
+    if (picks.length) {
+        lines.push(
+            "",
+            "## Best picks",
+            "",
+            KINDS.find((k) => k.kind === "roundup").description,
+            "",
+            llmsItem(site, "Best picks", "/blog/roundups/", "The best-player and alternatives roundups."),
+        );
+        for (const p of picks) lines.push(llmsItem(site, p.title, p.url, p.description));
+    }
+    lines.push(
+        "",
+        "## What's new",
+        "",
+        KINDS.find((k) => k.kind === "release").description,
+        "",
+        llmsItem(site, "What's new", "/blog/whats-new/", "Every release, newest first."),
+    );
+    for (const p of releases.slice(0, 3)) lines.push(llmsItem(site, p.title, p.url, p.description));
+    lines.push(
+        "",
+        "## Policies",
+        "",
+        llmsItem(
+            site,
+            "Privacy policy",
+            "/privacy/",
+            "What Tuned stores, what it sends and to whom: logins stay encrypted on the device, and nothing is sold or used for ads.",
+        ),
+        "",
+    );
+    return lines.join("\n");
+}
+
 /** An RSS feed of the newest 30 posts. */
 export function feed(site, posts) {
     const items = [...posts]
@@ -1157,6 +1282,7 @@ export function buildSite(site, { template, groups, posts: sources, privacy, sim
         "blog/index.html": indexPage(site, { posts }),
         "blog/feed.xml": feed(site, posts),
         "sitemap.xml": sitemap(site, { posts, folders, simulator: !!simulator }),
+        "llms.txt": llmsTxt(site, { posts, simulator: !!simulator }),
         "features.json": `${JSON.stringify({ groups }, null, 2)}\n`,
         "releases.json": releasesJson(posts),
         "chrome.js": chromeScript(site),

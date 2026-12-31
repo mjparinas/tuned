@@ -91,4 +91,52 @@ class SportsDbTest {
         assertTrue(SharedSports.isKey(key))
         assertEquals(false, SharedSports.isKey("movie|Dune"))
     }
+
+    /** [SportsDb.Games] only scores games that share a word with the title: it must still answer as scoring all of them. */
+    @Test
+    fun `a day of games matches every title as scoring each pair does`() {
+        val teams =
+            listOf(
+                "Toronto Maple Leafs",
+                "Vancouver Canucks",
+                "New York Rangers",
+                "Texas Rangers",
+                "Miami Heat",
+                "Chicago Bulls",
+                "New York Jets",
+                "Winnipeg Jets",
+                "Manchester United",
+                "Manchester City",
+                "LA",
+            )
+        val games = teams.flatMap { home -> teams.filter { it != home }.map { away -> game(home, away) } }
+        val sides = teams + listOf("Leafs", "Jets", "MIA - HEAT", "Man City", "Rangers", "Real Madrid", "FC")
+        val titles = sides.flatMap { a -> sides.map { b -> "$a vs. $b" } } + listOf("UFC 312", "")
+        val day = SportsDb.Games(games + game("Miami Heat", "Chicago Bulls", date = "2027-01-01"), "2026-12-13")
+        for (title in titles) {
+            val parsed = SportsDb.parseSides(title)
+            val expected = games.maxByOrNull { SportsDb.matchScore(it, parsed) }?.takeIf { SportsDb.matchScore(it, parsed) > 0 }
+            assertEquals(expected, day.best(title), title)
+        }
+    }
+
+    private fun game(
+        home: String,
+        away: String,
+        date: String = "2026-12-13",
+    ) = SportsDb.UpstreamEvent(
+        id = "$home-$away",
+        league = null,
+        season = null,
+        homeTeam = home,
+        awayTeam = away,
+        homeBadge = null,
+        awayBadge = null,
+        startTime = null,
+        startTimeUtc = null,
+        venue = null,
+        thumb = null,
+        sport = null,
+        dateEvent = date,
+    )
 }

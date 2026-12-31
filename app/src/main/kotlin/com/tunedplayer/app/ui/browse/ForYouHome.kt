@@ -638,7 +638,7 @@ private fun EventCard(
             times.isToday(event.start, now) -> times.time(event.start)
             else -> times.dayTime(event.start)
         }
-    val sport = Events.sportKind(event.title)
+    val sport = remember(event.title) { Events.sportKind(event.title) }
     val palette = sport.palette()
     var lit by remember { mutableStateOf(false) }
     Column(

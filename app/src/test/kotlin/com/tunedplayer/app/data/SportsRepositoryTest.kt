@@ -3,7 +3,9 @@ package com.tunedplayer.app.data
 import com.tunedplayer.app.core.Espn
 import com.tunedplayer.app.core.Events
 import com.tunedplayer.app.core.SharedSports
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -12,6 +14,8 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Test
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -189,6 +193,28 @@ class SportsRepositoryTest {
         val rows = repo().enrich(listOf(event("Toronto Maple Leafs vs Vancouver Canucks", start = START)))
         assertEquals(2, hits.get(), "empty UTC day, then the previous ESPN day")
         assertEquals(true, rows.values.single().found)
+    }
+
+    /** The match froze Live events on a Chromecast: the page asked from the screen thread and the work stayed there. */
+    @Test
+    fun matchingNeverRunsOnTheCallersThread() = runTest {
+        val date = SharedSports.cacheKey("x", START).substringAfterLast("|")
+        server.dispatcher =
+            object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = MockResponse.Builder().body(nhlBoard(date)).build()
+            }
+        val threads = ConcurrentHashMap.newKeySet<String>()
+        val sports =
+            SportsRepository(http, shared = null, online = { true }, now = {
+                threads += Thread.currentThread().name
+                clock
+            })
+        val rows =
+            Executors.newSingleThreadExecutor { Thread(it, "screen") }.asCoroutineDispatcher().use { screen ->
+                withContext(screen) { sports.enrich(listOf(event("Toronto Maple Leafs vs Vancouver Canucks", start = START))) }
+            }
+        assertEquals(true, rows.values.single().found)
+        assertTrue(threads.isNotEmpty() && threads.none { it.startsWith("screen") }, threads.toString())
     }
 
     private fun nhlBoard(date: String): String =

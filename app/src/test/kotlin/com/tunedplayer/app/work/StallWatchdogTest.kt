@@ -4,22 +4,23 @@ import com.tunedplayer.app.data.SyncProgress
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Real time with short limits rather than runTest: runTest fails on any coroutine exception another test in the same
- * JVM left behind, which has nothing to do with the watchdog. The margins are wide (10x) so a busy machine can't fail it.
+ * On the test's own clock: in real time a CI runner that stalled for half a second read as a stalled download, however
+ * wide the margins.
  */
 class StallWatchdogTest {
-    private fun watchdog() = StallWatchdog(limitMs = LIMIT, now = System::currentTimeMillis, checkEveryMs = CHECK)
+    private fun TestScope.watchdog() = StallWatchdog(limitMs = LIMIT, now = { testScheduler.currentTime }, checkEveryMs = CHECK)
 
     @Test
-    fun aDownloadThatNeverAnswersIsEnded() = runBlocking {
+    fun aDownloadThatNeverAnswersIsEnded() = runTest {
         val dog = watchdog()
-        val started = System.currentTimeMillis()
+        val started = testScheduler.currentTime
         var stalled: StallWatchdog.Stalled? = null
         try {
             dog.watch(armed = { true }) {
@@ -32,13 +33,13 @@ class StallWatchdogTest {
         } catch (e: StallWatchdog.Stalled) {
             stalled = e
         }
-        val took = System.currentTimeMillis() - started
+        val took = testScheduler.currentTime - started
         assertTrue("a silent first download must end", stalled != null)
         assertTrue("ended after ${took}ms", took >= LIMIT)
     }
 
     @Test
-    fun aSlowDownloadThatKeepsMovingIsLeftAlone() = runBlocking {
+    fun aSlowDownloadThatKeepsMovingIsLeftAlone() = runTest {
         val dog = watchdog()
         val result =
             dog.watch(armed = { true }) {
@@ -52,7 +53,7 @@ class StallWatchdogTest {
     }
 
     @Test
-    fun onceChannelsAreCachedNothingIsEnded() = runBlocking {
+    fun onceChannelsAreCachedNothingIsEnded() = runTest {
         val dog = watchdog()
         val result =
             dog.watch(armed = { false }) {
@@ -63,7 +64,7 @@ class StallWatchdogTest {
     }
 
     @Test
-    fun aRealCancellationStillGoesThrough() = runBlocking {
+    fun aRealCancellationStillGoesThrough() = runTest {
         val dog = watchdog()
         val job =
             launch {

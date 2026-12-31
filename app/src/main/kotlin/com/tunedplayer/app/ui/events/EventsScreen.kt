@@ -86,34 +86,19 @@ import com.tunedplayer.app.ui.common.rememberStartFocus
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.common.windowWidthDp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
-
-/** The page's lists: what the person follows, what's on now, later today and tomorrow. */
-data class EventSections(
-    val following: List<Events.Event> = emptyList(),
-    val onNow: List<Events.Event> = emptyList(),
-    val later: List<Events.Event> = emptyList(),
-    val tomorrow: List<Events.Event> = emptyList(),
-) {
-    val empty: Boolean get() = following.isEmpty() && onNow.isEmpty() && later.isEmpty() && tomorrow.isEmpty()
-
-    fun all(): List<Events.Event> = following + onNow + later + tomorrow
-
-    fun filter(sport: Events.Sport?): EventSections {
-        if (sport == null) return this
-
-        fun List<Events.Event>.ofSport() = filter { Events.sportKind(it.title) == sport }
-        return EventSections(following.ofSport(), onNow.ofSport(), later.ofSport(), tomorrow.ofSport())
-    }
-}
 
 class EventsViewModel(
     app: Application,
@@ -148,12 +133,14 @@ class EventsViewModel(
 
     init {
         viewModelScope.launchSafely(TAG) {
-            combine(followed, zone) { _, _ -> }.collect { attempt(TAG, "Couldn't read the guide") { reload() } }
+            combine(followed, zone) { _, _ -> }.collectLatest { attempt(TAG, "Couldn't read the guide") { reload() } }
         }
-        // Events start and end while the page is open: move them between sections once a minute.
+        // Events start and end while the page is open: move them between sections once a minute. Only while it's on
+        // screen: the page stays alive under the player, and a weak TV needs its processor for the video.
         viewModelScope.launchSafely(TAG) {
             while (true) {
                 delay(REFRESH_MS)
+                sections.subscriptionCount.first { it > 0 }
                 attempt(TAG, "Couldn't read the guide") { reload() }
             }
         }
@@ -162,16 +149,8 @@ class EventsViewModel(
     private suspend fun reload() {
         val now = System.currentTimeMillis()
         val all = events.events(now)
-        val follows = followed.value
-        val (mine, rest) = all.partition { follows.isNotEmpty() && Events.follows(it, follows) }
         val midnight = TimeZones.nextMidnight(now, zone.value)
-        sections.value =
-            EventSections(
-                following = mine,
-                onNow = rest.filter { it.liveAt(now) },
-                later = rest.filter { !it.liveAt(now) && it.start < midnight },
-                tomorrow = rest.filter { it.start >= midnight },
-            )
+        sections.value = withContext(Dispatchers.Default) { EventSections.of(all, followed.value, now, midnight) }
         attempt(TAG, "Couldn't enrich live events") {
             sportsRows.value = sports.enrich(all)
         }
@@ -257,7 +236,7 @@ fun EventsScreen(
                     else -> {
                         item(key = "sports") {
                             SportFilterRow(
-                                available = s.all().map { Events.sportKind(it.title) }.toSet(),
+                                available = s.sports,
                                 selected = selectedSport,
                                 onSelect = { sportFilter = it?.name },
                             )
@@ -284,10 +263,7 @@ fun EventsScreen(
                                     toggleAlert = toggleAlert,
                                 )
                             // First actionable fixture (Following → On now → Later → Tomorrow) gets TV start focus.
-                            val focusKey =
-                                (filtered.following + filtered.onNow + filtered.later + filtered.tomorrow)
-                                    .firstOrNull()
-                                    ?.let { "${it.key}@${it.start}" }
+                            val focusKey = filtered.first?.id
                             section(R.string.events_following, filtered.following, row, start, focusKey)
                             section(R.string.events_on_now, filtered.onNow, row, start, focusKey)
                             section(R.string.events_later, filtered.later, row, start, focusKey)
@@ -396,7 +372,7 @@ private class EventRowActions(
 
 private fun LazyListScope.section(
     title: Int,
-    events: List<Events.Event>,
+    events: List<ListedEvent>,
     row: EventRowActions,
     start: StartFocus,
     focusKey: String?,
@@ -411,9 +387,8 @@ private fun LazyListScope.section(
             modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 6.dp),
         )
     }
-    items(events, key = { "$title:${it.key}@${it.start}" }) { event ->
-        val key = "${event.key}@${event.start}"
-        EventRow(event, row, startFocus = start.takeIf { key == focusKey })
+    items(events, key = { "$title:${it.id}" }) { listed ->
+        EventRow(listed, row, startFocus = start.takeIf { listed.id == focusKey })
     }
 }
 
@@ -424,10 +399,11 @@ private fun LazyListScope.section(
  */
 @Composable
 private fun EventRow(
-    event: Events.Event,
+    listed: ListedEvent,
     row: EventRowActions,
     startFocus: StartFocus? = null,
 ) {
+    val event = listed.event
     val times = rememberTimeLabels()
     val live = event.liveAt(row.now)
     // A name that gives no time may be on now, so Tune stays on.
@@ -442,7 +418,7 @@ private fun EventRow(
         } else {
             times.dayTime(event.start)
         }
-    val sports = row.sports[SharedSports.cacheKey(event.title, event.start)]
+    val sports = row.sports[listed.sportsKey]
     val detail =
         listOfNotNull(
             sports?.scoreText(),
@@ -470,7 +446,7 @@ private fun EventRow(
                     }
                 }.padding(start = 16.dp, end = 4.dp, top = row.metrics.rowPadVertical, bottom = row.metrics.rowPadVertical),
     ) {
-        EventArt(Events.sportKind(event.title), sports, row.metrics)
+        EventArt(listed.sport, sports, row.metrics)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             // Status/time = label; fixture name = titleMedium (SemiBold) so the match leads the squint.

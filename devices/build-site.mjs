@@ -1,6 +1,6 @@
 // Builds the public website from devices/site/ into devices/public/ (docs/decisions/website.md): the landing page, the
-// simulator, the blog, the privacy policy (from docs/privacy.md), sitemap.xml, the RSS feed and features.json. Run after changing anything in devices/site/, and commit the
-// output: node devices/build-site.mjs
+// simulator, the blog, the privacy policy (from docs/privacy.md), sitemap.xml, llms.txt, the RSS feed and features.json.
+// Run after changing anything in devices/site/, and commit the output: node devices/build-site.mjs
 // With --check it writes nothing and fails when a generated file is out of date (the test runs the same check).
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

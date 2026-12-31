@@ -11,6 +11,7 @@ const postLanding = [
     "devices/public/index.html",
     "devices/public/releases.json",
     "devices/public/sitemap.xml",
+    "devices/public/llms.txt",
 ];
 
 test("a What's new landing is blog-only", () => assert.equal(blogOnly(postLanding), true));

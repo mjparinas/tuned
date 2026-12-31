@@ -48,6 +48,8 @@ object ChannelEvents {
         now: Long,
         zone: ZoneId,
     ): Named? {
+        // Most channels ("Sky Sports 1") can't name an event: one look instead of every rule below.
+        if (!hint.containsMatchIn(name)) return null
         var text = " " + quality.replace(name, " ") + " "
         var start: Long? = null
         // Full ISO / SQL datetimes first ("(2026-12-16 15:00:00)", "2026-12-16T15:00:00Z"). The clock regex alone
@@ -105,6 +107,17 @@ object ChannelEvents {
             else -> c.itemId to named
         }
     }
+
+    /**
+     * What [Events.isEvent] needs somewhere in a title, looser than its rules because the rules see the name with parts
+     * taken out. Anything added to those rules is added here.
+     */
+    private val hint =
+        Regex(
+            """@|(?<!\p{L})(?:vs?|at)(?!\p{L})|ufc|fight|ppv|per[- ]view|prix|gp|bowl|cup|series|final|playoff|championship|open|""" +
+                """derby|classic|wrestlemania|main card|prelims|undercard|boxing""",
+            RegexOption.IGNORE_CASE,
+        )
 
     // Full datetime: "2026-12-16 15:00:00", "2026-12-16T15:00", optional Z / ±offset. Seconds optional.
     private val isoDateTime =
