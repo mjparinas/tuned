@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,8 +50,10 @@ import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.browse.PosterPicture
 import com.tunedplayer.app.ui.browse.RatingBadge
 import com.tunedplayer.app.ui.browse.rememberShowArt
+import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.work.CloudSyncWorker
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -148,11 +149,18 @@ fun WatchedButton(
 ) {
     val watched by vm.watched.collectAsStateWithLifecycle()
     val done = itemId in watched
-    IconButton(onClick = { vm.setWatched(listOf(itemId), !done) }) {
-        Icon(
-            if (done) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+    val tick = rememberTick()
+    IconButton(onClick = {
+        tick()
+        vm.setWatched(listOf(itemId), !done)
+    }) {
+        PopIcon(
+            on = done,
+            onIcon = Icons.Filled.CheckCircle,
+            offIcon = Icons.Outlined.CheckCircle,
             contentDescription = stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched),
             tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            identity = itemId,
         )
     }
 }
@@ -167,11 +175,18 @@ fun ShowWatchedButton(
     if (episodeIds.isEmpty()) return
     val watched by vm.watched.collectAsStateWithLifecycle()
     val done = episodeIds.all { it in watched }
-    IconButton(onClick = { onToggle(episodeIds, !done) }) {
-        Icon(
-            if (done) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+    val tick = rememberTick()
+    IconButton(onClick = {
+        tick()
+        onToggle(episodeIds, !done)
+    }) {
+        PopIcon(
+            on = done,
+            onIcon = Icons.Filled.CheckCircle,
+            offIcon = Icons.Outlined.CheckCircle,
             contentDescription = stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched),
             tint = if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            identity = episodeIds.firstOrNull(),
         )
     }
 }

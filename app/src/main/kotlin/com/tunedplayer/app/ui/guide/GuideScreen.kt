@@ -432,6 +432,7 @@ fun GuideScreen(
                         offIcon = Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add),
                         tint = LocalContentColor.current,
+                        identity = channelId,
                     )
                 }
             }
@@ -606,6 +607,7 @@ fun GuideScreen(
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             },
+                                        identity = p.start,
                                     )
                                 }
                             }

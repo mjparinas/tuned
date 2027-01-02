@@ -27,7 +27,7 @@ internal fun FilmPicks(itemId: Long) {
     val favourite = itemId in favourites
     val lists = rememberListPicker()
     val favouriteOrPick = rememberFavouriteOrPick(itemId, favourite, lists)
-    FavouriteButton(favourite, favouriteOrPick)
+    FavouriteButton(favourite, favouriteOrPick, identity = itemId)
     IconButton(onClick = { lists.open(itemId) }) {
         Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = stringResource(R.string.list_add))
     }

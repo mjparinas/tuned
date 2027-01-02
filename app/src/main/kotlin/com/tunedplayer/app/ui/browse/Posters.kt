@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import com.tunedplayer.app.container
 import com.tunedplayer.app.core.PosterArt
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.ui.common.ChannelInitials
+import com.tunedplayer.app.ui.common.PopMark
 import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
@@ -255,6 +255,8 @@ fun Poster(
     onDoubleFavourite: (() -> Unit)? = null,
     /** Drawn over the poster tile (Downloads' progress ring and pause/resume). */
     imageOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    /** The row this poster belongs to, so a recycled cell's mark is a first draw and does not pop. */
+    identity: Any? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val tick = rememberTick()
@@ -288,26 +290,27 @@ fun Poster(
             if (showRating) {
                 rating?.let { RatingBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
             }
-            if (favourite) {
-                Icon(
-                    Icons.Filled.Favorite,
-                    stringResource(R.string.a11y_favourite),
-                    Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            if (showWatched && watched) {
-                Icon(
-                    Icons.Filled.CheckCircle,
-                    stringResource(R.string.watched),
+            PopMark(
+                visible = favourite,
+                icon = Icons.Filled.Favorite,
+                contentDescription = stringResource(R.string.a11y_favourite),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
+                identity = identity ?: title,
+            )
+            PopMark(
+                visible = showWatched && watched,
+                icon = Icons.Filled.CheckCircle,
+                contentDescription = stringResource(R.string.watched),
+                tint = Color.White,
+                modifier =
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(6.dp)
                         .size(20.dp)
                         .background(Color.Black.copy(alpha = 0.55f), CircleShape),
-                    tint = Color.White,
-                )
-            }
+                identity = identity ?: title,
+            )
             imageOverlay?.invoke(this)
             if (hasMenu) {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -335,6 +338,7 @@ fun Poster(
                             text = { Text(label) },
                             onClick = {
                                 menu = false
+                                tick()
                                 action()
                             },
                         )

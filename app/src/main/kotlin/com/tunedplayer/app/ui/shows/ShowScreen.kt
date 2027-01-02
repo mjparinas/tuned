@@ -78,11 +78,13 @@ import com.tunedplayer.app.data.db.ItemEntity
 import com.tunedplayer.app.data.db.SeenEpisodeEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.StartFocus
 import com.tunedplayer.app.ui.common.focusGrow
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.details.BackdropTitleLogo
 import com.tunedplayer.app.ui.details.DetailsBackdrop
@@ -545,6 +547,7 @@ private fun SeasonActions(
     modifier: Modifier = Modifier,
 ) {
     val allWatched = shown.isNotEmpty() && shown.all { progress[it.id].isWatched() }
+    val tick = rememberTick()
     FlowRow(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -553,7 +556,10 @@ private fun SeasonActions(
     ) {
         SeasonDownloadButton(shown)
         if (shown.isNotEmpty()) {
-            TextButton(onClick = { onToggleWatched(shown.map { it.id }, !allWatched) }) {
+            TextButton(onClick = {
+                tick()
+                onToggleWatched(shown.map { it.id }, !allWatched)
+            }) {
                 Text(
                     stringResource(if (allWatched) R.string.mark_season_unwatched else R.string.mark_season_watched),
                     maxLines = 1,
@@ -617,11 +623,18 @@ private fun TvEpisodeCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = { onToggleWatched(!watched) }) {
-                Icon(
-                    if (watched) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+            val tick = rememberTick()
+            IconButton(onClick = {
+                tick()
+                onToggleWatched(!watched)
+            }) {
+                PopIcon(
+                    on = watched,
+                    onIcon = Icons.Filled.CheckCircle,
+                    offIcon = Icons.Outlined.CheckCircle,
                     contentDescription = stringResource(if (watched) R.string.mark_unwatched else R.string.mark_watched),
                     tint = if (watched) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline,
+                    identity = episode.id,
                 )
             }
             DownloadButton(episode)
@@ -649,11 +662,18 @@ private fun EpisodeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The check marks the episode watched or unwatched by hand; the rest of the row plays it.
-        IconButton(onClick = { onToggleWatched(!watched) }) {
-            Icon(
-                if (watched) Icons.Filled.CheckCircle else Icons.Outlined.CheckCircle,
+        val tick = rememberTick()
+        IconButton(onClick = {
+            tick()
+            onToggleWatched(!watched)
+        }) {
+            PopIcon(
+                on = watched,
+                onIcon = Icons.Filled.CheckCircle,
+                offIcon = Icons.Outlined.CheckCircle,
                 contentDescription = stringResource(if (watched) R.string.mark_unwatched else R.string.mark_watched),
                 tint = if (watched) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline,
+                identity = episode.id,
             )
         }
         EpisodeStill(

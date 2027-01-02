@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.tunedplayer.app.ui.browse.Logo
+import com.tunedplayer.app.ui.browse.Poster
 import com.tunedplayer.app.ui.common.PopIcon
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +43,28 @@ class DelightScreenshots : Screenshots() {
                     )
                 }
             }
+        }
+    }
+
+    /** A film poster wearing the favourite heart and the watched check (the marks that pop when they arrive). */
+    @Test
+    fun posterMarks() = part("delight-poster-marks", "Harbour Town") {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Poster(
+                title = "Harbour Town",
+                image = null,
+                onClick = {},
+                modifier = Modifier.width(120.dp),
+                favourite = true,
+                watched = true,
+                rating = 8.2,
+            )
+            Poster(
+                title = "Night Ferry",
+                image = null,
+                onClick = {},
+                modifier = Modifier.width(120.dp),
+            )
         }
     }
 }
