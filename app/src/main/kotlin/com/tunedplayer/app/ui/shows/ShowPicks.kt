@@ -20,5 +20,5 @@ internal fun ShowFavouriteButton(showKey: String) {
     val picks = LocalContext.current.container.picks
     val favourites by picks.favourites.value.collectAsStateWithLifecycle()
     val favourite = FavouriteShows.id(showKey) in favourites
-    FavouriteButton(favourite) { picks.setShowFavourite(showKey, !favourite) }
+    FavouriteButton(favourite, onToggle = { picks.setShowFavourite(showKey, !favourite) }, identity = showKey)
 }

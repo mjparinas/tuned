@@ -30,7 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -78,6 +77,7 @@ import com.tunedplayer.app.ui.browse.ChannelLongPressMenu
 import com.tunedplayer.app.ui.browse.Logo
 import com.tunedplayer.app.ui.browse.rememberFavouriteOrPick
 import com.tunedplayer.app.ui.browse.rememberListPicker
+import com.tunedplayer.app.ui.common.PopMark
 import com.tunedplayer.app.ui.common.browseClickable
 import com.tunedplayer.app.ui.common.composeFill
 import com.tunedplayer.app.ui.common.composeTitle
@@ -501,14 +501,14 @@ private fun ChannelCell(
                 modifier = Modifier.weight(1f),
             )
             // The channel column is too narrow for a heart button; a tiny mark shows when it is already a favourite.
-            if (favourite) {
-                Icon(
-                    Icons.Filled.Favorite,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp).padding(start = 2.dp),
-                )
-            }
+            PopMark(
+                visible = favourite,
+                icon = Icons.Filled.Favorite,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp).padding(start = 2.dp),
+                identity = channel.id,
+            )
         }
         if (longPress) {
             ChannelLongPressMenu(

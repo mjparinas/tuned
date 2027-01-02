@@ -46,6 +46,7 @@ import com.tunedplayer.app.data.LastListStore
 import com.tunedplayer.app.data.db.ListEntity
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.premium.Premium
+import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.TunedDialog
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
@@ -191,16 +192,19 @@ private fun AddToListDialog(
                                 name = stringResource(R.string.filter_favourites),
                                 on = favouritesOn,
                                 leading = {
-                                    Icon(
-                                        Icons.Filled.Favorite,
+                                    PopIcon(
+                                        on = favouritesOn,
+                                        onIcon = Icons.Filled.Favorite,
+                                        offIcon = Icons.Filled.Favorite,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
                                         tint =
                                             if (favouritesOn) {
                                                 MaterialTheme.colorScheme.primary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                             },
+                                        modifier = Modifier.size(20.dp),
+                                        identity = itemId,
                                     )
                                 },
                             ) { now ->

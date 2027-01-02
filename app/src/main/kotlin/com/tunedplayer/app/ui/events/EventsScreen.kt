@@ -79,10 +79,12 @@ import com.tunedplayer.app.data.EventsRepository
 import com.tunedplayer.app.diagnostics.attempt
 import com.tunedplayer.app.diagnostics.launchSafely
 import com.tunedplayer.app.ui.common.BackTopBar
+import com.tunedplayer.app.ui.common.PopIcon
 import com.tunedplayer.app.ui.common.StartFocus
 import com.tunedplayer.app.ui.common.focusRing
 import com.tunedplayer.app.ui.common.isTelevision
 import com.tunedplayer.app.ui.common.rememberStartFocus
+import com.tunedplayer.app.ui.common.rememberTick
 import com.tunedplayer.app.ui.common.rememberTimeLabels
 import com.tunedplayer.app.ui.common.startFocus
 import com.tunedplayer.app.ui.common.windowWidthDp
@@ -405,6 +407,7 @@ private fun EventRow(
 ) {
     val event = listed.event
     val times = rememberTimeLabels()
+    val tick = rememberTick()
     val live = event.liveAt(row.now)
     // A name that gives no time may be on now, so Tune stays on.
     val tunable = live || !event.timeKnown || event.start - row.now <= TUNE_BEFORE_MS
@@ -442,6 +445,7 @@ private fun EventRow(
                     if (tunable) {
                         row.onOpenMatch(event)
                     } else {
+                        tick()
                         row.toggleAlert(event)
                     }
                 }.padding(start = 16.dp, end = 4.dp, top = row.metrics.rowPadVertical, bottom = row.metrics.rowPadVertical),
@@ -481,11 +485,17 @@ private fun EventRow(
             }
         } else {
             val on = EventsRepository.alertKey(event) in row.alerts
-            IconButton(onClick = { row.toggleAlert(event) }) {
-                Icon(
-                    if (on) Icons.Filled.Notifications else Icons.Filled.NotificationsNone,
+            IconButton(onClick = {
+                tick()
+                row.toggleAlert(event)
+            }) {
+                PopIcon(
+                    on = on,
+                    onIcon = Icons.Filled.Notifications,
+                    offIcon = Icons.Filled.NotificationsNone,
                     contentDescription = stringResource(if (on) R.string.reminder_cancel else R.string.remind_me),
                     tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    identity = event.key,
                 )
             }
         }

@@ -237,7 +237,7 @@ private fun TimelineChannelCard(
                         LockBadge(locks?.mark(channel.id, channel.groupName) ?: LockMark.None, Modifier.padding(start = 6.dp))
                     }
                 }
-                FavouriteButton(favourite, onToggleFavourite)
+                FavouriteButton(favourite, onToggleFavourite, identity = channel.id)
                 IconButton(onClick = onOpenGuide) {
                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_guide_for, channel.name))
                 }

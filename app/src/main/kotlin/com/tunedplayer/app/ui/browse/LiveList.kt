@@ -341,6 +341,7 @@ private val LIST_PADDING = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp,
 internal fun FavouriteButton(
     favourite: Boolean,
     onToggle: () -> Unit,
+    identity: Any? = null,
 ) {
     val tick = rememberTick()
     IconButton(onClick = {
@@ -354,6 +355,7 @@ internal fun FavouriteButton(
             offIcon = Icons.Filled.FavoriteBorder,
             contentDescription = stringResource(if (favourite) R.string.favourite_remove else R.string.favourite_add),
             tint = if (favourite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            identity = identity,
         )
     }
 }
@@ -482,7 +484,7 @@ private fun ChannelRow(
                 }
             }
             if (!selecting) {
-                FavouriteButton(favourite, onToggleFavourite)
+                FavouriteButton(favourite, onToggleFavourite, identity = channel.id)
                 // Every channel has its page (its guide, with add to list and, on phones, rename and change logo), so what the
                 // long press offers is also one press away on a remote, guide or not.
                 IconButton(onClick = onGuide) {

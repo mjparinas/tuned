@@ -147,6 +147,7 @@ internal fun MovieGrid(
             onToggleFavourite = favouriteOrPick,
             onPlayNow = { onPlay(movie.id) },
             onDoubleFavourite = favouriteOrPick.takeIf { doubleTap },
+            identity = movie.id,
             extraMenu =
                 listOf(
                     stringResource(if (done) R.string.mark_unwatched else R.string.mark_watched) to {
@@ -223,6 +224,7 @@ internal fun ShowGrid(
             onClick = { onOpenShow(show.showKey, show.showName) },
             onToggleFavourite = toggleShowFavourite,
             onDoubleFavourite = toggleShowFavourite.takeIf { doubleTap },
+            identity = show.showKey,
             extraMenu =
                 listOf(
                     stringResource(if (done) R.string.mark_show_unwatched else R.string.mark_show_watched) to {

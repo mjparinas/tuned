@@ -964,7 +964,7 @@ internal fun ChannelResult(
         modifier = modifier,
         trailing = {
             if (hit.login == null) {
-                FavouriteButton(favourite, rememberFavouriteOrPick(c.id, favourite, listPicker))
+                FavouriteButton(favourite, rememberFavouriteOrPick(c.id, favourite, listPicker), identity = c.id)
             }
         },
     ) {
